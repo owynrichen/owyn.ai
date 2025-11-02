@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [ main ]
+
+jobs:
+  lint_typecheck:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint --if-present
+      - name: Typecheck
+        run: npm run typecheck --if-present
+
+  unit_tests:
+    name: Unit tests + coverage
+    runs-on: ubuntu-latest
+    needs: lint_typecheck
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+      - name: Install dependencies
+        run: npm ci
+      - name: Run unit tests
+        run: npm test -- --coverage
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage || coverage/**
+
+  ui_checks:
+    name: Visual & Accessibility checks (only when UI files changed)
+    runs-on: ubuntu-latest
+    needs: unit_tests
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check for UI changes
+        id: check
+        run: |
+          # Compare PR head with base to detect UI-related file changes
+          BASE_REF=${{ github.event.pull_request.base.ref }}
+          git fetch origin $BASE_REF --depth=1 || true
+          CHANGED=$(git diff --name-only origin/${BASE_REF}...HEAD || true)
+          echo "changed files:\n$CHANGED"
+          if echo "$CHANGED" | egrep -q '(^frontend/|^web/|^src/.*\.css|\.scss|\.stories\.|\.storybook)'; then
+            echo "ui_changed=true" >> $GITHUB_OUTPUT
+          else
+            echo "ui_changed=false" >> $GITHUB_OUTPUT
+          fi
+      - name: Run visual & a11y checks
+        if: steps.check.outputs.ui_changed == 'true'
+        run: |
+          npm ci
+          npm run test:visual --if-present || true
+          npm run test:a11y --if-present || true
