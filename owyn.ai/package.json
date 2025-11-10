@@ -1,0 +1,19 @@
+{
+  "name": "speckit-owyn",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "worker:dev": "wrangler dev worker/index.js --persist",
+    "lint": "echo \"no linter configured\""
+  },
+  "dependencies": {
+    "three": "^0.152.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.2",
+    "vite": "^5.1.0"
+  }
+}
