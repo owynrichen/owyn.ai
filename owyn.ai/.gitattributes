@@ -1,0 +1,37 @@
+# Auto-detect text files and normalize line endings
+* text=auto
+
+# Force LF for common text formats
+*.ts text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.html text eol=lf
+
+# Binary files (do not attempt to normalize)
+*.glb binary
+*.gltf binary
+*.fbx binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.mp4 binary
+*.webm binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.wasm binary
+
+# Export-ignore for packaging (keep repo lean when archiving)
+/node_modules/ export-ignore
+/dist/ export-ignore
+/build/ export-ignore
+package-lock.json export-ignore
+pnpm-lock.yaml export-ignore
+
+# OS & editor
+.DS_Store export-ignore
+.vscode/ export-ignore
