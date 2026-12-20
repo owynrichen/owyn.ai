@@ -1,0 +1,22 @@
+{
+  "_doc": "Shared art folder between the Blender machine and the dev machine (see .opencode/skills/owyn-blender-conventions). Each side sees the same folder under its own root. Override a root with OWYN_ART_SHARE_BLENDER or OWYN_ART_SHARE_DEV. Head/ holds Owyn's original photos: read-only.",
+  "folder": "owyn.ai-assets",
+  "roots": {
+    "blender": "Y:/",
+    "dev": "/Volumes/Shared_Drive"
+  },
+  "layout": {
+    "photos": "Head",
+    "source": "source",
+    "models": "export/models",
+    "review": "review",
+    "scripts": "scripts"
+  },
+  "sync": {
+    "models": {
+      "to": "public/models",
+      "ext": [".glb"],
+      "skip": [".raw.glb"]
+    }
+  }
+}

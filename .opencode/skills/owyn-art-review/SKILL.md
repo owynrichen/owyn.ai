@@ -1,0 +1,28 @@
+---
+name: owyn-art-review
+description: Review Owyn's head model - likeness and uncanny-valley checks, lighting, eye contact, a full shape-key/viseme sweep with screenshots, budget checks - and record the result in beads. Approval is Owyn's.
+---
+
+# Art review
+
+Load `owyn-blender-conventions` first. Screenshots go to the share's `review/<id>/` (never into git).
+
+## In Blender
+
+- `get_screenshot_of_area_as_image` (`VIEW_3D`, material/rendered shading) front, 3/4 both sides, profile; `render_thumbnail_to_path` into `review/<id>/`. Put the matching reference photo (`Head/jpg/`) next to each angle for comparison.
+- Likeness checklist:
+  - Proportions vs photos: eye spacing, nose length/width, jaw, ear position, hairline. Compare in profile, where image-based fits usually fail.
+  - Uncanny valley: eyes not dead (catchlights, wet cornea, slight lid occlusion of the iris top), skin not plastic (roughness variation, no baked shadows/speculars from the photos), teeth not too white/even, no visible seams at the neck or eye corners, mouth interior dark not grey.
+  - Lighting: test under soft key + rim and under flat light; baked-in photo lighting shows as wrong shadows when the light moves.
+  - Eye contact: at the default camera the gaze meets the viewer; both eyes converge (no wall-eye), lids follow gaze.
+- Shape-key sweep (all 67 keys, every deforming mesh): script it with `execute_blender_code` — for each key name in `owyn-likeness` §4, zero all keys, set that key to 1.0 on `head`, `teeth-lower`, `tongue` (where present), render/screenshot the face close-up to `review/<id>/keys/<name>.png`, then reset. Then a contact-sheet of the 15 `viseme_*` keys. Check: correct side for `Left`/`Right` (the character's left), no intersections (teeth through lips, tongue through teeth), symmetry, lids close fully on `eyeBlink*`, mouth seals on `viseme_PP`. Run when the GPU is free (one job at a time).
+
+## In the repo
+
+- `npx @gltf-transform/cli inspect public/models/<id>.glb`: within the budget in `owyn-likeness` §5; all target names present (see `owyn-export` §5).
+- `npm run dev` and load the head: lip-sync a few sentences, idle blink, check on a phone (frame rate, load time over a throttled connection).
+
+## Record
+
+- Problems: note them on the asset's bead (no photos attached; link the share path instead) and send it back to `owyn-likeness` or `owyn-export`.
+- Pass: tell Owyn and point him to `review/<id>/`. Approval is his decision only; record it on the bead (who, date, checklist), close the bead, and only then may `public/models/<id>.glb` be committed.

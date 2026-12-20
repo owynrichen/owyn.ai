@@ -48,3 +48,7 @@ temp/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# local art PC overrides
+tools/artpc.local.json
+public/models/*.raw.glb

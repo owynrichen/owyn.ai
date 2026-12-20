@@ -8,7 +8,10 @@
     "preview": "vite preview",
     "server": "tsx watch server/src/main.ts",
     "start": "tsx server/src/main.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "art:check-pc": "node tools/check-artpc.mjs",
+    "art:paths": "node tools/art-share.mjs paths",
+    "art:sync": "node tools/art-share.mjs sync"
   },
   "dependencies": {
     "three": "^0.187.0",
