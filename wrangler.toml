@@ -1,6 +1,0 @@
-name = "speckit-owyn-worker"
-main = "worker/index.js"
-compatibility_date = "2025-11-02"
-
-[build]
-command = ""
