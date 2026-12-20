@@ -1,26 +1,23 @@
 # Status
 
-_Last updated: 2026-12-20_
+_Last updated: 2026-12-20._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
-## Current phase: 0 — Reset
+## Where we are
 
-### Done
-- Re-reviewed the project and rewrote the plan (`docs/PLAN.md`); old SPEC/PLAN archived.
-- Flattened the repo (was nested in `owyn.ai/owyn.ai/`), removed logs/dist, tracked `package-lock.json`.
-- Added `AGENTS.md`, `docs/DECISIONS.md`, and this file.
+- **Phase 0 (reset): done.** Repo flattened, one plan, decision log, beads, agent rules ported from wiz-war.
+- **Hosting moved to k3s.** Node session server (`server/src/main.ts`) speaks the session protocol
+  (`shared/protocol.ts`); it echoes text for now. The container and the GitOps setup are in `Dockerfile` and
+  `deploy/k8s/` (`docs/architecture/deploy.md`).
+- **Art workflow** ported from wiz-war as `owyn-*` skills (`docs/art/pipeline.md`). 14 HEIC photos are on the
+  share in `owyn.ai-assets/Head/`.
 
-### What exists in code (prototype, pre-plan)
-- `src/`: Vite + three.js scene with a placeholder sphere head, browser SpeechSynthesis, and a letter-based mouth heuristic.
-- `worker/index.js`: legacy service-worker-format stub (`/api/transcribe`, `/api/ask` echo).
-- `worker/_local_dev_worker.js`: Node stub of the same endpoints.
+## Next (see beads for detail)
 
-### Next
-1. Fix the prototype bug: `setupAudioControls` is re-created on every Speak click, which adds duplicate Record listeners.
-2. Add `typecheck` script + tsconfig; make CI run typecheck + build only.
-3. Start Phase 1: `shared/protocol.ts`, Worker → module format + TS + Durable Object session.
+- Phase 1: LLM adapter, ElevenLabs TTS with timestamps, WebSocket client with viseme-driven mouth.
+- First deploy: fill and encrypt the secrets, set up DNS and the tunnel route (the checklist is in `docs/architecture/deploy.md`).
+- Likeness spike from the photos.
 
-### Open questions / needs from Owyn
-- ElevenLabs voice ID + API key (store as Worker secret `ELEVENLABS_API_KEY`, voice in `ELEVENLABS_VOICE_ID`).
-- Cloudflare account to deploy to.
-- Photos for the likeness spike (front, 3/4, profile, even lighting).
-- Persona: tone, topics to avoid, how Owyn introduces himself.
+## Waiting on Owyn
+
+- Persona brief (drop it into the overlay's `persona.md`).
+- ElevenLabs API key and a Cloudflare API token with Workers AI access, for the encrypted secret.

@@ -10,6 +10,6 @@ A public "talk to Owyn" experience: a 3D likeness that listens, answers in Owyn'
 
 ```bash
 npm ci
-node worker/_local_dev_worker.js   # stub API on :8787
-npm run dev                        # frontend on :5173
+npm run server   # session server on :3000
+npm run dev      # frontend on :5173 (proxies /api and /ws)
 ```

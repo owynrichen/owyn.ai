@@ -8,13 +8,13 @@ Status and decisions live in `docs/STATUS.md` and `docs/DECISIONS.md`. Older spe
 
 - **Public and anonymous.** No login. Must be abuse-resistant and cost-capped.
 - **Installation-ready.** Must eventually run in kiosk mode, unattended, ideally with no cloud dependency (local LLM + local voice).
-- **Low cost first.** Default to Cloudflare (Workers, Workers AI, Durable Objects) and the existing ElevenLabs voice clone.
+- **Low cost first.** One small container on Owyn's home k3s cluster (Argo CD, Traefik, Cloudflare tunnel; see `docs/architecture/deploy.md`). Cloud models only where they're cheap: Workers AI over its REST API (LLM, Whisper) and the existing ElevenLabs voice clone.
 - **Everything swappable.** LLM, STT, TTS, or a single bidirectional speech-to-speech model must be replaceable by config, not rewrites.
 
 ## Architecture
 
 ```
- Browser / Kiosk client                      Session server (Cloudflare DO today, local Node/Python later)
+ Browser / Kiosk client                      Session server (Node container on k3s; same image locally)
  ┌──────────────────────────┐   WebSocket    ┌──────────────────────────────────────────────┐
  │ mic capture (PCM chunks) │ ─────────────▶ │ Session  ── persona + memory + guardrails    │
  │ audio playback           │ ◀───────────── │   │                                          │
@@ -53,11 +53,11 @@ The protocol is defined once in `shared/protocol.ts` and imported by both sides.
 
 ## Phases
 
-**Phase 0: Reset (done when STATUS says so)**
+**Phase 0: Reset (done)**
 Flatten the repo, consolidate docs, add agent context files, and fix obvious prototype bugs.
 
 **Phase 1: Text conversation, real services**
-- Move the Worker to module format + TypeScript, and add a Durable Object session with the WebSocket protocol.
+- ~~Session server + protocol~~ (done: `server/src/main.ts`, `shared/protocol.ts`).
 - LLM adapter (Workers AI via the OpenAI-compatible API) + persona system prompt.
 - ElevenLabs TTS adapter with timestamps → client plays audio and drives visemes.
 - Done when: typing a question gets a spoken answer in Owyn's voice with timed mouth movement.
@@ -74,14 +74,14 @@ Flatten the repo, consolidate docs, add agent context files, and fix obvious pro
 - Persona guardrails + moderation, and a clear "this is an AI" disclosure.
 
 **Phase 5: Local / installation mode**
-- Local session server implementing the same protocol, plus local LLM / STT / TTS or a speech-to-speech engine.
+- The same container run on a local machine, with local LLM / STT / TTS or a speech-to-speech engine (the art PC's RTX 2070 already runs Chatterbox TTS for wiz-war; candidates for Owyn's voice too).
 - Kiosk shell: fullscreen, attract loop, auto-recovery, no keyboard needed.
 
-**Later:** knowledge/RAG (Vectorize + D1), memory, analytics.
+**Later:** knowledge/RAG (a small in-cluster vector store), memory, analytics.
 
 ## Working agreements (move fast, don't lose context)
 
 - Small vertical slices; each phase ends in something you can demo.
-- After every working session, update `docs/STATUS.md` (what changed, what's next, open questions).
+- Tasks live in beads (`bd ready`); each phase is an epic. `docs/STATUS.md` is a short snapshot, `AGENTS.md` has the agent rules.
 - Record any non-obvious choice as a dated line in `docs/DECISIONS.md`.
 - CI gates for now: typecheck + build. Tests get added for the protocol and adapters as they're written. The rest of the SPECKIT constitution applies from Phase 4.

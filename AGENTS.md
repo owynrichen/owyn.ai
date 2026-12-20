@@ -1,17 +1,73 @@
 # Agent context
 
-Read these before doing anything:
-1. `docs/STATUS.md`: where we are and what's next.
-2. `docs/PLAN.md`: architecture and phases.
+owyn.ai: a public "talk to Owyn" site (later an art installation). A 3D likeness of Owyn listens, answers in his
+ElevenLabs voice clone, and lip-syncs. Runs as a container on Owyn's home k3s cluster (Argo CD, Traefik, Cloudflare
+tunnel).
+
+Read before doing anything:
+1. `bd ready` / `bd prime`: what's open and what's next.
+2. `docs/PLAN.md`: architecture and phases. `docs/STATUS.md`: snapshot of where things stand.
 3. `docs/DECISIONS.md`: settled choices; don't relitigate without reason.
+4. `docs/architecture/deploy.md` (deploy, secrets) and `docs/art/pipeline.md` (likeness pipeline).
 
-Rules:
-- The client depends only on the session protocol (`shared/protocol.ts`), never on a specific model/provider.
-- New providers = new adapter behind an existing interface.
-- Secrets live in Worker secrets / `.env` (gitignored), never in code.
-- At the end of a session: update `docs/STATUS.md`; append to `docs/DECISIONS.md` for any non-obvious choice.
+## Architecture rules
 
-Commands: `npm run dev` (frontend), `node worker/_local_dev_worker.js` (stub API), `npm run build`.
+- The client depends only on the session protocol (`shared/protocol.ts`), never on a specific model or provider.
+- New provider = new adapter behind an existing interface, selected by env config (`server/src/config.ts`).
+- The persona is a replaceable Markdown file (`PERSONA_FILE`, the `owyn-persona` ConfigMap in the cluster). Never
+  hard-code persona text in code.
+- Secrets: SOPS-encrypted in `deploy/k8s/**/secret.enc.yaml` or a gitignored `.env`; never in code, logs or docs.
+- A change to a system, protocol, data format, pipeline, security boundary or CI job updates the relevant
+  `docs/architecture/` page in the same change. Validate new or changed Mermaid diagrams with
+  `npx -y -p @mermaid-js/mermaid-cli mmdc -i <file> -o <tmp>`.
+
+## Commands
+
+```bash
+npm run server      # session server on :3000 (tsx watch)
+npm run dev         # Vite on :5173, proxies /api and /ws to :3000
+npm run typecheck
+npm run build
+```
+
+Quality gates before pushing code: `npm run -s typecheck` and `npm run -s build`.
+
+## Likeness, photos and the art PC
+
+- Owyn's photos and anything derived from them (textures, scans, .blend files) stay on the NAS share
+  (`owyn.ai-assets/`), never in git, unless Owyn approves a specific asset. The exported web `.glb` is the exception
+  once he approves it.
+- Blender work goes through the `blendermcp` server and the `owyn-*` skills in `.opencode/skills/` (start with
+  `owyn-blender-conventions`).
+- The art PC's GPU (Blender, ComfyUI) is shared with wiz-war: one job at a time. Run `npm run art:check-pc` first.
+
+## Parallel agents
+
+- Agents that edit code at the same time each work in their own git worktree (OpenCode's worktree tool, or
+  `git worktree add ../owyn.ai-<task> -b <task> origin/main`), run `npm ci` there, and use ports away from
+  3000/5173 and from each other.
+- Docs-only or art-only work may use the main checkout, committing only its own files by path.
+- Never `git stash` or reset files in another agent's checkout.
+
+## Choosing a model for subagents
+
+Pick the cheapest model that does the task well (look up exact IDs with OpenCode's `models` tool):
+- **Top** (Claude Opus, GPT-6.3 Astra): coordinating session, hard debugging, architecture, security/secrets, the
+  likeness pipeline (long history).
+- **Mid** (Claude Sonnet: the default): most build work, tests, docs, CI tweaks.
+- **Low-mid / cheap** (GPT-6.1 Terra, Claude Haiku): mechanical changes, read-only exploration, log triage, bead
+  bookkeeping. Never for security config or public docs about the deployment.
+
+## Session completion
+
+This repo opts in to the **team-maintainer** profile below: agents may commit, close beads and push.
+
+1. File beads for remaining work; close finished ones.
+2. Run the quality gates if code changed.
+3. Update `docs/STATUS.md` if the phase or next steps changed; append to `docs/DECISIONS.md` for non-obvious choices.
+4. Push: `git pull --rebase && bd dolt push && git push`, then `git status` must show up to date. For now, pushing
+   to `main` directly is fine (no branch ruleset yet).
+5. Hand off: summarise changes, checks run, and open beads.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:46cd31e7 -->
 ## Beads Issue Tracker
@@ -32,63 +88,4 @@ bd close <id>         # Complete work
 - Use `bd` for ALL task tracking — do NOT use TodoWrite, TaskCreate, or markdown TODO lists
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
-
-## Agent Context Profiles
-
-The managed Beads block is task-tracking guidance, not permission to override repository, user, or orchestrator instructions.
-
-- **Conservative (default)**: Use `bd` for task tracking. Do not run git commits, git pushes, or Dolt remote sync unless explicitly asked. At handoff, report changed files, validation, and suggested next commands.
-- **Minimal**: Keep tool instruction files as pointers to `bd prime`; use the same conservative git policy unless active instructions say otherwise.
-- **Team-maintainer**: Only when the repository explicitly opts in, agents may close beads, run quality gates, commit, and push as part of session close. A current "do not commit" or "do not push" instruction still wins.
-
-## Session Completion
-
-This protocol applies when ending a Beads implementation workflow. It is subordinate to explicit user, repository, and orchestrator instructions.
-
-1. **File issues for remaining work** - Create beads for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **Handle git/sync by active profile**:
-   ```bash
-   # Conservative/minimal/default: report status and proposed commands; wait for approval.
-   git status
-
-   # Team-maintainer opt-in only, unless current instructions forbid it:
-   git pull --rebase
-   bd dolt push
-   git push
-   git status
-   ```
-5. **Hand off** - Summarize changes, validation, issue status, and any blocked sync/commit/push step
-
-**Critical rules:**
-- Explicit user or orchestrator instructions override this Beads block.
-- Do not commit or push without clear authority from the active profile or the current user request.
-- If a required sync or push is blocked, stop and report the exact command and error.
 <!-- END BEADS INTEGRATION -->
-
-<!-- BEGIN BEADS CODEX SETUP: generated by bd setup codex -->
-## Beads Issue Tracker
-
-Use Beads (`bd`) for durable task tracking in repositories that include it. Use the `beads` skill at `.agents/skills/beads/SKILL.md` (project install) or `~/.agents/skills/beads/SKILL.md` (global install) for Beads workflow guidance, then use the `bd` CLI for issue operations.
-
-### Quick Reference
-
-```bash
-bd ready                # Find available work
-bd show <id>            # View issue details
-bd update <id> --claim  # Claim work
-bd close <id>           # Complete work
-bd prime                # Refresh Beads context
-```
-
-### Rules
-
-- Use `bd` for all task tracking; do not create markdown TODO lists.
-- Run `bd prime` when Beads context is missing or stale. Codex 0.129.0+ can load Beads context automatically through native hooks; use `/hooks` to inspect or toggle them.
-- Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
-
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
-<!-- END BEADS CODEX SETUP -->

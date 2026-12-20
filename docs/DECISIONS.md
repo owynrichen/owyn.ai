@@ -9,3 +9,9 @@ Append-only. Format: `YYYY-MM-DD — decision — why`.
 - 2026-12-20 — LLM adapters target the OpenAI-compatible chat API — Workers AI and local runtimes (Ollama, llama.cpp, vLLM) share it.
 - 2026-12-20 — TTS: Owyn's existing ElevenLabs voice clone first; lip-sync driven by its timestamps, with client audio-analysis fallback for engines without alignment.
 - 2026-12-20 — Process: lightweight (STATUS + DECISIONS + AGENTS.md; CI = typecheck + build). Full SPECKIT constitution deferred to the public-hardening phase.
+- 2026-12-20 — Hosting: a container on Owyn's home k3s cluster (GHCR image, Argo CD, KSOPS secrets, Traefik behind the existing cloudflared LXC), mirroring wiz-war — supersedes Cloudflare Workers/Durable Objects. The session server is plain Node + `ws`.
+- 2026-12-20 — LLM and STT start on Workers AI via its REST API (OpenAI-compatible) from the container — cheap, and local models later are a base-URL change.
+- 2026-12-20 — Repo is public (github.com/owynrichen/owyn.ai); public hostname `owyn.ai`. Photos and likeness sources stay on the NAS share, not git.
+- 2026-12-20 — Persona is a Markdown file (`PERSONA_FILE`, `owyn-persona` ConfigMap), re-read every session — replaceable without code changes or rebuilds.
+- 2026-12-20 — ElevenLabs voice ID `8OT1EcWoITI08lc3Hyhd` is config, not a secret (ConfigMap); the API key is a secret.
+- 2026-12-20 — Process: beads for tasks (supersedes the STATUS "Next" list), wiz-war's agent conventions (worktrees, model tiers, architecture-docs rule) ported to AGENTS.md; art workflow via `owyn-*` OpenCode skills.
