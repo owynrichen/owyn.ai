@@ -1,0 +1,60 @@
+# Default-deny in the namespace; the app takes traffic only from Traefik and talks only to DNS and public HTTPS
+# (ElevenLabs, Cloudflare Workers AI). k3s enforces NetworkPolicy with its built-in controller.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: owyn-ai
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: owyn-ai
+  namespace: owyn-ai
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: owyn-ai
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 3000
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # HTTPS to the public internet only (ElevenLabs, Cloudflare Workers AI). NetworkPolicy can't match hostnames, so
+    # private, link-local and CGNAT ranges stay blocked. A LAN LLM (e.g. the art PC running an OpenAI-compatible
+    # server) will need its own rule here: an ipBlock with its /32 and port.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+              - 169.254.0.0/16
+              - 100.64.0.0/10
+      ports:
+        - port: 443
+          protocol: TCP

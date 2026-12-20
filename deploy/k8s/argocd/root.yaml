@@ -1,0 +1,22 @@
+# App-of-apps root, applied once by hand: kubectl -n argocd apply -f deploy/k8s/argocd/root.yaml
+# It syncs deploy/k8s/argocd (the owyn-ai projects and the owyn-ai-prod Application). Not listed in
+# argocd/kustomization.yaml, so it doesn't manage itself; re-apply by hand after changing it. The public repo needs no
+# Argo CD repo credentials.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: owyn-ai-apps
+  namespace: argocd
+spec:
+  project: owyn-ai-root
+  source:
+    repoURL: https://github.com/owynrichen/owyn.ai.git
+    targetRevision: main
+    path: deploy/k8s/argocd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

@@ -1,0 +1,56 @@
+# Production on Owyn's home cluster (docs/architecture/deploy.md). Pins the image tag (bumped by the promote
+# workflow), the hostname, the persona and the secrets.
+#
+# REQUIRED BEFORE ARGO CD CAN SYNC: secret.enc.yaml doesn't exist in git until Owyn creates it; the KSOPS generator
+# fails without it. Fill real values into a copy of secret.example.yaml (don't commit plaintext), then
+#   sops -e secret.example.yaml > secret.enc.yaml   (from this directory; .sops.yaml at the repo root has the key)
+# and commit secret.enc.yaml.
+#
+# persona.md: replace it (any Markdown) and push; no image rebuild. The generated ConfigMap's name hash changes and
+# the Deployment rolls. It starts as a copy of config/persona.default.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../base
+components:
+- ../../components/home
+generators:
+- secret-generator.yaml
+configMapGenerator:
+- name: owyn-persona
+  namespace: owyn-ai
+  files:
+  - persona.md
+images:
+- name: ghcr.io/owynrichen/owyn.ai
+  newTag: main
+patches:
+- patch: |-
+    - op: replace
+      path: /data/ALLOWED_ORIGINS
+      value: https://owyn.ai
+    - op: add
+      path: /data/ELEVENLABS_VOICE_ID
+      value: 8OT1EcWoITI08lc3Hyhd
+    # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
+    - op: add
+      path: /data/CF_ACCOUNT_ID
+      value: REPLACE_WITH_CF_ACCOUNT_ID
+    # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
+    - op: add
+      path: /data/LLM_BASE_URL
+      value: https://api.cloudflare.com/client/v4/accounts/REPLACE_WITH_CF_ACCOUNT_ID/ai/v1
+    # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
+    - op: add
+      path: /data/LLM_MODEL
+      value: '@cf/google/gemma-4-26b-a4b-it'
+  target:
+    kind: ConfigMap
+    name: owyn-ai-env
+- patch: |-
+    - op: replace
+      path: /spec/rules/0/host
+      value: owyn.ai
+  target:
+    kind: Ingress
+    name: owyn-ai

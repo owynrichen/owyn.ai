@@ -1,0 +1,68 @@
+name: promote
+
+# Deploys an image by committing its tag to deploy/k8s/overlays/prod; Argo CD syncs it (docs/architecture/deploy.md).
+# Actions -> promote -> Run workflow. An empty tag means main HEAD's short sha (its CI image job must have finished).
+# Pushes with GITHUB_TOKEN, which never triggers workflows (no CI loop). If main ever gets a branch ruleset, this
+# needs a deploy key that may bypass it (as wiz-war's PROMOTE_DEPLOY_KEY), since GITHUB_TOKEN can't.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Image tag (short sha). Empty: main HEAD short sha'
+        required: false
+        default: ''
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Resolve tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$(git rev-parse --short=7 HEAD)}"
+          if ! [[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then echo "bad tag: $tag"; exit 1; fi
+          echo "value=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the image exists
+        run: docker buildx imagetools inspect "ghcr.io/owynrichen/owyn.ai:${{ steps.tag.outputs.value }}" > /dev/null
+
+      - name: Install kustomize
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -sSL https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.1/kustomize_v5.7.1_linux_amd64.tar.gz | tar xz -C "$HOME/bin"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Bump the prod overlay and push to main
+        env:
+          TAG: ${{ steps.tag.outputs.value }}
+        run: |
+          (cd deploy/k8s/overlays/prod && kustomize edit set image "ghcr.io/owynrichen/owyn.ai:$TAG")
+          if git diff --quiet; then echo "already at $TAG"; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "deploy: owyn-ai $TAG"
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

@@ -1,0 +1,18 @@
+# Scopes the owyn.ai Applications to this repo and the owyn-ai namespace; no cluster-scoped kinds but Namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: owyn-ai
+spec:
+  description: owyn.ai
+  sourceRepos:
+    - https://github.com/owynrichen/owyn.ai.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: owyn-ai
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

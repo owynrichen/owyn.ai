@@ -1,0 +1,19 @@
+# Owyn's home cluster (k3s, Traefik behind a Cloudflare tunnel), layered on the base by overlays/prod.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - networkpolicy.yaml
+patches:
+  # k3s' Traefik on the web entrypoint (port 80) only: TLS ends at Cloudflare, and the cloudflared LXC forwards plain
+  # HTTP to a node IP:80 with httpHostHeader set to the host. Traefik passes the /ws WebSocket upgrade natively.
+  - patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          traefik.ingress.kubernetes.io/router.entrypoints: web
+      - op: add
+        path: /spec/ingressClassName
+        value: traefik
+    target:
+      kind: Ingress
+      name: owyn-ai

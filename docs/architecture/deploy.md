@@ -1,0 +1,85 @@
+# Deploy
+
+owyn.ai runs as one stateless container on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
+The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging, observability,
+storage or backups.
+
+## Topology
+
+```mermaid
+flowchart LR
+  B[Browser] -->|HTTPS + WSS| CF[Cloudflare edge<br/>TLS ends here]
+  CF -->|tunnel| CFD[cloudflared LXC]
+  CFD -->|HTTP node IP:80<br/>Host: owyn.ai| T[Traefik<br/>kube-system, web entrypoint]
+  T -->|:3000 /, /api, /ws| P[owyn-ai pod<br/>namespace owyn-ai]
+  P -->|HTTPS 443| EL[ElevenLabs TTS]
+  P -->|HTTPS 443| WAI[Cloudflare Workers AI<br/>STT + LLM]
+```
+
+The NetworkPolicy (`deploy/k8s/components/home/networkpolicy.yaml`) denies everything else: ingress only from
+Traefik on 3000, egress only to kube-dns and public (non-private) addresses on 443. A future LAN LLM (the art PC)
+needs its own egress rule there.
+
+## Image
+
+`Dockerfile`: multi-stage on `node:26-bookworm-slim`. The build stage runs `npm ci` and `npm run build` (Vite ->
+`dist/`), then prunes dev dependencies. The runtime stage has no npm/npx/corepack, runs as `node` (uid 1000) with
+`node_modules/.bin/tsx server/src/main.ts`, serves `dist/` and `/api/health` on `PORT` 3000, and works with a
+read-only root filesystem (only `/tmp` is written, an emptyDir in the cluster).
+
+CI (`.github/workflows/ci.yml`): `check` (typecheck + build) on PRs and pushes; on pushes to `main`, `image` pushes
+`ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`. The
+package must be public so the cluster pulls it without `imagePullSecrets`.
+
+## GitOps flow
+
+1. Push to `main` -> CI publishes the image.
+2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). It runs `kustomize edit set image`
+   in `deploy/k8s/overlays/prod` and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
+   gets a branch ruleset, switch to a deploy key that can bypass it (as wiz-war does).
+3. Argo CD (`owyn-ai-prod`, auto-sync with prune + self-heal) rolls the Deployment. Rollback = revert the deploy
+   commit.
+
+Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-env` ConfigMap, Deployment, Service,
+Ingress), `components/home` (Traefik + NetworkPolicy), `overlays/prod` (host, env, image tag, persona, secrets),
+`argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Application `owyn-ai-prod`; `root.yaml` is the app-of-apps,
+applied once by hand). The repo is public, so Argo CD needs no repo credentials.
+
+Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
+`kustomize build --enable-alpha-plugins --enable-exec deploy/k8s/overlays/prod` with `ksops` on PATH and the age key.
+
+## Secrets
+
+Secret `owyn-ai-secrets` (`deploy/k8s/overlays/prod/secret.enc.yaml`, SOPS + age, decrypted by KSOPS in Argo CD's
+repo-server): `ELEVENLABS_API_KEY`, `CF_API_TOKEN`, `LLM_API_KEY`. `.sops.yaml` uses the same age key as wiz-war;
+Argo CD's KSOPS install and the `argocd/sops-age` key are cluster-wide (in the `argocd` namespace), so nothing more
+is needed in Argo CD.
+
+Non-secret config is in the `owyn-ai-env` ConfigMap: `ALLOWED_ORIGINS`, `PERSONA_FILE`, `CF_ACCOUNT_ID`,
+`LLM_BASE_URL` (Workers AI OpenAI-compatible endpoint
+`https://api.cloudflare.com/client/v4/accounts/<CF_ACCOUNT_ID>/ai/v1`), `LLM_MODEL`
+(`@cf/google/gemma-4-26b-a4b-it` as a starting choice), STT/TTS providers and `ELEVENLABS_VOICE_ID`.
+
+## Persona
+
+`deploy/k8s/overlays/prod/persona.md` becomes the `owyn-persona` ConfigMap (configMapGenerator), mounted read-only
+at `/config/persona.md` (`PERSONA_FILE`). Edit it and push: no image rebuild. The server re-reads the file per
+session; the generator's name hash changes, so the Deployment rolls too.
+
+## First deploy checklist (by hand, in order)
+
+1. Cloudflare: create an API token with **Account > Workers AI** permission for the account; note the account id.
+2. Replace `REPLACE_WITH_CF_ACCOUNT_ID` (twice) in `deploy/k8s/overlays/prod/kustomization.yaml`.
+3. Fill a copy of `deploy/k8s/overlays/prod/secret.example.yaml` (ElevenLabs key; the Cloudflare token as both
+   `CF_API_TOKEN` and `LLM_API_KEY`), then from the repo root
+   `sops -e <filled copy> > deploy/k8s/overlays/prod/secret.enc.yaml` (the rule in `.sops.yaml` matches the output
+   path; easiest is to edit `secret.example.yaml` in place, encrypt, then `git checkout` it). Never commit plaintext.
+   Argo CD can't sync until `secret.enc.yaml` exists.
+4. Commit and push; wait for CI's `image` job.
+5. GitHub -> Packages -> `owyn.ai` -> Package settings -> Change visibility -> **Public** (GHCR packages start
+   private).
+6. Run the **promote** workflow (empty tag).
+7. `kubectl -n argocd apply -f deploy/k8s/argocd/root.yaml`.
+8. cloudflared LXC: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
+   the DNS record for `owyn.ai` (CNAME to the tunnel, proxied).
+9. Check: `kubectl -n owyn-ai get pods`, then `https://owyn.ai/api/health`.

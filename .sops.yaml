@@ -1,0 +1,8 @@
+# SOPS encryption rules (docs/architecture/deploy.md#secrets). Only Secret values (data/stringData) in
+# deploy/k8s/**/secret.enc.yaml are encrypted; keys stay readable in diffs. Same age key as wiz-war (Argo CD's
+# argocd/sops-age Secret already holds its private half). Encrypt with
+#   sops -e deploy/k8s/overlays/prod/secret.example.yaml > deploy/k8s/overlays/prod/secret.enc.yaml
+creation_rules:
+  - path_regex: deploy/k8s/.*secret\.(example|enc)\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age194nhmhy79eta8elftnz0x9mqg6eylyh6e3mkwax6wna4jv8spclsxqdcc2

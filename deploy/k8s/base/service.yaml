@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: owyn-ai
+  labels:
+    app.kubernetes.io/name: owyn-ai
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: owyn-ai
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

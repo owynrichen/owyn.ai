@@ -1,0 +1,18 @@
+# Restricts the app-of-apps root (root.yaml): this repo only, the argocd namespace only, no cluster-scoped kinds, and
+# only Applications and AppProjects. A change here can't deploy workloads elsewhere; workloads go through the
+# owyn-ai project's Applications.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: owyn-ai-root
+spec:
+  description: owyn.ai app-of-apps root (deploy/k8s/argocd)
+  sourceRepos:
+    - https://github.com/owynrichen/owyn.ai.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: argoproj.io, kind: Application }
+    - { group: argoproj.io, kind: AppProject }

@@ -1,0 +1,30 @@
+# Auto-sync with prune and self-heal: git is the only way to change what runs (promotion is a tag-bump commit).
+# The namespace carries Prune=false/Delete=false. Rollback = revert the commit.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: owyn-ai-prod
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: owyn-ai
+  source:
+    repoURL: https://github.com/owynrichen/owyn.ai.git
+    targetRevision: main
+    path: deploy/k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: owyn-ai
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

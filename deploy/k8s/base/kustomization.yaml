@@ -1,0 +1,15 @@
+# owyn.ai on k3s (docs/architecture/deploy.md). Generic and stateless: no storage, no ingress class. components/home
+# adds Traefik and the NetworkPolicy; overlays/prod pins the image, hostname, persona and secrets.
+# Render: kubectl kustomize deploy/k8s/base
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: owyn-ai
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: owyn-ai
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

@@ -1,0 +1,87 @@
+# One stateless replica. The persona comes from the owyn-persona ConfigMap (generated in the overlay) mounted
+# read-only at /config. It can be replaced without an image rebuild: the server re-reads PERSONA_FILE at every
+# session start, so a ConfigMap volume update alone would take effect; with configMapGenerator the name hash
+# changes, which rolls the Deployment instead (fine: sessions are short-lived).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: owyn-ai
+  labels:
+    app.kubernetes.io/name: owyn-ai
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: owyn-ai
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: owyn-ai
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: owyn-ai
+          image: ghcr.io/owynrichen/owyn.ai
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: owyn-ai-env
+            - secretRef:
+                name: owyn-ai-secrets
+          # I/O bound (proxies STT/LLM/TTS calls), so small requests
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: '1'
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: persona
+              mountPath: /config
+              readOnly: true
+            # tsx's compile cache and any temp files
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: persona
+          configMap:
+            name: owyn-persona
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi

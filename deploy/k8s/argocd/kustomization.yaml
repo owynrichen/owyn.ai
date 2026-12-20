@@ -1,0 +1,8 @@
+# Argo CD objects for owyn.ai (the app-of-apps target: root.yaml points here). Lives in the argocd namespace.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - project.yaml
+  - project-root.yaml
+  - owyn-ai-prod.yaml

@@ -1,0 +1,14 @@
+.git
+.github
+.beads
+.opencode
+.env
+.env.*
+node_modules
+dist
+deploy
+docs
+tools
+data
+*.md
+!config/*.md

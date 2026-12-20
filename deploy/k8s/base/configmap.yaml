@@ -1,0 +1,13 @@
+# Non-secret server environment (server/src/config.ts). Secrets (API keys) come from the owyn-ai-secrets Secret
+# (SOPS-encrypted in the prod overlay). PORT, STATIC_DIR and NODE_ENV are image defaults.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: owyn-ai-env
+data:
+  ALLOWED_ORIGINS: https://owyn.example.com
+  # the persona ConfigMap volume (overlays set it; see deployment.yaml)
+  PERSONA_FILE: /config/persona.md
+  STT_PROVIDER: workers-ai
+  STT_MODEL: '@cf/openai/whisper-large-v3-turbo'
+  TTS_PROVIDER: elevenlabs
