@@ -35,11 +35,11 @@ patches:
     # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
     - op: add
       path: /data/CF_ACCOUNT_ID
-      value: REPLACE_WITH_CF_ACCOUNT_ID
+      value: d6d2dc65016b0d0fe75f5d52d0e82bf7
     # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
     - op: add
       path: /data/LLM_BASE_URL
-      value: https://api.cloudflare.com/client/v4/accounts/REPLACE_WITH_CF_ACCOUNT_ID/ai/v1
+      value: https://api.cloudflare.com/client/v4/accounts/d6d2dc65016b0d0fe75f5d52d0e82bf7/ai/v1
     # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
     - op: add
       path: /data/LLM_MODEL
