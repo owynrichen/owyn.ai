@@ -1,0 +1,220 @@
+# Voice latency: budget and plan
+
+What a visitor waits between finishing a sentence and hearing Owyn answer (time to first audio, TTFA), where that
+time goes today, the options for cutting it, and the plan. Bead `owyn-5uy.7`; the follow-up work is filed as beads
+under `owyn-5uy` (see the end of this page).
+
+## 1. Measured budget (2026-12-22)
+
+Sources:
+
+- **Live site**, Owyn on his phone (`kubectl -n owyn-ai logs deploy/owyn-ai`, the per-turn line from
+  `server/src/main.ts`; times are from `audio.end` arriving at the server). Three voice turns: STT 1509 / 1564 /
+  1778 ms, first text 2356 / 2886 / 2800 ms, first audio 2552 / 3119 / 3007 ms.
+- **Per-stage probe**, `scripts/latency-probe.ts`, run from the Mac on the same home network as the cluster, prod
+  models and voice, 4.5 s synthetic utterance (`say`), 3-6 calls per stage (about 40 paid calls in total, well under
+  a cent). Secrets came from `sops -d` into the process environment only.
+- **Network**, TCP+TLS handshake timed with Node from inside the pod.
+- **Client**, constants in `src/vad.ts` (`hangoverMs` 700) and `src/player.ts` (`LEAD` 0.12 s).
+
+| Stage (in order on the critical path) | Today p50 | p90 / range | Source |
+| --- | --- | --- | --- |
+| Endpointing: VAD silence hangover | 700 ms | fixed | `DEFAULT_VAD.hangoverMs` |
+| Upload tail + `audio.end` (frames already streamed during speech) | ~30 ms | | RTT phone → Cloudflare → pod |
+| STT: Whisper large-v3-turbo, Workers AI REST, 4.5 s clip | 2570 ms (probe), 1560 ms (live, shorter clips) | p90 7030 ms, min 1080 | probe, live logs |
+| LLM (Gemma 4 26B A4B, Workers AI): first token | 390 ms | p90 430 | probe |
+| LLM: first complete sentence (what TTS waits for) | 1070 ms | p90 1840, min 470 | probe |
+| Llama Guard 3 8B check of that sentence (serial: starts when the sentence is complete) | 170 ms | p90 500-750 | probe |
+| (Llama Guard on the input: parallel with the LLM, off the critical path) | 170 ms | p90 500 | probe |
+| ElevenLabs flash v2.5 first audio bytes (HTTP stream) | 165 ms | p90 215 | probe; live "first audio - first text" 200-230 ms |
+| Downlink + player lead | ~30 + 120 ms | | `LEAD` |
+| **Perceived TTFA** | **~3.6-3.9 s** | **5+ s** | sum; matches Owyn's 3-4 s |
+
+The server part (STT + LLM first sentence + guard + TTS) is 2.5-3.1 s live; the client adds ~0.85 s.
+
+Network is not the problem. From the pod (Portland k3s), a fresh TCP+TLS handshake takes 17-21 ms to
+`api.cloudflare.com` (anycast, colo SEA) and 26-33 ms to `api.elevenlabs.io` (34.8.184.191, Google Cloud, North
+America); DNS is 2 ms cached, ~20 ms cold. A cold connection per request costs at most ~30 ms.
+
+Candidates measured the same way (not in prod):
+
+| Candidate | p50 | Notes |
+| --- | --- | --- |
+| Deepgram Nova-3 on Workers AI, REST, same clip | ~510 ms (n=4, 480-675) | 5x faster than Whisper; misheard "Owyn" as "alan" (fix with `keyterm`) |
+| Whisper (base, `@cf/openai/whisper`) | ~1230 ms (n=4) | smaller is not much faster: queueing dominates |
+| Llama 3.1 8B instruct fast: first sentence | 210 ms (n=3) | 5x faster than Gemma; persona quality unproven |
+| ElevenLabs flash `optimize_streaming_latency=3` | 172 ms (n=3) | no gain over default; deprecated knob |
+| ElevenLabs turbo v2.5 | 165 ms (n=3) | same first-byte as flash from here |
+
+Takeaways, biggest first: **STT is ~45% of the wait** (and has an ugly tail), **the LLM's first sentence ~25%**,
+**the VAD hangover ~20%**. Moderation and TTS are ~0.17 s each. Samples are small: rerun the probe and watch the
+new stage metrics (below) before and after each change.
+
+```mermaid
+gantt
+  title Today: end of speech to first audio (p50, ms)
+  dateFormat x
+  axisFormat %L
+  section Client
+  VAD hangover 700        :a, 0, 700
+  section Server
+  STT Whisper 1600        :b, 730, 2330
+  LLM first sentence 1000 :c, 2330, 3330
+  Guard sentence 170      :d, 3330, 3500
+  TTS first bytes 170     :e, 3500, 3670
+  section Client
+  Downlink + lead 150     :f, 3670, 3820
+```
+
+## 2. Options
+
+Savings are p50 against today. Protocol fit: the client only knows `shared/protocol.ts`; everything here except
+server-side endpointing stays behind the server's engine interfaces.
+
+### STT
+
+| Option | Saves | Cost | Complexity / risk |
+| --- | --- | --- | --- |
+| **Nova-3 on Workers AI, REST** (`@cf/deepgram/nova-3`, raw audio body) | ~1.0-2.0 s, and the tail | $0.0052/min vs Whisper $0.0005/min ([pricing][cf-pricing]): ~$0.0004 per 5 s turn | Small: a body-format variant of the existing adapter, `STT_MODEL` switch. Add `keyterm=Owyn` |
+| **Streaming STT while the visitor talks**: Flux (`@cf/deepgram/flux`, WebSocket, built-in end-of-turn with `eot_threshold`, `eager_eot_threshold`, `keyterm`) or Nova-3 WebSocket ([flux][cf-flux], [nova-3][cf-nova3]) | transcript ready ~100-200 ms after speech stops: another ~0.3 s over REST Nova-3, and enables the endpointing items below | Flux $0.0077/min, Nova-3 WS $0.0092/min | Medium: the client already streams 20 ms frames during speech, so the server just forwards them; no client change. Needs a WS client to Workers AI, reconnects, metering by streamed seconds |
+| ElevenLabs Scribe v2 Realtime (~150 ms partials, $0.22-0.39/h) ([pricing][el-pricing], [blog][el-latency]) | as Flux | similar | Second STT vendor and key; Flux on the account we already use is simpler |
+| AssemblyAI Universal streaming, Deepgram direct | as Flux | similar | Another vendor and secret; no advantage over Flux via Workers AI |
+| Smaller Whisper on Workers AI | ~0.3 s | cheaper | Measured: queueing, not model size, dominates. Not worth it |
+| Local whisper.cpp / faster-whisper on the art PC | ~0.3 s warm on GPU, no queue | free | The GPU is shared with wiz-war and Blender (one job at a time), and the art PC is not a service. Right for the offline installation, wrong for the public site |
+
+### Endpointing
+
+| Option | Saves | Risk |
+| --- | --- | --- |
+| Shorter energy-VAD hangover (700 → 450-500 ms) | 200-250 ms | Cuts off slow talkers mid-pause; needs device testing (`owyn-5uy.4`) |
+| Semantic end of turn from Flux (`eot_threshold`, with `eot_timeout_ms` as the fallback) | typically 300-500 ms vs a 700 ms timer ([Deepgram Flux][dg-flux]) | Needs server-decided end of turn: an additive server → client message (e.g. `input.endpoint`) so the client stops sending and shows "thinking". Push-to-talk keeps `audio.end` |
+| Smart Turn v3 (8 MB ONNX audio model, ~12-65 ms CPU) on the server or client ([Smart Turn][smart-turn]) | as above | Another model to host; redundant if Flux is used |
+| Shorter silence plus a transcript check (ends with `.?!`, not "and/so/um") | 200-300 ms | Cheap heuristic on partials; needs streaming STT |
+| **Speculative LLM start** on Flux `EagerEndOfTurn`; cancel on `TurnResumed`, restart if the final transcript differs | hides most of the endpoint wait: ~300-500 ms | Wasted LLM tokens on resumed turns (cheap); never start TTS or a filler until the real end of turn, so nothing is spoken twice |
+
+### LLM
+
+| Option | Saves | Notes |
+| --- | --- | --- |
+| Cut the first chunk at a clause (`,` `;` `:` or ~40 chars) instead of a full sentence | ~300-500 ms (first token is at 390 ms but the first sentence at 1070 ms) | `SentenceChunker` only; slightly choppier prosody on the first clause (pass `previous_text`, already done) |
+| Faster model: Llama 3.1 8B fast measured 210 ms to first sentence vs 1070 ms; also check Gemma 4 smaller variants, or another provider via the OpenAI-compatible adapter (Groq, Cerebras) | 0.5-0.8 s | `LLM_MODEL` config only. Persona voice, disclosure and refusal behaviour must pass `scripts/eval-guardrails.ts` first |
+| Shorter system prompt (guardrails + persona) | small (prefill) | Measure tokens first; guardrails must not shrink |
+| Prompt caching / warm connection | <50 ms | Workers AI does prefix caching itself; keep-alive saves one handshake (~20 ms) |
+| Thinking disabled | already done | `LLM_EXTRA_BODY` |
+
+### Moderation (stay consistent with [security](security.md))
+
+Today the input check runs alongside the LLM (free), and each sentence is checked before it is shown or spoken, so
+the first sentence pays one serial Llama Guard call: 170 ms p50, 500-750 ms p90, plus a 4 s timeout that fails
+closed.
+
+| Option | Saves | Safety tradeoff |
+| --- | --- | --- |
+| Keep per-sentence checks, but check the smaller first clause (follows the chunker change) | 0 extra; Guard time is mostly fixed overhead | None |
+| Tighter timeout (4 s → 1.5 s) and one retry | cuts the tail only | Still fails closed; more refusals during a Workers AI hiccup |
+| Release the first chunk after the input check only, check it in parallel with TTS, and cut audio plus show the refusal if it fails | ~170 ms (p90 0.5+ s) | **Breaks the "nothing unsafe is spoken" rule**: up to one clause could play in Owyn's voice. Not recommended unless Owyn changes the policy in DECISIONS |
+| Input check plus a cheap local output filter (regex/wordlist) instead of Llama Guard per sentence | ~170 ms | Much weaker on output; not recommended for a public clone of a real person |
+
+Recommendation: keep the policy, take the savings from the smaller first chunk and the timeout tail.
+
+### TTS (ElevenLabs)
+
+| Option | Saves | Notes |
+| --- | --- | --- |
+| Flash v2.5 (current) vs turbo v2.5 | 0 | Measured equal first bytes (165 ms); flash is half the price |
+| `optimize_streaming_latency` | 0 | Measured no gain; deprecated in favour of flash |
+| WebSocket `stream-input`, one socket per turn, text sent as tokens arrive, `chunk_length_schedule` small first ([guide][el-latency]) | ~50-150 ms (no per-sentence HTTP setup, first audio before the sentence ends) | Medium: replaces `previous_text` stitching; alignment arrives per chunk (visemes need rework). Conflicts with per-sentence moderation unless text is only pushed after its check |
+| Keep-alive / HTTP/2 / pre-warmed connection | ~20-30 ms per cold call | Node's `fetch` (undici) already pools with keep-alive; idle sockets close after ~4 s, so the first call of a turn is often cold. A custom `Agent` with a longer `keepAliveTimeout`, or a cheap warm-up when the VAD fires `start` |
+| Instant clone rather than Professional clone | some tens of ms ([guide][el-latency]) | Only if the voice is a PVC; quality call for Owyn |
+| Eleven v4 Turbo (~100 ms median, clones supported) ([v4 Turbo][el-v4]) | ~50 ms, better expression | Re-check viseme alignment and price |
+
+### Speech to speech and realtime
+
+All would sit behind a new `SpeechToSpeechEngine` (a `ConversationEngine` that consumes the input audio stream
+instead of a transcript and emits the same `audio.start` / binary / `visemes` / `reply.text.*` messages). The
+client stays as it is. Voice must stay Owyn's clone, and moderation of what is spoken must still happen before audio
+reaches the visitor, which most of these make hard.
+
+| Option | TTFA | Voice clone | Fit |
+| --- | --- | --- | --- |
+| ElevenLabs Agents (custom LLM, our clone, Flash/v4, built-in turn taking) ([LLM docs][el-agents]) | ~0.7-1 s claimed | yes | Strongest drop-in: same voice and vendor. Loses our per-sentence Llama Guard gate unless we put our own LLM endpoint (with checks) behind their "custom LLM"; visemes need their alignment events; cost per minute is higher |
+| OpenAI Realtime | ~0.5-0.8 s | custom voices need a consent recording and access ([custom voices][oai-voices]); not an ElevenLabs clone | Lip-sync from audio only; output moderation runs after speech. Not now |
+| Gemini Live (Gemini 4 Live) | ~0.5-0.8 s | per-session voice replication on Tier 3 projects ([voice docs][gemini-voice]) | Same moderation and lip-sync gaps; replicated voice quality unknown |
+| Open-weight full duplex (Kyutai Moshi ~200 ms on an L4; Unmute STT/TTS around any LLM) ([Moshi][moshi], [Unmute][unmute]) | ~0.2-0.5 s on a GPU | Unmute TTS does short-sample cloning; Moshi does not | The future local installation mode on the art PC (dedicated GPU), not the public site |
+
+### Infra
+
+- Pod in Portland, providers reached in 17-33 ms per handshake; moving the pod (e.g. a Cloudflare Worker or
+  Container in front of Workers AI) saves tens of ms, not seconds. Not worth it now.
+- Visitor ↔ pod goes through the Cloudflare tunnel: one RTT to the nearest colo plus the tunnel hop (~20-40 ms in
+  the US). Fine.
+- WebSocket frames: 20 ms input frames are already streamed during speech, so only the last frames and
+  `audio.end` are on the critical path. Output PCM chunks arrive as ElevenLabs sends them.
+- DNS: cached in-cluster (2 ms); cold lookup ~20 ms once.
+
+### Client
+
+- VAD `hangoverMs` 700 ms is the single biggest client cost (see endpointing). `startMs` 120 ms does not affect
+  TTFA.
+- The mic worklet posts 20 ms frames: adds at most 20 ms. Fine.
+- Player `LEAD` 120 ms before the first sample: 60-80 ms is usually safe on the home connection; on phones keep
+  ~100 ms. Saves ~40 ms.
+- AudioContext is already running (shared with the mic), so no resume delay on first audio.
+
+## 3. Plan
+
+The target is **perceived TTFA p50 under 1.5 s**, with the filler work (`owyn-cfg.5`) covering what is left so the
+visitor always gets a reaction within ~200 ms.
+
+| Phase | Items | Expected p50 TTFA |
+| --- | --- | --- |
+| Today | | ~3.7 s (server 2.5-3.1 s) |
+| 0. Measure | Stage timings as metrics and in the `?debug=1` overlay | same, but visible |
+| 1. Quick wins (config or a few lines) | Nova-3 REST STT with `keyterm` (−1.1 s), first chunk at a clause (−0.4 s), VAD hangover 500 ms (−0.2 s), Guard timeout 1.5 s (tail), keep-alive agent and player lead 80 ms (−0.05 s); evaluate a faster LLM (−0.5 s more if it passes the guardrail eval) | **~1.9-2.1 s** (~1.5 s with a faster LLM) |
+| 2. Medium | Streaming STT (Flux) fed during speech with semantic end of turn (−0.3-0.5 s), speculative LLM start on eager end of turn (−0.2-0.4 s), ElevenLabs WebSocket TTS (−0.1 s) | **~1.1-1.3 s** |
+| 3. Large | ElevenLabs Agents as a `SpeechToSpeechEngine` spike (keeping the gate), local S2S/Unmute stack for the installation | ~0.8 s (site), ~0.5 s (local) |
+
+Beads (dependency order): `owyn-5uy.8` metrics → phase 1 `.9` Nova-3, `.10` clause chunk, `.11` VAD/lead,
+`.12` keep-alive + Guard timeout, `.13` faster-LLM eval → phase 2 `.14` Flux streaming STT (after `.9`, `.11`),
+`.15` speculative start (after `.14`), `.16` WebSocket TTS (after `.10`) → phase 3 `.17` ElevenLabs Agents spike.
+`owyn-5uy.6` is superseded by `.9`/`.11`/`.14`.
+
+### How this meets the fillers (`owyn-cfg.5`)
+
+- Fillers start on the client's end-of-turn signal (VAD `end`, push-to-talk release, or a future server
+  `input.endpoint` from Flux); never on an eager or speculative end of turn, which can be retracted.
+- As TTFA drops, a filler often won't be needed: play one only if no `audio.start` has arrived within a short
+  delay (~300-400 ms), and let real audio pre-empt or follow it cleanly. After phase 2, most turns should need only
+  the thinking animation.
+- Measure TTFA to the first *reply* sample, not the filler, so the metrics stay honest; log filler use separately.
+- Fillers are pre-baked audio on the client: no protocol change and no added server work on the critical path.
+
+## Sources (fetched 2026-12-22)
+
+- [cf-pricing]: https://developers.cloudflare.com/workers-ai/platform/pricing (Whisper $0.0005/min; Nova-3 $0.0052/min REST, $0.0092/min WS)
+- [cf-flux]: https://developers.cloudflare.com/workers-ai/models/flux (WebSocket, $0.0077/min, eot/eager-eot/keyterm parameters)
+- [cf-nova3]: https://developers.cloudflare.com/workers-ai/models/nova-3
+- [dg-flux]: https://developers.deepgram.com/docs/flux/quickstart
+- [smart-turn]: https://github.com/pipecat-ai/smart-turn and https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/smart-turn-overview
+- [el-latency]: https://elevenlabs.io/blog/voice-agent-latency-optimization (updated 2026-12-22: budget example, WebSocket input, IVC vs PVC, player buffer)
+- [el-pricing]: https://elevenlabs.io/pricing/api (Scribe v2 Realtime)
+- [el-agents]: https://elevenlabs.io/docs/eleven-agents/customization/llm
+- [el-v4]: https://elevenlabs.io/agents/v4-turbo
+- [oai-voices]: https://developers.openai.com/api/docs/guides/custom-voices
+- [gemini-voice]: https://ai.google.dev/gemini-api/docs/voice-replication
+- [moshi]: https://github.com/kyutai-labs/moshi
+- [unmute]: https://kyutai.org/blog/2025-05-22-unmute
+
+[cf-pricing]: https://developers.cloudflare.com/workers-ai/platform/pricing
+[cf-flux]: https://developers.cloudflare.com/workers-ai/models/flux
+[cf-nova3]: https://developers.cloudflare.com/workers-ai/models/nova-3
+[dg-flux]: https://developers.deepgram.com/docs/flux/quickstart
+[smart-turn]: https://github.com/pipecat-ai/smart-turn
+[el-latency]: https://elevenlabs.io/blog/voice-agent-latency-optimization
+[el-pricing]: https://elevenlabs.io/pricing/api
+[el-agents]: https://elevenlabs.io/docs/eleven-agents/customization/llm
+[el-v4]: https://elevenlabs.io/agents/v4-turbo
+[oai-voices]: https://developers.openai.com/api/docs/guides/custom-voices
+[gemini-voice]: https://ai.google.dev/gemini-api/docs/voice-replication
+[moshi]: https://github.com/kyutai-labs/moshi
+[unmute]: https://kyutai.org/blog/2025-05-22-unmute
