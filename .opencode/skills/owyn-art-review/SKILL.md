@@ -5,7 +5,7 @@ description: Review Owyn's head model - likeness and uncanny-valley checks, ligh
 
 # Art review
 
-Load `owyn-blender-conventions` first. Screenshots go to the share's `review/<id>/` (never into git).
+Load `owyn-blender-conventions` first. Screenshots go to the share's `review/<id>/` (never into git). Agents review clay (untextured) renders only: textured screenshots show photo-derived skin and must not be read into a model; Owyn reviews those.
 
 ## In Blender
 

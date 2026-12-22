@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// Post-process and verify a head GLB (owyn-export §5).
+//   node tools/art-glb.mjs fix   <in.glb> <out.glb> [sceneName]   keep one scene, strip Blender ".NNN" name suffixes
+//   node tools/art-glb.mjs check <file.glb>                        list meshes/targets, verify the 67 required names
+// gltf-transform and meshoptimizer aren't repo deps: point GLTF_TRANSFORM_DIR at a folder where
+// `npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer` was run.
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const dir = process.env.GLTF_TRANSFORM_DIR;
+if (!dir) {
+  console.error('set GLTF_TRANSFORM_DIR (see header)');
+  process.exit(2);
+}
+const req = createRequire(path.join(path.resolve(dir), 'package.json'));
+const load = (m) => import(pathToFileURL(req.resolve(m)).href);
+const { NodeIO } = await load('@gltf-transform/core');
+const { ALL_EXTENSIONS } = await load('@gltf-transform/extensions');
+const { prune } = await load('@gltf-transform/functions');
+const { MeshoptDecoder, MeshoptEncoder } = await load('meshoptimizer');
+await MeshoptDecoder.ready;
+await MeshoptEncoder.ready;
+const io = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+
+const ARKIT = `browDownLeft browDownRight browInnerUp browOuterUpLeft browOuterUpRight cheekPuff cheekSquintLeft
+cheekSquintRight eyeBlinkLeft eyeBlinkRight eyeLookDownLeft eyeLookDownRight eyeLookInLeft eyeLookInRight
+eyeLookOutLeft eyeLookOutRight eyeLookUpLeft eyeLookUpRight eyeSquintLeft eyeSquintRight eyeWideLeft eyeWideRight
+jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight mouthFrownLeft mouthFrownRight
+mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight
+mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mouthSmileRight mouthStretchLeft
+mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight tongueOut`.split(/\s+/);
+const VISEMES = 'sil PP FF TH DD kk CH SS nn RR aa E I O U'.split(' ').map((v) => `viseme_${v}`);
+const REQUIRED = [...ARKIT, ...VISEMES];
+const strip = (n) => n.replace(/\.\d{3}$/, '');
+
+const [cmd, file, out, sceneName] = process.argv.slice(2);
+const doc = await io.read(file);
+const root = doc.getRoot();
+
+if (cmd === 'fix') {
+  const scenes = root.listScenes();
+  const keep = scenes.find((s) => s.getName() === sceneName) ?? scenes[0];
+  for (const s of scenes) if (s !== keep) s.dispose();
+  root.setDefaultScene(keep);
+  await doc.transform(prune());
+  for (const x of [...root.listNodes(), ...root.listMeshes()]) x.setName(strip(x.getName()));
+  await io.write(out, doc);
+  console.log(`wrote ${out}: scene "${keep.getName()}", nodes ${root.listNodes().map((n) => n.getName()).join(', ')}`);
+} else if (cmd === 'check') {
+  let ok = true;
+  for (const m of root.listMeshes()) {
+    const names = m.getExtras().targetNames ?? [];
+    const tris = m.listPrimitives().reduce((a, p) => a + (p.getIndices()?.getCount() ?? 0) / 3, 0);
+    const missing = names.length ? REQUIRED.filter((n) => !names.includes(n)) : [];
+    console.log(`${m.getName()}: ${tris} tris, ${names.length} targets${missing.length ? `, MISSING ${missing.join(' ')}` : ''}`);
+    if (m.getName() === 'head' && (names.length === 0 || missing.length)) ok = false;
+  }
+  if (!root.listMeshes().some((m) => m.getName() === 'head')) ok = false;
+  console.log(ok ? 'OK: head has all 52 ARKit + 15 viseme targets' : 'FAIL');
+  process.exit(ok ? 0 : 1);
+} else {
+  console.error('usage: art-glb.mjs fix|check ...');
+  process.exit(2);
+}

@@ -52,6 +52,29 @@ Checked 2026-12-21. Re-verify versions, VRAM and licences before committing to o
 
 Main risks: likeness from casual photos (A) is generic: treat A as a stand-in; baked lighting in projected or scanned textures (de-light); hair, the hardest part for realism on the web; morph-target size on mobile (see budgets); licences (vet every free repo; avoid FLAME/MetaHuman).
 
+## 3a. Lessons from Track A (2026-12-21)
+
+- **Never look at the photos or photo-textured renders yourself**: reading an image sends it to the model API.
+  Sort photos by local MediaPipe head pose/blendshapes/sharpness, sample colours numerically, review in clay
+  (single-colour Workbench) only, and leave textured renders on the share for Owyn.
+- Vetted tools: `face-to-blendshape-3d` is a face mask, not a head; `photo2head-studio` has no licence. Route
+  used instead: MediaPipe (Mac, offline) + MPFB2 template in Blender, scripted in `tools/blender/` (see
+  `docs/art/pipeline.md`). Rebuild: `build_head_a` → `head_a_fit` → `head_a_parts` → `head_a_keys` → `head_a_sweep`.
+- MPFB2 install: the art PC's Blender gets 403 from extensions.blender.org downloads (User-Agent); download on
+  the Mac (`curl -A "Blender/5.3"`, check the sha256 from the API), put it in `scripts/vendor/`, unzip into
+  `extensions/user_default/mpfb` and enable `bl_ext.user_default.mpfb` (`package_install_files` silently failed).
+- MPFB expression units (`data/targets/expression/units/caucasian/*.target.gz`) map well to ARKit; MakeHuman
+  "left" is +X = the character's left. Split symmetric units with a soft midline mask; jaw keys for
+  `teeth-lower`/`tongue` are a rigid rotation about a TMJ pivot fitted to the chin motion of `mouth-open`.
+- RBF landmark warp: small sigma/regularisation overshoots (26 mm bumps); sigma 0.03 m, reg 0.05 stays ≤ 6 mm.
+- The art PC session holds wiz-war data: **prefix every datablock with the asset id**. Reusing `skin`/`eye`
+  overwrote wiz-war materials once (restored from their `.001` twins); our `head` became `head.002`, fixed in
+  the GLB by `tools/art-glb.mjs fix`. Work in a separate scene; export with selection, not
+  `use_active_collection` (it exported every scene), and save the asset with `bpy.data.libraries.write` so the
+  session file isn't touched. Don't wrap `export_scene.gltf` in `temp_override(window=...)`: it hung Blender.
+- Shape keys on the helper parts block `modifier_apply`: `shape_key_clear()` first. Windows SMB can lag a few
+  seconds after copying scripts to `scripts/`; retry the `exec` if the file "doesn't exist".
+
 ## 4. Required shape keys (exact names, case-sensitive)
 
 Every mesh that deforms carries the same key set (missing keys may be omitted on eyes/teeth/tongue, but on `head` all 67 must exist). The client keys off these names via `morphTargetDictionary`.

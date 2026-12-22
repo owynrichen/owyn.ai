@@ -62,7 +62,10 @@ Don't commit `public/models/<id>.glb` until Owyn approves it (privacy).
 
 ```sh
 npx @gltf-transform/cli inspect public/models/<id>.glb
+GLTF_TRANSFORM_DIR=<dir with gltf-transform + meshoptimizer installed> node tools/art-glb.mjs check public/models/<id>.glb
 ```
+
+(`node tools/art-glb.mjs fix <raw> <fixed> <scene>` before optimising drops extra scenes and Blender `.NNN` name suffixes.)
 
 - Size within budget (`owyn-likeness` §5), triangle counts, texture sizes, ≤ 8 meshes.
 - Morph targets: every deforming mesh lists its targets; `head` has all 52 ARKit + 15 `viseme_*` names. Quick name check:
