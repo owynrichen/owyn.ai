@@ -81,6 +81,7 @@ Time to the first clause (3 questions, prod persona) and `scripts/eval-guardrail
 
 Revisit DeepSeek V4.1 flash (about −250 ms) if the eval rule is made precise and it then passes 3 clean runs; the
 small fast models need a stronger refusal layer than prompt guardrails before they can speak for Owyn.
+
 ## 2026-12-22: head-owyn-a4 hair (owyn-9ah.19)
 
 - **Hairline from the photos**: a4 uses the photo-measured hairline (0.66 of the head-top height above the brows)
