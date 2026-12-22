@@ -1,10 +1,15 @@
+// Microphone recording. Voice input (STT over the session protocol) arrives in Phase 2; until then the Record button
+// only says so. The recorder below is kept for that work and is not wired to any endpoint.
+
 type ControlsOptions = {
-  onViseme?: (value: number) => void;
+  onNotice?: (text: string) => void;
 };
 
+export const VOICE_INPUT_ENABLED = false;
+
+/** Wires the Record button. Call once. */
 export function setupAudioControls(opts: ControlsOptions) {
   const recordBtn = document.getElementById('record-btn') as HTMLButtonElement;
-  const input = document.getElementById('user-input') as HTMLTextAreaElement;
 
   let recorder: MediaRecorder | null = null;
   let chunks: Blob[] = [];
@@ -14,18 +19,10 @@ export function setupAudioControls(opts: ControlsOptions) {
     recorder = new MediaRecorder(stream);
     chunks = [];
     recorder.ondataavailable = (e) => chunks.push(e.data);
-    recorder.onstop = async () => {
-      const blob = new Blob(chunks, { type: 'audio/webm' });
-      // send to /api/transcribe (stub in worker)
-      try {
-        const fd = new FormData();
-        fd.append('audio', blob, 'rec.webm');
-        const res = await fetch('/api/transcribe', { method: 'POST', body: fd });
-        const json = await res.json();
-        input.value = json.text || '(no transcript)';
-      } catch (err) {
-        console.error('transcribe error', err);
-      }
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      // Phase 2: stream PCM over the session instead of collecting a blob
+      void new Blob(chunks, { type: 'audio/webm' });
     };
     recorder.start();
     recordBtn.innerText = 'Stop';
@@ -37,35 +34,11 @@ export function setupAudioControls(opts: ControlsOptions) {
   }
 
   recordBtn.addEventListener('click', () => {
-    if (!recorder || recorder.state === 'inactive') startRecording();
+    if (!VOICE_INPUT_ENABLED) {
+      opts.onNotice?.('Voice input is coming soon. Type your question for now.');
+      return;
+    }
+    if (!recorder || recorder.state === 'inactive') void startRecording();
     else stopRecording();
   });
-
-  function speakText(text: string) {
-    // Simple client-side TTS with heuristic viseme timeline
-    const synth = window.speechSynthesis;
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.rate = 1.0;
-    utter.onstart = () => {
-      // naive viseme timeline based on characters
-      const chars = text.replace(/\s+/g, '');
-      let i = 0;
-      const tick = () => {
-        if (!synth.speaking) {
-          opts.onViseme?.(0);
-          return;
-        }
-        const c = chars[i] || 'a';
-        const vowel = /[aeiouAEIOU]/.test(c);
-        opts.onViseme?.(vowel ? 1 : 0.15);
-        i = (i + 1) % chars.length;
-        setTimeout(tick, 80);
-      };
-      tick();
-    };
-    utter.onend = () => opts.onViseme?.(0);
-    synth.speak(utter);
-  }
-
-  return { speakText };
 }

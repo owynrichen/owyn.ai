@@ -7,3 +7,6 @@ body{margin:0;font-family:Inter,system-ui,Arial,Helvetica,sans-serif;background:
 #user-input{width:100%;height:120px}
 .controls{display:flex;gap:8px}
 .log{margin-top:12px;white-space:pre-wrap;flex:1;overflow:auto}
+.caption{margin-top:12px;white-space:pre-wrap;font-size:1.05em;line-height:1.4;min-height:3em}
+.log{color:#666;font-size:.9em}
+button:disabled{opacity:.5}
