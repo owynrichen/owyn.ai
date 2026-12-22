@@ -23,10 +23,14 @@ configMapGenerator:
   namespace: owyn-ai
 images:
 - name: ghcr.io/owynrichen/owyn.ai
-  newTag: b83b5e6
+  newTag: c49e9a6
     # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
     # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
     # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
+    # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
+    # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
+    # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
+    # Gemma 4 thinks before answering by default; skip that for spoken latency (server/src/engines/openai-llm.ts)
     # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
     # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
     # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
