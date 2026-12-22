@@ -1,5 +1,6 @@
 // WebSocket session client: speaks only shared/protocol.ts, reconnects with backoff, and uses wss on https pages.
-import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../shared/protocol';
+import { CLOSE_CODES, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../shared/protocol';
+import { onGuardMessage, sessionStartExtras } from './guard';
 
 export type SessionEvents = {
   onMessage(m: ServerMessage): void;
@@ -31,7 +32,10 @@ export class SessionClient {
     const ws = new WebSocket(this.url);
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION } satisfies ClientMessage));
+    ws.onopen = () =>
+      void sessionStartExtras().then((extra) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION, ...extra } satisfies ClientMessage));
+      });
     ws.onmessage = (e) => {
       if (e.data instanceof ArrayBuffer) return this.ev.onAudio(e.data);
       let m: ServerMessage;
@@ -45,11 +49,24 @@ export class SessionClient {
         this.retry = 0;
         this.ev.onStatus('ready');
       }
+      onGuardMessage(m);
       this.ev.onMessage(m);
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       this.ready = false;
       this.ev.onStatus('closed');
+      // the server ended the session on purpose (idle, time limit, limits, challenge): wait for the visitor
+      if ((Object.values(CLOSE_CODES) as number[]).includes(e.code)) {
+        const resume = () => {
+          removeEventListener('pointerdown', resume);
+          removeEventListener('keydown', resume);
+          this.retry = 0;
+          this.connect();
+        };
+        addEventListener('pointerdown', resume);
+        addEventListener('keydown', resume);
+        return;
+      }
       const delay = Math.min(15_000, 500 * 2 ** this.retry++) * (0.75 + Math.random() / 2);
       setTimeout(() => this.connect(), delay);
     };

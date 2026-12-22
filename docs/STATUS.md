@@ -17,6 +17,10 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
 - **Likeness tests**: `npm run art:likeness-test` scores a head GLB against the photos (`docs/art/likeness-tests.md`);
   baseline recorded for head-owyn-a. head-owyn-a2 (eyelid + lip/mouth fixes) is a candidate awaiting Owyn's review.
 
+- **Phase 4 (public hardening): built, not promoted.** Daily spend cap (text-only, then closed), per-IP/global
+  limits, Turnstile, guardrails + Llama Guard moderation, AI disclosure label, Prometheus metrics + ntfy alerts
+  (`docs/architecture/security.md`). Protocol v3.
+
 ## Next (see beads for detail)
 
 - Promote the Phase 1 image and try it on https://owyn.ai.
@@ -24,6 +28,9 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
 - Likeness: Track A (free landmark-fit head from photos) now; Track B (Scaniverse scan + MPFB2 wrap) once Owyn's scan is in `owyn.ai-assets/Scan/`. FaceBuilder trial only as a fallback.
 
 ## Waiting on Owyn
+
+- Before promoting Phase 4: add `TURNSTILE_SECRET`, `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL` to
+  `secret.enc.yaml` (optional; features stay off), set `TURNSTILE_SITE_KEY` and `TRUSTED_PROXY_CIDRS` in the prod overlay.
 
 - Persona brief (drop it into the overlay's `persona.md`).
 - Scaniverse head scan.

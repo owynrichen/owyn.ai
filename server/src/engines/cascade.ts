@@ -1,9 +1,9 @@
 // CascadeEngine: LLM text streams to the client and is cut into sentences; each sentence goes to TTS as soon as it's
 // complete (the next one is prefetched while the current one plays out), and audio + visemes are re-based onto one
 // clock per turn: seconds from the turn's first audio sample.
-import type { ChatMessage, ConversationEngine, LLM, SpeechChunk, TTS } from './types.ts';
+import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, TTS, TurnContext, TurnOutput } from './types.ts';
 import { SentenceChunker } from './chunker.ts';
-import { PCM16_MIME, type ServerMessage } from '../../../shared/protocol.ts';
+import { PCM16_MIME } from '../../../shared/protocol.ts';
 
 export type CascadeOptions = { maxReplyChars: number };
 
@@ -49,61 +49,122 @@ class SpeechJob {
 export class CascadeEngine implements ConversationEngine {
   constructor(private llm: LLM, private tts: TTS, private o: CascadeOptions) {}
 
-  async runTextTurn(
-    input: string,
-    ctx: { persona: string; history: ChatMessage[]; signal: AbortSignal },
-    out: { send(m: ServerMessage): void; sendAudio(pcm: Buffer): void },
-  ) {
+  async runTextTurn(input: string, ctx: TurnContext, out: TurnOutput) {
     const { signal } = ctx;
+    const voice = ctx.voice !== false;
+    const usage = out.usage ?? (() => {});
     const messages: ChatMessage[] = [
       { role: 'system', content: ctx.persona },
       ...ctx.history,
       { role: 'user', content: input },
     ];
+    const gated = !!(ctx.moderate || ctx.inputCheck);
+    const refusal = ctx.refusal ?? "Sorry, I can't help with that one. Ask me something else?";
 
     // LLM has its own controller so the reply-length cap can stop it without stopping TTS
     const llmAbort = new AbortController();
     const onAbort = () => llmAbort.abort();
     signal.addEventListener('abort', onAbort, { once: true });
 
+    // sentences cleared for display and speech, in order
     const sentences: string[] = [];
     let llmDone = false;
+    let moderated = false;
     let wakeSpeaker: (() => void) | null = null;
     const notify = () => wakeSpeaker?.();
+
+    // With moderation, raw deltas are held back: each sentence is checked (checks run in parallel, released in order)
+    // and only then sent as text and queued for speech. A failed check replaces the rest of the reply with `refusal`.
+    let released = '';
+    let gate: Promise<void> = ctx.inputCheck
+      ? ctx.inputCheck.then((r) => {
+          if (!r.ok) block(r.refusal);
+        })
+      : Promise.resolve();
+    const block = (custom?: string) => {
+      if (moderated) return;
+      moderated = true;
+      llmAbort.abort();
+      const said = custom ?? refusal;
+      const line = (released ? ' ' : '') + said;
+      released += line;
+      out.send({ type: 'reply.text.delta', text: line });
+      sentences.push(said);
+      notify();
+    };
+    const release = (sentence: string) => {
+      const verdict: Promise<CheckResult> = ctx.moderate ? ctx.moderate(input, sentence).catch(() => ({ ok: false })) : Promise.resolve({ ok: true });
+      gate = gate.then(async () => {
+        const v = await verdict;
+        if (moderated || signal.aborted) return;
+        if (!v.ok) return block(v.refusal);
+        const text = (released ? ' ' : '') + sentence;
+        released += text;
+        out.send({ type: 'reply.text.delta', text });
+        sentences.push(sentence);
+        notify();
+      });
+    };
 
     const producer = (async () => {
       const chunker = new SentenceChunker();
       let reply = '';
+      let reported = false;
+      const onUsage = (u: { inputTokens: number; outputTokens: number }) => {
+        reported = true;
+        usage('llm_in', this.llm.model, u.inputTokens);
+        usage('llm_out', this.llm.model, u.outputTokens);
+      };
       try {
-        for await (let delta of this.llm.streamChat(messages, llmAbort.signal)) {
+        for await (let delta of this.llm.streamChat(messages, llmAbort.signal, onUsage)) {
           if (reply.length + delta.length > this.o.maxReplyChars) {
             delta = delta.slice(0, this.o.maxReplyChars - reply.length);
             llmAbort.abort();
           }
           reply += delta;
-          if (delta) out.send({ type: 'reply.text.delta', text: delta });
-          sentences.push(...chunker.push(delta));
-          notify();
+          const done = chunker.push(delta);
+          if (gated) done.forEach(release);
+          else {
+            if (delta) out.send({ type: 'reply.text.delta', text: delta });
+            sentences.push(...done);
+            notify();
+          }
           if (llmAbort.signal.aborted) break;
         }
       } catch (err) {
         if (!llmAbort.signal.aborted) throw err;
       } finally {
-        sentences.push(...chunker.flush());
+        const rest = chunker.flush();
+        if (gated) rest.forEach(release);
+        else sentences.push(...rest);
+        if (!reported) {
+          // aborted early or no usage support: estimate (~4 chars per token)
+          usage('llm_in', this.llm.model, Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4));
+          usage('llm_out', this.llm.model, Math.ceil(reply.length / 4));
+        }
+        await gate.catch(() => {});
         llmDone = true;
         notify();
       }
-      out.send({ type: 'reply.text.done', text: reply });
-      return reply;
+      const text = gated ? released : reply;
+      out.send({ type: 'reply.text.done', text });
+      return text;
     })();
 
     const speaker = (async () => {
+      if (!voice) {
+        while (!llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
+        return;
+      }
       const sr = this.tts.sampleRate;
       let samples = 0;
       let started = false;
       const jobs: SpeechJob[] = [];
       const startJob = (i: number) => {
-        if (!jobs[i] && sentences[i] !== undefined) jobs[i] = new SpeechJob(this.tts, sentences[i]!, signal, sentences[i - 1]);
+        if (!jobs[i] && sentences[i] !== undefined) {
+          usage('tts', this.tts.model, sentences[i]!.length);
+          jobs[i] = new SpeechJob(this.tts, sentences[i]!, signal, sentences[i - 1]);
+        }
       };
       for (let i = 0; ; i++) {
         while (sentences[i] === undefined && !llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
@@ -135,7 +196,7 @@ export class CascadeEngine implements ConversationEngine {
 
     try {
       const [reply] = await Promise.all([producer, speaker]);
-      return { reply };
+      return { reply, moderated };
     } finally {
       signal.removeEventListener('abort', onAbort);
     }

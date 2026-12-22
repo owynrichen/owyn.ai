@@ -11,3 +11,22 @@ data:
   STT_PROVIDER: workers-ai
   STT_MODEL: '@cf/openai/whisper-large-v3-turbo'
   TTS_PROVIDER: elevenlabs
+  # --- public-site guards (docs/architecture/security.md); every one has a code default ---
+  # daily spend cap, USD per UTC day: text-only (no TTS) at SPEND_SOFT_CAP_FRACTION of it, closed at 100%
+  DAILY_BUDGET_USD: '3'
+  SPEND_SOFT_CAP_FRACTION: '0.7'
+  SPEND_STATE_FILE: /data/spend.json
+  # per-IP and global limits
+  SESSIONS_PER_IP: '3'
+  MAX_SESSIONS: '30'
+  TURNS_PER_IP_PER_HOUR: '60'
+  TURNS_PER_MINUTE: '6'
+  MAX_SESSION_SECONDS: '900'
+  IDLE_SECONDS: '180'
+  # Llama Guard 3 on input and each reply sentence (Workers AI, uses CF_ACCOUNT_ID/CF_API_TOKEN); 'off' disables
+  MODERATION: 'on'
+  # Turnstile site key (public); also needs TURNSTILE_SECRET in the Secret. Empty = off.
+  TURNSTILE_SITE_KEY: ''
+  # Cf-Connecting-Ip is believed only from these hops (the cloudflared host, as Traefik sees it); empty = trusted from
+  # anyone and the server warns. Overlays set it.
+  TRUSTED_PROXY_CIDRS: ''

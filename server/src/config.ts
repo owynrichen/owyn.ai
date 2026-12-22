@@ -36,10 +36,45 @@ export const config = {
     modelId: env('ELEVENLABS_MODEL', 'eleven_flash_v2_5'),
     sampleRate: Number(env('TTS_SAMPLE_RATE', '24000')),
   },
-  // cheap public-site limits (full hardening is Phase 4)
+  // public-site limits (docs/architecture/security.md)
   limits: {
     maxReplyChars: Number(env('MAX_REPLY_CHARS', '600')),
     historyTurns: Number(env('HISTORY_TURNS', '6')),
     turnsPerMinute: Number(env('TURNS_PER_MINUTE', '6')),
+    turnsPerIpPerHour: Number(env('TURNS_PER_IP_PER_HOUR', '60')),
+    sessionsPerIp: Number(env('SESSIONS_PER_IP', '3')),
+    maxSessions: Number(env('MAX_SESSIONS', '30')),
+    maxSessionSeconds: Number(env('MAX_SESSION_SECONDS', '900')),
+    idleSeconds: Number(env('IDLE_SECONDS', '180')),
+  },
+  // Cf-Connecting-Ip is believed only from these hops (the cloudflared host); empty = trust it from anyone (warns)
+  trustedProxyCidrs: env('TRUSTED_PROXY_CIDRS')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+  spend: {
+    // USD per UTC day across all sessions. Soft cap: voice off (text only). Hard cap: closed until 00:00 UTC.
+    dailyBudgetUsd: Number(env('DAILY_BUDGET_USD', '3')),
+    softCapFraction: Number(env('SPEND_SOFT_CAP_FRACTION', '0.7')),
+    // JSON file for the day's counters (a small PVC in the cluster); empty = memory only, reset on restart
+    stateFile: env('SPEND_STATE_FILE'),
+    // JSON price overrides merged over server/src/guard/prices.ts, e.g. {"tts:elevenlabs":{"perUnit":0.00004}}
+    priceOverrides: JSON.parse(env('PRICE_OVERRIDES', '{}')) as Record<string, { perUnit: number }>,
+  },
+  turnstile: {
+    // both needed; either empty = Turnstile off (local dev, the offline installation)
+    siteKey: env('TURNSTILE_SITE_KEY'),
+    secret: env('TURNSTILE_SECRET'),
+  },
+  guardrails: {
+    // non-persona safety rules prepended to every system prompt; mounted like the persona
+    file: resolve(env('GUARDRAILS_FILE', 'config/guardrails.md')),
+    // Llama Guard on input and on each reply sentence before it is shown or spoken (fails closed); 'off' disables
+    moderation: env('MODERATION', 'on') !== 'off',
+    moderationModel: env('MODERATION_MODEL', '@cf/meta/llama-guard-3-8b'),
+  },
+  metrics: {
+    // GET /metrics requires `Authorization: Bearer <token>`; empty = /metrics off
+    token: env('PROMETHEUS_METRICS_TOKEN'),
   },
 };

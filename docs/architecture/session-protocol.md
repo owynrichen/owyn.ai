@@ -3,23 +3,29 @@
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which LLM/TTS (or a future speech-to-speech model) sits behind it is server config.
 
-## Messages (protocol 2)
+## Messages (protocol 3)
 
 JSON text frames carry messages; binary frames carry audio.
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
-| C -> S | `session.start {protocol, inputSampleRate?}` | First message. A protocol mismatch gets `error protocol`. The persona is (re)loaded here. |
+| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. |
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `audio.end`, binary PCM16 | Reserved for voice input (Phase 2). |
-| S -> C | `session.ready {protocol, sessionId}` | Session usable. |
+| S -> C | `session.ready {protocol, sessionId, limits?}` | Session usable. `limits`: `{maxSessionSeconds, idleSeconds}`. |
+| S -> C | `service.status {state, message?}` | After `session.ready` and on every change: `normal`, `text_only` (replies without audio) or `closed` (turns refused until 00:00 UTC). From the daily spend cap ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)). |
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
 | S -> C | `visemes {items: [{t, viseme, weight}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next. Optional: engines without alignment send none. |
 | S -> C | `turn.end {reason}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. |
-| S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`. `message` is safe to show. |
+| S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
+
+Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits
+for a click or key before reconnecting. With moderation on, `reply.text.delta` arrives a sentence at a time (each
+sentence is released only after it passes the check), and a blocked reply ends with a canned refusal.
+`GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState}`.
 
 Viseme names are the Oculus 15: `viseme_sil, viseme_PP, viseme_FF, viseme_TH, viseme_DD, viseme_kk, viseme_CH,
 viseme_SS, viseme_nn, viseme_RR, viseme_aa, viseme_E, viseme_I, viseme_O, viseme_U`.
@@ -86,10 +92,13 @@ sequenceDiagram
   letters); repeats merge, vowels get weight 1, consonants 0.7, silence 0. A phonemizer can replace it later.
 - `sse.ts`: SSE and NDJSON stream parsers.
 
-Session (`main.ts`): persona from `PERSONA_FILE` as the system prompt, reloaded per session; history capped at
-`HISTORY_TURNS` exchanges. Cheap public-site limits: input <= 500 chars, one turn at a time (`busy`),
+Session (`main.ts`): the system prompt is `config/guardrails.md` + the persona from `PERSONA_FILE`, reloaded per
+session; history capped at `HISTORY_TURNS` exchanges. Input <= 500 chars, one turn at a time (`busy`),
 `TURNS_PER_MINUTE` per connection (default 6), reply capped at `MAX_REPLY_CHARS` (default 600; the LLM request is
-aborted there) and `LLM_MAX_TOKENS`. Each turn logs its duration and time to first audio, never the text.
+aborted there) and `LLM_MAX_TOKENS`. Per-IP and global limits, Turnstile, the spend cap, moderation and metrics are in
+[security.md](security.md). Engines report usage through `TurnOutput.usage(kind, model, units)` and take
+`voice`, `inputCheck`, `moderate` and `refusal` in the turn context. Each turn logs its duration, time to first text
+and audio and the day's spend, never the text.
 
 ## Client (`src/`)
 
@@ -104,5 +113,7 @@ aborted there) and `LLM_MAX_TOKENS`. Each turn logs its duration and time to fir
 
 ## Testing
 
-`npm test` (vitest): viseme mapper, sentence chunker, SSE/NDJSON parsers. End to end against real services:
-`npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws` checks event order and prints time to first text and audio.
+`npm test` (vitest): viseme mapper, sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
+state machine and persistence, Turnstile, moderation parsing, metering and moderation gating in the cascade). End to end against real services:
+`npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws` checks event order and prints time to first text and audio. `scripts/eval-guardrails.ts` runs the adversarial
+prompts ([security.md](security.md#guardrails-and-moderation-configguardrailsmd-serversrcguardmoderationts)).

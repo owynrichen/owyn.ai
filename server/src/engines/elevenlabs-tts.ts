@@ -18,6 +18,10 @@ export class ElevenLabsTTS implements TTS {
     this.sampleRate = o.sampleRate;
   }
 
+  get model() {
+    return this.o.modelId;
+  }
+
   async *speak(text: string, signal: AbortSignal, previousText?: string): AsyncIterable<SpeechChunk> {
     const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(this.o.voiceId)}/stream/with-timestamps?output_format=pcm_${this.sampleRate}`;
     const res = await fetch(url, {

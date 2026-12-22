@@ -1,0 +1,12 @@
+# The daily spend counters (SPEND_STATE_FILE, a few hundred bytes) survive restarts and deploys here, so a restart
+# can't reset the spend cap. The cluster's default StorageClass (longhorn on the home cluster), ReadWriteOnce: the
+# Deployment uses the Recreate strategy so the old pod releases it first.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: owyn-ai-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 256Mi

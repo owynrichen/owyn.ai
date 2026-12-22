@@ -3,9 +3,15 @@ import type { ServerMessage, Viseme } from '../../../shared/protocol.ts';
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
+export type TokenUsage = { inputTokens: number; outputTokens: number };
+
 export interface LLM {
-  /** Streams the assistant reply as text deltas. Aborting `signal` cancels the request. */
-  streamChat(messages: ChatMessage[], signal: AbortSignal): AsyncIterable<string>;
+  readonly model: string;
+  /**
+   * Streams the assistant reply as text deltas. Aborting `signal` cancels the request. `onUsage` gets the provider's
+   * token counts when it reports them (at most once per call).
+   */
+  streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void): AsyncIterable<string>;
 }
 
 /** One piece of synthesized speech: PCM16 mono audio and, when the engine provides it, timed visemes. */
@@ -17,15 +23,43 @@ export type SpeechChunk = {
 
 export interface TTS {
   readonly sampleRate: number;
+  /** model id, for the price table */
+  readonly model: string;
   /** Synthesizes `text` as a stream of chunks. `previousText` helps prosody continuity across sentences. */
   speak(text: string, signal: AbortSignal, previousText?: string): AsyncIterable<SpeechChunk>;
 }
 
+/** A moderation outcome; `refusal` replaces the default refusal line (e.g. a support pointer for self-harm). */
+export type CheckResult = { ok: boolean; refusal?: string };
+
+/** Checks whether `sentence` (a reply sentence, given the user's input) may be shown and spoken. */
+export type ModerateFn = (input: string, sentence: string) => Promise<CheckResult>;
+
+export type TurnContext = {
+  /** the full system prompt (guardrails + persona) */
+  persona: string;
+  history: ChatMessage[];
+  signal: AbortSignal;
+  /** false = text-only turn (spend soft cap): no TTS */
+  voice?: boolean;
+  /** resolves false if the user's input must not be answered; checked before any reply text is released */
+  inputCheck?: Promise<CheckResult>;
+  /** output moderation, per sentence, before the sentence is shown or spoken */
+  moderate?: ModerateFn;
+  /** spoken instead of the reply when a check fails */
+  refusal?: string;
+};
+
+export type UsageKind = 'llm_in' | 'llm_out' | 'tts' | 'stt';
+
+export type TurnOutput = {
+  send(m: ServerMessage): void;
+  sendAudio(pcm: Buffer): void;
+  /** meters paid usage (tokens, characters, audio seconds) */
+  usage?(kind: UsageKind, model: string, units: number): void;
+};
+
 /** Runs one turn: emits protocol messages and binary audio. Must stop promptly when `signal` aborts. */
 export interface ConversationEngine {
-  runTextTurn(
-    input: string,
-    ctx: { persona: string; history: ChatMessage[]; signal: AbortSignal },
-    out: { send(m: ServerMessage): void; sendAudio(pcm: Buffer): void },
-  ): Promise<{ reply: string }>;
+  runTextTurn(input: string, ctx: TurnContext, out: TurnOutput): Promise<{ reply: string; moderated?: boolean }>;
 }

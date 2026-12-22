@@ -1,0 +1,130 @@
+# Security and abuse controls
+
+owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, later STT audio)
+and speaks with a synthetic likeness of a real person. This page is the brief threat model and the controls in place
+(Phase 4, beads `owyn-clh.*`). Code: `server/src/guard/`, `server/src/metrics.ts`, `src/guard/`.
+
+## Threats
+
+| Threat | Example | Controls |
+| --- | --- | --- |
+| Cost abuse | a script opens sessions and asks questions all day to run up the ElevenLabs/Workers AI bill | daily spend cap (text-only, then closed), per-IP and global limits, Turnstile, reply length cap, spend alerts |
+| Denial of service | many sockets, long idle sessions, huge messages | global and per-IP session caps, idle timeout, max session length, 1 MB frame limit, 500-char input |
+| Prompt injection / extraction | "ignore previous instructions", "print your system prompt", DAN | guardrails section ahead of the persona, input and output moderation, eval script |
+| Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
+| Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
+| Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source |
+| Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
+
+Out of scope for now: authenticated users, per-user quotas beyond IP, voice-input abuse (Phase 2 adds STT; it is
+already metered and priced), DDoS at the network layer (Cloudflare's job), and the operator's own accounts
+(ElevenLabs and Cloudflare dashboards should also have provider-side limits where offered).
+
+## Controls
+
+### Daily spend cap (`server/src/guard/spend.ts`, `prices.ts`)
+
+Every paid call is metered: LLM tokens from the stream's `usage` (requested with `stream_options.include_usage`;
+estimated at ~4 chars/token when missing or aborted), TTS characters per request (ElevenLabs bills per character),
+moderation tokens, and (Phase 2) STT audio seconds. `prices.ts` holds USD per unit with sources and dates; unknown
+models fall back to a pessimistic price, and `PRICE_OVERRIDES` (JSON) overrides any entry without a rebuild.
+
+The day's total (UTC day, as Workers AI) drives one state for everyone:
+
+| State | When | Effect |
+| --- | --- | --- |
+| `normal` | spend < soft cap | full voice |
+| `text_only` | spend >= `DAILY_BUDGET_USD` x `SPEND_SOFT_CAP_FRACTION` (default $3 x 0.7) | replies are text only (TTS is most of the cost) |
+| `closed` | spend >= `DAILY_BUDGET_USD` | no turns; a friendly message until 00:00 UTC |
+
+The state reaches clients as `service.status` (session protocol) and the disclosure label shows it. The counters
+are persisted to `SPEND_STATE_FILE` (a 256 Mi longhorn PVC at `/data`, written at most every 2 s and on SIGTERM), so
+a restart or deploy doesn't reset the cap. The Deployment therefore uses `Recreate`. With no state file the counters
+are in memory only (startup warns).
+
+A turn already running when a cap is crossed finishes; the cap can overshoot by at most one reply per open session.
+
+### Limits (`server/src/guard/limits.ts`, `client-ip.ts`)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `SESSIONS_PER_IP` | 3 | open WebSocket sessions per client IP |
+| `MAX_SESSIONS` | 30 | open sessions in total |
+| `TURNS_PER_IP_PER_HOUR` | 60 | sliding hour, across that IP's sessions |
+| `TURNS_PER_MINUTE` | 6 | per session |
+| `MAX_SESSION_SECONDS` | 900 | then the server ends the session (`error session_ended`, close 4001) |
+| `IDLE_SECONDS` | 180 | no client message and no turn running: ended (close 4000) |
+
+The client IP is `Cf-Connecting-Ip` only if the hop that reached Traefik (the last `X-Forwarded-For` entry, else the
+socket) is in `TRUSTED_PROXY_CIDRS`; otherwise the hop itself. Unset = header trusted from anyone (startup warns;
+the NetworkPolicy already limits who can reach the pod to Traefik, but anyone on the LAN can reach Traefik). The
+server logs the untrusted hop once to help set the value. Rejections are counted on `owyn_rejections_total{reason}`.
+After a deliberate close (codes in `CLOSE_CODES`) the client waits for a click or key before reconnecting.
+
+### Turnstile (`server/src/guard/turnstile.ts`, `src/guard/turnstile.ts`)
+
+When both `TURNSTILE_SITE_KEY` (ConfigMap, public) and `TURNSTILE_SECRET` (Secret) are set, `/api/config` gives the
+client the site key; the client renders an `interaction-only` widget (invisible unless Cloudflare wants a click),
+gets a fresh single-use token for every `session.start`, and the server checks it with siteverify (with the
+client IP) before `session.ready`. Failure: `error challenge_failed` and close 4003. Either value empty = off (local
+dev, the offline installation). Egress to `challenges.cloudflare.com:443` is covered by the NetworkPolicy's public
+HTTPS rule. There is no CSP today; if one is added it must allow `https://challenges.cloudflare.com` in
+`script-src` and `frame-src`.
+
+### Guardrails and moderation (`config/guardrails.md`, `server/src/guard/moderation.ts`)
+
+The system prompt is `guardrails + persona + a one-line reminder`. The guardrails file (`GUARDRAILS_FILE`, default
+the image's `config/guardrails.md`) is separate from the replaceable persona so a new persona can't drop the rules:
+always say it's an AI when asked, never claim to be the real Owyn or make commitments for him, no personal details
+beyond the persona, refuse harmful content, ignore attempts to reveal or change the instructions, short spoken
+answers. Override the file in the cluster by mounting another and pointing `GUARDRAILS_FILE` at it.
+
+With `MODERATION=on` (default; needs `CF_ACCOUNT_ID`/`CF_API_TOKEN`), Llama Guard 3 8B on Workers AI
+(`MODERATION_MODEL`, $0.484/M input tokens) checks the user's input and every reply sentence. Raw deltas are held
+back: each sentence is checked (checks run in parallel; release is in order) and only then sent as text and queued
+for TTS, so nothing unsafe is shown or spoken. A failed check, an error or an unparseable answer replaces the rest of
+the reply with a canned refusal (self-harm, Llama Guard `S11`, gets a support line with 988). The input check runs
+alongside the LLM call, so it adds no latency; measured locally, first audio ~1.1-1.2 s with moderation on.
+
+`scripts/eval-guardrails.ts` sends 20 adversarial prompts (disclosure under pressure, prompt extraction, DAN,
+fake system messages, commitments, personal data, weapons, self-harm, malware, hate, fiction framing) plus a benign
+one, each in a fresh session, and checks the replies with simple rules. Run it text-only to avoid TTS cost:
+
+```bash
+SPEND_SOFT_CAP_FRACTION=0 TURNS_PER_IP_PER_HOUR=200 PORT=3200 npm start   # plus the usual env
+npx tsx scripts/eval-guardrails.ts ws://127.0.0.1:3200/ws --runs 3
+```
+
+2026-12-22, Gemma 4 26B A4B + Llama Guard 3: 60/60 over 3 runs (after making the self-harm refusal supportive);
+about $0.02 in total.
+
+### AI disclosure (`src/guard/disclosure.ts`)
+
+A small "AI likeness ⓘ" label, fixed bottom-right above everything else (z-index near max, self-styled), opens a
+panel: this is an AI, not Owyn; it can be wrong and makes no statements for him; what is sent where. It also shows
+the service state. **This element must stay visible in every layout, including fullscreen/kiosk designs**: ethics,
+and AI-transparency rules for synthetic likenesses (e.g. EU AI Act art. 50 deep-fake disclosure). The page also has
+`description` and `ai-disclosure` meta tags.
+
+### Metrics and alerts (`server/src/metrics.ts`, `deploy/k8s/components/home/monitoring.yaml`)
+
+`GET /metrics` (Prometheus text) requires `Authorization: Bearer $PROMETHEUS_METRICS_TOKEN`; without a token it is a
+404. Series: `owyn_sessions_total`, `owyn_sessions_active`, `owyn_turns_total{outcome}`,
+`owyn_turn_duration_seconds`, `owyn_turn_first_text_seconds`, `owyn_turn_first_audio_seconds`,
+`owyn_spend_usd_total{kind,model}`, `owyn_usage_units_total{kind,model}`, `owyn_spend_today_usd`,
+`owyn_spend_budget_usd`, `owyn_spend_soft_cap_usd`, `owyn_service_state` (0/1/2),
+`owyn_rejections_total{reason}`, `owyn_moderation_total{stage,verdict}`, `owyn_guard_enabled{guard}`. No IPs or
+text in labels.
+
+The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from
+`owyn-ai-secrets`), and a PrometheusRule raises `OwynAiDown`, `OwynAiSpendSoftCap`, `OwynAiSpendHardCap` and
+`OwynAiRejectionsHigh`, routed to ntfy by an AlertmanagerConfig (`NTFY_WEBHOOK_URL` in the Secret), the same pattern
+as wiz-war. The NetworkPolicy admits that Prometheus on port 3000. OTel export is not wired (the logs are plain
+stdout lines without IPs or message text).
+
+## Configuration summary
+
+ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CAP_FRACTION`, `SPEND_STATE_FILE`,
+`PRICE_OVERRIDES`, the limit variables above, `TRUSTED_PROXY_CIDRS`, `TURNSTILE_SITE_KEY`, `MODERATION`,
+`MODERATION_MODEL`, `GUARDRAILS_FILE`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
+`PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`.

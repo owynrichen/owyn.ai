@@ -1,0 +1,82 @@
+# Metrics and alerts through the cluster's kube-prometheus-stack (namespace `default`, Prometheus Operator), the
+# same way wiz-war does it (deploy/k8s/observability/alerting there). Its Prometheus selects ServiceMonitors and
+# PrometheusRules labelled `release: prometheus-stack` in any namespace; its Alertmanager merges every
+# AlertmanagerConfig. Both secrets are optional keys of owyn-ai-secrets: without PROMETHEUS_METRICS_TOKEN the scrape
+# fails (and OwynAiDown fires), without NTFY_WEBHOOK_URL the operator skips the receiver. docs/architecture/security.md#metrics-and-alerts
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: owyn-ai
+  labels:
+    release: prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: owyn-ai
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+      bearerTokenSecret:
+        name: owyn-ai-secrets
+        key: PROMETHEUS_METRICS_TOKEN
+        optional: true
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: owyn-ai
+  labels:
+    release: prometheus-stack
+spec:
+  groups:
+    - name: owyn-ai
+      rules:
+        - alert: OwynAiDown
+          expr: up{namespace="owyn-ai", job="owyn-ai"} == 0 or absent(up{namespace="owyn-ai", job="owyn-ai"})
+          for: 5m
+          labels: { severity: critical, service: owyn-ai }
+          annotations:
+            summary: owyn.ai is not answering its /metrics scrape (down, or PROMETHEUS_METRICS_TOKEN missing).
+        - alert: OwynAiSpendSoftCap
+          expr: owyn_service_state{namespace="owyn-ai"} >= 1
+          for: 1m
+          labels: { severity: warning, service: owyn-ai }
+          annotations:
+            summary: owyn.ai passed its soft spend cap; replies are text-only until 00:00 UTC (see owyn_spend_today_usd).
+        - alert: OwynAiSpendHardCap
+          expr: owyn_service_state{namespace="owyn-ai"} >= 2
+          for: 1m
+          labels: { severity: critical, service: owyn-ai }
+          annotations:
+            summary: owyn.ai hit its daily budget and is closed until 00:00 UTC.
+        - alert: OwynAiRejectionsHigh
+          expr: sum(increase(owyn_rejections_total{namespace="owyn-ai"}[15m])) > 100
+          for: 5m
+          labels: { severity: warning, service: owyn-ai }
+          annotations:
+            summary: owyn.ai refused over 100 requests in 15 minutes (limits, Turnstile or origin); possible abuse.
+---
+# Routes service=owyn-ai alerts to ntfy. The operator scopes this route to namespace="owyn-ai", which the alerts carry.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: owyn-ai-ntfy
+spec:
+  route:
+    receiver: ntfy
+    matchers:
+      - name: service
+        value: owyn-ai
+    groupBy: [alertname]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+  receivers:
+    - name: ntfy
+      webhookConfigs:
+        - sendResolved: true
+          maxAlerts: 10
+          urlSecret:
+            name: owyn-ai-secrets
+            key: NTFY_WEBHOOK_URL

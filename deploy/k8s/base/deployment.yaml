@@ -1,4 +1,4 @@
-# One stateless replica. The persona comes from the owyn-persona ConfigMap (generated in the overlay) mounted
+# One replica (in-memory limits; the spend counters persist on the owyn-ai-data PVC, hence Recreate). The persona comes from the owyn-persona ConfigMap (generated in the overlay) mounted
 # read-only at /config. It can be replaced without an image rebuild: the server re-reads PERSONA_FILE at every
 # session start, so a ConfigMap volume update alone would take effect; with configMapGenerator the name hash
 # changes, which rolls the Deployment instead (fine: sessions are short-lived).
@@ -11,6 +11,9 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 5
+  # RWO PVC: the old pod must let go of it first (a few seconds of downtime per deploy; clients reconnect)
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: owyn-ai
@@ -75,6 +78,9 @@ spec:
             - name: persona
               mountPath: /config
               readOnly: true
+            # SPEND_STATE_FILE
+            - name: data
+              mountPath: /data
             # tsx's compile cache and any temp files
             - name: tmp
               mountPath: /tmp
@@ -82,6 +88,9 @@ spec:
         - name: persona
           configMap:
             name: owyn-persona
+        - name: data
+          persistentVolumeClaim:
+            claimName: owyn-ai-data
         - name: tmp
           emptyDir:
             sizeLimit: 128Mi

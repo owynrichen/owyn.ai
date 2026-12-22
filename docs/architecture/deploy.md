@@ -40,8 +40,10 @@ package must be public so the cluster pulls it without `imagePullSecrets`.
 3. Argo CD (`owyn-ai-prod`, auto-sync with prune + self-heal) rolls the Deployment. Rollback = revert the deploy
    commit.
 
-Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-env` ConfigMap, Deployment, Service,
-Ingress), `components/home` (Traefik + NetworkPolicy), `overlays/prod` (host, env, image tag, persona, secrets),
+Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-env` ConfigMap, Deployment with the
+`Recreate` strategy, the 256 Mi `owyn-ai-data` PVC for the spend counters, Service, Ingress), `components/home`
+(Traefik, NetworkPolicy, and `monitoring.yaml`: ServiceMonitor, PrometheusRule and ntfy AlertmanagerConfig for the
+cluster's kube-prometheus-stack), `overlays/prod` (host, env, image tag, persona, secrets),
 `argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Application `owyn-ai-prod`; `root.yaml` is the app-of-apps,
 applied once by hand). The repo is public, so Argo CD needs no repo credentials.
 
@@ -51,7 +53,8 @@ Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
 ## Secrets
 
 Secret `owyn-ai-secrets` (`deploy/k8s/overlays/prod/secret.enc.yaml`, SOPS + age, decrypted by KSOPS in Argo CD's
-repo-server): `ELEVENLABS_API_KEY`, `CF_API_TOKEN`, `LLM_API_KEY`. `.sops.yaml` uses the same age key as wiz-war;
+repo-server): `ELEVENLABS_API_KEY`, `CF_API_TOKEN`, `LLM_API_KEY`, and optional keys whose features stay off while
+absent: `TURNSTILE_SECRET`, `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL` ([security.md](security.md)). `.sops.yaml` uses the same age key as wiz-war;
 Argo CD's KSOPS install and the `argocd/sops-age` key are cluster-wide (in the `argocd` namespace), so nothing more
 is needed in Argo CD.
 
@@ -61,7 +64,8 @@ Non-secret config is in the `owyn-ai-env` ConfigMap: `ALLOWED_ORIGINS`, `PERSONA
 (`@cf/google/gemma-4-26b-a4b-it` as a starting choice), `LLM_EXTRA_BODY` (turns Gemma's thinking off), STT/TTS
 providers and `ELEVENLABS_VOICE_ID`. Optional knobs with code defaults (`server/src/config.ts`): `ELEVENLABS_MODEL`
 (`eleven_flash_v2_5`), `TTS_SAMPLE_RATE` (24000), `LLM_MAX_TOKENS`, `MAX_REPLY_CHARS`, `HISTORY_TURNS`,
-`TURNS_PER_MINUTE`. How the engines use them: `docs/architecture/session-protocol.md`.
+`TURNS_PER_MINUTE`. The public-site guards (spend cap, limits, Turnstile site key, trusted proxy, moderation) are
+in the ConfigMap too and described in [security.md](security.md). How the engines use them: `docs/architecture/session-protocol.md`.
 
 Local run with the real services, without writing the secrets to disk (bash/zsh):
 

@@ -30,6 +30,17 @@ spec:
       ports:
         - port: 3000
           protocol: TCP
+    # kube-prometheus-stack's Prometheus (namespace default) scrapes /metrics (token-protected)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 3000
+          protocol: TCP
   egress:
     - to:
         - namespaceSelector:
@@ -43,7 +54,8 @@ spec:
           protocol: UDP
         - port: 53
           protocol: TCP
-    # HTTPS to the public internet only (ElevenLabs, Cloudflare Workers AI). NetworkPolicy can't match hostnames, so
+    # HTTPS to the public internet only (ElevenLabs, Cloudflare Workers AI, Turnstile siteverify at
+    # challenges.cloudflare.com). NetworkPolicy can't match hostnames, so
     # private, link-local and CGNAT ranges stay blocked. A LAN LLM (e.g. the art PC running an OpenAI-compatible
     # server) will need its own rule here: an ipBlock with its /32 and port.
     - to:

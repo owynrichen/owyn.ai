@@ -1,16 +1,31 @@
 // Session server: serves the built client, /api/health, and the session protocol on /ws (shared/protocol.ts).
 // The conversation engine (server/src/engines) is chosen by env; each session keeps a short history and runs one turn
-// at a time.
+// at a time. Abuse and cost controls (server/src/guard, docs/architecture/security.md): per-IP and global limits,
+// Turnstile, the daily spend cap, guardrails and moderation. /metrics serves Prometheus metrics behind a token.
 import { createServer, type IncomingMessage } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
-import { loadPersona } from './persona.ts';
+import { loadGuardrails, loadPersona, systemPrompt } from './persona.ts';
 import { createEngine } from './engines/index.ts';
-import type { ChatMessage } from './engines/types.ts';
-import { MAX_INPUT_CHARS, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../../shared/protocol.ts';
+import type { ChatMessage, UsageKind } from './engines/types.ts';
+import { clientIp } from './guard/client-ip.ts';
+import { Limiter, type Rejection } from './guard/limits.ts';
+import { DEFAULT_PRICES } from './guard/prices.ts';
+import { SpendMeter } from './guard/spend.ts';
+import { verifyTurnstile } from './guard/turnstile.ts';
+import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
+import { createMetrics, Gauge } from './metrics.ts';
+import {
+  CLOSE_CODES,
+  MAX_INPUT_CHARS,
+  PROTOCOL_VERSION,
+  type ClientMessage,
+  type ServerMessage,
+  type ServiceState,
+} from '../../shared/protocol.ts';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -38,9 +53,85 @@ async function serveStatic(url: string): Promise<{ body: Buffer; type: string } 
   return null;
 }
 
+const metrics = createMetrics();
+const limiter = new Limiter(config.limits);
+setInterval(() => limiter.sweep(), 300_000).unref();
+const spend = new SpendMeter({
+  dailyBudgetUsd: config.spend.dailyBudgetUsd,
+  softCapFraction: config.spend.softCapFraction,
+  prices: { ...DEFAULT_PRICES, ...config.spend.priceOverrides },
+  stateFile: config.spend.stateFile || undefined,
+});
+const turnstileOn = !!(config.turnstile.siteKey && config.turnstile.secret);
+const moderator: Moderator | null =
+  config.guardrails.moderation && config.stt.accountId && config.stt.apiKey
+    ? new WorkersAIModerator({ accountId: config.stt.accountId, apiKey: config.stt.apiKey, model: config.guardrails.moderationModel })
+    : null;
+
+if (!config.trustedProxyCidrs.length) console.warn('TRUSTED_PROXY_CIDRS unset: Cf-Connecting-Ip is trusted from any client, which can then pick its own address for per-IP limits.');
+if (!!config.turnstile.siteKey !== !!config.turnstile.secret) console.warn('Turnstile needs both TURNSTILE_SITE_KEY and TURNSTILE_SECRET; it is off.');
+if (config.guardrails.moderation && !moderator) console.warn('MODERATION is on but CF_ACCOUNT_ID/CF_API_TOKEN are missing; moderation is off.');
+if (!config.spend.stateFile) console.warn('SPEND_STATE_FILE unset: the daily spend counters reset when the process restarts.');
+console.log(`guards: turnstile ${turnstileOn ? 'on' : 'off'}, moderation ${moderator ? 'on' : 'off'}, budget $${config.spend.dailyBudgetUsd}/day, spent $${spend.spentUsd.toFixed(4)} today, state ${spend.state}`);
+
+const STATE_MESSAGES: Record<ServiceState, string | undefined> = {
+  normal: undefined,
+  text_only: "Owyn's voice is resting for today, so replies come as text only.",
+  closed: "Owyn has talked all he can for today. Please come back tomorrow.",
+};
+const stateCode: Record<ServiceState, number> = { normal: 0, text_only: 1, closed: 2 };
+
+const statusListeners = new Set<(state: ServiceState) => void>();
+spend.onChange((state, prev) => {
+  console.warn(`spend state ${prev} -> ${state}: $${spend.spentUsd.toFixed(4)} of $${spend.budgetUsd}`);
+  for (const l of statusListeners) l(state);
+});
+
+function meter(kind: UsageKind, model: string, units: number) {
+  if (!(units > 0)) return;
+  const usd = spend.record(kind, model, units);
+  metrics.units.inc({ kind, model }, units);
+  metrics.spendUsd.inc({ kind, model }, usd);
+}
+
+metrics.registry.add(new Gauge('owyn_sessions_active', 'Open sessions', () => [[{}, limiter.activeSessions]]));
+metrics.registry.add(new Gauge('owyn_spend_today_usd', "Estimated spend so far today (UTC), persisted across restarts", () => [[{}, spend.spentUsd]]));
+metrics.registry.add(new Gauge('owyn_spend_budget_usd', 'Daily budget (hard cap)', () => [[{}, spend.budgetUsd], ]));
+metrics.registry.add(new Gauge('owyn_spend_soft_cap_usd', 'Spend at which replies go text-only', () => [[{}, spend.budgetUsd * config.spend.softCapFraction]]));
+metrics.registry.add(new Gauge('owyn_service_state', 'Spend cap state: 0 normal, 1 text_only, 2 closed', () => [[{}, stateCode[spend.state]]]));
+metrics.registry.add(
+  new Gauge('owyn_guard_enabled', 'Which guards are on (1) or off (0)', () => [
+    [{ guard: 'turnstile' }, turnstileOn ? 1 : 0],
+    [{ guard: 'moderation' }, moderator ? 1 : 0],
+    [{ guard: 'trusted_proxy' }, config.trustedProxyCidrs.length ? 1 : 0],
+    [{ guard: 'spend_persistence' }, config.spend.stateFile ? 1 : 0],
+  ]),
+);
+
+function bearerOk(req: IncomingMessage, token: string) {
+  const got = Buffer.from(String(req.headers.authorization ?? ''));
+  const want = Buffer.from(`Bearer ${token}`);
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
 const server = createServer(async (req, res) => {
-  if (req.url === '/api/health') {
+  const path = (req.url ?? '/').split('?')[0];
+  if (path === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
+    return;
+  }
+  if (path === '/api/config') {
+    // public, non-secret client config
+    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: spend.state };
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+    return;
+  }
+  if (path === '/metrics') {
+    if (!config.metrics.token || !bearerOk(req, config.metrics.token)) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(metrics.registry.render());
     return;
   }
   const file = req.method === 'GET' ? await serveStatic(req.url ?? '/') : null;
@@ -55,18 +146,44 @@ function originAllowed(req: IncomingMessage) {
   return config.allowedOrigins.length === 0 || config.allowedOrigins.includes(req.headers.origin ?? '');
 }
 
+function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'session_length') {
+  metrics.rejections.inc({ reason });
+}
+
+let hopHinted = false;
 const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
 server.on('upgrade', (req, socket, head) => {
   if (req.url !== '/ws' || !originAllowed(req)) {
+    reject('origin');
     socket.destroy();
     return;
   }
-  wss.handleUpgrade(req, socket, head, (ws) => runSession(ws));
+  const addr = clientIp(req.headers, req.socket.remoteAddress, config.trustedProxyCidrs);
+  if (!addr.trusted && req.headers['cf-connecting-ip'] && !hopHinted) {
+    hopHinted = true; // a proxy address, not a visitor's: helps set TRUSTED_PROXY_CIDRS
+    console.warn(`Cf-Connecting-Ip ignored: hop ${addr.hop} is not in TRUSTED_PROXY_CIDRS`);
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    const admit = limiter.openSession(addr.ip);
+    if (!admit.ok) {
+      reject(admit.reason);
+      const message = admit.reason === 'max_sessions' ? 'Lots of people are talking to Owyn right now. Try again in a few minutes.' : 'Too many open conversations from your network. Close one and try again.';
+      ws.send(JSON.stringify({ type: 'error', code: 'limited', message } satisfies ServerMessage));
+      ws.close(CLOSE_CODES.limited, admit.reason);
+      return;
+    }
+    ws.on('close', admit.release);
+    runSession(ws, addr.ip);
+  });
 });
 
 const engine = createEngine();
+const REFUSAL = "Sorry, that's not something I can talk about. Ask me something else?";
+// Llama Guard 3 S11 = suicide and self-harm: answer with care, not a flat refusal
+const SELF_HARM =
+  "I'm really sorry you're feeling this way. I'm just an AI, but please reach out to someone who can help right now: in the US you can call or text 988, or contact your local emergency services.";
 
-function runSession(ws: WebSocket) {
+function runSession(ws: WebSocket, ip: string) {
   const sessionId = randomUUID();
   const send = (m: ServerMessage) => {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
@@ -75,12 +192,44 @@ function runSession(ws: WebSocket) {
     if (ws.readyState === ws.OPEN) ws.send(pcm, { binary: true });
   };
   let persona: string | null = null;
+  let verified = !turnstileOn;
+  let starting = false;
   const history: ChatMessage[] = [];
   let turn: AbortController | null = null;
   const turnTimes: number[] = [];
 
-  ws.on('close', () => turn?.abort());
+  const end = (code: number, message: string, reason: 'idle' | 'session_length') => {
+    reject(reason);
+    turn?.abort();
+    send({ type: 'error', code: 'session_ended', message });
+    ws.close(code, reason);
+  };
+  const maxTimer = setTimeout(
+    () => end(CLOSE_CODES.sessionTooLong, 'This conversation has reached its time limit. Start a new one any time.', 'session_length'),
+    config.limits.maxSessionSeconds * 1000,
+  );
+  let idleTimer: NodeJS.Timeout;
+  const touch = () => {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      // a reply still playing counts as activity
+      if (turn) return touch();
+      end(CLOSE_CODES.idle, 'Paused while you were away. Say something to pick up again.', 'idle');
+    }, config.limits.idleSeconds * 1000);
+  };
+  touch();
+
+  const onState = (state: ServiceState) => send({ type: 'service.status', state, message: STATE_MESSAGES[state] });
+  statusListeners.add(onState);
+
+  ws.on('close', () => {
+    turn?.abort();
+    clearTimeout(maxTimer);
+    clearTimeout(idleTimer);
+    statusListeners.delete(onState);
+  });
   ws.on('message', (data, isBinary) => {
+    touch();
     if (isBinary) return; // audio input arrives in Phase 2
     let msg: ClientMessage;
     try {
@@ -92,15 +241,36 @@ function runSession(ws: WebSocket) {
       if (msg.protocol !== PROTOCOL_VERSION) {
         return send({ type: 'error', code: 'protocol', message: `Protocol ${PROTOCOL_VERSION} required; reload the page` });
       }
-      loadPersona()
-        .then((p) => {
-          persona = p;
-          send({ type: 'session.ready', protocol: PROTOCOL_VERSION, sessionId });
-        })
-        .catch((err) => {
-          console.error('persona load failed', err);
-          send({ type: 'error', code: 'internal', message: 'Something went wrong' });
+      if (starting) return;
+      starting = true;
+      void (async () => {
+        if (!verified) {
+          const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
+          if (!r.ok) {
+            reject('challenge');
+            console.warn(`session ${sessionId.slice(0, 8)} turnstile failed: ${r.reason}`);
+            send({ type: 'error', code: 'challenge_failed', message: "Couldn't confirm you're human. Reload the page to try again." });
+            ws.close(CLOSE_CODES.challengeFailed, 'challenge');
+            return;
+          }
+          verified = true;
+        }
+        const [g, p] = await Promise.all([loadGuardrails(), loadPersona()]);
+        persona = systemPrompt(g, p);
+        metrics.sessions.inc();
+        send({
+          type: 'session.ready',
+          protocol: PROTOCOL_VERSION,
+          sessionId,
+          limits: { maxSessionSeconds: config.limits.maxSessionSeconds, idleSeconds: config.limits.idleSeconds },
         });
+        onState(spend.state);
+      })()
+        .catch((err) => {
+          console.error('session start failed', err);
+          send({ type: 'error', code: 'internal', message: 'Something went wrong' });
+        })
+        .finally(() => (starting = false));
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'text.input') {
@@ -113,10 +283,20 @@ function runSession(ws: WebSocket) {
     if (!text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
     if (text.length > MAX_INPUT_CHARS) return send({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
     if (turn) return send({ type: 'error', code: 'busy', message: 'Still answering the last question' });
+    const state = spend.state;
+    if (state === 'closed') {
+      reject('closed');
+      return send({ type: 'error', code: 'closed', message: STATE_MESSAGES.closed! });
+    }
     const now = Date.now();
     while (turnTimes.length && now - turnTimes[0]! > 60_000) turnTimes.shift();
     if (turnTimes.length >= config.limits.turnsPerMinute) {
+      reject('rate_per_minute');
       return send({ type: 'error', code: 'rate_limited', message: 'Slow down a little and try again in a minute' });
+    }
+    if (!limiter.takeTurn(ip)) {
+      reject('turns_per_ip');
+      return send({ type: 'error', code: 'rate_limited', message: "That's a lot of questions for one hour. Take a break and come back later." });
     }
     turnTimes.push(now);
 
@@ -124,21 +304,59 @@ function runSession(ws: WebSocket) {
     turn = ctl;
     const started = performance.now();
     let firstAudio = 0;
+    let firstText = 0;
+    const check = (stage: 'input' | 'output', conversation: ChatMessage[]) =>
+      moderator!
+        .check(conversation, (u) => {
+          meter('llm_in', moderator!.model, u.inputTokens);
+          meter('llm_out', moderator!.model, u.outputTokens);
+        })
+        .then((v) => {
+          metrics.moderation.inc({ stage, verdict: v.error ? 'error' : v.safe ? 'safe' : 'unsafe' });
+          if (!v.safe) console.warn(`session ${sessionId.slice(0, 8)} ${stage} moderated: ${v.error ? 'check failed' : v.categories.join(',') || 'unsafe'}`);
+          return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
+        });
     engine
-      .runTextTurn(text, { persona, history: history.slice(), signal: ctl.signal }, {
-        send,
-        sendAudio: (pcm) => {
-          if (!firstAudio) firstAudio = performance.now() - started;
-          sendAudio(pcm);
+      .runTextTurn(
+        text,
+        {
+          persona,
+          history: history.slice(),
+          signal: ctl.signal,
+          voice: state === 'normal',
+          refusal: REFUSAL,
+          ...(moderator
+            ? {
+                inputCheck: check('input', [{ role: 'user', content: text }]),
+                moderate: (input: string, sentence: string) => check('output', [{ role: 'user', content: input }, { role: 'assistant', content: sentence }]),
+              }
+            : {}),
         },
-      })
-      .then(({ reply }) => {
+        {
+          send: (m) => {
+            if (m.type === 'reply.text.delta' && !firstText) firstText = performance.now() - started;
+            send(m);
+          },
+          sendAudio: (pcm) => {
+            if (!firstAudio) firstAudio = performance.now() - started;
+            sendAudio(pcm);
+          },
+          usage: meter,
+        },
+      )
+      .then(({ reply, moderated }) => {
         history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
-        send({ type: 'turn.end', reason: ctl.signal.aborted ? 'interrupted' : 'complete' });
+        const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
+        metrics.turns.inc({ outcome: moderated ? 'moderated' : reason });
+        send({ type: 'turn.end', reason });
       })
       .catch((err) => {
-        if (ctl.signal.aborted) return send({ type: 'turn.end', reason: 'interrupted' });
+        if (ctl.signal.aborted) {
+          metrics.turns.inc({ outcome: 'interrupted' });
+          return send({ type: 'turn.end', reason: 'interrupted' });
+        }
+        metrics.turns.inc({ outcome: 'error' });
         console.error(`session ${sessionId} turn failed:`, err instanceof Error ? err.message : err);
         ctl.abort();
         send({ type: 'error', code: 'engine', message: 'Owyn lost his train of thought. Try again?' });
@@ -146,10 +364,20 @@ function runSession(ws: WebSocket) {
       })
       .finally(() => {
         if (turn === ctl) turn = null;
-        console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(performance.now() - started)}ms, first audio ${Math.round(firstAudio)}ms`);
+        touch();
+        const total = performance.now() - started;
+        metrics.turnSeconds.observe(total / 1000);
+        if (firstText) metrics.firstTextSeconds.observe(firstText / 1000);
+        if (firstAudio) metrics.firstAudioSeconds.observe(firstAudio / 1000);
+        console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms, spent today $${spend.spentUsd.toFixed(4)}`);
       });
   }
 }
 
 server.listen(config.port, () => console.log(`owyn-ai listening on :${config.port}`));
-for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => server.close(() => process.exit(0)));
+for (const sig of ['SIGTERM', 'SIGINT'] as const)
+  process.on(sig, () => {
+    spend.flush();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  });

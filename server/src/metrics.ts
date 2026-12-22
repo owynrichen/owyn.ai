@@ -1,0 +1,104 @@
+// Minimal Prometheus text-format registry (no dependency): counters, callback gauges and histograms with labels.
+// Served on GET /metrics behind PROMETHEUS_METRICS_TOKEN. Labels are low-cardinality enums only: never IPs or text.
+
+type Labels = Record<string, string>;
+const key = (l: Labels) =>
+  Object.keys(l)
+    .sort()
+    .map((k) => `${k}="${String(l[k]).replace(/["\\\n]/g, '_')}"`)
+    .join(',');
+
+abstract class Metric {
+  constructor(readonly name: string, readonly help: string, readonly type: string) {}
+  abstract lines(): string[];
+}
+
+export class Counter extends Metric {
+  private v = new Map<string, number>();
+  constructor(name: string, help: string) {
+    super(name, help, 'counter');
+  }
+  inc(labels: Labels = {}, by = 1) {
+    const k = key(labels);
+    this.v.set(k, (this.v.get(k) ?? 0) + by);
+  }
+  get(labels: Labels = {}) {
+    return this.v.get(key(labels)) ?? 0;
+  }
+  lines() {
+    return [...this.v].map(([k, v]) => `${this.name}${k ? `{${k}}` : ''} ${v}`);
+  }
+}
+
+export class Gauge extends Metric {
+  constructor(name: string, help: string, private read: () => Array<[Labels, number]>) {
+    super(name, help, 'gauge');
+  }
+  lines() {
+    return this.read().map(([l, v]) => {
+      const k = key(l);
+      return `${this.name}${k ? `{${k}}` : ''} ${v}`;
+    });
+  }
+}
+
+export class Histogram extends Metric {
+  private v = new Map<string, { counts: number[]; sum: number; n: number; labels: Labels }>();
+  constructor(name: string, help: string, private buckets: number[]) {
+    super(name, help, 'histogram');
+  }
+  observe(value: number, labels: Labels = {}) {
+    const k = key(labels);
+    let e = this.v.get(k);
+    if (!e) this.v.set(k, (e = { counts: this.buckets.map(() => 0), sum: 0, n: 0, labels }));
+    this.buckets.forEach((b, i) => {
+      if (value <= b) e!.counts[i]!++;
+    });
+    e.sum += value;
+    e.n++;
+  }
+  lines() {
+    const out: string[] = [];
+    for (const [k, e] of this.v) {
+      const pre = k ? `${k},` : '';
+      this.buckets.forEach((b, i) => out.push(`${this.name}_bucket{${pre}le="${b}"} ${e.counts[i]}`));
+      out.push(`${this.name}_bucket{${pre}le="+Inf"} ${e.n}`);
+      out.push(`${this.name}_sum${k ? `{${k}}` : ''} ${e.sum}`);
+      out.push(`${this.name}_count${k ? `{${k}}` : ''} ${e.n}`);
+    }
+    return out;
+  }
+}
+
+export class Registry {
+  private metrics: Metric[] = [];
+  add<T extends Metric>(m: T): T {
+    this.metrics.push(m);
+    return m;
+  }
+  render(): string {
+    return (
+      this.metrics.flatMap((m) => [`# HELP ${m.name} ${m.help}`, `# TYPE ${m.name} ${m.type}`, ...m.lines()]).join('\n') + '\n'
+    );
+  }
+}
+
+const SECONDS = [0.25, 0.5, 1, 1.5, 2, 3, 5, 8, 13, 20, 30];
+
+/** The app's metrics. Gauges that read live state are registered by main.ts. */
+export function createMetrics() {
+  const registry = new Registry();
+  return {
+    registry,
+    sessions: registry.add(new Counter('owyn_sessions_total', 'Sessions started (session.ready sent)')),
+    turns: registry.add(new Counter('owyn_turns_total', 'Turns by outcome (complete, interrupted, error, moderated)')),
+    rejections: registry.add(new Counter('owyn_rejections_total', 'Requests refused, by reason')),
+    moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output) and verdict')),
+    spendUsd: registry.add(new Counter('owyn_spend_usd_total', 'Estimated spend in USD since process start, by kind and model')),
+    units: registry.add(new Counter('owyn_usage_units_total', 'Metered units (tokens, characters, audio seconds) by kind and model')),
+    turnSeconds: registry.add(new Histogram('owyn_turn_duration_seconds', 'Turn duration', SECONDS)),
+    firstAudioSeconds: registry.add(new Histogram('owyn_turn_first_audio_seconds', 'Time from text.input to the first audio frame', SECONDS)),
+    firstTextSeconds: registry.add(new Histogram('owyn_turn_first_text_seconds', 'Time from text.input to the first reply text', SECONDS)),
+  };
+}
+export type Metrics = ReturnType<typeof createMetrics>;
