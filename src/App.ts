@@ -10,7 +10,7 @@ import { VoiceInput, type VoiceMode } from './voice';
 import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
-import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState } from '../shared/protocol';
+import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 
 export type Metrics = {
   state: ConvState;
@@ -18,6 +18,11 @@ export type Metrics = {
   /** last voice turn, ms from the end of speech (audio.end sent) */
   lastTranscriptMs: number;
   lastFirstAudioMs: number;
+  /** first reply sample actually playing, ms from audio.end; plus the VAD silence wait = what the visitor feels */
+  lastFirstSampleMs: number;
+  lastEndpointMs: number;
+  /** the server's stage times for the last turn (turn.end timings) */
+  lastTimings: TurnTimings | null;
   /** last voice turn: when a filler started (0: none) and which */
   lastFillerMs: number;
   lastFiller: string;
@@ -29,6 +34,14 @@ declare global {
     __owyn?: Metrics;
   }
 }
+
+const timingsLine = (t: TurnTimings | null) =>
+  t
+    ? (['stt', 'llmFirstToken', 'llmFirstChunk', 'guard', 'ttsFirstAudio', 'firstAudio'] as const)
+        .filter((k) => t[k] !== undefined)
+        .map((k) => `${k} ${t[k]}`)
+        .join('  ')
+    : '-';
 
 export function initApp(root: HTMLElement) {
   const params = new URLSearchParams(location.search);
@@ -43,7 +56,7 @@ export function initApp(root: HTMLElement) {
   const player = new SpeechPlayer();
   player.setVolume(settings.volume);
 
-  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFillerMs: 0, lastFiller: '', sttSeconds: 0 };
+  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0 };
   window.__owyn = metrics;
 
   const fillerOptions = fillerOptionsFrom(params.get('fillers'));
@@ -92,7 +105,9 @@ export function initApp(root: HTMLElement) {
       }
       serverBusy = true;
       speechEndAt = performance.now();
-      metrics.lastTranscriptMs = metrics.lastFirstAudioMs = metrics.lastFillerMs = 0;
+      metrics.lastTranscriptMs = metrics.lastFirstAudioMs = metrics.lastFirstSampleMs = metrics.lastFillerMs = 0;
+      metrics.lastEndpointMs = voice.lastEndpointMs;
+      metrics.lastTimings = null;
       metrics.lastFiller = '';
       return true;
     },
@@ -124,8 +139,10 @@ export function initApp(root: HTMLElement) {
     },
     onAudio(pcm) {
       if (discarding) return;
-      if (!metrics.lastFirstAudioMs && speechEndAt) metrics.lastFirstAudioMs = Math.round(performance.now() - speechEndAt);
+      const first = !metrics.lastFirstAudioMs && speechEndAt;
+      if (first) metrics.lastFirstAudioMs = Math.round(performance.now() - speechEndAt);
       player.addAudio(pcm);
+      if (first) metrics.lastFirstSampleMs = metrics.lastFirstAudioMs + player.firstSampleDelayMs;
     },
     onMessage(m: ServerMessage) {
       if (discarding) {
@@ -162,6 +179,7 @@ export function initApp(root: HTMLElement) {
           service = m.state;
           break;
         case 'turn.end':
+          if (m.timings) metrics.lastTimings = m.timings;
           serverBusy = false;
           fillers.cancel();
           dispatch({ type: 'turnEnd' });
@@ -329,6 +347,8 @@ export function initApp(root: HTMLElement) {
         `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms, filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
+        `ttfa ${metrics.lastFirstSampleMs ? metrics.lastEndpointMs + metrics.lastFirstSampleMs : '-'} ms = endpoint ${metrics.lastEndpointMs} + first sample ${metrics.lastFirstSampleMs || '-'}`,
+        `server ${timingsLine(metrics.lastTimings)}`,
         `think ${avatar.thinkPhase() ?? '-'}`,
         `stt sent ${metrics.sttSeconds.toFixed(1)} s`,
       ].join('\n');

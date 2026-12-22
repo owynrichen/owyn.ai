@@ -152,7 +152,9 @@ after 2.5 s. The camera face tracker (owyn-cfg.4) should call the same `lookAt` 
 ## Debug and privacy
 
 - `?debug=1`: overlay with state, thinking phase, FPS, draw calls, camera, mic level/threshold/noise, last voice-turn
-  latency (transcript, first audio, filler and when it started), STT seconds sent. `window.__owyn` exposes the same metrics for tests.
+  latency (transcript, first audio, filler and when it started), perceived TTFA (`endpoint` = the VAD's silence wait
+  + `first sample` = audio.end to the first reply sample playing), the server's stage times from `turn.end.timings`,
+  STT seconds sent. `window.__owyn` exposes the same metrics for tests.
 - `?clay=1`: replaces every material with untextured clay (dark eyes). Use it for any screenshot an AI will see: the
   head's texture is derived from Owyn's photos.
 - `?clay=skin`: clay only on the `head` mesh; eyes and hair keep their procedural (not photo-derived) materials.

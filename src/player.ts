@@ -22,6 +22,8 @@ export class SpeechPlayer {
   private sources: AudioBufferSourceNode[] = [];
   private track: Viseme[] = [];
   private level = new Float32Array(1024);
+  /** ms from the turn's first audio frame arriving to its first sample playing (lead, or a filler finishing) */
+  firstSampleDelayMs = 0;
   private active = false; // false after stop(), so frames still in flight from an interrupted turn are dropped
   private filler: { src: AudioBufferSourceNode; gain: GainNode; start: number; end: number; track: Viseme[] } | null = null;
 
@@ -69,7 +71,10 @@ export class SpeechPlayer {
     const buf = ctx.createBuffer(1, view.length, this.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < view.length; i++) ch[i] = view[i]! / 32768;
-    if (!this.turnStart) this.turnStart = this.nextTime = this.handOff(ctx.currentTime + LEAD);
+    if (!this.turnStart) {
+      this.turnStart = this.nextTime = this.handOff(ctx.currentTime + LEAD);
+      this.firstSampleDelayMs = Math.round((this.turnStart - ctx.currentTime) * 1000);
+    }
     // if the network fell behind, re-anchor; the viseme clock shifts with it
     if (this.nextTime < ctx.currentTime) {
       const gap = ctx.currentTime + 0.02 - this.nextTime;

@@ -200,4 +200,13 @@ describe('CascadeEngine guards', () => {
     expect((await run(reply, { inputCheck: Promise.resolve({ ok: false, refusal: 'Call 988.' }) })).text).toBe('Call 988.');
     expect((await run(reply, { inputCheck: Promise.resolve({ ok: true }) })).text).toBe(reply);
   });
+  it('reports latency marks once each, in order', async () => {
+    const marks: string[] = [];
+    await new CascadeEngine(llm('First sentence is here. And a second one follows.'), tts, { maxReplyChars: 600 }).runTextTurn(
+      'hi',
+      { persona: 'p', history: [], signal: new AbortController().signal, moderate: async () => ({ ok: true }) },
+      { send: () => {}, sendAudio: () => {}, mark: (m) => marks.push(m) },
+    );
+    expect(marks).toEqual(['llm_start', 'llm_first_token', 'llm_first_chunk', 'first_release']);
+  });
 });

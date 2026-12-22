@@ -57,8 +57,24 @@ export type ServerMessage =
   | { type: 'reply.text.done'; text: string }
   | { type: 'audio.start'; mimeType: string; sampleRate: number }
   | { type: 'visemes'; items: Viseme[] }
-  | { type: 'turn.end'; reason: TurnEndReason }
+  /** `timings`: per-stage server times for this turn in ms (TurnTimings), for the ?debug=1 overlay; optional */
+  | { type: 'turn.end'; reason: TurnEndReason; timings?: TurnTimings }
   | { type: 'error'; code: ErrorCode; message: string };
+
+/**
+ * Server-side stage times of one turn, in ms. `stt`, `firstAudio` are from the input arriving (audio.end/text.input);
+ * the others are the stage's own duration. Absent stages did not happen. `models` names what ran each stage.
+ */
+export type TurnTimings = {
+  stt?: number;
+  llmFirstToken?: number;
+  llmFirstChunk?: number;
+  guard?: number;
+  ttsFirstAudio?: number;
+  firstAudio?: number;
+  total?: number;
+  models?: Record<string, string>;
+};
 
 export type UiCommand = 'reveal' | 'hide';
 

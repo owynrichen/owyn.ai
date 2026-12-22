@@ -53,6 +53,12 @@ export class CascadeEngine implements ConversationEngine {
     const { signal } = ctx;
     const voice = ctx.voice !== false;
     const usage = out.usage ?? (() => {});
+    const marked = new Set<string>();
+    const mark = (m: Parameters<NonNullable<TurnOutput['mark']>>[0]) => {
+      if (marked.has(m)) return;
+      marked.add(m);
+      out.mark?.(m);
+    };
     const messages: ChatMessage[] = [
       { role: 'system', content: ctx.persona },
       ...ctx.history,
@@ -88,6 +94,7 @@ export class CascadeEngine implements ConversationEngine {
       const said = custom ?? refusal;
       const line = (released ? ' ' : '') + said;
       released += line;
+      mark('first_release');
       out.send({ type: 'reply.text.delta', text: line });
       sentences.push(said);
       notify();
@@ -100,6 +107,7 @@ export class CascadeEngine implements ConversationEngine {
         if (!v.ok) return block(v.refusal);
         const text = (released ? ' ' : '') + sentence;
         released += text;
+        mark('first_release');
         out.send({ type: 'reply.text.delta', text });
         sentences.push(sentence);
         notify();
@@ -115,6 +123,7 @@ export class CascadeEngine implements ConversationEngine {
         usage('llm_in', this.llm.model, u.inputTokens);
         usage('llm_out', this.llm.model, u.outputTokens);
       };
+      mark('llm_start');
       try {
         for await (let delta of this.llm.streamChat(messages, llmAbort.signal, onUsage)) {
           if (reply.length + delta.length > this.o.maxReplyChars) {
@@ -122,9 +131,12 @@ export class CascadeEngine implements ConversationEngine {
             llmAbort.abort();
           }
           reply += delta;
+          if (delta) mark('llm_first_token');
           const done = chunker.push(delta);
+          if (done.length) mark('llm_first_chunk');
           if (gated) done.forEach(release);
           else {
+            if (done.length) mark('first_release');
             if (delta) out.send({ type: 'reply.text.delta', text: delta });
             sentences.push(...done);
             notify();
@@ -135,6 +147,8 @@ export class CascadeEngine implements ConversationEngine {
         if (!llmAbort.signal.aborted) throw err;
       } finally {
         const rest = chunker.flush();
+        if (rest.length) mark('llm_first_chunk');
+        if (rest.length && !gated) mark('first_release');
         if (gated) rest.forEach(release);
         else sentences.push(...rest);
         if (!reported) {

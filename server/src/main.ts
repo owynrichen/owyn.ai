@@ -11,7 +11,7 @@ import { config } from './config.ts';
 import { loadGuardrails, loadPersona, systemPrompt } from './persona.ts';
 import { createEngine, createSTT } from './engines/index.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
-import type { ChatMessage, UsageKind } from './engines/types.ts';
+import type { ChatMessage, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp } from './guard/client-ip.ts';
 import { Limiter, type Rejection } from './guard/limits.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
@@ -28,6 +28,7 @@ import {
   type ClientMessage,
   type ServerMessage,
   type ServiceState,
+  type TurnTimings,
 } from '../../shared/protocol.ts';
 
 const TYPES: Record<string, string> = {
@@ -355,6 +356,7 @@ function runSession(ws: WebSocket, ip: string) {
     let firstAudio = 0;
     let firstText = 0;
     let sttMs = 0;
+    const marks: Partial<Record<TurnMark, number>> = {};
     let text = '';
     const persona_ = persona;
     const check = (stage: 'input' | 'output', conversation: ChatMessage[]) =>
@@ -368,6 +370,33 @@ function runSession(ws: WebSocket, ip: string) {
           if (!v.safe) console.warn(`session ${sessionId.slice(0, 8)} ${stage} moderated: ${v.error ? 'check failed' : v.categories.join(',') || 'unsafe'}`);
           return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
         });
+    // stage durations for metrics and the debug overlay; each stage is labelled with the model that ran it
+    const models = { stt: config.stt.model, llm: config.llm.model, guard: moderator?.model ?? 'off', tts: config.tts.modelId };
+    const timings = (): TurnTimings => {
+      const t: TurnTimings = { models: {} };
+      const d = (a: number | undefined, b: number | undefined) => (a !== undefined && b !== undefined ? Math.round(b - a) : undefined);
+      const set = (k: keyof Omit<TurnTimings, 'models'>, v: number | undefined, model?: string) => {
+        if (v === undefined || v < 0) return;
+        t[k] = v;
+        if (model) t.models![k] = model;
+      };
+      if (sttMs) set('stt', Math.round(sttMs), models.stt);
+      set('llmFirstToken', d(marks.llm_start, marks.llm_first_token), models.llm);
+      set('llmFirstChunk', d(marks.llm_start, marks.llm_first_chunk), models.llm);
+      if (moderator) set('guard', d(marks.llm_first_chunk, marks.first_release), models.guard);
+      set('ttsFirstAudio', d(marks.first_release, firstAudio || undefined), models.tts);
+      if (firstAudio) set('firstAudio', Math.round(firstAudio));
+      return t;
+    };
+    const observeStages = (t: TurnTimings) => {
+      const names: Record<string, string> = { stt: 'stt', llmFirstToken: 'llm_first_token', llmFirstChunk: 'llm_first_chunk', guard: 'guard', ttsFirstAudio: 'tts_first_audio', firstAudio: 'first_audio' };
+      for (const [k, stage] of Object.entries(names)) {
+        const v = t[k as keyof typeof names & keyof TurnTimings] as number | undefined;
+        if (v === undefined) continue;
+        const model = k === 'firstAudio' ? `${'text' in input ? 'text' : models.stt}+${models.llm}` : (t.models?.[k] ?? '');
+        metrics.stageSeconds.observe(v / 1000, { stage, model, variant: config.metrics.variant });
+      }
+    };
     (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean }> => {
       if ('text' in input) {
         text = input.text;
@@ -412,6 +441,7 @@ function runSession(ws: WebSocket, ip: string) {
             sendAudio(pcm);
           },
           usage: meter,
+          mark: (m) => (marks[m] ??= performance.now() - started),
         },
       );
     })()
@@ -420,7 +450,7 @@ function runSession(ws: WebSocket, ip: string) {
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
         metrics.turns.inc({ outcome: moderated ? 'moderated' : reason });
-        send({ type: 'turn.end', reason });
+        send({ type: 'turn.end', reason, timings: timings() });
       })
       .catch((err) => {
         if (ctl.signal.aborted) {
@@ -440,7 +470,10 @@ function runSession(ws: WebSocket, ip: string) {
         metrics.turnSeconds.observe(total / 1000);
         if (firstText) metrics.firstTextSeconds.observe(firstText / 1000);
         if (firstAudio) metrics.firstAudioSeconds.observe(firstAudio / 1000);
-        console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, ${sttMs ? `stt ${Math.round(sttMs)}ms, ` : ''}first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms, spent today $${spend.spentUsd.toFixed(4)}`);
+        const t = timings();
+        observeStages(t);
+        const stages = (['stt', 'llmFirstToken', 'llmFirstChunk', 'guard', 'ttsFirstAudio'] as const).filter((k) => t[k] !== undefined).map((k) => `${k} ${t[k]}`).join(', ');
+        console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms [${stages}], spent today $${spend.spentUsd.toFixed(4)}`);
       });
   }
 }

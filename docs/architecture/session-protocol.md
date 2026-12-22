@@ -24,7 +24,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
 | S -> C | `visemes {items: [{t, viseme, weight}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next. Optional: engines without alignment send none. |
-| S -> C | `turn.end {reason}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. |
+| S -> C | `turn.end {reason, timings?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. |
 | S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
 Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits

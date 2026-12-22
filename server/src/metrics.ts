@@ -83,6 +83,7 @@ export class Registry {
   }
 }
 
+const STAGE_SECONDS = [0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 5, 8];
 const SECONDS = [0.25, 0.5, 1, 1.5, 2, 3, 5, 8, 13, 20, 30];
 
 /** The app's metrics. Gauges that read live state are registered by main.ts. */
@@ -99,6 +100,13 @@ export function createMetrics() {
     turnSeconds: registry.add(new Histogram('owyn_turn_duration_seconds', 'Turn duration', SECONDS)),
     firstAudioSeconds: registry.add(new Histogram('owyn_turn_first_audio_seconds', 'Time from text.input to the first audio frame', SECONDS)),
     firstTextSeconds: registry.add(new Histogram('owyn_turn_first_text_seconds', 'Time from text.input to the first reply text', SECONDS)),
+    stageSeconds: registry.add(
+      new Histogram(
+        'owyn_turn_stage_seconds',
+        'Per-stage turn latency: stt, llm_first_token, llm_first_chunk, guard, tts_first_audio, first_audio (server, from input), by model and A/B variant',
+        STAGE_SECONDS,
+      ),
+    ),
     sttSeconds: registry.add(new Histogram('owyn_stt_duration_seconds', 'Time from audio.end to the final transcript', SECONDS)),
   };
 }

@@ -52,7 +52,12 @@ export type TurnContext = {
 
 export type UsageKind = 'llm_in' | 'llm_out' | 'tts' | 'stt';
 
+/** Points in a turn the engine reports for latency metrics (server/src/main.ts turns them into stage times). */
+export type TurnMark = 'llm_start' | 'llm_first_token' | 'llm_first_chunk' | 'first_release';
+
 export type TurnOutput = {
+  /** latency marks, each reported at most once per turn */
+  mark?(m: TurnMark): void;
   send(m: ServerMessage): void;
   sendAudio(pcm: Buffer): void;
   /** meters paid usage (tokens, characters, audio seconds) */

@@ -37,6 +37,8 @@ export class VoiceInput {
   private maxMs: number;
   private minMs: number;
   private prerollFrames: number;
+  /** silence (ms) the VAD waited before ending the last hands-free utterance; 0 for push-to-talk */
+  lastEndpointMs = 0;
   /** total seconds sent this page load (STT cost counter) */
   sentSeconds = 0;
 
@@ -110,6 +112,7 @@ export class VoiceInput {
   /** `trailingSilenceMs` is the VAD hangover, which doesn't count as speech. */
   private finish(cancel: boolean, trailingSilenceMs = 0) {
     this.capturing = false;
+    this.lastEndpointMs = trailingSilenceMs;
     if (this.mode === 'handsfree') this.vad.reset();
     const speechMs = this.elapsed - trailingSilenceMs - this.prerollMs;
     if (cancel || speechMs < this.minMs) {

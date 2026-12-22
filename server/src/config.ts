@@ -91,5 +91,7 @@ export const config = {
   metrics: {
     // GET /metrics requires `Authorization: Bearer <token>`; empty = /metrics off
     token: env('PROMETHEUS_METRICS_TOKEN'),
+    // label on owyn_turn_stage_seconds, to compare pipeline variants (A/B) on the same dashboard
+    variant: env('METRICS_VARIANT', 'default'),
   },
 };
