@@ -11,11 +11,19 @@ export const PCM16_MIME = 'audio/pcm;encoding=s16le;channels=1';
 /** Limits the server enforces; the client uses them for its UI. */
 export const MAX_INPUT_CHARS = 500;
 
+/** Voice input: the client sends PCM16 mono at this rate (it may announce another in session.start). */
+export const INPUT_SAMPLE_RATE = 16000;
+/** Longest utterance the server accepts; the client ends an utterance itself before this. */
+export const MAX_UTTERANCE_SECONDS = 15;
+
 export type ClientMessage =
   /** `turnstileToken`: a fresh Cloudflare Turnstile token when `/api/config` returns a `turnstileSiteKey`. */
   | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string }
   | { type: 'text.input'; text: string }
+  /** ends the utterance sent as binary frames since the last audio.end/audio.cancel: transcribe and answer it */
   | { type: 'audio.end' }
+  /** discards the utterance in progress (a false start) */
+  | { type: 'audio.cancel' }
   | { type: 'interrupt' };
 
 /**
@@ -43,12 +51,16 @@ export type ServerMessage =
   | { type: 'session.ready'; protocol: number; sessionId: string; limits?: { maxSessionSeconds: number; idleSeconds: number } }
   | { type: 'service.status'; state: ServiceState; message?: string }
   | { type: 'transcript.partial' | 'transcript.final'; text: string }
+  /** a voice command matched on the final transcript; it never reaches the LLM */
+  | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }
   | { type: 'reply.text.done'; text: string }
   | { type: 'audio.start'; mimeType: string; sampleRate: number }
   | { type: 'visemes'; items: Viseme[] }
   | { type: 'turn.end'; reason: TurnEndReason }
   | { type: 'error'; code: ErrorCode; message: string };
+
+export type UiCommand = 'reveal' | 'hide';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

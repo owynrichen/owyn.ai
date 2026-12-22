@@ -9,7 +9,8 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
 import { loadGuardrails, loadPersona, systemPrompt } from './persona.ts';
-import { createEngine } from './engines/index.ts';
+import { createEngine, createSTT } from './engines/index.ts';
+import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, UsageKind } from './engines/types.ts';
 import { clientIp } from './guard/client-ip.ts';
 import { Limiter, type Rejection } from './guard/limits.ts';
@@ -20,7 +21,9 @@ import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
 import { createMetrics, Gauge } from './metrics.ts';
 import {
   CLOSE_CODES,
+  INPUT_SAMPLE_RATE,
   MAX_INPUT_CHARS,
+  MAX_UTTERANCE_SECONDS,
   PROTOCOL_VERSION,
   type ClientMessage,
   type ServerMessage,
@@ -146,7 +149,7 @@ function originAllowed(req: IncomingMessage) {
   return config.allowedOrigins.length === 0 || config.allowedOrigins.includes(req.headers.origin ?? '');
 }
 
-function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'session_length') {
+function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'session_length' | 'stt_per_session') {
   metrics.rejections.inc({ reason });
 }
 
@@ -178,6 +181,11 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 const engine = createEngine();
+const stt = createSTT();
+const phrases = {
+  reveal: config.commands.reveal.length ? config.commands.reveal : DEFAULT_REVEAL_PHRASES,
+  hide: config.commands.hide.length ? config.commands.hide : DEFAULT_HIDE_PHRASES,
+};
 const REFUSAL = "Sorry, that's not something I can talk about. Ask me something else?";
 // Llama Guard 3 S11 = suicide and self-harm: answer with care, not a flat refusal
 const SELF_HARM =
@@ -197,6 +205,19 @@ function runSession(ws: WebSocket, ip: string) {
   const history: ChatMessage[] = [];
   let turn: AbortController | null = null;
   const turnTimes: number[] = [];
+
+  // voice input: binary PCM16 frames accumulate until audio.end / audio.cancel
+  let inputRate = INPUT_SAMPLE_RATE;
+  let utterance: Buffer[] = [];
+  let utteranceBytes = 0;
+  let utteranceOverflow = false;
+  let sttSeconds = 0;
+  const maxUtteranceBytes = () => Math.min(config.limits.maxUtteranceSeconds, MAX_UTTERANCE_SECONDS) * inputRate * 2;
+  const resetUtterance = () => {
+    utterance = [];
+    utteranceBytes = 0;
+    utteranceOverflow = false;
+  };
 
   const end = (code: number, message: string, reason: 'idle' | 'session_length') => {
     reject(reason);
@@ -230,7 +251,18 @@ function runSession(ws: WebSocket, ip: string) {
   });
   ws.on('message', (data, isBinary) => {
     touch();
-    if (isBinary) return; // audio input arrives in Phase 2
+    if (isBinary) {
+      if (persona === null) return;
+      const buf = Buffer.isBuffer(data) ? data : Buffer.concat(data as Buffer[]);
+      // over the cap, keep the first MAX seconds and drop the rest; audio.end still answers what was kept
+      if (utteranceBytes + buf.length > maxUtteranceBytes()) {
+        utteranceOverflow = true;
+        return;
+      }
+      utterance.push(buf);
+      utteranceBytes += buf.length;
+      return;
+    }
     let msg: ClientMessage;
     try {
       msg = JSON.parse(String(data));
@@ -243,6 +275,8 @@ function runSession(ws: WebSocket, ip: string) {
       }
       if (starting) return;
       starting = true;
+      const rate = Number(msg.inputSampleRate);
+      if (rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -274,14 +308,28 @@ function runSession(ws: WebSocket, ip: string) {
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'text.input') {
-      startTurn(String(msg.text ?? '').trim());
+      startTurn({ text: String(msg.text ?? '').trim() });
+    } else if (msg.type === 'audio.cancel') {
+      resetUtterance();
+    } else if (msg.type === 'audio.end') {
+      const pcm = Buffer.concat(utterance);
+      if (utteranceOverflow) console.log(`session ${sessionId.slice(0, 8)} utterance capped at ${maxUtteranceBytes() / inputRate / 2}s`);
+      resetUtterance();
+      startTurn({ audio: pcm });
     }
   });
 
-  function startTurn(text: string) {
+  function startTurn(input: { text: string } | { audio: Buffer }) {
     if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
-    if (!text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
-    if (text.length > MAX_INPUT_CHARS) return send({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
+    if ('text' in input) {
+      if (!input.text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
+      if (input.text.length > MAX_INPUT_CHARS) return send({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
+    } else if (input.audio.length < inputRate * 2 * 0.2) {
+      return send({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
+    } else if (sttSeconds + input.audio.length / 2 / inputRate > config.limits.sttSecondsPerSession) {
+      reject('stt_per_session');
+      return send({ type: 'error', code: 'rate_limited', message: "That's all the listening I can do this session. You can still type." });
+    }
     if (turn) return send({ type: 'error', code: 'busy', message: 'Still answering the last question' });
     const state = spend.state;
     if (state === 'closed') {
@@ -305,6 +353,9 @@ function runSession(ws: WebSocket, ip: string) {
     const started = performance.now();
     let firstAudio = 0;
     let firstText = 0;
+    let sttMs = 0;
+    let text = '';
+    const persona_ = persona;
     const check = (stage: 'input' | 'output', conversation: ChatMessage[]) =>
       moderator!
         .check(conversation, (u) => {
@@ -316,11 +367,29 @@ function runSession(ws: WebSocket, ip: string) {
           if (!v.safe) console.warn(`session ${sessionId.slice(0, 8)} ${stage} moderated: ${v.error ? 'check failed' : v.categories.join(',') || 'unsafe'}`);
           return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
         });
-    engine
-      .runTextTurn(
+    (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean }> => {
+      if ('text' in input) {
+        text = input.text;
+      } else {
+        // voice: transcribe, answer voice commands here (they never reach the LLM), then the same reply path
+        const seconds = input.audio.length / 2 / inputRate;
+        sttSeconds += seconds;
+        meter('stt', config.stt.model, seconds);
+        text = (await stt.transcribe(input.audio, inputRate, ctl.signal)).slice(0, MAX_INPUT_CHARS);
+        sttMs = performance.now() - started;
+        metrics.sttSeconds.observe(sttMs / 1000);
+        send({ type: 'transcript.final', text });
+        const command = matchCommand(text, phrases);
+        if (command) {
+          send({ type: 'ui.command', command });
+          return { reply: '', skip: true };
+        }
+        if (!text) return { reply: '', skip: true };
+      }
+      return engine.runTextTurn(
         text,
         {
-          persona,
+          persona: persona_,
           history: history.slice(),
           signal: ctl.signal,
           voice: state === 'normal',
@@ -343,9 +412,10 @@ function runSession(ws: WebSocket, ip: string) {
           },
           usage: meter,
         },
-      )
-      .then(({ reply, moderated }) => {
-        history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+      );
+    })()
+      .then(({ reply, moderated, skip }) => {
+        if (!skip) history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
         metrics.turns.inc({ outcome: moderated ? 'moderated' : reason });
@@ -369,7 +439,7 @@ function runSession(ws: WebSocket, ip: string) {
         metrics.turnSeconds.observe(total / 1000);
         if (firstText) metrics.firstTextSeconds.observe(firstText / 1000);
         if (firstAudio) metrics.firstAudioSeconds.observe(firstAudio / 1000);
-        console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms, spent today $${spend.spentUsd.toFixed(4)}`);
+        console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, ${sttMs ? `stt ${Math.round(sttMs)}ms, ` : ''}first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms, spent today $${spend.spentUsd.toFixed(4)}`);
       });
   }
 }

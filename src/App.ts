@@ -1,106 +1,289 @@
+// Wires the session, speech player, voice input, avatar and the hidden UI. Voice-first: after one tap the visitor
+// just talks (hands-free); everything else is behind the reveal gestures. ?debug=1 shows state/FPS/VAD, ?clay=1
+// renders the head untextured.
 import { createAvatar } from './avatar';
-import { setupAudioControls } from './audio';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
+import { Mic } from './mic';
+import { VoiceInput, type VoiceMode } from './voice';
+import { next, type ConvEvent, type ConvState } from './state';
+import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { MAX_INPUT_CHARS, type ServerMessage } from '../shared/protocol';
 
+export type Metrics = {
+  state: ConvState;
+  started: boolean;
+  /** last voice turn, ms from the end of speech (audio.end sent) */
+  lastTranscriptMs: number;
+  lastFirstAudioMs: number;
+  sttSeconds: number;
+};
+
+declare global {
+  interface Window {
+    __owyn?: Metrics;
+  }
+}
+
 export function initApp(root: HTMLElement) {
-  root.innerHTML = `
-    <div class="app-grid">
-      <div id="canvas-container" class="canvas"></div>
-      <div class="panel">
-        <div id="chat" class="chat">
-          <textarea id="user-input" maxlength="${MAX_INPUT_CHARS}" placeholder="Ask Owyn something..."></textarea>
-          <div class="controls">
-            <button id="ask-btn" disabled>Ask</button>
-            <button id="stop-btn" disabled>Stop</button>
-            <button id="record-btn">Record</button>
-          </div>
-        </div>
-        <div id="caption" class="caption" aria-live="polite"></div>
-        <div id="log" class="log"></div>
-      </div>
-    </div>
-  `;
-
-  const avatar = createAvatar(document.getElementById('canvas-container')!);
-  const askBtn = document.getElementById('ask-btn') as HTMLButtonElement;
-  const stopBtn = document.getElementById('stop-btn') as HTMLButtonElement;
-  const input = document.getElementById('user-input') as HTMLTextAreaElement;
-  const caption = document.getElementById('caption')!;
-  const log = document.getElementById('log')!;
-
+  const params = new URLSearchParams(location.search);
+  const debug = params.has('debug');
+  const ui = renderShell(root);
+  const settings = loadSettings();
+  const avatar = createAvatar(ui.canvas, { clay: params.has('clay') });
   const player = new SpeechPlayer();
-  avatar.onFrame(() => avatar.setVisemes(player.weights()));
+  player.setVolume(settings.volume);
 
-  let busy = false;
-  let connected = false;
-  const refresh = () => {
-    askBtn.disabled = !connected || busy;
-    stopBtn.disabled = !busy && !player.playing;
+  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, sttSeconds: 0 };
+  window.__owyn = metrics;
+
+  let state: ConvState = 'intro';
+  const dispatch = (e: ConvEvent) => {
+    const s = next(state, e);
+    if (s === state) return;
+    state = metrics.state = s;
+    avatar.setState(s);
+    voice.ownerSpeaking = s === 'speaking';
+    document.body.dataset.state = s;
   };
-  setInterval(refresh, 250);
 
+  let connected = false;
+  let serverBusy = false; // an input was sent and its turn.end hasn't arrived
+  let discarding = false; // ignore the rest of an interrupted turn until its turn.end
+  let speechEndAt = 0;
+
+  const refresh = () => {
+    ui.askBtn.disabled = !connected;
+    ui.startBtn.disabled = !connected && !metrics.started;
+    ui.pttBtn.hidden = settings.mode !== 'ptt';
+  };
+
+  /** Stops whatever Owyn is doing (barge-in, stop button, new typed question). */
+  function interrupt() {
+    if (serverBusy) {
+      session.send({ type: 'interrupt' });
+      discarding = true;
+    }
+    player.stop();
+    dispatch({ type: 'interrupt' });
+  }
+
+  const voice = new VoiceInput({
+    sendAudio: (pcm) => session.sendAudio(pcm),
+    sendEnd() {
+      if (!session.send({ type: 'audio.end' })) {
+        toast(ui, 'Reconnecting... say that again in a moment?');
+        return false;
+      }
+      serverBusy = true;
+      speechEndAt = performance.now();
+      metrics.lastTranscriptMs = metrics.lastFirstAudioMs = 0;
+      return true;
+    },
+    sendCancel: () => session.send({ type: 'audio.cancel' }),
+    onSpeechStart() {
+      if (!connected) session.wake();
+      if (serverBusy || player.playing) interrupt(); // barge-in
+      ui.caption.textContent = '';
+      dispatch({ type: 'speechStart' });
+    },
+    onSpeechEnd: (sent) => dispatch({ type: 'speechEnd', sent }),
+    onUtterance: (s) => (metrics.sttSeconds += s),
+  });
   const session = new SessionClient({
     onStatus(s) {
       connected = s === 'ready';
-      if (s !== 'ready') busy = false;
-      log.innerText = s === 'ready' ? '' : s === 'connecting' ? 'Connecting...' : 'Disconnected, reconnecting...';
+      if (s !== 'ready') {
+        serverBusy = discarding = false;
+        voice.cancel();
+        dispatch({ type: 'error' });
+      }
+      if (s === 'closed') toast(ui, 'Reconnecting...');
+      if (s === 'ready') toast(ui, '');
       refresh();
     },
-    onAudio: (pcm) => player.addAudio(pcm),
+    onAudio(pcm) {
+      if (discarding) return;
+      if (!metrics.lastFirstAudioMs && speechEndAt) metrics.lastFirstAudioMs = Math.round(performance.now() - speechEndAt);
+      player.addAudio(pcm);
+    },
     onMessage(m: ServerMessage) {
+      if (discarding) {
+        if (m.type === 'turn.end') {
+          discarding = false;
+          serverBusy = false;
+        }
+        return;
+      }
       switch (m.type) {
-        case 'reply.text.delta':
-          caption.textContent += m.text;
+        case 'transcript.final':
+          if (speechEndAt) metrics.lastTranscriptMs = Math.round(performance.now() - speechEndAt);
+          if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
+          ui.caption.querySelector('.you')?.append(m.text);
           break;
-        case 'reply.text.done':
-          caption.textContent = m.text;
+        case 'ui.command':
+          setPanel(ui, m.command === 'reveal');
+          break;
+        case 'reply.text.delta':
+          if (!ui.caption.querySelector('.owyn')) ui.caption.append(Object.assign(document.createElement('span'), { className: 'owyn' }));
+          ui.caption.querySelector('.owyn')!.append(m.text);
           break;
         case 'audio.start':
           player.begin(m.sampleRate);
+          dispatch({ type: 'audioStart' });
           break;
         case 'visemes':
           player.addVisemes(m.items);
           break;
         case 'turn.end':
-          busy = false;
-          refresh();
+          serverBusy = false;
+          dispatch({ type: 'turnEnd' });
           break;
         case 'error':
-          log.innerText = m.message;
-          if (m.code !== 'busy') busy = false;
-          refresh();
+          toast(ui, m.message);
+          ui.log.textContent = m.message;
+          if (m.code !== 'busy') {
+            serverBusy = false;
+            dispatch({ type: 'error' });
+          }
           break;
       }
     },
   });
 
-  function ask() {
-    const text = input.value.trim().slice(0, MAX_INPUT_CHARS);
-    if (!text || busy) return;
-    player.unlock(); // within the click/keypress gesture
-    player.stop();
-    caption.textContent = '';
-    log.innerText = '';
-    if (session.send({ type: 'text.input', text })) {
-      busy = true;
-      input.value = '';
-    }
+  let mic: Mic | null = null;
+
+  async function setMode(mode: VoiceMode) {
+    settings.mode = mode;
+    saveSettings(settings);
+    ui.modeSelect.value = mode;
     refresh();
+    if (mode === 'off') {
+      voice.setMode('off');
+      mic?.stop();
+      return;
+    }
+    try {
+      player.unlock();
+      mic ??= new Mic(player.context!, (pcm) => voice.frame(pcm));
+      await mic.start();
+      voice.setMode(mode);
+    } catch (err) {
+      console.info('microphone unavailable:', err);
+      voice.setMode('off');
+      ui.modeSelect.value = 'off';
+      toast(ui, 'No microphone, so type to Owyn instead.', 6000);
+      setPanel(ui, true);
+    }
   }
 
-  askBtn.addEventListener('click', ask);
-  input.addEventListener('keydown', (e) => {
+  // first run: one tap unlocks audio and the mic, then the moment disappears
+  ui.startBtn.addEventListener('click', () => {
+    if (metrics.started) return;
+    metrics.started = true;
+    player.unlock();
+    dispatch({ type: 'start' });
+    ui.intro.classList.add('gone');
+    setTimeout(() => ui.intro.remove(), 900);
+    void setMode(settings.mode);
+  });
+
+  function ask() {
+    const text = ui.input.value.trim().slice(0, MAX_INPUT_CHARS);
+    if (!text) return;
+    player.unlock(); // within the click/keypress gesture
+    if (!metrics.started) ui.startBtn.click();
+    interrupt();
+    voice.cancel();
+    ui.caption.textContent = '';
+    ui.log.textContent = '';
+    if (session.send({ type: 'text.input', text })) {
+      serverBusy = true;
+      speechEndAt = 0;
+      ui.input.value = '';
+      dispatch({ type: 'textSent' });
+    }
+  }
+  ui.askForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    ask();
+  });
+  ui.input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       ask();
     }
   });
-  stopBtn.addEventListener('click', () => {
-    session.send({ type: 'interrupt' });
-    player.stop();
+  ui.stopBtn.addEventListener('click', () => {
+    voice.cancel();
+    interrupt();
+  });
+  ui.modeSelect.value = settings.mode;
+  ui.modeSelect.addEventListener('change', () => void setMode(ui.modeSelect.value as VoiceMode));
+  ui.captionsToggle.checked = settings.captions;
+  ui.caption.hidden = !settings.captions;
+  ui.captionsToggle.addEventListener('change', () => {
+    settings.captions = ui.captionsToggle.checked;
+    ui.caption.hidden = !settings.captions;
+    saveSettings(settings);
+  });
+  ui.volume.value = String(settings.volume);
+  ui.volume.addEventListener('input', () => {
+    settings.volume = Number(ui.volume.value);
+    player.setVolume(settings.volume);
+    saveSettings(settings);
+  });
+  const ptt = (down: boolean) => (down ? voice.pttDown() : voice.pttUp());
+  ui.pttBtn.addEventListener('pointerdown', () => ptt(true));
+  ui.pttBtn.addEventListener('pointerup', () => ptt(false));
+  ui.pttBtn.addEventListener('pointerleave', () => ptt(false));
+
+  // reveal: gesture on the face, the corner hotspot, the ` key; hide: the close button or Escape
+  onRevealGesture(ui.stage, () => setPanel(ui, true));
+  ui.hotspot.addEventListener('click', () => setPanel(ui, ui.panel.hidden));
+  ui.panelClose.addEventListener('click', () => setPanel(ui, false));
+  const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !ui.panel.hidden) setPanel(ui, false);
+    else if (e.key === '`' && !typing(e.target)) {
+      e.preventDefault();
+      setPanel(ui, ui.panel.hidden);
+    } else if (e.code === 'Space' && settings.mode === 'ptt' && !typing(e.target) && !e.repeat) {
+      e.preventDefault();
+      ptt(true);
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space' && settings.mode === 'ptt' && !typing(e.target)) ptt(false);
   });
 
-  setupAudioControls({ onNotice: (t) => (log.innerText = t) });
+  // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
+  let gazeTimer = 0;
+  window.addEventListener('pointermove', (e) => {
+    avatar.lookAt(avatar.screenToWorld((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2));
+    clearTimeout(gazeTimer);
+    gazeTimer = window.setTimeout(() => avatar.lookAt(null), 2500);
+  });
+  document.documentElement.addEventListener('pointerleave', () => avatar.lookAt(null));
+  avatar.lookAt(null);
+
+  let debugAt = 0;
+  avatar.onFrame(() => {
+    avatar.setVisemes(player.weights());
+    if (state === 'speaking' && !serverBusy && !player.playing) dispatch({ type: 'playbackDone' });
+    if (debug && performance.now() - debugAt > 250) {
+      debugAt = performance.now();
+      const st = avatar.stats();
+      ui.debug.textContent = [
+        `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
+        `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
+        `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
+        `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}`,
+        `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms`,
+        `stt sent ${metrics.sttSeconds.toFixed(1)} s`,
+      ].join('\n');
+    }
+  });
+  ui.debug.hidden = !debug;
+  refresh();
 }

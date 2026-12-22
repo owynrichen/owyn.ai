@@ -3,7 +3,8 @@ import { config } from '../config.ts';
 import { CascadeEngine } from './cascade.ts';
 import { ElevenLabsTTS } from './elevenlabs-tts.ts';
 import { OpenAICompatLLM } from './openai-llm.ts';
-import type { ConversationEngine, TTS } from './types.ts';
+import { WorkersAISTT } from './workers-ai-stt.ts';
+import type { ConversationEngine, STT, TTS } from './types.ts';
 
 function createTTS(): TTS {
   const t = config.tts;
@@ -16,4 +17,12 @@ function createTTS(): TTS {
 export function createEngine(): ConversationEngine {
   const llm = new OpenAICompatLLM(config.llm);
   return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars });
+}
+
+export function createSTT(): STT {
+  const s = config.stt;
+  if (s.provider === 'workers-ai') {
+    return new WorkersAISTT({ accountId: s.accountId, apiKey: s.apiKey, model: s.model, language: s.language });
+  }
+  throw new Error(`Unknown STT_PROVIDER: ${s.provider}`);
 }

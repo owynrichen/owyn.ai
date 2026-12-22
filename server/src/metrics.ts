@@ -99,6 +99,7 @@ export function createMetrics() {
     turnSeconds: registry.add(new Histogram('owyn_turn_duration_seconds', 'Turn duration', SECONDS)),
     firstAudioSeconds: registry.add(new Histogram('owyn_turn_first_audio_seconds', 'Time from text.input to the first audio frame', SECONDS)),
     firstTextSeconds: registry.add(new Histogram('owyn_turn_first_text_seconds', 'Time from text.input to the first reply text', SECONDS)),
+    sttSeconds: registry.add(new Histogram('owyn_stt_duration_seconds', 'Time from audio.end to the final transcript', SECONDS)),
   };
 }
 export type Metrics = ReturnType<typeof createMetrics>;

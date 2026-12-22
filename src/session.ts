@@ -1,5 +1,5 @@
 // WebSocket session client: speaks only shared/protocol.ts, reconnects with backoff, and uses wss on https pages.
-import { CLOSE_CODES, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../shared/protocol';
+import { CLOSE_CODES, INPUT_SAMPLE_RATE, PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../shared/protocol';
 import { onGuardMessage, sessionStartExtras } from './guard';
 
 export type SessionEvents = {
@@ -27,6 +27,19 @@ export class SessionClient {
     return true;
   }
 
+  /** Binary PCM16 voice input (see shared/protocol.ts). */
+  sendAudio(pcm: ArrayBuffer): boolean {
+    if (!this.ready || this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(pcm);
+    return true;
+  }
+
+  /** Reconnects now if the server paused the session (idle etc.); hands-free speech counts as the visitor acting. */
+  wake() {
+    this.resume?.();
+  }
+  private resume: (() => void) | null = null;
+
   private connect() {
     this.ev.onStatus('connecting');
     const ws = new WebSocket(this.url);
@@ -34,7 +47,7 @@ export class SessionClient {
     this.ws = ws;
     ws.onopen = () =>
       void sessionStartExtras().then((extra) => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION, ...extra } satisfies ClientMessage));
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION, inputSampleRate: INPUT_SAMPLE_RATE, ...extra } satisfies ClientMessage));
       });
     ws.onmessage = (e) => {
       if (e.data instanceof ArrayBuffer) return this.ev.onAudio(e.data);
@@ -58,11 +71,13 @@ export class SessionClient {
       // the server ended the session on purpose (idle, time limit, limits, challenge): wait for the visitor
       if ((Object.values(CLOSE_CODES) as number[]).includes(e.code)) {
         const resume = () => {
+          this.resume = null;
           removeEventListener('pointerdown', resume);
           removeEventListener('keydown', resume);
           this.retry = 0;
           this.connect();
         };
+        this.resume = resume;
         addEventListener('pointerdown', resume);
         addEventListener('keydown', resume);
         return;

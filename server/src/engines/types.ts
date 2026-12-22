@@ -63,3 +63,8 @@ export type TurnOutput = {
 export interface ConversationEngine {
   runTextTurn(input: string, ctx: TurnContext, out: TurnOutput): Promise<{ reply: string; moderated?: boolean }>;
 }
+
+export interface STT {
+  /** Transcribes one utterance of PCM16 mono audio. Aborting `signal` cancels the request. */
+  transcribe(pcm: Buffer, sampleRate: number, signal: AbortSignal): Promise<string>;
+}

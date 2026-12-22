@@ -3,6 +3,11 @@
 import { resolve } from 'node:path';
 
 const env = (name: string, fallback = '') => process.env[name] ?? fallback;
+const list = (v: string) =>
+  v
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
 export const config = {
   port: Number(env('PORT', '3000')),
@@ -27,6 +32,13 @@ export const config = {
     model: env('STT_MODEL', '@cf/openai/whisper-large-v3-turbo'),
     accountId: env('CF_ACCOUNT_ID'),
     apiKey: env('CF_API_TOKEN'),
+    // Whisper language hint; empty = auto-detect
+    language: env('STT_LANGUAGE', 'en'),
+  },
+  // voice commands handled before the LLM (shared/commands.ts); comma-separated phrases
+  commands: {
+    reveal: list(env('UI_REVEAL_PHRASES')),
+    hide: list(env('UI_HIDE_PHRASES')),
   },
   tts: {
     provider: env('TTS_PROVIDER', 'elevenlabs'),
@@ -46,6 +58,9 @@ export const config = {
     maxSessions: Number(env('MAX_SESSIONS', '30')),
     maxSessionSeconds: Number(env('MAX_SESSION_SECONDS', '900')),
     idleSeconds: Number(env('IDLE_SECONDS', '180')),
+    // per-utterance cap (<= MAX_UTTERANCE_SECONDS) and per-session STT budget, in audio seconds
+    maxUtteranceSeconds: Number(env('MAX_UTTERANCE_SECONDS', '15')),
+    sttSecondsPerSession: Number(env('STT_SECONDS_PER_SESSION', '300')),
   },
   // Cf-Connecting-Ip is believed only from these hops (the cloudflared host); empty = trust it from anyone (warns)
   trustedProxyCidrs: env('TRUSTED_PROXY_CIDRS')

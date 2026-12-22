@@ -26,10 +26,22 @@ export class SpeechPlayer {
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 1024;
       this.gain = this.ctx.createGain();
+      this.gain.gain.value = this.volume;
       this.gain.connect(this.analyser).connect(this.ctx.destination);
     }
     void this.ctx.resume();
   }
+
+  get context(): AudioContext | null {
+    return this.ctx;
+  }
+
+  /** 0..1 */
+  setVolume(v: number) {
+    if (this.gain) this.gain.gain.value = Math.max(0, Math.min(1, v));
+    this.volume = v;
+  }
+  private volume = 1;
 
   /** Starts a new turn's audio (audio.start). */
   begin(sampleRate: number) {
