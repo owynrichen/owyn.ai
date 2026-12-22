@@ -1,6 +1,6 @@
 name: CI
 
-# check: typecheck + build on every PR and push. image: on pushes to main, publish ghcr.io/owynrichen/owyn.ai
+# check: typecheck + unit tests + build on every PR and push. image: on pushes to main, publish ghcr.io/owynrichen/owyn.ai
 # (:<short sha> and :main). Deploying is a separate, deliberate step: promote.yml (docs/architecture/deploy.md).
 on:
   pull_request:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   check:
-    name: typecheck + build
+    name: typecheck + test + build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +26,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run -s typecheck
+      - run: npm test
       - run: npm run -s build
 
   image:

@@ -1,0 +1,19 @@
+// Picks the conversation engine from config. New providers are new adapters selected here by env.
+import { config } from '../config.ts';
+import { CascadeEngine } from './cascade.ts';
+import { ElevenLabsTTS } from './elevenlabs-tts.ts';
+import { OpenAICompatLLM } from './openai-llm.ts';
+import type { ConversationEngine, TTS } from './types.ts';
+
+function createTTS(): TTS {
+  const t = config.tts;
+  if (t.provider === 'elevenlabs') {
+    return new ElevenLabsTTS({ apiKey: t.apiKey, voiceId: t.voiceId, modelId: t.modelId, sampleRate: t.sampleRate });
+  }
+  throw new Error(`Unknown TTS_PROVIDER: ${t.provider}`);
+}
+
+export function createEngine(): ConversationEngine {
+  const llm = new OpenAICompatLLM(config.llm);
+  return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars });
+}

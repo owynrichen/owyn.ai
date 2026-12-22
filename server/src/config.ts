@@ -18,6 +18,9 @@ export const config = {
     baseUrl: env('LLM_BASE_URL'),
     model: env('LLM_MODEL'),
     apiKey: env('LLM_API_KEY'),
+    maxTokens: Number(env('LLM_MAX_TOKENS', '300')),
+    // JSON merged into each request, e.g. {"chat_template_kwargs":{"enable_thinking":false}} to skip reasoning
+    extraBody: JSON.parse(env('LLM_EXTRA_BODY', '{}')) as Record<string, unknown>,
   },
   stt: {
     provider: env('STT_PROVIDER', 'workers-ai'),
@@ -29,5 +32,14 @@ export const config = {
     provider: env('TTS_PROVIDER', 'elevenlabs'),
     voiceId: env('ELEVENLABS_VOICE_ID'),
     apiKey: env('ELEVENLABS_API_KEY'),
+    // low-latency model; eleven_multilingual_v2 sounds richer but starts slower
+    modelId: env('ELEVENLABS_MODEL', 'eleven_flash_v2_5'),
+    sampleRate: Number(env('TTS_SAMPLE_RATE', '24000')),
+  },
+  // cheap public-site limits (full hardening is Phase 4)
+  limits: {
+    maxReplyChars: Number(env('MAX_REPLY_CHARS', '600')),
+    historyTurns: Number(env('HISTORY_TURNS', '6')),
+    turnsPerMinute: Number(env('TURNS_PER_MINUTE', '6')),
   },
 };

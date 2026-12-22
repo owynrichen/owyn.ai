@@ -11,7 +11,8 @@
     "typecheck": "tsc",
     "art:check-pc": "node tools/check-artpc.mjs",
     "art:paths": "node tools/art-share.mjs paths",
-    "art:sync": "node tools/art-share.mjs sync"
+    "art:sync": "node tools/art-share.mjs sync",
+    "test": "vitest run"
   },
   "dependencies": {
     "three": "^0.187.0",
@@ -23,7 +24,8 @@
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
     "typescript": "^5.9.3",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=26"
