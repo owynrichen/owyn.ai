@@ -27,7 +27,10 @@ const TYPES: Record<string, string> = {
 
 async function serveStatic(url: string): Promise<{ body: Buffer; type: string } | null> {
   const path = normalize(decodeURIComponent(url.split('?')[0]!)).replace(/^(\.\.[/\\])+/, '');
-  for (const candidate of [join(config.staticDir, path), join(config.staticDir, 'index.html')]) {
+  // only extensionless paths (client routes) fall back to index.html; a missing asset is a 404
+  const candidates = [join(config.staticDir, path)];
+  if (!extname(path)) candidates.push(join(config.staticDir, 'index.html'));
+  for (const candidate of candidates) {
     if (!candidate.startsWith(config.staticDir)) continue;
     const s = await stat(candidate).catch(() => null);
     if (s?.isFile()) return { body: await readFile(candidate), type: TYPES[extname(candidate)] ?? 'application/octet-stream' };

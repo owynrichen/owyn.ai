@@ -13,6 +13,7 @@ COPY src src
 COPY shared shared
 COPY server server
 COPY config config
+COPY public public
 RUN npm run build \
   && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
