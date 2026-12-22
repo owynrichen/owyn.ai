@@ -4,6 +4,7 @@ import { CascadeEngine } from './cascade.ts';
 import { ElevenLabsTTS } from './elevenlabs-tts.ts';
 import { OpenAICompatLLM } from './openai-llm.ts';
 import { WorkersAISTT } from './workers-ai-stt.ts';
+import { WorkersAIDeepgramSTT } from './workers-ai-deepgram-stt.ts';
 import type { ConversationEngine, STT, TTS } from './types.ts';
 
 function createTTS(): TTS {
@@ -21,6 +22,9 @@ export function createEngine(): ConversationEngine {
 
 export function createSTT(): STT {
   const s = config.stt;
+  if (s.provider === 'workers-ai' && s.model.startsWith('@cf/deepgram/')) {
+    return new WorkersAIDeepgramSTT({ accountId: s.accountId, apiKey: s.apiKey, model: s.model, language: s.language, keyterms: s.keyterms, params: s.params });
+  }
   if (s.provider === 'workers-ai') {
     return new WorkersAISTT({ accountId: s.accountId, apiKey: s.apiKey, model: s.model, language: s.language });
   }

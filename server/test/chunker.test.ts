@@ -40,3 +40,15 @@ describe('SentenceChunker', () => {
     for (const p of out) expect(p.length).toBeLessThanOrEqual(220);
   });
 });
+
+import { WorkersAIDeepgramSTT } from '../src/engines/workers-ai-deepgram-stt.ts';
+describe('WorkersAIDeepgramSTT', () => {
+  it('puts raw-audio format, language and repeated keyterms in the query', () => {
+    const u = new URL(new WorkersAIDeepgramSTT({ accountId: 'a', apiKey: 'k', model: '@cf/deepgram/nova-3', language: 'en', keyterms: ['Owyn', 'owyn.ai'] }).url(16000));
+    expect(u.pathname).toBe('/client/v4/accounts/a/ai/run/@cf/deepgram/nova-3');
+    expect(u.searchParams.getAll('keyterm')).toEqual(['Owyn', 'owyn.ai']);
+    expect(u.searchParams.get('encoding')).toBe('linear16');
+    expect(u.searchParams.get('sample_rate')).toBe('16000');
+    expect(u.searchParams.get('language')).toBe('en');
+  });
+});

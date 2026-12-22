@@ -86,6 +86,21 @@ patches:
   target:
     kind: ConfigMap
     name: owyn-ai-env
+# Latency tuning knobs (docs/architecture/latency.md, "Tuning knobs"): every one has a code default; change here, no
+# rebuild. METRICS_VARIANT labels owyn_turn_stage_seconds so before/after shows up side by side.
+- patch: |-
+    - op: replace
+      path: /data/STT_MODEL
+      value: '@cf/deepgram/nova-3'
+    - op: add
+      path: /data/STT_KEYTERMS
+      value: Owyn
+    - op: add
+      path: /data/METRICS_VARIANT
+      value: phase1
+  target:
+    kind: ConfigMap
+    name: owyn-ai-env
 - patch: |-
     - op: replace
       path: /spec/rules/0/host

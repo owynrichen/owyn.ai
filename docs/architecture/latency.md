@@ -189,6 +189,19 @@ Beads (dependency order): `owyn-5uy.8` metrics → phase 1 `.9` Nova-3, `.10` cl
 - Measure TTFA to the first *reply* sample, not the filler, so the metrics stay honest; log filler use separately.
 - Fillers are pre-baked audio on the client: no protocol change and no added server work on the critical path.
 
+## 4. Phase 1 results
+
+Measured with `scripts/smoke-voice.ts` against a local server (Mac, home network, prod models, voice and persona;
+three `say` questions x 2 runs per row, one session). "Server first audio" is `audio.end` arriving to the first audio
+frame sent; perceived TTFA adds the client's endpoint wait and player lead (`?debug=1` shows both on a phone). Watch
+`owyn_turn_stage_seconds{variant}` in prod for the real distribution: n=6 per row is small, and Workers AI has
+multi-second tails (Gemma's first token took 16 s and 29 s in two baseline turns).
+
+| Change | STT p50 | LLM first chunk p50 | Guard p50 | TTS first audio p50 | Server first audio p50 | Perceived TTFA p50 (+ endpoint + lead) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Baseline (Whisper, Gemma 4, sentence chunks) | 2838 | 1196 | 231 | 234 | 4282 (tail 19-33 s) | ~5.1 s |
+| + Nova-3 STT, `keyterm=Owyn` (`owyn-5uy.9`) | 735 | 977 | 175 | 211 | 2095 | ~2.9 s |
+
 ## Sources (fetched 2026-12-22)
 
 - [cf-pricing]: https://developers.cloudflare.com/workers-ai/platform/pricing (Whisper $0.0005/min; Nova-3 $0.0052/min REST, $0.0092/min WS)

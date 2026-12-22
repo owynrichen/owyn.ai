@@ -28,8 +28,13 @@ export const config = {
     extraBody: JSON.parse(env('LLM_EXTRA_BODY', '{}')) as Record<string, unknown>,
   },
   stt: {
+    // workers-ai: Whisper models (JSON body) and Deepgram models (@cf/deepgram/*, raw audio) on Workers AI
     provider: env('STT_PROVIDER', 'workers-ai'),
     model: env('STT_MODEL', '@cf/openai/whisper-large-v3-turbo'),
+    // words the STT should favour (Deepgram keyterm prompting; ignored by Whisper)
+    keyterms: list(env('STT_KEYTERMS', 'Owyn')),
+    // JSON of extra provider options (Deepgram query parameters), e.g. {"smart_format":"true"}
+    params: JSON.parse(env('STT_PARAMS', '{}')) as Record<string, string>,
     accountId: env('CF_ACCOUNT_ID'),
     apiKey: env('CF_API_TOKEN'),
     // Whisper language hint; empty = auto-detect
