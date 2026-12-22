@@ -1,0 +1,22 @@
+{
+  "_doc": "Filler clips in Owyn's voice, played while a voice reply is being prepared (docs/architecture/client.md). Edit and regenerate: npm run fillers (tools/fillers/generate.ts). kind: short = plays from the filler threshold; long and breath = only past the considering threshold. early: noncommittal, may play before the transcript arrives. model is optional (default eleven_flash_v2_5; eleven_v3 understands [inhales]-style tags).",
+  "voiceId": "8OT1EcWoITI08lc3Hyhd",
+  "model": "eleven_flash_v2_5",
+  "format": "mp3_22050_32",
+  "clips": [
+    { "id": "inhale", "early": true, "text": "[inhales] Hm.", "kind": "breath", "model": "eleven_v3" },
+    { "id": "hmm", "early": true, "text": "Hmm.", "kind": "short" },
+    { "id": "hmm2", "early": true, "text": "Hmmm...", "kind": "short" },
+    { "id": "mmhm", "early": true, "text": "Mm-hm.", "kind": "short" },
+    { "id": "so", "early": true, "text": "So...", "kind": "short" },
+    { "id": "right", "text": "Right.", "kind": "short" },
+    { "id": "okay", "early": true, "text": "Okay...", "kind": "short" },
+    { "id": "good-question", "text": "Good question.", "kind": "short" },
+    { "id": "interesting", "text": "Oh, interesting.", "kind": "short" },
+    { "id": "let-me-think", "text": "Let me think...", "kind": "short" },
+    { "id": "well", "early": true, "text": "Well...", "kind": "short" },
+    { "id": "give-me-a-second", "text": "Give me a second to think about that.", "kind": "long" },
+    { "id": "thats-a-good-one", "text": "Hmm, that's a good one. Let me think.", "kind": "long" },
+    { "id": "how-to-put-it", "text": "Okay, how do I put this...", "kind": "long" }
+  ]
+}

@@ -286,6 +286,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       gaze.lookAt(target ?? { x: camera.position.x, y: camera.position.y, z: camera.position.z });
     },
     screenToWorld,
+    /** the thinking sub-phase (heard / thinking / considering), for the debug overlay and tests */
+    thinkPhase: () => life.phase,
     stats(): AvatarStats {
       return {
         fps: Math.round(fps),

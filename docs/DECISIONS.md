@@ -40,3 +40,12 @@ triangles, with every head shape key re-posed onto them. This keeps one draw cal
 (same topology), and avoids licence vetting of third-party hair. Hair ships alpha-tested (MASK) with
 alphaToCoverage in the client rather than blended. Where the photo segmentation disagrees with Owyn's own
 description (hairline, colours), his description wins.
+
+## 2026-12-22: Fillers are chosen by the client, from pre-baked clips
+
+Slow voice replies are covered by thinking animations plus short clips in Owyn's voice, generated once by
+`tools/fillers/generate.ts` and committed (his voice, not his face). The client picks them: its timer fires with no
+network delay, and the existing turn messages (`transcript.final`, `ui.command`, `audio.start`, `turn.end`,
+`service.status`) gate it, so the protocol stays at 3 and any engine works. Before the transcript only noncommittal
+clips may play (STT alone takes 1-2 s). A clip in progress finishes before the reply starts rather than being cut
+mid-word.

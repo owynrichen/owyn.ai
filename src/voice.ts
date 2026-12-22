@@ -16,7 +16,8 @@ export type VoiceOptions = {
   /** the utterance ended; `sent` is false when it was too short and cancelled */
   onSpeechEnd(sent: boolean): void;
   /** STT metering hook: audio seconds of each utterance sent */
-  onUtterance?(seconds: number): void;
+  /** `seconds` sent (STT billing), `speechSeconds` of it actual speech (without preroll and hangover) */
+  onUtterance?(seconds: number, speechSeconds: number): void;
   frameMs?: number;
   maxSeconds?: number;
   minSpeechMs?: number;
@@ -121,7 +122,7 @@ export class VoiceInput {
       return;
     }
     this.sentSeconds += this.elapsed / 1000;
-    this.o.onUtterance?.(this.elapsed / 1000);
+    this.o.onUtterance?.(this.elapsed / 1000, speechMs / 1000);
     this.o.onSpeechEnd(true);
   }
 }

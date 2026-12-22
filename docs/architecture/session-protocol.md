@@ -151,6 +151,9 @@ Details in [client.md](client.md).
   the placeholder mouth scales.
 - `mic.ts` + `mic-worklet.js`: getUserMedia (echo cancellation, noise suppression, AGC) -> AudioWorklet -> 16 kHz
   PCM16 20 ms frames. `vad.ts` + `voice.ts`: utterances, pre-roll, caps, push-to-talk, barge-in.
+- `fillers.ts`: pre-baked filler clips ("hmm", "good question") cover slow replies. They are chosen by the client from
+  the turn messages above (`transcript.final`, `ui.command`, `audio.start`, `turn.end`, `service.status`), so they need
+  no protocol message and work with any engine ([client.md](client.md#fillers)).
 
 ## Testing
 

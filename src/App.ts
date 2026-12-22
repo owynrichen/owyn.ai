@@ -9,7 +9,8 @@ import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
-import { MAX_INPUT_CHARS, type ServerMessage } from '../shared/protocol';
+import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
+import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState } from '../shared/protocol';
 
 export type Metrics = {
   state: ConvState;
@@ -17,6 +18,9 @@ export type Metrics = {
   /** last voice turn, ms from the end of speech (audio.end sent) */
   lastTranscriptMs: number;
   lastFirstAudioMs: number;
+  /** last voice turn: when a filler started (0: none) and which */
+  lastFillerMs: number;
+  lastFiller: string;
   sttSeconds: number;
 };
 
@@ -39,8 +43,13 @@ export function initApp(root: HTMLElement) {
   const player = new SpeechPlayer();
   player.setVolume(settings.volume);
 
-  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, sttSeconds: 0 };
+  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFillerMs: 0, lastFiller: '', sttSeconds: 0 };
   window.__owyn = metrics;
+
+  const fillerOptions = fillerOptionsFrom(params.get('fillers'));
+  const fillers = new FillerScheduler([], fillerOptions ?? undefined);
+  let fillerBuffers = new Map<string, AudioBuffer>();
+  let service: ServiceState = 'normal';
 
   let state: ConvState = 'intro';
   const dispatch = (e: ConvEvent) => {
@@ -70,6 +79,7 @@ export function initApp(root: HTMLElement) {
       discarding = true;
     }
     player.stop();
+    fillers.cancel();
     dispatch({ type: 'interrupt' });
   }
 
@@ -82,7 +92,8 @@ export function initApp(root: HTMLElement) {
       }
       serverBusy = true;
       speechEndAt = performance.now();
-      metrics.lastTranscriptMs = metrics.lastFirstAudioMs = 0;
+      metrics.lastTranscriptMs = metrics.lastFirstAudioMs = metrics.lastFillerMs = 0;
+      metrics.lastFiller = '';
       return true;
     },
     sendCancel: () => session.send({ type: 'audio.cancel' }),
@@ -93,13 +104,17 @@ export function initApp(root: HTMLElement) {
       dispatch({ type: 'speechStart' });
     },
     onSpeechEnd: (sent) => dispatch({ type: 'speechEnd', sent }),
-    onUtterance: (s) => (metrics.sttSeconds += s),
+    onUtterance(s, speech) {
+      metrics.sttSeconds += s;
+      fillers.begin(speechEndAt, { voice: true, service, speechSeconds: speech });
+    },
   });
   const session = new SessionClient({
     onStatus(s) {
       connected = s === 'ready';
       if (s !== 'ready') {
         serverBusy = discarding = false;
+        fillers.cancel();
         voice.cancel();
         dispatch({ type: 'error' });
       }
@@ -123,10 +138,12 @@ export function initApp(root: HTMLElement) {
       switch (m.type) {
         case 'transcript.final':
           if (speechEndAt) metrics.lastTranscriptMs = Math.round(performance.now() - speechEndAt);
+          fillers.transcript(m.text);
           if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
           ui.caption.querySelector('.you')?.append(m.text);
           break;
         case 'ui.command':
+          fillers.cancel();
           setPanel(ui, m.command === 'reveal');
           break;
         case 'reply.text.delta':
@@ -134,14 +151,19 @@ export function initApp(root: HTMLElement) {
           ui.caption.querySelector('.owyn')!.append(m.text);
           break;
         case 'audio.start':
+          fillers.cancel(); // the player hands off from a filler still playing
           player.begin(m.sampleRate);
           dispatch({ type: 'audioStart' });
           break;
         case 'visemes':
           player.addVisemes(m.items);
           break;
+        case 'service.status':
+          service = m.state;
+          break;
         case 'turn.end':
           serverBusy = false;
+          fillers.cancel();
           dispatch({ type: 'turnEnd' });
           break;
         case 'error':
@@ -149,6 +171,8 @@ export function initApp(root: HTMLElement) {
           ui.log.textContent = m.message;
           if (m.code !== 'busy') {
             serverBusy = false;
+            fillers.cancel();
+            player.stopFiller();
             dispatch({ type: 'error' });
           }
           break;
@@ -187,6 +211,15 @@ export function initApp(root: HTMLElement) {
     if (metrics.started) return;
     metrics.started = true;
     player.unlock();
+    if (fillerOptions && player.context) {
+      loadFillers(player.context).then(
+        (f) => {
+          fillers.setClips(f.clips);
+          fillerBuffers = f.buffers;
+        },
+        (err) => console.info('fillers unavailable:', err),
+      );
+    }
     dispatch({ type: 'start' });
     ui.intro.classList.add('gone');
     setTimeout(() => ui.intro.remove(), 900);
@@ -274,6 +307,17 @@ export function initApp(root: HTMLElement) {
 
   let debugAt = 0;
   avatar.onFrame(() => {
+    if (state === 'thinking') {
+      const clip = fillers.tick(performance.now());
+      const buf = clip && fillerBuffers.get(clip.id);
+      if (clip && buf) {
+        player.playFiller(buf, clip.visemes);
+        metrics.lastFillerMs ||= Math.round(performance.now() - speechEndAt);
+        metrics.lastFiller = clip.id;
+      }
+    }
+    // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
+    voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
     avatar.setVisemes(player.weights());
     if (state === 'speaking' && !serverBusy && !player.playing) dispatch({ type: 'playbackDone' });
     if (debug && performance.now() - debugAt > 250) {
@@ -284,7 +328,8 @@ export function initApp(root: HTMLElement) {
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
         `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}`,
-        `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms`,
+        `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms, filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
+        `think ${avatar.thinkPhase() ?? '-'}`,
         `stt sent ${metrics.sttSeconds.toFixed(1)} s`,
       ].join('\n');
     }

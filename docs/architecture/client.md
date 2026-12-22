@@ -12,7 +12,8 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `App.ts` | Wiring: session, player, voice input, avatar, UI, state machine, debug overlay. |
 | `ui.ts` | DOM shell, first-run moment, hidden panel, reveal gestures, settings (localStorage `owyn.settings`). |
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
-| `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions. |
+| `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
+| `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
 | `state.ts` | Conversation state machine (pure). |
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
@@ -40,6 +41,56 @@ The state shows only on the face (`life.ts`): **idle** a slight smile, glances a
 little wider, holds eye contact, leans in and tilts the head; **thinking** brows draw in, lips press, eyes look up
 and away, fewer blinks; **speaking** emphasis nods and brow raises from the mouth openness, more head motion. Blinks
 come every 2-6 s (160 ms, sometimes doubled) and on attention shifts and large saccades. Breathing is ~14/min.
+
+### Thinking sub-phases
+
+`thinking` is split by time since the visitor stopped (`life.ts thinkPhase`, shown as `think` in `?debug=1`), with
+a style randomised per turn (acknowledgement, side, how far up, tilt, squint, which corner of the mouth pulls) so
+consecutive turns differ:
+
+| Phase | When | Face and head |
+| --- | --- | --- |
+| heard | 0-0.55 s, from the first frame | eye contact held; one of a small nod (3.5°), an eyebrow flash (`browInnerUp`, `browOuterUp*`, `eyeWide*`) or an inhale (`jawOpen`, `mouthShrugUpper`, chin up), never the same twice in a row |
+| thinking | 0.55-2.5 s | eyes up and to one side with small re-fixations; `eyeSquint*`, `mouthLeft`/`mouthRight`, a head tilt and turn toward that side, on top of the base thinking brows and pressed lips |
+| considering | past 2.5 s | slower look-aways that sometimes switch sides, with glances back at the visitor; a "hmm" mouth (`mouthRollLower`, `mouthShrugLower`, `mouthPress*`), one brow down, chin up a touch |
+| hand-off | `audio.start` | eye contact returns at once and holds ~1-2 s (the reply is scheduled 120 ms after `audio.start`, so the eyes land just before the first sound) |
+
+The listening lean eases out instead of snapping back. Everything is additive over idle life, so blinks, breathing,
+saccades and pointer gaze keep running; while a filler plays its visemes win over pressed lips and the smile.
+
+## Fillers
+
+Short clips in Owyn's voice cover a slow reply: "hmm", "mm-hm", "so...", "right", "good question", "oh,
+interesting", "let me think...", an inhale, and longer ones for slow turns ("give me a second to think about
+that"). They are generated once, at dev time, by `tools/fillers/generate.ts` from the editable list in
+`tools/fillers/fillers.json` (ElevenLabs `with-timestamps`, MP3 22.05 kHz 32 kbps, decodable everywhere including iOS
+Safari; visemes from the server's `alignmentToVisemes`), and committed to `public/fillers/` with `manifest.json`
+(14 clips, ~67 KB). Regenerate after editing the list (unchanged clips are skipped by hash):
+
+```bash
+ELEVENLABS_API_KEY="$(sops -d --extract '["stringData"]["ELEVENLABS_API_KEY"]' deploy/k8s/overlays/prod/secret.enc.yaml)" npm run fillers
+```
+
+The client decodes them all after the first tap. **The client decides** (`FillerScheduler`): the threshold has to
+fire with zero network delay (on a phone, a server-sent "play a filler" would arrive late or together with the
+audio it is meant to cover), and the server's existing turn messages already tell the client everything it needs, so
+the protocol is unchanged (still 3). Policy, measured from `audio.end`:
+
+- only voice turns while the service is `normal`: no fillers for typed input (the visitor is reading the screen and
+  the thinking face is enough), `text_only` or `closed`;
+- before `transcript.final`, only noncommittal `early` clips ("hmm", "so...", an inhale) and only after at least
+  0.6 s of actual speech; an empty transcript ends the turn's fillers, a non-empty one opens the whole list;
+- the first, short, clip from 750 ms (`?fillers=<ms>` to try other values, `?fillers=0` off); a long one (or the
+  inhale) only past 2.5 s, at least 600 ms after the previous clip ends; at most two per turn; none of the last three
+  clips again;
+- `ui.command`, `audio.start`, `turn.end`, an error, a barge-in or a disconnect stop the scheduler. A clip already
+  playing finishes and the reply starts 60 ms after it (`player.ts handOff`) rather than cutting a phrase mid-word;
+  a clip with more than 2.5 s left would fade out over 120 ms instead.
+- While a clip plays the VAD runs in its strict (owner-speaking) mode, so the speaker's echo can't count as a barge-in.
+
+Measured locally (headless Chrome, `scripts/check-page.ts --voice`, prod engines, 4.5 s question): the first real
+audio arrived 2.3-3.4 s after the end of speech (6.8-7.9 s on slow STT runs); with fillers the first sound came at
+755-770 ms and the face reacts on the first frame.
 
 After a barge-in the client ignores everything from the interrupted turn until its `turn.end`, so late audio can't
 restart playback.
@@ -100,8 +151,8 @@ after 2.5 s. The camera face tracker (owyn-cfg.4) should call the same `lookAt` 
 
 ## Debug and privacy
 
-- `?debug=1`: overlay with state, FPS, draw calls, camera, mic level/threshold/noise, last voice-turn latency, STT
-  seconds sent. `window.__owyn` exposes the same metrics for tests.
+- `?debug=1`: overlay with state, thinking phase, FPS, draw calls, camera, mic level/threshold/noise, last voice-turn
+  latency (transcript, first audio, filler and when it started), STT seconds sent. `window.__owyn` exposes the same metrics for tests.
 - `?clay=1`: replaces every material with untextured clay (dark eyes). Use it for any screenshot an AI will see: the
   head's texture is derived from Owyn's photos.
 - `?clay=skin`: clay only on the `head` mesh; eyes and hair keep their procedural (not photo-derived) materials.

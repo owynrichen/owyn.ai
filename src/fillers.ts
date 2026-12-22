@@ -1,0 +1,122 @@
+// Filler policy: while a voice reply is being prepared, a short pre-baked clip in Owyn's voice ("hmm", "so...") covers
+// the wait if the real audio is late, and a longer one ("give me a second...") if it is very late. Client-side so it
+// can act with zero network delay; the server's turn messages gate it (docs/architecture/client.md, Fillers).
+import type { FillerClip, FillerManifest } from '../shared/fillers';
+import type { ServiceState } from '../shared/protocol';
+
+export type FillerOptions = {
+  /** ms after the end of speech before a short filler may play */
+  shortAfterMs: number;
+  /** ms after the end of speech before a long ("considering") filler may play */
+  longAfterMs: number;
+  /** most fillers in one turn */
+  maxPerTurn: number;
+  /** recent clips not reused */
+  noRepeat: number;
+  /** utterances with at least this much speech (seconds) may get an `early` clip before the transcript arrives */
+  earlySpeechSeconds: number;
+};
+
+export const DEFAULT_FILLER_OPTIONS: FillerOptions = { shortAfterMs: 750, longAfterMs: 2500, maxPerTurn: 2, noRepeat: 3, earlySpeechSeconds: 0.6 };
+
+/** ?fillers=0 turns them off, ?fillers=<ms> sets the short threshold (for trying it out). */
+export function fillerOptionsFrom(param: string | null): FillerOptions | null {
+  if (param === '0' || param === 'off') return null;
+  const ms = Number(param);
+  return param && Number.isFinite(ms) && ms > 0 ? { ...DEFAULT_FILLER_OPTIONS, shortAfterMs: ms } : DEFAULT_FILLER_OPTIONS;
+}
+
+/**
+ * Pure turn-by-turn decision logic (no audio, no clock of its own: callers pass `now` in ms).
+ * Before the final transcript (STT often takes 1-2 s) only noncommittal `early` clips may play, and only after a real
+ * utterance; a non-empty transcript opens the whole library, an empty one ends the turn. It stops for good on a voice command, the first real audio, turn.end, an interrupt or an error.
+ */
+export class FillerScheduler {
+  private start = -1;
+  private eligible = false;
+  private early = false;
+  private done = true;
+  private played: FillerClip[] = [];
+  private recent: string[] = [];
+  private busyUntil = 0;
+
+  constructor(
+    private clips: FillerClip[],
+    readonly o: FillerOptions = DEFAULT_FILLER_OPTIONS,
+    private rand: () => number = Math.random,
+  ) {}
+
+  setClips(clips: FillerClip[]) {
+    this.clips = clips;
+  }
+
+  /** The visitor finished speaking (audio.end sent). Typed turns and degraded service never get fillers. */
+  begin(now: number, opts: { voice: boolean; service: ServiceState; speechSeconds?: number }) {
+    this.start = now;
+    this.eligible = false;
+    this.early = (opts.speechSeconds ?? 0) >= this.o.earlySpeechSeconds;
+    this.played = [];
+    this.busyUntil = 0;
+    this.done = !opts.voice || opts.service !== 'normal';
+  }
+
+  /** transcript.final: an empty one means nothing will be said. */
+  transcript(text: string) {
+    if (this.done) return;
+    if (text.trim()) this.eligible = true;
+    else this.done = true;
+  }
+
+  /** ui.command, first real audio, turn.end, interrupt, error, disconnect. */
+  cancel() {
+    this.done = true;
+  }
+
+  get active() {
+    return !this.done;
+  }
+
+  /** The clip to start now, if any (never while the previous one plays, so fillers don't stack). */
+  tick(now: number): FillerClip | null {
+    if (this.done || !(this.eligible || this.early) || now < this.busyUntil || this.played.length >= this.o.maxPerTurn) return null;
+    const waited = now - this.start;
+    let pool: FillerClip[];
+    if (waited >= this.o.longAfterMs && !this.played.some((c) => c.kind !== 'short')) pool = this.clips.filter((c) => c.kind !== 'short');
+    else if (waited >= this.o.shortAfterMs && !this.played.length) pool = this.clips.filter((c) => c.kind === 'short');
+    else return null;
+    if (!this.eligible) pool = pool.filter((c) => c.early);
+    const fresh = pool.filter((c) => !this.recent.includes(c.id));
+    const from = fresh.length ? fresh : pool.filter((c) => c.id !== this.recent.at(-1));
+    if (!from.length) return null;
+    const clip = from[Math.floor(this.rand() * from.length)]!;
+    this.played.push(clip);
+    this.recent = [...this.recent, clip.id].slice(-this.o.noRepeat);
+    // a gap after each clip so the second one never follows straight on
+    this.busyUntil = now + clip.duration * 1000 + 600;
+    return clip;
+  }
+}
+
+/** Loads the manifest and decodes every clip up front (small: about 70 KB in all), so playback is instant. */
+export async function loadFillers(ctx: AudioContext, base = '/fillers/'): Promise<{ clips: FillerClip[]; buffers: Map<string, AudioBuffer> }> {
+  const res = await fetch(`${base}manifest.json`);
+  if (!res.ok) throw new Error(`fillers: HTTP ${res.status}`);
+  const m = (await res.json()) as FillerManifest;
+  const buffers = new Map<string, AudioBuffer>();
+  await Promise.all(
+    m.clips.map(async (c) => {
+      try {
+        const data = await (await fetch(base + c.file)).arrayBuffer();
+        // callback form too: older iOS Safari has no promise-returning decodeAudioData
+        const buf = await new Promise<AudioBuffer>((ok, fail) => {
+          const p = ctx.decodeAudioData(data, ok, fail);
+          if (p) p.then(ok, fail);
+        });
+        buffers.set(c.id, buf);
+      } catch (err) {
+        console.info('filler unavailable:', c.id, err);
+      }
+    }),
+  );
+  return { clips: m.clips.filter((c) => buffers.has(c.id)), buffers };
+}

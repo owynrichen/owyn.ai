@@ -6,6 +6,11 @@ export type VisemeWeights = Record<string, number>;
 
 const LEAD = 0.12; // seconds of buffer before the first sample plays, to absorb network jitter
 const BLEND = 0.06; // crossfade between consecutive visemes (seconds)
+// a filler with this little left (seconds) finishes before the reply starts: cutting a phrase mid-word sounds worse
+// than the reply starting a moment later, and the visitor is already hearing Owyn
+const FINISH = 2.5;
+const FADE = 0.12; // otherwise it fades out over this long
+const MP3_DELAY = 0.025; // decoder priming silence at the start of a decoded MP3 clip
 
 export class SpeechPlayer {
   private ctx: AudioContext | null = null;
@@ -18,6 +23,7 @@ export class SpeechPlayer {
   private track: Viseme[] = [];
   private level = new Float32Array(1024);
   private active = false; // false after stop(), so frames still in flight from an interrupted turn are dropped
+  private filler: { src: AudioBufferSourceNode; gain: GainNode; start: number; end: number; track: Viseme[] } | null = null;
 
   /** Must be called from a user gesture at least once (browser autoplay rules). */
   unlock() {
@@ -45,7 +51,7 @@ export class SpeechPlayer {
 
   /** Starts a new turn's audio (audio.start). */
   begin(sampleRate: number) {
-    this.stop();
+    this.stopTurn();
     this.sampleRate = sampleRate;
     this.track = [];
     this.turnStart = 0;
@@ -63,7 +69,7 @@ export class SpeechPlayer {
     const buf = ctx.createBuffer(1, view.length, this.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < view.length; i++) ch[i] = view[i]! / 32768;
-    if (!this.turnStart) this.turnStart = this.nextTime = ctx.currentTime + LEAD;
+    if (!this.turnStart) this.turnStart = this.nextTime = this.handOff(ctx.currentTime + LEAD);
     // if the network fell behind, re-anchor; the viseme clock shifts with it
     if (this.nextTime < ctx.currentTime) {
       const gap = ctx.currentTime + 0.02 - this.nextTime;
@@ -83,7 +89,64 @@ export class SpeechPlayer {
     return !!this.ctx && this.turnStart > 0 && this.ctx.currentTime < this.nextTime;
   }
 
+  /** Plays a pre-baked filler clip with its viseme track (replacing any filler still playing). */
+  playFiller(buf: AudioBuffer, track: Viseme[]) {
+    const ctx = this.ctx;
+    if (!ctx || !this.gain) return;
+    this.stopFiller();
+    const gain = ctx.createGain();
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(gain).connect(this.gain);
+    const start = ctx.currentTime + 0.02;
+    src.start(start);
+    this.filler = { src, gain, start, end: start + buf.duration, track };
+    src.onended = () => {
+      if (this.filler?.src === src) this.filler = null;
+    };
+  }
+
+  get fillerPlaying() {
+    return !!this.ctx && !!this.filler && this.ctx.currentTime < this.filler.end;
+  }
+
+  /**
+   * Where the real reply's first sample goes when a filler may still be playing: after it, with a breath of a gap,
+   * unless more than FINISH is left, when the filler fades out over FADE instead.
+   */
+  private handOff(at: number): number {
+    const f = this.filler;
+    const ctx = this.ctx!;
+    if (!f || ctx.currentTime >= f.end) return at;
+    const left = f.end - ctx.currentTime;
+    if (left <= FINISH) return Math.max(at, f.end + 0.06);
+    f.gain.gain.setValueAtTime(1, ctx.currentTime);
+    f.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + FADE);
+    try {
+      f.src.stop(ctx.currentTime + FADE + 0.01);
+    } catch {
+      /* already stopped */
+    }
+    f.end = ctx.currentTime + FADE;
+    return Math.max(at, ctx.currentTime + FADE);
+  }
+
+  stopFiller() {
+    try {
+      this.filler?.src.stop();
+    } catch {
+      /* not started */
+    }
+    this.filler = null;
+  }
+
+  /** Stops everything: the reply and any filler. */
   stop() {
+    this.stopFiller();
+    this.stopTurn();
+  }
+
+  private stopTurn() {
     for (const s of this.sources) {
       try {
         s.stop();
@@ -99,11 +162,12 @@ export class SpeechPlayer {
 
   /** Mouth weights for "now". */
   weights(): VisemeWeights {
-    if (!this.ctx || !this.playing) return {};
+    if (!this.ctx) return {};
     const t = this.ctx.currentTime - this.turnStart;
-    if (t < 0) return {};
-    if (this.track.length) return sampleTrack(this.track, t);
-    return this.amplitudeWeights();
+    if (this.playing && t >= 0) return this.track.length ? sampleTrack(this.track, t) : this.amplitudeWeights();
+    const f = this.filler;
+    if (f && this.fillerPlaying) return sampleTrack(f.track, this.ctx.currentTime - f.start - MP3_DELAY);
+    return {};
   }
 
   /** Fallback lip-sync for engines without alignment: loudness opens the jaw. */

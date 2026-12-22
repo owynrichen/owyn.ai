@@ -41,6 +41,7 @@ const TYPES: Record<string, string> = {
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
 };
 
 async function serveStatic(url: string): Promise<{ body: Buffer; type: string } | null> {

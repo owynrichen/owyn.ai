@@ -1,0 +1,909 @@
+{
+ "clips": [
+  {
+   "id": "inhale",
+   "text": "[inhales] Hm.",
+   "kind": "breath",
+   "early": true,
+   "file": "inhale.mp3",
+   "bytes": 9735,
+   "duration": 1.76,
+   "visemes": [],
+   "hash": "c39b19e52e16"
+  },
+  {
+   "id": "hmm",
+   "text": "Hmm.",
+   "kind": "short",
+   "early": true,
+   "file": "hmm.mp3",
+   "bytes": 2943,
+   "duration": 0.604,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.116,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.372,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "2d7aeb98dfe0"
+  },
+  {
+   "id": "hmm2",
+   "text": "Hmmm...",
+   "kind": "short",
+   "early": true,
+   "file": "hmm2.mp3",
+   "bytes": 3047,
+   "duration": 0.65,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.116,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.406,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "a4309270db88"
+  },
+  {
+   "id": "mmhm",
+   "text": "Mm-hm.",
+   "kind": "short",
+   "early": true,
+   "file": "mmhm.mp3",
+   "bytes": 2943,
+   "duration": 0.604,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.163,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.221,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.279,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.395,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "15916837060a"
+  },
+  {
+   "id": "so",
+   "text": "So...",
+   "kind": "short",
+   "early": true,
+   "file": "so.mp3",
+   "bytes": 3465,
+   "duration": 0.743,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_SS",
+     "weight": 0.7
+    },
+    {
+     "t": 0.116,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.395,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "bac6993ef7d5"
+  },
+  {
+   "id": "right",
+   "text": "Right.",
+   "kind": "short",
+   "file": "right.mp3",
+   "bytes": 2734,
+   "duration": 0.557,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_RR",
+     "weight": 0.7
+    },
+    {
+     "t": 0.116,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.267,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.337,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "77afe3c0adcc"
+  },
+  {
+   "id": "okay",
+   "text": "Okay...",
+   "kind": "short",
+   "early": true,
+   "file": "okay.mp3",
+   "bytes": 3047,
+   "duration": 0.65,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.104,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.197,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.36,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "2ff88d8db5c6"
+  },
+  {
+   "id": "good-question",
+   "text": "Good question.",
+   "kind": "short",
+   "file": "good-question.mp3",
+   "bytes": 4406,
+   "duration": 0.975,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.104,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.197,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.232,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.279,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.372,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.488,
+     "viseme": "viseme_SS",
+     "weight": 0.7
+    },
+    {
+     "t": 0.546,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.592,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.65,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.697,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 0.778,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "c26bee6c5f2f"
+  },
+  {
+   "id": "interesting",
+   "text": "Oh, interesting.",
+   "kind": "short",
+   "file": "interesting.mp3",
+   "bytes": 4197,
+   "duration": 0.929,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.139,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.197,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.244,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.279,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 0.325,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.36,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.395,
+     "viseme": "viseme_RR",
+     "weight": 0.7
+    },
+    {
+     "t": 0.441,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.488,
+     "viseme": "viseme_SS",
+     "weight": 0.7
+    },
+    {
+     "t": 0.522,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.569,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.627,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 0.708,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "87ea564f66fb"
+  },
+  {
+   "id": "let-me-think",
+   "text": "Let me think...",
+   "kind": "short",
+   "file": "let-me-think.mp3",
+   "bytes": 4928,
+   "duration": 1.115,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.081,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.139,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.174,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.221,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.255,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.313,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.372,
+     "viseme": "viseme_TH",
+     "weight": 0.7
+    },
+    {
+     "t": 0.476,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.534,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 0.592,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.708,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "99f44961a759"
+  },
+  {
+   "id": "well",
+   "text": "Well...",
+   "kind": "short",
+   "early": true,
+   "file": "well.mp3",
+   "bytes": 3256,
+   "duration": 0.697,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.116,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.232,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.372,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "e4ff0a650ced"
+  },
+  {
+   "id": "give-me-a-second",
+   "text": "Give me a second to think about that.",
+   "kind": "long",
+   "file": "give-me-a-second.mp3",
+   "bytes": 7958,
+   "duration": 1.858,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.093,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.139,
+     "viseme": "viseme_FF",
+     "weight": 0.7
+    },
+    {
+     "t": 0.174,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.209,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.244,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.279,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.313,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.36,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.395,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.453,
+     "viseme": "viseme_SS",
+     "weight": 0.7
+    },
+    {
+     "t": 0.499,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.58,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.639,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.673,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 0.708,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.743,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.778,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.801,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.824,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.871,
+     "viseme": "viseme_TH",
+     "weight": 0.7
+    },
+    {
+     "t": 0.964,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.999,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 1.033,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 1.068,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.126,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.173,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 1.219,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.324,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 1.37,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.405,
+     "viseme": "viseme_TH",
+     "weight": 0.7
+    },
+    {
+     "t": 1.486,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.556,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 1.649,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "392974ad4e7c"
+  },
+  {
+   "id": "thats-a-good-one",
+   "text": "Hmm, that's a good one. Let me think.",
+   "kind": "long",
+   "file": "thats-a-good-one.mp3",
+   "bytes": 8481,
+   "duration": 1.996,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.081,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.267,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.557,
+     "viseme": "viseme_TH",
+     "weight": 0.7
+    },
+    {
+     "t": 0.639,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.662,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.708,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.743,
+     "viseme": "viseme_SS",
+     "weight": 0.7
+    },
+    {
+     "t": 0.766,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.801,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.824,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.871,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.906,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.975,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.998,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.044,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 1.079,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 1.114,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.161,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.311,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 1.37,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.404,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 1.439,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.474,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 1.497,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.532,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.567,
+     "viseme": "viseme_TH",
+     "weight": 0.7
+    },
+    {
+     "t": 1.625,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 1.66,
+     "viseme": "viseme_nn",
+     "weight": 0.7
+    },
+    {
+     "t": 1.695,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 1.764,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "8ce841206f88"
+  },
+  {
+   "id": "how-to-put-it",
+   "text": "Okay, how do I put this...",
+   "kind": "long",
+   "file": "how-to-put-it.mp3",
+   "bytes": 6077,
+   "duration": 1.393,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.104,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.174,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.255,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.325,
+     "viseme": "viseme_kk",
+     "weight": 0.7
+    },
+    {
+     "t": 0.36,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.441,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.476,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.511,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.557,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.627,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.65,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.72,
+     "viseme": "viseme_PP",
+     "weight": 0.7
+    },
+    {
+     "t": 0.766,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.836,
+     "viseme": "viseme_DD",
+     "weight": 0.7
+    },
+    {
+     "t": 0.871,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.917,
+     "viseme": "viseme_TH",
+     "weight": 0.7
+    },
+    {
+     "t": 0.987,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 1.033,
+     "viseme": "viseme_SS",
+     "weight": 0.7
+    },
+    {
+     "t": 1.115,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "hash": "679dbd5d923f"
+  }
+ ]
+}
