@@ -214,6 +214,9 @@ Fillers: with the server's first audio at ~1.4-2.4 s after `audio.end`, the old 
 a filler on almost every turn and then delayed the reply until the clip finished. The short filler now waits 2 s and
 the long one 4 s, so fillers only cover the slow tail and the thinking animation covers the rest.
 
+Running STT, LLM and TTS on owned hardware (installation, fallback) is covered in
+[local-engines](local-engines.md).
+
 ## Tuning knobs
 
 All server env (the `owyn-ai-env` ConfigMap; prod values in `deploy/k8s/overlays/prod/kustomization.yaml`, "Latency
