@@ -209,4 +209,18 @@ describe('CascadeEngine guards', () => {
     );
     expect(marks).toEqual(['llm_start', 'llm_first_token', 'llm_first_chunk', 'first_release']);
   });
+  it('moderation retries only after an error, and fails closed on a timeout', async () => {
+    const { WorkersAIModerator } = await import('../src/guard/moderation.ts');
+    let calls = 0;
+    const flaky = (async () => {
+      calls++;
+      if (calls === 1) throw new Error('timeout');
+      return new Response(JSON.stringify({ result: { response: 'safe' } }));
+    }) as unknown as typeof fetch;
+    expect((await new WorkersAIModerator({ accountId: 'a', apiKey: 'k', model: 'm', retries: 1 }, flaky).check([])).safe).toBe(true);
+    expect(calls).toBe(2);
+    const slow = ((_u: unknown, init: RequestInit) =>
+      new Promise((_r, fail) => init.signal!.addEventListener('abort', () => fail(new Error('aborted'))))) as unknown as typeof fetch;
+    expect(await new WorkersAIModerator({ accountId: 'a', apiKey: 'k', model: 'm', timeoutMs: 20 }, slow).check([])).toMatchObject({ safe: false, error: true });
+  });
 });

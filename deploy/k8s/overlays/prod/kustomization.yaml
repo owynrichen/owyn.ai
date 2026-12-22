@@ -117,6 +117,12 @@ patches:
       path: /data/FILLER_LONG_AFTER_MS
       value: '4000'
     - op: add
+      path: /data/MODERATION_TIMEOUT_MS
+      value: '1500'
+    - op: add
+      path: /data/HTTP_KEEPALIVE_MS
+      value: '60000'
+    - op: add
       path: /data/METRICS_VARIANT
       value: phase1
   target:

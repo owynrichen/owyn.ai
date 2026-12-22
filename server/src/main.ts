@@ -19,6 +19,7 @@ import { SpendMeter } from './guard/spend.ts';
 import { verifyTurnstile } from './guard/turnstile.ts';
 import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
 import { createMetrics, Gauge } from './metrics.ts';
+import { configureHttp, prewarm } from './http.ts';
 import {
   CLOSE_CODES,
   INPUT_SAMPLE_RATE,
@@ -58,6 +59,7 @@ async function serveStatic(url: string): Promise<{ body: Buffer; type: string } 
   return null;
 }
 
+configureHttp(config.http);
 const metrics = createMetrics();
 const limiter = new Limiter(config.limits);
 setInterval(() => limiter.sweep(), 300_000).unref();
@@ -70,7 +72,13 @@ const spend = new SpendMeter({
 const turnstileOn = !!(config.turnstile.siteKey && config.turnstile.secret);
 const moderator: Moderator | null =
   config.guardrails.moderation && config.stt.accountId && config.stt.apiKey
-    ? new WorkersAIModerator({ accountId: config.stt.accountId, apiKey: config.stt.apiKey, model: config.guardrails.moderationModel })
+    ? new WorkersAIModerator({
+        accountId: config.stt.accountId,
+        apiKey: config.stt.apiKey,
+        model: config.guardrails.moderationModel,
+        timeoutMs: config.guardrails.moderationTimeoutMs,
+        retries: config.guardrails.moderationRetries,
+      })
     : null;
 
 if (!config.trustedProxyCidrs.length) console.warn('TRUSTED_PROXY_CIDRS unset: Cf-Connecting-Ip is trusted from any client, which can then pick its own address for per-IP limits.');
@@ -261,6 +269,7 @@ function runSession(ws: WebSocket, ip: string) {
         utteranceOverflow = true;
         return;
       }
+      if (!utterance.length) prewarm(); // a visitor started talking: warm provider connections for the turn
       utterance.push(buf);
       utteranceBytes += buf.length;
       return;

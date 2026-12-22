@@ -117,6 +117,17 @@ export const config = {
     // Llama Guard on input and on each reply sentence before it is shown or spoken (fails closed); 'off' disables
     moderation: env('MODERATION', 'on') !== 'off',
     moderationModel: env('MODERATION_MODEL', '@cf/meta/llama-guard-3-8b'),
+    // per check; a timeout counts as unsafe (fail closed). Retries only after an error or timeout, within the same turn
+    moderationTimeoutMs: Number(env('MODERATION_TIMEOUT_MS', '1500')),
+    moderationRetries: Number(env('MODERATION_RETRIES', '0')),
+  },
+  http: {
+    // idle keep-alive for provider connections (server/src/http.ts); 0 = Node's default (4 s)
+    keepAliveMs: Number(env('HTTP_KEEPALIVE_MS', '60000')),
+    // max sockets per origin; 0 = unlimited
+    connections: Number(env('HTTP_CONNECTIONS', '0')),
+    // origins warmed (HEAD) when a visitor starts talking; empty = off
+    prewarmOrigins: list(env('HTTP_PREWARM_ORIGINS', 'https://api.cloudflare.com,https://api.elevenlabs.io')),
   },
   metrics: {
     // GET /metrics requires `Authorization: Bearer <token>`; empty = /metrics off

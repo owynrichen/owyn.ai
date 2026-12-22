@@ -13,7 +13,7 @@ export interface Moderator {
 
 export class WorkersAIModerator implements Moderator {
   constructor(
-    private o: { accountId: string; apiKey: string; model: string; timeoutMs?: number },
+    private o: { accountId: string; apiKey: string; model: string; timeoutMs?: number; retries?: number },
     private fetchImpl: typeof fetch = fetch,
   ) {}
 
@@ -22,11 +22,17 @@ export class WorkersAIModerator implements Moderator {
   }
 
   async check(conversation: ChatMessage[], onUsage?: (u: Usage) => void): Promise<Verdict> {
+    let v = await this.once(conversation, onUsage);
+    for (let i = 0; v.error && i < (this.o.retries ?? 0); i++) v = await this.once(conversation, onUsage);
+    return v;
+  }
+
+  private async once(conversation: ChatMessage[], onUsage?: (u: Usage) => void): Promise<Verdict> {
     const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(this.o.accountId)}/ai/run/${this.o.model}`;
     try {
       const res = await this.fetchImpl(url, {
         method: 'POST',
-        signal: AbortSignal.timeout(this.o.timeoutMs ?? 4000),
+        signal: AbortSignal.timeout(this.o.timeoutMs ?? 1500),
         headers: { 'content-type': 'application/json', authorization: `Bearer ${this.o.apiKey}` },
         body: JSON.stringify({ messages: conversation.filter((m) => m.role !== 'system'), max_tokens: 20, temperature: 0 }),
       });

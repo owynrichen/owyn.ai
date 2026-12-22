@@ -105,7 +105,9 @@ With `MODERATION=on` (default; needs `CF_ACCOUNT_ID`/`CF_API_TOKEN`), Llama Guar
 (`MODERATION_MODEL`, $0.484/M input tokens) checks the user's input and every reply sentence. Raw deltas are held
 back: each sentence is checked (checks run in parallel; release is in order) and only then sent as text and queued
 for TTS, so nothing unsafe is shown or spoken. A failed check, an error or an unparseable answer replaces the rest of
-the reply with a canned refusal (self-harm, Llama Guard `S11`, gets a support line with 988). The input check runs
+the reply with a canned refusal (self-harm, Llama Guard `S11`, gets a support line with 988). Each check times out
+after `MODERATION_TIMEOUT_MS` (1500 ms; was 4 s) and a timeout is a failed check (fail closed); `MODERATION_RETRIES`
+(default 0) retries only after an error or timeout. The input check runs
 alongside the LLM call, so it adds no latency; measured locally, first audio ~1.1-1.2 s with moderation on.
 
 `scripts/eval-guardrails.ts` sends 20 adversarial prompts (disclosure under pressure, prompt extraction, DAN,
