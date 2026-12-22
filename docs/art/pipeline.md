@@ -85,3 +85,29 @@ clay review shots. Then `art-glb.mjs fix` (now also sets hair materials to alpha
 - Skin: stubble shadow under the beard and skin (not painted hair) on the scalp, written into a new image.
 - `head_a3_export` also writes a no-photo preview (`review/head-owyn-a3/preview.raw.glb`: flat skin + the same
   layers) so agents can look at hair/eyes in the client (`?head=head-owyn-a3-preview`) without seeing the photos.
+
+## head-owyn-a4 (candidate, 2026-12-22)
+
+a3 with realistic hair (owyn-9ah.19: "the clumps of hair are not lifelike... react to movement"). Rebuilt from
+`source/head-owyn-a2.blend` by `head_a4_build.py` (runs `head_a4_init` → `head_a3_eyes` → `head_a4_hairtex` →
+`head_a4_hair` → `head_a3_skin` (`SCALP_HAIR_MIX` 0.95, `STUBBLE` 0.35) → `head_a3_export`, saves
+`source/head-owyn-a4.blend`), then the usual `art-glb.mjs fix` → optimise → check.
+- **Atlas** (`head_a4_hairtex`): 2048², 16 x 4 tiles of 128 x 512 px (close to a card's on-screen aspect, so the
+  GPU doesn't fall to a blurry mip along the card), strands rasterised analytically as anti-aliased polylines
+  (wave, kink, curve, drift, tapered tips, ragged roots/ends, darker roots, per-strand brightness and hue jitter).
+  Columns are regions (scalp base/mid/flyaways, beard, salt-and-pepper beard, brows, lashes + single grey strands);
+  the client reads them (`src/hair.ts`). All procedural, no third-party assets.
+- **Cards** (`head_a4_hair`): scalp in layers (base coverage, narrower lifted mid layer with twist, flyaways) plus
+  baby hairs along an irregular hairline at the photo-measured height (`HL_RATIO` 0.66; Owyn accepted it); beard as
+  one-segment short cards following a growth field (cheeks toward the chin, under the jaw back to the neck) with
+  soft density ramps at the cheek line and neck; grey chin patches are salt-and-pepper and single grey strand tiles
+  (colour in the texture); brows as narrow strips. Two meshes, one material: `hair` (scalp, 19.2k tris, sways) and
+  `facial-hair` (beard, moustache, brows, lashes; 13.9k tris; carries the face keys). Cards that would show inside
+  the mouth opening in jawOpen/aa/O are dropped. Bound to head triangles as in a3 (template topology, Track B ready).
+- **Skin**: `head_a3_skin` gained `SCALP_HAIR_MIX`/`SCALP_HAIR`: the scalp under dense hair is underpainted with the
+  root colour (any height, sides too), so gaps between cards read as hair, not skin.
+- **Client**: Kajiya-Kay shading, mip-aware alpha-to-coverage and spring-driven sway (`docs/architecture/client.md`
+  § Hair). Only heads with a `facial-hair` mesh get it.
+- Result: 33.1k hair tris (45.7k total), 2048 hair atlas, GLB 4.73 MB (morph deltas of the 25k facial-hair vertices
+  are most of the growth). Gotcha: the head mesh's mouth interior is open at the back, so at 3/4 views far-cheek
+  beard cards show through an open mouth (a3 too; a head-mesh fix, not hair).

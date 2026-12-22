@@ -20,6 +20,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
 | `vad.ts`, `voice.ts` | Energy VAD; utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
+| `hair.ts` | Strand-card hair shading (Kajiya-Kay) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
 ## State machine
 
@@ -232,6 +233,34 @@ disclosure panel and the About text say so.
 i.e. the hair cards): with the renderer's MSAA this gives soft strand edges without sorted blending, so
 overlapping cards have no order artefacts. Eyes use `KHR_materials_clearcoat` (MeshPhysicalMaterial) as the
 cornea for catchlights.
+
+### Hair (`src/hair.ts`, head-owyn-a4+)
+
+`setupHair()` runs on every parsed head and patches the hair materials (name ending `hair`) with `onBeforeCompile`,
+so morph targets, vertex colours and three's lights still apply. The atlas contract (`tools/blender/head_a4_hairtex.py`):
+16 columns x 4 rows of 128 x 512 px tiles, along-the-card = `1 - fract(4 uv.y)`, region from the column (scalp base /
+mid / flyaways, beard, brows+lashes). It only applies to heads with a `facial-hair` mesh (a4+); a3's single `hair`
+mesh has another atlas layout and keeps the plain alpha-tested look.
+
+- **Shading**: Kajiya-Kay with two shifted highlights (whiter primary, albedo-tinted secondary) along the strand
+  tangent, taken from screen-space derivatives of position and UV (no tangent attribute needed); per-strand shift
+  jitter from the texel luminance; light scattered through thin edges when a light is behind the hair (rim lights);
+  root occlusion (darker toward the root, applied to direct and indirect light). The scalp under the hair is
+  underpainted with the root colour in the skin texture (`head_a3_skin.py SCALP_HAIR_MIX`), so gaps read as hair.
+  Three's `anisotropy` (one GGX lobe) and `sheen` were considered; neither gives the two shifted strand highlights.
+- **Alpha**: alpha-to-coverage with MSAA, no sorting (depth is written). Alpha is scaled by the mip level and
+  sharpened (thin strands survive minification), and the atlas tiles are close to a card's on-screen aspect with 8x
+  anisotropic filtering so the GPU doesn't drop to a blurry mip along the card. A2C also writes the fragment alpha
+  into the covered samples, which made hair over skin see-through to the page behind the alpha canvas (a3 too):
+  every alpha-tested material now uses custom blending (rgb replaced, alpha added; `coverageAlpha()`), so hair
+  stays opaque over skin and soft only at the silhouette.
+- **Motion**: six damped springs (3.2 Hz, damping ratio 0.38) at points around the hair (crown, front, sides,
+  back, chin). Each spring's tip lags its point on the moving head in world space; the lag in head space (x2.2,
+  clamped to 5 mm) bends the cards in the vertex shader, weighted by distance to each point, by region (base layer
+  0.6, mid 1, flyaways 1.4, beard 0.12, brows/lashes 0) and by (along the card)^2. Fixed 1/120 s semi-implicit steps,
+  reset after a stall (hidden tab). Driven from the scalp mesh's `onBeforeRender` once per frame, so idle motion,
+  thinking gestures and gaze/look-at all move it without any coupling to `avatar.ts`. `prefers-reduced-motion`
+  turns it off. Unit-tested in `src/hair.test.ts` (bounded, settles, reduced motion).
 
 ## Testing
 

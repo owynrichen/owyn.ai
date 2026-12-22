@@ -23,6 +23,9 @@ ASSET = globals().get("ASSET", "head-owyn-a3")
 BEARD_SHADOW = np.array(globals().get("BEARD_SHADOW", (0.16, 0.10, 0.065)))
 STUBBLE = globals().get("STUBBLE", 0.3)
 SCALP_FROM = globals().get("SCALP_FROM", 0.035)   # m above the brow line where the scalp repaint starts
+# a4+: under dense hair the scalp reads as hair (root colour), not skin; 0 keeps a3's skin-only scalp
+SCALP_HAIR = np.array(globals().get("SCALP_HAIR", (0.10, 0.06, 0.035)))
+SCALP_HAIR_MIX = globals().get("SCALP_HAIR_MIX", 0.0)
 g2 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), g2)
 col = bpy.data.collections[ASSET]
@@ -116,8 +119,10 @@ grain = 0.8 + 0.2 * (grain + np.roll(grain, 1, 0) + np.roll(grain, 1, 1)) / 3
 zrel = FZ - brow_z
 ws = np.clip((zrel - SCALP_FROM) / 0.015, 0, 1) * covered * (FB < 0.2)
 scalp_col = skin[None, None] * (0.93 - 0.3 * FS[..., None]) + BEARD_SHADOW * 0.25 * FS[..., None]
+hm = (SCALP_HAIR_MIX * np.clip(FS, 0, 1) ** 0.6 * covered)[..., None]   # hair underpaint, any height (sides too)
 before_scalp_L = float(lum[ws > 0.5].mean()) if (ws > 0.5).any() else None
 rgb = rgb * (1 - ws[..., None]) + scalp_col * ws[..., None]
+rgb = rgb * (1 - hm) + SCALP_HAIR * hm
 
 # stubble under the beard
 lum2 = rgb @ np.array([0.2126, 0.7152, 0.0722])
@@ -131,6 +136,7 @@ lum3 = rgb @ np.array([0.2126, 0.7152, 0.0722])
 if globals().get("PREVIEW", True):
     pv = np.broadcast_to(skin, rgb.shape).copy()
     pv = pv * (1 - ws[..., None]) + scalp_col * ws[..., None]
+    pv = pv * (1 - hm) + SCALP_HAIR * hm
     pl = pv @ np.array([0.2126, 0.7152, 0.0722])
     wpv = np.clip(FB, 0, 1) * STUBBLE * grain * np.clip((pl - 0.08) / 0.2, 0, 1)
     pv = pv * (1 - wpv[..., None]) + BEARD_SHADOW * wpv[..., None]

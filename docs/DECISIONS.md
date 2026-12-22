@@ -81,3 +81,15 @@ Time to the first clause (3 questions, prod persona) and `scripts/eval-guardrail
 
 Revisit DeepSeek V4.1 flash (about −250 ms) if the eval rule is made precise and it then passes 3 clean runs; the
 small fast models need a stronger refusal layer than prompt guardrails before they can speak for Owyn.
+## 2026-12-22: head-owyn-a4 hair (owyn-9ah.19)
+
+- **Hairline from the photos**: a4 uses the photo-measured hairline (0.66 of the head-top height above the brows)
+  instead of Owyn's "near-normal" description; he conceded it on reviewing a3. Colours still follow his description
+  (light brown, grey only as chin patches).
+- **Strand cards, not real-time strands**: layered cards with a procedural strand atlas and a custom three.js
+  shader (Kajiya-Kay, mip-aware alpha-to-coverage) fit the phone budget (≤ 40k hair tris, one 2K atlas, 2 draw
+  calls); strand rendering (e.g. instanced curves) would cost far more vertices and overdraw.
+- **Secondary motion in the vertex shader from a few springs**, not cloth/strand simulation: cheap, stable, and it
+  needs nothing from the animation code (it reads the head's world matrix each frame).
+- **Alpha-to-coverage with additive alpha** for every alpha-tested material: A2C alone wrote partial alpha over
+  opaque skin and let the page show through the hair.

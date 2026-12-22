@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { coverageAlpha, setupHair } from './hair';
 
 /** Morph target bindings of a loaded head: name -> list of [mesh, index]. */
 export type MorphMap = Map<string, Array<[THREE.Mesh, number]>>;
@@ -17,9 +18,10 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/')
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     // alpha-tested hair cards (glTF alphaMode MASK): with the renderer's MSAA, alpha-to-coverage gives soft strand
-    // edges without sorted blending (no order artefacts between overlapping cards)
+    // edges without sorted blending (no order artefacts between overlapping cards); alpha is added, not replaced,
+    // so hair over skin isn't see-through to the page (src/hair.ts coverageAlpha)
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      if (m && m.alphaTest > 0) m.alphaToCoverage = true;
+      if (m && m.alphaTest > 0) coverageAlpha(m);
     }
     if (!mesh.morphTargetDictionary) return;
     for (const [name, idx] of Object.entries(mesh.morphTargetDictionary)) {
@@ -27,6 +29,8 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/')
       morphs.get(name)!.push([mesh, idx]);
     }
   });
+  // strand-card hair (head-owyn-a4+): Kajiya-Kay shading and spring-driven sway (src/hair.ts)
+  setupHair(gltf.scene);
   return { scene: gltf.scene, morphs };
 }
 
