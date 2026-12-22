@@ -205,11 +205,62 @@ multi-second tails (Gemma's first token took 16 s and 29 s in two baseline turns
 | + VAD hangover 500 ms (700 when the utterance looks unfinished), player lead 80 ms (`owyn-5uy.11`) | | | | | (unchanged) | ~2.4 s (−240 ms client; up to −40 ms when extended) |
 | + keep-alive pool (60 s) and pre-warm on the first audio frame, Guard timeout 1.5 s (`owyn-5uy.12`) | 731 | 637 | 178 | 178 | 1660 | ~2.2 s |
 
+LLM (`owyn-5uy.13`): no faster Workers AI model passed the guardrail eval, so Gemma 4 26B A4B stays; the comparison
+is in [DECISIONS](../DECISIONS.md) (Llama 3.1 8B fast would have saved ~550 ms but leaked the system prompt and
+denied being an AI). Its first-token tail (16 s and 29 s in two of ~30 local turns) is now the biggest risk:
+`owyn-5uy.19` adds a first-token timeout with a fallback model.
+
+Fillers: with the server's first audio at ~1.4-2.4 s after `audio.end`, the old 750 ms threshold would have played
+a filler on almost every turn and then delayed the reply until the clip finished. The short filler now waits 2 s and
+the long one 4 s, so fillers only cover the slow tail and the thinking animation covers the rest.
+
+## Tuning knobs
+
+All server env (the `owyn-ai-env` ConfigMap; prod values in `deploy/k8s/overlays/prod/kustomization.yaml`, "Latency
+tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice`, `VoiceTuning` in
+`shared/protocol.ts`); `?hangover=`, `?extend=`, `?lead=` and `?fillers=` override them on one device for testing.
+
+| Knob | Default | Prod | What it does |
+| --- | --- | --- | --- |
+| `STT_PROVIDER` | `workers-ai` | `workers-ai` | STT adapter (`server/src/engines/index.ts`) |
+| `STT_MODEL` | `@cf/openai/whisper-large-v3-turbo` | `@cf/deepgram/nova-3` | `@cf/deepgram/*` uses the Deepgram adapter (raw linear16, query options); others the Whisper one |
+| `STT_KEYTERMS` | `Owyn` | `Owyn` | comma list boosted by Deepgram `keyterm` (ignored by Whisper) |
+| `STT_PARAMS` | `{}` | | JSON of extra Deepgram query options (e.g. `{"smart_format":"false"}`) |
+| `STT_LANGUAGE` | `en` | | language hint |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_EXTRA_BODY`, `LLM_MAX_TOKENS` | | Gemma 4 26B A4B, thinking off | any OpenAI-compatible endpoint (Workers AI, vLLM, llama.cpp, Ollama) |
+| `CHUNK_FIRST` | `clause` | `clause` | first TTS piece may end at `,` `;` `:` or a dash (`sentence` = old behaviour) |
+| `CHUNK_FIRST_MIN_CHARS` | 24 | 24 | shortest clause cut ("Honestly," waits for more) |
+| `CHUNK_FIRST_MAX_CHARS` | 0 | | cut the first piece at a word boundary past this length; 0 = never |
+| `CHUNK_MIN_CHARS`, `CHUNK_MAX_CHARS` | 20, 220 | | later pieces: sentence ends, merged below / forced above these lengths |
+| `MODERATION_TIMEOUT_MS` | 1500 | 1500 | Llama Guard per-check timeout; a timeout fails closed |
+| `MODERATION_RETRIES` | 0 | | retries after an error or timeout |
+| `HTTP_KEEPALIVE_MS` | 60000 | 60000 | idle keep-alive for provider connections; 0 = Node's 4 s |
+| `HTTP_CONNECTIONS` | 0 | | max sockets per origin; 0 = unlimited |
+| `HTTP_PREWARM_ORIGINS` | Cloudflare API, ElevenLabs | | origins warmed (HEAD) on an utterance's first audio frame; empty = off |
+| `VAD_HANGOVER_MS` | 500 | 500 | silence that ends an utterance (client) |
+| `VAD_EXTEND_MS` | 200 | 200 | extra wait when the utterance looks unfinished; 0 = off |
+| `VAD_MIN_PHRASE_MS` | 600 | | utterances with less speech than this always get the extension |
+| `VAD_TAIL_RATIO` | 0.8 | | extension when the last 200 ms voiced are still >= this fraction of the mean loudness |
+| `PLAYER_LEAD_MS` | 80 | 80 | client buffer before the first reply sample |
+| `FILLER_SHORT_AFTER_MS`, `FILLER_LONG_AFTER_MS` | 2000, 4000 | 2000, 4000 | filler thresholds from `audio.end` |
+| `METRICS_VARIANT` | `default` | `phase1` | `variant` label on `owyn_turn_stage_seconds`, for A/B and before/after |
+
+Metrics: `owyn_turn_stage_seconds{stage, model, variant}` with stages `stt`, `llm_first_token`, `llm_first_chunk`
+(from the LLM request), `guard` (first chunk ready to released: the output check and the input check if slower),
+`tts_first_audio` (released to first audio frame) and `first_audio` (input to first audio frame, `model` =
+`<stt>+<llm>`). The same numbers come back to the client in `turn.end.timings` and show in `?debug=1`, next to the
+client's endpoint wait and first-sample time. Example query:
+`histogram_quantile(0.5, sum by (le, variant) (rate(owyn_turn_stage_seconds_bucket{stage="first_audio"}[1h])))`.
+
+To A/B a change: deploy it with a new `METRICS_VARIANT`, compare the quantiles per variant, and run
+`scripts/smoke-voice.ts <a.wav,b.wav,c.wav> ws://127.0.0.1:<port>/ws 2` locally before and after (prints p50s of the
+client and server stage times).
+
 ## Sources (fetched 2026-12-22)
 
 - [cf-pricing]: https://developers.cloudflare.com/workers-ai/platform/pricing (Whisper $0.0005/min; Nova-3 $0.0052/min REST, $0.0092/min WS)
 - [cf-flux]: https://developers.cloudflare.com/workers-ai/models/flux (WebSocket, $0.0077/min, eot/eager-eot/keyterm parameters)
-- [cf-nova3]: https://developers.cloudflare.com/workers-ai/models/nova-3
+- [cf-nova3]: https://developers.cloudflare.com/workers-ai/models/nova-3 (REST: raw audio body with `encoding`/`sample_rate`/`keyterm`/`language` as query parameters, verified 2026-12-22; a JSON body needs `audio: {body, contentType}`)
 - [dg-flux]: https://developers.deepgram.com/docs/flux/quickstart
 - [smart-turn]: https://github.com/pipecat-ai/smart-turn and https://docs.pipecat.ai/api-reference/server/utilities/turn-detection/smart-turn-overview
 - [el-latency]: https://elevenlabs.io/blog/voice-agent-latency-optimization (updated 2026-12-22: budget example, WebSocket input, IVC vs PVC, player buffer)

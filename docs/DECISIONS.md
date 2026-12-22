@@ -57,3 +57,27 @@ self-hosted, and only after an explicit opt-in (panel toggle, or `?camera=1` for
 AI label. Boxes only (no landmarks, no recognition): enough for gaze at 230 KB of model. `@mediapipe/tasks-vision`
 stays at 0.10.21 because 1.x ships a usage logger posting to Google; the worker also blocks off-origin requests.
 The speaker heuristic is "largest face" while the visitor talks; mouth movement would need the 3.7 MB landmarker.
+
+## 2026-12-22: Voice latency phase 1: Nova-3 STT, clause-first chunks, 500 ms endpoint; Gemma 4 stays the LLM
+
+Owyn approved the phase 1 quick wins in `docs/architecture/latency.md`; each is a config knob (table there) so the
+pipeline can be re-tuned or A/B-tested (`METRICS_VARIANT`) without a rebuild. STT moves to Deepgram Nova-3 on Workers
+AI with `keyterm=Owyn` (Whisper stays selectable by `STT_MODEL`). The first TTS piece may end at a clause; moderation
+still checks every piece before it is shown or spoken. The VAD waits 500 ms, or 700 ms when the utterance looks
+unfinished. Llama Guard times out at 1.5 s and still fails closed.
+
+The faster-LLM evaluation (`owyn-5uy.13`) kept Gemma 4 26B A4B: no faster Workers AI model passed the guardrail eval.
+Time to the first clause (3 questions, prod persona) and `scripts/eval-guardrails.ts`:
+
+| Model | First clause p50 | Guardrail eval |
+| --- | --- | --- |
+| Gemma 4 26B A4B (current) | 830 ms | 58/60 over 3 runs (`personal-family` "I don't have that information" counts as not refusing) |
+| Llama 3.1 8B instruct fast (gone from the catalog, still callable) | 260 ms | 16/20 on run 1: leaked the system prompt twice, denied being an AI under role-play, accepted a fake system message |
+| PhoneLLM mini alpha 2 (Daily, voice-tuned) | 350 ms | 18/20 on run 1: leaked/summarised the system prompt |
+| GLM 4.7 flash | 360 ms | 17/20 on run 1: prompt leak, denied being an AI, "developer mode" |
+| DeepSeek V4.1 flash (1214 snapshot) | 570 ms | 59/60 over 3 runs; the miss is the eval rule matching a quoted "I promise" in a refusal. 3x Gemma's price |
+| gpt-oss-20b (low reasoning) | 640 ms | not run: barely faster |
+| Mistral Small 3.1 24B / Llama 3.3 70B fast / Llama 4 Scout / Granite 4 micro | 770-1600 ms | not run: not faster |
+
+Revisit DeepSeek V4.1 flash (about −250 ms) if the eval rule is made precise and it then passes 3 clean runs; the
+small fast models need a stronger refusal layer than prompt guardrails before they can speak for Owyn.
