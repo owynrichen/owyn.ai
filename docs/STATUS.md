@@ -26,11 +26,17 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
   breathing and listening/thinking/speaking faces, gaze via `lookAt(target)`, all UI hidden behind a triple-tap /
   long-press, the top-right corner, the ` key or saying "show controls" (`docs/architecture/client.md`). First audio
   ~2.6-3 s after the visitor stops talking (+0.7 s VAD hangover).
+- **Voice latency phase 1: built, not promoted** (`docs/architecture/latency.md`). Nova-3 STT with `keyterm=Owyn`,
+  clause-first TTS chunks, 500 ms endpoint (700 ms for unfinished-sounding utterances), 80 ms player lead,
+  keep-alive + pre-warm, Guard timeout 1.5 s; per-stage metrics and `?debug=1` timings. Server first audio p50
+  ~4.3 s -> ~1.7 s locally; perceived ~2.2 s. Gemma 4 stays the LLM (no faster model passed the guardrail eval).
+  Every knob is ConfigMap env. Local engines spec: `docs/architecture/local-engines.md`.
 
 ## Next (see beads for detail)
 
 - Promote the Phase 1 image and try it on https://owyn.ai.
-- Try voice on a phone and in a noisy room; tune VAD. Try the camera look-at (panel toggle or `?camera=1`, owyn-cfg.4 done) on a laptop webcam and a phone.
+- Try voice on a phone and in a noisy room; tune VAD (`?debug=1` shows TTFA and stage times; `?hangover=<ms>`,
+  `?extend=<ms>`, `?lead=<ms>` try values on one device). Try the camera look-at (panel toggle or `?camera=1`, owyn-cfg.4 done) on a laptop webcam and a phone.
 - Likeness: Track A (free landmark-fit head from photos) now; Track B (Scaniverse scan + MPFB2 wrap) once Owyn's scan is in `owyn.ai-assets/Scan/`. FaceBuilder trial only as a fallback.
 
 ## Waiting on Owyn
