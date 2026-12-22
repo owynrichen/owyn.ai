@@ -68,11 +68,13 @@ export function renderShell(root: HTMLElement) {
         </select>
       </label>
       <label class="row"><span>Captions</span><input id="captions-toggle" type="checkbox" /></label>
+      <label class="row"><span>Camera (look at me)</span><input id="camera-toggle" type="checkbox" /></label>
       <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
       <details class="about">
         <summary>About</summary>
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
-        It can be wrong. Audio you speak is transcribed to answer you and is not stored.</p>
+        It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
+        are found on this device only, and no video or images leave your browser.</p>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
       </details>
@@ -80,6 +82,7 @@ export function renderShell(root: HTMLElement) {
     </aside>
 
     <div id="debug" class="debug" hidden></div>
+    <canvas id="camera-preview" class="camera-preview" width="160" hidden></canvas>
   `;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   return {
@@ -100,6 +103,8 @@ export function renderShell(root: HTMLElement) {
     modeSelect: $<HTMLSelectElement>('mode-select'),
     captionsToggle: $<HTMLInputElement>('captions-toggle'),
     volume: $<HTMLInputElement>('volume'),
+    cameraToggle: $<HTMLInputElement>('camera-toggle'),
+    cameraPreview: $<HTMLCanvasElement>('camera-preview'),
     log: $('log'),
     debug: $('debug'),
   };

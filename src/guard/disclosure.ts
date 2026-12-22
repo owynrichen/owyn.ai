@@ -10,6 +10,9 @@ const CSS = `
   border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(4px);letter-spacing:.02em}
 #ai-disclosure>button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #ai-disclosure .status{margin-left:6px;opacity:.85}
+#ai-disclosure .cam{margin-left:6px}
+#ai-disclosure .cam::before{content:"";display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:50%;background:#f44;vertical-align:1px}
+#ai-disclosure .cam[hidden]{display:none}
 #ai-disclosure-panel{position:absolute;right:0;bottom:calc(100% + 8px);width:min(320px,80vw);padding:12px 14px;
   border-radius:10px;background:rgba(10,10,12,.92);border:1px solid rgba(255,255,255,.2);box-shadow:0 6px 24px rgba(0,0,0,.4)}
 #ai-disclosure-panel[hidden]{display:none}
@@ -20,6 +23,7 @@ const CSS = `
 const STATUS_TEXT: Record<ServiceState, string> = { normal: '', text_only: '· text only today', closed: '· resting until tomorrow' };
 
 let statusEl: HTMLElement | null = null;
+let camEl: HTMLElement | null = null;
 
 export function mountDisclosure(parent: HTMLElement = document.body) {
   if (document.getElementById('ai-disclosure')) return;
@@ -36,12 +40,15 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
       real Owyn.</p>
       <p>What you type is sent to AI services (Cloudflare Workers AI, ElevenLabs) to answer you. Conversations
       aren't stored. Please don't share personal information.</p>
+      <p>The camera is off unless you turn it on. When it's on (red dot), faces are found on this device only, so the
+      likeness can look at you: no video, images or face data ever leave your browser.</p>
     </div>
-    <button type="button" aria-expanded="false" aria-controls="ai-disclosure-panel">AI likeness ⓘ<span class="status"></span></button>`;
+    <button type="button" aria-expanded="false" aria-controls="ai-disclosure-panel">AI likeness ⓘ<span class="status"></span><span class="cam" hidden>camera on</span></button>`;
   parent.appendChild(root);
   const btn = root.querySelector('button')!;
   const panel = root.querySelector<HTMLElement>('#ai-disclosure-panel')!;
   statusEl = root.querySelector('.status');
+  camEl = root.querySelector('.cam');
   const set = (open: boolean) => {
     panel.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
@@ -60,4 +67,9 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
 
 export function showServiceState(state: ServiceState) {
   if (statusEl) statusEl.textContent = STATUS_TEXT[state] ? ` ${STATUS_TEXT[state]}` : '';
+}
+
+/** The camera indicator: shown, next to the AI label, for as long as the camera is on. */
+export function showCameraOn(on: boolean) {
+  if (camEl) camEl.hidden = !on;
 }

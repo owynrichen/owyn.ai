@@ -15,6 +15,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
+| `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
 | `state.ts` | Conversation state machine (pure). |
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
 | `vad.ts`, `voice.ts` | Energy VAD; utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
@@ -147,7 +148,66 @@ and the reply), volume, and About.
 `null` = the viewer, i.e. the camera). `gaze.ts` splits the angle: the head takes 40% (max 25° yaw, 15° pitch,
 eased), the eyes the rest (max 30° / 22°) in saccades: they hold until the error passes 1.5°, then jump. Today the
 pointer drives it through `avatar.screenToWorld(ndcX, ndcY)` (a point on the viewer's plane), returning to eye contact
-after 2.5 s. The camera face tracker (owyn-cfg.4) should call the same `lookAt` with the detected face's position.
+after 2.5 s. When the camera is on and sees someone, the camera look-at drives it instead (pointer moves are ignored
+while it has a target).
+
+## Camera look-at (`src/camera/`)
+
+The face looks at the people in front of the screen. **Off by default**; it starts only after an explicit choice:
+the "Camera (look at me)" toggle in the hidden panel (not remembered between visits), or `?camera=1` in the URL (the
+installation's kiosk URL, so it starts without a tap once the browser has the permission). While it is on, a red
+"camera on" dot sits inside the AI-disclosure label (`showCameraOn` in `src/guard/disclosure.ts`), which stays
+visible. A refused or missing camera shows a toast and leaves pointer gaze as it was.
+
+```mermaid
+flowchart LR
+  cam[getUserMedia video 640x480] --> vid[hidden video]
+  vid -->|createImageBitmap 320 px, <= 12 fps| w[detector.worker.ts: BlazeFace short range, WASM CPU]
+  w -->|face boxes only| tr[FaceTracker: ids + One Euro]
+  tr --> pol[AttentionPolicy]
+  st[conversation state] --> pol
+  pol --> map[faceToScreenSpace / screenToHead]
+  map --> look[avatar.lookAt]
+```
+
+- **Detector**: MediaPipe Tasks Vision `FaceDetector` (`@mediapipe/tasks-vision` 0.10.21, Apache-2.0) with the
+  BlazeFace short-range model (`public/camera/blaze_face_short_range.tflite`, 230 KB, Apache-2.0 per its model card;
+  good to ~2 m). Pinned to 0.10.21 on purpose: 1.x adds a usage logger that posts to `odml.pa.googleapis.com`. The
+  WASM (`vision_wasm_internal.{js,wasm}`, SIMD build only: 9.6 MB, 3.0 MB gzip) is copied from `node_modules` to
+  `/camera/wasm/` by a plugin in `vite.config.ts`; the worker (136 KB) and these files load only when the camera is
+  turned on. Browsers without WASM SIMD (Safari < 16.4) fail to start it and keep pointer gaze. No landmarks: boxes
+  are enough for gaze.
+- **Worker**: a module worker; MediaPipe's loader needs `importScripts`, which module workers lack, so the worker
+  polyfills it with a same-origin synchronous fetch. It also blocks any off-origin `fetch`/XHR.
+- **Rate**: at most `maxFps` (12) detections a second, one frame in flight; if a round trip takes more than 70% of the
+  interval the interval grows by 25% (to at most 250 ms) and shrinks back slowly. Paused while the tab is hidden
+  (rendering stops too); turning the camera off stops the tracks.
+- **Mapping** (`mapping.ts`): a pinhole model. Distance = face width (16 cm) / (box width x 2 tan(hfov/2)); the box
+  centre (eyes at 40% of its height) gives the direction; the camera offset from the screen centre is added. That
+  point (metres, relative to the screen centre, +z toward the viewer) is placed around the avatar's "straight at you"
+  point (`avatar.screenToWorld(0, 0)`), so someone at the screen centre gets eye contact.
+- **Smoothing**: each tracked face's position goes through a One Euro filter (min cutoff 0.5 Hz, beta 0.6): still
+  faces don't jitter, walking ones lag ~0.1 s. Switching people is not smoothed: the gaze module turns it into a
+  saccade with a head turn, as people do.
+- **Attention** (`attention.ts`): faces get ids by nearest-centre matching and are dropped after 0.8 s unseen. With
+  one person, look at them. With several: start with the largest (closest); hold 3-6 s, then sometimes glance at
+  someone else for 0.6-1.2 s (35%), sometimes move attention to them (25%), else hold again; look at a newcomer once
+  for 0.7-1.2 s after they've been in view 0.3 s. While the visitor talks (`hearing`), look at the likely speaker,
+  the largest face (simple heuristic: the closest person is usually the one the mic hears; no mouth tracking), after
+  at least 1 s on the current person, with no glances. Nobody there: no target, back to idle saccades and the
+  pointer. `life.ts` keeps adding its offsets on top, so the thinking look-away still wins and `speaking`/`hearing`
+  hold eye contact with the chosen person.
+- **Config** (`config.ts`, URL params): `?camfov=` horizontal FOV in degrees (60), `?camx=`/`?camy=`/`?camz=` camera
+  position relative to the screen centre in metres (0, 0.12, 0: a laptop's top-centre camera; set for the kiosk),
+  `?camflip=0` if the camera image is already mirrored, `?camfps=` (12), `?camscale=` metres to head units (1).
+- **Debug**: `?debug=1` adds a `camera` line (detections/s, interval, ms per detection, faces, current target and
+  why) and a small preview (bottom left) of the camera image with face boxes (the target in yellow), drawn in the
+  page only.
+- **Cost**: in headless Chrome on the dev Mac, ~12 ms per detection on the CPU at 320x240, 11-12 detections/s: about
+  15% of one core in the worker; the main thread only grabs the downscaled bitmap. No effect on the 60 fps render.
+
+Privacy: frames, images and detections never leave the browser (see [security.md](security.md#camera)). The
+disclosure panel and the About text say so.
 
 ## Debug and privacy
 
@@ -178,3 +238,9 @@ cornea for catchlights.
   with <kbd>`</kbd>/<kbd>Esc</kbd>. getUserMedia is stubbed with a stream playing a WAV (silence by default; Chrome's
   fake capture device hangs on macOS without a mic grant). With `--voice` it runs a real voice turn and prints
   latency; screenshots are clay at 1280x800, 390x844 and 844x390.
+- `src/test/camera.test.ts`: coordinate mapping, URL config, One Euro smoothing, the tracker, and the attention
+  policy (holds, glances, newcomers, speaker, nobody) on synthetic detections with a seeded random.
+- `npx tsx scripts/check-camera.ts http://127.0.0.1:<port>`: the camera is off by default (no video request, no
+  indicator, no `/camera/` files loaded); with `?camera=1` a stubbed camera (it films the page's own clay head, which
+  BlazeFace detects) starts, the indicator shows, the detector runs and finds a face, the panel toggle turns it off,
+  and nothing is requested from another origin.

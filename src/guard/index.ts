@@ -2,7 +2,7 @@
 // Turnstile for session.start, and service-status display. Hook points: initGuard() at startup (main.ts),
 // sessionStartExtras() and onGuardMessage() in session.ts.
 import type { ClientMessage, ServerMessage } from '../../shared/protocol';
-import { mountDisclosure, showServiceState } from './disclosure';
+import { mountDisclosure, showCameraOn, showServiceState } from './disclosure';
 import { getTurnstileToken } from './turnstile';
 
 export function initGuard() {
@@ -19,4 +19,4 @@ export function onGuardMessage(m: ServerMessage) {
   if (m.type === 'service.status') showServiceState(m.state);
 }
 
-export { mountDisclosure, showServiceState };
+export { mountDisclosure, showCameraOn, showServiceState };

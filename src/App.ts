@@ -10,6 +10,8 @@ import { VoiceInput, type VoiceMode } from './voice';
 import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
+import { CameraGaze, cameraConfigFrom } from './camera';
+import { showCameraOn } from './guard';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 
 export type Metrics = {
@@ -313,9 +315,27 @@ export function initApp(root: HTMLElement) {
     if (e.code === 'Space' && settings.mode === 'ptt' && !typing(e.target)) ptt(false);
   });
 
+  // camera look-at (src/camera): opt-in from the panel, or ?camera=1 for the installation; denied = pointer gaze
+  const camCfg = cameraConfigFrom(params);
+  const camera = new CameraGaze(camCfg.config);
+  let cameraLooking = false;
+  camera.onStatus = (s) => {
+    showCameraOn(s === 'on' || s === 'starting');
+    ui.cameraToggle.checked = s === 'on' || s === 'starting';
+    ui.cameraPreview.hidden = !debug || s !== 'on';
+    if (s === 'denied') toast(ui, 'Camera blocked, so Owyn will follow your pointer instead.');
+    if (s === 'error') toast(ui, "The camera couldn't start.");
+  };
+  ui.cameraToggle.addEventListener('change', () => {
+    if (ui.cameraToggle.checked) void camera.start();
+    else camera.stop();
+  });
+  if (camCfg.autoStart) void camera.start();
+
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
   let gazeTimer = 0;
   window.addEventListener('pointermove', (e) => {
+    if (cameraLooking) return;
     avatar.lookAt(avatar.screenToWorld((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2));
     clearTimeout(gazeTimer);
     gazeTimer = window.setTimeout(() => avatar.lookAt(null), 2500);
@@ -337,6 +357,12 @@ export function initApp(root: HTMLElement) {
     // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
     voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
     avatar.setVisemes(player.weights());
+    if (camera.status === 'on') {
+      const target = camera.update(state, avatar.screenToWorld(0, 0));
+      if (target) avatar.lookAt(target);
+      else if (cameraLooking) avatar.lookAt(null);
+      cameraLooking = !!target;
+    } else cameraLooking = false;
     if (state === 'speaking' && !serverBusy && !player.playing) dispatch({ type: 'playbackDone' });
     if (debug && performance.now() - debugAt > 250) {
       debugAt = performance.now();
@@ -351,9 +377,16 @@ export function initApp(root: HTMLElement) {
         `server ${timingsLine(metrics.lastTimings)}`,
         `think ${avatar.thinkPhase() ?? '-'}`,
         `stt sent ${metrics.sttSeconds.toFixed(1)} s`,
+        cameraDebug(),
       ].join('\n');
     }
   });
+  function cameraDebug() {
+    const c = camera.stats();
+    if (c.status !== 'on') return `camera ${c.status}`;
+    camera.drawPreview(ui.cameraPreview);
+    return `camera on  det ${c.fps} fps (every ${c.interval} ms, ${c.ms} ms each)  faces ${c.faces}  target ${c.target}`;
+  }
   ui.debug.hidden = !debug;
   refresh();
 }

@@ -14,6 +14,7 @@ and speaks with a synthetic likeness of a real person. This page is the brief th
 | Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
 | Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
 | Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source |
+| Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera)) |
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 
 Out of scope for now: authenticated users, per-user quotas beyond IP, heavy voice-input abuse beyond the
@@ -72,6 +73,25 @@ client IP) before `session.ready`. Failure: `error challenge_failed` and close 4
 dev, the offline installation). Egress to `challenges.cloudflare.com:443` is covered by the NetworkPolicy's public
 HTTPS rule. There is no CSP today; if one is added it must allow `https://challenges.cloudflare.com` in
 `script-src` and `frame-src`.
+
+### Camera (`src/camera/`, client only)
+
+The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) runs entirely in the browser:
+
+- **Opt-in**: the camera is requested only after the visitor turns on the panel toggle, or when the page URL has
+  `?camera=1` (the installation's kiosk). It is not remembered between visits.
+- **Visible**: a red "camera on" dot inside the always-visible AI-disclosure label while it runs; the disclosure
+  panel and About explain it.
+- **On-device**: frames go from a `<video>` element to a Web Worker as downscaled ImageBitmaps; only face boxes
+  come back, are used for gaze and are discarded. No frames, images, embeddings or detections are sent to the
+  server or anyone else, stored, or logged. There is no face recognition: faces get throwaway ids that last while
+  they are in view.
+- **No third-party network**: the WASM runtime and model are self-hosted under `/camera/`; the worker rejects
+  off-origin fetch/XHR; `@mediapipe/tasks-vision` is pinned to 0.10.21 because later versions include a usage
+  logger that posts to `odml.pa.googleapis.com`. Check for it before upgrading:
+  `grep -c odml.pa.googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs` must print 0.
+- **Debug preview**: `?debug=1` draws the camera image in the page itself; it is not sent anywhere.
+- Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.
 
 ### Guardrails and moderation (`config/guardrails.md`, `server/src/guard/moderation.ts`)
 

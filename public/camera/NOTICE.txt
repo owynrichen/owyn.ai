@@ -1,0 +1,3 @@
+BlazeFace short-range face detector (blaze_face_short_range.tflite), Copyright The MediaPipe Authors,
+Apache License 2.0 (model card: https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20(Short%20Range).pdf).
+Used with @mediapipe/tasks-vision (Apache-2.0) for the optional, on-device camera look-at. See docs/architecture/security.md.

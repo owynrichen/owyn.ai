@@ -17,6 +17,7 @@
     "art:likeness-test": "tsx tools/likeness/run.ts"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "0.10.21",
     "three": "^0.187.0",
     "tsx": "^4.23.16",
     "ws": "^8.23.4"

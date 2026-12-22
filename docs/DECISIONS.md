@@ -49,3 +49,11 @@ network delay, and the existing turn messages (`transcript.final`, `ui.command`,
 `service.status`) gate it, so the protocol stays at 3 and any engine works. Before the transcript only noncommittal
 clips may play (STT alone takes 1-2 s). A clip in progress finishes before the reply starts rather than being cut
 mid-word.
+
+## 2026-12-22: Camera look-at is opt-in, on-device BlazeFace, tasks-vision pinned to 0.10.21
+
+The face finds people with MediaPipe's BlazeFace short-range detector in a Web Worker, with the WASM and model
+self-hosted, and only after an explicit opt-in (panel toggle, or `?camera=1` for the kiosk) with an indicator in the
+AI label. Boxes only (no landmarks, no recognition): enough for gaze at 230 KB of model. `@mediapipe/tasks-vision`
+stays at 0.10.21 because 1.x ships a usage logger posting to Google; the worker also blocks off-origin requests.
+The speaker heuristic is "largest face" while the visitor talks; mouth movement would need the 3.7 MB landmarker.
