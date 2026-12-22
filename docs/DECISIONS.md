@@ -15,3 +15,4 @@ Append-only. Format: `YYYY-MM-DD — decision — why`.
 - 2026-12-20 — Persona is a Markdown file (`PERSONA_FILE`, `owyn-persona` ConfigMap), re-read every session — replaceable without code changes or rebuilds.
 - 2026-12-20 — ElevenLabs voice ID `8OT1EcWoITI08lc3Hyhd` is config, not a secret (ConfigMap); the API key is a secret.
 - 2026-12-20 — Process: beads for tasks (supersedes the STATUS "Next" list), wiz-war's agent conventions (worktrees, model tiers, architecture-docs rule) ported to AGENTS.md; art workflow via `owyn-*` OpenCode skills.
+- 2026-12-21 — Likeness: free tools first. Track A, a MediaPipe landmark-fit head from photos (vetted, offline), unblocks lip-sync; Track B, a Scaniverse scan wrapped by an MPFB2 template, is the real likeness path. The FaceBuilder trial is kept as a fallback. FLAME and MetaHuman are out because of their licences.

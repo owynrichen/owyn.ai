@@ -3,7 +3,7 @@
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
 ```
-Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (FaceBuilder head + ARKit/viseme shape keys)
+Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (free landmark-fit head now, Scaniverse scan + MPFB2 wrap next, FaceBuilder as paid fallback; ARKit/viseme shape keys)
   → export/models/<id>.raw.glb → gltf-transform optimize (meshopt + webp) → export/models/<id>.glb
   → npm run art:sync → public/models/<id>.glb → review → Owyn approves → commit
 ```

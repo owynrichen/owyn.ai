@@ -23,28 +23,34 @@ Never commit photos or anything derived from them; never upload them to a web se
 
 ## 2. Options
 
-Web search was unavailable when this was written (2026-12): verify current versions, VRAM needs and licences before committing to one.
+Checked 2026-12-21. Re-verify versions, VRAM and licences before committing to one. Prefer free tools; FaceBuilder (paid, 15-day trial per add-on) is the fallback, and its trial is started only once inputs are fully prepared so the 15 days aren't wasted.
 
-| Option | Gives | Good for | Tradeoffs |
+| Option | Cost | Gives | Tradeoffs |
 | --- | --- | --- | --- |
-| **KeenTools FaceBuilder for Blender** (paid add-on, runs locally) | Clean animation-ready head topology fit to your own multi-view photos, projected texture, built-in ARKit-named FACS blendshapes | **First spike.** Fastest route to a rigged, correctly-topologised head with the right key names, all inside Blender over MCP | Paid licence; likeness is good but not scan-grade; texture is projected from photos (baked lighting, needs de-lighting/cleanup); hair is not modelled; GUI-heavy pinning, partly scriptable — expect some hands-on time from Owyn on the art PC |
-| **Image-to-3D in ComfyUI** (Hunyuan3D-2.x mini/turbo, TRELLIS-family; low-VRAM variants fit 8 GB) | A static textured mesh from 1–few images | Hair/shoulders/bust blockout, quick look-dev, a reference sculpt to wrap onto | Generic, triangulated topology with no face loops, no blendshapes; likeness from a real person's photo is usually "a similar person"; needs wrapping onto a rigged base (or retopo) before any animation |
-| **Parametric fit (FLAME: DECA/EMOCA/MICA/SMIRK-style photo->FLAME)** | FLAME mesh with expression params; ARKit-ish shapes can be fitted | Research-grade automated fit, good shape from few photos | FLAME model licence is non-commercial/research-only: risky for a public site and an art installation; low-detail texture; FLAME expressions ≠ ARKit names (needs a mapping/regression step); Python/CUDA setup on Windows |
-| **MetaHuman (Mesh to MetaHuman / MetaHuman Animator in Unreal)** | Best-in-class realism and facial rig | Reference and an Unreal-based installation | EULA limits MetaHuman use to Unreal Engine rendering: exporting to three.js/GLB on the web is not allowed. Huge assets. Don't use for the web build |
-| **Gaussian-splat heads** (GaussianAvatars-style, animatable 3DGS) | Photoreal capture | Later installation look | Needs video capture, heavy training, no standard GLB/blendshape path in three.js; animation tied to a parametric model (often FLAME, same licence issue); mobile perf poor |
+| **A. Landmark fit from photos** (MediaPipe Face Landmarker, Apache-2.0: e.g. `arturwyroslak/face-to-blendshape-3d` (MIT), `Elginz/photo2head-studio` (Blender 5 headless)) | Free | Head mesh fit to 478 landmarks from 1–3 photos, ARKit-named shape keys, GLB | Very new, low-adoption repos: read the code and licence, run offline only (no photo upload to third-party APIs without Owyn's OK; photo2head's optional AI providers stay **off**). Likeness tends to be generic. **Use now** to unblock lip-sync with a real ARKit head. |
+| **B. Phone scan + template wrap** (Scaniverse (free) on Owyn's iPhone → MPFB2 (MakeHuman for Blender, free, CC0 output) template head with expression/viseme shape keys, wrapped onto the scan) | Free | Real geometry and colour of Owyn's head; rigged topology from the template | Needs a 2-minute capture by Owyn and hands-on wrap work (Shrinkwrap / Surface Deform with landmark pins, then re-make or transfer keys). **Best free likeness path.** |
+| **C. Image-to-3D in ComfyUI** (Hunyuan3D-2mini fits 8 GB; TRELLIS needs more) | Free (Hunyuan licence excludes EU/UK/South Korea: matters if the installation travels) | Textured bust from the photos | Messy topology, no shape keys, "a similar person". Only as a wrap target for B when no scan exists. |
+| **D. KeenTools FaceBuilder** | Paid (15-day trial) | Clean head from multi-view photos with ARKit blendshapes | Fallback if A/B likeness is weak. |
+| **FaceNinja** free sample heads | Free | Generic MetaHuman-style heads with 52 ARKit keys | Placeholder only (not Owyn); building your own head is paid. |
+| Avoid: FLAME-based fits (DECA/EMOCA/MICA), MetaHuman for web, Gaussian-splat heads | - | - | FLAME licence is non-commercial; MetaHuman EULA is Unreal-only; splats have no GLB/blendshape path for three.js. |
 
-## 3. Recommended spike path
+## 3. Spike plan
 
-1. Photo prep (above). Pick 6–10 good frames.
-2. **FaceBuilder** in Blender on the art PC: build the head from the chosen JPEGs (`Head/jpg/`, Blender path from `art:paths`), pin, enable the FACS/ARKit blendshapes, bake the texture (2048). Save `source/head-owyn-v1.blend`.
-3. Clean up: neck cut and origin at the neck base, facing -Y; separate meshes `eye-L`, `eye-R`, `teeth-upper`, `teeth-lower`, `tongue` (FaceBuilder's or simple procedural ones), simple shaded hair cap or card hair; de-light the texture (paint out shadows/specular) or flatten it in ComfyUI img2img at low denoise.
-4. Make sure all 52 ARKit keys exist with the exact names below; add `jawOpen` (and `mouthClose` where useful) to `teeth-lower` and `tongue` so the mouth interior follows.
-5. Derive the 15 `viseme_*` keys from ARKit keys (table below) with "New Shape from Mix", one viseme at a time, then tune by eye. Or let the client map visemes→ARKit at runtime and skip baked visemes; baked keys are cheaper at runtime and easier to tune, so prefer baking.
-6. Hand over to `owyn-export`, then `owyn-art-review`.
+**Track A (now, unblocks Phase 1 lip-sync):**
+1. Photo prep (section 1); pick the best front (+ optional 3/4 and profile).
+2. Vet the tool (code read, licence, no network calls with photos), run it locally on the Mac or the art PC. Output into the share's `source/` and `export/models/` as `head-owyn-a.*`.
+3. Check the shape keys against section 4 (rename where the tool's names differ; add any missing ARKit keys as zero-delta placeholders so the client never breaks), derive the `viseme_*` keys, then `owyn-export` and `owyn-art-review`.
 
-Fallback if FaceBuilder's likeness is too weak: generate a detailed bust with Hunyuan3D/TRELLIS in ComfyUI (one job at a time, queue idle), then shrink-wrap the FaceBuilder head onto it (Shrinkwrap/Surface Deform, keys re-made after) to keep the rigged topology.
+**Track B (when Owyn's Scaniverse capture lands in `owyn.ai-assets/Scan/`):**
+1. Capture: Scaniverse on the iPhone, Face ID (front) camera or a slow orbit, even diffuse light, neutral face, hair off the forehead; export OBJ or GLB with texture to `Scan/`.
+2. In Blender: import the scan (`source/head-owyn-b.blend`), clean and decimate it as a wrap target. Generate an MPFB2 head (or reuse A's head) as the rigged template.
+3. Wrap the template onto the scan (landmark-pinned Shrinkwrap / Surface Deform), keep topology, re-bake the scan colour onto the template UVs (Cycles Selected-to-Active, 2048).
+4. Rebuild or transfer the shape keys (Surface Deform-bound transfer, then tune by eye), same names as section 4. Eyes, teeth and tongue as separate meshes with `jawOpen` on the lower teeth and tongue.
+5. `owyn-export` → `owyn-art-review`; compare A vs B side by side with Owyn.
 
-Main risks: (a) likeness quality from casual phone photos (lens distortion, uneven light): uncanny valley risk is real, so review early with Owyn; (b) baked lighting in the projected texture; (c) hair, which is the hardest part for realism on the web; (d) morph-target size on mobile (see budgets); (e) licences (FaceBuilder paid; avoid FLAME/MetaHuman for the public build).
+**Track D** only if B's likeness disappoints: then use the FaceBuilder trial on prepared photos (or the scan) in one focused sitting.
+
+Main risks: likeness from casual photos (A) is generic: treat A as a stand-in; baked lighting in projected or scanned textures (de-light); hair, the hardest part for realism on the web; morph-target size on mobile (see budgets); licences (vet every free repo; avoid FLAME/MetaHuman).
 
 ## 4. Required shape keys (exact names, case-sensitive)
 

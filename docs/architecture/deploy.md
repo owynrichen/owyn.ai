@@ -79,7 +79,8 @@ session; the generator's name hash changes, so the Deployment rolls too.
 5. GitHub -> Packages -> `owyn.ai` -> Package settings -> Change visibility -> **Public** (GHCR packages start
    private).
 6. Run the **promote** workflow (empty tag).
-7. `kubectl -n argocd apply -f deploy/k8s/argocd/root.yaml`.
+7. `kubectl -n argocd apply -f deploy/k8s/argocd/project-root.yaml -f deploy/k8s/argocd/root.yaml` (the root
+   Application lives in the `owyn-ai-root` project, so that project must exist first; after this, the root app manages it).
 8. cloudflared LXC: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
    the DNS record for `owyn.ai` (CNAME to the tunnel, proxied).
 9. Check: `kubectl -n owyn-ai get pods`, then `https://owyn.ai/api/health`.

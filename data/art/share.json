@@ -10,13 +10,18 @@
     "source": "source",
     "models": "export/models",
     "review": "review",
-    "scripts": "scripts"
+    "scripts": "scripts",
+    "scan": "Scan"
   },
   "sync": {
     "models": {
       "to": "public/models",
-      "ext": [".glb"],
-      "skip": [".raw.glb"]
+      "ext": [
+        ".glb"
+      ],
+      "skip": [
+        ".raw.glb"
+      ]
     }
   }
 }
