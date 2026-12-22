@@ -29,10 +29,10 @@ Status and decisions live in `docs/STATUS.md` and `docs/DECISIONS.md`. Older spe
 
 The client speaks only this protocol and knows nothing about which models are behind it. That is what makes engines (and local vs. cloud) interchangeable.
 
-Client → server: `session.start`, `audio.chunk` (PCM16), `audio.end`, `text.input`, `interrupt`
-Server → client: `transcript.partial|final`, `reply.text.delta|done`, `audio.chunk` (+ format), `viseme` / `alignment` (timed), `turn.end`, `error`
+Client → server: `session.start`, `text.input`, `interrupt`, and (Phase 2) binary PCM16 + `audio.end`
+Server → client: `transcript.partial|final`, `reply.text.delta|done`, `audio.start` + binary PCM16, `visemes` (timed), `turn.end`, `error`
 
-The protocol is defined once in `shared/protocol.ts` and imported by both sides.
+The protocol is defined once in `shared/protocol.ts` and imported by both sides; details in `docs/architecture/session-protocol.md`.
 
 ### Adapter interfaces (server side)
 
@@ -58,8 +58,8 @@ Flatten the repo, consolidate docs, add agent context files, and fix obvious pro
 
 **Phase 1: Text conversation, real services**
 - ~~Session server + protocol~~ (done: `server/src/main.ts`, `shared/protocol.ts`).
-- LLM adapter (Workers AI via the OpenAI-compatible API) + persona system prompt.
-- ElevenLabs TTS adapter with timestamps → client plays audio and drives visemes.
+- ~~LLM adapter (Workers AI via the OpenAI-compatible API) + persona system prompt.~~ (done)
+- ~~ElevenLabs TTS adapter with timestamps → client plays audio and drives visemes.~~ (done: `server/src/engines/`)
 - Done when: typing a question gets a spoken answer in Owyn's voice with timed mouth movement.
 
 **Phase 2: Voice in**
@@ -84,4 +84,4 @@ Flatten the repo, consolidate docs, add agent context files, and fix obvious pro
 - Small vertical slices; each phase ends in something you can demo.
 - Tasks live in beads (`bd ready`); each phase is an epic. `docs/STATUS.md` is a short snapshot, `AGENTS.md` has the agent rules.
 - Record any non-obvious choice as a dated line in `docs/DECISIONS.md`.
-- CI gates for now: typecheck + build. Tests get added for the protocol and adapters as they're written. The rest of the SPECKIT constitution applies from Phase 4.
+- CI gates for now: typecheck + unit tests (vitest) + build. Tests get added for the protocol and adapters as they're written. The rest of the SPECKIT constitution applies from Phase 4.

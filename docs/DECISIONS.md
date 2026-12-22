@@ -16,3 +16,6 @@ Append-only. Format: `YYYY-MM-DD — decision — why`.
 - 2026-12-20 — ElevenLabs voice ID `8OT1EcWoITI08lc3Hyhd` is config, not a secret (ConfigMap); the API key is a secret.
 - 2026-12-20 — Process: beads for tasks (supersedes the STATUS "Next" list), wiz-war's agent conventions (worktrees, model tiers, architecture-docs rule) ported to AGENTS.md; art workflow via `owyn-*` OpenCode skills.
 - 2026-12-21 — Likeness: free tools first. Track A, a MediaPipe landmark-fit head from photos (vetted, offline), unblocks lip-sync; Track B, a Scaniverse scan wrapped by an MPFB2 template, is the real likeness path. The FaceBuilder trial is kept as a fallback. FLAME and MetaHuman are out because of their licences.
+- 2026-12-22 — Server audio is raw PCM16 24 kHz over the WebSocket, scheduled with Web Audio — one clock for audio and visemes, works in every browser (no MediaSource/MP3 chunk decoding); 48 KB/s is fine for short replies.
+- 2026-12-22 — Lip-sync visemes come from ElevenLabs character timestamps through a grapheme→viseme mapper on the server; TTS runs per sentence as the LLM streams (eleven_flash_v2_5) — lowest latency to first audio without a phonemizer dependency.
+- 2026-12-22 — Gemma 4 on Workers AI runs with thinking off (`LLM_EXTRA_BODY` `chat_template_kwargs.enable_thinking=false`) — otherwise it reasons for seconds before speaking.

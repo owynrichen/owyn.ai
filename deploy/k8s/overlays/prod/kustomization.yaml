@@ -47,6 +47,10 @@ patches:
     - op: add
       path: /data/LLM_MODEL
       value: '@cf/google/gemma-4-26b-a4b-it'
+    # Gemma 4 thinks before answering by default; skip that for spoken latency (server/src/engines/openai-llm.ts)
+    - op: add
+      path: /data/LLM_EXTRA_BODY
+      value: '{"chat_template_kwargs":{"enable_thinking":false}}'
   target:
     kind: ConfigMap
     name: owyn-ai-env

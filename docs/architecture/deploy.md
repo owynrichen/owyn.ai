@@ -27,7 +27,7 @@ needs its own egress rule there.
 `node_modules/.bin/tsx server/src/main.ts`, serves `dist/` and `/api/health` on `PORT` 3000, and works with a
 read-only root filesystem (only `/tmp` is written, an emptyDir in the cluster).
 
-CI (`.github/workflows/ci.yml`): `check` (typecheck + build) on PRs and pushes; on pushes to `main`, `image` pushes
+CI (`.github/workflows/ci.yml`): `check` (typecheck + unit tests + build) on PRs and pushes; on pushes to `main`, `image` pushes
 `ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`. The
 package must be public so the cluster pulls it without `imagePullSecrets`.
 
@@ -58,7 +58,18 @@ is needed in Argo CD.
 Non-secret config is in the `owyn-ai-env` ConfigMap: `ALLOWED_ORIGINS`, `PERSONA_FILE`, `CF_ACCOUNT_ID`,
 `LLM_BASE_URL` (Workers AI OpenAI-compatible endpoint
 `https://api.cloudflare.com/client/v4/accounts/<CF_ACCOUNT_ID>/ai/v1`), `LLM_MODEL`
-(`@cf/google/gemma-4-26b-a4b-it` as a starting choice), STT/TTS providers and `ELEVENLABS_VOICE_ID`.
+(`@cf/google/gemma-4-26b-a4b-it` as a starting choice), `LLM_EXTRA_BODY` (turns Gemma's thinking off), STT/TTS
+providers and `ELEVENLABS_VOICE_ID`. Optional knobs with code defaults (`server/src/config.ts`): `ELEVENLABS_MODEL`
+(`eleven_flash_v2_5`), `TTS_SAMPLE_RATE` (24000), `LLM_MAX_TOKENS`, `MAX_REPLY_CHARS`, `HISTORY_TURNS`,
+`TURNS_PER_MINUTE`. How the engines use them: `docs/architecture/session-protocol.md`.
+
+Local run with the real services, without writing the secrets to disk (bash/zsh):
+
+```bash
+set -a; eval "$(sops -d --extract '["stringData"]' --output-type dotenv deploy/k8s/overlays/prod/secret.enc.yaml)"
+# plus the non-secret LLM_*/ELEVENLABS_VOICE_ID values from overlays/prod/kustomization.yaml
+set +a; PORT=3100 npm run start      # then: npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws
+```
 
 ## Persona
 
