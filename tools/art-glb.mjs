@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Post-process and verify a head GLB (owyn-export §5).
-//   node tools/art-glb.mjs fix   <in.glb> <out.glb> [sceneName]   keep one scene, strip Blender ".NNN" suffixes and asset-id prefixes
+//   node tools/art-glb.mjs fix   <in.glb> <out.glb> [sceneName]   keep one scene, strip Blender ".NNN" suffixes and asset-id prefixes,
+//                                                                  hair materials -> alpha MASK (cutoff 0.4), double-sided
 //   node tools/art-glb.mjs check <file.glb>                        list meshes/targets, verify the 67 required names
 // gltf-transform and meshoptimizer aren't repo deps: point GLTF_TRANSFORM_DIR at a folder where
 // `npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer` was run.
@@ -48,6 +49,11 @@ if (cmd === 'fix') {
   root.setDefaultScene(keep);
   await doc.transform(prune());
   for (const x of [...root.listNodes(), ...root.listMeshes()]) x.setName(strip(x.getName()));
+  // hair cards: Blender exports alpha as BLEND (sorted, artefacts on overlapping cards); ship alpha-tested,
+  // double-sided. The client adds alphaToCoverage on MASK materials (src/head.ts).
+  for (const m of root.listMaterials()) {
+    if (/hair$/.test(strip(m.getName()))) m.setAlphaMode('MASK').setAlphaCutoff(0.4).setDoubleSided(true);
+  }
   await io.write(out, doc);
   console.log(`wrote ${out}: scene "${keep.getName()}", nodes ${root.listNodes().map((n) => n.getName()).join(', ')}`);
 } else if (cmd === 'check') {

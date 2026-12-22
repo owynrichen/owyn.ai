@@ -104,6 +104,17 @@ after 2.5 s. The camera face tracker (owyn-cfg.4) should call the same `lookAt` 
   seconds sent. `window.__owyn` exposes the same metrics for tests.
 - `?clay=1`: replaces every material with untextured clay (dark eyes). Use it for any screenshot an AI will see: the
   head's texture is derived from Owyn's photos.
+- `?clay=skin`: clay only on the `head` mesh; eyes and hair keep their procedural (not photo-derived) materials.
+- `?head=<name>` (dev builds only, `import.meta.env.DEV`): loads `/models/<name>.glb` instead of `/models/head.glb` to
+  try a candidate head, e.g. `?head=head-owyn-a3`. Only plain names are accepted (`headUrl()` in `src/head.ts`,
+  unit-tested); production builds ignore it.
+
+## Materials
+
+`parseHeadGlb()` (`src/head.ts`) turns on `alphaToCoverage` for alpha-tested materials (glTF `alphaMode: MASK`,
+i.e. the hair cards): with the renderer's MSAA this gives soft strand edges without sorted blending, so
+overlapping cards have no order artefacts. Eyes use `KHR_materials_clearcoat` (MeshPhysicalMaterial) as the
+cornea for catchlights.
 
 ## Testing
 

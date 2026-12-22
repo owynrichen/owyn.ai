@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import {
-  aggregate, bandMasks, colorScores, compare, edgeScore, eyeLineAngle, flatten, iou, landmarkScores, lightness, mouthScores, ovalMask,
+  aggregate, bandMasks, colorScores, hairScores, type HairNumbers, compare, edgeScore, eyeLineAngle, flatten, iou, landmarkScores, lightness, mouthScores, ovalMask,
   ssimMasked, type Img, type Pt,
 } from './metrics';
 import { makeSheet } from './sheet';
@@ -22,6 +22,10 @@ const PY = process.env.OWYN_LIKENESS_PYTHON ?? path.join(CACHE, 'likeness-py/bin
 const TASK = process.env.OWYN_FACE_LANDMARKER ?? path.join(CACHE, 'face_landmarker.task');
 const TASK_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const TASK_SHA = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff';
+// hair metrics (optional): MediaPipe Selfie Multiclass segmenter, Apache-2.0 (huggingface litert-community)
+const SEG = process.env.OWYN_HAIR_SEGMENTER ?? path.join(CACHE, 'selfie_multiclass_256x256.tflite');
+const SEG_URL = 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass/resolve/main/selfie_multiclass_256x256.tflite';
+const SEG_SHA = 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0';
 const HISTORY = path.join(ROOT, 'data/art/likeness-history.jsonl');
 const MOUTH_STATES: Record<string, Record<string, number>> = {
   closed: {}, jawOpen50: { jawOpen: 0.5 }, aa: { viseme_aa: 1 }, O: { viseme_O: 1 },
@@ -54,6 +58,12 @@ async function setup() {
     const got = createHash('sha256').update(buf).digest('hex');
     if (got !== TASK_SHA) throw new Error(`face_landmarker.task sha256 mismatch: ${got}`);
     fs.writeFileSync(TASK, buf);
+  }
+  if (!fs.existsSync(SEG)) {
+    const buf = Buffer.from(await (await fetch(SEG_URL)).arrayBuffer());
+    const got = createHash('sha256').update(buf).digest('hex');
+    if (got !== SEG_SHA) throw new Error(`selfie_multiclass sha256 mismatch: ${got}`);
+    fs.writeFileSync(SEG, buf);
   }
 }
 
@@ -209,6 +219,16 @@ async function main() {
     sh(PY, [mp, 'detect', writeJson(path.join(work, 'render-list.json'), rlist), path.join(work, 'render-lm.json'), TASK]);
     const renderLm: Record<string, Pt[] | null> = JSON.parse(fs.readFileSync(path.join(work, 'render-lm.json'), 'utf8'));
 
+    // hair numbers (hairline vs head top, beard patch coverage) on photo crops and renders: tools/likeness/hair.py
+    let hair: Record<string, HairNumbers | null> = {};
+    try {
+      const list = Object.entries(photos).flatMap(([n, ph]) => [path.join(work, ph.crop), path.join(work, `${n}_render.png`)]);
+      sh(PY, [path.join(import.meta.dirname, 'hair.py'), 'render', writeJson(path.join(work, 'hair-list.json'), list), path.join(work, 'hair.json'), TASK, SEG]);
+      hair = JSON.parse(fs.readFileSync(path.join(work, 'hair.json'), 'utf8')).per;
+    } catch (e) {
+      console.warn('hair metrics skipped:', (e as Error).message);
+    }
+
     // 5. metrics + sheets
     const perPhoto: Record<string, any> = {};
     const rows: Array<Record<string, number>> = [];
@@ -237,6 +257,7 @@ async function main() {
           lids: blink > 0.4 ? undefined : edge('lids').hardEdge,
         },
         ssim: ssimMasked(Lp, Lr, w, h, pOval),
+        hair: hairScores(hair[ph.crop] ?? null, hair[`${name}_render.png`] ?? null) ?? undefined,
       };
       const flat = flatten(metrics);
       // eyeApertureRatio is informative (1 = same opening), not better/worse by direction: keep it out of aggregates

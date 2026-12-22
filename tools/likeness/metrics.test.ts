@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aggregate, applySim, colorScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
+  aggregate, applySim, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
   mouthScores, polygonMask, srgbToLab, ssimMasked, umeyama2, type Img, type Pt,
 } from './metrics';
 import { APERTURE, COLOR_PATCHES, FACE_OVAL, LOWER_LIP_INNER, LOWER_LIP_OUTER, UPPER_LIP_INNER, UPPER_LIP_OUTER } from './regions';
@@ -145,5 +145,21 @@ describe('open mouth', () => {
     expect(mouthScores(paint([210, 170, 150]), lm)!.innerLift).toBeGreaterThan(10);
     expect(mouthScores(paint([170, 100, 100]), lm)!.innerLift).toBe(0);
     expect(mouthScores(paint([20, 5, 5]), lm)!.innerLift).toBe(0);
+  });
+});
+
+describe('hairScores', () => {
+  const h = (hl: number, top: number, chin: number) => ({ hairline: { '0.0': hl, '0.3': hl, '0.6': null }, top: { '0.0': top, '0.3': top, '0.6': 1 }, beard: { chin, jaw: chin } });
+  it('is zero for identical numbers', () => {
+    expect(hairScores(h(0.6, 1.2, 0.5), h(0.6, 1.2, 0.5))).toEqual({ hairlineErr: 0, beardCoverageErr: 0 });
+  });
+  it('compares hairline as a fraction of the head top (scale/pose robust)', () => {
+    expect(hairScores(h(0.6, 1.2, 0.5), h(0.3, 0.6, 0.5))!.hairlineErr).toBeCloseTo(0);
+    expect(hairScores(h(0.6, 1.2, 0.5), h(0.9, 1.2, 0.5))!.hairlineErr).toBeCloseTo(0.25);
+  });
+  it('skips offsets missing on either side and measures beard coverage', () => {
+    const s = hairScores(h(0.6, 1.2, 0.8), h(0.6, 1.2, 0.2))!;
+    expect(s.beardCoverageErr).toBeCloseTo(0.6);
+    expect(hairScores(null, h(0.6, 1.2, 0.2))).toBeNull();
   });
 });

@@ -31,3 +31,12 @@ Append-only. Format: `YYYY-MM-DD — decision — why`.
 - 2026-12-22 — Voice commands ("show controls") are matched server-side on the final transcript and never reach the LLM — the hidden UI must be reachable by voice without prompt tricks.
 - 2026-12-22 — Page is voice-first and fullscreen: one tap to start, all controls hidden behind triple-tap/long-press, a corner hotspot, the ` key, or a voice command; the AI-disclosure label is the only always-visible UI.
 - 2026-12-22 — Gaze goes through one `lookAt(world point)` (eyes in saccades + 40% head) so the camera face tracker can drive it later.
+
+## 2026-12-22: head-owyn-a3 hair and eyes are procedural, bound to template triangles
+
+Hair cards are grown by script on the head surface (no MPFB/MakeHuman proxies: the art PC has no system-asset pack,
+and proxies fitted to the warped template would need MPFB's fitting machinery) and bound per vertex to head
+triangles, with every head shape key re-posed onto them. This keeps one draw call, carries over to the Track B wrap
+(same topology), and avoids licence vetting of third-party hair. Hair ships alpha-tested (MASK) with
+alphaToCoverage in the client rather than blended. Where the photo segmentation disagrees with Owyn's own
+description (hairline, colours), his description wins.

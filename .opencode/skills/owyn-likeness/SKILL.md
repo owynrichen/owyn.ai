@@ -46,7 +46,11 @@ Checked 2026-12-21. Re-verify versions, VRAM and licences before committing to o
 2. In Blender: import the scan (`source/head-owyn-b.blend`), clean and decimate it as a wrap target. Generate an MPFB2 head (or reuse A's head) as the rigged template.
 3. Wrap the template onto the scan (landmark-pinned Shrinkwrap / Surface Deform), keep topology, re-bake the scan colour onto the template UVs (Cycles Selected-to-Active, 2048).
 4. Rebuild or transfer the shape keys (Surface Deform-bound transfer, then tune by eye), same names as section 4. Eyes, teeth and tongue as separate meshes with `jawOpen` on the lower teeth and tongue.
-5. `owyn-export` → `owyn-art-review`; compare A vs B side by side with Owyn.
+5. Hair and eyes carry over from head-owyn-a3: keep the template topology, re-run `head_a3_eyes.py` (pivots/UVs on
+   the new eyeballs) and `head_a3_hair.py` with the B head as `head`. Cards are grown from landmark-placed masks and
+   bound to head triangles (`head_a3_common.bind`), then every head key is re-posed onto them, so the B head's own
+   keys drive the beard/brows/lashes with no manual skinning. Check `lip_margin_mm_worst` stays ≥ 0.
+6. `owyn-export` → `owyn-art-review`; compare A vs B side by side with Owyn.
 
 **Track D** only if B's likeness disappoints: then use the FaceBuilder trial on prepared photos (or the scan) in one focused sitting.
 

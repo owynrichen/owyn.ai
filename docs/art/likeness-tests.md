@@ -9,7 +9,7 @@ npm run art:check-pc                                   # share mounted (photos, 
 npm run art:likeness-test                              # public/models/head.glb, default photo set
 npm run art:likeness-test -- --glb public/models/head-owyn-a2.glb --label head-owyn-a2
 npm run art:likeness-test -- --compare <runA> <runB>   # per-metric deltas; exits 1 on a regression
-npm run art:likeness-test -- --setup                   # Python env + model only
+npm run art:likeness-test -- --setup                   # Python env + models only
 ```
 
 Options: `--photos <json>` and `--set <name>` (photo sets, default `data/art/likeness-photos.json`), `--run-id`,
@@ -65,6 +65,8 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
 | `ssim` | SSIM of greyscale L* in 8×8 windows inside the photo's face oval (no warping: the render is at the photo's camera). Structural, weak while the texture is a projection. |
 | `mouth.<state>.innerLift` | Open-mouth states (`closed`, `jawOpen50`, `aa`, `O`), render only: how much lighter (L*) the band just inside the mouth opening is than the lips. Inner lips and the mouth interior should not be lighter than the vermilion; skin-coloured inner lips (head-owyn-a) are. |
 | `mouth.<state>.upperLipEdge` | `edge.upperLip` for the open-mouth render against the frontal photo. |
+| `hair.hairlineErr` | `tools/likeness/hair.py` (MediaPipe Face Landmarker + Selfie Multiclass segmenter, both Apache-2.0) on the photo crop and the render: hairline height as a fraction of the head-top height above the brows, at 5 offsets across the forehead; mean \|photo − render\|. |
+| `hair.beardCoverageErr` | Same script: beard coverage of moustache/chin/jaw/cheek patches (pixels ≥ 18 L* darker than the forehead; the segmenter labels facial hair as skin); mean \|photo − render\|. Skipped if the segmenter model is missing. |
 
 `--compare` uses only photos that have scores in both runs, marks a metric `better`/`worse` when it moves ≥ 3 %
 (and ≥ 0.001), and `REGRESSION` when it gets ≥ 6 % worse.
@@ -81,7 +83,8 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
   sha256, photo set, counts and aggregate numbers only (no landmarks, no images).
 - Everything runs on the Mac. Python env `~/.cache/owyn-ai/likeness-py` (`tools/likeness/requirements.txt`,
   created with `uv`); the Face Landmarker model is downloaded once from Google's MediaPipe bucket and checked by
-  sha256. No identity/face-recognition embeddings are used (InsightFace/ArcFace weights are non-commercial).
+  sha256, as is the Selfie Multiclass segmenter (Hugging Face `litert-community`, Apache-2.0) for the hair metrics.
+  No identity/face-recognition embeddings are used (InsightFace/ArcFace weights are non-commercial).
 
 ## Photo sets
 
@@ -110,4 +113,8 @@ photo without a face is skipped anyway). Add a set for the Scaniverse capture or
 | `baseline-head-owyn-a` (shipped head.glb) | 0.075 | 0.047 | 0.046 | 0.092 | 1.00 | 0.18 | 8.8 | 8.6 |
 | `head-owyn-a2-candidate` | 0.076 | 0.059 | 0.060 | 0.086 | 0.71 | 0.22 | 5.5 | 0 |
 
-(8 photos common to both runs; full numbers in `data/art/likeness-history.jsonl`.)
+| `head-owyn-a3-candidate` | 0.074 | 0.050 | 0.051 | 0.130 | 0.55 | 0.31 | 8.8 | 0 |
+
+(8 photos common to each pair of runs; full numbers in `data/art/likeness-history.jsonl`.) Hair metrics, a2 → a3:
+`hair.hairlineErr` 0.135 → 0.257 (a3 follows Owyn's "near-normal hairline", the photos measure higher; a2's
+painted hair fill matched the photos' outline), `hair.beardCoverageErr` 0.184 → 0.177.

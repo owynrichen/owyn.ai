@@ -15,11 +15,31 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/')
   const morphs: MorphMap = new Map();
   gltf.scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.morphTargetDictionary) return;
+    if (!mesh.isMesh) return;
+    // alpha-tested hair cards (glTF alphaMode MASK): with the renderer's MSAA, alpha-to-coverage gives soft strand
+    // edges without sorted blending (no order artefacts between overlapping cards)
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (m && m.alphaTest > 0) m.alphaToCoverage = true;
+    }
+    if (!mesh.morphTargetDictionary) return;
     for (const [name, idx] of Object.entries(mesh.morphTargetDictionary)) {
       if (!morphs.has(name)) morphs.set(name, []);
       morphs.get(name)!.push([mesh, idx]);
     }
   });
   return { scene: gltf.scene, morphs };
+}
+
+/** Default head model URL. */
+export const DEFAULT_HEAD_URL = '/models/head.glb';
+
+/**
+ * Dev-only `?head=<name>` override to try a candidate head (e.g. `?head=head-owyn-a3` loads
+ * /models/head-owyn-a3.glb). Only plain names under /models/ ending in .glb are allowed; anything else, or a
+ * production build, gets the default head.
+ */
+export function headUrl(param: string | null, dev: boolean): string {
+  if (!dev || !param) return DEFAULT_HEAD_URL;
+  const name = param.replace(/\.glb$/, '');
+  return /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(name) && !name.includes('..') ? `/models/${name}.glb` : DEFAULT_HEAD_URL;
 }

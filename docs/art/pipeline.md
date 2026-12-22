@@ -64,3 +64,24 @@ mouth interior dark, so opening the mouth no longer shows a skin-coloured band) 
 
 Gotcha: re-baking into an image appended from another .blend kept its old packed PNG and the glTF exporter
 shipped that; the a2 scripts always bake into a new image.
+
+## head-owyn-a3 (candidate, 2026-12-22)
+
+a2 + hazel eyes + hair cards, rebuilt by `tools/blender/head_a3_*.py` (order in `head_a3_init.py`; each takes
+`g = {"SHARE": ...}`): `head_a3_init` (copy a2 into scene `owyn-head-a3`) → `head_a3_hairtex` → `head_a3_eyes` →
+`head_a3_hair` → `head_a3_skin` → `head_a3_export` (also saves `source/head-owyn-a3.blend`); `head_a3_clay` renders
+clay review shots. Then `art-glb.mjs fix` (now also sets hair materials to alpha MASK, double-sided) → optimise.
+- Photo numbers (Mac, no images viewed): `tools/likeness/hair.py measure` → `source/head-owyn-a3/hair.json` (hairline
+  vs head top, crown coverage, beard patch coverage, Lab medians). Where they disagree with Owyn's description
+  (hairline, colours), his description wins (owyn-9ah.16).
+- Eyes: pivots moved to the eyeball centres (a/a2 rotated the eyes about the neck base), planar UVs, procedural
+  1024x512 hazel atlas, clearcoat cornea (`KHR_materials_clearcoat`).
+- Hair: one `hair` mesh (~19k tris, one draw call), procedural cards grown on the head surface, no third-party
+  assets. Each card vertex is bound to a head triangle (`head_a3_common.bind`, barycentric + offset in the
+  triangle frame) and every head shape key that moves it is transferred, so jawOpen/visemes, blinks and brow keys
+  carry the beard, lashes and brows. Moustache roots stay above the upper lip and tips ≥ 2.5 mm above the vermilion;
+  the lip margin is checked in every key (`result["lip_margin_mm_worst"]`). Length/curl/crown density are script
+  parameters (`LENGTH`, `CURL`, `CROWN_DENSITY`, `HL_RATIO`) for a longer, curlier variant.
+- Skin: stubble shadow under the beard and skin (not painted hair) on the scalp, written into a new image.
+- `head_a3_export` also writes a no-photo preview (`review/head-owyn-a3/preview.raw.glb`: flat skin + the same
+  layers) so agents can look at hair/eyes in the client (`?head=head-owyn-a3-preview`) without seeing the photos.

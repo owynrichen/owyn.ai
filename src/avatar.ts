@@ -1,16 +1,14 @@
 // The fullscreen head: renderer, portrait lighting, framing, and every per-frame face input (visemes from the player,
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
-// must not show Owyn's face).
+// must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { parseHeadGlb, type MorphMap } from './head';
+import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import type { VisemeWeights } from './player';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
-
-const HEAD_URL = '/models/head.glb';
 
 // how far each viseme opens the jaw (ARKit jawOpen) and the placeholder mouth
 const JAW: Record<string, number> = {
@@ -20,7 +18,7 @@ const JAW: Record<string, number> = {
 const SMOOTH = 0.35; // per-frame approach toward the target mouth weights
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 
-export type AvatarOptions = { clay?: boolean };
+export type AvatarOptions = { clay?: boolean | 'skin'; headUrl?: string };
 
 export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string };
 
@@ -110,15 +108,19 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   );
 
   async function loadHead() {
-    const res = await fetch(HEAD_URL);
-    if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + HEAD_URL : `HTTP ${res.status}`);
+    const url = opts.headUrl ?? DEFAULT_HEAD_URL;
+    const res = await fetch(url);
+    if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
     const { scene: model, morphs: map } = await parseHeadGlb(await res.arrayBuffer(), '/models/');
     if (opts.clay) {
       const clay = new THREE.MeshStandardMaterial({ color: 0xb9aea4, roughness: 0.55 });
       const clayEye = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.3 });
       model.traverse((o) => {
         const mesh = o as THREE.Mesh;
-        if (mesh.isMesh) mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
+        if (!mesh.isMesh) return;
+        if (opts.clay === 'skin') {
+          if (mesh.name === 'head') mesh.material = clay;
+        } else mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
       });
     }
     const gltf = { scene: model };
@@ -127,7 +129,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     morphs = map;
     bindEyes(gltf.scene);
     frameHead(gltf.scene);
-    console.info(`head.glb loaded: ${map.size} morph targets`);
+    console.info(`${url} loaded: ${map.size} morph targets`);
   }
 
   function bindEyes(root: THREE.Object3D) {

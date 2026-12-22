@@ -1,7 +1,8 @@
 // Wires the session, speech player, voice input, avatar and the hidden UI. Voice-first: after one tap the visitor
 // just talks (hands-free); everything else is behind the reveal gestures. ?debug=1 shows state/FPS/VAD, ?clay=1
-// renders the head untextured.
+// renders the head untextured (?clay=skin: only the skin), dev builds only: ?head=<name> loads /models/<name>.glb.
 import { createAvatar } from './avatar';
+import { headUrl } from './head';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
 import { Mic } from './mic';
@@ -30,7 +31,11 @@ export function initApp(root: HTMLElement) {
   const debug = params.has('debug');
   const ui = renderShell(root);
   const settings = loadSettings();
-  const avatar = createAvatar(ui.canvas, { clay: params.has('clay') });
+  const clay = params.get('clay');
+  const avatar = createAvatar(ui.canvas, {
+    clay: clay === 'skin' ? 'skin' : params.has('clay'),
+    headUrl: headUrl(params.get('head'), import.meta.env.DEV),
+  });
   const player = new SpeechPlayer();
   player.setVolume(settings.volume);
 

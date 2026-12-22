@@ -352,3 +352,31 @@ export function mouthScores(img: Img, lm: Pt[], bandFrac = 0.04): MouthScores | 
     innerLift: Math.max(0, linToLab(...bv)[0] - linToLab(...lv)[0]),
   };
 }
+
+/** Per-image hair numbers from hair.py (face units: IOD, heights above the brow line). */
+export interface HairNumbers {
+  hairline: Record<string, number | null>; // keyed by x offset ('-0.6' .. '0.6')
+  top: Record<string, number | null>;
+  beard: Record<string, number>; // patch coverage 0..1 (moustache, chin, jaw, cheekLow, cheekHigh)
+}
+
+export interface HairScores {
+  hairlineErr?: number; // |hairline/top ratio| difference, mean over x offsets present in both (pose-robust)
+  beardCoverageErr?: number; // mean |coverage difference| over beard patches
+}
+
+/** Hairline and beard-coverage agreement between a photo and a render (lower is better). */
+export function hairScores(photo: HairNumbers | null, render: HairNumbers | null): HairScores | null {
+  if (!photo || !render) return null;
+  const out: HairScores = {};
+  const diffs: number[] = [];
+  for (const [x, hp] of Object.entries(photo.hairline)) {
+    const hr = render.hairline[x], tp = photo.top[x], tr = render.top[x];
+    if (hp == null || hr == null || !tp || !tr) continue;
+    diffs.push(Math.abs(hp / tp - hr / tr));
+  }
+  if (diffs.length) out.hairlineErr = mean(diffs);
+  const bk = Object.keys(photo.beard).filter((k) => k in render.beard);
+  if (bk.length) out.beardCoverageErr = mean(bk.map((k) => Math.abs(photo.beard[k]! - render.beard[k]!)));
+  return out;
+}
