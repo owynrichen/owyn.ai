@@ -1,7 +1,8 @@
-// Public client config from the server (/api/config): non-secret switches like the Turnstile site key.
-import type { ServiceState } from '../../shared/protocol';
+// Public client config from the server (/api/config): non-secret switches like the Turnstile site key and the voice
+// latency knobs.
+import type { ServiceState, VoiceTuning } from '../../shared/protocol';
 
-export type ClientConfig = { turnstileSiteKey: string | null; serviceState?: ServiceState };
+export type ClientConfig = { turnstileSiteKey: string | null; serviceState?: ServiceState; voice?: VoiceTuning };
 
 let cached: Promise<ClientConfig> | null = null;
 

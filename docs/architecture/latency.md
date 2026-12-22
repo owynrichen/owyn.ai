@@ -202,6 +202,7 @@ multi-second tails (Gemma's first token took 16 s and 29 s in two baseline turns
 | Baseline (Whisper, Gemma 4, sentence chunks) | 2838 | 1196 | 231 | 234 | 4282 (tail 19-33 s) | ~5.1 s |
 | + Nova-3 STT, `keyterm=Owyn` (`owyn-5uy.9`) | 735 | 977 | 175 | 211 | 2095 | ~2.9 s |
 | + first chunk at a clause (`owyn-5uy.10`) | 587 | 957 | 200 | 220 | 1803 | ~2.6 s |
+| + VAD hangover 500 ms (700 when the utterance looks unfinished), player lead 80 ms (`owyn-5uy.11`) | | | | | (unchanged) | ~2.4 s (−240 ms client; up to −40 ms when extended) |
 
 ## Sources (fetched 2026-12-22)
 

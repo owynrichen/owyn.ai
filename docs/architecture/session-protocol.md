@@ -30,7 +30,8 @@ JSON text frames carry messages; binary frames carry audio.
 Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits
 for a click or key before reconnecting. With moderation on, `reply.text.delta` arrives a sentence at a time (each
 sentence is released only after it passes the check), and a blocked reply ends with a canned refusal.
-`GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState}`.
+`GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState, voice}`; `voice` is the
+client latency knobs (`VoiceTuning`: VAD hangover and extension, player lead, filler thresholds) from the server env.
 
 Viseme names are the Oculus 15: `viseme_sil, viseme_PP, viseme_FF, viseme_TH, viseme_DD, viseme_kk, viseme_CH,
 viseme_SS, viseme_nn, viseme_RR, viseme_aa, viseme_E, viseme_I, viseme_O, viseme_U`.

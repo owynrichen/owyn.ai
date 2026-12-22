@@ -85,7 +85,7 @@ export class VoiceInput {
     if (this.capturing) {
       this.send(pcm);
       this.elapsed += this.frameMs;
-      if (ev === 'end' || this.elapsed >= this.maxMs) this.finish(false, ev === 'end' ? this.vad.o.hangoverMs : 0);
+      if (ev === 'end' || this.elapsed >= this.maxMs) this.finish(false, ev === 'end' ? this.vad.lastHangoverMs : 0);
       return;
     }
     this.preroll.push(pcm);

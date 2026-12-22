@@ -4,7 +4,6 @@ import type { Viseme } from '../shared/protocol';
 
 export type VisemeWeights = Record<string, number>;
 
-const LEAD = 0.12; // seconds of buffer before the first sample plays, to absorb network jitter
 const BLEND = 0.06; // crossfade between consecutive visemes (seconds)
 // a filler with this little left (seconds) finishes before the reply starts: cutting a phrase mid-word sounds worse
 // than the reply starting a moment later, and the visitor is already hearing Owyn
@@ -22,6 +21,8 @@ export class SpeechPlayer {
   private sources: AudioBufferSourceNode[] = [];
   private track: Viseme[] = [];
   private level = new Float32Array(1024);
+  /** seconds of buffer before the first sample plays, to absorb network jitter (PLAYER_LEAD_MS) */
+  lead = 0.08;
   /** ms from the turn's first audio frame arriving to its first sample playing (lead, or a filler finishing) */
   firstSampleDelayMs = 0;
   private active = false; // false after stop(), so frames still in flight from an interrupted turn are dropped
@@ -72,7 +73,7 @@ export class SpeechPlayer {
     const ch = buf.getChannelData(0);
     for (let i = 0; i < view.length; i++) ch[i] = view[i]! / 32768;
     if (!this.turnStart) {
-      this.turnStart = this.nextTime = this.handOff(ctx.currentTime + LEAD);
+      this.turnStart = this.nextTime = this.handOff(ctx.currentTime + this.lead);
       this.firstSampleDelayMs = Math.round((this.turnStart - ctx.currentTime) * 1000);
     }
     // if the network fell behind, re-anchor; the viseme clock shifts with it

@@ -10,6 +10,7 @@ import { VoiceInput, type VoiceMode } from './voice';
 import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
+import { clientConfig } from './guard/config';
 import { CameraGaze, cameraConfigFrom } from './camera';
 import { showCameraOn } from './guard';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
@@ -200,6 +201,21 @@ export function initApp(root: HTMLElement) {
     },
   });
 
+  // latency knobs from the server (/api/config `voice`), then ?hangover=<ms> and ?lead=<ms> to try values on a phone
+  void clientConfig().then(({ voice: t = {} }) => {
+    const num = (k: string) => (params.get(k) !== null && Number.isFinite(Number(params.get(k))) ? Number(params.get(k)) : undefined);
+    const vad = voice.vad.o;
+    vad.hangoverMs = num('hangover') ?? t.hangoverMs ?? vad.hangoverMs;
+    vad.extendMs = num('extend') ?? t.extendMs ?? vad.extendMs;
+    vad.minPhraseMs = t.minPhraseMs ?? vad.minPhraseMs;
+    vad.tailRatio = t.tailRatio ?? vad.tailRatio;
+    player.lead = (num('lead') ?? t.playerLeadMs ?? player.lead * 1000) / 1000;
+    // ?fillers=<ms> (fillerOptionsFrom) wins over the server's value
+    if (fillerOptions && !params.get('fillers')) {
+      fillers.o = { ...fillers.o, shortAfterMs: t.fillerShortAfterMs ?? fillers.o.shortAfterMs, longAfterMs: t.fillerLongAfterMs ?? fillers.o.longAfterMs };
+    }
+  });
+
   let mic: Mic | null = null;
 
   async function setMode(mode: VoiceMode) {
@@ -371,7 +387,7 @@ export function initApp(root: HTMLElement) {
         `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
         `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
-        `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}`,
+        `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms, filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
         `ttfa ${metrics.lastFirstSampleMs ? metrics.lastEndpointMs + metrics.lastFirstSampleMs : '-'} ms = endpoint ${metrics.lastEndpointMs} + first sample ${metrics.lastFirstSampleMs || '-'}`,
         `server ${timingsLine(metrics.lastTimings)}`,

@@ -102,6 +102,21 @@ patches:
       path: /data/CHUNK_FIRST_MIN_CHARS
       value: '24'
     - op: add
+      path: /data/VAD_HANGOVER_MS
+      value: '500'
+    - op: add
+      path: /data/VAD_EXTEND_MS
+      value: '200'
+    - op: add
+      path: /data/PLAYER_LEAD_MS
+      value: '80'
+    - op: add
+      path: /data/FILLER_SHORT_AFTER_MS
+      value: '2000'
+    - op: add
+      path: /data/FILLER_LONG_AFTER_MS
+      value: '4000'
+    - op: add
       path: /data/METRICS_VARIANT
       value: phase1
   target:

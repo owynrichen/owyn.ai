@@ -54,7 +54,7 @@ consecutive turns differ:
 | heard | 0-0.55 s, from the first frame | eye contact held; one of a small nod (3.5°), an eyebrow flash (`browInnerUp`, `browOuterUp*`, `eyeWide*`) or an inhale (`jawOpen`, `mouthShrugUpper`, chin up), never the same twice in a row |
 | thinking | 0.55-2.5 s | eyes up and to one side with small re-fixations; `eyeSquint*`, `mouthLeft`/`mouthRight`, a head tilt and turn toward that side, on top of the base thinking brows and pressed lips |
 | considering | past 2.5 s | slower look-aways that sometimes switch sides, with glances back at the visitor; a "hmm" mouth (`mouthRollLower`, `mouthShrugLower`, `mouthPress*`), one brow down, chin up a touch |
-| hand-off | `audio.start` | eye contact returns at once and holds ~1-2 s (the reply is scheduled 120 ms after `audio.start`, so the eyes land just before the first sound) |
+| hand-off | `audio.start` | eye contact returns at once and holds ~1-2 s (the reply is scheduled ~80 ms, `PLAYER_LEAD_MS`, after `audio.start`, so the eyes land just before the first sound) |
 
 The listening lean eases out instead of snapping back. Everything is additive over idle life, so blinks, breathing,
 saccades and pointer gaze keep running; while a filler plays its visemes win over pressed lips and the smile.
@@ -81,8 +81,9 @@ the protocol is unchanged (still 3). Policy, measured from `audio.end`:
   the thinking face is enough), `text_only` or `closed`;
 - before `transcript.final`, only noncommittal `early` clips ("hmm", "so...", an inhale) and only after at least
   0.6 s of actual speech; an empty transcript ends the turn's fillers, a non-empty one opens the whole list;
-- the first, short, clip from 750 ms (`?fillers=<ms>` to try other values, `?fillers=0` off); a long one (or the
-  inhale) only past 2.5 s, at least 600 ms after the previous clip ends; at most two per turn; none of the last three
+- the first, short, clip from 2 s (`FILLER_SHORT_AFTER_MS`; was 750 ms before the latency work brought the first
+  reply audio to ~1.5-2.5 s, so fillers now only cover the slow tail; `?fillers=<ms>` to try other values,
+  `?fillers=0` off); a long one (or the inhale) only past 4 s (`FILLER_LONG_AFTER_MS`), at least 600 ms after the previous clip ends; at most two per turn; none of the last three
   clips again;
 - `ui.command`, `audio.start`, `turn.end`, an error, a barge-in or a disconnect stop the scheduler. A clip already
   playing finishes and the reply starts 60 ms after it (`player.ts handOff`) rather than cutting a phrase mid-word;
@@ -100,7 +101,10 @@ restart playback.
 
 - `getUserMedia` with `echoCancellation`, `noiseSuppression`, `autoGainControl`; the worklet averages input samples
   down to 16 kHz and posts 320-sample frames. It is a real file (`vite.config.ts` keeps it out of data: URLs).
-- `EnergyVad`: adaptive noise floor; speech when RMS > max(0.012, 3 x noise) for 120 ms; ends after 700 ms below.
+- `EnergyVad`: adaptive noise floor; speech when RMS > max(0.012, 3 x noise) for 120 ms; ends after 500 ms below
+  (`VAD_HANGOVER_MS`), or 700 ms (`+ VAD_EXTEND_MS`) when the utterance looks unfinished: under 600 ms of speech, or
+  its last 200 ms still at >= 0.8 of its mean loudness (no trailing off). The knobs come from `/api/config` `voice`
+  ([latency](latency.md#tuning-knobs)); `?hangover=<ms>`, `?extend=<ms>` and `?lead=<ms>` override them for testing.
   While Owyn talks it is stricter (2.2x threshold, 240 ms onset) so speaker bleed that survives echo cancellation
   doesn't interrupt him. A neural VAD (Silero VAD, MIT, via onnxruntime-web, self-hosted; several MB of wasm) can replace it
   behind the same `push(rms)` shape if rooms prove too noisy; it wasn't worth the bundle to start.

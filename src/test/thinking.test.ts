@@ -24,9 +24,12 @@ function run(s: FillerScheduler, until: number, transcriptAt = 300) {
   return out;
 }
 
+// the timings these tests were written for (the defaults are tuned from production latency)
+const OPTS = { ...DEFAULT_FILLER_OPTIONS, shortAfterMs: 750, longAfterMs: 2500 };
+
 describe('FillerScheduler', () => {
   it('waits for the threshold, then plays one short filler, then a long one only past the considering threshold', () => {
-    const s = new FillerScheduler(CLIPS, undefined, seq(0));
+    const s = new FillerScheduler(CLIPS, OPTS, seq(0));
     const got = run(s, 5000);
     expect(got[0]).toEqual([750, 'hmm']);
     expect(got[1]![0]).toBe(2500);
@@ -35,7 +38,7 @@ describe('FillerScheduler', () => {
   });
 
   it('plays nothing when the real audio comes first, or before the transcript says there is something to answer', () => {
-    const s = new FillerScheduler(CLIPS);
+    const s = new FillerScheduler(CLIPS, OPTS);
     s.begin(0, { voice: true, service: 'normal' });
     s.transcript('hi');
     expect(s.tick(500)).toBe(null);
@@ -49,7 +52,7 @@ describe('FillerScheduler', () => {
   });
 
   it('lets a real utterance get a noncommittal clip before the transcript, and stops if the transcript is empty', () => {
-    const s = new FillerScheduler(CLIPS, undefined, seq(0.99));
+    const s = new FillerScheduler(CLIPS, OPTS, seq(0.99));
     s.begin(0, { voice: true, service: 'normal', speechSeconds: 0.3 });
     expect(s.tick(1000)).toBe(null); // too short to be sure it was speech
     s.begin(0, { voice: true, service: 'normal', speechSeconds: 2 });
@@ -61,7 +64,7 @@ describe('FillerScheduler', () => {
   });
 
   it('never fires for typed turns or a degraded service, and stops on a voice command', () => {
-    const s = new FillerScheduler(CLIPS);
+    const s = new FillerScheduler(CLIPS, OPTS);
     for (const [voice, service] of [[false, 'normal'], [true, 'text_only'], [true, 'closed']] as const) {
       s.begin(0, { voice, service });
       s.transcript('hello');
@@ -74,7 +77,7 @@ describe('FillerScheduler', () => {
   });
 
   it('starts a long filler directly when the transcript itself is late', () => {
-    const s = new FillerScheduler(CLIPS, undefined, seq(0));
+    const s = new FillerScheduler(CLIPS, OPTS, seq(0));
     const got = run(s, 4000, 2600);
     expect(got[0]![0]).toBe(2600);
     expect(['give', 'inhale']).toContain(got[0]![1]);
@@ -82,7 +85,7 @@ describe('FillerScheduler', () => {
   });
 
   it('does not repeat recent clips across turns, nor stack while one plays', () => {
-    const s = new FillerScheduler(CLIPS, { ...DEFAULT_FILLER_OPTIONS, longAfterMs: 1000 }, seq(0));
+    const s = new FillerScheduler(CLIPS, { ...OPTS, longAfterMs: 1000 }, seq(0));
     const firsts: string[] = [];
     for (let turn = 0; turn < 8; turn++) {
       const got = run(s, 1300);
@@ -97,7 +100,7 @@ describe('FillerScheduler', () => {
   it('reads its threshold from ?fillers=', () => {
     expect(fillerOptionsFrom('0')).toBe(null);
     expect(fillerOptionsFrom('600')?.shortAfterMs).toBe(600);
-    expect(fillerOptionsFrom(null)?.shortAfterMs).toBe(750);
+    expect(fillerOptionsFrom(null)?.shortAfterMs).toBe(DEFAULT_FILLER_OPTIONS.shortAfterMs);
   });
 
   it('ships a small manifest with both kinds and valid visemes', () => {

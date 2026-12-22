@@ -17,7 +17,9 @@ export type FillerOptions = {
   earlySpeechSeconds: number;
 };
 
-export const DEFAULT_FILLER_OPTIONS: FillerOptions = { shortAfterMs: 750, longAfterMs: 2500, maxPerTurn: 2, noRepeat: 3, earlySpeechSeconds: 0.6 };
+// replies now start ~1.5-2.5 s after the end of speech (docs/architecture/latency.md), so a filler only covers the
+// slow tail; FILLER_SHORT_AFTER_MS / FILLER_LONG_AFTER_MS override these from the server
+export const DEFAULT_FILLER_OPTIONS: FillerOptions = { shortAfterMs: 2000, longAfterMs: 4000, maxPerTurn: 2, noRepeat: 3, earlySpeechSeconds: 0.6 };
 
 /** ?fillers=0 turns them off, ?fillers=<ms> sets the short threshold (for trying it out). */
 export function fillerOptionsFrom(param: string | null): FillerOptions | null {
@@ -42,7 +44,7 @@ export class FillerScheduler {
 
   constructor(
     private clips: FillerClip[],
-    readonly o: FillerOptions = DEFAULT_FILLER_OPTIONS,
+    public o: FillerOptions = DEFAULT_FILLER_OPTIONS,
     private rand: () => number = Math.random,
   ) {}
 

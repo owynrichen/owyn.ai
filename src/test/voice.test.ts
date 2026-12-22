@@ -11,7 +11,7 @@ const LOUD = 0.2;
 
 describe('EnergyVad', () => {
   it('ignores noise and short clicks, starts on sustained speech, ends after the hangover', () => {
-    const vad = new EnergyVad();
+    const vad = new EnergyVad({ hangoverMs: 700, extendMs: 0 });
     for (let i = 0; i < 50; i++) expect(vad.push(rms(frame(QUIET)))).toBe(null);
     expect(vad.push(rms(frame(LOUD)))).toBe(null); // one 20 ms click
     expect(vad.push(rms(frame(QUIET)))).toBe(null);
@@ -21,6 +21,20 @@ describe('EnergyVad', () => {
     const end = [];
     for (let i = 0; i < 40; i++) end.push(vad.push(rms(frame(QUIET))));
     expect(end.indexOf('end')).toBe(34); // 700 ms / 20 ms - 1
+  });
+
+  it('waits longer when the utterance looks unfinished (short, or no trailing off)', () => {
+    const endAt = (speech: number[]) => {
+      const vad = new EnergyVad({ hangoverMs: 500, extendMs: 200, minPhraseMs: 600, tailRatio: 0.8 });
+      for (let i = 0; i < 50; i++) vad.push(rms(frame(QUIET)));
+      for (const a of speech) vad.push(rms(frame(a)));
+      for (let i = 0; i < 60; i++) if (vad.push(rms(frame(QUIET))) === 'end') return { i, ms: vad.lastHangoverMs };
+      return null;
+    };
+    const trailing = [...Array(40).fill(LOUD), ...Array(10).fill(0.06)];
+    expect(endAt(trailing)).toEqual({ i: 24, ms: 500 }); // trails off: plain hangover
+    expect(endAt(Array(50).fill(LOUD))?.ms).toBe(700); // stops at full loudness: extended
+    expect(endAt(Array(15).fill(LOUD))?.ms).toBe(700); // 300 ms "so...": extended
   });
 
   it('adapts to a loud room and is stricter while Owyn talks', () => {

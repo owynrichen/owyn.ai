@@ -127,7 +127,7 @@ const server = createServer(async (req, res) => {
   }
   if (path === '/api/config') {
     // public, non-secret client config
-    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: spend.state };
+    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: spend.state, voice: config.voice };
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
     return;
   }

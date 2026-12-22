@@ -1,6 +1,7 @@
 // All runtime configuration comes from the environment (ConfigMap + Secret in k8s, .env locally), so engines and
 // the persona can be swapped without a rebuild. Secrets are never logged.
 import { resolve } from 'node:path';
+import type { VoiceTuning } from '../../shared/protocol.ts';
 
 const env = (name: string, fallback = '') => process.env[name] ?? fallback;
 const list = (v: string) =>
@@ -48,6 +49,22 @@ export const config = {
     minChars: Number(env('CHUNK_MIN_CHARS', '20')),
     maxChars: Number(env('CHUNK_MAX_CHARS', '220')),
   },
+  // client-side latency knobs, served in /api/config as `voice` (shared/protocol.ts VoiceTuning); empty = client default
+  voice: Object.fromEntries(
+    (
+      [
+        ['hangoverMs', 'VAD_HANGOVER_MS'],
+        ['extendMs', 'VAD_EXTEND_MS'],
+        ['minPhraseMs', 'VAD_MIN_PHRASE_MS'],
+        ['tailRatio', 'VAD_TAIL_RATIO'],
+        ['playerLeadMs', 'PLAYER_LEAD_MS'],
+        ['fillerShortAfterMs', 'FILLER_SHORT_AFTER_MS'],
+        ['fillerLongAfterMs', 'FILLER_LONG_AFTER_MS'],
+      ] as const
+    )
+      .filter(([, k]) => env(k) !== '' && Number.isFinite(Number(env(k))))
+      .map(([f, k]) => [f, Number(env(k))]),
+  ) as VoiceTuning,
   // voice commands handled before the LLM (shared/commands.ts); comma-separated phrases
   commands: {
     reveal: list(env('UI_REVEAL_PHRASES')),

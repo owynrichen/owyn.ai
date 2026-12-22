@@ -76,6 +76,23 @@ export type TurnTimings = {
   models?: Record<string, string>;
 };
 
+/**
+ * Client latency knobs served in GET /api/config (`voice`), from the server's env (docs/architecture/latency.md,
+ * Tuning knobs). Every field is optional; the client keeps its defaults for missing ones.
+ */
+export type VoiceTuning = {
+  /** VAD silence before the end of an utterance, and the slow-talker extension (src/vad.ts) */
+  hangoverMs?: number;
+  extendMs?: number;
+  minPhraseMs?: number;
+  tailRatio?: number;
+  /** player buffer before the first reply sample (src/player.ts) */
+  playerLeadMs?: number;
+  /** filler thresholds, ms after the end of speech (src/fillers.ts) */
+  fillerShortAfterMs?: number;
+  fillerLongAfterMs?: number;
+};
+
 export type UiCommand = 'reveal' | 'hide';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
