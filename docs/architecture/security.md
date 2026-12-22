@@ -16,8 +16,8 @@ and speaks with a synthetic likeness of a real person. This page is the brief th
 | Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source |
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 
-Out of scope for now: authenticated users, per-user quotas beyond IP, voice-input abuse (Phase 2 adds STT; it is
-already metered and priced), DDoS at the network layer (Cloudflare's job), and the operator's own accounts
+Out of scope for now: authenticated users, per-user quotas beyond IP, heavy voice-input abuse beyond the
+caps below, DDoS at the network layer (Cloudflare's job), and the operator's own accounts
 (ElevenLabs and Cloudflare dashboards should also have provider-side limits where offered).
 
 ## Controls
@@ -26,7 +26,9 @@ already metered and priced), DDoS at the network layer (Cloudflare's job), and t
 
 Every paid call is metered: LLM tokens from the stream's `usage` (requested with `stream_options.include_usage`;
 estimated at ~4 chars/token when missing or aborted), TTS characters per request (ElevenLabs bills per character),
-moderation tokens, and (Phase 2) STT audio seconds. `prices.ts` holds USD per unit with sources and dates; unknown
+moderation tokens, and STT audio seconds (metered before each Whisper request; utterances are capped at
+`MAX_UTTERANCE_SECONDS`, a session at `STT_SECONDS_PER_SESSION` of audio, and voice turns count against the same
+turn limits as typed ones). `prices.ts` holds USD per unit with sources and dates; unknown
 models fall back to a pessimistic price, and `PRICE_OVERRIDES` (JSON) overrides any entry without a rebuild.
 
 The day's total (UTC day, as Workers AI) drives one state for everyone:

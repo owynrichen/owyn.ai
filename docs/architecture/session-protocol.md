@@ -1,7 +1,8 @@
 # Session protocol, engines and lip-sync
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
-on `shared/protocol.ts`; which LLM/TTS (or a future speech-to-speech model) sits behind it is server config.
+on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
+page itself (scene, face states, hidden UI, voice capture) is in [client.md](client.md).
 
 ## Messages (protocol 3)
 
@@ -12,9 +13,13 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. |
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
-| C -> S | `audio.end`, binary PCM16 | Reserved for voice input (Phase 2). |
+| C -> S | binary | Voice input: raw PCM16 mono at `inputSampleRate` (default `INPUT_SAMPLE_RATE` = 16000), 20 ms frames. Frames accumulate into the current utterance; past `MAX_UTTERANCE_SECONDS` (15; `MAX_UTTERANCE_SECONDS` env may lower it) the rest is dropped. |
+| C -> S | `audio.end` | End of the utterance: the server transcribes it, sends `transcript.final`, then answers on the same path as `text.input`. Under 0.2 s of audio just gets `turn.end`. Counts against the same turn limits. |
+| C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
 | S -> C | `session.ready {protocol, sessionId, limits?}` | Session usable. `limits`: `{maxSessionSeconds, idleSeconds}`. |
 | S -> C | `service.status {state, message?}` | After `session.ready` and on every change: `normal`, `text_only` (replies without audio) or `closed` (turns refused until 00:00 UTC). From the daily spend cap ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)). |
+| S -> C | `transcript.final {text}` | What STT heard (may be empty: then `turn.end`, no reply). `transcript.partial` is reserved; Whisper over REST is batch only. |
+| S -> C | `ui.command {command}` | The transcript was a voice command (`reveal` / `hide` the controls), matched server-side by `shared/commands.ts` against `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES`; it never reaches the LLM. Then `turn.end`. |
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
@@ -39,6 +44,39 @@ schedules it back to back on the `AudioContext` clock, so:
   `decodeAudioData` needs whole MP3 files, not arbitrary stream chunks);
 - the server can count samples to place each sentence exactly on the turn timeline.
 The bandwidth is fine for short spoken replies. Opus would be the next step if it matters.
+
+## Voice turns
+
+```mermaid
+sequenceDiagram
+  participant C as Browser (mic worklet + VAD)
+  participant S as Session (main.ts)
+  participant W as Workers AI Whisper
+  participant E as CascadeEngine
+  C->>S: binary PCM16 frames (pre-roll + speech)
+  Note over C: VAD hears 700 ms of silence (or push-to-talk released)
+  C->>S: audio.end
+  S->>W: POST /ai/run/@cf/openai/whisper-large-v3-turbo {audio: base64 WAV}
+  W-->>S: {text}
+  S-->>C: transcript.final
+  alt voice command
+    S-->>C: ui.command, turn.end
+  else question
+    S->>E: runTextTurn(text) (same as text.input)
+    E-->>C: reply.text.delta, audio.start, visemes, PCM, turn.end
+  end
+  opt visitor talks over Owyn (barge-in)
+    C->>S: interrupt, then the new utterance's frames
+  end
+```
+
+STT (`server/src/engines/workers-ai-stt.ts`, `STT_PROVIDER=workers-ai`, `STT_MODEL`, `STT_LANGUAGE` default `en`):
+the utterance is wrapped in a WAV header and posted base64 with `vad_filter: true` and
+`condition_on_previous_text: false` (cuts Whisper's "Thank you." hallucinations on near-silence). Audio seconds are
+metered as `stt` usage into the spend cap before the request; `STT_SECONDS_PER_SESSION` (default 300) caps one
+session's listening. Measured locally (Dec 2026): Whisper takes 0.7-2.3 s for a 3 s question (1.3-1.4 s typical;
+`beam_size` and the VAD filter make no difference), so first audio arrives ~2.6-3.0 s after `audio.end`, which the
+client sends 0.7 s after the visitor stops talking. Histogram `owyn_stt_duration_seconds`.
 
 ## Turn flow
 
@@ -102,6 +140,8 @@ and audio and the day's spend, never the text.
 
 ## Client (`src/`)
 
+Details in [client.md](client.md).
+
 - `session.ts`: `SessionClient`, reconnects with jittered backoff (0.5 s .. 15 s).
 - `player.ts`: `SpeechPlayer` schedules PCM with a 120 ms lead, drops frames from an interrupted turn, and returns
   mouth weights per frame: from the viseme track (60 ms crossfade) or, if a turn has no visemes, from the
@@ -109,11 +149,15 @@ and audio and the day's spend, never the text.
 - `avatar.ts`: `setVisemes(weights)` derives ARKit `jawOpen` from the visemes and smooths everything. If
   `/models/head.glb` loads (GLTFLoader + MeshoptDecoder), weights drive morph targets with the same names; otherwise
   the placeholder mouth scales.
-- `audio.ts`: the recorder stays for Phase 2; the Record button says voice input is coming soon.
+- `mic.ts` + `mic-worklet.js`: getUserMedia (echo cancellation, noise suppression, AGC) -> AudioWorklet -> 16 kHz
+  PCM16 20 ms frames. `vad.ts` + `voice.ts`: utterances, pre-roll, caps, push-to-talk, barge-in.
 
 ## Testing
 
-`npm test` (vitest): viseme mapper, sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
+`npm test` (vitest): VAD, voice-input controller, conversation state machine, voice-command matcher, gaze, viseme mapper, sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
 state machine and persistence, Turnstile, moderation parsing, metering and moderation gating in the cascade). End to end against real services:
-`npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws` checks event order and prints time to first text and audio. `scripts/eval-guardrails.ts` runs the adversarial
+`npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws` checks event order and prints time to first text and audio;
+`npx tsx scripts/smoke-voice.ts utterance.wav ws://...` streams a 16 kHz WAV as a voice turn and prints transcript and
+latencies from `audio.end`. `npx tsx scripts/check-page.ts http://127.0.0.1:3100 [--voice q.wav] [--shot out.png]`
+drives the built page in headless Chrome (see [client.md](client.md#testing)). `scripts/eval-guardrails.ts` runs the adversarial
 prompts ([security.md](security.md#guardrails-and-moderation-configguardrailsmd-serversrcguardmoderationts)).

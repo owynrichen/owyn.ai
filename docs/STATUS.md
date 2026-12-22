@@ -21,10 +21,16 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
   limits, Turnstile, guardrails + Llama Guard moderation, AI disclosure label, Prometheus metrics + ntfy alerts
   (`docs/architecture/security.md`). Protocol v3.
 
+- **Phase 2 (voice in) + 3b (page design): built, not promoted.** Hands-free voice after one tap (client VAD,
+  barge-in, push-to-talk option), Workers AI Whisper STT, fullscreen head with portrait lighting, blinks/saccades/
+  breathing and listening/thinking/speaking faces, gaze via `lookAt(target)`, all UI hidden behind a triple-tap /
+  long-press, the top-right corner, the ` key or saying "show controls" (`docs/architecture/client.md`). First audio
+  ~2.6-3 s after the visitor stops talking (+0.7 s VAD hangover).
+
 ## Next (see beads for detail)
 
 - Promote the Phase 1 image and try it on https://owyn.ai.
-- Phase 2: voice in (Workers AI Whisper over the session).
+- Try voice on a phone and in a noisy room; tune VAD; camera gaze (owyn-cfg.4).
 - Likeness: Track A (free landmark-fit head from photos) now; Track B (Scaniverse scan + MPFB2 wrap) once Owyn's scan is in `owyn.ai-assets/Scan/`. FaceBuilder trial only as a fallback.
 
 ## Waiting on Owyn

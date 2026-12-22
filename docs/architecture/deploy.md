@@ -64,7 +64,8 @@ Non-secret config is in the `owyn-ai-env` ConfigMap: `ALLOWED_ORIGINS`, `PERSONA
 (`@cf/google/gemma-4-26b-a4b-it` as a starting choice), `LLM_EXTRA_BODY` (turns Gemma's thinking off), STT/TTS
 providers and `ELEVENLABS_VOICE_ID`. Optional knobs with code defaults (`server/src/config.ts`): `ELEVENLABS_MODEL`
 (`eleven_flash_v2_5`), `TTS_SAMPLE_RATE` (24000), `LLM_MAX_TOKENS`, `MAX_REPLY_CHARS`, `HISTORY_TURNS`,
-`TURNS_PER_MINUTE`. The public-site guards (spend cap, limits, Turnstile site key, trusted proxy, moderation) are
+`TURNS_PER_MINUTE`, and for voice `STT_LANGUAGE` (`en`), `MAX_UTTERANCE_SECONDS` (15), `STT_SECONDS_PER_SESSION`
+(300), `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES` (comma-separated voice commands). The public-site guards (spend cap, limits, Turnstile site key, trusted proxy, moderation) are
 in the ConfigMap too and described in [security.md](security.md). How the engines use them: `docs/architecture/session-protocol.md`.
 
 Local run with the real services, without writing the secrets to disk (bash/zsh):

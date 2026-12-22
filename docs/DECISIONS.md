@@ -27,3 +27,7 @@ Append-only. Format: `YYYY-MM-DD — decision — why`.
 - 2026-12-22 — Turnstile in `interaction-only` mode, a fresh token per `session.start`, verified before `session.ready`; empty site key or secret = off (local dev, offline installation).
 - 2026-12-22 — New secrets are optional (Turnstile, metrics token, ntfy URL): missing keys turn the feature off rather than break the deploy.
 - 2026-12-22 — Protocol 3: `service.status`, `session.start.turnstileToken`, new error codes and deliberate close codes (no auto-reconnect after them).
+- 2026-12-22 — Voice input: Workers AI Whisper (large-v3-turbo) over REST on whole utterances, client energy VAD with 300 ms pre-roll and 700 ms hangover, barge-in by interrupt — cheapest path that works in every browser; no partial transcripts. A neural VAD (Silero) only if rooms prove too noisy.
+- 2026-12-22 — Voice commands ("show controls") are matched server-side on the final transcript and never reach the LLM — the hidden UI must be reachable by voice without prompt tricks.
+- 2026-12-22 — Page is voice-first and fullscreen: one tap to start, all controls hidden behind triple-tap/long-press, a corner hotspot, the ` key, or a voice command; the AI-disclosure label is the only always-visible UI.
+- 2026-12-22 — Gaze goes through one `lookAt(world point)` (eyes in saccades + 40% head) so the camera face tracker can drive it later.

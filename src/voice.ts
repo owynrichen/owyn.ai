@@ -42,7 +42,7 @@ export class VoiceInput {
   constructor(private o: VoiceOptions) {
     this.frameMs = o.frameMs ?? 20;
     this.maxMs = Math.min(o.maxSeconds ?? 12, MAX_UTTERANCE_SECONDS) * 1000;
-    this.minMs = o.minSpeechMs ?? 300;
+    this.minMs = o.minSpeechMs ?? 250;
     this.prerollFrames = Math.round((o.prerollMs ?? 300) / this.frameMs);
     this.vad = new EnergyVad({ frameMs: this.frameMs, ...o.vad });
   }
