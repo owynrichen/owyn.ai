@@ -40,6 +40,14 @@ export const config = {
     // Whisper language hint; empty = auto-detect
     language: env('STT_LANGUAGE', 'en'),
   },
+  // how the LLM stream is cut into TTS requests (server/src/engines/chunker.ts); the first piece decides TTFA
+  chunker: {
+    first: (env('CHUNK_FIRST', 'clause') === 'sentence' ? 'sentence' : 'clause') as 'clause' | 'sentence',
+    firstMinChars: Number(env('CHUNK_FIRST_MIN_CHARS', '24')),
+    firstMaxChars: Number(env('CHUNK_FIRST_MAX_CHARS', '0')),
+    minChars: Number(env('CHUNK_MIN_CHARS', '20')),
+    maxChars: Number(env('CHUNK_MAX_CHARS', '220')),
+  },
   // voice commands handled before the LLM (shared/commands.ts); comma-separated phrases
   commands: {
     reveal: list(env('UI_REVEAL_PHRASES')),

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SentenceChunker } from '../src/engines/chunker.ts';
 
-const feed = (parts: string[]) => {
-  const c = new SentenceChunker();
+const feed = (parts: string[], o: ConstructorParameters<typeof SentenceChunker>[0] = { first: 'sentence' }) => {
+  const c = new SentenceChunker(o);
   const out = parts.flatMap((p) => c.push(p));
   return [...out, ...c.flush()];
 };
@@ -32,6 +32,19 @@ describe('SentenceChunker', () => {
       'Then he left the room',
       'And more text here',
     ]);
+  });
+  it('in clause mode cuts the first piece at a clause once it is long enough, then at sentences', () => {
+    expect(feed(['Honestly, mostly this project, a talking version', ' of me, which is odd. Then more, and more.'], {})).toEqual([
+      'Honestly, mostly this project,',
+      'a talking version of me, which is odd.',
+      'Then more, and more.',
+    ]);
+    expect(feed(['It cost 1,000 dollars and more than that. Ok then'], {})).toEqual(['It cost 1,000 dollars and more than that.', 'Ok then']);
+    expect(feed(['Short one, then'], {})).toEqual(['Short one, then']);
+  });
+  it('can force the first piece at a word boundary', () => {
+    const c = new SentenceChunker({ firstMaxChars: 40 });
+    expect(c.push('this goes on and on without any punctuation at all')).toEqual(['this goes on and on without any']);
   });
   it('forces a split in very long runs', () => {
     const long = 'word, '.repeat(60);

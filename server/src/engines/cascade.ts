@@ -2,10 +2,10 @@
 // complete (the next one is prefetched while the current one plays out), and audio + visemes are re-based onto one
 // clock per turn: seconds from the turn's first audio sample.
 import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, TTS, TurnContext, TurnOutput } from './types.ts';
-import { SentenceChunker } from './chunker.ts';
+import { SentenceChunker, type ChunkerOptions } from './chunker.ts';
 import { PCM16_MIME } from '../../../shared/protocol.ts';
 
-export type CascadeOptions = { maxReplyChars: number };
+export type CascadeOptions = { maxReplyChars: number; chunker?: Partial<ChunkerOptions> };
 
 /** Starts a TTS request immediately and buffers its chunks until they are consumed. */
 class SpeechJob {
@@ -115,7 +115,7 @@ export class CascadeEngine implements ConversationEngine {
     };
 
     const producer = (async () => {
-      const chunker = new SentenceChunker();
+      const chunker = new SentenceChunker(this.o.chunker);
       let reply = '';
       let reported = false;
       const onUsage = (u: { inputTokens: number; outputTokens: number }) => {

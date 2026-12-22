@@ -96,6 +96,12 @@ patches:
       path: /data/STT_KEYTERMS
       value: Owyn
     - op: add
+      path: /data/CHUNK_FIRST
+      value: clause
+    - op: add
+      path: /data/CHUNK_FIRST_MIN_CHARS
+      value: '24'
+    - op: add
       path: /data/METRICS_VARIANT
       value: phase1
   target:

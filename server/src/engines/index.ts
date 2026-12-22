@@ -17,7 +17,7 @@ function createTTS(): TTS {
 
 export function createEngine(): ConversationEngine {
   const llm = new OpenAICompatLLM(config.llm);
-  return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars });
+  return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars, chunker: config.chunker });
 }
 
 export function createSTT(): STT {
