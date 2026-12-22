@@ -1,0 +1,298 @@
+// Likeness comparison suite: render the head GLB with the client's three.js loader at each photo's pose and
+// score it against the photos. Usage (see docs/art/likeness-tests.md):
+//   npm run art:likeness-test [-- --glb public/models/head.glb] [--photos data/art/likeness-photos.json] [--set <name>]
+//                             [--run-id <id>] [--label <text>] [--no-history] [--size 768]
+//   npm run art:likeness-test -- --compare <runA> <runB>
+//   npm run art:likeness-test -- --setup       create the Python env (~/.cache/owyn-ai) and fetch the model
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { PNG } from 'pngjs';
+import {
+  aggregate, bandMasks, colorScores, compare, edgeScore, eyeLineAngle, flatten, iou, landmarkScores, lightness, mouthScores, ovalMask,
+  ssimMasked, type Img, type Pt,
+} from './metrics';
+import { makeSheet } from './sheet';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const CACHE = path.join(os.homedir(), '.cache/owyn-ai');
+const PY = process.env.OWYN_LIKENESS_PYTHON ?? path.join(CACHE, 'likeness-py/bin/python');
+const TASK = process.env.OWYN_FACE_LANDMARKER ?? path.join(CACHE, 'face_landmarker.task');
+const TASK_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const TASK_SHA = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff';
+const HISTORY = path.join(ROOT, 'data/art/likeness-history.jsonl');
+const MOUTH_STATES: Record<string, Record<string, number>> = {
+  closed: {}, jawOpen50: { jawOpen: 0.5 }, aa: { viseme_aa: 1 }, O: { viseme_O: 1 },
+};
+const PORT = Number(process.env.OWYN_LIKENESS_PORT ?? 5297);
+
+const args = process.argv.slice(2);
+const opt = (k: string, d?: string) => {
+  const i = args.indexOf(`--${k}`);
+  return i >= 0 ? args[i + 1] : d;
+};
+const sh = (cmd: string, a: string[]) => execFileSync(cmd, a, { env: { ...process.env, GLOG_minloglevel: '2', TF_CPP_MIN_LOG_LEVEL: '3' }, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 }).toString();
+const sha256 = (f: string) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+const sharePaths = () => JSON.parse(sh('node', [path.join(ROOT, 'tools/art-share.mjs'), 'paths'])).dev as Record<string, string>;
+const readPng = (f: string): Img => {
+  const p = PNG.sync.read(fs.readFileSync(f));
+  return { w: p.width, h: p.height, data: p.data };
+};
+const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+async function setup() {
+  fs.mkdirSync(CACHE, { recursive: true });
+  if (!fs.existsSync(PY)) {
+    const venv = path.join(CACHE, 'likeness-py');
+    sh('uv', ['venv', '-q', '--python', '3.12', venv]);
+    sh('uv', ['pip', 'install', '-q', '--python', path.join(venv, 'bin/python'), '-r', path.join(import.meta.dirname, 'requirements.txt')]);
+  }
+  if (!fs.existsSync(TASK)) {
+    const buf = Buffer.from(await (await fetch(TASK_URL)).arrayBuffer());
+    const got = createHash('sha256').update(buf).digest('hex');
+    if (got !== TASK_SHA) throw new Error(`face_landmarker.task sha256 mismatch: ${got}`);
+    fs.writeFileSync(TASK, buf);
+  }
+}
+
+function findChrome() {
+  if (process.env.OWYN_CHROME) return process.env.OWYN_CHROME;
+  const mac = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  if (fs.existsSync(mac)) return mac;
+  for (const linux of ['/usr/bin/google-chrome', '/usr/bin/chromium']) if (fs.existsSync(linux)) return linux;
+  throw new Error('no Chrome found: set OWYN_CHROME');
+}
+
+function printCompare(runA: string, runB: string) {
+  const full = (id: string) => {
+    const f = path.join(sharePaths().review!, 'likeness-tests', id, 'results.json');
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+  };
+  const [fa, fb] = [full(runA), full(runB)];
+  if (fa && fb) {
+    // same photos on both sides: a photo whose render had no face in one run is left out of both
+    const common = Object.keys(fa.perPhoto).filter((k) => fa.perPhoto[k].metrics && fb.perPhoto[k]?.metrics);
+    const agg = (r: any) => {
+      const rows = common.map((k) => { const { eyeApertureRatio: _r, ...m } = r.perPhoto[k].metrics; return m; });
+      const mouth = Object.fromEntries(Object.entries(r.aggregate as Record<string, number>).filter(([k]) => k.startsWith('mouth.')));
+      return { ...aggregate(rows), ...mouth };
+    };
+    console.log(`photos compared: ${common.length} (common to both runs)`);
+    return printDeltas(runA, runB, agg(fa), agg(fb));
+  }
+  const load = (id: string) => {
+    const line = fs.readFileSync(HISTORY, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((r) => r.runId === id);
+    if (!line) throw new Error(`run ${id} not found`);
+    return line.aggregate as Record<string, number>;
+  };
+  printDeltas(runA, runB, load(runA), load(runB));
+}
+
+function printDeltas(runA: string, runB: string, a: Record<string, number>, b: Record<string, number>) {
+  const d = compare(a, b);
+  console.log(`${'metric'.padEnd(34)} ${runA.slice(0, 22).padStart(22)} ${runB.slice(0, 22).padStart(22)}   delta     rel  status`);
+  for (const x of d)
+    console.log(`${x.key.padEnd(34)} ${x.a.toFixed(4).padStart(22)} ${x.b.toFixed(4).padStart(22)} ${(x.delta >= 0 ? '+' : '') + x.delta.toFixed(4)} ${(100 * x.rel).toFixed(1).padStart(6)}%  ${x.status}`);
+  const reg = d.filter((x) => x.status === 'REGRESSION');
+  console.log(reg.length ? `\n${reg.length} regression(s): ${reg.map((x) => x.key).join(', ')}` : '\nno regressions');
+  if (reg.length) process.exitCode = 1;
+}
+
+async function main() {
+  if (args.includes('--setup')) return void (await setup());
+  const ci = args.indexOf('--compare');
+  if (ci >= 0) return printCompare(args[ci + 1]!, args[ci + 2]!);
+  if (!fs.existsSync(PY) || !fs.existsSync(TASK)) await setup();
+
+  const glb = path.resolve(opt('glb', path.join(ROOT, 'public/models/head.glb'))!);
+  const size = Number(opt('size', '768'));
+  const share = sharePaths();
+  const cfg = JSON.parse(fs.readFileSync(path.resolve(opt('photos', path.join(ROOT, 'data/art/likeness-photos.json'))!), 'utf8'));
+  const setName = opt('set', cfg.default)!;
+  const set = cfg.sets[setName];
+  const hash = sha256(glb);
+  const glbName = path.basename(glb, '.glb');
+  const runId = opt('run-id', `${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}-${glbName}-${hash.slice(0, 8)}`)!;
+  const out = path.join(share.review!, 'likeness-tests', runId);
+  const work = path.join(out, 'work');
+  fs.mkdirSync(path.join(out, 'sheets'), { recursive: true });
+  fs.mkdirSync(work, { recursive: true });
+  console.log(`run ${runId}  glb ${glb}  sha256 ${hash.slice(0, 12)}  set ${setName}`);
+
+  // 1. photos: detect, crop, intrinsics (Python, offline)
+  const photoList = set.photos.map((p: string) => path.join(share.root!, set.dir, p));
+  fs.writeFileSync(path.join(work, 'photo-list.json'), JSON.stringify({ photos: photoList, default_focal35: set.default_focal35 ?? 26 }));
+  const mp = path.join(import.meta.dirname, 'mp.py');
+  sh(PY, [mp, 'photos', path.join(work, 'photo-list.json'), work, TASK, String(size)]);
+  const photos: Record<string, any> = JSON.parse(fs.readFileSync(path.join(work, 'photos.json'), 'utf8'));
+  const skipped = Object.keys(photos).filter((k) => !photos[k].face);
+  for (const k of skipped) delete photos[k];
+  console.log(`photos: ${Object.keys(photos).length} with a face, skipped ${skipped.length}`);
+
+  // 2. renderer: Vite serves the client code, headless Chrome draws it
+  const { createServer } = await import('vite');
+  const server = await createServer({
+    configFile: false, root: ROOT, logLevel: 'error', server: { port: PORT, strictPort: true, host: '127.0.0.1' },
+    plugins: [{
+      name: 'likeness-glb',
+      configureServer(s) {
+        s.middlewares.use('/__glb', (_req, res) => {
+          res.setHeader('content-type', 'model/gltf-binary');
+          res.end(fs.readFileSync(glb));
+        });
+      },
+    }],
+  });
+  await server.listen();
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const page = await browser.newPage();
+    page.on('pageerror', (e) => console.error('page:', e.message));
+    await page.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html`);
+    await page.waitForFunction(() => (window as any).likeness?.ready, null, { timeout: 60000 });
+    const info = await page.evaluate((u) => (window as any).likeness.load(u), '/__glb');
+    const render = async (view: object, file: string) => {
+      const url: string = await page.evaluate((v) => (window as any).likeness.render(v), view);
+      fs.writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64'));
+    };
+
+    // 3. model landmarks in 3D: render front + both 3/4s, detect, raycast the landmark pixels onto the mesh
+    const [mn, mx] = [info.min as number[], info.max as number[]];
+    const c = [(mn[0]! + mx[0]!) / 2, mn[1]! + 0.62 * (mx[1]! - mn[1]!), (mn[2]! + mx[2]!) / 2];
+    const camView = (yawDeg: number) => {
+      const a = (yawDeg * Math.PI) / 180, d = 0.6;
+      const C = [c[0]! + d * Math.sin(a), c[1]!, c[2]! + d * Math.cos(a)];
+      const fwd = [-Math.sin(a), 0, -Math.cos(a)], right = [Math.cos(a), 0, -Math.sin(a)], down = [0, -1, 0];
+      const R = [right, down, fwd];
+      const t = R.map((r) => -(r[0]! * C[0]! + r[1]! * C[1]! + r[2]! * C[2]!));
+      return { w: size, h: size, fullW: size, fullH: size, offX: 0, offY: 0, fy: (size * d) / 0.3, R, t };
+    };
+    const yaws = [0, 30, -30];
+    const files = yaws.map((y) => path.join(work, `model_${y}.png`));
+    for (let i = 0; i < yaws.length; i++) await render(camView(yaws[i]!), files[i]!);
+    await render({ ...camView(0), clay: true }, path.join(work, 'model_0_clay.png')); // safe for agents to view
+    sh(PY, [mp, 'detect', writeJson(path.join(work, 'model-list.json'), files), path.join(work, 'model-lm.json'), TASK]);
+    const modelLm: Record<string, Pt[] | null> = JSON.parse(fs.readFileSync(path.join(work, 'model-lm.json'), 'utf8'));
+    const model3d: Array<number[] | null> = new Array(478).fill(null);
+    for (let i = 0; i < yaws.length; i++) {
+      const lm = modelLm[files[i]!];
+      if (!lm) { console.warn(`no face on model render yaw ${yaws[i]}`); continue; }
+      const hits: Array<number[] | null> = await page.evaluate(([v, p]) => (window as any).likeness.raycast(v, p), [camView(yaws[i]!), lm] as const);
+      hits.forEach((h, k) => { if (h && !model3d[k]) model3d[k] = h; });
+    }
+    if (!model3d[1]) throw new Error('model landmarks not found (no face detected on the front render)');
+
+    // 4. pose per photo (PnP on rigid landmarks), render textured + clay at that camera
+    writeJson(path.join(work, 'pnp-in.json'), { model: model3d, photos });
+    sh(PY, [mp, 'pnp', path.join(work, 'pnp-in.json'), path.join(work, 'pnp.json')]);
+    const poses: Record<string, any> = JSON.parse(fs.readFileSync(path.join(work, 'pnp.json'), 'utf8'));
+    const rlist: string[] = [];
+    for (const [name, ph] of Object.entries(photos)) {
+      // open-mouth photos are rendered with their own MediaPipe (ARKit-named) blendshapes so the mouths match
+      const morphs = (ph.blend?.jawOpen ?? 0) > 0.25 ? ph.blend : undefined;
+      const view = { ...ph.view, R: poses[name].R, t: poses[name].t, morphs };
+      await render(view, path.join(work, `${name}_render.png`));
+      await render({ ...view, clay: true }, path.join(work, `${name}_clay.png`));
+      rlist.push(path.join(work, `${name}_render.png`));
+    }
+    // open-mouth states (the photos are closed-mouth): rendered at the most frontal photo's camera
+    const frontName = Object.keys(photos).sort((a, b) => Math.abs(poses[a].yaw_deg) - Math.abs(poses[b].yaw_deg))[0]!;
+    const frontView = { ...photos[frontName].view, R: poses[frontName].R, t: poses[frontName].t };
+    for (const [state, morphs] of Object.entries(MOUTH_STATES)) {
+      await render({ ...frontView, morphs }, path.join(work, `open-${state}_render.png`));
+      await render({ ...frontView, morphs, clay: true }, path.join(work, `open-${state}_clay.png`));
+      rlist.push(path.join(work, `open-${state}_render.png`));
+    }
+    sh(PY, [mp, 'detect', writeJson(path.join(work, 'render-list.json'), rlist), path.join(work, 'render-lm.json'), TASK]);
+    const renderLm: Record<string, Pt[] | null> = JSON.parse(fs.readFileSync(path.join(work, 'render-lm.json'), 'utf8'));
+
+    // 5. metrics + sheets
+    const perPhoto: Record<string, any> = {};
+    const rows: Array<Record<string, number>> = [];
+    for (const [name, ph] of Object.entries(photos)) {
+      const rLm = renderLm[path.join(work, `${name}_render.png`)];
+      const pose = poses[name];
+      if (!rLm) { perPhoto[name] = { error: 'no face detected on render', pose }; continue; }
+      const pLm: Pt[] = ph.lm;
+      const photo = readPng(path.join(work, ph.crop)), rimg = readPng(path.join(work, `${name}_render.png`));
+      const blink = Math.max(ph.blend?.eyeBlinkLeft ?? 0, ph.blend?.eyeBlinkRight ?? 0);
+      const lmS = landmarkScores(pLm, rLm, { skipEyes: blink > 0.4 });
+      const { w, h } = photo;
+      const Lp = lightness(photo), Lr = lightness(rimg);
+      const ap = eyeLineAngle(pLm), ar = eyeLineAngle(rLm);
+      const edge = (k: 'upperLip' | 'lids') => edgeScore(Lr, br[k], ar, Lp, bp[k], ap, w);
+      const bp = bandMasks(w, h, pLm), br = bandMasks(w, h, rLm);
+      const pOval = ovalMask(w, h, pLm), rOval = ovalMask(w, h, rLm);
+      const metrics = {
+        nme: lmS.nme,
+        region: lmS.regions,
+        ...(lmS.apertureErr !== null ? { eyeApertureErr: lmS.apertureErr, eyeApertureRatio: lmS.apertureRatio! } : {}),
+        ovalIou: iou(pOval, rOval),
+        color: colorScores(photo, pLm, rimg, rLm),
+        edge: {
+          upperLip: edge('upperLip').hardEdge,
+          lids: blink > 0.4 ? undefined : edge('lids').hardEdge,
+        },
+        ssim: ssimMasked(Lp, Lr, w, h, pOval),
+      };
+      const flat = flatten(metrics);
+      // eyeApertureRatio is informative (1 = same opening), not better/worse by direction: keep it out of aggregates
+      const { eyeApertureRatio: _ratio, ...scored } = flat;
+      rows.push(scored);
+      perPhoto[name] = {
+        metrics: Object.fromEntries(Object.entries(flat).map(([k, v]) => [k, r4(v)])),
+        pose: { yawDeg: r4(pose.yaw_deg), distM: r4(pose.dist_m), pnpRmsPx: r4(pose.rms_px) },
+        blink: r4(blink), focal35: ph.f35,
+        edgeRaw: { upperLip: edge('upperLip'), lids: edge('lids') },
+      };
+      const clay = readPng(path.join(work, `${name}_clay.png`));
+      fs.writeFileSync(path.join(out, 'sheets', `${name}.png`), makeSheet(photo, rimg, clay, rLm, lmS.perPoint, pLm));
+    }
+    // open-mouth metrics: lip colour continuity into the opening (render only) + mustache-band edge vs the photo
+    const mouth: Record<string, number> = {};
+    {
+      const ph = photos[frontName];
+      const photo = readPng(path.join(work, ph.crop));
+      const pLm: Pt[] = ph.lm;
+      const Lp = lightness(photo), bp = bandMasks(photo.w, photo.h, pLm);
+      for (const state of Object.keys(MOUTH_STATES)) {
+        const f = path.join(work, `open-${state}_render.png`);
+        const rLm = renderLm[f];
+        if (!rLm) { console.warn(`open-mouth ${state}: no face on render`); continue; }
+        const img = readPng(f);
+        const m = mouthScores(img, rLm);
+        if (m) for (const [k, v] of Object.entries(m)) mouth[`mouth.${state}.${k}`] = v;
+        const br = bandMasks(img.w, img.h, rLm);
+        mouth[`mouth.${state}.upperLipEdge`] = edgeScore(lightness(img), br.upperLip, eyeLineAngle(rLm), Lp, bp.upperLip, eyeLineAngle(pLm), img.w).hardEdge;
+        const clay = readPng(path.join(work, `open-${state}_clay.png`));
+        fs.writeFileSync(path.join(out, 'sheets', `open-${state}.png`), makeSheet(photo, img, clay, rLm, [], pLm));
+      }
+    }
+    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth }).map(([k, v]) => [k, r4(v)]));
+    const result = {
+      runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
+      photoSet: setName, photos: rows.length, skipped, renderer: 'three.js via src/head.ts, headless Chrome (SwiftShader)',
+      aggregate: agg, mouthPhoto: frontName, perPhoto,
+    };
+    writeJson(path.join(out, 'results.json'), result);
+    if (!args.includes('--no-history')) {
+      const { perPhoto: _p, skipped: _s, mouthPhoto: _m, ...hist } = result;
+      fs.appendFileSync(HISTORY, JSON.stringify(hist) + '\n');
+    }
+    console.log(Object.entries(agg).map(([k, v]) => `${k.padEnd(28)} ${v}`).join('\n'));
+    console.log(`\nresults: ${path.join(out, 'results.json')}\nsheets:  ${path.join(out, 'sheets')}/`);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+function writeJson(f: string, v: unknown) {
+  fs.writeFileSync(f, JSON.stringify(v));
+  return f;
+}
+
+await main();

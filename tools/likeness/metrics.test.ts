@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import {
+  aggregate, applySim, colorScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
+  mouthScores, polygonMask, srgbToLab, ssimMasked, umeyama2, type Img, type Pt,
+} from './metrics';
+import { APERTURE, COLOR_PATCHES, FACE_OVAL, LOWER_LIP_INNER, LOWER_LIP_OUTER, UPPER_LIP_INNER, UPPER_LIP_OUTER } from './regions';
+
+// synthetic 478-point "face": landmarks on a jittered grid, with the eye/oval points placed sensibly
+function fakeFace(): Pt[] {
+  const lm: Pt[] = [];
+  for (let i = 0; i < 478; i++) lm.push([200 + 10 * (i % 20) + ((i * 7) % 3), 150 + 10 * Math.floor(i / 20) + ((i * 5) % 4)]);
+  FACE_OVAL.forEach((idx, k) => {
+    const a = (2 * Math.PI * k) / FACE_OVAL.length - Math.PI / 2;
+    lm[idx] = [300 + 120 * Math.cos(a), 280 + 160 * Math.sin(a)];
+  });
+  const eye = (s: readonly number[], cx: number) => {
+    lm[s[2]!] = [cx - 20, 250]; lm[s[3]!] = [cx + 20, 250]; lm[s[0]!] = [cx, 242]; lm[s[1]!] = [cx, 258];
+  };
+  eye(APERTURE.R, 250);
+  eye(APERTURE.L, 350);
+  lm[33] = [230, 250]; lm[263] = [370, 250];
+  return lm;
+}
+const sim = (p: Pt): Pt => [0.8 * (Math.cos(0.3) * p[0] - Math.sin(0.3) * p[1]) + 40, 0.8 * (Math.sin(0.3) * p[0] + Math.cos(0.3) * p[1]) - 25];
+
+function solid(w: number, h: number, rgb: number[]): Img {
+  const data = new Uint8Array(w * h * 4);
+  for (let k = 0; k < w * h; k++) data.set([rgb[0]!, rgb[1]!, rgb[2]!, 255], 4 * k);
+  return { w, h, data };
+}
+
+describe('landmarks', () => {
+  it('umeyama recovers a similarity', () => {
+    const src = fakeFace();
+    const T = umeyama2(src, src.map(sim));
+    expect(T.s).toBeCloseTo(0.8, 6);
+    const q = applySim(T, src[5]!), want = sim(src[5]!);
+    expect(q[0]).toBeCloseTo(want[0], 6);
+    expect(q[1]).toBeCloseTo(want[1], 6);
+  });
+
+  it('a similarity-transformed copy scores zero; a moved eye shows up in the eye region only', () => {
+    const photo = fakeFace();
+    expect(landmarkScores(photo, photo.map(sim)).nme).toBeLessThan(1e-9);
+    const render = photo.map((p) => [...p] as Pt);
+    render[159] = [render[159]![0], render[159]![1] + 6]; // drop the upper lid: smaller aperture
+    const s = landmarkScores(photo, render);
+    expect(s.regions.eyes!).toBeGreaterThan(s.regions.nose!);
+    expect(s.regions.upperLids!).toBeGreaterThan(0);
+    expect(s.apertureRatio!).toBeLessThan(1);
+    expect(landmarkScores(photo, render, { skipEyes: true }).apertureErr).toBeNull();
+  });
+});
+
+describe('masks', () => {
+  it('fills polygons and computes IoU', () => {
+    const a = polygonMask(10, 10, [[0, 0], [5, 0], [5, 10], [0, 10]]);
+    const b = polygonMask(10, 10, [[0, 0], [10, 0], [10, 10], [0, 10]]);
+    expect(a.reduce((s, v) => s + v, 0)).toBe(50);
+    expect(iou(a, b)).toBeCloseTo(0.5);
+    expect(iou(b, b)).toBe(1);
+    expect(discMask(21, 21, [10.5, 10.5], 5).reduce((s, v) => s + v, 0)).toBeGreaterThan(70);
+  });
+});
+
+describe('colour', () => {
+  it('Lab of white and mid grey', () => {
+    expect(srgbToLab(255, 255, 255)[0]).toBeCloseTo(100, 1);
+    expect(srgbToLab(119, 119, 119)[0]).toBeCloseTo(50, 0);
+  });
+
+  it('white balance removes a global cast but keeps regional tone differences', () => {
+    const lm = fakeFace();
+    const photo = solid(600, 600, [200, 160, 140]);
+    const tinted = solid(600, 600, [150, 160, 190]); // globally different light
+    const c = colorScores(photo, lm, tinted, lm)!;
+    expect(c.globalDE).toBeGreaterThan(10);
+    for (const v of Object.values(c.regions)) expect(v).toBeLessThan(0.5);
+    // a dark upper-lip patch in the render only
+    const [ci] = COLOR_PATCHES.upperLip![0]!;
+    const lip = solid(600, 600, [200, 160, 140]);
+    const m = discMask(600, 600, lm[ci]!, 8);
+    m.forEach((v, k) => v && lip.data.set([90, 70, 60], 4 * k));
+    const d = colorScores(photo, lm, lip, lm)!;
+    expect(d.regions.upperLip!).toBeGreaterThan(5);
+    expect(d.regions.forehead!).toBeLessThan(2);
+  });
+});
+
+describe('edges', () => {
+  const ramp = (hard: boolean): Img => {
+    const img = solid(40, 40, [0, 0, 0]);
+    for (let y = 0; y < 40; y++)
+      for (let x = 0; x < 40; x++) {
+        const v = hard ? (y < 20 ? 200 : 80) : Math.round(200 - (120 * Math.min(1, Math.max(0, (y - 10) / 20))));
+        img.data.set([v, v, v, 255], 4 * (y * 40 + x));
+      }
+    return img;
+  };
+  it('a hard line scores as harder than a soft blend; equal images score 0', () => {
+    const mask = polygonMask(40, 40, [[5, 5], [35, 5], [35, 35], [5, 35]]);
+    const L = (img: Img) => lightness(img);
+    const e = (a: Img, b: Img) => edgeScore(L(a), mask, 0, L(b), mask, 0, 40);
+    expect(e(ramp(true), ramp(false)).hardEdge).toBeGreaterThan(1.5);
+    expect(e(ramp(false), ramp(false)).hardEdge).toBe(0);
+    expect(e(ramp(false), ramp(true)).hardEdge).toBe(0); // softer than the photo: no penalty
+    // strong pixel noise (pores, stubble) on a soft photo does not count as a line; the render's seam does
+    const noisy = ramp(false);
+    for (let k = 0; k < 1600; k++) { const v = Math.max(0, Math.min(255, noisy.data[4 * k]! + ((k * 7919) % 61) - 30)); noisy.data.set([v, v, v], 4 * k); }
+    expect(e(ramp(true), noisy).hardEdge).toBeGreaterThan(1);
+    expect(gradient(L(noisy), 40, 40).some((g) => g > 5)).toBe(true);
+  });
+
+  it('SSIM is 1 for identical images and lower for a different one', () => {
+    const a = lightness(ramp(true)), b = lightness(ramp(false));
+    const m = new Uint8Array(1600).fill(1);
+    expect(ssimMasked(a, a, 40, 40, m)).toBeCloseTo(1, 6);
+    expect(ssimMasked(a, b, 40, 40, m)).toBeLessThan(0.9);
+  });
+});
+
+describe('aggregate and compare', () => {
+  it('means rows and flags regressions by metric direction', () => {
+    const a = aggregate([{ nme: 0.1, ovalIou: 0.8 }, { nme: 0.2, ovalIou: 0.9, ssim: 0.5 }]);
+    expect(a.nme).toBeCloseTo(0.15);
+    expect(a.ssim).toBe(0.5);
+    const d = Object.fromEntries(compare({ nme: 0.1, ovalIou: 0.8, 'edge.upperLip': 1 }, { nme: 0.12, ovalIou: 0.9, 'edge.upperLip': 0.5 }).map((x) => [x.key, x.status]));
+    expect(d).toEqual({ nme: 'REGRESSION', ovalIou: 'better', 'edge.upperLip': 'better' });
+  });
+});
+
+describe('open mouth', () => {
+  // lips as two horizontal strips around an opening at y 300..320; the band just inside the opening is what the
+  // inner lip / mouth shows when the jaw opens
+  const lm = fakeFace();
+  const row = (idx: number[], y: number) => idx.forEach((i, k) => (lm[i] = [250 + (100 * k) / (idx.length - 1), y]));
+  row(UPPER_LIP_OUTER, 285); row(UPPER_LIP_INNER, 300); row(LOWER_LIP_INNER, 320); row(LOWER_LIP_OUTER, 335);
+  const paint = (inner: number[]) => {
+    const img = solid(600, 600, [210, 170, 150]);
+    for (let y = 285; y < 335; y++) for (let x = 250; x < 350; x++) img.data.set([170, 100, 100], 4 * (y * 600 + x));
+    for (let y = 300; y < 320; y++) for (let x = 250; x < 350; x++) img.data.set(inner, 4 * (y * 600 + x));
+    return img;
+  };
+  it('flags a skin-coloured inner lip, not a dark mouth or lip-coloured roll', () => {
+    expect(mouthScores(paint([210, 170, 150]), lm)!.innerLift).toBeGreaterThan(10);
+    expect(mouthScores(paint([170, 100, 100]), lm)!.innerLift).toBe(0);
+    expect(mouthScores(paint([20, 5, 5]), lm)!.innerLift).toBe(0);
+  });
+});

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Post-process and verify a head GLB (owyn-export §5).
-//   node tools/art-glb.mjs fix   <in.glb> <out.glb> [sceneName]   keep one scene, strip Blender ".NNN" name suffixes
+//   node tools/art-glb.mjs fix   <in.glb> <out.glb> [sceneName]   keep one scene, strip Blender ".NNN" suffixes and asset-id prefixes
 //   node tools/art-glb.mjs check <file.glb>                        list meshes/targets, verify the 67 required names
 // gltf-transform and meshoptimizer aren't repo deps: point GLTF_TRANSFORM_DIR at a folder where
 // `npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer` was run.
@@ -34,7 +34,8 @@ mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mou
 mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight tongueOut`.split(/\s+/);
 const VISEMES = 'sil PP FF TH DD kk CH SS nn RR aa E I O U'.split(' ').map((v) => `viseme_${v}`);
 const REQUIRED = [...ARKIT, ...VISEMES];
-const strip = (n) => n.replace(/\.\d{3}$/, '');
+// also drop an asset-id prefix on mesh data names (head-owyn-a2-head -> head): datablocks are prefixed in Blender
+const strip = (n) => n.replace(/\.\d{3}$/, '').replace(/^head-owyn-[a-z0-9]+-/, '');
 
 const [cmd, file, out, sceneName] = process.argv.slice(2);
 const doc = await io.read(file);

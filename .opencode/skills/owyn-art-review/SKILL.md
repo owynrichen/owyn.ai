@@ -19,6 +19,10 @@ Load `owyn-blender-conventions` first. Screenshots go to the share's `review/<id
 
 ## In the repo
 
+- Likeness suite (required for every head): `npm run art:likeness-test -- --glb public/models/<id>.glb --label <id>`,
+  then `-- --compare <previous run> <new run>`. Read the numbers, not the sheets (they show Owyn's face); point
+  Owyn to `review/likeness-tests/<run id>/sheets/` on the share. See `docs/art/likeness-tests.md`.
+
 - `npx @gltf-transform/cli inspect public/models/<id>.glb`: within the budget in `owyn-likeness` §5; all target names present (see `owyn-export` §5).
 - `npm run dev` and load the head: lip-sync a few sentences, idle blink, check on a phone (frame rate, load time over a throttled connection).
 

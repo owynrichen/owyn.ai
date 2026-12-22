@@ -75,6 +75,21 @@ Main risks: likeness from casual photos (A) is generic: treat A as a stand-in; b
 - Shape keys on the helper parts block `modifier_apply`: `shape_key_clear()` first. Windows SMB can lag a few
   seconds after copying scripts to `scripts/`; retry the `exec` if the file "doesn't exist".
 
+## 3b. Every new head runs the likeness suite
+
+Before handing a head to `owyn-art-review`, run `npm run art:likeness-test -- --glb public/models/<id>.glb --label <id>`
+and `npm run art:likeness-test -- --compare <current head's run> <new run>` (`docs/art/likeness-tests.md`). Report the
+per-region deltas (eyes/lids, mouth, edges, open-mouth `innerLift`) on the bead; a `REGRESSION` needs a reason.
+Lessons from head-owyn-a2 (2026-12-22):
+- Size eyeballs anatomically (~12-13 mm radius), not from the MPFB helper bbox (cornea bulge -> 15.5 mm spheres
+  that poke through the lids). Lids must rest on the eye in every shape key (`head_a2_lids.py`).
+- Don't smart-project the face: seams through the lips become hard lines. One conformal face island.
+- Faces that face away from the projection camera (inner lip roll, mouth interior) must not get flat skin fill:
+  they show when the mouth opens. Give them lip colour / dark interior; check `mouth.*.innerLift`.
+- Bake into a new image; re-packing an appended image can keep its old pixels in the export.
+- Projecting the texture onto the generic geometry moves painted features to the mesh's positions: landmark scores
+  on the eyes can drop even when the clay looks better. Fix geometry toward the photo first.
+
 ## 4. Required shape keys (exact names, case-sensitive)
 
 Every mesh that deforms carries the same key set (missing keys may be omitted on eyes/teeth/tongue, but on `head` all 67 must exist). The client keys off these names via `morphTargetDictionary`.

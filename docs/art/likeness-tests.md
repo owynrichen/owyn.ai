@@ -1,0 +1,113 @@
+# Likeness tests
+
+`npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
+last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
+is a generic template with a projected texture.
+
+```sh
+npm run art:check-pc                                   # share mounted (photos, results and sheets live there)
+npm run art:likeness-test                              # public/models/head.glb, default photo set
+npm run art:likeness-test -- --glb public/models/head-owyn-a2.glb --label head-owyn-a2
+npm run art:likeness-test -- --compare <runA> <runB>   # per-metric deltas; exits 1 on a regression
+npm run art:likeness-test -- --setup                   # Python env + model only
+```
+
+Options: `--photos <json>` and `--set <name>` (photo sets, default `data/art/likeness-photos.json`), `--run-id`,
+`--label`, `--size` (crop px, default 768), `--no-history` (trial runs). Env: `OWYN_LIKENESS_PYTHON`,
+`OWYN_FACE_LANDMARKER`, `OWYN_CHROME` (Chrome/Chromium binary), `OWYN_LIKENESS_PORT` (Vite, default 5297).
+
+## How it works
+
+```mermaid
+flowchart LR
+  P[Photos on the share] -->|mp.py photos: MediaPipe, crop, EXIF focal| PL[photo landmarks + intrinsics]
+  G[head GLB] -->|render.ts: src/head.ts loader, headless Chrome| MR[front + 3/4 renders]
+  MR -->|MediaPipe + raycast| M3[3D landmarks on the model]
+  M3 --> PNP[mp.py pnp: camera per photo]
+  PL --> PNP
+  PNP -->|render at photo camera, crop, focal| R[renders + clay renders]
+  R -->|MediaPipe| RL[render landmarks]
+  PL --> MET[metrics.ts]
+  RL --> MET
+  MET --> J[results.json + sheets on the share]
+  MET --> H[data/art/likeness-history.jsonl: aggregates only]
+```
+
+1. **Photos** (`tools/likeness/mp.py photos`, offline MediaPipe Face Landmarker, Apache-2.0): EXIF-upright, face
+   detected (photos without a face are skipped), square crop around the face scaled to 768 px, intrinsics from
+   EXIF `FocalLengthIn35mmFilm` (fallback 26 mm). Landmarks and ARKit-style blendshapes are recorded.
+2. **Renderer** (`tools/likeness/render.ts` in headless Chrome via Playwright, SwiftShader WebGL, served by Vite):
+   the GLB is parsed by `src/head.ts`, the same loader the client uses (meshopt, WebP, morph targets), so the
+   test sees what visitors see. Lighting is fixed and neutral (hemisphere + soft headlight, no shadows) rather
+   than the site's, so lighting changes on the site don't move the scores.
+3. **Pose**: the model is rendered front and at ±30°; MediaPipe landmarks on those renders are raycast onto the
+   mesh to get 3D model landmarks. For each photo, OpenCV `solvePnP` on rigid landmarks (forehead, nose, eye
+   corners, upper face outline; not lids, mouth or jaw) gives the camera; the head is rendered at that camera,
+   crop and focal length. A photo with an open mouth (MediaPipe `jawOpen` > 0.25) is rendered with its own
+   blendshapes applied.
+4. **Open mouth**: the photos are closed-mouth, so the mouth is also rendered at the most frontal photo's camera
+   with `jawOpen` 0.5, `viseme_aa` and `viseme_O` (plus closed) to test what talking shows.
+5. **Metrics** (`tools/likeness/metrics.ts`, unit-tested with synthetic inputs in `metrics.test.ts`).
+
+## Metrics
+
+Per photo, then averaged over photos (`aggregate`). Lower is better except `ovalIou` and `ssim`.
+
+| Key | Meaning |
+| --- | --- |
+| `nme` | Landmark error: render landmarks similarity-aligned (2D Umeyama) to the photo's, mean distance over the 468 mesh points / interocular distance (outer eye corners). |
+| `region.<r>` | Same per region: `eyes`, `upperLids` (upper-lid contours), `brows`, `nose`, `mouth`, `jaw`, `outline` (face oval). |
+| `eyeApertureErr` | Mean \|aperture(render) − aperture(photo)\| over both eyes (lid gap / eye width). `eyeApertureRatio` (per photo only) shows the direction: > 1 = eyes more open than Owyn's. Eye metrics are skipped for photos where Owyn blinks (`eyeBlink` > 0.4). |
+| `ovalIou` | IoU of the face-oval polygons (MediaPipe oval landmarks) in the shared camera frame: outline/placement. |
+| `color.globalDE` | CIELAB ΔE (76) of the face-oval mean colour, before white balance: baked light + tone together. |
+| `color.regions.<r>` | ΔE per patch (`forehead`, `cheeks`, `upperLip`, `chin`) after scaling the render's linear RGB so its oval mean matches the photo's (von Kries). Separates relative tone (a dark upper-lip patch) from global light. |
+| `edge.upperLip`, `edge.lids` | Hard-edge score in the mustache band (nose base to upper-lip outline) and the upper-lid bands: mean L* per 1-px row across the band (rows parallel to the eye line), steepest step, render vs photo: `max(0, log2(render / photo))`. 0 = no sharper than the photo, 1 = twice as sharp. Averaging along the band cancels pores and stubble, so it picks up coherent lines (texture seams, painted lines). |
+| `ssim` | SSIM of greyscale L* in 8×8 windows inside the photo's face oval (no warping: the render is at the photo's camera). Structural, weak while the texture is a projection. |
+| `mouth.<state>.innerLift` | Open-mouth states (`closed`, `jawOpen50`, `aa`, `O`), render only: how much lighter (L*) the band just inside the mouth opening is than the lips. Inner lips and the mouth interior should not be lighter than the vermilion; skin-coloured inner lips (head-owyn-a) are. |
+| `mouth.<state>.upperLipEdge` | `edge.upperLip` for the open-mouth render against the frontal photo. |
+
+`--compare` uses only photos that have scores in both runs, marks a metric `better`/`worse` when it moves ≥ 3 %
+(and ≥ 0.001), and `REGRESSION` when it gets ≥ 6 % worse.
+
+## Outputs and privacy
+
+- Share `review/likeness-tests/<run id>/`: `results.json` (per photo and aggregate, pose, raw edge values, GLB
+  sha256), `sheets/<photo>.png` (photo | render | 50/50 overlay | clay render | landmark-error heatmap: render
+  landmarks green → red at ≥ 0.1 IOD, photo landmarks white) and `sheets/open-<state>.png`; `work/` holds crops,
+  renders and landmarks. All photo-derived: **share only, never git**. Agents must not open photos, crops,
+  textured renders or sheets (that sends Owyn's face to a model API); `work/*_clay.png` and `model_0_clay.png`
+  are safe to look at.
+- `data/art/likeness-history.jsonl` (committed): one line per run with the run id, date, label, GLB name and
+  sha256, photo set, counts and aggregate numbers only (no landmarks, no images).
+- Everything runs on the Mac. Python env `~/.cache/owyn-ai/likeness-py` (`tools/likeness/requirements.txt`,
+  created with `uv`); the Face Landmarker model is downloaded once from Google's MediaPipe bucket and checked by
+  sha256. No identity/face-recognition embeddings are used (InsightFace/ArcFace weights are non-commercial).
+
+## Photo sets
+
+`data/art/likeness-photos.json` lists sets (folder relative to the share root + file names). The default set
+`head-jpg-2026-12` is the 9 usable frames from owyn-9ah.3 (the 5 without a detectable face are left out; any
+photo without a face is skipped anyway). Add a set for the Scaniverse capture or a new controlled photo set
+(owyn-9ah.10) and pass `--set`.
+
+## Known limits
+
+- Generic head: absolute scores are poor; compare runs of the same photo set.
+- The head is bald with painted hair colour; photos have hair. The outline/jaw metrics and MediaPipe's fit around
+  the forehead and ears suffer most; landmarks on 3/4 views (|yaw| > 40°) are partly hallucinated on both sides,
+  and a render with no detected face (e.g. at 60° yaw) drops that photo.
+- Landmarks on the render follow painted features as well as geometry: a texture projected from the front photo
+  can score well on that photo even where the geometry differs. Look at clay renders too.
+- Colour is compared after a global white balance only; baked light in the photo projection is still in the
+  regional numbers. Lighting is neutral, not the site's.
+- Open-mouth metrics are render-only (no open-mouth photos yet); they check colour continuity, not likeness.
+- SwiftShader rendering is slow (~1 min per run) and may differ slightly from GPU rendering.
+
+## Baseline
+
+| Run | nme | eyes | upperLids | eyeApertureErr | edge.upperLip | edge.lids | color.upperLip | jawOpen50 innerLift |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `baseline-head-owyn-a` (shipped head.glb) | 0.075 | 0.047 | 0.046 | 0.092 | 1.00 | 0.18 | 8.8 | 8.6 |
+| `head-owyn-a2-candidate` | 0.076 | 0.059 | 0.060 | 0.086 | 0.71 | 0.22 | 5.5 | 0 |
+
+(8 photos common to both runs; full numbers in `data/art/likeness-history.jsonl`.)

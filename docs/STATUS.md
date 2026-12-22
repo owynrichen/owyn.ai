@@ -13,7 +13,9 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
   speaks it per sentence in Owyn's voice -> the mouth follows timed visemes (`docs/architecture/session-protocol.md`).
   ~0.8 s to first text, ~1.7-1.9 s to first audio locally.
 - **Art workflow** ported from wiz-war as `owyn-*` skills (`docs/art/pipeline.md`). 14 HEIC photos are on the
-  share in `owyn.ai-assets/Head/`.
+  share in `owyn.ai-assets/Head/`. head-owyn-a ships as `/models/head.glb`.
+- **Likeness tests**: `npm run art:likeness-test` scores a head GLB against the photos (`docs/art/likeness-tests.md`);
+  baseline recorded for head-owyn-a. head-owyn-a2 (eyelid + lip/mouth fixes) is a candidate awaiting Owyn's review.
 
 ## Next (see beads for detail)
 
@@ -25,3 +27,4 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
 
 - Persona brief (drop it into the overlay's `persona.md`).
 - Scaniverse head scan.
+- Review head-owyn-a2 vs a (sheets on the share, see beads).

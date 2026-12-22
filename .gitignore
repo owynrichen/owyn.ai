@@ -54,3 +54,4 @@ tools/artpc.local.json
 public/models/*.raw.glb
 # heads carry photo-derived textures: commit only after Owyn approves (force-add that file)
 public/models/*.glb
+__pycache__/

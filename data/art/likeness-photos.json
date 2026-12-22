@@ -1,0 +1,21 @@
+{
+  "default": "head-jpg-2026-12",
+  "sets": {
+    "head-jpg-2026-12": {
+      "dir": "Head/jpg",
+      "note": "Usable frames from owyn-9ah.3 (MediaPipe finds a face). Handheld phone shots; 4632CFA3 blinks (eye metrics skipped automatically).",
+      "default_focal35": 26,
+      "photos": [
+        "5707B484-4998-4F11-A2D2-55AF16B09262.jpg",
+        "5C52B62A-C0FC-4012-AE1A-E23D6304D09B.jpg",
+        "A89B5DFD-0608-4A14-8CC1-0D39E70D4719.jpg",
+        "8CC27812-43D8-40DC-8CA3-EDBEB9DE1541.jpg",
+        "4632CFA3-4FE6-426D-8C0C-E4D94C3A0763.jpg",
+        "F3E4F987-0BAD-4FC6-8BC6-7123E7986D4C.jpg",
+        "BCB6CD7C-940F-42DD-B70C-4193E7C19E5A.jpg",
+        "E5AFA2A0-A8A9-492C-9832-90031EFF4DD1.jpg",
+        "F66CE51B-A858-4D86-8330-04FCCA17CE34.jpg"
+      ]
+    }
+  }
+}

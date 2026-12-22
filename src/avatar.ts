@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { parseHeadGlb, type MorphMap } from './head';
 import type { VisemeWeights } from './player';
 
 const HEAD_URL = '/models/head.glb';
@@ -40,7 +39,7 @@ export function createAvatar(container: HTMLElement) {
   scene.add(ground);
 
   // morph target bindings of a loaded head: name -> list of [mesh, index]
-  let morphs: Map<string, Array<[THREE.Mesh, number]>> | null = null;
+  let morphs: MorphMap | null = null;
   const target: VisemeWeights = {};
   const current: VisemeWeights = {};
 
@@ -49,17 +48,8 @@ export function createAvatar(container: HTMLElement) {
   async function loadHead() {
     const res = await fetch(HEAD_URL);
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + HEAD_URL : `HTTP ${res.status}`);
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    const gltf = await loader.parseAsync(await res.arrayBuffer(), '/models/');
-    const map = new Map<string, Array<[THREE.Mesh, number]>>();
-    gltf.scene.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.morphTargetDictionary) return;
-      for (const [name, idx] of Object.entries(mesh.morphTargetDictionary)) {
-        if (!map.has(name)) map.set(name, []);
-        map.get(name)!.push([mesh, idx]);
-      }
-    });
+    const { scene: model, morphs: map } = await parseHeadGlb(await res.arrayBuffer(), '/models/');
+    const gltf = { scene: model };
     // frame the head: centre it where the placeholder was
     const box = new THREE.Box3().setFromObject(gltf.scene);
     const size = box.getSize(new THREE.Vector3());

@@ -12,7 +12,8 @@
     "art:check-pc": "node tools/check-artpc.mjs",
     "art:paths": "node tools/art-share.mjs paths",
     "art:sync": "node tools/art-share.mjs sync",
-    "test": "vitest run"
+    "test": "vitest run",
+    "art:likeness-test": "tsx tools/likeness/run.ts"
   },
   "dependencies": {
     "three": "^0.187.0",
@@ -21,8 +22,11 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/pngjs": "^6.0.5",
     "@types/three": "^0.187.0",
     "@types/ws": "^8.18.2",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"

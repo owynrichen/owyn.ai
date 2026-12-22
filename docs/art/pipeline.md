@@ -39,3 +39,28 @@ Stand-in head for lip-sync, rebuilt by scripts in `tools/blender/` (copied to th
 
 Rejected: `face-to-blendshape-3d` (a 478-vertex face mask, not a head; heuristic morphs; loads its model from a
 CDN), `photo2head-studio` (no licence, so not usable; built-in cloud upload paths).
+
+## Likeness tests
+
+Every new head is scored against the photos with `npm run art:likeness-test -- --glb <head.glb> --label <id>`
+and compared with the current head (`-- --compare <runA> <runB>`): the shipped GLB rendered by the client's
+three.js loader in headless Chrome at each photo's pose, then landmark, outline, colour, hard-edge and open-mouth
+metrics. Details, metric meanings and limits: `docs/art/likeness-tests.md`. Images stay on the share
+(`review/likeness-tests/<run id>/`); only aggregate numbers go to `data/art/likeness-history.jsonl`.
+
+## head-owyn-a2 (fix candidate, 2026-12-22)
+
+Owyn's feedback on head-owyn-a: eyelids look wrong; a hard "mustache" line at the upper lip that shows when the
+mouth opens. Rebuilt from `source/head-owyn-a.blend` by scripts in `tools/blender/` (order in
+`head_a2_init.py`): `head_a2_init` (copy into scene `owyn-head-a2`, a2-prefixed datablocks) → `head_a2_eyes`
+(eyeballs 15.5 → 12.8 mm radius: the helper-bbox spheres poked through the lids; iris re-sized) → `head_a2_lids`
+(lids pushed out of the eyeballs with a smooth falloff, every shape key) → clay ortho front render →
+`fit_projection.py` (Mac: per-landmark residual warp, `fit2.json`) → `head_a2_eyefit` (lid/eye-corner region
+moved ≤ 4 mm toward the photo's lids) → `head_a2_lids` → render → `fit_projection.py` → `head_a2_texture`
+(one conformal face UV island instead of ~300 smart-project seams through the lips; landmark-aligned projection;
+blurred photo instead of flat skin fill where the face is grazing/hidden; inner lip roll lip-coloured and the
+mouth interior dark, so opening the mouth no longer shows a skin-coloured band) → export (selection) →
+`art-glb.mjs fix` (now also strips the asset-id prefix from mesh names) → optimise.
+
+Gotcha: re-baking into an image appended from another .blend kept its old packed PNG and the glTF exporter
+shipped that; the a2 scripts always bake into a new image.
