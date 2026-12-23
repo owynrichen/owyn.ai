@@ -84,7 +84,8 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
   landmarks green → red at ≥ 0.1 IOD, photo landmarks white) and `sheets/open-<state>.png`; `work/` holds crops,
   renders and landmarks. All photo-derived: **share only, never git**. Agents must not open photos, crops,
   textured renders or sheets (that sends Owyn's face to a model API); `work/*_clay.png` and `model_0_clay.png`
-  are safe to look at.
+  are safe to look at, as are `work/clayhair_{0,30}.png` and `work/clayhair-{eyes,eyes30,mouth,mouth30}.png` (clay
+  skin with the shipped hair, lashes and eye bands; the hair atlas is synthetic) for hair review.
 - `data/art/likeness-history.jsonl` (committed): one line per run with the run id, date, label, GLB name and
   sha256, photo set, counts and aggregate numbers only (no landmarks, no images).
 - Everything runs on the Mac. Python env `~/.cache/owyn-ai/likeness-py` (`tools/likeness/requirements.txt`,
@@ -123,6 +124,7 @@ photo without a face is skipped anyway). Add a set for the Scaniverse capture or
 | `head-owyn-a4-candidate-3` | 0.067 | 0.046 | 0.045 | 0.145 | 0.58 | 0.26 | 15.5 | 0 |
 | `head-owyn-a5-candidate` | 0.068 | 0.050 | 0.050 | 0.145 | 0.32 | 0.29 | 7.7 | 0 |
 | `head-owyn-a6-candidate` | 0.066 | 0.047 | 0.044 | 0.170 | 0.53 | 0.27 | 7.1 | 0 |
+| `202612231515-head-owyn-a7` (v2) | 0.067 | 0.043 | 0.042 | 0.083 | 0.60 | 0.02 | 14.2 | 0 |
 
 (8 photos common to each pair of runs; full numbers in `data/art/likeness-history.jsonl`.) Hair metrics, a2 → a3:
 `hair.hairlineErr` 0.135 → 0.257 (a3 follows Owyn's "near-normal hairline", the photos measure higher; a2's

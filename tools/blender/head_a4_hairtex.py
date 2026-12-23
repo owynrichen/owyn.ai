@@ -37,7 +37,7 @@ def srgb(c):
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
 
 
-BEARD_T = srgb(np.array([0.50, 0.32, 0.18]) * 0.55)    # brown strand colour in the colour columns
+BEARD_T = srgb(np.array([0.50, 0.32, 0.18]) * 0.55 * globals().get("BEARD_T_SCALE", 1.0))    # brown strand colour in the colour columns
 GREY_T = srgb(np.array([0.74, 0.68, 0.58]))             # light grey strands (Owyn: light grey patches at the chin)
 
 
@@ -84,8 +84,12 @@ for c, r in tiles(13, 14):
     strands(c, r, rng.integers(30, 40), 7.0, 2.8, 2.4, 3.2, 0.55, rag=0.15, colours=cl, lum=(0.85, 1.0), margin=4)
 for c, r in tiles(14, 15):
     strands(c, r, rng.integers(6, 10), 11.0, 3.5, 1.6, 0.6, 0.65, margin=18, rag=0.05)
+LASH_TEX = globals().get("LASH_TEX", None)   # a7: (count, root px, tip px): fine separate lashes, not a3's thick comb
 for r in (0, 1):
-    strands(15, r, 3, 24.0, 7.0, 0.8, 0.0, 0.75, curve=0.12, margin=30, rag=0.02)   # as thick as a3's lashes
+    if LASH_TEX:
+        strands(15, r, LASH_TEX[0], LASH_TEX[1], LASH_TEX[2], 0.6, 0.0, 0.8, curve=0.1, margin=26, rag=0.02, drift=6.0)
+    else:
+        strands(15, r, 3, 24.0, 7.0, 0.8, 0.0, 0.75, curve=0.12, margin=30, rag=0.02)   # as thick as a3's lashes
 for r in (2, 3):
     strands(15, r, 3, 7.2, 2.8, 2.4, 2.8, 0.6, margin=24, colours=[np.array(GREY_T)], lum=(0.9, 1.0))
 

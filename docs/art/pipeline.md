@@ -137,3 +137,27 @@ in the lower half. UVs point into a 64 px procedural gradient painted into a fre
 preview texture: dark lip-red at the rim, gums/palate a little pinker behind the upper teeth, near black at the back.
 GLB 3.73 MB. The suite's `mouth.<state>.holePx` (docs/art/likeness-tests.md) checks for background through the mouth.
 The moustache's worst lip clearance is 1.15 mm (jawOpen); mouthFunnel 1.36 mm (a4 crossed by 0.55 mm).
+
+## head-owyn-a7 (candidate, 2026-12-23)
+
+Quick fixes from Owyn's review of a6 (owyn-9ah.36/.35). His eye overrides the suite's photo medians here: hair, beard
+and moustache were too light and the moustache too faint. `head_a7_build.py` runs the a6 steps with:
+
+- **Colours** (linear vertex colours; grey chin patches unchanged): scalp `[0.32, 0.185, 0.095]` → `[0.224, 0.13,
+  0.067]` (x0.7), beard `[0.72, 0.52, 0.33]` → `[0.374, 0.27, 0.172]` (x0.52), moustache `[0.95, 0.75, 0.52]` →
+  `[0.446, 0.322, 0.205]` (a6 beard x0.62: denser, so a touch lighter reads the same), scalp underpaint and the
+  brown strands in the grey-patch tiles darker to match. hair.py render L* (8 photos): beard 39.4 → 32.0, moustache
+  39.0 → 27.4 (photos 36.7 / 52.4).
+- **Moustache**: `MOUSTACHE_LAYERS` 2 → 4.5, `MU_SOFT` 6 → 3 mm; `MU_CLEAR` drops moustache cards that come within
+  1.3 mm of the upper lip in any head key (7 cards), worst lip clearance 1.7 mm (mouthUpperUpLeft). The client no
+  longer raises the alpha cutoff on beard and moustache in soft mode (`src/hair.ts`).
+- **Lashes** (`LASH_MARGIN`, `LASH`, hairtex `LASH_TEX`): roots on the lid margin along the fitted MediaPipe lid
+  contours (a front ray at each sample finds the lid's front edge), tucked 0.1–0.4 mm under the skin with staggered
+  depth and height; 0.6 mm apart (upper), 7.2 mm, three segments curling up; lower lashes sparse (every 1.8 mm, 25 %
+  skipped, none in the outer 20 %), 2.8 mm and pointing down the lid. Atlas tiles: 2 strands, 10 → 2.5 px (a3's
+  were 24 → 7 px, a dark comb). Lashes now take every head key that moves them: the lower lashes floated ~2 mm below
+  the lid in smiles because they skipped the mouth/cheek keys that raise the lower lid (owyn-9ah.35).
+- Result: facial-hair 10.2k tris (139 lash cards), GLB 3.83 MB. Suite vs a6 (v2, rendering as live): `edge.lids`
+  0.19 → 0.02, `eyeApertureErr` 0.146 → 0.083; colour regions worse by design (darker than the photo medians:
+  upperLip 7.1 → 14.2 ΔE, globalDE 11.4 → 12.7), `hair.hairlineErr` 0.10 → 0.15 (darker scalp edge).
+

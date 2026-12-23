@@ -207,6 +207,15 @@ async function main() {
       hits.forEach((h, k) => { if (h && !model3d[k]) model3d[k] = h; });
     }
     if (!model3d[1]) throw new Error('model landmarks not found (no face detected on the front render)');
+    // clay skin with the real (synthetic-texture) hair, lashes and eye bands: safe for agents to view (hair review)
+    await render({ ...camView(0), clayHair: true }, path.join(work, 'clayhair_0.png'));
+    await render({ ...camView(30), clayHair: true }, path.join(work, 'clayhair_30.png'));
+    for (const [nm, ids, yaw, pitch] of [['eyes', [168], 0, 5], ['eyes30', [159], 30, 5], ['mouth', [0, 17], 0, 0], ['mouth30', [0, 17], 30, 0]] as const) {
+      const pts = ids.map((k) => model3d[k]).filter((q): q is number[] => !!q);
+      if (!pts.length) continue;
+      const mc = [0, 1, 2].map((i) => pts.reduce((acc, q) => acc + q[i]!, 0) / pts.length);
+      await render({ ...mouthView(mc, yaw, pitch), w: 768, h: 768, fullW: 768, fullH: 768, fy: (768 * 0.4) / 0.09, clayHair: true }, path.join(work, `clayhair-${nm}.png`));
+    }
 
     // 4. pose per photo (PnP on rigid landmarks), render textured + clay at that camera
     writeJson(path.join(work, 'pnp-in.json'), { model: model3d, photos });

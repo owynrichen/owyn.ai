@@ -25,6 +25,7 @@ export interface View {
   R: number[][];
   t: number[];
   clay?: boolean;
+  clayHair?: boolean; // clay skin/eyes/teeth, but the hair, lashes and eye bands as shipped (hair review; safe to view)
   morphs?: Record<string, number>;
   background?: number; // default grey; the mouth-hole check renders against magenta
   hideHair?: boolean; // hair cards hidden (the mouth-hole check: far-cheek beard would cover the hole)
@@ -132,7 +133,8 @@ function setView(v: View) {
     for (const [mesh, idx] of morphs.get(name) ?? []) mesh.morphTargetInfluences![idx] = val;
   }
   for (const [mesh, mat] of original) {
-    mesh.material = v.clay ? clayMat : mat;
+    const hairMesh = isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge || mesh.userData.eyeBand;
+    mesh.material = v.clay || (v.clayHair && !hairMesh) ? clayMat : mat;
     mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand));
     if (mesh.name === 'head' && !Array.isArray(mesh.material)) {
       const m = mesh.material;

@@ -163,7 +163,7 @@ const ROWS = [
   { off: 1, a: 0 }, // over the lid
 ];
 
-function makeBand(color: THREE.Color, mat: THREE.Material, gap: number[]) {
+function makeBand(color: THREE.Color, mat: THREE.Material, gap: number[], seamA = 1) {
   const g = new THREE.BufferGeometry();
   const n = BINS * ROWS.length;
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -171,7 +171,7 @@ function makeBand(color: THREE.Color, mat: THREE.Material, gap: number[]) {
   for (let b = 0; b < BINS; b++)
     ROWS.forEach((row, k) => {
       const fade = THREE.MathUtils.smoothstep(gap[b]!, 0.04, 0.3); // thin out into the corners
-      col.set([color.r, color.g, color.b, row.a * fade], (b * ROWS.length + k) * 4);
+      col.set([color.r, color.g, color.b, (row.off === 0 ? seamA : row.a) * fade], (b * ROWS.length + k) * 4);
     });
   g.setAttribute('color', new THREE.BufferAttribute(col, 4));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -234,7 +234,8 @@ export function setupEyes(root: THREE.Object3D) {
       eyeCorners: { value: corners(margin.gap) },
     };
     patchEye(mesh.material as THREE.Material, uniforms);
-    const bands = [makeBand(new THREE.Color(0, 0, 0), occMat, margin.gap), makeBand(new THREE.Color(1, 0.88, 0.86), tearMat, margin.gap)];
+    // occlusion: peak on the eyeball side, lighter on the seam itself, where the lash roots already darken the lid line
+    const bands = [makeBand(new THREE.Color(0, 0, 0), occMat, margin.gap, 0.5), makeBand(new THREE.Color(1, 0.88, 0.86), tearMat, margin.gap)];
     bands[0]!.name = `eye-occ-${side ? 'R' : 'L'}`;
     bands[1]!.name = `eye-tear-${side ? 'R' : 'L'}`;
     for (const b of bands) b.userData.eyeBand = true;

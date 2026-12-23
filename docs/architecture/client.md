@@ -408,7 +408,9 @@ cut the eyeball.
   seam, gone ~0.26 rad down) and a lighter one above the lower lid; the catchlight and clearcoat are occluded too, so
   there is no highlight in the lid's shadow. `eyeedge` darkens and warms the sclera toward the corners.
 - **Occlusion band** (`eyeocc`): a 4-row transparent strip per eye straddling the upper-lid seam (from 0.18 rad onto
-  the eyeball, peak at the seam, fading over the lid), black with vertex alpha ≤ 0.4, no depth write, polygon offset.
+  the eyeball, peak just inside the seam, fading over the lid), black with vertex alpha ≤ 0.4 (0.55 x 0.4 on the
+  eyeball side, 0.5 x 0.4 on the seam itself: the lash roots already shade the lid line, and both at full strength
+  read as a hard dark line; owyn-9ah.36), no depth write, polygon offset.
 - **Tearline** (`tear`): the same strip along the lower-lid margin, a glossy (roughness 0.15) pinkish-white with
   alpha ≤ 0.35 and smooth eyeball normals (a folded strip glinted in spikes), so the lower seam reads as a wet
   meniscus instead of a cut.
@@ -437,13 +439,15 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   every alpha-tested material now uses custom blending (rgb replaced, alpha added; `coverageAlpha()`), so hair
   stays opaque over skin and soft only at the silhouette.
 - **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25): each hair mesh is drawn twice. The core pass is
-  the alpha-to-coverage pass above with its cutoff raised from 0.4 to 0.55 (brows 0.7) and depth write; the edge pass
+  the alpha-to-coverage pass above with its cutoff raised from 0.4 to 0.55 (brows 0.7; beard and moustache, atlas
+  columns 10–13, keep the GLB's 0.4: the raised cutoff made them faint, owyn-9ah.36) and depth write; the edge pass
   (a child mesh sharing geometry and morph influences, `renderOrder` 3, no shadow) is alpha-blended with depth test
   and no depth write, and draws only the fringe below the core's cutoff, so the strand tips fade into skin and
   background instead of stepping through 4 MSAA coverage levels. Cards in the edge pass aren't sorted; since it only
   holds faint fringes over an opaque core, order errors don't show. Lashes (atlas column 15, rows 0–1, on cards
-  within 3 cm of an eye and under 2 cm above it) are drawn only in the edge pass: ≤ 80 % opacity (45 % for the
-  lower lashes), tapering to 30 % at the tip, darker at the root. Brows fade in over the first 30 % of the card from
+  within 3 cm of an eye and under 2 cm above it) are drawn only in the edge pass: ≤ 85 % opacity (50 % for the
+  lower lashes), fading in over the first 12 % of the card (the roots don't form a line along the lid), tapering to
+  45 % at the tip, a little lighter toward the tip, with a much weaker strand sheen than the brows (head-owyn-a7). Brows fade in over the first 30 % of the card from
   the root. Options compared: alpha-to-coverage alone (4 levels on phones, visible stepping); alpha hash + TAA (needs
   motion vectors through morphs and a history buffer; ghosting on lips and blinks); dithered alpha + blur (a
   full-screen pass, softens the face too); FXAA/SMAA (MSAA already handles geometric edges, and they don't fix

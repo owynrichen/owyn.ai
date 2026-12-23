@@ -12,7 +12,8 @@ import * as THREE from 'three';
  * tangent from screen-space UV derivatives, per-strand shift jitter from the texel's luminance, forward scattering
  * through thin edges when lit from behind, root occlusion, and mip-aware sharpened alpha-to-coverage (strands stay
  * visible in lower mips; no sorting, depth is written). setSoft(true) (v2 high/mid) adds an alpha-blended edge pass
- * for the fringe below a raised core cutoff and the lashes (tapered, darker at the root); brows fade in at the root.
+ * for the fringe below a raised core cutoff (scalp only: beard and moustache keep the GLB's cutoff) and the lashes
+ * (tapered, lighter toward the tips); brows fade in at the root.
  *
  * Motion: a few damped springs at reference points around the hair (crown, front, sides, back, chin). Each spring's
  * tip lags its point on the moving head in world space; the lag, in head space and clamped, bends the cards in the
@@ -49,6 +50,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairCentre: { value: Array.from({ length: N_SPRINGS }, () => new THREE.Vector3()) },
     hairGain: { value: 1 },
     hairCut: { value: 0.4 }, // core-pass alpha cutoff (raised when the soft edge pass is on)
+    hairBaseCut: { value: 0.4 }, // the GLB's cutoff: beard and moustache keep it (a raised cutoff makes them faint)
     hairSoft: { value: 0 },
     hairEyes: { value: [new THREE.Vector3(1e3, 0, 0), new THREE.Vector3(1e3, 0, 0)] }, // world; lashes lie near them
   };
@@ -74,7 +76,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
   for (const m of mats) patchMaterial(m, uniforms);
-  uniforms.hairCut.value = mats.values().next().value!.alphaTest;
+  uniforms.hairCut.value = uniforms.hairBaseCut.value = mats.values().next().value!.alphaTest;
 
   // soft edge pass: the same cards again, alpha-blended (depth test, no depth write) after the opaque core, for the
   // strand fringe below the core's cutoff and the whole of the lashes; hidden until setSoft(true)
@@ -192,7 +194,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-2' : 'owyn-hair-2');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-3' : 'owyn-hair-3');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -229,7 +231,7 @@ varying float vHairLow;`,
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float hairCut;\nuniform float hairSoft;\nvarying float vHairLash;\nvarying float vHairLow;')
+      .replace('#include <common>', '#include <common>\nuniform float hairCut;\nuniform float hairBaseCut;\nuniform float hairSoft;\nvarying float vHairLash;\nvarying float vHairLow;')
       .replace(
         '#include <alphatest_fragment>',
         `#ifdef USE_MAP
@@ -244,19 +246,22 @@ varying float vHairLow;`,
 {
   float along = 1.0 - fract(4.0 * vMapUv.y);
   float brow = vMapUv.x >= 0.875 ? 1.0 - vHairLash : 0.0;
-  // lashes: tapered, darker toward the root (where they leave the lid)
-  diffuseColor.rgb *= mix(1.0, mix(0.45, 1.0, smoothstep(0.0, 0.7, along)), vHairLash);
+  // beard and moustache (atlas columns 10-13) keep the GLB's cutoff: the raised soft-mode cutoff thinned them out
+  float cutR = vMapUv.x >= 0.625 && vMapUv.x < 0.875 ? hairBaseCut : hairCut;
+  // lashes: a little lighter toward the tips (no darkening at the root: the eye-occlusion band already shades the
+  // lid line, and both together read as a hard dark line)
+  diffuseColor.rgb *= mix(1.0, mix(0.9, 1.15, smoothstep(0.2, 1.0, along)), vHairLash);
 #ifdef HAIR_EDGE
   float a = diffuseColor.a;
-  float fringe = a * (1.0 - smoothstep(hairCut - 0.15, hairCut, a));
-  float lashA = a * mix(0.8, 0.45, vHairLow) * (1.0 - 0.7 * pow(along, 1.3));
+  float fringe = a * (1.0 - smoothstep(cutR - 0.15, cutR, a));
+  float lashA = a * mix(0.85, 0.5, vHairLow) * (1.0 - 0.55 * pow(along, 1.2)) * smoothstep(0.0, 0.12, along); // roots fade into the lid
   a = mix(fringe, lashA, vHairLash);
   a *= mix(1.0, smoothstep(0.0, 0.3, along), brow); // brows fade into the skin at the root
   if (a < 0.02) discard;
   diffuseColor.a = a;
 #else
   if (hairSoft > 0.5 && vHairLash > 0.5) discard; // the edge pass draws the lashes
-  float cut = hairCut + 0.15 * brow * hairSoft;
+  float cut = cutR + 0.15 * brow * hairSoft;
   diffuseColor.a = clamp((diffuseColor.a - cut) / max(fwidth(diffuseColor.a), 1e-4) + 0.5, 0.0, 1.0);
   if (diffuseColor.a <= 0.0) discard;
 #ifndef ALPHA_TO_COVERAGE
@@ -271,7 +276,7 @@ varying float vHairLow;`,
 #if defined(USE_MAP) && NUM_DIR_LIGHTS > 0
 {
   float along = 1.0 - fract(4.0 * vMapUv.y);
-  float strandRegion = vMapUv.x < 0.875 ? 1.0 : 0.4;   // brows/lashes: weaker sheen
+  float strandRegion = vMapUv.x < 0.875 ? 1.0 : 0.4 - 0.3 * vHairLash;   // brows/lashes: weaker sheen (lashes: thin, else silvery)
   // strand tangent (root -> tip) from screen-space derivatives of position and UV
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
   vec2 dux = dFdx(vMapUv), duy = dFdy(vMapUv);

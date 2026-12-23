@@ -43,7 +43,13 @@ CHIN_KEEP = globals().get("CHIN_KEEP", 1.0)          # fraction of the brown (no
 EDGE_SOFT = globals().get("EDGE_SOFT", 1.0)          # scales the beard's cheek/neck density ramps
 MU_SOFT = globals().get("MU_SOFT", 0.0)              # moustache density ramp toward the corners/nose (m; 0 = flat)
 KEY_REGIONS = globals().get("KEY_REGIONS", False)    # facial-hair: per-card-region keys, zero deltas elsewhere
-TIP_CLEAR = 0.003
+# a7 lashes (owyn-9ah.36/.35): roots on the lid-margin vertices (as src/eyes.ts finds them) instead of front rays,
+# which put the lower lashes ~2 mm low on the lid's front face; narrower, sparser, curled, lighter cards
+LASH_MARGIN = globals().get("LASH_MARGIN", False)
+LASH = {"up_step": 0.0006, "up_len": 0.0072, "up_width": 0.0012, "low_step": 0.0018, "low_len": 0.0028,
+        "low_width": 0.0009, "colour": [0.075, 0.052, 0.036], "root_dark": 0.3, "tuck": 0.00025, "out": 0.0003,
+        **globals().get("LASH", {})}
+TIP_CLEAR = globals().get("TIP_CLEAR", 0.003)
 g2 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), g2)
 rng = np.random.default_rng(SEED)
@@ -202,7 +208,7 @@ def card(pts, nrms, width, taper, u0, u1, row, twist=0.0):
     return V, UV, NR, F
 
 
-BROWN = np.array([0.32, 0.185, 0.095])   # light brown (Owyn); the photos measure darker
+BROWN = np.array(globals().get("SCALP", [0.32, 0.185, 0.095]))   # light brown (Owyn); a7: darker (his review)
 BEARD = np.array(globals().get("BEARD", [0.50, 0.32, 0.18]))   # much lighter than a3: photos measure beard L* 38, moustache 53 (likeness suite)
 MOUSTACHE = np.array(globals().get("MOUSTACHE", [0.66, 0.45, 0.27]))
 WHITE = np.array([0.95, 0.95, 0.95])      # colour columns carry their own colour
@@ -369,7 +375,101 @@ for i in pick(brows, np.ones(len(P)), 0.0065 * 0.0016, 6.5):
 # lashes (as head_a3_hair): visible lid margins found by rays from the front; rigid on the margin triangle
 lash_info = {}
 bpy.context.view_layer.update()
-for en in ("eye-L", "eye-R"):
+
+
+LID_LM = {"up": ([33, 246, 161, 160, 159, 158, 157, 173, 133], [263, 466, 388, 387, 386, 385, 384, 398, 362]),
+          "low": ([33, 7, 163, 144, 145, 153, 154, 155, 133], [263, 249, 390, 373, 374, 380, 381, 382, 362])}
+
+
+def lid_margins(eo, step=0.0002):
+    """Per eye: upper and lower lid-margin polylines. x/z follow the fitted MediaPipe lid contours (the photo's lid
+    edge; their raycast depth is unreliable at the opening), resampled densely; at each sample a front ray finds the
+    lid's front edge (the first head hit in front of the eyeball, stepping away from the opening while the ray passes
+    through it), so the roots sit on the margin itself. Blender frame: forward is -Y."""
+    ec = np.array([(eo.matrix_world @ v_.co)[:] for v_ in eo.data.vertices])
+    c = ec.mean(0)
+    R = float(np.median(np.linalg.norm(ec - c, axis=1)))
+    out = {}
+    for nm_, (ia, ib) in LID_LM.items():
+        ids = min((ia, ib), key=lambda q: abs(float(L[q, 0].mean()) - c[0]))
+        xz = L[ids][:, [0, 2]]
+        seg = np.linalg.norm(np.diff(xz, axis=0), axis=1)
+        s_ = np.r_[0, np.cumsum(seg)]
+        t = np.linspace(0, s_[-1], max(int(s_[-1] / 0.0004), 8))
+        xz = np.stack([np.interp(t, s_, xz[:, 0]), np.interp(t, s_, xz[:, 1])], 1)
+        sgn = 1 if nm_ == "up" else -1
+        pts = []
+        for x_, z_ in xz:
+            for k in range(25):
+                zz = z_ + sgn * k * step
+                hh = bvh.ray_cast(Vector((x_, c[1] - 0.05, zz)), Vector((0, 1, 0)), 0.1)
+                rr = R * R - (x_ - c[0]) ** 2 - (zz - c[2]) ** 2
+                eye_y = c[1] - math.sqrt(rr) if rr > 0 else 1.0
+                if hh[0] is not None and hh[0][1] < eye_y + 0.0005:
+                    pts.append(np.array(hh[0][:]))
+                    break
+        out[nm_] = np.array(pts)
+    return c, R, out
+
+
+def resample(pts, step):
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    s = np.r_[0, np.cumsum(seg)]
+    t = np.arange(step / 2, s[-1], step)
+    return np.stack([np.interp(t, s, pts[:, k]) for k in range(3)], 1), t / s[-1]
+
+
+if LASH_MARGIN:
+    LC = np.array(LASH["colour"])
+    for en in ("eye-L", "eye-R"):
+        cen_e, R, marg = lid_margins(col.objects[en])
+        for upper in (True, False):
+            mp = marg["up" if upper else "low"]
+            if len(mp) < 3:
+                continue
+            step = LASH["up_step" if upper else "low_step"]
+            roots, fr = resample(mp, step)
+            roots = roots + rng.normal(0, step * 0.15, roots.shape) * np.array([1, 0, 0])
+            lash_info[f"{en}-{'up' if upper else 'low'}"] = len(roots)
+            vz = 1 if upper else -1
+            for j, r in enumerate(roots):
+                edge = abs(2 * fr[j] - 1)                       # 0 mid-lid, 1 at the corners
+                if not upper and (edge > 0.8 or rng.random() < 0.25):
+                    continue
+                # root: the anterior lid margin (a little forward/out of the eye-contact line), snapped to the lid
+                # and tucked under its surface so the strand leaves the skin (no gap, no floating)
+                rad = r - cen_e
+                rad /= np.linalg.norm(rad)
+                loc, nrm_s, tri_ = snap(r + np.array([0, LASH["out"], 0]))   # just behind the front edge, on the lid
+                # staggered depth and height: the roots don't line up into one dark line along the lid
+                p0 = loc - nrm_s * LASH["tuck"] * rng.uniform(0.4, 1.6) + np.array([0, 0, vz * rng.normal(0, 0.00012)])
+                ln = LASH["up_len" if upper else "low_len"] * (1 - 0.5 * edge ** 2) * rng.uniform(0.85, 1.12)
+                tq = roots[min(j + 1, len(roots) - 1)] - roots[max(j - 1, 0)]
+                tq /= np.linalg.norm(tq) + 1e-12
+                # out of the lid, then curling up (upper) / down (lower), fanning a little toward the corners
+                fan = np.array([np.sign(rad[0]) * 0.25 * edge, 0, 0])
+                if upper:
+                    dirs = [np.array([0, -1.0, 0.25]) + rad * 0.35 + fan, np.array([0, -0.7, 0.8]) + fan,
+                            np.array([0, -0.2, 1.0]) + fan * 1.5]
+                else:   # mostly down along the lid: pointing at the camera they read as dots
+                    dirs = [np.array([0, -0.55, -0.85]) + fan, np.array([0, -0.25, -1.0]) + fan,
+                            np.array([0, 0.05, -1.0]) + fan * 1.5]
+                pts = [p0]
+                for k_, dk in enumerate(dirs):
+                    pts.append(pts[-1] + dk / np.linalg.norm(dk) * ln * (0.4, 0.35, 0.25)[k_])
+                pts = np.array(pts)
+                nrm = np.cross(tq, dirs[0] / np.linalg.norm(dirs[0]))
+                nrm = nrm * (1 if nrm[1] < 0 else -1)
+                wd0 = LASH["up_width" if upper else "low_width"] * rng.uniform(0.8, 1.15)
+                V = []
+                for k, pk in enumerate(pts):
+                    wd = wd0 * (1 - 0.45 * k / 3) / 2
+                    V += [pk - tq * wd, pk + tq * wd]
+                u0, u1, row = col_u(15, 16, 0, 2)
+                UV = [(u, tile_v(row, f)) for f in (0, 1 / 3, 2 / 3, 1) for u in (u0, u1)]
+                add("facial-hair", "lashes", V, UV, [nrm] * 8, [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6)],
+                    LC * (1.0 if upper else 1.25), force_tri=tri_, jitter=0.08, root_dark=LASH["root_dark"])
+for en in (() if LASH_MARGIN else ("eye-L", "eye-R")):
     eo = col.objects[en]
     ec = np.array([(eo.matrix_world @ v_.co)[:] for v_ in eo.data.vertices])
     cen_e = ec.mean(0)
@@ -491,6 +591,27 @@ for kname in ("jawOpen", "viseme_aa", "viseme_O"):
         poly_k = cen_k + (poly_k - cen_k) * 1.05
         ins = inside(pv[:, 0], pv[:, 2], poly_k)
         bad |= set(card_id[ins].tolist())
+MU_CLEAR = globals().get("MU_CLEAR", 0.0)   # a7: drop moustache cards that come within this of the upper lip in any key
+mu_clear_dropped = 0
+if MU_CLEAR > 0:
+    front_ = co[:, 1] < L[0, 1] + 0.008
+    lipx, lipv = [], []
+    for xc in np.arange(-x_corner + 0.002, x_corner - 0.002, 0.001):
+        m = np.where(front_ & (np.abs(co[:, 0] - xc) < 0.0008) & (co[:, 2] < z_border(xc) + 0.0005) & (co[:, 2] > mouth_z - 0.0005))[0]
+        if len(m):
+            lipx.append(xc)
+            lipv.append(int(m[np.argmin(co[m, 2])]))
+    mu_v = np.where(np.array(fh["kind"]) == "moustache")[0]
+    before = set(bad)
+    for kb_k in hkb:
+        kb_k.data.foreach_get("co", buf)
+        kc = buf.reshape(-1, 3)
+        pv = g2["pose"](fb, kc, tris)[mu_v]
+        lz_x, lz_z = kc[lipv, 0], kc[lipv, 2]
+        dxm = np.abs(pv[:, 0][:, None] - lz_x[None, :]) < 0.0005
+        near = (dxm & ((pv[:, 2][:, None] - lz_z[None, :]) < MU_CLEAR)).any(1)
+        bad |= set(card_id[mu_v[near]].tolist())
+    mu_clear_dropped = len(bad - before)
 if bad:
     keepv = ~np.isin(card_id, list(bad))
     remap = np.cumsum(keepv) - 1
@@ -519,6 +640,8 @@ def transfer_region_keys(head, obj, binding, kinds, min_delta=5e-5, vert_min=2e-
         pts = g2["pose"](binding, b_.reshape(-1, 3), tris)
         face_up = k.name.startswith(("eye", "brow", "cheekSquint", "noseSneer"))
         allow = upper if face_up else ~upper
+        if LASH_MARGIN:   # lashes follow every key that moves the lids (smiles raise the lower lid: owyn-9ah.35)
+            allow = allow | (kinds == "lashes")
         if k.name.startswith(("cheekSquint", "noseSneer")):
             allow = np.ones(len(kinds), bool)
         d = np.linalg.norm(pts - base_pts, axis=1)
@@ -597,7 +720,7 @@ worst = {"moustache": sorted(((k, v_[0]) for k, v_ in clear.items()), key=lambda
 
 os.makedirs(f"{SHARE}/source/{ASSET}", exist_ok=True)
 json.dump(roots_by_kind, open(f"{SHARE}/source/{ASSET}/hair_roots.json", "w"))   # used by head_a3_skin.py
-result = {"mouth_dropped_cards": mouth_dropped, "tris": {nm: sum(len(f_) - 2 for f_ in cd["F"]) for nm, cd in meshes.items()},
+result = {"mouth_dropped_cards": mouth_dropped, "mu_clear_dropped": mu_clear_dropped, "tris": {nm: sum(len(f_) - 2 for f_ in cd["F"]) for nm, cd in meshes.items()},
           "verts": {nm: len(cd["V"]) for nm, cd in meshes.items()}, "cards": ncards,
           "keys": {nm: len(m_) for nm, m_ in moved.items()}, "lip_margin_mm_worst": worst, "lash_roots": lash_info,
           "hairline_z0": round(float(np.interp(0, bins, top_at) + 0.003 - brow_z) * HL_RATIO + brow_z, 4),
