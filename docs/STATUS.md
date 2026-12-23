@@ -35,6 +35,7 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
 
 ## Next (see beads for detail)
 
+- Hair: head-owyn-a9 (owyn-9ah.40: no flakes, even coverage, no ear hair, matte highlights) waits for Owyn's review (owyn-9ah.52); the client shading fix also improves a7 on the next promote.
 - Promote the Phase 1 image and try it on https://owyn.ai.
 - Try voice on a phone and in a noisy room; tune VAD (`?debug=1` shows TTFA and stage times; `?hangover=<ms>`,
   `?extend=<ms>`, `?lead=<ms>` try values on one device). Try the camera look-at (panel toggle or `?camera=1`, owyn-cfg.4 done) on a laptop webcam and a phone.

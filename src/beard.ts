@@ -11,7 +11,7 @@ import * as THREE from 'three';
  */
 
 /** Shell count per quality tier (0 = off). */
-export const SHELLS_BY_TIER = { high: 14, mid: 6, low: 2 } as const;
+export const SHELLS_BY_TIER = { high: 12, mid: 8, low: 3 } as const;
 const LEN = 0.0045; // m, at full density
 const TILE = 0.012; // m of skin per UV-rescale unit
 const CELLS = 48; // strand cells per TILE: 0.25 mm
@@ -40,6 +40,8 @@ export function makeBeardShells(head: THREE.Mesh, uniforms: Record<string, THREE
   if (!tris.length || posA <= 0) return null;
   const sg = new THREE.InstancedBufferGeometry();
   for (const [k, v] of Object.entries(g.attributes)) sg.setAttribute(k, v);
+  // a9+: `_shellscalp` = 1 where the shells are the scalp undercoat (scalp melanin, scalp flow); older heads: beard only
+  if (!g.getAttribute('_shellscalp')) sg.setAttribute('_shellscalp', new THREE.BufferAttribute(new Float32Array(pos.count), 1));
   sg.morphAttributes = g.morphAttributes;
   sg.morphTargetsRelative = g.morphTargetsRelative;
   sg.setIndex(tris);
@@ -62,6 +64,8 @@ export function makeBeardShells(head: THREE.Mesh, uniforms: Record<string, THREE
 attribute float _beard;
 attribute float _beardgrey;
 attribute vec3 _beardflow;
+attribute float _shellscalp;
+varying float vShellScalp;
 uniform float shellN;
 uniform float shellLen;
 varying float vShellK;
@@ -78,6 +82,7 @@ varying float vShellGrey;`,
   vShellK = k;
   vShellDens = _beard;
   vShellGrey = _beardgrey;
+  vShellScalp = _shellscalp;
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -89,6 +94,7 @@ uniform vec2 hairMel[6];
 varying float vShellK;
 varying float vShellDens;
 varying float vShellGrey;
+varying float vShellScalp;
 vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.37) + m.y * vec3(0.187, 0.4, 1.05))); }`,
       )
       .replace(
@@ -101,20 +107,24 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
   vec2 cell = floor(tuv);
   vec3 hh = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9)))) * 43758.5453);
   vec2 cen = 0.5 + (fract(hh.yz * 7.13) - 0.5) * 0.4;
-  float r = 0.5 * (1.0 - 0.75 * vShellK);
+  float r = 0.56 * (1.0 - 0.6 * vShellK);
   float edge = fwidth(tuv.x) + fwidth(tuv.y);
   float a = (1.0 - smoothstep(r - edge, r + edge, length(fract(tuv) - cen)))
-    * step(hh.x, 0.85 * smoothstep(0.0, 0.8, vShellDens)) * step(vShellK, 0.35 + 0.65 * hh.y);
+    * step(hh.x, 0.97 * smoothstep(0.0, 0.6, vShellDens)) * step(vShellK, 0.5 + 0.5 * hh.y);
   if (a < 0.5) discard;
   vec4 st = vec4(0.0, hh.z, 0.0, 0.0);
   bool grey = fract(st.g * 37.0) < vShellGrey * 0.8;
-  vec3 c = shellMelanin(grey ? hairMel[5] : hairMel[1]) * (0.85 + 0.3 * fract(st.g * 13.0));
-  diffuseColor.rgb = c * mix(0.5, 1.0, vShellK); // root occlusion inside the coat
+  vec3 c = shellMelanin(grey ? hairMel[5] : vShellScalp > 0.5 ? hairMel[0] : hairMel[1]) * (0.92 + 0.16 * fract(st.g * 13.0));
+  // root occlusion inside the coat, mild: strong falloff read as bright tips speckled over dark roots
+  // a touch less saturated and darker than the bare fibre colour: the cards' strand scattering desaturates theirs,
+  // and the coat reads as one with the cards above it
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.75) * 0.8;
+  diffuseColor.rgb = c * mix(0.72, 1.0, vShellK);
   diffuseColor.a = 1.0;
 }`,
       );
   };
-  mat.customProgramCacheKey = () => 'owyn-beard-shells-1';
+  mat.customProgramCacheKey = () => 'owyn-beard-shells-2';
   const mesh = new THREE.Mesh(sg, mat);
   mesh.name = 'beard-shells';
   mesh.morphTargetInfluences = head.morphTargetInfluences;

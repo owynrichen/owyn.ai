@@ -62,6 +62,16 @@ LASH = {"up_step": 0.0006, "up_len": 0.0072, "up_width": 0.0012, "low_step": 0.0
         "low_width": 0.0009, "colour": [0.075, 0.052, 0.036], "root_dark": 0.3, "tuck": 0.00025, "out": 0.0003,
         **globals().get("LASH", {})}
 TIP_CLEAR = globals().get("TIP_CLEAR", 0.003)
+# a9 (owyn-9ah.40): explicit ear exclusion from the template's `ears` vertex group: no root, card point or shell within
+# EAR_CLEAR of an ear vertex (0 = the old box mask only)
+EAR_CLEAR = globals().get("EAR_CLEAR", 0.0)
+# a9: scalp card shape (long narrow overlapping strips instead of chips; kept as parameters for longer/curly hair):
+# widths (min, max) in m, length scale, segment count per card, layer counts; SCALP_SHELL > 0 also writes the scalp
+# into the shell attributes (short fur undercoat under the cards, `_shellscalp` = 1)
+SCALP_CARD = {"base_w": (0.006, 0.008), "mid_w": (0.0035, 0.005), "base_len": 1.0, "mid_len": (1.0, 1.2),
+              "base_segs": None, "mid_segs": 4, **globals().get("SCALP_CARD", {})}
+SCALP_SHELL = globals().get("SCALP_SHELL", 0.0)
+SIDEBURN_DENS = globals().get("SIDEBURN_DENS", 0.75)   # beard density behind phi 70 deg (sideburns)
 g2 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), g2)
 rng = np.random.default_rng(SEED)
@@ -109,6 +119,17 @@ z_side = np.interp(phi, side_ph, side_z) + 0.6 * hl_noise
 w = np.clip((phi - 40) / 10, 0, 1)
 z_b = np.where(phi < 40, z_front, (1 - w) * z_front + w * z_side)
 ear = (ax > 0.07) & (z > 0.085) & (z < 0.165) & (y > -0.037)
+ear_kd = None
+if EAR_CLEAR > 0:
+    from mathutils.kdtree import KDTree as _KD
+    _gi = head.vertex_groups["ears"].index
+    ear_v = np.array([v_.index for v_ in head.data.vertices if any(g_.group == _gi and g_.weight > 0.5 for g_ in v_.groups)])
+    ear_kd = _KD(len(ear_v))
+    for k_, i_ in enumerate(ear_v):
+        ear_kd.insert(Vector(co[i_]), k_)
+    ear_kd.balance()
+    near_ear = lambda p_: ear_kd.find(Vector(p_))[2] < EAR_CLEAR
+    ear |= np.array([near_ear(p_) for p_ in P])
 scalp = (z > z_b) & ~ear & (PN[:, 2] > -0.6)
 top_w = np.clip((z - (eye_z + 0.075)) / 0.025, 0, 1) * np.exp(-((y - (y_c + 0.005)) / 0.05) ** 2)
 dens_scalp = 1 - (1 - CROWN_DENSITY) * top_w
@@ -162,7 +183,7 @@ for i in np.where(must | near_mouth)[0]:
 # soft edges: 9 mm ramp below the cheek line, 10 mm above the neck line
 dens_beard = (np.clip((z_top - z) / ((0.003 + 0.006 * cheek_w) * EDGE_SOFT), 0, 1) ** 1.3
               * np.clip((z - z_neck + 0.006) / (0.010 * EDGE_SOFT), 0, 1) ** 1.3)
-dens_beard *= np.where(phi > 70, 0.75, 1.0)
+dens_beard *= np.where(phi > 70, SIDEBURN_DENS, 1.0)
 chin_c = np.array([0.0, float(L[152, 1]), float(L[152, 2])])
 
 # ---------------------------------------------------------------- brows
@@ -229,7 +250,14 @@ meshes = {m: {"V": [], "UV": [], "NR": [], "F": [], "COL": [], "force": [], "kin
 ncards, roots_by_kind = {}, {}
 
 
+ear_dropped = 0
+
+
 def add(mesh, kind, V, UV, NR, F, base, force_tri=-1, jitter=0.12, root_dark=0.25):
+    global ear_dropped
+    if ear_kd is not None and kind not in ("brows", "lashes") and any(near_ear(v_) for v_ in V):
+        ear_dropped += 1
+        return
     cd = meshes[mesh]
     off = len(cd["V"])
     ncards[kind] = ncards.get(kind, 0) + 1
@@ -281,17 +309,20 @@ def scalp_dir(i):
 
 
 # scalp base layer: coverage, close to the skin
-for i in pick(scalp, dens_scalp, 0.022 * 0.007, BASE_LAYERS):
+_bw, _mw = SCALP_CARD["base_w"], SCALP_CARD["mid_w"]
+for i in pick(scalp, dens_scalp, 0.022 * SCALP_CARD["base_len"] * float(np.mean(_bw)), BASE_LAYERS):
     dirf, ln = scalp_dir(i)
-    pts, nr, _ = grow(P[i], dirf, ln, 3 if ln > 0.016 else 2, 0.0004, 0.0014, rng.normal(0, 0.18), CURL * 0.7,
+    ln *= SCALP_CARD["base_len"]
+    segs = SCALP_CARD["base_segs"] or (3 if ln > 0.016 else 2)
+    pts, nr, _ = grow(P[i], dirf, ln, segs, 0.0004, 0.0014, rng.normal(0, 0.18), CURL * 0.7,
                       rng.uniform(0, 6.3))
-    add("hair", "base", *card(pts, nr, rng.uniform(0.006, 0.008), rng.uniform(0.1, 0.25), *col_u(0, 5)), BROWN)
+    add("hair", "base", *card(pts, nr, rng.uniform(*_bw), rng.uniform(0.1, 0.25), *col_u(0, 5)), BROWN)
 # scalp mid layer: narrower, a bit longer and wavier, lifted
-for i in pick(scalp, dens_scalp * np.clip((z - z_b) / 0.004, 0, 1), 0.024 * 0.0042, MID_LAYERS):
+for i in pick(scalp, dens_scalp * np.clip((z - z_b) / 0.004, 0, 1), 0.024 * float(np.mean(_mw)), MID_LAYERS):
     dirf, ln = scalp_dir(i)
-    pts, nr, _ = grow(P[i], dirf, ln * rng.uniform(1.0, 1.2), 4, 0.0012, rng.uniform(0.0024, 0.0034),
+    pts, nr, _ = grow(P[i], dirf, ln * rng.uniform(*SCALP_CARD["mid_len"]), SCALP_CARD["mid_segs"], 0.0012, rng.uniform(0.0024, 0.0034),
                       rng.normal(0, 0.28), CURL * 1.4, rng.uniform(0, 6.3))
-    add("hair", "mid", *card(pts, nr, rng.uniform(0.0035, 0.005), rng.uniform(0.25, 0.45), *col_u(5, 8),
+    add("hair", "mid", *card(pts, nr, rng.uniform(*_mw), rng.uniform(0.25, 0.45), *col_u(5, 8),
                              twist=rng.normal(0, 0.35)), BROWN, jitter=0.15)
 # flyaways: a few fine strands standing off the top and the edges
 edge_w = np.clip(1 - (z - z_b) / 0.03, 0, 1) + top_w
@@ -551,16 +582,30 @@ if SHELLS:
     kd_all.balance()
     me_h = head.data
     nv = len(me_h.vertices)
-    dens_v, grey_v, flow_v = np.zeros(nv), np.zeros(nv), np.zeros((nv, 3))
+    dens_v, grey_v, flow_v, scalp_v = np.zeros(nv), np.zeros(nv), np.zeros((nv, 3)), np.zeros(nv)
     hn = np.array([v_.normal[:] for v_ in me_h.vertices])
+    si = np.where(scalp)[0]
+    kd_s = KDTree(max(len(si), 1))
+    for k_, i in enumerate(si):
+        kd_s.insert(Vector(P[i]), k_)
+    kd_s.balance()
     for vi in range(nv):
         pv = co[vi]
+        if ear_kd is not None and near_ear(pv):
+            continue
         near = kd_all.find_range(Vector(pv), 0.0025)
         if not near:
             continue
         ids = np.array([n_[1] for n_ in near])
         inb = beard[ids]
         dens_v[vi] = float((dens_beard[ids] * inb).sum() / len(ids))
+        ds = float((dens_scalp[ids] * scalp[ids]).sum() / len(ids)) * SCALP_SHELL
+        if ds > dens_v[vi] and ds > 0.02:   # scalp undercoat: flow from the scalp growth field
+            dens_v[vi], scalp_v[vi] = ds, 1.0
+            d = scalp_dir(si[kd_s.find(Vector(pv))[1]])[0](pv, hn[vi])
+            d = d - hn[vi] * d.dot(hn[vi])
+            flow_v[vi] = d / (np.linalg.norm(d) + 1e-9)
+            continue
         if dens_v[vi] <= 0.02:
             dens_v[vi] = 0.0
             continue
@@ -569,12 +614,16 @@ if SHELLS:
         d = beard_dir(j)(pv, hn[vi])
         d = d - hn[vi] * d.dot(hn[vi])
         flow_v[vi] = d / (np.linalg.norm(d) + 1e-9)
-    for nm_, data, typ in (("_beard", dens_v, "FLOAT"), ("_beardgrey", grey_v, "FLOAT"), ("_beardflow", flow_v, "FLOAT_VECTOR")):
+    attrs_ = [("_beard", dens_v, "FLOAT"), ("_beardgrey", grey_v, "FLOAT"), ("_beardflow", flow_v, "FLOAT_VECTOR")]
+    if SCALP_SHELL > 0:
+        attrs_.append(("_shellscalp", scalp_v, "FLOAT"))
+    for nm_, data, typ in attrs_:
         if nm_ in me_h.attributes:
             me_h.attributes.remove(me_h.attributes[nm_])
         at = me_h.attributes.new(nm_, typ, "POINT")
         at.data.foreach_set("vector" if typ == "FLOAT_VECTOR" else "value", data.ravel())
-    shell_info = {"beard_verts": int((dens_v > 0).sum()), "grey_verts": int((grey_v > 0.3).sum())}
+    shell_info = {"beard_verts": int(((dens_v > 0) & (scalp_v == 0)).sum()), "scalp_verts": int((scalp_v > 0).sum()),
+                  "grey_verts": int((grey_v > 0.3).sum())}
 
 # ---------------------------------------------------------------- material (shared)
 mat = bpy.data.materials.get(f"{ASSET}-hair") or bpy.data.materials.new(f"{ASSET}-hair")
@@ -777,7 +826,15 @@ worst = {"moustache": sorted(((k, v_[0]) for k, v_ in clear.items()), key=lambda
 
 os.makedirs(f"{SHARE}/source/{ASSET}", exist_ok=True)
 json.dump(roots_by_kind, open(f"{SHARE}/source/{ASSET}/hair_roots.json", "w"))   # used by head_a3_skin.py
-result = {"shells": shell_info, "mouth_dropped_cards": mouth_dropped, "mu_clear_dropped": mu_clear_dropped, "tris": {nm: sum(len(f_) - 2 for f_ in cd["F"]) for nm, cd in meshes.items()},
+ear_check = None
+if ear_kd is not None:   # no hair geometry (cards except brows/lashes) within EAR_CLEAR of an ear vertex
+    ear_check = {nm: int(sum(near_ear(v_) for v_, k_ in zip(cd["V"], cd["kind"]) if k_ not in ("brows", "lashes")))
+                 for nm, cd in meshes.items()}
+    ear_check["dropped_cards"] = ear_dropped
+    if SHELLS:
+        ear_check["shell_verts"] = int(sum(1 for vi in np.where(dens_v > 0)[0] if near_ear(co[vi])))
+    assert not any(v_ for k_, v_ in ear_check.items() if k_ != "dropped_cards"), ear_check
+result = {"ear_check": ear_check, "shells": shell_info, "mouth_dropped_cards": mouth_dropped, "mu_clear_dropped": mu_clear_dropped, "tris": {nm: sum(len(f_) - 2 for f_ in cd["F"]) for nm, cd in meshes.items()},
           "verts": {nm: len(cd["V"]) for nm, cd in meshes.items()}, "cards": ncards,
           "keys": {nm: len(m_) for nm, m_ in moved.items()}, "lip_margin_mm_worst": worst, "lash_roots": lash_info,
           "hairline_z0": round(float(np.interp(0, bins, top_at) + 0.003 - brow_z) * HL_RATIO + brow_z, 4),

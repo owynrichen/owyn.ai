@@ -10,7 +10,8 @@ import { makeBeardShells, SHELLS_BY_TIER } from './beard';
  *
  * Shading (onBeforeCompile on the glTF MeshStandardMaterial, so morph targets, vertex colours and lights stay
  * three's): Marschner-style R / TT / TRT lobes (Karis 2016's fit) plus a wrapped multiple-scattering diffuse along
- * the strand tangent from screen-space UV derivatives, per-strand shift/roughness jitter from the texel's luminance,
+ * a strand tangent mostly from a smooth flow field over neighbouring cards (addFlow; per-card tangents made each
+ * card glint on its own) with lobes widened for card geometry, per-strand shift/roughness jitter from the texel's luminance,
  * fibre colour from per-region melanin (HAIR_MELANIN) on heads with neutral vertex colours (a8+), root occlusion,
  * and mip-aware sharpened alpha-to-coverage (strands stay
  * visible in lower mips; no sorting, depth is written). setSoft(true) (v2 high/mid) adds an alpha-blended edge pass
@@ -86,8 +87,10 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairCut: { value: 0.4 }, // core-pass alpha cutoff (raised when the soft edge pass is on)
     hairBaseCut: { value: 0.4 }, // the GLB's cutoff: beard and moustache keep it (a raised cutoff makes them faint)
     hairSoft: { value: 0 },
-    hairSpec: { value: 1 }, // Marschner R/TT/TRT gain
+    hairSpec: { value: 0.35 }, // Marschner R/TT/TRT gain (Owyn: matte-ish, not glossy)
     hairScatter: { value: 1 }, // multiple-scattering diffuse gain
+    hairFlowMix: { value: 0.25 }, // share of the card's own tangent in the shading tangent (the rest: flow field)
+    hairSpecWidth: { value: 0.22 }, // rad, extra longitudinal lobe width for card hair
     hairMel: { value: MELANIN_REGIONS.map((r) => new THREE.Vector2(...HAIR_MELANIN[r])) },
     hairEyes: { value: [new THREE.Vector3(1e3, 0, 0), new THREE.Vector3(1e3, 0, 0)] }, // world; lashes lie near them
   };
@@ -110,6 +113,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   refs.forEach((r, i) => uniforms.hairCentre.value[i]!.copy(r));
   const springs: Spring[] = refs.map((ref) => ({ ref, p: new THREE.Vector3(), v: new THREE.Vector3(), init: false }));
 
+  for (const m of meshes) addFlow(m.geometry);
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
   const melanin = meshes.every(neutralColours);
@@ -225,6 +229,70 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
 }
 
 /**
+ * Smooth strand-flow field as a `hairFlow` vertex attribute (mesh space, root -> tip). Each card's own direction
+ * (from the gradient of the along-card UV over its triangles) varies ~17° from its neighbours' (median, a7), far more
+ * than the R lobe's width, so a per-card tangent gives every card its own highlight: the flakes. Averaging the card
+ * directions over a few mm of neighbours gives a field that is continuous across cards; brows and lashes keep their
+ * own direction.
+ */
+function addFlow(g: THREE.BufferGeometry) {
+  const pos = g.getAttribute('position');
+  const uv = g.getAttribute('uv');
+  const idx = g.index;
+  if (!uv || !idx || g.getAttribute('hairFlow')) return;
+  const n = pos.count;
+  const own = new Float32Array(3 * n);
+  const a = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (let t = 0; t < idx.count; t += 3) {
+    const i0 = idx.getX(t), i1 = idx.getX(t + 1), i2 = idx.getX(t + 2);
+    a.fromBufferAttribute(pos, i0);
+    e1.fromBufferAttribute(pos, i1).sub(a);
+    e2.fromBufferAttribute(pos, i2).sub(a);
+    const s1 = uv.getX(i1) - uv.getX(i0), s2 = uv.getX(i2) - uv.getX(i0);
+    const t1 = uv.getY(i1) - uv.getY(i0), t2 = uv.getY(i2) - uv.getY(i0);
+    const det = t1 * s2 - t2 * s1;
+    if (Math.abs(det) < 1e-12) continue;
+    // d(position)/d(v); along the card is 1 - fract(4v), so root -> tip is -d/dv
+    e1.multiplyScalar(s2).sub(e2.multiplyScalar(s1)).multiplyScalar(-1 / det).normalize();
+    for (const i of [i0, i1, i2]) for (let k = 0; k < 3; k++) own[3 * i + k] = own[3 * i + k]! + e1.getComponent(k);
+  }
+  g.computeBoundingBox();
+  const size = g.boundingBox!.getSize(new THREE.Vector3());
+  const r = 0.05 * Math.max(size.x, size.y, size.z); // ~8 mm on the scalp
+  const cell = (x: number) => Math.floor(x / r);
+  const grid = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const k = `${cell(pos.getX(i))},${cell(pos.getY(i))},${cell(pos.getZ(i))}`;
+    (grid.get(k) ?? grid.set(k, []).get(k)!).push(i);
+  }
+  const flow = new Float32Array(3 * n);
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), f = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    o.fromArray(own, 3 * i).normalize();
+    if (uv.getX(i) >= 0.875) {
+      o.toArray(flow, 3 * i);
+      continue;
+    }
+    p.fromBufferAttribute(pos, i);
+    f.set(0, 0, 0);
+    const cx = cell(p.x), cy = cell(p.y), cz = cell(p.z);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const j of grid.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+        if (uv.getX(j) >= 0.875) continue;
+        const d2 = q.fromBufferAttribute(pos, j).distanceToSquared(p);
+        if (d2 > r * r) continue;
+        const w = Math.exp((-3 * d2) / (r * r));
+        f.x += w * own[3 * j]!;
+        f.y += w * own[3 * j + 1]!;
+        f.z += w * own[3 * j + 2]!;
+      }
+    }
+    (f.lengthSq() > 1e-12 ? f.normalize() : f.copy(o)).toArray(flow, 3 * i);
+  }
+  g.setAttribute('hairFlow', new THREE.BufferAttribute(flow, 3));
+}
+
+/**
  * Alpha-to-coverage for an alpha-tested material. A2C also writes the fragment alpha into the covered samples, which
  * makes hair over skin see-through to the page behind the (alpha) canvas: keep rgb unblended and add alpha, so it
  * stays 1 over skin and soft only at the silhouette over the transparent background. Still in the opaque pass.
@@ -247,7 +315,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-4' : 'owyn-hair-4');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-5' : 'owyn-hair-5');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -258,6 +326,8 @@ uniform vec3 hairBend[${N_SPRINGS}];
 uniform vec3 hairCentre[${N_SPRINGS}];
 uniform float hairGain;
 uniform vec3 hairEyes[2];
+attribute vec3 hairFlow;
+varying vec3 vHairFlow;
 varying float vHairLash;
 varying float vHairLow;`,
       )
@@ -265,6 +335,7 @@ varying float vHairLow;`,
         '#include <morphtarget_vertex>',
         `#include <morphtarget_vertex>
 {
+  vHairFlow = normalize((modelViewMatrix * vec4(hairFlow, 0.0)).xyz);
   float along = 1.0 - fract(4.0 * uv.y);
   float region = uv.x < 0.3125 ? 0.6 : uv.x < 0.5 ? 1.0 : uv.x < 0.625 ? 1.4 : uv.x < 0.875 ? 0.12 : 0.0;
   vec3 bend = vec3(0.0);
@@ -293,6 +364,9 @@ uniform float hairSoft;
 uniform float hairSpec;
 uniform float hairScatter;
 uniform vec2 hairMel[6]; // eumelanin, pheomelanin: scalp, beard, moustache, brows, lashes, grey
+uniform float hairFlowMix;
+uniform float hairSpecWidth;
+varying vec3 vHairFlow;
 varying float vHairLash;
 varying float vHairLow;
 float hairG(float b, float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066 * b); }
@@ -373,15 +447,25 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
   vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition);
   vec2 dux = dFdx(vMapUv), duy = dFdy(vMapUv);
   float det = dux.x * duy.y - dux.y * duy.x;
-  vec3 T = -(dpy * dux.x - dpx * duy.x) * sign(det);
-  vec3 Nh = normalize(normal);
-  T = normalize(T - Nh * dot(T, Nh) + 1e-6);
+  vec3 Ts = -(dpy * dux.x - dpx * duy.x) * sign(det);
+  // the cards' normals are the scalp's: the same on both faces (three flips them for back faces of double-sided
+  // materials, which made every card seen from behind shade as its own dark or bright chip)
+  vec3 Nh = normalize(normal) * faceDirection;
+  // strand direction: mostly the smooth flow field (continuous across cards), a little of the card's own
+  vec3 Tf = normalize(vHairFlow);
+  Ts = normalize(Ts + 1e-6);
+  vec3 T = normalize(mix(Tf, Ts * sign(dot(Ts, Tf) + 1e-4), hairFlowMix));
+  T = normalize(T - Nh * dot(T, Nh) * 0.5 + 1e-6);
   vec3 Vv = normalize(vViewPosition);
   float jit = (dot(sampledDiffuseColor.rgb, vec3(0.333)) - 0.8);
   vec3 albedo = clamp(diffuseColor.rgb, 0.0, 0.99);
   float rough = clamp(0.32 + 0.08 * jit, 0.2, 0.5);
   float shift = 0.035 + 0.02 * jit;
-  float B0 = rough * rough, B1 = 0.5 * B0, B2 = 2.0 * B0;
+  // longitudinal widths widened for cards (specular anti-aliasing): the tangent spread inside a pixel and between
+  // neighbouring cards (hairSpecWidth, rad) adds in quadrature, so a card's highlight never reads as its own glint
+  vec3 dT = fwidth(T);
+  float wide = hairSpecWidth * hairSpecWidth + 0.5 * dot(dT, dT);
+  float B0 = sqrt(rough * rough * rough * rough + wide), B1 = sqrt(0.25 * rough * rough * rough * rough + wide), B2 = sqrt(4.0 * rough * rough * rough * rough + wide);
   float ao = mix(0.7, 1.0, smoothstep(0.0, 0.6, along));
   vec3 spec = vec3(0.0), diff = vec3(0.0);
   float sinV = clamp(dot(T, Vv), -1.0, 1.0);
@@ -421,7 +505,7 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
     diff += Lc * albedo * RECIPROCAL_PI * nl * mix(1.0, kd, 0.33) * mix(vec3(1.0), albedo / luma, 0.25) * hairScatter;
   }
   // lit from the side the card faces or not, the strands scatter the same: the card normal no longer gates them
-  reflectedLight.directSpecular = spec * ao * strandRegion * hairSpec;
+  reflectedLight.directSpecular = spec * ao * ao * strandRegion * hairSpec;
   reflectedLight.directDiffuse = diff * ao;
   reflectedLight.indirectDiffuse *= ao;
 }

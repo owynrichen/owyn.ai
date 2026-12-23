@@ -22,7 +22,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `silero.ts`, `silero.worker.ts`, `silero-client.ts` | Neural VAD: Silero v5 on onnxruntime-web (WASM SIMD, 1 thread) in a worker. |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
-| `hair.ts` | Strand-card hair shading (Kajiya-Kay) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
+| `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
 ## State machine
 
@@ -468,10 +468,18 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   the root), TT (forward scattering when backlit, tinted by the fibre's absorption) and TRT (tinted secondary,
   shifted toward the tip), longitudinal Gaussians of roughness 0.32 ± per-strand jitter, Fresnel at n = 1.55, plus a
   multiple-scattering diffuse (wrapped Lambert on the card normal bent 25 % toward the view, with Kajiya's tangent
-  falloff, slightly more saturated than the fibre). The strand tangent comes from screen-space derivatives of
-  position and UV (no tangent attribute); per-strand shift/roughness jitter from the texel luminance; root occlusion
-  (darker toward the root, direct and indirect). Directional lights only (the hemisphere light stays three's).
-  Gains: `hairSpec`, `hairScatter` uniforms.
+  falloff, slightly more saturated than the fibre). Strand tangent (owyn-9ah.40): 75 % a smooth flow field, 25 % the
+  card's own direction from screen-space derivatives of position and UV (`hairFlowMix`). The flow field is a
+  `hairFlow` vertex attribute built at load (`addFlow()`): each card's root-to-tip direction (the gradient of the
+  along-card UV over its triangles) averaged over neighbours within ~8 mm (5 % of the mesh bounds); brows and lashes
+  keep their own. Neighbouring cards' own directions differ by ~17° (median, a7), several times the R lobe's width,
+  so a per-card tangent gave every card its own highlight: the glittery flakes seen in orbit view. The longitudinal
+  lobe widths add `hairSpecWidth` (0.22 rad) and the in-pixel tangent spread (`fwidth(T)`) in quadrature (specular
+  anti-aliasing for cards). The card normal is the scalp normal on both faces (three's double-sided flip is undone),
+  so cards seen from behind don't shade as separate chips. Per-strand shift/roughness jitter from the texel
+  luminance; root occlusion (darker toward the root, direct and indirect; squared for the highlights). Directional
+  lights only (the hemisphere light stays three's). Gains: `hairSpec` (0.35: Owyn wants matte-ish hair, not glossy;
+  1.0 before a9), `hairScatter` uniforms.
 - **Melanin colour** (heads with neutral hair vertex colours, head-owyn-a8a+; detected from the `color` attribute):
   each region's fibre colour comes from `HAIR_MELANIN` in `src/hair.ts`, [eumelanin, pheomelanin] on Chiang et al.
   2016's absorption basis (σa = e (0.419, 0.697, 1.37) + p (0.187, 0.4, 1.05); colour = exp(−5.888 √σa), their
@@ -492,12 +500,16 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
 - **Beard shells** (`src/beard.ts`, heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
   carries per-vertex `_beard` (density 0..1, also scales the length so the edges are stubble), `_beardgrey`
   (grey-patch share) and `_beardflow` (unit growth direction) on `head`. The client draws the head's beard triangles
-  again as one instanced draw of N shells (`SHELLS_BY_TIER`: high 14, mid 6, low 2; 0 in clay), each instance pushed
+  again as one instanced draw of N shells (`SHELLS_BY_TIER`: high 12, mid 8, low 3; 0 in clay; a8b had 14/6/2), each instance pushed
   out along the morphed normal (up to 3.4 mm) and combed along the flow (k² · 3.8 mm), sharing the head's morph
   influences, so the beard follows every key and costs no GLB bytes. Fragments: a hashed grid of ~0.25 mm cells on
-  the skin (UV rescaled to metres): a cell holds a strand or not (85 % x density), with a length (35–100 %) and a
-  round section thinning toward the tip; the same cell in every shell is the same strand, so the stacked shells draw
-  slanted columns. Colour: beard or grey melanin (per strand, by `_beardgrey`), darker toward the root (0.5 → 1).
+  the skin (UV rescaled to metres): a cell holds a strand or not (97 % x density, full from density 0.6), with a
+  length (50–100 %) and a round section (radius 0.56 cell, thinning 60 % toward the tip); the same cell in every shell
+  is the same strand, so the stacked shells draw slanted columns. Colour: beard, scalp or grey melanin (per strand, by
+  `_beardgrey`; scalp where the optional `_shellscalp` = 1), 25 % desaturated and x0.8 so the coat matches the
+  cards, mildly darker toward the root (0.72 → 1; the a8b 0.5 → 1 read as speckle). head-owyn-a9+ also writes the
+  scalp into these attributes (`_shellscalp` = 1, scalp growth direction): a short undercoat under the scalp cards so
+  thinning hair reads continuous, not as bald patches between clumps.
   Standard lighting, no depth sorting (discard, opaque). The shell mesh is flagged `hairEdge` (not baked, no
   shadows, hidden in clay). Beard cards remain only on the jaw-line silhouette; the moustache stays cards.
 - **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25): each hair mesh is drawn twice. The core pass is

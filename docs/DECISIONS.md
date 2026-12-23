@@ -142,3 +142,20 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   (which tracks the echo) stays in front of it. Without it the -12 dB echo scene gave 11 false barge-ins.
 - **Endpoint timer unchanged (500+200 ms)**: Silero fixes noise/music holding utterances open, not slow talkers'
   pauses; that's for the hangover or server-side (Flux) end of turn.
+
+## 2026-12-23: hair flakes, coverage and ears (`owyn-9ah.40`, head-owyn-a9)
+
+- **Root cause of the "glittery flakes": per-card strand tangents.** Neighbouring scalp cards' directions differ by
+  ~17° (median, a7), several times the R lobe's ~6° width, so each card lit up on its own; turning `hairSpec` to 0
+  removed the flakes, and the old tangent with the other fixes kept them. Fix in the client: a smooth flow field over
+  neighbouring cards (`hairFlow`, built at load, 75 % of the shading tangent), lobes widened by 0.22 rad plus the
+  in-pixel tangent spread, and the card normal no longer flipped on back faces. Shading cost: none measurable.
+- **Highlights at 0.35 of the Marschner gain**: Owyn wants matte-ish hair ("reflects the light too brightly").
+- **Geometry (a9)**: scalp strips about half as wide and longer (median aspect ~3 → ~8), more layers, plus a scalp
+  shell undercoat through the beard-shell attributes (`_shellscalp`) instead of more cards: thinning reads as
+  continuous. Cost: hair cards 19k → 45k triangles, and the shells over the scalp; on the dev Mac at 2400x2600 px,
+  high 62 → 44 fps, mid 66 → 49, low 107 → 79 (a8b → a9, uncapped Chrome). Shell counts went 14/6/2 → 12/8/3.
+- **Ears**: the box mask missed the front of the ear and cards grew over it; a9 masks roots, card points and shell
+  density within 4 mm of the template's `ears` vertex group, and the build asserts nothing is left there.
+- `hair.real.scalp.hi` jumps for a9 because one render has no highlight blobs at all (hiFrag 0, log ratio blows
+  up): a metric edge case from the toned-down highlights, not a regression in the look.
