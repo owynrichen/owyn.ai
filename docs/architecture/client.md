@@ -446,10 +446,23 @@ so morph targets, vertex colours and three's lights still apply. The atlas contr
 mid / flyaways, beard, brows+lashes). It only applies to heads with a `facial-hair` mesh (a4+); a3's single `hair`
 mesh has another atlas layout and keeps the plain alpha-tested look.
 
-- **Shading**: Kajiya-Kay with two shifted highlights (whiter primary, albedo-tinted secondary) along the strand
-  tangent, taken from screen-space derivatives of position and UV (no tangent attribute needed); per-strand shift
-  jitter from the texel luminance; light scattered through thin edges when a light is behind the hair (rim lights);
-  root occlusion (darker toward the root, applied to direct and indirect light). The scalp under the hair is
+- **Shading** (owyn-9ah.28): Marschner-style strand scattering after Karis's 2016 fit: R (untinted, shifted toward
+  the root), TT (forward scattering when backlit, tinted by the fibre's absorption) and TRT (tinted secondary,
+  shifted toward the tip), longitudinal Gaussians of roughness 0.32 ± per-strand jitter, Fresnel at n = 1.55, plus a
+  multiple-scattering diffuse (wrapped Lambert on the card normal bent 25 % toward the view, with Kajiya's tangent
+  falloff, slightly more saturated than the fibre). The strand tangent comes from screen-space derivatives of
+  position and UV (no tangent attribute); per-strand shift/roughness jitter from the texel luminance; root occlusion
+  (darker toward the root, direct and indirect). Directional lights only (the hemisphere light stays three's).
+  Gains: `hairSpec`, `hairScatter` uniforms.
+- **Melanin colour** (heads with neutral hair vertex colours, head-owyn-a8a+; detected from the `color` attribute):
+  each region's fibre colour comes from `HAIR_MELANIN` in `src/hair.ts`, [eumelanin, pheomelanin] on Chiang et al.
+  2016's absorption basis (σa = e (0.419, 0.697, 1.37) + p (0.187, 0.4, 1.05); colour = exp(−5.888 √σa), their
+  inversion at roughness 0.3); the same absorption tints TT/TRT. Region from the atlas column: scalp (< 10), beard
+  (10–11, 13), moustache (12), brows (14), lashes (15, rows 0–1), grey (15, rows 2–3, and the light strands in
+  column 13 by texel luminance). Vertex colour and texel carry only per-strand brightness and root darkening.
+  Knobs: scalp [0.17, 0.03], beard [0.12, 0.03], moustache [0.02, 0.018] (denser than the beard, so lighter fibres
+  read the same colour; Owyn 2026-12-23), brows [0.18, 0.015], lashes [0.3, 0], grey [0.005, 0.0025];
+  `setMelanin(region, e, p)` on the hair handle for tuning. Older heads keep their painted vertex colours. The scalp under the hair is
   underpainted with the root colour in the skin texture (`head_a3_skin.py SCALP_HAIR_MIX`), so gaps read as hair.
   Three's `anisotropy` (one GGX lobe) and `sheen` were considered; neither gives the two shifted strand highlights.
 - **Alpha**: alpha-to-coverage with MSAA, no sorting (depth is written). Alpha is scaled by the mip level and

@@ -8,9 +8,10 @@ import * as THREE from 'three';
  * < 5/16, mid < 8/16, flyaways), < 14/16 beard (nearly stiff), >= 14/16 brows/lashes (only follow the face keys).
  *
  * Shading (onBeforeCompile on the glTF MeshStandardMaterial, so morph targets, vertex colours and lights stay
- * three's): Kajiya-Kay with two shifted highlights (a whiter primary and an albedo-tinted secondary) along the strand
- * tangent from screen-space UV derivatives, per-strand shift jitter from the texel's luminance, forward scattering
- * through thin edges when lit from behind, root occlusion, and mip-aware sharpened alpha-to-coverage (strands stay
+ * three's): Marschner-style R / TT / TRT lobes (Karis 2016's fit) plus a wrapped multiple-scattering diffuse along
+ * the strand tangent from screen-space UV derivatives, per-strand shift/roughness jitter from the texel's luminance,
+ * fibre colour from per-region melanin (HAIR_MELANIN) on heads with neutral vertex colours (a8+), root occlusion,
+ * and mip-aware sharpened alpha-to-coverage (strands stay
  * visible in lower mips; no sorting, depth is written). setSoft(true) (v2 high/mid) adds an alpha-blended edge pass
  * for the fringe below a raised core cutoff (scalp only: beard and moustache keep the GLB's cutoff) and the lashes
  * (tapered, lighter toward the tips); brows fade in at the root.
@@ -26,6 +27,38 @@ const FREQ = 3.2; // Hz, short hair
 const ZETA = 0.38;
 const GAIN = 2.2; // exaggeration over the physical lag (short hair barely moves otherwise)
 const MAX_LAG = 0.005; // m
+
+/**
+ * Melanin per hair region as [eumelanin, pheomelanin] concentrations on Chiang et al.'s absorption basis (fibre colour
+ * = exp(-5.888 sqrt(sigma_a)); see hairMelaninColour in the shader). Used by heads with neutral hair vertex colours
+ * (head-owyn-a8+); older heads keep their painted vertex colours. Fitted to Owyn's a7 colours (his review:
+ * light brown, darker than the photo medians), moustache lighter than the beard so the denser moustache reads the
+ * same colour, grey for the chin patches.
+ */
+export const HAIR_MELANIN: Record<MelaninRegion, [number, number]> = {
+  scalp: [0.17, 0.03],
+  beard: [0.12, 0.03],
+  moustache: [0.02, 0.018],
+  brows: [0.18, 0.015],
+  lashes: [0.3, 0.0],
+  grey: [0.005, 0.0025],
+};
+export const MELANIN_REGIONS = ['scalp', 'beard', 'moustache', 'brows', 'lashes', 'grey'] as const;
+export type MelaninRegion = (typeof MELANIN_REGIONS)[number];
+
+/** True when a hair mesh's vertex colours are neutral (per-strand brightness only): colour comes from melanin. */
+function neutralColours(mesh: THREE.Mesh) {
+  const c = mesh.geometry.getAttribute('color');
+  if (!c) return false;
+  let chroma = 0;
+  const n = Math.min(c.count, 4000);
+  for (let i = 0; i < n; i++) {
+    const k = Math.floor((i * c.count) / n);
+    const r = c.getX(k), g = c.getY(k), b = c.getZ(k);
+    chroma += Math.max(r, g, b) - Math.min(r, g, b);
+  }
+  return chroma / n < 0.02;
+}
 
 type Spring = { ref: THREE.Vector3; p: THREE.Vector3; v: THREE.Vector3; init: boolean };
 
@@ -52,6 +85,9 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairCut: { value: 0.4 }, // core-pass alpha cutoff (raised when the soft edge pass is on)
     hairBaseCut: { value: 0.4 }, // the GLB's cutoff: beard and moustache keep it (a raised cutoff makes them faint)
     hairSoft: { value: 0 },
+    hairSpec: { value: 1 }, // Marschner R/TT/TRT gain
+    hairScatter: { value: 1 }, // multiple-scattering diffuse gain
+    hairMel: { value: MELANIN_REGIONS.map((r) => new THREE.Vector2(...HAIR_MELANIN[r])) },
     hairEyes: { value: [new THREE.Vector3(1e3, 0, 0), new THREE.Vector3(1e3, 0, 0)] }, // world; lashes lie near them
   };
   const eyeNodes = ['eye-L', 'eye-R'].map((n) => root.getObjectByName(n));
@@ -75,7 +111,11 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
 
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
-  for (const m of mats) patchMaterial(m, uniforms);
+  const melanin = meshes.every(neutralColours);
+  for (const m of mats) {
+    if (melanin) m.defines = { ...(m.defines ?? {}), HAIR_MELANIN: '' };
+    patchMaterial(m, uniforms);
+  }
   uniforms.hairCut.value = uniforms.hairBaseCut.value = mats.values().next().value!.alphaTest;
 
   // soft edge pass: the same cards again, alpha-blended (depth test, no depth write) after the opaque core, for the
@@ -168,7 +208,11 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     frame = f;
     update(scalp.matrixWorld);
   };
-  return { uniforms, update, setSoft, edges };
+  /** Melanin knobs per region (dev tuning): [eumelanin, pheomelanin]; no effect on heads with painted colours. */
+  function setMelanin(region: MelaninRegion, eu: number, pheo: number) {
+    uniforms.hairMel.value[MELANIN_REGIONS.indexOf(region)]!.set(eu, pheo);
+  }
+  return { uniforms, update, setSoft, setMelanin, melanin, edges };
 }
 
 /**
@@ -194,7 +238,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-3' : 'owyn-hair-3');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-4' : 'owyn-hair-4');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -231,10 +275,46 @@ varying float vHairLow;`,
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float hairCut;\nuniform float hairBaseCut;\nuniform float hairSoft;\nvarying float vHairLash;\nvarying float vHairLow;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float hairCut;
+uniform float hairBaseCut;
+uniform float hairSoft;
+uniform float hairSpec;
+uniform float hairScatter;
+uniform vec2 hairMel[6]; // eumelanin, pheomelanin: scalp, beard, moustache, brows, lashes, grey
+varying float vHairLash;
+varying float vHairLow;
+float hairG(float b, float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066 * b); }
+float hairF(float c) { float m = 1.0 - c; return 0.046 + 0.954 * m * m * m * m * m; }
+// fibre colour from melanin (Chiang et al. 2016: absorption sigma_a = e (0.419, 0.697, 1.37) + p (0.187, 0.4, 1.05) per
+// unit concentration; colour <-> sigma_a by their inversion at roughness 0.3)
+vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.37) + m.y * vec3(0.187, 0.4, 1.05))); }`,
+      )
       .replace(
         '#include <alphatest_fragment>',
-        `#ifdef USE_MAP
+        `#if defined(USE_MAP) && defined(HAIR_MELANIN)
+{
+  // neutral vertex colours (head-owyn-a8+): the colour is the region's melanin; the texel and vertex colour only
+  // carry per-strand brightness, root darkening and (atlas column 13, column 15 rows 2-3) the grey strands
+  int col = int(vMapUv.x * 16.0);
+  int region = col < 10 ? 0 : col == 12 ? 2 : col < 14 ? 1 : col == 14 ? 3 : vMapUv.y < 0.5 ? 4 : 5;
+  vec3 tx = sampledDiffuseColor.rgb;
+  float tl = dot(tx, vec3(0.2126, 0.7152, 0.0722));
+  bool greyTile = col == 13 || region == 5;
+  float g = region == 5 ? 1.0 : col == 13 ? smoothstep(0.25, 0.45, tl) : 0.0;
+  vec2 mel = hairMel[0];
+  for (int k = 1; k < 5; k++) if (k == region) mel = hairMel[k];
+  vec3 c = mix(hairMelaninColour(mel), hairMelaninColour(hairMel[5]), g);
+  float lumV = 1.0;
+#ifdef USE_COLOR
+  lumV = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+#endif
+  diffuseColor.rgb = c * (greyTile ? 1.0 : clamp(tl / 0.85, 0.0, 1.2)) * lumV;
+}
+#endif
+#ifdef USE_MAP
 {
   // keep thin strands in lower mips (coverage scaled by mip level), then a sharpened edge for alpha-to-coverage
   vec2 tsz = vec2(textureSize(map, 0));
@@ -275,6 +355,9 @@ varying float vHairLow;`,
         `#include <lights_fragment_end>
 #if defined(USE_MAP) && NUM_DIR_LIGHTS > 0
 {
+  // Marschner-style strand scattering (Karis 2016's fit of R / TT / TRT, plus his multiple-scattering diffuse):
+  // R is an untinted, root-shifted highlight; TT forward scattering when backlit, tinted by the fibre's absorption;
+  // TRT the tinted secondary shifted toward the tip; per-strand shift/roughness jitter from the texel luminance.
   float along = 1.0 - fract(4.0 * vMapUv.y);
   float strandRegion = vMapUv.x < 0.875 ? 1.0 : 0.4 - 0.3 * vHairLash;   // brows/lashes: weaker sheen (lashes: thin, else silvery)
   // strand tangent (root -> tip) from screen-space derivatives of position and UV
@@ -285,28 +368,52 @@ varying float vHairLow;`,
   vec3 Nh = normalize(normal);
   T = normalize(T - Nh * dot(T, Nh) + 1e-6);
   vec3 Vv = normalize(vViewPosition);
-  float jit = (dot(sampledDiffuseColor.rgb, vec3(0.333)) - 0.8) * 0.6;
-  vec3 T1 = normalize(T + Nh * (0.10 + jit));
-  vec3 T2 = normalize(T + Nh * (-0.08 + jit));
-  vec3 albedo = diffuseColor.rgb;
-  vec3 spec = vec3(0.0), scat = vec3(0.0);
+  float jit = (dot(sampledDiffuseColor.rgb, vec3(0.333)) - 0.8);
+  vec3 albedo = clamp(diffuseColor.rgb, 0.0, 0.99);
+  float rough = clamp(0.32 + 0.08 * jit, 0.2, 0.5);
+  float shift = 0.035 + 0.02 * jit;
+  float B0 = rough * rough, B1 = 0.5 * B0, B2 = 2.0 * B0;
   float ao = mix(0.7, 1.0, smoothstep(0.0, 0.6, along));
+  vec3 spec = vec3(0.0), diff = vec3(0.0);
+  float sinV = clamp(dot(T, Vv), -1.0, 1.0);
+  vec3 Vp = Vv - sinV * T;
+  float luma = max(dot(albedo, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+  // the volume's normal (the card's, mostly) bent a little toward the view: lit hair masses keep their shape
+  vec3 Nm = normalize(0.75 * Nh + 0.25 * normalize(Vv - T * sinV + 1e-5));
   for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     vec3 Ld = directionalLights[i].direction;
     vec3 Lc = directionalLights[i].color;
-    vec3 H = normalize(Ld + Vv);
-    float th1 = dot(T1, H), th2 = dot(T2, H);
-    float s1 = pow(sqrt(max(0.0, 1.0 - th1 * th1)), 90.0) * smoothstep(-1.0, 0.0, th1);
-    float s2 = pow(sqrt(max(0.0, 1.0 - th2 * th2)), 22.0) * smoothstep(-1.0, 0.0, th2);
-    float wrap = clamp((dot(Nh, Ld) + 0.4) / 1.4, 0.0, 1.0);
-    spec += Lc * wrap * (0.07 * s1 + 0.3 * s2 * albedo);
-    // light through the hair edge when it comes from behind the strands
-    float back = pow(clamp(dot(-Ld, Vv), 0.0, 1.0), 3.0);
-    float edge = 1.0 - abs(dot(Nh, Vv));
-    scat += Lc * albedo * back * edge * edge * 0.4;   // edges only: rim lights mustn't wash out the whole mass
+    float sinL = clamp(dot(T, Ld), -1.0, 1.0);
+    vec3 Lp = Ld - sinL * T;
+    float cosPhi = dot(Lp, Vp) * inversesqrt(dot(Lp, Lp) * dot(Vp, Vp) + 1e-4);
+    float cosHalfPhi = sqrt(clamp(0.5 + 0.5 * cosPhi, 0.0, 1.0));
+    float cosThD = cos(0.5 * abs(asin(sinV) - asin(sinL)));
+    float sinSum = sinL + sinV;
+    // R
+    float mR = hairG(B0 * 1.4142 * cosThD, sinSum + 2.0 * shift);
+    float fR = hairF(sqrt(clamp(0.5 + 0.5 * dot(Vv, Ld), 0.0, 1.0)));
+    spec += Lc * (mR * 0.25 * cosHalfPhi * fR);
+    // TT
+    float a = 1.0 / (1.19 / cosThD + 0.36 * cosThD);
+    float h = cosHalfPhi * (1.0 + a * (0.6 - 0.8 * cosPhi));
+    float f = hairF(cosThD * sqrt(clamp(1.0 - h * h, 0.0, 1.0)));
+    vec3 tTT = pow(albedo, vec3(0.5 * sqrt(max(1.0 - h * h * a * a, 0.0)) / cosThD));
+    float mTT = hairG(B1, sinSum - shift);
+    spec += Lc * (mTT * exp(-3.65 * cosPhi - 3.98) * (1.0 - f) * (1.0 - f)) * tTT;
+    // TRT
+    float fT = hairF(cosThD * 0.5);
+    vec3 tTRT = pow(albedo, vec3(0.8 / cosThD));
+    float mTRT = hairG(B2, sinSum - 4.0 * shift);
+    spec += Lc * (mTRT * exp(17.0 * cosPhi - 16.78) * (1.0 - fT) * (1.0 - fT) * fT) * tTRT;
+    // multiple scattering: wrapped Lambert on the bent normal with Kajiya's tangent falloff, a little more saturated
+    // than the fibre colour
+    float kd = 1.0 - abs(sinL);
+    float nl = clamp((dot(Nm, Ld) + 0.3) / 1.3, 0.0, 1.0);
+    diff += Lc * albedo * RECIPROCAL_PI * nl * mix(1.0, kd, 0.33) * mix(vec3(1.0), albedo / luma, 0.25) * hairScatter;
   }
-  reflectedLight.directSpecular += spec * ao * strandRegion;
-  reflectedLight.directDiffuse = reflectedLight.directDiffuse * mix(1.0, ao, 0.5) + scat * ao;
+  // lit from the side the card faces or not, the strands scatter the same: the card normal no longer gates them
+  reflectedLight.directSpecular = spec * ao * strandRegion * hairSpec;
+  reflectedLight.directDiffuse = diff * ao;
   reflectedLight.indirectDiffuse *= ao;
 }
 #endif`,

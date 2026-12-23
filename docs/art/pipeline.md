@@ -161,3 +161,15 @@ and moustache were too light and the moustache too faint. `head_a7_build.py` run
   0.19 → 0.02, `eyeApertureErr` 0.146 → 0.083; colour regions worse by design (darker than the photo medians:
   upperLip 7.1 → 14.2 ΔE, globalDE 11.4 → 12.7), `hair.hairlineErr` 0.10 → 0.15 (darker scalp edge).
 
+## head-owyn-a8a (candidate, 2026-12-23)
+
+a7 for the client's melanin-based Marschner hair shading (owyn-9ah.28). `head_a8a_build.py` runs the a7 build with
+`HAIR NEUTRAL`: card vertex colours are grey (per-strand brightness jitter and root darkening only) and the moustache
+uses atlas column 12 alone (beard 10–11, grey patches 13), so `src/hair.ts` colours each region from `HAIR_MELANIN`
+(docs/architecture/client.md § Hair). Geometry as a7. GLB 3.85 MB. Suite vs a7 (v2, `202612231538`): hair.py render
+L* beard 32.0 → 34.0, moustache 27.4 → 32.2 (matched to the beard, as Owyn asked), `color.regions.upperLip` 14.2 →
+10.4, `edge.upperLip` 0.60 → 0.43; realism: scalp texture/highlight errors down (tex 0.31 → 0.15, hi 1.31 → 0.95,
+ori 0.47 → 0.41), beard and brows highlight/texture errors up 18–46 % (cards' sheen now reads as speckle on the short
+beard: the shells in a8b replace those cards), `hair.real.realism` 0.91 → 0.89; `eyeApertureErr` 0.083 → 0.128 is
+landmark noise (eyes unchanged).
+

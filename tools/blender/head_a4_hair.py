@@ -43,6 +43,12 @@ CHIN_KEEP = globals().get("CHIN_KEEP", 1.0)          # fraction of the brown (no
 EDGE_SOFT = globals().get("EDGE_SOFT", 1.0)          # scales the beard's cheek/neck density ramps
 MU_SOFT = globals().get("MU_SOFT", 0.0)              # moustache density ramp toward the corners/nose (m; 0 = flat)
 KEY_REGIONS = globals().get("KEY_REGIONS", False)    # facial-hair: per-card-region keys, zero deltas elsewhere
+# a8 (owyn-9ah.28): neutral vertex colours (per-strand brightness and root darkening only; the client colours the
+# strands from per-region melanin) and the moustache on its own atlas column (12; beard 10-11 + grey 13) so the
+# client can tell them apart
+NEUTRAL = globals().get("NEUTRAL", False)
+BEARD_COLS = (10, 12) if NEUTRAL else (10, 13)
+MU_COLS = (12, 13) if NEUTRAL else (10, 13)
 # a7 lashes (owyn-9ah.36/.35): roots on the lid-margin vertices (as src/eyes.ts finds them) instead of front rays,
 # which put the lower lashes ~2 mm low on the lid's front face; narrower, sparser, curled, lighter cards
 LASH_MARGIN = globals().get("LASH_MARGIN", False)
@@ -222,6 +228,8 @@ def add(mesh, kind, V, UV, NR, F, base, force_tri=-1, jitter=0.12, root_dark=0.2
     off = len(cd["V"])
     ncards[kind] = ncards.get(kind, 0) + 1
     c = base * rng.uniform(1 - jitter, 1 + jitter) * rng.uniform(0.94, 1.06, 3)
+    if NEUTRAL:
+        c = np.full(3, 0.92 * float(c.mean() / np.mean(base)))
     segs = len(V) // 2 - 1
     for i in range(len(V)):
         f = (1 - root_dark) + root_dark * (i // 2) / max(segs, 1)
@@ -331,7 +339,7 @@ for i in pick(beard, dens_beard, 0.007 * 0.0032, BEARD_LAYERS):   # one-segment 
         add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(13, 14)), WHITE,
             force_tri=tri, jitter=0.08, root_dark=0.15)
     elif not (chin and rng.random() > CHIN_KEEP):
-        add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(10, 13)), BEARD,
+        add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(*BEARD_COLS)), BEARD,
             force_tri=tri)
 # single light-grey strands sprinkled through the chin patches
 for i in pick(beard & (z < mouth_z - 0.012) & (ax < 0.028), dens_beard, 0.007 * 0.0015, 0.25):
@@ -358,7 +366,7 @@ for i in mu_ids:
     pts, nr, tri = grow(P[i], dirf, ln, 2, 0.0005 + 0.0007 * (rng.random() < 0.4), 0.0013, rng.normal(0, 0.18))
     if pts[-1, 2] < z_border(pts[-1, 0]) + TIP_CLEAR:
         continue
-    add("facial-hair", "moustache", *card(pts, nr, rng.uniform(0.0022, 0.003), 0.4, *col_u(10, 13)), MOUSTACHE,
+    add("facial-hair", "moustache", *card(pts, nr, rng.uniform(0.0022, 0.003), 0.4, *col_u(*MU_COLS)), MOUSTACHE,
         force_tri=tri)
 
 inner_x = {1: abs(L[107, 0]), -1: abs(L[336, 0])}
