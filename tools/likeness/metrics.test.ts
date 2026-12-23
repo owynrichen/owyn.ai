@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aggregate, applySim, enclosedKeyPx, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
+  aggregate, applySim, realismScores, enclosedKeyPx, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
   mouthScores, polygonMask, srgbToLab, ssimMasked, umeyama2, type Img, type Pt,
 } from './metrics';
 import { APERTURE, COLOR_PATCHES, FACE_OVAL, LOWER_LIP_INNER, LOWER_LIP_OUTER, UPPER_LIP_INNER, UPPER_LIP_OUTER } from './regions';
@@ -174,5 +174,21 @@ describe('enclosedKeyPx', () => {
     for (let x = 15; x < 25; x++) img.data.set([255, 0, 255, 255], 4 * (12 * 40 + x)); // still enclosed
     for (let y = 10; y < 15; y++) img.data.set([255, 0, 255, 255], 4 * (y * 40 + 20)); // opened to the outside
     expect(enclosedKeyPx(img, [0, 0, 40, 40])).toBe(0);
+  });
+});
+
+describe('realismScores', () => {
+  const st = (coh: number, ori0: number, hi: number) => ({ coh, ori: [ori0, 1 - ori0, 0, 0, 0, 0, 0, 0], bands: [0.4, 0.3, 0.2, 0.1], lbp: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], cv: 0.2, hiFrag: hi });
+  it('is zero for identical statistics and grows with differences', () => {
+    const a = { scalp: st(0.5, 1, 1), beardEdgeWidth: 0.05 };
+    const z = realismScores(a, a);
+    expect(z.realism).toBeCloseTo(0);
+    expect(z.beardEdge).toBeCloseTo(0);
+    const d = realismScores(a, { scalp: st(0.3, 0, 2), beardEdgeWidth: 0.1 });
+    expect(d['scalp.coh']).toBeCloseTo(0.2);
+    expect(d['scalp.ori']).toBeCloseTo(1);
+    expect(d['scalp.hi']).toBeCloseTo(1, 2);
+    expect(d.beardEdge).toBeCloseTo(1);
+    expect(realismScores(undefined, a)).toEqual({});
   });
 });

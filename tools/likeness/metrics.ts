@@ -394,11 +394,53 @@ export interface HairNumbers {
   hairline: Record<string, number | null>; // keyed by x offset ('-0.6' .. '0.6')
   top: Record<string, number | null>;
   beard: Record<string, number>; // patch coverage 0..1 (moustache, chin, jaw, cheekLow, cheekHigh)
+  realism?: Record<string, RealismStats | number | null>; // per region (hair.py realism()), plus beardEdgeWidth (IOD)
+}
+
+/** hair.py realism() statistics for one hair region (owyn-9ah.27). */
+export interface RealismStats {
+  coh: number; // structure-tensor coherence
+  ori: number[]; // orientation histogram (8 bins, face frame)
+  bands: number[]; // band-pass energy shares, 4 octaves
+  lbp: number[]; // uniform LBP histogram (10 bins)
+  cv: number; // luminance coefficient of variation
+  hiFrag: number; // highlight blobs per highlight area
+}
+
+export const REALISM_REGIONS = ['scalp', 'beard', 'moustache', 'brows'] as const;
+
+const chi2 = (a: number[], b: number[]) => 0.5 * a.reduce((s, x, i) => s + (x - b[i]!) ** 2 / (x + b[i]! + 1e-9), 0);
+
+/** Photo vs render realism errors per region (0 = same statistics): coh |delta|, ori half-L1 (0..1), tex chi-square of
+ * band energies + LBP, cv |delta|, hi |log2 ratio| of highlight fragmentation; edge: |log2| beard-edge width ratio;
+ * realism: mean of the region errors present (a single trend number; the parts tell what moved). */
+export function realismScores(photo: HairNumbers['realism'], render: HairNumbers['realism']): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!photo || !render) return out;
+  const parts: number[] = [];
+  for (const r of REALISM_REGIONS) {
+    const p = photo[r] as RealismStats | null | undefined, q = render[r] as RealismStats | null | undefined;
+    if (!p || !q || typeof p !== 'object' || typeof q !== 'object') continue;
+    const e = {
+      coh: Math.abs(p.coh - q.coh),
+      ori: 0.5 * p.ori.reduce((s, x, i) => s + Math.abs(x - q.ori[i]!), 0),
+      tex: chi2([...p.bands, ...p.lbp], [...q.bands, ...q.lbp]),
+      cv: Math.abs(p.cv - q.cv),
+      hi: Math.abs(Math.log2((q.hiFrag + 1e-3) / (p.hiFrag + 1e-3))),
+    };
+    for (const [k, v] of Object.entries(e)) out[`${r}.${k}`] = v;
+    parts.push(e.coh + e.ori + e.tex + e.cv + 0.25 * e.hi);
+  }
+  const pw = photo.beardEdgeWidth, rw = render.beardEdgeWidth;
+  if (typeof pw === 'number' && typeof rw === 'number' && pw > 0 && rw > 0) out.beardEdge = Math.abs(Math.log2(rw / pw));
+  if (parts.length) out.realism = mean(parts);
+  return out;
 }
 
 export interface HairScores {
   hairlineErr?: number; // |hairline/top ratio| difference, mean over x offsets present in both (pose-robust)
   beardCoverageErr?: number; // mean |coverage difference| over beard patches
+  [realism: `real.${string}`]: number | undefined; // realismScores(), prefixed
 }
 
 /** Hairline and beard-coverage agreement between a photo and a render (lower is better). */
@@ -414,5 +456,6 @@ export function hairScores(photo: HairNumbers | null, render: HairNumbers | null
   if (diffs.length) out.hairlineErr = mean(diffs);
   const bk = Object.keys(photo.beard).filter((k) => k in render.beard);
   if (bk.length) out.beardCoverageErr = mean(bk.map((k) => Math.abs(photo.beard[k]! - render.beard[k]!)));
+  for (const [k, v] of Object.entries(realismScores(photo.realism, render.realism))) out[`real.${k}`] = v;
   return out;
 }

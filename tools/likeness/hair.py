@@ -149,6 +149,71 @@ def measure_image(rgb, lm, hair, person):
             dark = px[px[:, 0] < np.percentile(px[:, 0], 35)]
             cols[side] = {"n": int(len(dark)), "lab": [round(float(v), 1) for v in np.median(dark, 0)]}
     out["colors"] = cols
+    brows = np.zeros((H, W), bool)
+    from matplotlib.path import Path as _P
+    for idx in (BROW_L, BROW_R):
+        brows |= _P(np.asarray(lm)[idx]).contains_points(np.stack([xx.ravel(), yy.ravel()], -1)).reshape(H, W)
+    out["realism"] = realism(L[..., 0], {**regions, "brows": brows}, ex, iod, skinL, db)
+    return out
+
+
+def realism(Lc, regions, ex, iod, skinL, beard_mask):
+    """Hair-realism statistics per region (owyn-9ah.27; docs/art/hair-tech.md 'Measuring hair realism'). Scale is
+    normalised by IOD (the image is resampled so 1 IOD = 64 px) and angles are in the face frame, so photos and
+    renders at different crops/rolls compare.
+    - coh: mean structure-tensor coherence (0 isotropic .. 1 one orientation); ori: 8-bin orientation histogram
+      (energy-weighted, face frame); bands: share of band-pass energy in 4 octaves (fine -> coarse); lbp: 10-bin
+      uniform LBP histogram (micro-texture); cv: luminance coefficient of variation (salt-and-pepper, clumping);
+      hiFrag: bright blobs (top 8 % L*) per highlight pixel area (a broken band scores high, one stripe low)."""
+    import cv2
+    s = 64.0 / iod
+    Ls = cv2.resize(Lc.astype(np.float32), None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    roll = float(np.arctan2(ex[1], ex[0]))
+    gx = cv2.Sobel(Ls, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(Ls, cv2.CV_32F, 0, 1, ksize=3)
+    J = [cv2.GaussianBlur(a, (0, 0), 1.5) for a in (gx * gx, gy * gy, gx * gy)]
+    lam = np.sqrt((J[0] - J[1]) ** 2 + 4 * J[2] ** 2)
+    coh = lam / (J[0] + J[1] + 1e-6)
+    ang = (0.5 * np.arctan2(2 * J[2], J[0] - J[1]) + np.pi / 2 - roll) % np.pi   # strand direction, face frame
+    pyr, cur = [], Ls
+    for _ in range(4):
+        lo = cv2.GaussianBlur(cur, (0, 0), 2.0)
+        pyr.append((cur - lo) ** 2)
+        cur = lo
+    c = Ls[1:-1, 1:-1]
+    nb = [Ls[:-2, :-2], Ls[:-2, 1:-1], Ls[:-2, 2:], Ls[1:-1, 2:], Ls[2:, 2:], Ls[2:, 1:-1], Ls[2:, :-2], Ls[1:-1, :-2]]
+    bits = np.stack([(n >= c + 2.0) for n in nb], 0).astype(np.int32)
+    trans = np.abs(np.diff(np.concatenate([bits, bits[:1]], 0), axis=0)).sum(0)
+    lbp = np.pad(np.where(trans <= 2, bits.sum(0), 9), 1, constant_values=-1)
+    out = {}
+    for k, m in regions.items():
+        ms = cv2.resize(m.astype(np.uint8), (Ls.shape[1], Ls.shape[0]), interpolation=cv2.INTER_NEAREST) > 0
+        ms = cv2.erode(ms.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        if ms.sum() < 60:
+            out[k] = None
+            continue
+        e = (J[0] + J[1])[ms]
+        oh = np.histogram(ang[ms], 8, (0, np.pi), weights=e)[0]
+        be = np.array([p[ms].mean() for p in pyr])
+        lh = np.histogram(lbp[ms], 10, (-0.5, 9.5))[0]
+        v = Ls[ms]
+        hi = (Ls > np.percentile(v, 92)) & ms
+        nlab = cv2.connectedComponents(hi.astype(np.uint8))[0] - 1
+        out[k] = {"coh": round(float(np.average(coh[ms], weights=e + 1e-6)), 4),
+                  "ori": [round(float(x), 4) for x in oh / (oh.sum() + 1e-9)],
+                  "bands": [round(float(x), 4) for x in be / (be.sum() + 1e-9)],
+                  "lbp": [round(float(x), 4) for x in lh / (lh.sum() + 1e-9)],
+                  "cv": round(float(v.std() / (v.mean() + 1e-6)), 4),
+                  "hiFrag": round(float(nlab / (hi.sum() / 64.0 + 1e-6)), 4)}
+    # beard-boundary softness: 10-90 % rise width across the beard edge on skin, in IOD (skin->beard contrast over
+    # the gradient magnitude at the boundary, median)
+    bm = cv2.resize(beard_mask.astype(np.uint8), (Ls.shape[1], Ls.shape[0]), interpolation=cv2.INTER_NEAREST)
+    edge = (cv2.dilate(bm, np.ones((3, 3), np.uint8)) - cv2.erode(bm, np.ones((3, 3), np.uint8))) > 0
+    gm = cv2.GaussianBlur(np.hypot(gx, gy) / 8.0, (0, 0), 1.0)
+    inner = Ls[bm > 0]
+    if edge.sum() > 40 and len(inner) > 40:
+        contrast = max(skinL - float(np.median(inner)), 1.0)
+        out["beardEdgeWidth"] = round(float(np.median(0.8 * contrast / (gm[edge] + 1e-3))) / 64.0, 4)
     return out
 
 

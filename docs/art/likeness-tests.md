@@ -73,6 +73,7 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
 | `mouth.<state>.upperLipEdge` | `edge.upperLip` for the open-mouth render against the frontal photo. |
 | `hair.hairlineErr` | `tools/likeness/hair.py` (MediaPipe Face Landmarker + Selfie Multiclass segmenter, both Apache-2.0) on the photo crop and the render: hairline height as a fraction of the head-top height above the brows, at 5 offsets across the forehead; mean \|photo − render\|. |
 | `hair.beardCoverageErr` | Same script: beard coverage of moustache/chin/jaw/cheek patches (pixels ≥ 18 L* darker than the forehead; the segmenter labels facial hair as skin); mean \|photo − render\|. Skipped if the segmenter model is missing. |
+| `hair.real.<region>.*` | Hair realism (owyn-9ah.27, `hair.py realism()`), per region `scalp`, `beard`, `moustache`, `brows`, photo vs render, image resampled to 64 px per IOD, angles in the face frame: `coh` \|Δ\| structure-tensor coherence (energy-weighted; 1 = one orientation), `ori` half-L1 of the 8-bin orientation histogram, `tex` χ² of the 4-octave band-pass energy shares + 10-bin uniform LBP histogram (too smooth / too regular), `cv` \|Δ\| luminance coefficient of variation (salt-and-pepper, clumping), `hi` \|log2\| ratio of highlight fragmentation (blobs of the top 8 % L* per highlight area: a broken band vs one stripe). `hair.real.beardEdge`: \|log2\| ratio of the beard-boundary 10–90 % rise width on skin (IOD). `hair.real.realism`: mean per-region sum (coh + ori + tex + cv + hi/4), a trend number; read the parts. Raw statistics per image are in `work/hair.json` (`realism`). Not yet measured: temporal flicker (the suite renders still frames; needs a sway sequence). |
 
 `--compare` uses only photos that have scores in both runs, marks a metric `better`/`worse` when it moves ≥ 3 %
 (and ≥ 0.001), and `REGRESSION` when it gets ≥ 6 % worse.
@@ -137,6 +138,14 @@ moustache): chin 21.4 → 11.8, upperLip 15.5 → 7.7, `hair.beardCoverageErr` 0
 (mouth bag only, inside the head): `holePx` 0 → 0; the other deltas (edge.upperLip 0.32 → 0.53, eyeApertureErr
 0.145 → 0.170, most landmark regions better) are suite sensitivity: the front model render differs in 31 pixels and
 the solved poses by ~0.03°, which MediaPipe amplifies. Runs record the client commit in the label from a6 on.
+
+## Hair realism baseline (2026-12-23, owyn-9ah.27)
+
+head-owyn-a7, `--shading v2` (run `202612231520-head-owyn-a7-846306cf`): `hair.real.realism` 0.91; beard coherence
+render 0.50 vs photo 0.70 (cards cross at random, a real beard flows), beard edge width 0.079 vs 0.126 IOD
+(`beardEdge` 1.04: the render's beard boundary is harder), scalp highlight fragmentation 30 vs 16 blobs (speckled
+sheen vs the photo's band), brows `cv` 0.45 vs 0.15 (chunky dark/light cards). Re-runs of one GLB are identical;
+treat < 10 % moves between heads as noise until more runs exist.
 
 ## Shading runs (2026-12-22, owyn-9ah.20)
 
