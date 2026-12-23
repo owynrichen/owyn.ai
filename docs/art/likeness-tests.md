@@ -64,6 +64,7 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
 | `edge.upperLip`, `edge.lids` | Hard-edge score in the mustache band (nose base to upper-lip outline) and the upper-lid bands: mean L* per 1-px row across the band (rows parallel to the eye line), steepest step, render vs photo: `max(0, log2(render / photo))`. 0 = no sharper than the photo, 1 = twice as sharp. Averaging along the band cancels pores and stubble, so it picks up coherent lines (texture seams, painted lines). |
 | `ssim` | SSIM of greyscale L* in 8×8 windows inside the photo's face oval (no warping: the render is at the photo's camera). Structural, weak while the texture is a projection. |
 | `mouth.<state>.innerLift` | Open-mouth states (`closed`, `jawOpen50`, `aa`, `O`), render only: how much lighter (L*) the band just inside the mouth opening is than the lips. Inner lips and the mouth interior should not be lighter than the vermilion; skin-coloured inner lips (head-owyn-a) are. |
+| `mouth.<state>.holePx` | Mouth-hole check (`jawOpen50`, `aa`, `O`): close-ups of the mouth at ±15/±30° yaw and ±10° pitch, rendered against magenta with the hair hidden and the head skin single-sided (the GLB's skin is double-sided, so the inside of the head shell would otherwise hide a hole); counts magenta pixels in a box around the mouth that are enclosed by the head (not connected to the image border). 0 = the mouth interior is closed. Clay copies (`work/hole-*_clay.png`) are safe to view. |
 | `mouth.<state>.upperLipEdge` | `edge.upperLip` for the open-mouth render against the frontal photo. |
 | `hair.hairlineErr` | `tools/likeness/hair.py` (MediaPipe Face Landmarker + Selfie Multiclass segmenter, both Apache-2.0) on the photo crop and the render: hairline height as a fraction of the head-top height above the brows, at 5 offsets across the forehead; mean \|photo − render\|. |
 | `hair.beardCoverageErr` | Same script: beard coverage of moustache/chin/jaw/cheek patches (pixels ≥ 18 L* darker than the forehead; the segmenter labels facial hair as skin); mean \|photo − render\|. Skipped if the segmenter model is missing. |
@@ -116,6 +117,7 @@ photo without a face is skipped anyway). Add a set for the Scaniverse capture or
 | `head-owyn-a3-candidate` | 0.074 | 0.050 | 0.051 | 0.130 | 0.55 | 0.31 | 8.8 | 0 |
 | `head-owyn-a4-candidate-3` | 0.067 | 0.046 | 0.045 | 0.145 | 0.58 | 0.26 | 15.5 | 0 |
 | `head-owyn-a5-candidate` | 0.068 | 0.050 | 0.050 | 0.145 | 0.32 | 0.29 | 7.7 | 0 |
+| `head-owyn-a6-candidate` | 0.066 | 0.047 | 0.044 | 0.170 | 0.53 | 0.27 | 7.1 | 0 |
 
 (8 photos common to each pair of runs; full numbers in `data/art/likeness-history.jsonl`.) Hair metrics, a2 → a3:
 `hair.hairlineErr` 0.135 → 0.257 (a3 follows Owyn's "near-normal hairline", the photos measure higher; a2's
@@ -124,4 +126,7 @@ painted hair fill matched the photos' outline), `hair.beardCoverageErr` 0.184 �
 regressions on chin/upperLip (21.4 / 15.5 ΔE): the render's beard and moustache are denser and darker than the photos
 measure (hair.py render vs photo L*: beard 33 vs 38, moustache 31 vs 53; chin coverage 0.61 vs 0.41). Landmarks
 improve (nme 0.074 → 0.067, every region better), `mouth.aa.innerLift` 2.4 → 0. a4 → a5 (lighter, sparser beard and
-moustache): chin 21.4 → 11.8, upperLip 15.5 → 7.7, `hair.beardCoverageErr` 0.250 → 0.151, nme unchanged.
+moustache): chin 21.4 → 11.8, upperLip 15.5 → 7.7, `hair.beardCoverageErr` 0.250 → 0.151, nme unchanged. a5 → a6
+(mouth bag only, inside the head): `holePx` 0 → 0; the other deltas (edge.upperLip 0.32 → 0.53, eyeApertureErr
+0.145 → 0.170, most landmark regions better) are suite sensitivity: the front model render differs in 31 pixels and
+the solved poses by ~0.03°, which MediaPipe amplifies. Runs record the client commit in the label from a6 on.

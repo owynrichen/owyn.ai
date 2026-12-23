@@ -123,3 +123,17 @@ eye/brow/cheekSquint/noseSneer keys) and per-vertex deltas under 0.02 mm are exa
 shrink: GLB 4.73 → 3.68 MB. Likeness suite vs a4 (8 photos): chin 21.4 → 11.8, upperLip 15.5 → 7.7,
 beardCoverageErr .250 → .151 (a3 .149), nme .067 → .068; hair.py render beard L* 39 / moustache 38 (photos 38 / 53:
 the moustache median is of the darkest pixels, so it stays low), chin coverage .49 (photos ~.45).
+
+## head-owyn-a6 (candidate, 2026-12-23)
+
+a5 + an enclosed mouth bag (owyn-9ah.22). `head_a6_build.py` runs the a5 build with `ASSET` head-owyn-a6 and inserts
+`head_a6_mouth` after the skin step. The head's own mouth interior was closed (no through-hole in the GLB; checked by
+ray casting at ±45° yaw/±25° pitch), but its short tube carries light skin texels, which read at 3/4 views as the far
+cheek. The bag is a star-shaped shell around a point behind the incisors (ellipsoid clamped 1 mm inside the first head
+surface; directions that hit the closed lip seam stay open, so the rim sits just inside the inner lips), added to the
+`head` mesh (no extra mesh or material; 748 verts). Every head key moves it: rim vertices bound to the nearest head
+triangle (they follow the lips), deeper ones follow the lower jaw's rigid motion (Kabsch fit of `teeth-lower`'s key)
+in the lower half. UVs point into a 64 px procedural gradient painted into a free corner of the skin texture and the
+preview texture: dark lip-red at the rim, gums/palate a little pinker behind the upper teeth, near black at the back.
+GLB 3.73 MB. The suite's `mouth.<state>.holePx` (docs/art/likeness-tests.md) checks for background through the mouth.
+The moustache's worst lip clearance is 1.15 mm (jawOpen); mouthFunnel 1.36 mm (a4 crossed by 0.55 mm).
