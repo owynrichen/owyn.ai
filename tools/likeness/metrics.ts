@@ -353,6 +353,42 @@ export function mouthScores(img: Img, lm: Pt[], bandFrac = 0.04): MouthScores | 
   };
 }
 
+/**
+ * Background seen through the mouth: pixels of the key (background) colour inside box [x0, y0, x1, y1] that are
+ * enclosed by the head, i.e. not connected (4-neighbour) to the image border through key-coloured pixels.
+ * Rendered against magenta, these are holes at the back of the mouth interior. Returns the pixel count.
+ */
+export function enclosedKeyPx(img: Img, box: [number, number, number, number], isKey = magenta): number {
+  const { w, h, data } = img;
+  const key = new Uint8Array(w * h);
+  for (let k = 0; k < w * h; k++) key[k] = isKey(data[4 * k]!, data[4 * k + 1]!, data[4 * k + 2]!) ? 1 : 0;
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const push = (k: number) => {
+    if (key[k] && !seen[k]) { seen[k] = 1; stack.push(k); }
+  };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (stack.length) {
+    const k = stack.pop()!;
+    const x = k % w;
+    if (x > 0) push(k - 1);
+    if (x < w - 1) push(k + 1);
+    if (k >= w) push(k - w);
+    if (k < w * (h - 1)) push(k + w);
+  }
+  let n = 0;
+  const [x0, y0, x1, y1] = box.map((v) => Math.round(v));
+  for (let y = Math.max(0, y0!); y < Math.min(h, y1!); y++)
+    for (let x = Math.max(0, x0!); x < Math.min(w, x1!); x++) if (key[y * w + x] && !seen[y * w + x]) n++;
+  return n;
+}
+
+/** Magenta (and magenta blended into antialiased edges), the suite's mouth-hole background. */
+export function magenta(r: number, g: number, b: number) {
+  return r - g > 90 && b - g > 90;
+}
+
 /** Per-image hair numbers from hair.py (face units: IOD, heights above the brow line). */
 export interface HairNumbers {
   hairline: Record<string, number | null>; // keyed by x offset ('-0.6' .. '0.6')

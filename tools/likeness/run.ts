@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import {
-  aggregate, bandMasks, colorScores, hairScores, type HairNumbers, compare, edgeScore, eyeLineAngle, flatten, iou, landmarkScores, lightness, mouthScores, ovalMask,
+  aggregate, bandMasks, colorScores, enclosedKeyPx, hairScores, type HairNumbers, compare, edgeScore, eyeLineAngle, flatten, iou, landmarkScores, lightness, mouthScores, ovalMask,
   ssimMasked, type Img, type Pt,
 } from './metrics';
 import { makeSheet } from './sheet';
@@ -216,6 +216,31 @@ async function main() {
       await render({ ...frontView, morphs, clay: true }, path.join(work, `open-${state}_clay.png`));
       rlist.push(path.join(work, `open-${state}_render.png`));
     }
+    // background through the back of the mouth: open-mouth states at +-15/30 deg yaw against magenta, enclosed magenta
+    // pixels in a box around the mouth (rest-pose lip landmarks, extended down for the jaw); clay copies are safe to view
+    const hole: Record<string, number> = {};
+    {
+      const lip = [61, 291, 0, 17].map((k) => model3d[k]).filter((p): p is number[] => !!p);
+      for (const [state, morphs] of Object.entries(MOUTH_STATES)) {
+        if (state === 'closed' || lip.length < 4) continue;
+        let n = 0;
+        for (const yaw of [-30, -15, 15, 30]) {
+          const v = { ...camView(yaw), morphs, background: 0xff00ff };
+          const uv = lip.map((p) => {
+            const q = v.R.map((r, i) => r[0]! * p[0]! + r[1]! * p[1]! + r[2]! * p[2]! + v.t[i]!);
+            return [(v.fy * q[0]!) / q[2]! + v.w / 2, (v.fy * q[1]!) / q[2]! + v.h / 2];
+          });
+          const xs = uv.map((q) => q[0]!), ys = uv.map((q) => q[1]!);
+          const mw = Math.max(...xs) - Math.min(...xs);
+          const box: [number, number, number, number] = [Math.min(...xs) - 0.3 * mw, Math.min(...ys) - 0.2 * mw, Math.max(...xs) + 0.3 * mw, Math.max(...ys) + 0.8 * mw];
+          const f = path.join(work, `hole-${state}_${yaw}.png`);
+          await render(v, f);
+          await render({ ...v, clay: true }, path.join(work, `hole-${state}_${yaw}_clay.png`));
+          n += enclosedKeyPx(readPng(f), box);
+        }
+        hole[`mouth.${state}.holePx`] = n;
+      }
+    }
     sh(PY, [mp, 'detect', writeJson(path.join(work, 'render-list.json'), rlist), path.join(work, 'render-lm.json'), TASK]);
     const renderLm: Record<string, Pt[] | null> = JSON.parse(fs.readFileSync(path.join(work, 'render-lm.json'), 'utf8'));
 
@@ -292,7 +317,7 @@ async function main() {
         fs.writeFileSync(path.join(out, 'sheets', `open-${state}.png`), makeSheet(photo, img, clay, rLm, [], pLm));
       }
     }
-    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth }).map(([k, v]) => [k, r4(v)]));
+    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole }).map(([k, v]) => [k, r4(v)]));
     const result = {
       runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
       photoSet: setName, photos: rows.length, skipped, renderer: 'three.js via src/head.ts, headless Chrome (SwiftShader)',

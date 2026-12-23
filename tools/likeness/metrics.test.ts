@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aggregate, applySim, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
+  aggregate, applySim, enclosedKeyPx, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
   mouthScores, polygonMask, srgbToLab, ssimMasked, umeyama2, type Img, type Pt,
 } from './metrics';
 import { APERTURE, COLOR_PATCHES, FACE_OVAL, LOWER_LIP_INNER, LOWER_LIP_OUTER, UPPER_LIP_INNER, UPPER_LIP_OUTER } from './regions';
@@ -161,5 +161,18 @@ describe('hairScores', () => {
     const s = hairScores(h(0.6, 1.2, 0.8), h(0.6, 1.2, 0.2))!;
     expect(s.beardCoverageErr).toBeCloseTo(0.6);
     expect(hairScores(null, h(0.6, 1.2, 0.2))).toBeNull();
+  });
+});
+
+describe('enclosedKeyPx', () => {
+  it('counts background enclosed by the head inside the box, not background reaching the border', () => {
+    const img = solid(40, 40, [255, 0, 255]);
+    for (let y = 10; y < 30; y++) for (let x = 10; x < 30; x++) if (!(y >= 15 && y < 20 && x >= 15 && x < 25)) img.data.set([180, 160, 150, 255], 4 * (y * 40 + x));
+    expect(enclosedKeyPx(img, [0, 0, 40, 40])).toBe(50); // the 10 x 5 hole
+    expect(enclosedKeyPx(img, [0, 0, 20, 40])).toBe(25);
+    img.data.set([180, 160, 150, 255], 0);
+    for (let x = 15; x < 25; x++) img.data.set([255, 0, 255, 255], 4 * (12 * 40 + x)); // still enclosed
+    for (let y = 10; y < 15; y++) img.data.set([255, 0, 255, 255], 4 * (y * 40 + 20)); // opened to the outside
+    expect(enclosedKeyPx(img, [0, 0, 40, 40])).toBe(0);
   });
 });

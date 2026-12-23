@@ -17,6 +17,7 @@ export interface View {
   t: number[];
   clay?: boolean;
   morphs?: Record<string, number>;
+  background?: number; // default grey; the mouth-hole check renders against magenta
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -58,6 +59,7 @@ async function load(url: string) {
 function setView(v: View) {
   renderer.setPixelRatio(1);
   renderer.setSize(v.w, v.h, false);
+  (scene.background as THREE.Color).setHex(v.background ?? 0x808080);
   camera.fov = (2 * Math.atan(v.fullH / 2 / v.fy) * 180) / Math.PI;
   camera.aspect = v.fullW / v.fullH;
   camera.setViewOffset(v.fullW, v.fullH, v.offX, v.offY, v.w, v.h);
