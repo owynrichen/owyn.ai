@@ -16,6 +16,8 @@ export type FillerClip = {
   duration: number;
   /** viseme timeline, seconds from the clip's first sample */
   visemes: Viseme[];
+  /** ElevenLabs' word timings (from its character alignment), kept so the visemes can be re-derived offline */
+  words?: Array<{ word: string; start: number; end: number; pause?: boolean }>;
   /** of voice, model, format and text: regenerated only when this changes */
   hash: string;
 };

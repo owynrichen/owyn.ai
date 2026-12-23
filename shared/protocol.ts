@@ -91,6 +91,17 @@ export type VoiceTuning = {
   /** filler thresholds, ms after the end of speech (src/fillers.ts) */
   fillerShortAfterMs?: number;
   fillerLongAfterMs?: number;
+  /** lip-sync timing (src/lipsync.ts LipSyncOptions): anticipation, dominance attack/release, smoothing, extra latency (ms) */
+  lipAnticipationMs?: number;
+  lipAttackMs?: number;
+  lipReleaseMs?: number;
+  lipSmoothMs?: number;
+  lipLatencyMs?: number;
+  /** extra jawOpen on top of the viseme keys, and how much loudness scales the opening (0..1) */
+  lipJaw?: number;
+  lipEnvelope?: number;
+  /** opening gain on the blended shapes (1 = none) */
+  lipGain?: number;
 };
 
 export type UiCommand = 'reveal' | 'hide';

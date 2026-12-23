@@ -3,9 +3,12 @@
 // Run at dev time only, never per visitor; unchanged clips are skipped. The key comes from the environment:
 //   ELEVENLABS_API_KEY="$(sops -d --extract '["stringData"]["ELEVENLABS_API_KEY"]' deploy/k8s/overlays/prod/secret.enc.yaml)" \
 //     npm run fillers -- [--force] [id...]
+// After a mapper change, `npm run fillers -- --revisemes` re-derives every clip's visemes from its stored word timings
+// (or, for clips made before those were stored, recovers them from the old grapheme track) without any API call.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { alignmentToVisemes } from '../../server/src/engines/visemes.ts';
+import { wordsFromAlignment, wordsToVisemes } from '../../server/src/engines/visemes.ts';
+import { wordsFromLegacyTrack } from './legacy.ts';
 import type { FillerClip, FillerManifest } from '../../shared/fillers.ts';
 
 type Config = { voiceId: string; model: string; format: string; clips: Array<{ id: string; text: string; kind: FillerClip['kind']; early?: boolean; model?: string }> };
@@ -16,10 +19,20 @@ const manifestPath = `${out}/manifest.json`;
 const args = process.argv.slice(2);
 const force = args.includes('--force');
 const only = args.filter((a) => !a.startsWith('--'));
-const key = process.env.ELEVENLABS_API_KEY;
-if (!key) throw new Error('ELEVENLABS_API_KEY is not set (see the header)');
 mkdirSync(out, { recursive: true });
 const old: FillerManifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { clips: [] };
+if (args.includes('--revisemes')) {
+  for (const c of old.clips) {
+    if (c.kind === 'breath') continue;
+    c.words ??= wordsFromLegacyTrack(c.text, c.visemes);
+    c.visemes = wordsToVisemes(c.words);
+    console.log(`${c.id}: ${c.visemes.length} visemes`);
+  }
+  writeFileSync(manifestPath, JSON.stringify(old, null, 1) + '\n');
+  process.exit(0);
+}
+const key = process.env.ELEVENLABS_API_KEY;
+if (!key) throw new Error('ELEVENLABS_API_KEY is not set (see the header)');
 
 const clips: FillerClip[] = [];
 for (const c of cfg.clips) {
@@ -47,13 +60,14 @@ for (const c of cfg.clips) {
   };
   const audio = Buffer.from(j.audio_base64, 'base64');
   const a = j.alignment;
-  const visemes = a && c.kind !== 'breath'
-    ? alignmentToVisemes({ characters: a.characters, starts: a.character_start_times_seconds, ends: a.character_end_times_seconds })
-    : [];
+  const words = a && c.kind !== 'breath'
+    ? wordsFromAlignment({ characters: a.characters, starts: a.character_start_times_seconds, ends: a.character_end_times_seconds }).words
+    : undefined;
+  const visemes = words ? wordsToVisemes(words) : [];
   const duration = a?.character_end_times_seconds.at(-1) ?? 0;
   const file = `${c.id}.mp3`;
   writeFileSync(`${out}/${file}`, audio);
-  clips.push({ id: c.id, text: c.text, kind: c.kind, early: c.early, file, bytes: audio.length, duration: Math.round(duration * 1000) / 1000, visemes, hash });
+  clips.push({ id: c.id, text: c.text, kind: c.kind, early: c.early, file, bytes: audio.length, duration: Math.round(duration * 1000) / 1000, visemes, words, hash });
   console.log(`${c.id}: ${audio.length} B, ${duration.toFixed(2)} s`);
 }
 const manifest: FillerManifest = { clips };

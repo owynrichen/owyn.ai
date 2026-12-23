@@ -245,6 +245,8 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `VAD_MIN_PHRASE_MS` | 600 | | utterances with less speech than this always get the extension |
 | `VAD_TAIL_RATIO` | 0.8 | | extension when the last 200 ms voiced are still >= this fraction of the mean loudness |
 | `PLAYER_LEAD_MS` | 80 | 80 | client buffer before the first reply sample |
+| `LIP_ANTICIPATION_MS`, `LIP_ATTACK_MS`, `LIP_RELEASE_MS`, `LIP_SMOOTH_MS`, `LIP_LATENCY_MS` | 40, 60, 90, 18, 0 | | lip-sync timing ([client.md](client.md#lip-sync)) |
+| `LIP_JAW`, `LIP_ENVELOPE`, `LIP_GAIN` | 0.25, 0.6, 1.25 | | extra jawOpen; how much loudness scales the mouth; opening gain |
 | `FILLER_SHORT_AFTER_MS`, `FILLER_LONG_AFTER_MS` | 2000, 4000 | 2000, 4000 | filler thresholds from `audio.end` |
 | `METRICS_VARIANT` | `default` | `phase1` | `variant` label on `owyn_turn_stage_seconds`, for A/B and before/after |
 

@@ -1,6 +1,8 @@
 // Wires the session, speech player, voice input, avatar and the hidden UI. Voice-first: after one tap the visitor
 // just talks (hands-free); everything else is behind the reveal gestures. ?debug=1 shows state/FPS/VAD, ?clay=1
 // renders the head untextured (?clay=skin: only the skin), dev builds only: ?head=<name> loads /models/<name>.glb.
+import { lipSyncOptions } from './lipsync';
+import { LipPlot } from './lipplot';
 import { createAvatar, type AvatarOptions } from './avatar';
 import type { SkinFeatures } from './skin';
 import { headUrl } from './head';
@@ -231,6 +233,7 @@ export function initApp(root: HTMLElement) {
     vad.minPhraseMs = t.minPhraseMs ?? vad.minPhraseMs;
     vad.tailRatio = t.tailRatio ?? vad.tailRatio;
     player.lead = (num('lead') ?? t.playerLeadMs ?? player.lead * 1000) / 1000;
+    player.lip = lipSyncOptions(t as Partial<Record<string, number>>, debug ? params : null);
     // ?fillers=<ms> (fillerOptionsFrom) wins over the server's value
     if (fillerOptions && !params.get('fillers')) {
       fillers.o = { ...fillers.o, shortAfterMs: t.fillerShortAfterMs ?? fillers.o.shortAfterMs, longAfterMs: t.fillerLongAfterMs ?? fillers.o.longAfterMs };
@@ -424,6 +427,8 @@ export function initApp(root: HTMLElement) {
   avatar.lookAt(null);
 
   let debugAt = 0;
+  const lipPlot = debug ? new LipPlot(document.body) : null;
+  let plotAt = 0;
   let camDrawAt = 0;
   let eyesAt = 0;
   avatar.onFrame(() => {
@@ -438,7 +443,15 @@ export function initApp(root: HTMLElement) {
     }
     // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
     voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
-    avatar.setVisemes(player.weights());
+    avatar.setVisemes(player.weights(), player.lip.smoothMs);
+    if (lipPlot) {
+      const d = player.debugInfo();
+      lipPlot.push(performance.now() / 1000, avatar.mouthDebug(), d.env, `${d.source} t=${d.t.toFixed(2)}s  out ${d.outputLatencyMs}+base ${d.baseLatencyMs}+cfg ${player.lip.latencyMs} ms  ahead ${player.lip.anticipationMs}`);
+      if (performance.now() - plotAt > 50) {
+        plotAt = performance.now();
+        lipPlot.draw();
+      }
+    }
     if (camera.status === 'on') {
       if (performance.now() - eyesAt > 250) {
         eyesAt = performance.now();

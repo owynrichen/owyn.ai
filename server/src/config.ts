@@ -60,6 +60,14 @@ export const config = {
         ['playerLeadMs', 'PLAYER_LEAD_MS'],
         ['fillerShortAfterMs', 'FILLER_SHORT_AFTER_MS'],
         ['fillerLongAfterMs', 'FILLER_LONG_AFTER_MS'],
+        ['lipAnticipationMs', 'LIP_ANTICIPATION_MS'],
+        ['lipAttackMs', 'LIP_ATTACK_MS'],
+        ['lipReleaseMs', 'LIP_RELEASE_MS'],
+        ['lipSmoothMs', 'LIP_SMOOTH_MS'],
+        ['lipLatencyMs', 'LIP_LATENCY_MS'],
+        ['lipJaw', 'LIP_JAW'],
+        ['lipEnvelope', 'LIP_ENVELOPE'],
+        ['lipGain', 'LIP_GAIN'],
       ] as const
     )
       .filter(([, k]) => env(k) !== '' && Number.isFinite(Number(env(k))))

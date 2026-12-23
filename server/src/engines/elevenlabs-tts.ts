@@ -3,7 +3,7 @@
 // optional character alignment, with times measured from the start of that request's audio.
 import type { SpeechChunk, TTS } from './types.ts';
 import { ndjson } from './sse.ts';
-import { alignmentToVisemes } from './visemes.ts';
+import { VisemeStream } from './visemes.ts';
 
 export type ElevenLabsOptions = { apiKey: string; voiceId: string; modelId: string; sampleRate: number };
 
@@ -33,6 +33,7 @@ export class ElevenLabsTTS implements TTS {
     if (!res.ok || !res.body) {
       throw new Error(`TTS HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
     }
+    const mapper = new VisemeStream();
     let odd: Buffer | null = null; // keep PCM16 frames whole across chunk boundaries
     for await (const line of ndjson<Line>(res.body)) {
       let audio = Buffer.from(line.audio_base64 ?? '', 'base64');
@@ -45,10 +46,13 @@ export class ElevenLabsTTS implements TTS {
         audio = audio.subarray(0, audio.length - 1);
       }
       const a = line.alignment;
-      const visemes = a?.characters?.length
-        ? alignmentToVisemes({ characters: a.characters, starts: a.character_start_times_seconds, ends: a.character_end_times_seconds }, 0, false)
-        : undefined;
+      const v = a?.characters?.length
+        ? mapper.push({ characters: a.characters, starts: a.character_start_times_seconds, ends: a.character_end_times_seconds })
+        : [];
+      const visemes = v.length ? v : undefined;
       if (audio.length || visemes) yield { audio, visemes };
     }
+    const tail = mapper.end();
+    if (tail.length) yield { audio: Buffer.alloc(0), visemes: tail };
   }
 }

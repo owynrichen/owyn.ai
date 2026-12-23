@@ -1,80 +1,104 @@
-// Character alignment -> Oculus viseme timeline. English spelling is a rough proxy for phonemes, but at speaking speed
-// a grapheme mapper with common digraphs reads well enough; a phonemizer can replace it behind the same function.
+// Character alignment -> Oculus viseme timeline. Words are cut out of the aligned characters, converted to phonemes
+// (CMUdict with a letter-to-sound fallback, ./phonemes.ts) and spread over each word's aligned time span. The mouth
+// only closes (viseme_sil) at pauses and punctuation, not between every word. Coarticulation (blending, anticipation,
+// bilabial closure) is the client's job (src/lipsync.ts); this only says which shape is due when.
 import type { Viseme } from '../../../shared/protocol.ts';
+import { phonemesToSegments, wordPhonemes } from './phonemes.ts';
 
 export const VISEMES = [
   'viseme_sil', 'viseme_PP', 'viseme_FF', 'viseme_TH', 'viseme_DD', 'viseme_kk', 'viseme_CH', 'viseme_SS',
   'viseme_nn', 'viseme_RR', 'viseme_aa', 'viseme_E', 'viseme_I', 'viseme_O', 'viseme_U',
 ] as const;
 
-// checked longest-first at each position
-const DIGRAPHS: Record<string, string> = {
-  tch: 'CH', igh: 'I',
-  th: 'TH', ch: 'CH', sh: 'CH', zh: 'CH', ph: 'FF', gh: 'kk', ng: 'nn', ck: 'kk', qu: 'kk', wh: 'U',
-  ee: 'I', ea: 'I', oo: 'U', ou: 'aa', ow: 'O', oa: 'O', ai: 'E', ay: 'E', ey: 'E', oi: 'O', oy: 'O', au: 'O', aw: 'O',
-};
+/** a gap between words at least this long (seconds) closes the mouth */
+export const PAUSE = 0.15;
 
-const SINGLE: Record<string, string> = {
-  a: 'aa', e: 'E', i: 'I', o: 'O', u: 'U', y: 'I',
-  b: 'PP', m: 'PP', p: 'PP',
-  f: 'FF', v: 'FF',
-  d: 'DD', t: 'DD', l: 'DD',
-  c: 'kk', g: 'kk', k: 'kk', q: 'kk', x: 'kk', h: 'kk',
-  j: 'CH',
-  s: 'SS', z: 'SS',
-  n: 'nn',
-  r: 'RR', w: 'U',
-};
+export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
+/** one aligned word; `pause` is true when punctuation follows it (the mouth may close after it) */
+export type Word = { word: string; start: number; end: number; pause?: boolean };
 
-const VOWELS = new Set(['aa', 'E', 'I', 'O', 'U']);
+const WORD_CHAR = /[\p{L}\p{N}'’-]/u;
 
-/** Maps text to a viseme per grapheme: returns [startIndex, length, viseme] with null viseme for silence/punctuation. */
-export function graphemesToVisemes(text: string): Array<[number, number, string]> {
-  const lower = text.toLowerCase();
-  const out: Array<[number, number, string]> = [];
+/**
+ * Cuts aligned characters into words. With `partial`, a trailing word that may continue in the next chunk is left
+ * out and its first character index returned as `rest`.
+ */
+export function wordsFromAlignment(a: Alignment, partial = false): { words: Word[]; rest: number } {
+  const words: Word[] = [];
   let i = 0;
-  while (i < lower.length) {
-    let matched = false;
-    for (const len of [3, 2]) {
-      const v = DIGRAPHS[lower.slice(i, i + len)];
-      if (v) {
-        out.push([i, len, `viseme_${v}`]);
-        i += len;
-        matched = true;
-        break;
-      }
+  const n = a.characters.length;
+  while (i < n) {
+    if (!WORD_CHAR.test(a.characters[i]!) || a.characters[i] === '-' || a.characters[i] === "'") {
+      if (/[.,;:!?…—]/.test(a.characters[i]!) && words.length) words.at(-1)!.pause = true;
+      i++;
+      continue;
     }
-    if (matched) continue;
-    const v = SINGLE[lower[i]!];
-    out.push([i, 1, v ? `viseme_${v}` : 'viseme_sil']);
-    i++;
+    let j = i;
+    while (j < n && WORD_CHAR.test(a.characters[j]!)) j++;
+    if (j === n && partial) return { words, rest: i };
+    words.push({ word: a.characters.slice(i, j).join(''), start: a.starts[i] ?? 0, end: a.ends[j - 1] ?? a.starts[j - 1] ?? 0 });
+    i = j;
   }
+  return { words, rest: n };
+}
+
+/** Builds a viseme timeline (seconds, offset by `offset`) from aligned words. */
+export function wordsToVisemes(words: Word[], offset = 0, closeAtEnd = true): Viseme[] {
+  const out: Viseme[] = [];
+  const push = (t: number, viseme: string, weight: number) => {
+    const last = out.at(-1);
+    if (last && last.viseme === viseme && Math.abs(last.weight - weight) < 0.05) return;
+    if (last && round(offset + t) <= last.t && last.viseme === 'viseme_sil') out.pop();
+    out.push({ t: round(offset + t), viseme, weight: Math.round(weight * 100) / 100 });
+  };
+  words.forEach((w, i) => {
+    for (const s of phonemesToSegments(wordPhonemes(w.word), w.start, w.end)) push(s.start, `viseme_${s.viseme}`, s.weight);
+    const next = words[i + 1];
+    if (next ? w.pause || next.start - w.end >= PAUSE : closeAtEnd) push(w.end, 'viseme_sil', 0);
+  });
   return out;
 }
 
-export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
-
 /** Builds a viseme timeline (seconds, offset by `offset`) from character-level alignment. */
 export function alignmentToVisemes(a: Alignment, offset = 0, closeAtEnd = true): Viseme[] {
-  const text = a.characters.join('');
-  // alignment is per character; map string indexes back to character indexes (characters are usually length 1)
-  const charAt: number[] = [];
-  a.characters.forEach((c, idx) => {
-    for (let k = 0; k < c.length; k++) charAt.push(idx);
-  });
-  const out: Viseme[] = [];
-  for (const [start, , viseme] of graphemesToVisemes(text)) {
-    const ci = charAt[start]!;
-    const t = offset + (a.starts[ci] ?? 0);
-    const last = out.at(-1);
-    if (last && last.viseme === viseme) continue;
-    const weight = viseme === 'viseme_sil' ? 0 : VOWELS.has(viseme.slice(7)) ? 1 : 0.7;
-    out.push({ t: round(t), viseme, weight });
+  return wordsToVisemes(wordsFromAlignment(a).words, offset, closeAtEnd);
+}
+
+/**
+ * Streaming form: ElevenLabs sends alignment in pieces that may split a word, so a word is only mapped once the
+ * character after it has arrived (or at `end()`).
+ */
+export class VisemeStream {
+  private buf: Alignment = { characters: [], starts: [], ends: [] };
+  private pendingPause: Word | null = null;
+
+  push(a: Alignment): Viseme[] {
+    this.buf.characters.push(...a.characters);
+    this.buf.starts.push(...a.starts);
+    this.buf.ends.push(...a.ends);
+    const { words, rest } = wordsFromAlignment(this.buf, true);
+    this.buf = { characters: this.buf.characters.slice(rest), starts: this.buf.starts.slice(rest), ends: this.buf.ends.slice(rest) };
+    return this.emit(words, false);
   }
-  // close the last shape at the end of the audio (streamed chunks leave that to the caller)
-  const endIdx = a.ends.length - 1;
-  if (closeAtEnd && endIdx >= 0 && out.at(-1)?.viseme !== 'viseme_sil') out.push({ t: round(offset + a.ends[endIdx]!), viseme: 'viseme_sil', weight: 0 });
-  return out;
+
+  end(): Viseme[] {
+    const { words } = wordsFromAlignment(this.buf);
+    this.buf = { characters: [], starts: [], ends: [] };
+    return this.emit(words, true);
+  }
+
+  // the decision to close after a word needs the next word's start, so the last word of each batch waits
+  private emit(words: Word[], final: boolean): Viseme[] {
+    const all = this.pendingPause ? [this.pendingPause, ...words] : words;
+    if (!all.length) return [];
+    const keep = final ? null : all.at(-1)!;
+    const ready = final ? all : all.slice(0, -1);
+    this.pendingPause = keep;
+    if (!ready.length) return [];
+    // include the held word for the gap check, then drop its visemes
+    const v = wordsToVisemes(keep ? [...ready, { ...keep, word: '' }] : ready, 0, final);
+    return v;
+  }
 }
 
 const round = (t: number) => Math.round(t * 1000) / 1000;

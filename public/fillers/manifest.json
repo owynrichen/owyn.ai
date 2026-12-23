@@ -22,13 +22,13 @@
    "visemes": [
     {
      "t": 0,
-     "viseme": "viseme_kk",
-     "weight": 0.7
+     "viseme": "viseme_PP",
+     "weight": 0.35
     },
     {
-     "t": 0.116,
+     "t": 0.139,
      "viseme": "viseme_PP",
-     "weight": 0.7
+     "weight": 1
     },
     {
      "t": 0.372,
@@ -36,7 +36,15 @@
      "weight": 0
     }
    ],
-   "hash": "2d7aeb98dfe0"
+   "hash": "2d7aeb98dfe0",
+   "words": [
+    {
+     "word": "Hmm",
+     "start": 0,
+     "end": 0.372,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "hmm2",
@@ -49,13 +57,13 @@
    "visemes": [
     {
      "t": 0,
-     "viseme": "viseme_kk",
-     "weight": 0.7
+     "viseme": "viseme_PP",
+     "weight": 0.35
     },
     {
-     "t": 0.116,
+     "t": 0.152,
      "viseme": "viseme_PP",
-     "weight": 0.7
+     "weight": 1
     },
     {
      "t": 0.406,
@@ -63,7 +71,15 @@
      "weight": 0
     }
    ],
-   "hash": "a4309270db88"
+   "hash": "a4309270db88",
+   "words": [
+    {
+     "word": "Hmmm",
+     "start": 0,
+     "end": 0.406,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "mmhm",
@@ -77,22 +93,17 @@
     {
      "t": 0,
      "viseme": "viseme_PP",
-     "weight": 0.7
-    },
-    {
-     "t": 0.163,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 1
     },
     {
      "t": 0.221,
-     "viseme": "viseme_kk",
-     "weight": 0.7
+     "viseme": "viseme_PP",
+     "weight": 0.35
     },
     {
-     "t": 0.279,
+     "t": 0.286,
      "viseme": "viseme_PP",
-     "weight": 0.7
+     "weight": 1
     },
     {
      "t": 0.395,
@@ -100,7 +111,21 @@
      "weight": 0
     }
    ],
-   "hash": "15916837060a"
+   "hash": "15916837060a",
+   "words": [
+    {
+     "word": "Mm",
+     "start": 0,
+     "end": 0.163,
+     "pause": false
+    },
+    {
+     "word": "hm",
+     "start": 0.221,
+     "end": 0.395,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "so",
@@ -114,12 +139,17 @@
     {
      "t": 0,
      "viseme": "viseme_SS",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.116,
+     "t": 0.132,
      "viseme": "viseme_O",
      "weight": 1
+    },
+    {
+     "t": 0.29,
+     "viseme": "viseme_U",
+     "weight": 0.8
     },
     {
      "t": 0.395,
@@ -127,7 +157,15 @@
      "weight": 0
     }
    ],
-   "hash": "bac6993ef7d5"
+   "hash": "bac6993ef7d5",
+   "words": [
+    {
+     "word": "So",
+     "start": 0,
+     "end": 0.395,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "right",
@@ -140,17 +178,22 @@
     {
      "t": 0,
      "viseme": "viseme_RR",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.116,
-     "viseme": "viseme_I",
+     "t": 0.076,
+     "viseme": "viseme_aa",
      "weight": 1
     },
     {
-     "t": 0.267,
+     "t": 0.187,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.261,
      "viseme": "viseme_DD",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
      "t": 0.337,
@@ -158,7 +201,15 @@
      "weight": 0
     }
    ],
-   "hash": "77afe3c0adcc"
+   "hash": "77afe3c0adcc",
+   "words": [
+    {
+     "word": "Right",
+     "start": 0,
+     "end": 0.337,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "okay",
@@ -172,17 +223,27 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 0.85
     },
     {
-     "t": 0.104,
+     "t": 0.09,
+     "viseme": "viseme_U",
+     "weight": 0.68
+    },
+    {
+     "t": 0.149,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.197,
+     "t": 0.211,
      "viseme": "viseme_E",
      "weight": 1
+    },
+    {
+     "t": 0.3,
+     "viseme": "viseme_I",
+     "weight": 0.8
     },
     {
      "t": 0.36,
@@ -190,7 +251,15 @@
      "weight": 0
     }
    ],
-   "hash": "2ff88d8db5c6"
+   "hash": "2ff88d8db5c6",
+   "words": [
+    {
+     "word": "Okay",
+     "start": 0,
+     "end": 0.36,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "good-question",
@@ -203,57 +272,52 @@
     {
      "t": 0,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.104,
+     "t": 0.061,
      "viseme": "viseme_U",
      "weight": 1
     },
     {
-     "t": 0.197,
+     "t": 0.171,
      "viseme": "viseme_DD",
-     "weight": 0.7
-    },
-    {
-     "t": 0.232,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.8
     },
     {
      "t": 0.279,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.372,
+     "t": 0.335,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.391,
      "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 0.488,
+     "t": 0.491,
      "viseme": "viseme_SS",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.546,
-     "viseme": "viseme_DD",
-     "weight": 0.7
+     "t": 0.56,
+     "viseme": "viseme_CH",
+     "weight": 0.8
     },
     {
-     "t": 0.592,
-     "viseme": "viseme_I",
-     "weight": 1
+     "t": 0.616,
+     "viseme": "viseme_aa",
+     "weight": 0.45
     },
     {
-     "t": 0.65,
-     "viseme": "viseme_O",
-     "weight": 1
-    },
-    {
-     "t": 0.697,
+     "t": 0.716,
      "viseme": "viseme_nn",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
      "t": 0.778,
@@ -261,7 +325,21 @@
      "weight": 0
     }
    ],
-   "hash": "c26bee6c5f2f"
+   "hash": "c26bee6c5f2f",
+   "words": [
+    {
+     "word": "Good",
+     "start": 0,
+     "end": 0.232,
+     "pause": false
+    },
+    {
+     "word": "question",
+     "start": 0.279,
+     "end": 0.778,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "interesting",
@@ -277,9 +355,9 @@
      "weight": 1
     },
     {
-     "t": 0.139,
-     "viseme": "viseme_kk",
-     "weight": 0.7
+     "t": 0.118,
+     "viseme": "viseme_U",
+     "weight": 0.8
     },
     {
      "t": 0.197,
@@ -292,49 +370,44 @@
      "weight": 1
     },
     {
-     "t": 0.279,
+     "t": 0.314,
      "viseme": "viseme_nn",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.325,
+     "t": 0.358,
      "viseme": "viseme_DD",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.36,
-     "viseme": "viseme_E",
-     "weight": 1
-    },
-    {
-     "t": 0.395,
+     "t": 0.397,
      "viseme": "viseme_RR",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.441,
-     "viseme": "viseme_E",
-     "weight": 1
+     "t": 0.437,
+     "viseme": "viseme_aa",
+     "weight": 0.45
     },
     {
-     "t": 0.488,
+     "t": 0.507,
      "viseme": "viseme_SS",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.522,
+     "t": 0.555,
      "viseme": "viseme_DD",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.569,
+     "t": 0.594,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 0.45
     },
     {
-     "t": 0.627,
-     "viseme": "viseme_nn",
-     "weight": 0.7
+     "t": 0.664,
+     "viseme": "viseme_kk",
+     "weight": 0.8
     },
     {
      "t": 0.708,
@@ -342,7 +415,21 @@
      "weight": 0
     }
    ],
-   "hash": "87ea564f66fb"
+   "hash": "87ea564f66fb",
+   "words": [
+    {
+     "word": "Oh",
+     "start": 0,
+     "end": 0.197,
+     "pause": true
+    },
+    {
+     "word": "interesting",
+     "start": 0.244,
+     "end": 0.708,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "let-me-think",
@@ -354,58 +441,43 @@
    "visemes": [
     {
      "t": 0,
-     "viseme": "viseme_DD",
-     "weight": 0.7
+     "viseme": "viseme_nn",
+     "weight": 0.8
     },
     {
-     "t": 0.081,
+     "t": 0.046,
      "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 0.139,
+     "t": 0.128,
      "viseme": "viseme_DD",
-     "weight": 0.7
-    },
-    {
-     "t": 0.174,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.8
     },
     {
      "t": 0.221,
      "viseme": "viseme_PP",
-     "weight": 0.7
-    },
-    {
-     "t": 0.255,
-     "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 0.313,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.372,
-     "viseme": "viseme_TH",
-     "weight": 0.7
-    },
-    {
-     "t": 0.476,
+     "t": 0.256,
      "viseme": "viseme_I",
      "weight": 1
     },
     {
-     "t": 0.534,
-     "viseme": "viseme_nn",
-     "weight": 0.7
+     "t": 0.372,
+     "viseme": "viseme_TH",
+     "weight": 0.8
     },
     {
-     "t": 0.592,
+     "t": 0.452,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.569,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
      "t": 0.708,
@@ -413,7 +485,27 @@
      "weight": 0
     }
    ],
-   "hash": "99f44961a759"
+   "hash": "99f44961a759",
+   "words": [
+    {
+     "word": "Let",
+     "start": 0,
+     "end": 0.174,
+     "pause": false
+    },
+    {
+     "word": "me",
+     "start": 0.221,
+     "end": 0.313,
+     "pause": false
+    },
+    {
+     "word": "think",
+     "start": 0.372,
+     "end": 0.708,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "well",
@@ -427,17 +519,17 @@
     {
      "t": 0,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 0.8
     },
     {
-     "t": 0.116,
+     "t": 0.098,
      "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 0.232,
-     "viseme": "viseme_DD",
-     "weight": 0.7
+     "t": 0.274,
+     "viseme": "viseme_nn",
+     "weight": 0.8
     },
     {
      "t": 0.372,
@@ -445,7 +537,15 @@
      "weight": 0
     }
    ],
-   "hash": "e4ff0a650ced"
+   "hash": "e4ff0a650ced",
+   "words": [
+    {
+     "word": "Well",
+     "start": 0,
+     "end": 0.372,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "give-me-a-second",
@@ -458,167 +558,122 @@
     {
      "t": 0,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.093,
+     "t": 0.052,
      "viseme": "viseme_I",
      "weight": 1
     },
     {
-     "t": 0.139,
+     "t": 0.145,
      "viseme": "viseme_FF",
-     "weight": 0.7
-    },
-    {
-     "t": 0.174,
-     "viseme": "viseme_E",
-     "weight": 1
-    },
-    {
-     "t": 0.209,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.8
     },
     {
      "t": 0.244,
      "viseme": "viseme_PP",
-     "weight": 0.7
-    },
-    {
-     "t": 0.279,
-     "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 0.313,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.36,
-     "viseme": "viseme_aa",
-     "weight": 1
-    },
-    {
-     "t": 0.395,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.453,
-     "viseme": "viseme_SS",
-     "weight": 0.7
-    },
-    {
-     "t": 0.499,
-     "viseme": "viseme_E",
-     "weight": 1
-    },
-    {
-     "t": 0.58,
-     "viseme": "viseme_kk",
-     "weight": 0.7
-    },
-    {
-     "t": 0.639,
-     "viseme": "viseme_O",
-     "weight": 1
-    },
-    {
-     "t": 0.673,
-     "viseme": "viseme_nn",
-     "weight": 0.7
-    },
-    {
-     "t": 0.708,
-     "viseme": "viseme_DD",
-     "weight": 0.7
-    },
-    {
-     "t": 0.743,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.778,
-     "viseme": "viseme_DD",
-     "weight": 0.7
-    },
-    {
-     "t": 0.801,
-     "viseme": "viseme_O",
-     "weight": 1
-    },
-    {
-     "t": 0.824,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.871,
-     "viseme": "viseme_TH",
-     "weight": 0.7
-    },
-    {
-     "t": 0.964,
+     "t": 0.271,
      "viseme": "viseme_I",
      "weight": 1
     },
     {
-     "t": 0.999,
-     "viseme": "viseme_nn",
-     "weight": 0.7
+     "t": 0.36,
+     "viseme": "viseme_aa",
+     "weight": 0.45
     },
     {
-     "t": 1.033,
+     "t": 0.453,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.498,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.563,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 1.068,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "t": 0.6,
+     "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 0.665,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.706,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.795,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.871,
+     "viseme": "viseme_TH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.918,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.987,
+     "viseme": "viseme_kk",
+     "weight": 0.8
     },
     {
      "t": 1.126,
      "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 1.196,
+     "viseme": "viseme_PP",
      "weight": 1
     },
     {
-     "t": 1.173,
-     "viseme": "viseme_PP",
-     "weight": 0.7
-    },
-    {
-     "t": 1.219,
+     "t": 1.235,
      "viseme": "viseme_aa",
      "weight": 1
     },
     {
-     "t": 1.324,
-     "viseme": "viseme_DD",
-     "weight": 0.7
+     "t": 1.292,
+     "viseme": "viseme_U",
+     "weight": 0.8
     },
     {
-     "t": 1.37,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "t": 1.331,
+     "viseme": "viseme_DD",
+     "weight": 0.8
     },
     {
      "t": 1.405,
      "viseme": "viseme_TH",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 1.486,
+     "t": 1.48,
      "viseme": "viseme_aa",
      "weight": 1
     },
     {
-     "t": 1.556,
+     "t": 1.588,
      "viseme": "viseme_DD",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
      "t": 1.649,
@@ -626,7 +681,57 @@
      "weight": 0
     }
    ],
-   "hash": "392974ad4e7c"
+   "hash": "392974ad4e7c",
+   "words": [
+    {
+     "word": "Give",
+     "start": 0,
+     "end": 0.209,
+     "pause": false
+    },
+    {
+     "word": "me",
+     "start": 0.244,
+     "end": 0.313,
+     "pause": false
+    },
+    {
+     "word": "a",
+     "start": 0.36,
+     "end": 0.395,
+     "pause": false
+    },
+    {
+     "word": "second",
+     "start": 0.453,
+     "end": 0.743,
+     "pause": false
+    },
+    {
+     "word": "to",
+     "start": 0.778,
+     "end": 0.824,
+     "pause": false
+    },
+    {
+     "word": "think",
+     "start": 0.871,
+     "end": 1.068,
+     "pause": false
+    },
+    {
+     "word": "about",
+     "start": 1.126,
+     "end": 1.37,
+     "pause": false
+    },
+    {
+     "word": "that",
+     "start": 1.405,
+     "end": 1.649,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "thats-a-good-one",
@@ -638,13 +743,13 @@
    "visemes": [
     {
      "t": 0,
-     "viseme": "viseme_kk",
-     "weight": 0.7
+     "viseme": "viseme_PP",
+     "weight": 0.35
     },
     {
-     "t": 0.081,
+     "t": 0.1,
      "viseme": "viseme_PP",
-     "weight": 0.7
+     "weight": 1
     },
     {
      "t": 0.267,
@@ -654,77 +759,57 @@
     {
      "t": 0.557,
      "viseme": "viseme_TH",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.639,
+     "t": 0.606,
      "viseme": "viseme_aa",
      "weight": 1
     },
     {
-     "t": 0.662,
+     "t": 0.677,
      "viseme": "viseme_DD",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.708,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.743,
+     "t": 0.717,
      "viseme": "viseme_SS",
-     "weight": 0.7
-    },
-    {
-     "t": 0.766,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.8
     },
     {
      "t": 0.801,
      "viseme": "viseme_aa",
-     "weight": 1
-    },
-    {
-     "t": 0.824,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.45
     },
     {
      "t": 0.871,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.906,
+     "t": 0.905,
      "viseme": "viseme_U",
      "weight": 1
     },
     {
-     "t": 0.975,
+     "t": 0.964,
      "viseme": "viseme_DD",
-     "weight": 0.7
-    },
-    {
-     "t": 0.998,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.8
     },
     {
      "t": 1.044,
-     "viseme": "viseme_O",
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 1.074,
+     "viseme": "viseme_aa",
      "weight": 1
     },
     {
-     "t": 1.079,
+     "t": 1.128,
      "viseme": "viseme_nn",
-     "weight": 0.7
-    },
-    {
-     "t": 1.114,
-     "viseme": "viseme_E",
-     "weight": 1
+     "weight": 0.8
     },
     {
      "t": 1.161,
@@ -733,58 +818,43 @@
     },
     {
      "t": 1.311,
-     "viseme": "viseme_DD",
-     "weight": 0.7
+     "viseme": "viseme_nn",
+     "weight": 0.8
     },
     {
-     "t": 1.37,
+     "t": 1.345,
      "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 1.404,
+     "t": 1.405,
      "viseme": "viseme_DD",
-     "weight": 0.7
-    },
-    {
-     "t": 1.439,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "weight": 0.8
     },
     {
      "t": 1.474,
      "viseme": "viseme_PP",
-     "weight": 0.7
-    },
-    {
-     "t": 1.497,
-     "viseme": "viseme_E",
      "weight": 1
     },
     {
-     "t": 1.532,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 1.567,
-     "viseme": "viseme_TH",
-     "weight": 0.7
-    },
-    {
-     "t": 1.625,
+     "t": 1.496,
      "viseme": "viseme_I",
      "weight": 1
     },
     {
-     "t": 1.66,
-     "viseme": "viseme_nn",
-     "weight": 0.7
+     "t": 1.567,
+     "viseme": "viseme_TH",
+     "weight": 0.8
     },
     {
-     "t": 1.695,
+     "t": 1.614,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 1.683,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
      "t": 1.764,
@@ -792,7 +862,57 @@
      "weight": 0
     }
    ],
-   "hash": "8ce841206f88"
+   "hash": "8ce841206f88",
+   "words": [
+    {
+     "word": "Hmm",
+     "start": 0,
+     "end": 0.267,
+     "pause": true
+    },
+    {
+     "word": "that's",
+     "start": 0.557,
+     "end": 0.766,
+     "pause": false
+    },
+    {
+     "word": "a",
+     "start": 0.801,
+     "end": 0.824,
+     "pause": false
+    },
+    {
+     "word": "good",
+     "start": 0.871,
+     "end": 0.998,
+     "pause": false
+    },
+    {
+     "word": "one",
+     "start": 1.044,
+     "end": 1.161,
+     "pause": true
+    },
+    {
+     "word": "Let",
+     "start": 1.311,
+     "end": 1.439,
+     "pause": false
+    },
+    {
+     "word": "me",
+     "start": 1.474,
+     "end": 1.532,
+     "pause": false
+    },
+    {
+     "word": "think",
+     "start": 1.567,
+     "end": 1.764,
+     "pause": true
+    }
+   ]
   },
   {
    "id": "how-to-put-it",
@@ -805,17 +925,27 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 0.85
     },
     {
-     "t": 0.104,
+     "t": 0.064,
+     "viseme": "viseme_U",
+     "weight": 0.68
+    },
+    {
+     "t": 0.106,
      "viseme": "viseme_kk",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.174,
+     "t": 0.149,
      "viseme": "viseme_E",
      "weight": 1
+    },
+    {
+     "t": 0.213,
+     "viseme": "viseme_I",
+     "weight": 0.8
     },
     {
      "t": 0.255,
@@ -824,78 +954,68 @@
     },
     {
      "t": 0.325,
-     "viseme": "viseme_kk",
-     "weight": 0.7
+     "viseme": "viseme_aa",
+     "weight": 0.35
     },
     {
-     "t": 0.36,
-     "viseme": "viseme_O",
+     "t": 0.35,
+     "viseme": "viseme_aa",
      "weight": 1
     },
     {
-     "t": 0.441,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "t": 0.405,
+     "viseme": "viseme_U",
+     "weight": 0.8
     },
     {
      "t": 0.476,
      "viseme": "viseme_DD",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.511,
-     "viseme": "viseme_O",
-     "weight": 1
-    },
-    {
-     "t": 0.557,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.627,
-     "viseme": "viseme_I",
-     "weight": 1
-    },
-    {
-     "t": 0.65,
-     "viseme": "viseme_sil",
-     "weight": 0
-    },
-    {
-     "t": 0.72,
-     "viseme": "viseme_PP",
-     "weight": 0.7
-    },
-    {
-     "t": 0.766,
+     "t": 0.505,
      "viseme": "viseme_U",
      "weight": 1
     },
     {
-     "t": 0.836,
-     "viseme": "viseme_DD",
-     "weight": 0.7
+     "t": 0.627,
+     "viseme": "viseme_aa",
+     "weight": 1
     },
     {
-     "t": 0.871,
-     "viseme": "viseme_sil",
-     "weight": 0
+     "t": 0.641,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.72,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.76,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.831,
+     "viseme": "viseme_DD",
+     "weight": 0.8
     },
     {
      "t": 0.917,
      "viseme": "viseme_TH",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
-     "t": 0.987,
+     "t": 0.974,
      "viseme": "viseme_I",
      "weight": 1
     },
     {
-     "t": 1.033,
+     "t": 1.058,
      "viseme": "viseme_SS",
-     "weight": 0.7
+     "weight": 0.8
     },
     {
      "t": 1.115,
@@ -903,7 +1023,45 @@
      "weight": 0
     }
    ],
-   "hash": "679dbd5d923f"
+   "hash": "679dbd5d923f",
+   "words": [
+    {
+     "word": "Okay",
+     "start": 0,
+     "end": 0.255,
+     "pause": true
+    },
+    {
+     "word": "how",
+     "start": 0.325,
+     "end": 0.441,
+     "pause": false
+    },
+    {
+     "word": "do",
+     "start": 0.476,
+     "end": 0.557,
+     "pause": false
+    },
+    {
+     "word": "I",
+     "start": 0.627,
+     "end": 0.65,
+     "pause": false
+    },
+    {
+     "word": "put",
+     "start": 0.72,
+     "end": 0.871,
+     "pause": false
+    },
+    {
+     "word": "this",
+     "start": 0.917,
+     "end": 1.115,
+     "pause": true
+    }
+   ]
   }
  ]
 }

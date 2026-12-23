@@ -4,19 +4,16 @@
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
-import type { VisemeWeights } from './player';
+import { JAW, visemesToArkit, type VisemeWeights } from './lipsync';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
 import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 
-// how far each viseme opens the jaw (ARKit jawOpen) and the placeholder mouth
-const JAW: Record<string, number> = {
-  viseme_aa: 0.7, viseme_O: 0.5, viseme_E: 0.35, viseme_I: 0.25, viseme_U: 0.25, viseme_RR: 0.2, viseme_CH: 0.2,
-  viseme_DD: 0.15, viseme_kk: 0.2, viseme_nn: 0.1, viseme_SS: 0.08, viseme_TH: 0.12, viseme_FF: 0.05, viseme_PP: 0,
-};
-const SMOOTH = 0.35; // per-frame approach toward the target mouth weights
+// expression keys that fight the visemes; speech scales them down
+const MOUTH_EXPRESSION = ['mouthSmileLeft', 'mouthSmileRight', 'mouthPressLeft', 'mouthPressRight', 'mouthRollLower', 'mouthRollUpper',
+  'mouthShrugLower', 'mouthShrugUpper', 'mouthLeft', 'mouthRight', 'mouthPucker', 'mouthFunnel', 'mouthClose'];
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 
 export type AvatarOptions = {
@@ -257,38 +254,50 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   ro.observe(container);
   window.addEventListener('resize', onResize);
 
-  /** Drives the mouth: viseme_* weights (0..1); jawOpen is derived. Missing names count as 0. */
-  function setVisemes(weights: VisemeWeights) {
+  let mouthSmoothMs = 18;
+  /**
+   * Drives the mouth: viseme_* weights (0..1) plus an optional jawOpen (src/lipsync.ts). Missing names count as 0.
+   * `smoothMs`: anti-jitter time constant. Heads without Oculus viseme keys get an ARKit approximation.
+   */
+  function setVisemes(weights: VisemeWeights, smoothMs?: number) {
+    if (smoothMs !== undefined) mouthSmoothMs = smoothMs;
     for (const k of Object.keys(mouthTarget)) mouthTarget[k] = 0;
-    let jaw = 0;
-    for (const [k, v] of Object.entries(weights)) {
-      mouthTarget[k] = v;
-      jaw += (JAW[k] ?? 0) * v;
-    }
-    mouthTarget.jawOpen = Math.min(1, jaw);
+    for (const [k, v] of Object.entries(weights)) mouthTarget[k] = v;
   }
+  // last applied mouth weights (debug view)
+  const mouthApplied: VisemeWeights = {};
 
   const lastApplied = new Set<string>();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   function apply(dt: number) {
+    const a = mouthSmoothMs > 0 ? 1 - Math.exp(-(dt * 1000) / mouthSmoothMs) : 1;
     for (const k of Object.keys(mouthTarget)) {
       const c = mouthCurrent[k] ?? 0;
-      mouthCurrent[k] = c + (mouthTarget[k]! - c) * SMOOTH;
+      mouthCurrent[k] = c + (mouthTarget[k]! - c) * a;
     }
-    const speech = mouthCurrent.jawOpen ?? 0;
+    // how open the mouth is (0..1): drives speech brows/nods and the placeholder
+    let speech = mouthCurrent.jawOpen ?? 0;
+    for (const [k, v] of Object.entries(mouthCurrent)) speech += (JAW[k] ?? 0) * v;
+    speech = Math.min(1, speech);
+    const lipsActive = Object.entries(mouthCurrent).some(([k, v]) => k.startsWith('viseme_') && v > 0.02);
     const lf = life.update(dt, gaze, state === 'speaking' ? speech : 0);
     const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
 
     const all: Record<string, number> = { ...lf.morphs };
     for (const [k, v] of Object.entries(gp.morphs)) all[k] = (all[k] ?? 0) + v;
-    for (const [k, v] of Object.entries(mouthCurrent)) all[k] = (all[k] ?? 0) + v;
-    // a smile fights the visemes; let speech win
-    if (speech > 0.05) {
-      all.mouthSmileLeft = (all.mouthSmileLeft ?? 0) * (1 - speech);
-      all.mouthSmileRight = (all.mouthSmileRight ?? 0) * (1 - speech);
-      all.mouthPressLeft = (all.mouthPressLeft ?? 0) * (1 - speech);
-      all.mouthPressRight = (all.mouthPressRight ?? 0) * (1 - speech);
+    // expression shapes (a smile, pressed or rolled lips, the thinking pout, life's own jaw) fight the visemes:
+    // while the lips are moving speech wins
+    if (lipsActive) {
+      const keep = Math.max(0, 1 - speech * 3);
+      for (const k of MOUTH_EXPRESSION) if (all[k]) all[k] *= keep;
+      if (all.jawOpen) all.jawOpen *= keep;
+    }
+    const mouthW = morphs && !morphs.has('viseme_aa') ? visemesToArkit(mouthCurrent) : mouthCurrent;
+    for (const k of Object.keys(mouthApplied)) delete mouthApplied[k];
+    for (const [k, v] of Object.entries(mouthW)) {
+      all[k] = (all[k] ?? 0) + v;
+      if (v > 0.002) mouthApplied[k] = v;
     }
 
     pivot.rotation.set(-(gp.headPitch + lf.headPitch), gp.headYaw + lf.headYaw, lf.headRoll, 'YXZ');
@@ -410,6 +419,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     },
     /** the thinking sub-phase (heard / thinking / considering), for the debug overlay and tests */
     thinkPhase: () => life.phase,
+    /** mouth weights applied last frame (after smoothing and any ARKit fallback), for the ?debug=1 plot */
+    mouthDebug: (): VisemeWeights => ({ ...mouthApplied }),
     stats(): AvatarStats {
       return {
         fps: Math.round(fps),

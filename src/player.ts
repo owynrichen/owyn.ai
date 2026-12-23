@@ -1,10 +1,9 @@
 // Plays a turn's streamed PCM16 audio gaplessly on the Web Audio clock and turns the timed viseme track (or, when an
 // engine sends none, the audio amplitude) into mouth weights for the avatar.
 import type { Viseme } from '../shared/protocol';
+import { DEFAULT_LIPSYNC, Envelope, envelopeOf, lipWeights, type LipSyncOptions, type VisemeWeights } from './lipsync';
 
-export type VisemeWeights = Record<string, number>;
-
-const BLEND = 0.06; // crossfade between consecutive visemes (seconds)
+export type { VisemeWeights } from './lipsync';
 // a filler with this little left (seconds) finishes before the reply starts: cutting a phrase mid-word sounds worse
 // than the reply starting a moment later, and the visitor is already hearing Owyn
 const FINISH = 2.5;
@@ -20,13 +19,16 @@ export class SpeechPlayer {
   private nextTime = 0; // where the next chunk is scheduled
   private sources: AudioBufferSourceNode[] = [];
   private track: Viseme[] = [];
+  private env: Envelope | null = null;
+  /** coarticulation and timing knobs (src/lipsync.ts) */
+  lip: LipSyncOptions = { ...DEFAULT_LIPSYNC };
   private level = new Float32Array(1024);
   /** seconds of buffer before the first sample plays, to absorb network jitter (PLAYER_LEAD_MS) */
   lead = 0.08;
   /** ms from the turn's first audio frame arriving to its first sample playing (lead, or a filler finishing) */
   firstSampleDelayMs = 0;
   private active = false; // false after stop(), so frames still in flight from an interrupted turn are dropped
-  private filler: { src: AudioBufferSourceNode; gain: GainNode; start: number; end: number; track: Viseme[] } | null = null;
+  private filler: { src: AudioBufferSourceNode; gain: GainNode; start: number; end: number; track: Viseme[]; env: Envelope } | null = null;
 
   /** Must be called from a user gesture at least once (browser autoplay rules). */
   unlock() {
@@ -57,12 +59,16 @@ export class SpeechPlayer {
     this.stopTurn();
     this.sampleRate = sampleRate;
     this.track = [];
+    this.env = new Envelope(sampleRate);
     this.turnStart = 0;
     this.active = true;
   }
 
   addVisemes(items: Viseme[]) {
-    if (this.active) this.track.push(...items);
+    if (!this.active) return;
+    this.track.push(...items);
+    // pieces may arrive slightly out of order (a held word, the end-of-sentence silence)
+    if (items.length) this.track.sort((a, b) => a.t - b.t);
   }
 
   addAudio(pcm: ArrayBuffer) {
@@ -72,6 +78,7 @@ export class SpeechPlayer {
     const buf = ctx.createBuffer(1, view.length, this.sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < view.length; i++) ch[i] = view[i]! / 32768;
+    this.env?.add(ch);
     if (!this.turnStart) {
       this.turnStart = this.nextTime = this.handOff(ctx.currentTime + this.lead);
       this.firstSampleDelayMs = Math.round((this.turnStart - ctx.currentTime) * 1000);
@@ -106,7 +113,7 @@ export class SpeechPlayer {
     src.connect(gain).connect(this.gain);
     const start = ctx.currentTime + 0.02;
     src.start(start);
-    this.filler = { src, gain, start, end: start + buf.duration, track };
+    this.filler = { src, gain, start, end: start + buf.duration, track, env: envelopeOf(buf, MP3_DELAY) };
     src.onended = () => {
       if (this.filler?.src === src) this.filler = null;
     };
@@ -162,17 +169,43 @@ export class SpeechPlayer {
     }
     this.sources = [];
     this.track = [];
+    this.env = null;
     this.turnStart = this.nextTime = 0;
     this.active = false;
   }
 
-  /** Mouth weights for "now". */
+  /**
+   * The context time of the sample reaching the speakers now: currentTime is when the graph renders, the listener
+   * hears it outputLatency (+ baseLatency) later, plus any configured extra (Bluetooth often under-reports).
+   */
+  audibleTime(): number {
+    const ctx = this.ctx!;
+    const lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0) + this.lip.latencyMs / 1000;
+    return ctx.currentTime - lat;
+  }
+
+  /** What the mouth is driven by right now (debug view): clock, latency and loudness. */
+  debugInfo(): { t: number; env: number | null; outputLatencyMs: number; baseLatencyMs: number; source: 'reply' | 'filler' | 'none' } {
+    const ctx = this.ctx;
+    if (!ctx) return { t: 0, env: null, outputLatencyMs: 0, baseLatencyMs: 0, source: 'none' };
+    const now = this.audibleTime();
+    const outputLatencyMs = Math.round((ctx.outputLatency || 0) * 1000);
+    const baseLatencyMs = Math.round((ctx.baseLatency || 0) * 1000);
+    if (this.turnStart && now >= this.turnStart && now < this.nextTime + 0.2) return { t: now - this.turnStart, env: this.env?.at(now - this.turnStart) ?? null, outputLatencyMs, baseLatencyMs, source: 'reply' };
+    const f = this.filler;
+    if (f && now < f.end + 0.2) return { t: now - f.start - MP3_DELAY, env: f.env.at(now - f.start - MP3_DELAY), outputLatencyMs, baseLatencyMs, source: 'filler' };
+    return { t: 0, env: null, outputLatencyMs, baseLatencyMs, source: 'none' };
+  }
+
+  /** Mouth weights for "now" (on the audible clock, so the mouth matches what is heard, not what is rendered). */
   weights(): VisemeWeights {
     if (!this.ctx) return {};
-    const t = this.ctx.currentTime - this.turnStart;
-    if (this.playing && t >= 0) return this.track.length ? sampleTrack(this.track, t) : this.amplitudeWeights();
+    const now = this.audibleTime();
+    const t = now - this.turnStart;
+    // keep sampling a little past the end so the release curve closes the mouth smoothly
+    if (this.turnStart && t >= -0.2 && now < this.nextTime + 0.2) return this.track.length ? lipWeights(this.track, t, this.lip, this.env) : this.amplitudeWeights();
     const f = this.filler;
-    if (f && this.fillerPlaying) return sampleTrack(f.track, this.ctx.currentTime - f.start - MP3_DELAY);
+    if (f && now < f.end + 0.2) return lipWeights(f.track, now - f.start - MP3_DELAY, this.lip, f.env);
     return {};
   }
 
@@ -187,18 +220,4 @@ export class SpeechPlayer {
     const open = Math.min(1, Math.max(0, (rms - 0.01) * 8));
     return { viseme_aa: open, viseme_O: open * 0.3 };
   }
-}
-
-/** The active viseme at time t, crossfaded with the previous one. Exported for tests. */
-export function sampleTrack(track: Viseme[], t: number): VisemeWeights {
-  let i = -1;
-  for (let k = 0; k < track.length && track[k]!.t <= t; k++) i = k;
-  if (i < 0) return {};
-  const cur = track[i]!;
-  const prev = track[i - 1];
-  const f = Math.min(1, (t - cur.t) / BLEND);
-  const w: VisemeWeights = {};
-  if (prev && f < 1) w[prev.viseme] = prev.weight * (1 - f);
-  w[cur.viseme] = (w[cur.viseme] ?? 0) + cur.weight * f;
-  return w;
 }

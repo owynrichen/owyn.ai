@@ -23,7 +23,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
-| S -> C | `visemes {items: [{t, viseme, weight}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next. Optional: engines without alignment send none. |
+| S -> C | `visemes {items: [{t, viseme, weight}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next (one item per phoneme since owyn-vwb.8; same format). Items may arrive slightly out of order across messages; the client sorts. Optional: engines without alignment send none. |
 | S -> C | `turn.end {reason, timings?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. |
 | S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
@@ -127,8 +127,13 @@ sequenceDiagram
 - `cascade.ts`: streams LLM text to the client, cuts it into sentences (`chunker.ts`: at least 20 chars, forced split
   past 220), speaks them in order with one sentence of prefetch, and shifts each sentence's visemes by the audio
   already sent (`samples / sampleRate`), adding `viseme_sil` at each sentence end.
-- `visemes.ts`: grapheme -> viseme mapper (common digraphs like `th`, `sh`, `ch`, `ph`, `ee`, `oo` first, then single
-  letters); repeats merge, vowels get weight 1, consonants 0.7, silence 0. A phonemizer can replace it later.
+- `visemes.ts` + `phonemes.ts`: phoneme-based visemes. The aligned characters are cut into words (`VisemeStream`
+  waits for a word's last character, since ElevenLabs may split a word across stream lines); each word becomes
+  ARPAbet phonemes from CMUdict (`cmu-pronouncing-dictionary`, ISC; the dictionary is BSD-2), with numbers spelled
+  out, contractions handled and letter-to-sound rules for unknown words; the phonemes are spread over the word's
+  aligned span by typical relative durations and mapped to the Oculus 15 (diphthongs split in two, `HH` takes the
+  next vowel's shape lightly). Weights: stressed vowels 1, unstressed 0.65 (schwa 0.45), bilabials 1, other
+  consonants 0.8. `viseme_sil` only at pauses (>= 150 ms) and punctuation, not between every word.
 - `sse.ts`: SSE and NDJSON stream parsers.
 
 Session (`main.ts`): the system prompt is `config/guardrails.md` + the persona from `PERSONA_FILE`, reloaded per
@@ -144,12 +149,13 @@ and audio and the day's spend, never the text.
 Details in [client.md](client.md).
 
 - `session.ts`: `SessionClient`, reconnects with jittered backoff (0.5 s .. 15 s).
-- `player.ts`: `SpeechPlayer` schedules PCM with a 120 ms lead, drops frames from an interrupted turn, and returns
-  mouth weights per frame: from the viseme track (60 ms crossfade) or, if a turn has no visemes, from the
-  `AnalyserNode` RMS (`viseme_aa` + some `viseme_O`), which is the fallback for engines without alignment.
-- `avatar.ts`: `setVisemes(weights)` derives ARKit `jawOpen` from the visemes and smooths everything. If
-  `/models/head.glb` loads (GLTFLoader + MeshoptDecoder), weights drive morph targets with the same names; otherwise
-  the placeholder mouth scales.
+- `player.ts`: `SpeechPlayer` schedules PCM with an 80 ms lead (`PLAYER_LEAD_MS`), drops frames from an interrupted
+  turn, keeps a loudness envelope of the received PCM, and returns mouth weights per frame on the *audible* clock
+  (`currentTime - outputLatency - baseLatency - LIP_LATENCY_MS`) through `lipsync.ts` (coarticulation, anticipation,
+  bilabial closure, envelope; [client.md](client.md#lip-sync)); a turn without visemes falls back to the
+  `AnalyserNode` RMS.
+- `avatar.ts`: `setVisemes(weights, smoothMs)` smooths the weights and drives morph targets with the same names; a
+  head without `viseme_*` keys gets an ARKit approximation (`visemesToArkit`); no GLB = the placeholder mouth.
 - `mic.ts` + `mic-worklet.js`: getUserMedia (echo cancellation, noise suppression, AGC) -> AudioWorklet -> 16 kHz
   PCM16 20 ms frames. `vad.ts` + `voice.ts`: utterances, pre-roll, caps, push-to-talk, barge-in.
 - `fillers.ts`: pre-baked filler clips ("hmm", "good question") cover slow replies. They are chosen by the client from
@@ -158,7 +164,7 @@ Details in [client.md](client.md).
 
 ## Testing
 
-`npm test` (vitest): VAD, voice-input controller, conversation state machine, voice-command matcher, gaze, viseme mapper, sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
+`npm test` (vitest): VAD, voice-input controller, conversation state machine, voice-command matcher, gaze, G2P + viseme mapper, lip-sync coarticulation (bilabial closure, a rendered sentence timeline; `tools/lipsync/measure.ts` measures timing against real filler audio), sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
 state machine and persistence, Turnstile, moderation parsing, metering and moderation gating in the cascade). End to end against real services:
 `npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws` checks event order and prints time to first text and audio;
 `npx tsx scripts/smoke-voice.ts utterance.wav ws://...` streams a 16 kHz WAV as a voice turn and prints transcript and

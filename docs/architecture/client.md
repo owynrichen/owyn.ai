@@ -20,6 +20,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
 | `vad.ts`, `voice.ts` | Energy VAD; utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
+| `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `hair.ts` | Strand-card hair shading (Kajiya-Kay) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
 ## State machine
@@ -66,7 +67,8 @@ Short clips in Owyn's voice cover a slow reply: "hmm", "mm-hm", "so...", "right"
 interesting", "let me think...", an inhale, and longer ones for slow turns ("give me a second to think about
 that"). They are generated once, at dev time, by `tools/fillers/generate.ts` from the editable list in
 `tools/fillers/fillers.json` (ElevenLabs `with-timestamps`, MP3 22.05 kHz 32 kbps, decodable everywhere including iOS
-Safari; visemes from the server's `alignmentToVisemes`), and committed to `public/fillers/` with `manifest.json`
+Safari; visemes from the server's phoneme mapper, with each clip's word timings kept in the manifest so
+`npm run fillers -- --revisemes` re-derives them offline after a mapper change), and committed to `public/fillers/` with `manifest.json`
 (14 clips, ~67 KB). Regenerate after editing the list (unchanged clips are skipped by hash):
 
 ```bash
@@ -97,6 +99,48 @@ audio arrived 2.3-3.4 s after the end of speech (6.8-7.9 s on slow STT runs); wi
 
 After a barge-in the client ignores everything from the interrupted turn until its `turn.end`, so late audio can't
 restart playback.
+
+## Lip-sync
+
+The server sends one viseme per phoneme (session-protocol.md, `visemes.ts`); `src/lipsync.ts` turns that track into
+mouth weights every frame, the same way for replies and fillers and for any head:
+
+- **Clock**: the player samples at the audible time, `ctx.currentTime - outputLatency - baseLatency` (plus
+  `LIP_LATENCY_MS` for outputs that under-report, e.g. Bluetooth), not the render time; the mouth used to run early
+  by the output latency.
+- **Coarticulation**: each viseme is a segment (until the next item) with a dominance curve rising `LIP_ATTACK_MS`
+  (60) before it and falling `LIP_RELEASE_MS` (90) after it; overlapping segments blend by dominance
+  (Cohen-Massaro). Tongue consonants (DD, kk, nn, SS, RR) and silence dominate weakly, so vowels shape the mouth
+  through them; PP/FF dominate 4x.
+- **Anticipation**: the mouth leads the audio by `LIP_ANTICIPATION_MS` (40).
+- **Bilabials**: inside a p/b/m the lips are fully shut (viseme_PP to 1, jaw and other shapes suppressed), and the
+  closure is moved onto the audio's quietest point within ±80 ms (ElevenLabs' character times are often 30-60 ms off).
+- **Loudness**: the envelope (RMS at 100 Hz of the PCM as it arrives, or of the decoded filler) scales the opening by
+  `LIP_ENVELOPE` (0.6) and gates it to closed in silence; the mouth opens ahead of the sound and closes only after it.
+- **Jaw**: `jawOpen` is added separately at `LIP_JAW` (0.25) of the per-viseme jaw table, on top of the viseme keys
+  (which already move the jaw on our heads); a head without `viseme_*` keys gets an ARKit mapping instead.
+- **Smoothing**: a time-based low-pass of `LIP_SMOOTH_MS` (18) in `avatar.ts` against frame jitter (was 0.35 per
+  frame, ~40 ms of lag that kept short closures from ever closing). While the lips move, life/thinking mouth
+  expressions (smile, pressed or rolled lips, pout, life's jawOpen) are scaled down.
+
+All knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=1`, URL params `?lipAhead=`,
+`?lipAttack=`, `?lipRelease=`, `?lipJaw=`, `?lipEnv=`, `?lipGain=` (1.25: coarticulation averages vowels down), `?lipSmooth=`, `?lipLatency=`. `?debug=1` also draws a live
+plot (bottom left) of the applied mouth weights and the envelope, with the reported output/base latency.
+
+Measured offline on the 12 spoken filler clips (`npx tsx tools/lipsync/measure.ts --before <old manifest>`: real
+audio decoded in headless Chrome, 60 fps simulation, device latency 0):
+
+| | before | after |
+| --- | --- | --- |
+| mouth vs loudness lag (best cross-correlation; + = late) | +33 ms | -9 ms |
+| correlation of mouth openness with loudness | 0.67 | 0.78 |
+| p/b/m closure centre vs audio closure (mean / mean abs) | +35 / 78 ms | +3 / 47 ms |
+| mouth openness at the audio closure (share of widest) | 0.18 | 0.00 |
+| peak viseme_PP | 0.43 | 0.92 |
+| openness in silence | 0.14 | 0.05 |
+
+On top of that the old player drew the mouth `outputLatency` early (~10-40 ms on laptop speakers, 150+ ms on
+Bluetooth); the new one compensates for what the browser reports.
 
 ## Voice input
 
