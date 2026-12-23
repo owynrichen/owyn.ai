@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { bakeHead, skinLut, TIER_FEATURES } from './skin';
+
+const px = (t: THREE.DataTexture, x: number, y: number) => {
+  const d = t.image.data as Uint8Array;
+  const o = (y * t.image.width + x) * 4;
+  return [d[o]!, d[o + 1]!, d[o + 2]!].map((v) => (v / 255) ** 2); // stored as sqrt
+};
+
+describe('pre-integrated skin LUT', () => {
+  const lut = skinLut();
+  const w = lut.image.width, h = lut.image.height;
+  it('is ~Lambert on flat skin in full light and dark facing away', () => {
+    expect(px(lut, w - 1, 0)[0]).toBeGreaterThan(0.9);
+    expect(px(lut, 0, 0)[1]).toBeLessThan(0.05);
+  });
+  it('scatters red past the terminator on curved skin', () => {
+    const [r, g, b] = px(lut, Math.round(w * 0.45), h - 1);
+    expect(r).toBeGreaterThan(g!);
+    expect(g).toBeGreaterThan(b! * 0.9);
+  });
+});
+
+describe('quality tiers', () => {
+  it('only drop features going down', () => {
+    for (const [hi, lo] of [['high', 'mid'], ['mid', 'low']] as const)
+      for (const k of Object.keys(TIER_FEATURES.high) as Array<keyof typeof TIER_FEATURES.high>)
+        if (TIER_FEATURES[lo][k]) expect(TIER_FEATURES[hi][k]).toBe(true);
+  });
+});
+
+describe('bake', () => {
+  it('occludes a vertex in a concave fold more than one in the open', () => {
+    const root = new THREE.Group();
+    // a "head" sphere and a slab right in front of its +z pole; a -z pole stays open
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16));
+    head.name = 'head';
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.01));
+    slab.position.z = 0.115;
+    root.add(head, slab);
+    const r = bakeHead(root)!;
+    expect(r.vertices).toBe(head.geometry.getAttribute('position').count);
+    const bake = head.geometry.getAttribute('skinBake');
+    const pos = head.geometry.getAttribute('position');
+    let front = 1, back = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getZ(i) > 0.099) front = Math.min(front, bake.getX(i));
+      if (pos.getZ(i) < -0.099) back = Math.max(back, bake.getX(i));
+    }
+    expect(front).toBeLessThan(back - 0.2);
+    expect(back).toBeGreaterThan(0.85);
+  });
+});

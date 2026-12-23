@@ -118,6 +118,8 @@ async function main() {
 
   const glb = path.resolve(opt('glb', path.join(ROOT, 'public/models/head.glb'))!);
   const size = Number(opt('size', '768'));
+  const shading = opt('shading', 'v1')!; // v1: glTF materials; v2: the client's skin shader; site: v2 + the site's lights
+  if (!['v1', 'v2', 'site'].includes(shading)) throw new Error('--shading v1|v2|site');
   const share = sharePaths();
   const cfg = JSON.parse(fs.readFileSync(path.resolve(opt('photos', path.join(ROOT, 'data/art/likeness-photos.json'))!), 'utf8'));
   const setName = opt('set', cfg.default)!;
@@ -161,7 +163,7 @@ async function main() {
   try {
     const page = await browser.newPage();
     page.on('pageerror', (e) => console.error('page:', e.message));
-    await page.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html`);
+    await page.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=${shading}&off=${opt('skin-off', '')}`);
     await page.waitForFunction(() => (window as any).likeness?.ready, null, { timeout: 60000 });
     const info = await page.evaluate((u) => (window as any).likeness.load(u), '/__glb');
     const render = async (view: object, file: string) => {
@@ -333,7 +335,7 @@ async function main() {
     const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole }).map(([k, v]) => [k, r4(v)]));
     const result = {
       runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
-      photoSet: setName, photos: rows.length, skipped, renderer: 'three.js via src/head.ts, headless Chrome (SwiftShader)',
+      photoSet: setName, shading, skinOff: opt('skin-off', ''), photos: rows.length, skipped, renderer: 'three.js via src/head.ts, headless Chrome (SwiftShader)',
       aggregate: agg, mouthPhoto: frontName, perPhoto,
     };
     writeJson(path.join(out, 'results.json'), result);

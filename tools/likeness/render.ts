@@ -1,10 +1,17 @@
 // Headless render page for the likeness suite (driven by tools/likeness/run.mjs through Playwright).
 // Loads the GLB with the client's own parser (src/head.ts) and renders it from an OpenCV-style camera
 // (R, t: X_cam = R X + t, x right, y down, z forward; pinhole fx = fy, principal point at the image centre)
-// under fixed, neutral lighting.
+// under fixed, neutral lighting. ?shading=v2 applies the client's skin shader (src/skin.ts) under the same lights;
+// ?shading=site also swaps the neutral lights for the site's v2 rig and tone mapping (src/lighting.ts).
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { isHairMaterial } from '../../src/hair';
+import { setupLighting } from '../../src/lighting';
+import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
+
+const query = new URLSearchParams(location.search);
+const shading = query.get('shading') ?? 'v1';
+const off = (query.get('off') ?? '').split(',').filter(Boolean); // features to switch off, e.g. off=ao,sss
 
 export interface View {
   w: number; // output (crop) size in px
@@ -29,12 +36,15 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x808080);
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
-const key = new THREE.DirectionalLight(0xffffff, 1.4); // headlight: soft, frontal, no strong modelling
-key.position.set(0, 0.3, 1);
-camera.add(key);
-key.target.position.set(0, 0, -1);
-camera.add(key.target);
+const lighting = shading === 'site' ? setupLighting(renderer, scene, 'v2') : null;
+if (!lighting) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 1.4); // headlight: soft, frontal, no strong modelling
+  key.position.set(0, 0.3, 1);
+  camera.add(key);
+  key.target.position.set(0, 0, -1);
+  camera.add(key.target);
+}
 const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8b0a8, roughness: 0.7 });
 
 let model: THREE.Object3D | null = null;
@@ -50,6 +60,7 @@ async function load(url: string) {
   model = parsed.scene;
   morphs = parsed.morphs;
   original.clear();
+  if (shading !== 'v1') await applySkin(model);
   model.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh) original.set(m, m.material);
@@ -58,6 +69,36 @@ async function load(url: string) {
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model);
   return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length };
+}
+
+async function applySkin(root: THREE.Object3D) {
+  const detail = await new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null);
+  if (detail) {
+    detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+    detail.colorSpace = THREE.NoColorSpace;
+  }
+  bakeHead(root);
+  const frame = faceFrame(root);
+  const head = root.getObjectByName('head') as THREE.Mesh | undefined;
+  if (!frame || !head) return;
+  const f = { ...TIER_FEATURES.high, shadow: shading === 'site' };
+  for (const k of off) if (k in f) (f as Record<string, boolean>)[k] = false;
+  head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail);
+  const done = new Set<THREE.Material>();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.castShadow = f.shadow && !/^eye/i.test(m.name);
+    m.receiveShadow = f.shadow;
+    if (m !== head && m.geometry.getAttribute('aoBake') && !done.has(m.material as THREE.Material)) {
+      done.add(m.material as THREE.Material);
+      patchAo(m.material as THREE.Material);
+    }
+  });
+  if (lighting) {
+    lighting.fitShadow(new THREE.Box3().setFromObject(root));
+    lighting.setShadows(f.shadow, 1024);
+  }
 }
 
 function setView(v: View) {

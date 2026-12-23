@@ -3,12 +3,13 @@
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import type { VisemeWeights } from './player';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
+import { setupLighting, type ToneMap } from './lighting';
+import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 
 // how far each viseme opens the jaw (ARKit jawOpen) and the placeholder mouth
 const JAW: Record<string, number> = {
@@ -18,17 +19,28 @@ const JAW: Record<string, number> = {
 const SMOOTH = 0.35; // per-frame approach toward the target mouth weights
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 
-export type AvatarOptions = { clay?: boolean | 'skin'; headUrl?: string };
+export type AvatarOptions = {
+  clay?: boolean | 'skin';
+  headUrl?: string;
+  /** shading model: v2 (default) = skin shader + portrait rig with shadows; v1 = plain glTF materials, old rig */
+  skin?: SkinVersion;
+  /** quality tier; 'auto' starts high (mid on touch devices) and steps down while the frame rate stays low */
+  tier?: Tier | 'auto';
+  /** per-feature overrides on top of the tier (debug A/B) */
+  features?: Partial<SkinFeatures>;
+  tone?: ToneMap;
+};
 
-export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string };
+export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string };
+
+const TIERS: Tier[] = ['high', 'mid', 'low'];
+const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
 
 export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const mobile = matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.05;
   renderer.setClearColor(0x000000, 0); // the background is CSS (cheap gradient + vignette)
   renderer.domElement.className = 'avatar-canvas';
   container.appendChild(renderer.domElement);
@@ -36,22 +48,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 50);
 
-  // procedural studio reflections (no download) at low intensity, for skin and eye speculars
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.35;
-  pmrem.dispose();
-
-  // portrait lighting: warm soft key high camera-left, cool fill camera-right, a rim from behind for separation
-  const key = new THREE.DirectionalLight(0xfff1e0, 2.4);
-  key.position.set(-1.2, 1.4, 1.6);
-  const fill = new THREE.DirectionalLight(0xdbe6ff, 0.55);
-  fill.position.set(1.5, 0.2, 1.2);
-  const rim = new THREE.DirectionalLight(0xffffff, 2.2);
-  rim.position.set(0.6, 1.2, -1.6);
-  const rim2 = new THREE.DirectionalLight(0xffe2c8, 1.2);
-  rim2.position.set(-0.8, 0.6, -1.4);
-  scene.add(key, fill, rim, rim2, new THREE.HemisphereLight(0xe8eeff, 0x2a2420, 0.35));
+  const version: SkinVersion = opts.skin ?? 'v2';
+  const lighting = setupLighting(renderer, scene, version, opts.tone);
+  let tier: Tier = opts.tier && opts.tier !== 'auto' ? opts.tier : mobile ? 'mid' : 'high';
+  const autoTier = !opts.tier || opts.tier === 'auto';
+  const features = (): SkinFeatures => ({ ...TIER_FEATURES[tier], ...opts.features });
+  let applyShading: () => void = () => {};
 
   // the head hangs from a neck pivot so head rotations look natural
   const pivot = new THREE.Group();
@@ -111,7 +113,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const url = opts.headUrl ?? DEFAULT_HEAD_URL;
     const res = await fetch(url);
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
-    const { scene: model, morphs: map } = await parseHeadGlb(await res.arrayBuffer(), '/models/');
+    const [{ scene: model, morphs: map }, detail] = await Promise.all([
+      res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/')),
+      version === 'v2' ? loadDetail() : null,
+    ]);
     if (opts.clay) {
       const clay = new THREE.MeshStandardMaterial({ color: 0xb9aea4, roughness: 0.55 });
       const clayEye = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.3 });
@@ -123,6 +128,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         } else mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
       });
     }
+    if (version === 'v2') setupShading(model, detail);
     const gltf = { scene: model };
     holder.remove(placeholder);
     holder.add(gltf.scene);
@@ -130,6 +136,62 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     bindEyes(gltf.scene);
     frameHead(gltf.scene);
     console.info(`${url} loaded: ${map.size} morph targets`);
+  }
+
+  function loadDetail() {
+    return new THREE.TextureLoader().loadAsync(DETAIL_URL).then(
+      (t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.colorSpace = THREE.NoColorSpace;
+        t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        return t;
+      },
+      () => null,
+    );
+  }
+
+  /** v2: bakes AO/curvature/thickness, swaps the skin for the skin shader, enables shadows; rerun on tier change. */
+  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null) {
+    const baked = bakeHead(model);
+    const frame = faceFrame(model);
+    const head = model.getObjectByName('head') as THREE.Mesh | undefined;
+    if (!baked || !frame || !head) return;
+    console.info(`skin bake: ${baked.vertices} vertices in ${baked.ms} ms, front AO ${baked.aoFront}`);
+    const base = head.material as THREE.MeshStandardMaterial;
+    const clay = opts.clay ? new THREE.Color(0xb9aea4) : undefined;
+    const others: THREE.Mesh[] = [];
+    model.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      // clay hair is opaque cards (no alpha test), so it would cast solid slabs
+      // eyes only receive (a cornea sphere shadowing itself acnes)
+      mesh.castShadow = !(opts.clay === true && /hair/i.test(mesh.name)) && !/^eye/i.test(mesh.name);
+      mesh.receiveShadow = true;
+      if (mesh !== head && mesh.geometry.getAttribute('aoBake')) others.push(mesh);
+    });
+    let aoPatched = false;
+    applyShading = () => {
+      const f = features();
+      const old = head.material as THREE.Material;
+      head.material = makeSkinMaterial(base, f, frame, detail, clay);
+      if (old !== base) old.dispose();
+      if (f.ao && !aoPatched) {
+        aoPatched = true;
+        const done = new Set<THREE.Material>();
+        for (const m of others) {
+          const mat = m.material as THREE.Material;
+          if (done.has(mat)) continue;
+          done.add(mat);
+          patchAo(mat);
+        }
+      }
+      lighting.setShadows(f.shadow, SHADOW_MAP[tier]);
+      model.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) m.needsUpdate = true;
+      });
+    };
+    applyShading();
   }
 
   function bindEyes(root: THREE.Object3D) {
@@ -156,6 +218,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pivot.position.copy(neck);
     scene.updateMatrixWorld(true);
     headBox = box;
+    lighting.fitShadow(new THREE.Box3().setFromObject(root));
     if (eyes.length === 2) {
       eyeMid.copy(eyes[0]!.node.getWorldPosition(new THREE.Vector3())).add(eyes[1]!.node.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
     } else {
@@ -261,10 +324,37 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    if (autoTier && morphs) watchFps(now);
     frameHook?.(dt);
     apply(dt);
     renderer.render(scene, camera);
   });
+
+  // auto quality: after the head loads, a 3 s window under 45 fps (smoothed) steps the tier down; never back up
+  let windowStart = 0;
+  let windowFrames = 0;
+  function watchFps(now: number) {
+    if (!windowStart || now - windowStart > 6000) {
+      windowStart = now + 1500; // warm-up: shader compiles and the first shadow pass
+      windowFrames = 0;
+      return;
+    }
+    if (now < windowStart) return;
+    windowFrames++;
+    if (now - windowStart < 3000) return;
+    const avg = (windowFrames * 1000) / (now - windowStart);
+    windowStart = now;
+    windowFrames = 0;
+    if (document.hidden || avg >= 45) return;
+    const i = TIERS.indexOf(tier);
+    if (i < TIERS.length - 1) {
+      tier = TIERS[i + 1]!;
+      if (tier === 'low') renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
+      console.info(`avg ${avg.toFixed(0)} fps: quality tier -> ${tier}`);
+      applyShading();
+      windowStart = 0; // skip the recompile frame
+    }
+  }
 
   /** A world point on the viewer's plane for a screen position (-1..1, y up): where the visitor's pointer is. */
   function screenToWorld(ndcX: number, ndcY: number): Vec3 {
@@ -322,6 +412,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         morphs: morphs?.size ?? 0,
         pixelRatio: renderer.getPixelRatio(),
         head: morphs ? 'glb' : 'placeholder',
+        shading: version === 'v1' ? 'v1' : `v2 ${tier}${autoTier ? ' (auto)' : ''} ${Object.entries(features()).filter(([, v]) => !v).map(([k]) => '-' + k).join(' ')}`,
         camera: camera.position.toArray().map((v) => +v.toFixed(3)).join(',') + ' fov ' + camera.fov + ' aspect ' + camera.aspect.toFixed(2),
       };
     },

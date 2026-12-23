@@ -12,7 +12,10 @@ npm run art:likeness-test -- --compare <runA> <runB>   # per-metric deltas; exit
 npm run art:likeness-test -- --setup                   # Python env + models only
 ```
 
-Options: `--photos <json>` and `--set <name>` (photo sets, default `data/art/likeness-photos.json`), `--run-id`,
+Options: `--shading v1|v2|site` (default v1: the GLB's own materials; v2: the client's skin shader from
+`src/skin.ts` under the same neutral lights; site: v2 plus the site's lights and tone mapping, which model the face
+from one side and so are not comparable with the photos' light), `--skin-off ao,sss,...` (v2 feature switches),
+`--photos <json>` and `--set <name>` (photo sets, default `data/art/likeness-photos.json`), `--run-id`,
 `--label`, `--size` (crop px, default 768), `--no-history` (trial runs). Env: `OWYN_LIKENESS_PYTHON`,
 `OWYN_FACE_LANDMARKER`, `OWYN_CHROME` (Chrome/Chromium binary), `OWYN_LIKENESS_PORT` (Vite, default 5297).
 
@@ -39,7 +42,9 @@ flowchart LR
 2. **Renderer** (`tools/likeness/render.ts` in headless Chrome via Playwright, SwiftShader WebGL, served by Vite):
    the GLB is parsed by `src/head.ts`, the same loader the client uses (meshopt, WebP, morph targets), so the
    test sees what visitors see. Lighting is fixed and neutral (hemisphere + soft headlight, no shadows) rather
-   than the site's, so lighting changes on the site don't move the scores.
+   than the site's, so lighting changes on the site don't move the scores. `--shading v2` applies the client's skin
+   material (it changes the head's response to the same lights); runs with different `shading` (recorded in
+   `results.json`) are not comparable.
 3. **Pose**: the model is rendered front and at ±30°; MediaPipe landmarks on those renders are raycast onto the
    mesh to get 3D model landmarks. For each photo, OpenCV `solvePnP` on rigid landmarks (forehead, nose, eye
    corners, upper face outline; not lids, mouth or jaw) gives the camera; the head is rendered at that camera,

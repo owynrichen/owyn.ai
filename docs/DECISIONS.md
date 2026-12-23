@@ -94,3 +94,15 @@ small fast models need a stronger refusal layer than prompt guardrails before th
   needs nothing from the animation code (it reads the head's world matrix each frame).
 - **Alpha-to-coverage with additive alpha** for every alpha-tested material: A2C alone wrote partial alpha over
   opaque skin and let the page show through the hair.
+
+## 2026-12-22: Skin shading v2 (owyn-9ah.20)
+
+- **Pre-integrated skin diffuse (Penner LUT) with a per-vertex curvature bake**, not screen-space SSS: one texture
+  read per light, no extra full-screen passes, so it fits phones; screen-space blur looks better but needs a split
+  diffuse target and two blur passes on top of MSAA.
+- **AO, curvature and thickness baked on the client at load** (CPU voxel grid, ~0.1 s), not stored in the GLB: the
+  head is being rebuilt often and every new GLB gets it for free; no Blender or extra assets.
+- **Reflection environment built from the light rig** (round softbox along the key), so catchlights come from the key.
+- **Khronos PBR Neutral tone mapping** for v2: it keeps the photo albedo's hue; AgX greyed the skin, ACES pushed it orange.
+- **`?skin=v1` stays** as a public switch for A/B; the likeness suite gained `--shading v1|v2|site` and only compares
+  runs with the same shading.

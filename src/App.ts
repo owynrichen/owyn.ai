@@ -1,7 +1,8 @@
 // Wires the session, speech player, voice input, avatar and the hidden UI. Voice-first: after one tap the visitor
 // just talks (hands-free); everything else is behind the reveal gestures. ?debug=1 shows state/FPS/VAD, ?clay=1
 // renders the head untextured (?clay=skin: only the skin), dev builds only: ?head=<name> loads /models/<name>.glb.
-import { createAvatar } from './avatar';
+import { createAvatar, type AvatarOptions } from './avatar';
+import type { SkinFeatures } from './skin';
 import { headUrl } from './head';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
@@ -46,6 +47,25 @@ const timingsLine = (t: TurnTimings | null) =>
         .join('  ')
     : '-';
 
+/** ?skin=v1|v2, ?tier=auto|high|mid|low; debug only: ?tone=agx|aces|neutral and per-feature ?sss=0 ?detail=0 ?ao=0 ?dual=0 ?trans=0 ?shadow=0 */
+function shadingOptions(params: URLSearchParams, debug: boolean): Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> {
+  const pick = <T extends string>(v: string | null, ok: readonly T[]) => (ok.includes(v as T) ? (v as T) : undefined);
+  const out: Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> = {
+    skin: pick(params.get('skin'), ['v1', 'v2'] as const),
+    tier: pick(params.get('tier'), ['auto', 'high', 'mid', 'low'] as const),
+  };
+  if (debug) {
+    out.tone = pick(params.get('tone'), ['agx', 'aces', 'neutral'] as const);
+    const features: Partial<SkinFeatures> = {};
+    for (const k of ['sss', 'detail', 'ao', 'dual', 'trans', 'shadow'] as const) {
+      const v = params.get(k);
+      if (v === '0' || v === '1') features[k] = v === '1';
+    }
+    out.features = features;
+  }
+  return out;
+}
+
 export function initApp(root: HTMLElement) {
   const params = new URLSearchParams(location.search);
   const debug = params.has('debug');
@@ -55,6 +75,7 @@ export function initApp(root: HTMLElement) {
   const avatar = createAvatar(ui.canvas, {
     clay: clay === 'skin' ? 'skin' : params.has('clay'),
     headUrl: headUrl(params.get('head'), import.meta.env.DEV),
+    ...shadingOptions(params, debug),
   });
   const player = new SpeechPlayer();
   player.setVolume(settings.volume);
@@ -440,6 +461,7 @@ export function initApp(root: HTMLElement) {
       ui.debug.textContent = [
         `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
+        `shading ${st.shading}`,
         `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms, filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,

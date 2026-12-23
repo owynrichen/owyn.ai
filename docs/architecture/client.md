@@ -138,8 +138,8 @@ and the reply), volume, and About.
 ## Scene and performance
 
 - Renderer: WebGL, alpha (the background is a CSS radial gradient + vignette, warm near-black for an installation),
-  sRGB output, AgX tone mapping, pixel ratio capped at 2 (1.5 on touch devices). `RoomEnvironment` (procedural, no
-  download) at 0.35 intensity for speculars, plus key (warm, high camera-left), fill (cool, camera-right) and two rims.
+  sRGB output, pixel ratio capped at 2 (1.5 on touch devices, 1.25 at the low tier). Lighting and tone mapping
+  depend on the shading model (`src/lighting.ts`, see [Skin shading and lighting](#skin-shading-and-lighting)).
 - Framing (`avatar.ts onResize`) is in units of the distance between the eyes (the mesh includes neck and crown, so
   its bounding box is no guide): landscape fits from just under the chin to the upper forehead; portrait fits cheek
   to cheek, edge to edge. A 28° lens keeps the face undistorted. The camera sits at eye height.
@@ -251,6 +251,9 @@ disclosure panel and the About text say so.
 - `?clay=1`: replaces every material with untextured clay (dark eyes). Use it for any screenshot an AI will see: the
   head's texture is derived from Owyn's photos.
 - `?clay=skin`: clay only on the `head` mesh; eyes and hair keep their procedural (not photo-derived) materials.
+- `?skin=v1|v2` (any build): shading model, default v2; v1 is the pre-2026-12 look for A/B. `?tier=auto|high|mid|low`
+  forces a quality tier. With `?debug=1` only: `?tone=agx|aces|neutral` and per-feature switches `?sss=0 ?detail=0
+  ?ao=0 ?dual=0 ?trans=0 ?shadow=0` (or `=1` to force on); the overlay's `shading` line shows the tier and what is off.
 - `?head=<name>` (dev builds only, `import.meta.env.DEV`): loads `/models/<name>.glb` instead of `/models/head.glb` to
   try a candidate head, e.g. `?head=head-owyn-a3`. Only plain names are accepted (`headUrl()` in `src/head.ts`,
   unit-tested); production builds ignore it.
@@ -260,7 +263,63 @@ disclosure panel and the About text say so.
 `parseHeadGlb()` (`src/head.ts`) turns on `alphaToCoverage` for alpha-tested materials (glTF `alphaMode: MASK`,
 i.e. the hair cards): with the renderer's MSAA this gives soft strand edges without sorted blending, so
 overlapping cards have no order artefacts. Eyes use `KHR_materials_clearcoat` (MeshPhysicalMaterial) as the
-cornea for catchlights.
+cornea for catchlights. The skin is replaced at load by the v2 skin material (below).
+
+### Skin shading and lighting
+
+`?skin=v2` (default) is the skin model in `src/skin.ts` and the portrait rig in `src/lighting.ts`; `?skin=v1` keeps
+the plain glTF materials, `RoomEnvironment` reflections, AgX and the old four-light rig. Everything is client-side
+and procedural (nothing is derived from photos); the only download is the 120 KB detail tile.
+
+```mermaid
+flowchart LR
+  G[head GLB] --> B[bakeHead: voxel grid, CPU]
+  B -->|skinBake: AO, curvature, thickness| S[skin material]
+  B -->|aoBake| O[eyes, teeth, tongue]
+  L[skinLut: pre-integrated SSS] --> S
+  D[skin-detail.webp] --> S
+  R[portrait rig + studio PMREM + key shadow] --> S
+```
+
+- **Bake at load** (`bakeHead`, ~110-130 ms on the dev Mac for the 5.4k-vertex head, one-off): every mesh is
+  voxelised into a 96³ grid (hair cards at 0.2 opacity), then per head vertex 24 cosine-weighted rays give ambient
+  occlusion (6 cm reach), the normal difference along edges gives curvature, and a ray along −n through a head-only
+  grid gives thickness. Eyes, teeth and tongue get AO too (`aoBake`), which darkens the mouth interior and eye
+  corners. Rest pose only; morphs move the geometry but not the bake.
+- **Subsurface scattering** (`sss`): Penner's pre-integrated skin diffuse. A 64×32 LUT (N·L × curvature) is
+  integrated at startup from d'Eon's six-Gaussian skin profile; the curvature row is per vertex. Shadowed key light
+  keeps a little more red in the penumbra. The low tier falls back to per-channel wrap lighting.
+  Options compared: screen-space diffuse blur (Jimenez) looks best but needs a split diffuse target and a blur pass
+  (two extra full-screen passes, too much for phones with MSAA); texture-space blur needs a UV-unwrapped irradiance
+  pass per frame; plain wrap lighting is cheapest but reddens every terminator equally. The LUT costs one texture
+  read per light and keeps the redness where the surface curves (nose, lids, lips).
+- **Transmission** (`trans`): light from behind glows red through thin parts, masked to ears and nostril wings
+  (the −n thickness probe also finds the mouth bag behind the lips).
+- **Micro detail** (`detail`): `public/textures/skin-detail.webp` (512² tile, `node tools/skin/gen-detail.mjs`,
+  seeded): RG detail normal (pores, crossing fine wrinkles), B roughness offset, A cavity. Sampled triplanar in
+  head-local space (one tile ≈ 3.5 cm) and scaled by face region. Face regions are measured from the eye midpoint
+  in interocular units, no texture needed: T-zone and forehead centre 0.85× roughness (oilier), lips 0.8×, chin
+  0.85×; less detail on lids and lips, more on the nose.
+- **Specular**: IOR 1.4 (F0 ≈ 0.028). `dual`: two GGX lobes (80 % at 0.8× roughness, 20 % at 1.7×) plus a faint
+  sheen for vellus hair. Specular occlusion from the bake (and three's `computeSpecularOcclusion` for the
+  environment) and the cavity channel.
+- **AO** (`ao`): the bake multiplies indirect diffuse (slightly red-tinted) and specular, and 25 % of direct diffuse
+  (creases finer than the shadow map).
+- **Lighting**: warm key camera-left about 25° up (2.7), cool fill camera-right (0.5), two rims behind. The
+  reflection environment is a tiny procedural studio (PMREM of a dark room with a round softbox exactly along the
+  key, a fill card and rim strips), so the eyes' catchlight and the skin's sheen come from the key. The key casts
+  a PCF shadow (`radius` 3, 12 samples, frustum fitted to the head; 1024² high, 512² mid) so the nose and brows
+  shadow the face; eyes receive but don't cast (a cornea sphere self-shadows into acne). Tone mapping: Khronos PBR
+  Neutral at exposure 1.0. AgX (the v1 choice) washed the skin grey; ACES pushed it orange and crushed the beard.
+- **Quality tiers** (`TIER_FEATURES`): high = everything; mid = no dual lobe/sheen, 512² shadow; low = wrap
+  lighting + AO only, no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and, after
+  a 1.5 s warm-up, steps down a tier after each 3 s window averaging under 45 fps; it never steps back up.
+
+Cost (headless Chrome on the dev Mac's GPU, `node tools/skin/bench.mjs --gpu`, uncapped, 2026-12-22; noisy, so
+only the large differences mean anything): at 390×844 @2x, v1 ≈ 4.4 ms/frame, v2 high ≈ 6.2 ms, mid ≈ 6.4 ms,
+low ≈ 5.0 ms; the key shadow is the one clear cost (≈ 0.9 ms of it); SSS, detail, AO, dual lobe and transmission
+are each within noise (< 0.3 ms). At 1280×800, v1 ≈ 1–1.8 ms and v2 high ≈ 1.7–3 ms. v2 adds 7 draw calls
+(the shadow pass). SwiftShader is CPU-bound around 40 fps for every variant, so it can't separate them.
 
 ### Hair (`src/hair.ts`, head-owyn-a4+)
 
