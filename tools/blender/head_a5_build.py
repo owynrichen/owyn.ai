@@ -19,6 +19,7 @@ STEPS = [
     ("head_a4_hairtex", {}),
     ("head_a4_hair", HAIR),
     ("head_a3_skin", SKIN),
+    *([(globals()["INSERT"], globals().get("MOUTH", {}))] if globals().get("INSERT") else []),   # a6: mouth bag
     ("head_a3_export", {"SAVE": globals().get("SAVE", True)}),
 ]
 steps = {}

@@ -4,6 +4,7 @@
 // under fixed, neutral lighting.
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
+import { isHairMaterial } from '../../src/hair';
 
 export interface View {
   w: number; // output (crop) size in px
@@ -18,6 +19,8 @@ export interface View {
   clay?: boolean;
   morphs?: Record<string, number>;
   background?: number; // default grey; the mouth-hole check renders against magenta
+  hideHair?: boolean; // hair cards hidden (the mouth-hole check: far-cheek beard would cover the hole)
+  cullHeadBack?: boolean; // head skin single-sided (the GLB's is double-sided: the inside of the shell is not a mouth)
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -37,6 +40,7 @@ const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8b0a8, roughness: 0.7
 let model: THREE.Object3D | null = null;
 let morphs: MorphMap = new Map();
 const original = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+const sides = new Map<THREE.Material, THREE.Side>();
 
 async function load(url: string) {
   const res = await fetch(url);
@@ -82,7 +86,15 @@ function setView(v: View) {
   for (const [name, val] of Object.entries(v.morphs ?? {})) {
     for (const [mesh, idx] of morphs.get(name) ?? []) mesh.morphTargetInfluences![idx] = val;
   }
-  for (const [mesh, mat] of original) mesh.material = v.clay ? clayMat : mat;
+  for (const [mesh, mat] of original) {
+    mesh.material = v.clay ? clayMat : mat;
+    mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat));
+    if (mesh.name === 'head' && !Array.isArray(mesh.material)) {
+      const m = mesh.material;
+      if (!sides.has(m)) sides.set(m, m.side);
+      m.side = v.cullHeadBack ? THREE.FrontSide : sides.get(m)!;
+    }
+  }
 }
 
 function render(v: View) {

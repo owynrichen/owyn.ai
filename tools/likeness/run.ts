@@ -180,6 +180,17 @@ async function main() {
       const t = R.map((r) => -(r[0]! * C[0]! + r[1]! * C[1]! + r[2]! * C[2]!));
       return { w: size, h: size, fullW: size, fullH: size, offX: 0, offY: 0, fy: (size * d) / 0.3, R, t };
     };
+    // close-up on the mouth centre m from yaw/pitch (pitch > 0: camera above), for the mouth-hole check
+    const mouthView = (m: number[], yawDeg: number, pitchDeg: number) => {
+      const a = (yawDeg * Math.PI) / 180, e = (pitchDeg * Math.PI) / 180, d = 0.4;
+      const fwd = [-Math.sin(a) * Math.cos(e), -Math.sin(e), -Math.cos(a) * Math.cos(e)];
+      const C = m.map((x, i) => x - d * fwd[i]!);
+      const right = [Math.cos(a), 0, -Math.sin(a)];
+      const down = [fwd[1]! * right[2]! - fwd[2]! * right[1]!, fwd[2]! * right[0]! - fwd[0]! * right[2]!, fwd[0]! * right[1]! - fwd[1]! * right[0]!];
+      const R = [right, down, fwd];
+      const t = R.map((r) => -(r[0]! * C[0]! + r[1]! * C[1]! + r[2]! * C[2]!));
+      return { w: 384, h: 384, fullW: 384, fullH: 384, offX: 0, offY: 0, fy: (384 * d) / 0.09, R, t };
+    };
     const yaws = [0, 30, -30];
     const files = yaws.map((y) => path.join(work, `model_${y}.png`));
     for (let i = 0; i < yaws.length; i++) await render(camView(yaws[i]!), files[i]!);
@@ -217,25 +228,27 @@ async function main() {
       rlist.push(path.join(work, `open-${state}_render.png`));
     }
     // background through the back of the mouth: open-mouth states at +-15/30 deg yaw against magenta, enclosed magenta
-    // pixels in a box around the mouth (rest-pose lip landmarks, extended down for the jaw); clay copies are safe to view
+    // pixels in a box around the mouth (rest-pose lip corners/midpoints, extended down for the jaw), hair hidden (far-cheek
+    // beard cards would otherwise fill the hole); clay copies are safe to view
     const hole: Record<string, number> = {};
     {
       const lip = [61, 291, 0, 17].map((k) => model3d[k]).filter((p): p is number[] => !!p);
       for (const [state, morphs] of Object.entries(MOUTH_STATES)) {
         if (state === 'closed' || lip.length < 4) continue;
         let n = 0;
-        for (const yaw of [-30, -15, 15, 30]) {
-          const v = { ...camView(yaw), morphs, background: 0xff00ff };
+        const mc = [0, 1, 2].map((i) => lip.reduce((acc, p) => acc + p[i]!, 0) / lip.length);
+        for (const [yaw, pitch] of [-30, -15, 15, 30].flatMap((y) => [[y, -10], [y, 10]] as const)) {
+          const v = { ...mouthView(mc, yaw, pitch), morphs, background: 0xff00ff, hideHair: true, cullHeadBack: true };
           const uv = lip.map((p) => {
             const q = v.R.map((r, i) => r[0]! * p[0]! + r[1]! * p[1]! + r[2]! * p[2]! + v.t[i]!);
             return [(v.fy * q[0]!) / q[2]! + v.w / 2, (v.fy * q[1]!) / q[2]! + v.h / 2];
           });
           const xs = uv.map((q) => q[0]!), ys = uv.map((q) => q[1]!);
           const mw = Math.max(...xs) - Math.min(...xs);
-          const box: [number, number, number, number] = [Math.min(...xs) - 0.3 * mw, Math.min(...ys) - 0.2 * mw, Math.max(...xs) + 0.3 * mw, Math.max(...ys) + 0.8 * mw];
-          const f = path.join(work, `hole-${state}_${yaw}.png`);
+          const box: [number, number, number, number] = [Math.min(...xs), Math.min(...ys) - 0.05 * mw, Math.max(...xs), Math.max(...ys) + 0.5 * mw];
+          const f = path.join(work, `hole-${state}_${yaw}_${pitch}.png`);
           await render(v, f);
-          await render({ ...v, clay: true }, path.join(work, `hole-${state}_${yaw}_clay.png`));
+          await render({ ...v, clay: true }, path.join(work, `hole-${state}_${yaw}_${pitch}_clay.png`));
           n += enclosedKeyPx(readPng(f), box);
         }
         hole[`mouth.${state}.holePx`] = n;
