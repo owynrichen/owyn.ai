@@ -121,6 +121,8 @@ sequenceDiagram
   llama.cpp, vLLM later). Only `delta.content` is used; reasoning deltas are dropped. `LLM_EXTRA_BODY` is merged into
   the request; prod sets `{"chat_template_kwargs":{"enable_thinking":false}}` because Gemma 4 otherwise thinks
   for seconds before answering.
+- `fallback-llm.ts`: wraps the primary LLM with `LLM_FALLBACK_MODEL` after a first-token timeout or an early error
+  ([latency.md](latency.md#4-phase-1-results)); usage is reported per model.
 - `elevenlabs-tts.ts`: `POST /v1/text-to-speech/{voice}/stream/with-timestamps?output_format=pcm_24000`, model
   `eleven_flash_v2_5` (lowest latency). The response is newline-delimited JSON with base64 audio and character
   alignment measured from the start of that request's audio. `previous_text` keeps prosody across sentences.

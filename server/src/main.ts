@@ -450,6 +450,11 @@ function runSession(ws: WebSocket, ip: string) {
             sendAudio(pcm);
           },
           usage: meter,
+          llmModel: (model) => (models.llm = model),
+          llmFailure: (model, reason) => {
+            metrics.llmFailures.inc({ model, reason });
+            console.warn(`session ${sessionId.slice(0, 8)} llm ${model} ${reason}${reason === 'mid_reply' ? ': reply cut short' : ': falling back'}`);
+          },
           mark: (m) => (marks[m] ??= performance.now() - started),
         },
       );

@@ -3,7 +3,20 @@ import type { ServerMessage, Viseme } from '../../../shared/protocol.ts';
 
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-export type TokenUsage = { inputTokens: number; outputTokens: number };
+export type TokenUsage = {
+  inputTokens: number;
+  outputTokens: number;
+  /** the model that used them, when it differs from `LLM.model` (a fallback) */
+  model?: string;
+};
+
+/** Optional per-call notifications from an LLM that may switch models (FallbackLLM). */
+export type LLMEvents = {
+  /** a model starts answering: 'primary' first, then 'fallback' after a timeout or error */
+  onAttempt?(model: string, role: 'primary' | 'fallback'): void;
+  /** a model failed: before its first token ('timeout' | 'error') or after text was already yielded ('mid_reply') */
+  onFailure?(model: string, reason: 'timeout' | 'error' | 'mid_reply'): void;
+};
 
 export interface LLM {
   readonly model: string;
@@ -11,7 +24,7 @@ export interface LLM {
    * Streams the assistant reply as text deltas. Aborting `signal` cancels the request. `onUsage` gets the provider's
    * token counts when it reports them (at most once per call).
    */
-  streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void): AsyncIterable<string>;
+  streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void, events?: LLMEvents): AsyncIterable<string>;
 }
 
 /** One piece of synthesized speech: PCM16 mono audio and, when the engine provides it, timed visemes. */
@@ -60,6 +73,9 @@ export type TurnOutput = {
   mark?(m: TurnMark): void;
   send(m: ServerMessage): void;
   sendAudio(pcm: Buffer): void;
+  /** the LLM model now answering (changes when the fallback takes over), and failures, for metrics and logs */
+  llmModel?(model: string, role: 'primary' | 'fallback'): void;
+  llmFailure?(model: string, reason: 'timeout' | 'error' | 'mid_reply'): void;
   /** meters paid usage (tokens, characters, audio seconds) */
   usage?(kind: UsageKind, model: string, units: number): void;
 };

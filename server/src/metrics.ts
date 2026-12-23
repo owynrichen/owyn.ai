@@ -95,6 +95,9 @@ export function createMetrics() {
     turns: registry.add(new Counter('owyn_turns_total', 'Turns by outcome (complete, interrupted, error, moderated)')),
     rejections: registry.add(new Counter('owyn_rejections_total', 'Requests refused, by reason')),
     moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output) and verdict')),
+    llmFailures: registry.add(
+      new Counter('owyn_llm_failures_total', 'LLM failures by model and reason (timeout = no first token in time, error, mid_reply); timeout/error hand over to the fallback'),
+    ),
     spendUsd: registry.add(new Counter('owyn_spend_usd_total', 'Estimated spend in USD since process start, by kind and model')),
     units: registry.add(new Counter('owyn_usage_units_total', 'Metered units (tokens, characters, audio seconds) by kind and model')),
     turnSeconds: registry.add(new Histogram('owyn_turn_duration_seconds', 'Turn duration', SECONDS)),

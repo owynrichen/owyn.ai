@@ -117,15 +117,25 @@ export class CascadeEngine implements ConversationEngine {
     const producer = (async () => {
       const chunker = new SentenceChunker(this.o.chunker);
       let reply = '';
-      let reported = false;
-      const onUsage = (u: { inputTokens: number; outputTokens: number }) => {
-        reported = true;
-        usage('llm_in', this.llm.model, u.inputTokens);
-        usage('llm_out', this.llm.model, u.outputTokens);
+      // per model: a fallback may answer after the primary was abandoned
+      const reported = new Set<string>();
+      let current = this.llm.model;
+      const onUsage = (u: { inputTokens: number; outputTokens: number; model?: string }) => {
+        const model = u.model ?? this.llm.model;
+        reported.add(model);
+        usage('llm_in', model, u.inputTokens);
+        usage('llm_out', model, u.outputTokens);
+      };
+      const events = {
+        onAttempt: (model: string, role: 'primary' | 'fallback') => {
+          current = model;
+          out.llmModel?.(model, role);
+        },
+        onFailure: (model: string, reason: 'timeout' | 'error' | 'mid_reply') => out.llmFailure?.(model, reason),
       };
       mark('llm_start');
       try {
-        for await (let delta of this.llm.streamChat(messages, llmAbort.signal, onUsage)) {
+        for await (let delta of this.llm.streamChat(messages, llmAbort.signal, onUsage, events)) {
           if (reply.length + delta.length > this.o.maxReplyChars) {
             delta = delta.slice(0, this.o.maxReplyChars - reply.length);
             llmAbort.abort();
@@ -151,10 +161,10 @@ export class CascadeEngine implements ConversationEngine {
         if (rest.length && !gated) mark('first_release');
         if (gated) rest.forEach(release);
         else sentences.push(...rest);
-        if (!reported) {
+        if (!reported.has(current)) {
           // aborted early or no usage support: estimate (~4 chars per token)
-          usage('llm_in', this.llm.model, Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4));
-          usage('llm_out', this.llm.model, Math.ceil(reply.length / 4));
+          usage('llm_in', current, Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4));
+          usage('llm_out', current, Math.ceil(reply.length / 4));
         }
         await gate.catch(() => {});
         llmDone = true;

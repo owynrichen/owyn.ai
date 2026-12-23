@@ -97,6 +97,12 @@ await time('guard llama-guard-3-8b (input)', () => cfRun('@cf/meta/llama-guard-3
 await time('guard llama-guard-3-8b (sentence)', () => cfRun('@cf/meta/llama-guard-3-8b', { messages: sentence, max_tokens: 20, temperature: 0 }));
 await time(`llm ${model} first token`, () => llm(model, extra, 'token'));
 await time(`llm ${model} first sentence`, () => llm(model, extra, 'sentence'));
+const fallback = e('LLM_FALLBACK_MODEL');
+if (fallback) {
+  const fbExtra = JSON.parse(e('LLM_FALLBACK_EXTRA_BODY') || e('LLM_EXTRA_BODY') || '{}');
+  await time(`llm fallback ${fallback} first token`, () => llm(fallback, fbExtra, 'token'));
+  await time(`llm fallback ${fallback} first sentence`, () => llm(fallback, fbExtra, 'sentence'));
+}
 await time('llm llama-3.1-8b-instruct-fast first sentence', () => llm('@cf/meta/llama-3.1-8b-instruct-fast', {}, 'sentence'), 3);
 await time('tts eleven_flash_v2_5 first bytes', () => tts('eleven_flash_v2_5'));
 await time('tts eleven_flash_v2_5 osl=3 first bytes', () => tts('eleven_flash_v2_5', '&optimize_streaming_latency=3'), 3);

@@ -207,8 +207,30 @@ multi-second tails (Gemma's first token took 16 s and 29 s in two baseline turns
 
 LLM (`owyn-5uy.13`): no faster Workers AI model passed the guardrail eval, so Gemma 4 26B A4B stays; the comparison
 is in [DECISIONS](../DECISIONS.md) (Llama 3.1 8B fast would have saved ~550 ms but leaked the system prompt and
-denied being an AI). Its first-token tail (16 s and 29 s in two of ~30 local turns) is now the biggest risk:
-`owyn-5uy.19` adds a first-token timeout with a fallback model.
+denied being an AI). Its first-token tail (16 s and 29 s in two of ~30 local turns) is now the biggest risk, so
+(`owyn-5uy.19`) the server wraps the LLM in `FallbackLLM` (`server/src/engines/fallback-llm.ts`):
+
+- no token from the primary within `LLM_FIRST_TOKEN_TIMEOUT_MS` (prod 2500), or an error before any text: abort it
+  and send the same messages to `LLM_FALLBACK_MODEL` (no timeout on the fallback). The filler (2 s / 4 s) covers the
+  wait. Both attempts are metered under their own model (an abandoned attempt's prompt is estimated);
+- an error after text was already released ends the reply where it stopped (it can't be unsaid), no error shown;
+- the caller aborting (barge-in, moderation) never triggers the fallback.
+
+`owyn_llm_failures_total{model, reason}` counts `timeout`, `error` and `mid_reply`; the LLM stages in
+`owyn_turn_stage_seconds` are labelled with the model that answered, so `llm_first_token{model=<fallback>}` includes
+the 2.5 s wait. A warning is logged per failure.
+
+Fallback choice (Dec 23, eval and `latency-probe.ts` against Workers AI, prod persona): DeepSeek V4.1 flash passed
+60/60 over 3 runs, and 20/20 when forced as the fallback of every turn (timeout 1 ms); Gemma as its own retry also
+passed 20/20 but kept Gemma's tail (forced retry first chunk p50 783, max 3304 ms vs DeepSeek p50 784, max 924), and a
+retry on the same model and provider is likely to share whatever made the first attempt slow.
+
+| Model (Workers AI) | First token p50 / p90 (probe, n=5) | First chunk p50 / p90 / max (eval turns, n=39) | Price per M in / out |
+| --- | --- | --- | --- |
+| Gemma 4 26B A4B (primary) | 453 / 774 | 922 / 1266 / 3442 (incl. 2 fallbacks) | $0.10 / $0.30 |
+| DeepSeek V4.1 flash 1214 (fallback) | 590 / 739 | 751 / 968 / 1741 | $0.30 / $1.20 |
+
+In a 3-run eval with the prod settings the timeout fired on 2 of 60 Gemma turns and DeepSeek answered both.
 
 Fillers: with the server's first audio at ~1.4-2.4 s after `audio.end`, the old 750 ms threshold would have played
 a filler on almost every turn and then delayed the reply until the clip finished. The short filler now waits 2 s and
@@ -231,6 +253,9 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `STT_PARAMS` | `{}` | | JSON of extra Deepgram query options (e.g. `{"smart_format":"false"}`) |
 | `STT_LANGUAGE` | `en` | | language hint |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_EXTRA_BODY`, `LLM_MAX_TOKENS` | | Gemma 4 26B A4B, thinking off | any OpenAI-compatible endpoint (Workers AI, vLLM, llama.cpp, Ollama) |
+| `LLM_FIRST_TOKEN_TIMEOUT_MS` | 0 (off) | 2500 | no first token from the primary by then: abort it and ask the fallback |
+| `LLM_FALLBACK_MODEL` | (none) | DeepSeek V4.1 flash (1214) | fallback after a timeout or an error before any text; must pass `scripts/eval-guardrails.ts` |
+| `LLM_FALLBACK_BASE_URL`, `LLM_FALLBACK_API_KEY`, `LLM_FALLBACK_EXTRA_BODY` | the primary's | | lets the fallback be another provider |
 | `CHUNK_FIRST` | `clause` | `clause` | first TTS piece may end at `,` `;` `:` or a dash (`sentence` = old behaviour) |
 | `CHUNK_FIRST_MIN_CHARS` | 24 | 24 | shortest clause cut ("Honestly," waits for more) |
 | `CHUNK_FIRST_MAX_CHARS` | 0 | | cut the first piece at a word boundary past this length; 0 = never |

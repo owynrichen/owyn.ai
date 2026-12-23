@@ -117,6 +117,14 @@ patches:
     - op: add
       path: /data/LLM_EXTRA_BODY
       value: '{"chat_template_kwargs":{"enable_thinking":false}}'
+    # no Gemma token in 2.5 s (its tail hit 16-29 s): abort and ask DeepSeek V4.1 flash (passes the guardrail eval;
+    # same endpoint, key and extra body). docs/architecture/latency.md
+    - op: add
+      path: /data/LLM_FIRST_TOKEN_TIMEOUT_MS
+      value: '2500'
+    - op: add
+      path: /data/LLM_FALLBACK_MODEL
+      value: '@cf/deepseek-ai/deepseek-v4.1-flash-1214'
   target:
     kind: ConfigMap
     name: owyn-ai-env

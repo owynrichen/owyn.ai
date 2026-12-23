@@ -29,7 +29,8 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
 - **Voice latency phase 1: built, not promoted** (`docs/architecture/latency.md`). Nova-3 STT with `keyterm=Owyn`,
   clause-first TTS chunks, 500 ms endpoint (700 ms for unfinished-sounding utterances), 80 ms player lead,
   keep-alive + pre-warm, Guard timeout 1.5 s; per-stage metrics and `?debug=1` timings. Server first audio p50
-  ~4.3 s -> ~1.7 s locally; perceived ~2.2 s. Gemma 4 stays the LLM (no faster model passed the guardrail eval).
+  ~4.3 s -> ~1.7 s locally; perceived ~2.2 s. Gemma 4 stays the LLM; DeepSeek V4.1 flash is the fallback after
+  2.5 s without a first token (both pass the guardrail eval 60/60).
   Every knob is ConfigMap env. Local engines spec: `docs/architecture/local-engines.md`.
 
 ## Next (see beads for detail)

@@ -27,6 +27,15 @@ export const config = {
     maxTokens: Number(env('LLM_MAX_TOKENS', '300')),
     // JSON merged into each request, e.g. {"chat_template_kwargs":{"enable_thinking":false}} to skip reasoning
     extraBody: JSON.parse(env('LLM_EXTRA_BODY', '{}')) as Record<string, unknown>,
+    // no first token from the primary within this many ms = abort it and ask the fallback; 0 = no timeout
+    firstTokenTimeoutMs: Number(env('LLM_FIRST_TOKEN_TIMEOUT_MS', '0')),
+    // fallback model (empty = none); base URL, key and extra body default to the primary's (another provider later)
+    fallback: {
+      model: env('LLM_FALLBACK_MODEL'),
+      baseUrl: env('LLM_FALLBACK_BASE_URL') || env('LLM_BASE_URL'),
+      apiKey: env('LLM_FALLBACK_API_KEY') || env('LLM_API_KEY'),
+      extraBody: JSON.parse(env('LLM_FALLBACK_EXTRA_BODY') || env('LLM_EXTRA_BODY', '{}')) as Record<string, unknown>,
+    },
   },
   stt: {
     // workers-ai: Whisper models (JSON body) and Deepgram models (@cf/deepgram/*, raw audio) on Workers AI

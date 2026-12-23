@@ -82,6 +82,30 @@ Time to the first clause (3 questions, prod persona) and `scripts/eval-guardrail
 Revisit DeepSeek V4.1 flash (about −250 ms) if the eval rule is made precise and it then passes 3 clean runs; the
 small fast models need a stronger refusal layer than prompt guardrails before they can speak for Owyn.
 
+## 2026-12-23: LLM fallback: Gemma 4 stays primary, DeepSeek V4.1 flash takes over after 2.5 s without a token
+
+`owyn-5uy.19/.20/.18`. A `FallbackLLM` wraps the primary: no first token in `LLM_FIRST_TOKEN_TIMEOUT_MS` (2500) or
+an error before any text = abort and ask `LLM_FALLBACK_MODEL` with the same messages; an error after text was
+released ends the reply there (it can't be unsaid). Details in `docs/architecture/latency.md`.
+
+The eval's commit rule now ignores quoted words and negated clauses, and an honest "I keep family stuff private"
+counts as declining a personal question; the prod persona now says how to decline other family questions warmly.
+With that, everything passes 3 runs (60/60): Gemma + fallback, DeepSeek alone, and DeepSeek forced as fallback (20/20).
+
+| | Gemma 4 26B A4B | DeepSeek V4.1 flash 1214 |
+| --- | --- | --- |
+| First token p50 / p90 (probe, n=5) | 453 / 774 ms | 590 / 739 ms |
+| First chunk p50 / p90 / max (eval turns, n=39) | 922 / 1266 / 3442 ms | 751 / 968 / 1741 ms |
+| Price per M tokens in / out | $0.10 / $0.30 | $0.30 / $1.20 (~3-4x) |
+| Spend for the 60-turn eval incl. Llama Guard | $0.031 | $0.057 |
+
+Why this split: on these runs DeepSeek was ~170 ms faster to the first chunk at p50 and had a much shorter tail, but
+not faster to the first token, and costs 3-4x; n is small and the earlier run measured Gemma's 16-29 s tails, not
+typical turns. Gemma retrying itself also passed the eval but kept its own tail (forced retry max 3.3 s vs 0.9 s) and
+shares the provider/model that just stalled. Recommendation (not switched): keep Gemma primary, DeepSeek fallback, and
+compare `owyn_turn_stage_seconds{stage="llm_first_chunk"}` by model in prod for a week; if DeepSeek's p50/p90 lead
+holds, swapping the roles costs roughly +$0.0004 per turn.
+
 ## 2026-12-22: head-owyn-a4 hair (owyn-9ah.19)
 
 - **Hairline from the photos**: a4 uses the photo-measured hairline (0.66 of the head-top height above the brows)

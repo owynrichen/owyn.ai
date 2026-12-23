@@ -9,6 +9,9 @@ export const DEFAULT_PRICES: PriceTable = {
   // gemma-4-26b-a4b-it $0.100/M input, $0.300/M output tokens
   'llm_in:@cf/google/gemma-4-26b-a4b-it': { perUnit: 0.1e-6 },
   'llm_out:@cf/google/gemma-4-26b-a4b-it': { perUnit: 0.3e-6 },
+  // deepseek-v4.1-flash-1214 $0.30/M input ($0.006/M cached), $1.20/M output tokens
+  'llm_in:@cf/deepseek-ai/deepseek-v4.1-flash-1214': { perUnit: 0.3e-6 },
+  'llm_out:@cf/deepseek-ai/deepseek-v4.1-flash-1214': { perUnit: 1.2e-6 },
   // llama-guard-3-8b $0.484/M input, $0.030/M output tokens
   'llm_in:@cf/meta/llama-guard-3-8b': { perUnit: 0.484e-6 },
   'llm_out:@cf/meta/llama-guard-3-8b': { perUnit: 0.03e-6 },

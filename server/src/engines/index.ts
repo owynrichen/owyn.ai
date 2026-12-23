@@ -2,6 +2,7 @@
 import { config } from '../config.ts';
 import { CascadeEngine } from './cascade.ts';
 import { ElevenLabsTTS } from './elevenlabs-tts.ts';
+import { FallbackLLM } from './fallback-llm.ts';
 import { OpenAICompatLLM } from './openai-llm.ts';
 import { WorkersAISTT } from './workers-ai-stt.ts';
 import { WorkersAIDeepgramSTT } from './workers-ai-deepgram-stt.ts';
@@ -16,7 +17,9 @@ function createTTS(): TTS {
 }
 
 export function createEngine(): ConversationEngine {
-  const llm = new OpenAICompatLLM(config.llm);
+  const l = config.llm;
+  const fallback = l.fallback.model ? new OpenAICompatLLM({ ...l.fallback, maxTokens: l.maxTokens }) : null;
+  const llm = new FallbackLLM(new OpenAICompatLLM(l), fallback, { firstTokenTimeoutMs: l.firstTokenTimeoutMs });
   return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars, chunker: config.chunker });
 }
 
