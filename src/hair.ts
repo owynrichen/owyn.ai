@@ -11,7 +11,8 @@ import * as THREE from 'three';
  * three's): Kajiya-Kay with two shifted highlights (a whiter primary and an albedo-tinted secondary) along the strand
  * tangent from screen-space UV derivatives, per-strand shift jitter from the texel's luminance, forward scattering
  * through thin edges when lit from behind, root occlusion, and mip-aware sharpened alpha-to-coverage (strands stay
- * visible in lower mips; no sorting, depth is written).
+ * visible in lower mips; no sorting, depth is written). setSoft(true) (v2 high/mid) adds an alpha-blended edge pass
+ * for the fringe below a raised core cutoff and the lashes (tapered, darker at the root); brows fade in at the root.
  *
  * Motion: a few damped springs at reference points around the hair (crown, front, sides, back, chin). Each spring's
  * tip lags its point on the moving head in world space; the lag, in head space and clamped, bends the cards in the
@@ -47,7 +48,11 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairBend: { value: Array.from({ length: N_SPRINGS }, () => new THREE.Vector3()) },
     hairCentre: { value: Array.from({ length: N_SPRINGS }, () => new THREE.Vector3()) },
     hairGain: { value: 1 },
+    hairCut: { value: 0.4 }, // core-pass alpha cutoff (raised when the soft edge pass is on)
+    hairSoft: { value: 0 },
+    hairEyes: { value: [new THREE.Vector3(1e3, 0, 0), new THREE.Vector3(1e3, 0, 0)] }, // world; lashes lie near them
   };
+  const eyeNodes = ['eye-L', 'eye-R'].map((n) => root.getObjectByName(n));
 
   // reference points from the bounds of the scalp (`hair`) and the facial hair, in mesh space (no node transforms)
   const scalp = meshes.find((m) => m.name === 'hair') ?? meshes[0]!;
@@ -69,6 +74,43 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
   for (const m of mats) patchMaterial(m, uniforms);
+  uniforms.hairCut.value = mats.values().next().value!.alphaTest;
+
+  // soft edge pass: the same cards again, alpha-blended (depth test, no depth write) after the opaque core, for the
+  // strand fringe below the core's cutoff and the whole of the lashes; hidden until setSoft(true)
+  const edgeMats = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  const edges: THREE.Mesh[] = [];
+  for (const mesh of meshes) {
+    const core = mesh.material as THREE.MeshStandardMaterial;
+    let em = edgeMats.get(core);
+    if (!em) {
+      em = core.clone();
+      em.name = core.name;
+      em.alphaToCoverage = false;
+      em.blending = THREE.NormalBlending;
+      em.transparent = true;
+      em.depthWrite = false;
+      em.defines = { ...(em.defines ?? {}), HAIR_EDGE: '' };
+      patchMaterial(em, uniforms, true);
+      edgeMats.set(core, em);
+    }
+    const edge = new THREE.Mesh(mesh.geometry, em);
+    edge.name = mesh.name + '-edge';
+    edge.userData.hairEdge = true;
+    edge.morphTargetInfluences = mesh.morphTargetInfluences; // shared: the face keys move both passes
+    edge.morphTargetDictionary = mesh.morphTargetDictionary;
+    edge.castShadow = edge.receiveShadow = false;
+    edge.renderOrder = 3; // after the eye bands
+    edge.visible = false;
+    mesh.add(edge);
+    edges.push(edge);
+  }
+  const baseCut = uniforms.hairCut.value;
+  function setSoft(on: boolean) {
+    for (const e of edges) e.visible = on;
+    uniforms.hairSoft.value = on ? 1 : 0;
+    uniforms.hairCut.value = on ? Math.max(baseCut, 0.55) : baseCut;
+  }
 
   const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   const still = () => opts.reducedMotion ?? mq?.matches ?? false;
@@ -83,6 +125,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   let acc = 0;
 
   function update(world: THREE.Matrix4) {
+    eyeNodes.forEach((n, i) => n?.getWorldPosition(uniforms.hairEyes.value[i]!));
     const now = performance.now() / 1000;
     let dt = last < 0 ? 0 : now - last;
     last = now;
@@ -123,7 +166,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     frame = f;
     update(scalp.matrixWorld);
   };
-  return { uniforms, update };
+  return { uniforms, update, setSoft, edges };
 }
 
 /**
@@ -142,14 +185,14 @@ export function coverageAlpha(m: THREE.Material) {
   m.transparent = false;
 }
 
-function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, THREE.IUniform>) {
+function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, THREE.IUniform>, edge = false) {
   m.roughness = 0.85; // the GGX lobe stays faint; the strand highlights come from Kajiya-Kay below
   m.metalness = 0;
   m.side = THREE.DoubleSide;
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
-  coverageAlpha(m);
+  if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => 'owyn-hair-1';
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-2' : 'owyn-hair-2');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -158,7 +201,10 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
         `#include <common>
 uniform vec3 hairBend[${N_SPRINGS}];
 uniform vec3 hairCentre[${N_SPRINGS}];
-uniform float hairGain;`,
+uniform float hairGain;
+uniform vec3 hairEyes[2];
+varying float vHairLash;
+varying float vHairLow;`,
       )
       .replace(
         '#include <morphtarget_vertex>',
@@ -175,9 +221,15 @@ uniform float hairGain;`,
     wsum += wi;
   }
   transformed += bend / wsum * (region * along * along * hairGain);
+  // lashes: atlas column 15, rows 0-1 (head_a4_hairtex.py), on cards around an eye (not brows higher up)
+  vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vec3 eye = distance(wp, hairEyes[0]) < distance(wp, hairEyes[1]) ? hairEyes[0] : hairEyes[1];
+  vHairLow = smoothstep(0.002, -0.004, wp.y - eye.y); // lower lashes: finer and fainter
+  vHairLash = uv.x >= 0.9375 && uv.y < 0.5 ? (1.0 - smoothstep(0.03, 0.035, distance(wp, eye))) * (1.0 - smoothstep(0.016, 0.02, wp.y - eye.y)) : 0.0;
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float hairCut;\nuniform float hairSoft;\nvarying float vHairLash;\nvarying float vHairLow;')
       .replace(
         '#include <alphatest_fragment>',
         `#ifdef USE_MAP
@@ -189,11 +241,29 @@ uniform float hairGain;`,
   diffuseColor.a *= 1.0 + 0.2 * mip;
 }
 #endif
-diffuseColor.a = clamp((diffuseColor.a - alphaTest) / max(fwidth(diffuseColor.a), 1e-4) + 0.5, 0.0, 1.0);
-if (diffuseColor.a <= 0.0) discard;
+{
+  float along = 1.0 - fract(4.0 * vMapUv.y);
+  float brow = vMapUv.x >= 0.875 ? 1.0 - vHairLash : 0.0;
+  // lashes: tapered, darker toward the root (where they leave the lid)
+  diffuseColor.rgb *= mix(1.0, mix(0.45, 1.0, smoothstep(0.0, 0.7, along)), vHairLash);
+#ifdef HAIR_EDGE
+  float a = diffuseColor.a;
+  float fringe = a * (1.0 - smoothstep(hairCut - 0.15, hairCut, a));
+  float lashA = a * mix(0.8, 0.45, vHairLow) * (1.0 - 0.7 * pow(along, 1.3));
+  a = mix(fringe, lashA, vHairLash);
+  a *= mix(1.0, smoothstep(0.0, 0.3, along), brow); // brows fade into the skin at the root
+  if (a < 0.02) discard;
+  diffuseColor.a = a;
+#else
+  if (hairSoft > 0.5 && vHairLash > 0.5) discard; // the edge pass draws the lashes
+  float cut = hairCut + 0.15 * brow * hairSoft;
+  diffuseColor.a = clamp((diffuseColor.a - cut) / max(fwidth(diffuseColor.a), 1e-4) + 0.5, 0.0, 1.0);
+  if (diffuseColor.a <= 0.0) discard;
 #ifndef ALPHA_TO_COVERAGE
-diffuseColor.a = 1.0;
-#endif`,
+  diffuseColor.a = 1.0;
+#endif
+#endif
+}`,
       )
       .replace(
         '#include <lights_fragment_end>',

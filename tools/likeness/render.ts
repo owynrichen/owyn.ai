@@ -5,6 +5,7 @@
 // ?shading=site also swaps the neutral lights for the site's v2 rig and tone mapping (src/lighting.ts).
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
+import { setupEyes } from '../../src/eyes';
 import { isHairMaterial } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
@@ -60,7 +61,7 @@ async function load(url: string) {
   model = parsed.scene;
   morphs = parsed.morphs;
   original.clear();
-  if (shading !== 'v1') await applySkin(model);
+  if (shading !== 'v1') await applySkin(model, parsed.hair);
   model.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh) original.set(m, m.material);
@@ -71,24 +72,27 @@ async function load(url: string) {
   return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length };
 }
 
-async function applySkin(root: THREE.Object3D) {
+async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): void } | null) {
   const detail = await new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null);
   if (detail) {
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
     detail.colorSpace = THREE.NoColorSpace;
   }
   bakeHead(root);
+  const eyeOcc = setupEyes(root);
   const frame = faceFrame(root);
   const head = root.getObjectByName('head') as THREE.Mesh | undefined;
   if (!frame || !head) return;
   const f = { ...TIER_FEATURES.high, shadow: shading === 'site' };
   for (const k of off) if (k in f) (f as Record<string, boolean>)[k] = false;
+  eyeOcc?.set(f);
+  hair?.setSoft(f.hairsoft);
   head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail);
   const done = new Set<THREE.Material>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    m.castShadow = f.shadow && !/^eye/i.test(m.name);
+    m.castShadow = f.shadow && !/^eye/i.test(m.name) && !m.userData.hairEdge && !m.userData.eyeBand;
     m.receiveShadow = f.shadow;
     if (m !== head && m.geometry.getAttribute('aoBake') && !done.has(m.material as THREE.Material)) {
       done.add(m.material as THREE.Material);
@@ -129,7 +133,7 @@ function setView(v: View) {
   }
   for (const [mesh, mat] of original) {
     mesh.material = v.clay ? clayMat : mat;
-    mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat));
+    mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand));
     if (mesh.name === 'head' && !Array.isArray(mesh.material)) {
       const m = mesh.material;
       if (!sides.has(m)) sides.set(m, m.side);

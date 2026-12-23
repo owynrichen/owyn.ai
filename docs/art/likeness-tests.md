@@ -147,3 +147,13 @@ renders sets the noise floor there; treat landmark deltas under ~15 % between sh
 is deterministic for a fixed GLB and shading. The projected photo texture already contains Owyn's real shading
 and subsurface redness, so v2 partly double-counts it; a de-lit albedo would help both. `--shading site` (the
 site's one-sided key) is not comparable with the photos' light and regresses colour by design.
+
+## Eye occlusion and hair edge pass (2026-12-22, owyn-9ah.24/.25)
+
+Live head (head-owyn-a6), `--shading v2`, same GLB, only the client rendering changed (runs 202612230545 → 202612230557,
+8 common photos): `region.eyes` 0.051 → 0.043, `region.upperLids` 0.049 → 0.042, `edge.lids` 0.318 → 0.192,
+`eyeApertureErr` 0.159 → 0.146, `region.brows` 0.074 → 0.069, `hair.hairlineErr` 0.155 → 0.101 (better). Flagged
+worse: `edge.upperLip` 0.232 → 0.340, `region.mouth` 0.063 → 0.067, `hair.beardCoverageErr` 0.142 → 0.151, chin colour
++3 %: the moustache and beard tips are now blended and fainter, which moves MediaPipe's lip edge; the mouth geometry is
+unchanged.
+

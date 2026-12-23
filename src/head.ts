@@ -30,8 +30,8 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/')
     }
   });
   // strand-card hair (head-owyn-a4+): Kajiya-Kay shading and spring-driven sway (src/hair.ts)
-  setupHair(gltf.scene);
-  return { scene: gltf.scene, morphs };
+  const hair = setupHair(gltf.scene);
+  return { scene: gltf.scene, morphs, hair };
 }
 
 /** Default head model URL. */

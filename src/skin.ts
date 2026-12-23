@@ -16,12 +16,16 @@ export type SkinFeatures = {
   dual: boolean; // second, broader specular lobe + sheen
   trans: boolean; // thickness-based transmission (ears, nostrils)
   shadow: boolean; // key-light soft shadows
+  eyeocc: boolean; // eye occlusion: lid/lash shadow on the eyeball + soft band over the upper-lid seam (src/eyes.ts)
+  eyeedge: boolean; // sclera darkening toward the eye corners
+  tear: boolean; // tearline strip along the lower-lid margin
+  hairsoft: boolean; // hair two-pass: blended strand fringe and lashes over the alpha-to-coverage core (src/hair.ts)
 };
 
 export const TIER_FEATURES: Record<Tier, SkinFeatures> = {
-  high: { sss: true, detail: true, ao: true, dual: true, trans: true, shadow: true },
-  mid: { sss: true, detail: true, ao: true, dual: false, trans: true, shadow: true },
-  low: { sss: false, detail: false, ao: true, dual: false, trans: false, shadow: false },
+  high: { sss: true, detail: true, ao: true, dual: true, trans: true, shadow: true, eyeocc: true, eyeedge: true, tear: true, hairsoft: true },
+  mid: { sss: true, detail: true, ao: true, dual: false, trans: true, shadow: true, eyeocc: true, eyeedge: true, tear: true, hairsoft: true },
+  low: { sss: false, detail: false, ao: true, dual: false, trans: false, shadow: false, eyeocc: true, eyeedge: true, tear: false, hairsoft: false },
 };
 
 export const DETAIL_URL = '/textures/skin-detail.webp';
@@ -154,7 +158,7 @@ export function bakeHead(root: THREE.Object3D) {
   root.updateMatrixWorld(true);
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    if ((o as THREE.Mesh).isMesh && !o.userData.hairEdge && !o.userData.eyeBand) meshes.push(o as THREE.Mesh);
   });
   const head = meshes.find((m) => m.name === 'head');
   if (!head) return null;
@@ -466,6 +470,7 @@ const SKIN_AO_FRAGMENT = /* glsl */ `
 /** Baked AO (`aoBake` attribute) on eyes, teeth and tongue: darker mouth interior and eye corners. */
 export function patchAo(m: THREE.Material) {
   const prev = m.onBeforeCompile;
+  const prevKey = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
     prev?.call(m, s, r);
     s.vertexShader = s.vertexShader
@@ -480,6 +485,6 @@ export function patchAo(m: THREE.Material) {
       reflectedLight.directSpecular *= vAoBake;`,
     );
   };
-  m.customProgramCacheKey = () => 'ao-bake:' + m.type;
+  m.customProgramCacheKey = () => prevKey() + '|ao-bake:' + m.type;
   m.needsUpdate = true;
 }

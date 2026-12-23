@@ -318,7 +318,7 @@ Privacy: frames, images, detections and the camera environment map never leave t
 - `?clay=skin`: clay only on the `head` mesh; eyes and hair keep their procedural (not photo-derived) materials.
 - `?skin=v1|v2` (any build): shading model, default v2; v1 is the pre-2026-12 look for A/B. `?tier=auto|high|mid|low`
   forces a quality tier. With `?debug=1` only: `?tone=agx|aces|neutral` and per-feature switches `?sss=0 ?detail=0
-  ?ao=0 ?dual=0 ?trans=0 ?shadow=0` (or `=1` to force on); the overlay's `shading` line shows the tier and what is off.
+  ?ao=0 ?dual=0 ?trans=0 ?shadow=0 ?eyeocc=0 ?eyeedge=0 ?tear=0 ?hairsoft=0` (or `=1` to force on); the overlay's `shading` line shows the tier and what is off.
 - `?head=<name>` (dev builds only, `import.meta.env.DEV`): loads `/models/<name>.glb` instead of `/models/head.glb` to
   try a candidate head, e.g. `?head=head-owyn-a3`. Only plain names are accepted (`headUrl()` in `src/head.ts`,
   unit-tested); production builds ignore it.
@@ -327,7 +327,7 @@ Privacy: frames, images, detections and the camera environment map never leave t
 
 `parseHeadGlb()` (`src/head.ts`) turns on `alphaToCoverage` for alpha-tested materials (glTF `alphaMode: MASK`,
 i.e. the hair cards): with the renderer's MSAA this gives soft strand edges without sorted blending, so
-overlapping cards have no order artefacts. Eyes use `KHR_materials_clearcoat` (MeshPhysicalMaterial) as the
+overlapping cards have no order artefacts; in v2 a soft edge pass is added on top (see Hair). Eyes use `KHR_materials_clearcoat` (MeshPhysicalMaterial) as the
 cornea for catchlights. The skin is replaced at load by the v2 skin material (below).
 
 ### Skin shading and lighting
@@ -378,7 +378,7 @@ flowchart LR
   shadow the face; eyes receive but don't cast (a cornea sphere self-shadows into acne). Tone mapping: Khronos PBR
   Neutral at exposure 1.0. AgX (the v1 choice) washed the skin grey; ACES pushed it orange and crushed the beard.
 - **Quality tiers** (`TIER_FEATURES`): high = everything; mid = no dual lobe/sheen, 512² shadow; low = wrap
-  lighting + AO only, no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and, after
+  lighting + AO + eye occlusion only (no tearline, no hair edge pass), no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and, after
   a 1.5 s warm-up, steps down a tier after each 3 s window averaging under 45 fps; it never steps back up.
 
 Cost (headless Chrome on the dev Mac's GPU, `node tools/skin/bench.mjs --gpu`, uncapped, 2026-12-22; noisy, so
@@ -386,6 +386,35 @@ only the large differences mean anything): at 390×844 @2x, v1 ≈ 4.4 ms/frame,
 low ≈ 5.0 ms; the key shadow is the one clear cost (≈ 0.9 ms of it); SSS, detail, AO, dual lobe and transmission
 are each within noise (< 0.3 ms). At 1280×800, v1 ≈ 1–1.8 ms and v2 high ≈ 1.7–3 ms. v2 adds 7 draw calls
 (the shadow pass). SwiftShader is CPU-bound around 40 fps for every variant, so it can't separate them.
+
+Eyes and hair (same bench, `?clay=skin`, 390×844 @2x, two passes each): high 4.6 ms → 5.4 ms with everything on;
+the hair edge pass is nearly all of it (≈ 0.7 ms; eye occlusion, sclera edge and tearline are within noise). Mid
+≈ 4.4 → 5.4 ms. Low (eye occlusion only) is within noise. +2 draw calls for the hair edges, +4 for the eye strips.
+
+### Eyes (`src/eyes.ts`, v2)
+
+The standard real-time eye-occlusion treatment, built on the client from the GLB's `eye-L`/`eye-R` spheres and the
+`head` mesh's lids, so every head gets it without art changes (owyn-9ah.24). It removes the hard line where the lids
+cut the eyeball.
+
+- **Lid margins**: at load, for each eye, 13 azimuth bins across the eye; per bin the head vertex just above the
+  opening (upper lid) and just below it (lower lid), among vertices 0.92–1.4 eyeball radii from the centre. Bins
+  where the rest opening is under 0.04 rad are beyond the corners (closed). Every frame the margin vertices are
+  re-evaluated on the CPU with the head's morph influences (26 vertices x active keys), median-filtered, and turned
+  into elevations, so blinks, squints and lid-follow keys move the occlusion with the lids. The frame is head-fixed:
+  it doesn't turn with the eyeballs' gaze rotation.
+- **Eyeball shading** (`eyeocc`, `eyeedge`; patched into the eye material, cloned per eye for its own uniforms; no
+  extra draw): from the fragment's place in the opening, a soft shadow under the upper lid and lashes (−50 % at the
+  seam, gone ~0.26 rad down) and a lighter one above the lower lid; the catchlight and clearcoat are occluded too, so
+  there is no highlight in the lid's shadow. `eyeedge` darkens and warms the sclera toward the corners.
+- **Occlusion band** (`eyeocc`): a 4-row transparent strip per eye straddling the upper-lid seam (from 0.18 rad onto
+  the eyeball, peak at the seam, fading over the lid), black with vertex alpha ≤ 0.4, no depth write, polygon offset.
+- **Tearline** (`tear`): the same strip along the lower-lid margin, a glossy (roughness 0.15) pinkish-white with
+  alpha ≤ 0.35 and smooth eyeball normals (a folded strip glinted in spikes), so the lower seam reads as a wet
+  meniscus instead of a cut.
+- Options considered: a Blender-built occlusion shell mesh with its own shape keys (needs per-head art and the keys
+  kept in sync), screen-space AO (a depth pass plus blur, too much for phones). The procedural margins cost ~0.1 ms of
+  CPU and 4 small draws.
 
 ### Hair (`src/hair.ts`, head-owyn-a4+)
 
@@ -407,6 +436,19 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   into the covered samples, which made hair over skin see-through to the page behind the alpha canvas (a3 too):
   every alpha-tested material now uses custom blending (rgb replaced, alpha added; `coverageAlpha()`), so hair
   stays opaque over skin and soft only at the silhouette.
+- **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25): each hair mesh is drawn twice. The core pass is
+  the alpha-to-coverage pass above with its cutoff raised from 0.4 to 0.55 (brows 0.7) and depth write; the edge pass
+  (a child mesh sharing geometry and morph influences, `renderOrder` 3, no shadow) is alpha-blended with depth test
+  and no depth write, and draws only the fringe below the core's cutoff, so the strand tips fade into skin and
+  background instead of stepping through 4 MSAA coverage levels. Cards in the edge pass aren't sorted; since it only
+  holds faint fringes over an opaque core, order errors don't show. Lashes (atlas column 15, rows 0–1, on cards
+  within 3 cm of an eye and under 2 cm above it) are drawn only in the edge pass: ≤ 80 % opacity (45 % for the
+  lower lashes), tapering to 30 % at the tip, darker at the root. Brows fade in over the first 30 % of the card from
+  the root. Options compared: alpha-to-coverage alone (4 levels on phones, visible stepping); alpha hash + TAA (needs
+  motion vectors through morphs and a history buffer; ghosting on lips and blinks); dithered alpha + blur (a
+  full-screen pass, softens the face too); FXAA/SMAA (MSAA already handles geometric edges, and they don't fix
+  alpha stepping). The two-pass split is the usual real-time hair approach and costs one extra draw per hair mesh.
+  The low tier keeps the single alpha-to-coverage pass.
 - **Motion**: six damped springs (3.2 Hz, damping ratio 0.38) at points around the hair (crown, front, sides,
   back, chin). Each spring's tip lags its point on the moving head in world space; the lag in head space (x2.2,
   clamped to 5 mm) bends the cards in the vertex shader, weighted by distance to each point, by region (base layer

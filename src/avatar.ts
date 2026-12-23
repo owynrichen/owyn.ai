@@ -8,6 +8,7 @@ import { JAW, visemesToArkit, type VisemeWeights } from './lipsync';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
+import { setupEyes } from './eyes';
 import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 
@@ -110,7 +111,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const url = opts.headUrl ?? DEFAULT_HEAD_URL;
     const res = await fetch(url);
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
-    const [{ scene: model, morphs: map }, detail] = await Promise.all([
+    const [{ scene: model, morphs: map, hair }, detail] = await Promise.all([
       res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/')),
       version === 'v2' ? loadDetail() : null,
     ]);
@@ -120,12 +121,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       model.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
-        if (opts.clay === 'skin') {
+        if (mesh.userData.hairEdge && opts.clay === true) mesh.visible = false; // clay cards are opaque
+        else if (opts.clay === 'skin') {
           if (mesh.name === 'head') mesh.material = clay;
         } else mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
       });
     }
-    if (version === 'v2') setupShading(model, detail);
+    if (version === 'v2') setupShading(model, detail, hair);
     const gltf = { scene: model };
     holder.remove(placeholder);
     holder.add(gltf.scene);
@@ -148,7 +150,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   /** v2: bakes AO/curvature/thickness, swaps the skin for the skin shader, enables shadows; rerun on tier change. */
-  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null) {
+  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null, hair: { setSoft(on: boolean): void } | null) {
     const baked = bakeHead(model);
     const frame = faceFrame(model);
     const head = model.getObjectByName('head') as THREE.Mesh | undefined;
@@ -162,10 +164,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (!mesh.isMesh) return;
       // clay hair is opaque cards (no alpha test), so it would cast solid slabs
       // eyes only receive (a cornea sphere shadowing itself acnes)
-      mesh.castShadow = !(opts.clay === true && /hair/i.test(mesh.name)) && !/^eye/i.test(mesh.name);
+      mesh.castShadow = !(opts.clay === true && /hair/i.test(mesh.name)) && !/^eye/i.test(mesh.name) && !mesh.userData.hairEdge && !mesh.userData.eyeBand;
       mesh.receiveShadow = true;
       if (mesh !== head && mesh.geometry.getAttribute('aoBake')) others.push(mesh);
     });
+    const eyeOcc = setupEyes(model);
     let aoPatched = false;
     applyShading = () => {
       const f = features();
@@ -182,6 +185,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           patchAo(mat);
         }
       }
+      eyeOcc?.set(f);
+      if (opts.clay !== true) hair?.setSoft(f.hairsoft);
       lighting.setShadows(f.shadow, SHADOW_MAP[tier]);
       model.traverse((o) => {
         const mesh = o as THREE.Mesh;

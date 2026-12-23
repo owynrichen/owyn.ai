@@ -49,7 +49,7 @@ const timingsLine = (t: TurnTimings | null) =>
         .join('  ')
     : '-';
 
-/** ?skin=v1|v2, ?tier=auto|high|mid|low; debug only: ?tone=agx|aces|neutral and per-feature ?sss=0 ?detail=0 ?ao=0 ?dual=0 ?trans=0 ?shadow=0 */
+/** ?skin=v1|v2, ?tier=auto|high|mid|low; debug only: ?tone=agx|aces|neutral and per-feature ?sss=0 ?detail=0 ?ao=0 ?dual=0 ?trans=0 ?shadow=0 ?eyeocc=0 ?eyeedge=0 ?tear=0 ?hairsoft=0 */
 function shadingOptions(params: URLSearchParams, debug: boolean): Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> {
   const pick = <T extends string>(v: string | null, ok: readonly T[]) => (ok.includes(v as T) ? (v as T) : undefined);
   const out: Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> = {
@@ -59,7 +59,7 @@ function shadingOptions(params: URLSearchParams, debug: boolean): Pick<AvatarOpt
   if (debug) {
     out.tone = pick(params.get('tone'), ['agx', 'aces', 'neutral'] as const);
     const features: Partial<SkinFeatures> = {};
-    for (const k of ['sss', 'detail', 'ao', 'dual', 'trans', 'shadow'] as const) {
+    for (const k of ['sss', 'detail', 'ao', 'dual', 'trans', 'shadow', 'eyeocc', 'eyeedge', 'tear', 'hairsoft'] as const) {
       const v = params.get(k);
       if (v === '0' || v === '1') features[k] = v === '1';
     }

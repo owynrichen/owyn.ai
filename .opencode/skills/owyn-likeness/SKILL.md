@@ -94,6 +94,14 @@ Lessons from head-owyn-a2 (2026-12-22):
 - Projecting the texture onto the generic geometry moves painted features to the mesh's positions: landmark scores
   on the eyes can drop even when the clay looks better. Fix geometry toward the photo first.
 
+## 3c. Eye occlusion and lash setup (client-side, keep it working)
+
+The client builds the eye occlusion (lid shadow on the eyeball, a soft band over the upper-lid seam, a tearline along the lower lid) from the GLB itself (`src/eyes.ts`, docs/architecture/client.md "Eyes"); no occlusion mesh is needed. For it to work a new head needs:
+- `eye-L` / `eye-R` as separate sphere meshes centred on their node origins (iris toward +Z), and the lids in the `head` mesh (a direct child of the scene), with the lid margin sitting 0.92–1.4 eyeball radii from the eye centre all round the opening.
+- The lid-moving keys (`eyeBlink*`, `eyeSquint*`, `eyeWide*`, lid follow on `eyeLook*`) on `head`: the margins are re-evaluated from them every frame.
+- Lashes in hair-atlas column 15, rows 0–1 (`head_a4_hairtex.py`), on cards rooted at the lid margin (the a6 lower lashes float ~2 mm below the lid: root them on the margin). Brows in column 14.
+Check with `?debug=1&clay=skin&eyeocc=0&tear=0&eyeedge=0&hairsoft=0` against the default (eye close-ups on clay skin are fine; the eye and hair textures are synthetic).
+
 ## 4. Required shape keys (exact names, case-sensitive)
 
 Every mesh that deforms carries the same key set (missing keys may be omitted on eyes/teeth/tongue, but on `head` all 67 must exist). The client keys off these names via `morphTargetDictionary`.
