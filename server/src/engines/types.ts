@@ -40,6 +40,20 @@ export interface TTS {
   readonly model: string;
   /** Synthesizes `text` as a stream of chunks. `previousText` helps prosody continuity across sentences. */
   speak(text: string, signal: AbortSignal, previousText?: string): AsyncIterable<SpeechChunk>;
+  /**
+   * Optional: one streaming synthesis for a whole reply, fed text as it is cleared (TTS_TRANSPORT=ws). Chunks are
+   * gapless; viseme times are seconds from the stream's first sample.
+   */
+  openStream?(signal: AbortSignal): SpeechStream;
+  /** Optional: get a connection ready for the next `openStream` (called when a visitor starts talking). */
+  prewarm?(): void;
+}
+
+export interface SpeechStream extends AsyncIterable<SpeechChunk> {
+  /** text cleared for speech (already moderated) */
+  push(text: string): void;
+  /** no more text: generate the rest and finish */
+  end(): void;
 }
 
 /** A moderation outcome; `refusal` replaces the default refusal line (e.g. a support pointer for self-harm). */
@@ -87,6 +101,8 @@ export type TurnOutput = {
 
 /** Runs one turn: emits protocol messages and binary audio. Must stop promptly when `signal` aborts. */
 export interface ConversationEngine {
+  /** optional: a visitor started talking, get connections ready for the reply */
+  prewarm?(): void;
   runTextTurn(input: string, ctx: TurnContext, out: TurnOutput): Promise<{ reply: string; moderated?: boolean }>;
 }
 

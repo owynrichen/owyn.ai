@@ -5,7 +5,12 @@ import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, TT
 import { SentenceChunker, type ChunkerOptions } from './chunker.ts';
 import { PCM16_MIME } from '../../../shared/protocol.ts';
 
-export type CascadeOptions = { maxReplyChars: number; chunker?: Partial<ChunkerOptions> };
+export type CascadeOptions = {
+  maxReplyChars: number;
+  chunker?: Partial<ChunkerOptions>;
+  /** ws = one TTS stream per reply (TTS.openStream) when the adapter has one; http = a request per sentence */
+  ttsTransport?: 'http' | 'ws';
+};
 
 /** Starts a TTS request immediately and buffers its chunks until they are consumed. */
 class SpeechJob {
@@ -48,6 +53,14 @@ class SpeechJob {
 
 export class CascadeEngine implements ConversationEngine {
   constructor(private llm: LLM, private tts: TTS, private o: CascadeOptions) {}
+
+  private get streaming() {
+    return this.o.ttsTransport === 'ws' && !!this.tts.openStream;
+  }
+
+  prewarm() {
+    if (this.streaming) this.tts.prewarm?.();
+  }
 
   async runTextTurn(input: string, ctx: TurnContext, out: TurnOutput) {
     const { signal } = ctx;
@@ -185,6 +198,41 @@ export class CascadeEngine implements ConversationEngine {
       const sr = this.tts.sampleRate;
       let samples = 0;
       let started = false;
+      if (this.streaming) {
+        // one stream for the whole reply: cleared sentences are pushed as they come, audio is already gapless
+        while (sentences[0] === undefined && !llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
+        if (signal.aborted || sentences[0] === undefined) return;
+        const stream = this.tts.openStream!(signal);
+        let fed = 0;
+        const feeder = (async () => {
+          for (;;) {
+            while (fed < sentences.length) {
+              const text = sentences[fed++]!;
+              usage('tts', this.tts.model, text.length);
+              stream.push(text);
+            }
+            if (llmDone || signal.aborted) break;
+            await new Promise<void>((r) => (wakeSpeaker = r));
+          }
+          stream.end();
+        })();
+        for await (const chunk of stream) {
+          if (signal.aborted) break;
+          if (!started) {
+            out.send({ type: 'audio.start', mimeType: PCM16_MIME, sampleRate: sr });
+            started = true;
+          }
+          if (chunk.visemes?.length) out.send({ type: 'visemes', items: chunk.visemes });
+          if (chunk.audio.length) {
+            out.sendAudio(chunk.audio);
+            samples += chunk.audio.length / 2;
+          }
+        }
+        notify();
+        await feeder;
+        if (started && !signal.aborted) out.send({ type: 'visemes', items: [{ t: Math.round((samples / sr) * 1000) / 1000, viseme: 'viseme_sil', weight: 0 }] });
+        return;
+      }
       const jobs: SpeechJob[] = [];
       const startJob = (i: number) => {
         if (!jobs[i] && sentences[i] !== undefined) {

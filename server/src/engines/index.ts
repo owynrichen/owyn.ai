@@ -12,7 +12,7 @@ import type { ConversationEngine, STT, StreamingSTT, TTS } from './types.ts';
 function createTTS(): TTS {
   const t = config.tts;
   if (t.provider === 'elevenlabs') {
-    return new ElevenLabsTTS({ apiKey: t.apiKey, voiceId: t.voiceId, modelId: t.modelId, sampleRate: t.sampleRate });
+    return new ElevenLabsTTS({ apiKey: t.apiKey, voiceId: t.voiceId, modelId: t.modelId, sampleRate: t.sampleRate, chunkSchedule: t.wsChunkSchedule, flush: t.wsFlush });
   }
   throw new Error(`Unknown TTS_PROVIDER: ${t.provider}`);
 }
@@ -21,7 +21,7 @@ export function createEngine(): ConversationEngine {
   const l = config.llm;
   const fallback = l.fallback.model ? new OpenAICompatLLM({ ...l.fallback, maxTokens: l.maxTokens }) : null;
   const llm = new FallbackLLM(new OpenAICompatLLM(l), fallback, { firstTokenTimeoutMs: l.firstTokenTimeoutMs });
-  return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars, chunker: config.chunker });
+  return new CascadeEngine(llm, createTTS(), { maxReplyChars: config.limits.maxReplyChars, chunker: config.chunker, ttsTransport: config.tts.transport });
 }
 
 /** The streaming STT when STT_MODE=stream, else null (batch only). */

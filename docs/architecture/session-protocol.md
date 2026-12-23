@@ -141,6 +141,10 @@ sequenceDiagram
 - `elevenlabs-tts.ts`: `POST /v1/text-to-speech/{voice}/stream/with-timestamps?output_format=pcm_24000`, model
   `eleven_flash_v2_5` (lowest latency). The response is newline-delimited JSON with base64 audio and character
   alignment measured from the start of that request's audio. `previous_text` keeps prosody across sentences.
+  With `TTS_TRANSPORT=ws`, `openStream` uses `wss://api.elevenlabs.io/v1/text-to-speech/{voice}/stream-input`
+  (`sync_alignment=true`, `inactivity_timeout=60`) instead: one socket per reply, pre-opened by `prewarm` when a
+  visitor starts talking; `cascade.ts` pushes each moderated sentence as it is released (`flush` on the first), sends
+  `{text: ""}` when the reply is done, and forwards the gapless audio and visemes as they come.
 - `cascade.ts`: streams LLM text to the client, cuts it into sentences (`chunker.ts`: at least 20 chars, forced split
   past 220), speaks them in order with one sentence of prefetch, and shifts each sentence's visemes by the audio
   already sent (`samples / sampleRate`), adding `viseme_sil` at each sentence end.

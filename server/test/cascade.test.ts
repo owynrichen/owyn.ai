@@ -59,3 +59,51 @@ describe('CascadeEngine speculative turns', () => {
     expect(spoken).toEqual([]);
   });
 });
+
+describe('CascadeEngine with a TTS stream (TTS_TRANSPORT=ws)', () => {
+  it('pushes each cleared sentence into one stream and forwards its audio and visemes', async () => {
+    const pushed: string[] = [];
+    let opened = 0;
+    const streamTts: TTS = {
+      ...tts,
+      openStream() {
+        opened++;
+        const out: SpeechChunk[] = [];
+        let ended = false;
+        let wake: (() => void) | null = null;
+        return {
+          push(t: string) {
+            pushed.push(t);
+            out.push({ audio: Buffer.alloc(4800), visemes: [{ t: (pushed.length - 1) * 0.1, viseme: 'viseme_aa', weight: 1 }] });
+            wake?.();
+          },
+          end() {
+            ended = true;
+            wake?.();
+          },
+          async *[Symbol.asyncIterator]() {
+            for (;;) {
+              const c = out.shift();
+              if (c) yield c;
+              else if (ended) return;
+              else await new Promise<void>((r) => (wake = r));
+            }
+          },
+        };
+      },
+    };
+    const sent: ServerMessage[] = [];
+    let audio = 0;
+    await new CascadeEngine(llm, streamTts, { maxReplyChars: 600, ttsTransport: 'ws' }).runTextTurn(
+      'hi',
+      { persona: 'p', history: [], signal: new AbortController().signal, moderate: async () => ({ ok: true }) },
+      { send: (m) => sent.push(m), sendAudio: () => audio++ },
+    );
+    expect(opened).toBe(1);
+    expect(pushed.join(' ')).toBe('Hello there, nice to meet you. I am Owyn.');
+    expect(audio).toBe(pushed.length);
+    const vis = sent.flatMap((m) => (m.type === 'visemes' ? m.items : []));
+    expect(vis.at(-1)?.viseme).toBe('viseme_sil');
+    expect(sent.filter((m) => m.type === 'audio.start')).toHaveLength(1);
+  });
+});

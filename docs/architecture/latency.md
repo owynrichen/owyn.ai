@@ -248,6 +248,8 @@ the 80 ms player lead. Workers AI was slow on the day (Nova-3 REST 0.7-2.7 s), s
 | Phase 1 baseline (VAD 500 ms + Nova-3 REST) | 500 (VAD) | 2156 / 3180 | 4582 / 7445 |
 | + Flux streaming STT, server end of turn (`owyn-5uy.14`) | 449 (Flux on 4 of 6 turns; VAD + `ForceEndTurn` on the rest) | 526 / 1607 | 1642-1722 / 2107-3096 (two runs) |
 | + speculative LLM on eager end of turn, `STT_EAGER_EOT_THRESHOLD=0.4` (`owyn-5uy.15`) | 418 | | 1474 / 1888 |
+| same, second run (control for the next row) | | | 1453 / 1837 (TTS first audio 174 / 179) |
+| + ElevenLabs WebSocket TTS, pre-opened (`owyn-5uy.16`) | | | 1791 / 31807 (TTS first audio 160 / 326; the p90 is one 31 s Gemma first token, with no first-token timeout set locally) |
 
 Notes (`.14`): Flux's end of turn fired 280-620 ms after speech on clear questions, i.e. usually just before the
 500 ms VAD. `ForceEndTurn` after the VAD returns the final transcript in ~190 ms once the stream is open; the
@@ -263,6 +265,19 @@ smaller than the endpoint wait because Flux's eager event often fires together w
 `EndOfTurn`. A speculative turn runs through the normal `CascadeEngine` path, so the first-token timeout and fallback
 model (`owyn-5uy.19`) apply to it unchanged; its input check runs on the eager transcript, which is only used when the
 final transcript has the same words, so nothing unmoderated is released.
+
+Notes (`.16`): TTS alone (`flash v2.5`, same three pieces, n=3 each): HTTP with a warm keep-alive connection
+150-357 ms to first audio, WebSocket opened per reply 266-357 ms, WebSocket pre-opened 157-186 ms. So the
+pre-opened socket only matches the warm HTTP path; the end-to-end difference is inside the LLM noise. What it does
+change: one generation context per reply (no `previous_text` stitching, no gap between sentence requests) and
+`chunk_length_schedule` control. Moderation is unchanged: only sentences that passed their check are pushed, so
+nothing unmoderated is spoken. Alignment: the live API sends `alignment` times from the stream's start (the docs say
+per message); the adapter accepts both, and visemes go through the same phoneme mapper (`VisemeStream`).
+
+Recommended prod values (for the coordinator): `STT_MODE=stream`, `STT_EOT_THRESHOLD=0.7`,
+`STT_EAGER_EOT_THRESHOLD=0.4`, `SPECULATIVE_LLM=on`, keep `VAD_HANGOVER_MS=500` (now the fallback), keep
+`TTS_TRANSPORT=http` until a larger sample shows the socket helps (switch to `ws` for A/B with its own
+`METRICS_VARIANT`). Expected perceived TTFA p50 ~1.5-1.6 s (from ~2.2 s after phase 1, same-day baseline 4.6 s).
 
 Running STT, LLM and TTS on owned hardware (installation, fallback) is covered in
 [local-engines](local-engines.md).
@@ -287,6 +302,9 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `VAD_HANGOVER_STREAM_MS` | | | replaces `VAD_HANGOVER_MS` when `STT_MODE=stream` (the VAD is then the fallback endpoint); `/api/config` also sets `voice.serverEndpoint` |
 | `SPECULATIVE_LLM` | `off` | | `on` = start the LLM (and the input check) on Flux `EagerEndOfTurn`; nothing is shown, spoken or sent to TTS until `EndOfTurn` confirms the same words (case and punctuation ignored); `TurnResumed` or a different final transcript drops it |
 | `SPECULATIVE_MAX_PER_UTTERANCE`, `SPECULATIVE_PER_MINUTE` | 2, 10 | | caps on speculative starts per utterance and per session-minute (`owyn_speculation_total{outcome="capped"}`) |
+| `TTS_TRANSPORT` | `http` | | `ws` = one ElevenLabs `stream-input` WebSocket per reply (pre-opened when a visitor starts talking, reused within 45 s), each sentence pushed once moderation clears it |
+| `TTS_WS_CHUNK_SCHEDULE` | `50,120,160,250` | | ws: `chunk_length_schedule` (characters before ElevenLabs generates; ElevenLabs' default is 120,160,250,290) |
+| `TTS_WS_FLUSH` | `first` | | ws: `flush` after the first piece only (start speaking at once, later pieces follow the schedule) or after `each` |
 | `STT_PARAMS` | `{}` | | JSON of extra Deepgram query options (e.g. `{"smart_format":"false"}`) |
 | `STT_LANGUAGE` | `en` | | language hint |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_EXTRA_BODY`, `LLM_MAX_TOKENS` | | Gemma 4 26B A4B, thinking off | any OpenAI-compatible endpoint (Workers AI, vLLM, llama.cpp, Ollama) |

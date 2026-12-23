@@ -111,6 +111,13 @@ export const config = {
     // low-latency model; eleven_multilingual_v2 sounds richer but starts slower
     modelId: env('ELEVENLABS_MODEL', 'eleven_flash_v2_5'),
     sampleRate: Number(env('TTS_SAMPLE_RATE', '24000')),
+    // http = one streaming request per sentence; ws = one stream-input WebSocket per reply, pre-opened when a visitor
+    // starts talking, fed each sentence once it has passed moderation
+    transport: (env('TTS_TRANSPORT', 'http') === 'ws' ? 'ws' : 'http') as 'http' | 'ws',
+    // ws: generation_config.chunk_length_schedule (characters, 50-500 each); empty = ElevenLabs' default [120,160,250,290]
+    wsChunkSchedule: list(env('TTS_WS_CHUNK_SCHEDULE', '50,120,160,250')).map(Number).filter((n) => n >= 50 && n <= 500),
+    // ws: flush after the first piece only (later pieces follow the schedule) or after every piece
+    wsFlush: (env('TTS_WS_FLUSH', 'first') === 'each' ? 'each' : 'first') as 'first' | 'each',
   },
   // public-site limits (docs/architecture/security.md)
   limits: {

@@ -359,6 +359,7 @@ function runSession(ws: WebSocket, ip: string) {
       if (dropUntilEnd) return;
       if (!utterance.length) {
         prewarm(); // a visitor started talking: warm provider connections for the turn
+        engine.prewarm?.();
         if (streamStt) openStream();
       }
       utterance.push(buf);
