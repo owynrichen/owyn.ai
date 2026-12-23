@@ -85,6 +85,31 @@ export interface ConversationEngine {
   runTextTurn(input: string, ctx: TurnContext, out: TurnOutput): Promise<{ reply: string; moderated?: boolean }>;
 }
 
+/**
+ * A streaming STT turn event: `eager` = probably done (a transcript to speculate on), `resumed` = the visitor kept
+ * talking after `eager`, `end` = end of turn with the final transcript (`forced` when the server asked for it),
+ * `error` = the stream failed (`transcript` is the best partial so far).
+ */
+export type SttTurnEvent =
+  | { type: 'eager' | 'resumed'; transcript: string }
+  | { type: 'end'; transcript: string; forced?: boolean }
+  | { type: 'error'; transcript: string; error: string };
+
+/** One utterance streamed to the STT while the visitor talks. */
+export interface StreamingSTTSession {
+  /** the stream is open (audio pushed before this is queued) */
+  readonly connected: boolean;
+  push(pcm: Buffer): void;
+  /** the client ended the utterance (VAD or push-to-talk): finish the turn now */
+  forceEnd(): void;
+  close(): void;
+}
+
+export interface StreamingSTT {
+  readonly model: string;
+  open(sampleRate: number, onEvent: (e: SttTurnEvent) => void): StreamingSTTSession;
+}
+
 export interface STT {
   /** Transcribes one utterance of PCM16 mono audio. Aborting `signal` cancels the request. */
   transcribe(pcm: Buffer, sampleRate: number, signal: AbortSignal): Promise<string>;

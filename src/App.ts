@@ -185,6 +185,9 @@ export function initApp(root: HTMLElement) {
           if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
           ui.caption.querySelector('.you')?.append(m.text);
           break;
+        case 'input.endpoint':
+          voice.endpoint();
+          break;
         case 'ui.command':
           fillers.cancel();
           setPanel(ui, m.command === 'reveal');

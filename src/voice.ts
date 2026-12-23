@@ -73,6 +73,14 @@ export class VoiceInput {
     if (this.mode === 'ptt' && this.capturing) this.finish(false);
   }
 
+  /**
+   * The server ended the utterance (streaming STT end of turn, `input.endpoint`): stop sending and acknowledge with
+   * audio.end, even if the VAD would have called it too short (the server is already answering it).
+   */
+  endpoint() {
+    if (this.capturing) this.finish(false, 0, true);
+  }
+
   /** Cancels the utterance in progress (e.g. the visitor pressed stop). */
   cancel() {
     if (this.capturing) this.finish(true);
@@ -110,12 +118,12 @@ export class VoiceInput {
   }
 
   /** `trailingSilenceMs` is the VAD hangover, which doesn't count as speech. */
-  private finish(cancel: boolean, trailingSilenceMs = 0) {
+  private finish(cancel: boolean, trailingSilenceMs = 0, force = false) {
     this.capturing = false;
     this.lastEndpointMs = trailingSilenceMs;
     if (this.mode === 'handsfree') this.vad.reset();
     const speechMs = this.elapsed - trailingSilenceMs - this.prerollMs;
-    if (cancel || speechMs < this.minMs) {
+    if (cancel || (speechMs < this.minMs && !force)) {
       this.o.sendCancel();
       this.o.onSpeechEnd(false);
       return;

@@ -22,6 +22,8 @@ export const DEFAULT_PRICES: PriceTable = {
   'stt:@cf/openai/whisper-large-v3-turbo': { perUnit: 0.0005 / 60 },
   // deepgram nova-3 $0.0052 per audio minute over HTTP
   'stt:@cf/deepgram/nova-3': { perUnit: 0.0052 / 60 },
+  // deepgram flux $0.0077 per audio minute over WebSocket (streamed seconds)
+  'stt:@cf/deepgram/flux': { perUnit: 0.0077 / 60 },
   'stt:*': { perUnit: 0.0052 / 60 },
   // ElevenLabs API, https://elevenlabs.io/pricing/api (checked 2026-12-22): Flash/Turbo $0.04 per 1K characters,
   // Multilingual v2 / v3 / v4 $0.08 per 1K. Plan credits are pre-paid, so this is an upper bound for overage.

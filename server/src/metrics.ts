@@ -94,6 +94,9 @@ export function createMetrics() {
     sessions: registry.add(new Counter('owyn_sessions_total', 'Sessions started (session.ready sent)')),
     turns: registry.add(new Counter('owyn_turns_total', 'Turns by outcome (complete, interrupted, error, moderated)')),
     rejections: registry.add(new Counter('owyn_rejections_total', 'Requests refused, by reason')),
+    sttStream: registry.add(
+      new Counter('owyn_stt_stream_total', 'Streaming STT utterances by outcome (server_endpoint, client_endpoint, fallback, error)'),
+    ),
     moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output) and verdict')),
     llmFailures: registry.add(
       new Counter('owyn_llm_failures_total', 'LLM failures by model and reason (timeout = no first token in time, error, mid_reply); timeout/error hand over to the fallback'),

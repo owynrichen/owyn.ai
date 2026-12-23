@@ -51,6 +51,12 @@ export type ServerMessage =
   | { type: 'session.ready'; protocol: number; sessionId: string; limits?: { maxSessionSeconds: number; idleSeconds: number } }
   | { type: 'service.status'; state: ServiceState; message?: string }
   | { type: 'transcript.partial' | 'transcript.final'; text: string }
+  /**
+   * the server ended the utterance in progress (streaming STT end of turn): stop sending audio, send `audio.end` as
+   * the acknowledgement (the server ignores it and drops frames until then) and show "thinking". Only sent when
+   * `/api/config` voice.serverEndpoint is true.
+   */
+  | { type: 'input.endpoint' }
   /** a voice command matched on the final transcript; it never reaches the LLM */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }
@@ -102,6 +108,11 @@ export type VoiceTuning = {
   lipEnvelope?: number;
   /** opening gain on the blended shapes (1 = none) */
   lipGain?: number;
+  /**
+   * the server decides the end of a voice turn (streaming STT) and sends `input.endpoint`; the VAD hangover is then
+   * only a fallback
+   */
+  serverEndpoint?: boolean;
 };
 
 export type UiCommand = 'reveal' | 'hide';

@@ -62,6 +62,18 @@ function harness(mode: 'ptt' | 'handsfree') {
 }
 
 describe('VoiceInput', () => {
+  it('ends the utterance on the server endpoint (streaming STT), even when short', () => {
+    const sent: string[] = [];
+    const v = new VoiceInput({ sendAudio: () => true, sendEnd: () => void sent.push('end'), sendCancel: () => sent.push('cancel'), onSpeechStart() {}, onSpeechEnd: (ok) => sent.push(`speechEnd ${ok}`) });
+    v.setMode('ptt');
+    v.pttDown();
+    v.frame(frame(LOUD));
+    v.endpoint();
+    v.endpoint(); // not capturing any more: ignored
+    v.frame(frame(LOUD));
+    expect(sent).toEqual(['end', 'speechEnd true']);
+  });
+
   it('hands-free: sends preroll + speech, then audio.end', () => {
     const { v, log, bytes } = harness('handsfree');
     for (let i = 0; i < 30; i++) v.frame(frame(QUIET));

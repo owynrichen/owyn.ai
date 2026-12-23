@@ -236,6 +236,25 @@ Fillers: with the server's first audio at ~1.4-2.4 s after `audio.end`, the old 
 a filler on almost every turn and then delayed the reply until the clip finished. The short filler now waits 2 s and
 the long one 4 s, so fillers only cover the slow tail and the thinking animation covers the rest.
 
+## 5. Phase 2 results
+
+Measured with `HANGOVER=500 scripts/smoke-voice.ts` against a local server (Mac, home network, prod models, voice and
+persona, three `say` questions x 2 runs per row): the script streams the clip, then 500 ms of silence as the client
+VAD would (stopping early on `input.endpoint`), so these times are **from the end of speech**: perceived TTFA minus
+the 80 ms player lead. Workers AI was slow on the day (Nova-3 REST 0.7-2.7 s), so compare rows from the same run.
+
+| Change | Endpoint p50 (from end of speech) | Transcript p50 / p90 | First audio p50 / p90 |
+| --- | --- | --- | --- |
+| Phase 1 baseline (VAD 500 ms + Nova-3 REST) | 500 (VAD) | 2156 / 3180 | 4582 / 7445 |
+| + Flux streaming STT, server end of turn (`owyn-5uy.14`) | 449 (Flux on 4 of 6 turns; VAD + `ForceEndTurn` on the rest) | 526 / 1607 | 1642-1722 / 2107-3096 (two runs) |
+
+Notes (`.14`): Flux's end of turn fired 280-620 ms after speech on clear questions, i.e. usually just before the
+500 ms VAD. `ForceEndTurn` after the VAD returns the final transcript in ~190 ms once the stream is open; the
+0.5-1.3 s WebSocket handshake made short utterances (2 s) wait 0.7-1.1 s for it, hence the batch race. Keyterm
+`Owyn` works mid-sentence ("So tell me, Owyn, ..."), but an utterance-initial "Hey Owyn" was rewritten as "payout"
+after a `TurnResumed` (Nova-3 REST heard it right): a small accuracy cost on greetings. Cost: Flux $0.0077/min vs
+Nova-3 REST $0.0052/min (+$0.0002 per 5 s turn, plus a batch call on short utterances).
+
 Running STT, LLM and TTS on owned hardware (installation, fallback) is covered in
 [local-engines](local-engines.md).
 
@@ -250,6 +269,13 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `STT_PROVIDER` | `workers-ai` | `workers-ai` | STT adapter (`server/src/engines/index.ts`) |
 | `STT_MODEL` | `@cf/openai/whisper-large-v3-turbo` | `@cf/deepgram/nova-3` | `@cf/deepgram/*` uses the Deepgram adapter (raw linear16, query options); others the Whisper one |
 | `STT_KEYTERMS` | `Owyn` | `Owyn` | comma list boosted by Deepgram `keyterm` (ignored by Whisper) |
+| `STT_MODE` | `batch` | | `stream` = feed `STT_STREAM_MODEL` during speech and end the turn on its end of turn (`input.endpoint`); batch STT stays as the fallback |
+| `STT_STREAM_MODEL` | `@cf/deepgram/flux` | | streaming STT adapter (Flux; also gets `STT_KEYTERMS`) |
+| `STT_EOT_THRESHOLD` | 0.7 | | Flux end-of-turn confidence (0.5-0.9); lower ends sooner, cuts off more |
+| `STT_EAGER_EOT_THRESHOLD` | 0 (off) | | Flux eager end of turn (0.3-0.9), needed for `SPECULATIVE_LLM` |
+| `STT_EOT_TIMEOUT_MS` | 3000 | | Flux ends a turn this long after speech regardless of confidence (the client VAD usually ends it first) |
+| `STT_STREAM_FALLBACK_MS` | 1500 | | after the client's `audio.end`, wait this long for the stream's transcript before batch STT |
+| `VAD_HANGOVER_STREAM_MS` | | | replaces `VAD_HANGOVER_MS` when `STT_MODE=stream` (the VAD is then the fallback endpoint); `/api/config` also sets `voice.serverEndpoint` |
 | `STT_PARAMS` | `{}` | | JSON of extra Deepgram query options (e.g. `{"smart_format":"false"}`) |
 | `STT_LANGUAGE` | `en` | | language hint |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_EXTRA_BODY`, `LLM_MAX_TOKENS` | | Gemma 4 26B A4B, thinking off | any OpenAI-compatible endpoint (Workers AI, vLLM, llama.cpp, Ollama) |

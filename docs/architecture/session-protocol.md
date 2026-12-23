@@ -18,6 +18,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
 | S -> C | `session.ready {protocol, sessionId, limits?}` | Session usable. `limits`: `{maxSessionSeconds, idleSeconds}`. |
 | S -> C | `service.status {state, message?}` | After `session.ready` and on every change: `normal`, `text_only` (replies without audio) or `closed` (turns refused until 00:00 UTC). From the daily spend cap ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)). |
+| S -> C | `input.endpoint` | Streaming STT only (`/api/config` `voice.serverEndpoint`): the server decided the utterance is over (Flux end of turn) and is answering it. The client stops sending, sends `audio.end` as the acknowledgement (the server drops frames until then and ignores that `audio.end`) and shows "thinking". Additive: no protocol bump. |
 | S -> C | `transcript.final {text}` | What STT heard (may be empty: then `turn.end`, no reply). `transcript.partial` is reserved; Whisper over REST is batch only. |
 | S -> C | `ui.command {command}` | The transcript was a voice command (`reveal` / `hide` the controls), matched server-side by `shared/commands.ts` against `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES`; it never reaches the LLM. Then `turn.end`. |
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
@@ -78,6 +79,20 @@ metered as `stt` usage into the spend cap before the request; `STT_SECONDS_PER_S
 session's listening. Measured locally (Dec 2026): Whisper takes 0.7-2.3 s for a 3 s question (1.3-1.4 s typical;
 `beam_size` and the VAD filter make no difference), so first audio arrives ~2.6-3.0 s after `audio.end`, which the
 client sends 0.7 s after the visitor stops talking. Histogram `owyn_stt_duration_seconds`.
+
+Streaming STT (`STT_MODE=stream`, `server/src/engines/workers-ai-flux-stt.ts`, Deepgram Flux on Workers AI over
+WebSocket): the server opens a Flux stream on an utterance's first frame and forwards every frame as it arrives
+(audio is still buffered, for the batch fallback). Whichever comes first ends the utterance:
+
+- Flux `EndOfTurn` (semantic, `STT_EOT_THRESHOLD`): the server sends `input.endpoint`, starts the turn with Flux's
+  transcript, and drops frames until the client's acknowledging `audio.end`.
+- The client's `audio.end` (VAD hangover, push-to-talk release): the server sends Flux `ForceEndTurn` and waits up to
+  `STT_STREAM_FALLBACK_MS` for the final transcript; if the stream had not connected yet (the handshake takes
+  0.5-1.3 s, so very short utterances), batch STT races it. A failed or silent stream falls back to batch STT on the
+  buffered audio. `owyn_stt_stream_total{outcome}` counts server_endpoint, client_endpoint, fallback and error.
+
+Flux sockets can't be pre-opened: Workers AI closes one that has been idle for ~5 s. Push-to-talk still gets server
+endpointing (a long pause while holding the button can end the turn); the client keeps the VAD for barge-in.
 
 ## Turn flow
 

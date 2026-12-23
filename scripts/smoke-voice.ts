@@ -3,7 +3,9 @@
 // Streams the audio in 20 ms frames at real time, sends audio.end, and prints the transcript and latencies measured
 // from audio.end (what a visitor waits after they stop talking, minus the client's VAD wait and player lead), plus the
 // server's stage times from turn.end. With several files or runs, the turns go one after another in one session and a
-// p50 summary is printed at the end. Spend: each turn is one STT, one LLM, 1-3 guard and 1-3 TTS calls.
+// p50 summary is printed at the end. HANGOVER=<ms> simulates the client's VAD: after the clip, silence frames are
+// streamed for that long (or until the server's input.endpoint, with STT_MODE=stream) before audio.end, and all
+// times are from the end of speech, i.e. perceived TTFA minus the player lead. Spend: each turn is one STT, one LLM, 1-3 guard and 1-3 TTS calls.
 import { readFileSync } from 'node:fs';
 import WebSocket from 'ws';
 import { INPUT_SAMPLE_RATE, PROTOCOL_VERSION, type ServerMessage, type TurnTimings } from '../shared/protocol.ts';
@@ -26,6 +28,9 @@ let reply = '';
 let turn = 0;
 const mark = (k: string) => (t[k] ??= Math.round(performance.now() - ended));
 
+const hangover = Number(process.env.HANGOVER ?? 0);
+let endpointed = false;
+
 async function sendTurn() {
   const pcm = clips[turn % clips.length]!;
   t = {};
@@ -36,16 +41,27 @@ async function sendTurn() {
     await new Promise((r) => setTimeout(r, 20));
   }
   ended = performance.now();
+  endpointed = false;
+  const silence = Buffer.alloc(frame);
+  for (let ms = 0; ms < hangover && !endpointed; ms += 20) {
+    ws.send(silence);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  if (!endpointed) mark('audioEndMs');
   ws.send(JSON.stringify({ type: 'audio.end' }));
 }
 
-const p50 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const q = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))];
 
 ws.on('open', () => ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION, inputSampleRate: INPUT_SAMPLE_RATE })));
 ws.on('message', async (data, isBinary) => {
   if (isBinary) return void mark('firstAudioMs');
   const m = JSON.parse(String(data)) as ServerMessage;
   if (m.type === 'session.ready') void sendTurn();
+  else if (m.type === 'input.endpoint') {
+    endpointed = true;
+    mark('endpointMs');
+  }
   else if (m.type === 'transcript.final') {
     mark('transcriptMs');
     transcript = m.text;
@@ -67,7 +83,9 @@ ws.on('message', async (data, isBinary) => {
     }
     if (results.length > 1) {
       const keys = [...new Set(results.flatMap((r) => Object.keys(r)))];
-      console.log(`p50 over ${results.length} turns:`, Object.fromEntries(keys.map((k) => [k, p50(results.map((r) => r[k]!).filter((v) => v !== undefined))])));
+      for (const p of [0.5, 0.9]) {
+        console.log(`p${p * 100} over ${results.length} turns:`, Object.fromEntries(keys.map((k) => [k, q(results.map((r) => r[k]!).filter((v) => v !== undefined), p)])));
+      }
     }
     console.log(failed ? 'FAIL' : 'PASS');
     process.exitCode = failed ? 1 : 0;

@@ -9,9 +9,9 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
 import { loadGuardrails, loadPersona, systemPrompt } from './persona.ts';
-import { createEngine, createSTT } from './engines/index.ts';
+import { createEngine, createSTT, createStreamingSTT } from './engines/index.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
-import type { ChatMessage, TurnMark, UsageKind } from './engines/types.ts';
+import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp } from './guard/client-ip.ts';
 import { Limiter, type Rejection } from './guard/limits.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
@@ -192,6 +192,8 @@ server.on('upgrade', (req, socket, head) => {
 
 const engine = createEngine();
 const stt = createSTT();
+const streamStt = createStreamingSTT();
+if (streamStt) console.log(`stt: streaming ${streamStt.model} (end of turn on the server), batch fallback ${config.stt.model}`);
 const phrases = {
   reveal: config.commands.reveal.length ? config.commands.reveal : DEFAULT_REVEAL_PHRASES,
   hide: config.commands.hide.length ? config.commands.hide : DEFAULT_HIDE_PHRASES,
@@ -227,6 +229,44 @@ function runSession(ws: WebSocket, ip: string) {
     utterance = [];
     utteranceBytes = 0;
     utteranceOverflow = false;
+  };
+
+  // streaming STT (STT_MODE=stream): the utterance is fed to the stream as it arrives; the stream's end of turn ends
+  // the utterance (input.endpoint) unless the client's audio.end comes first, which forces the end of the turn
+  type Stream = { s: StreamingSTTSession; clientEnded: boolean; failed: boolean; final?: (t: string | null) => void };
+  let stream: Stream | null = null;
+  let dropUntilEnd = false; // after input.endpoint: frames in flight until the client's audio.end are dropped
+  const openStream = () => {
+    const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false };
+    st.s = streamStt!.open(inputRate, (e) => onStreamEvent(st, e));
+    stream = st;
+  };
+  const closeStream = () => {
+    stream?.s.close();
+    stream = null;
+  };
+  const batchTranscribe = (pcm: Buffer) => {
+    meter('stt', config.stt.model, pcm.length / 2 / inputRate);
+    return stt.transcribe(pcm, inputRate, AbortSignal.timeout(10_000));
+  };
+  const onStreamEvent = (st: Stream, e: SttTurnEvent) => {
+    if (e.type === 'error') {
+      if (!st.failed) console.warn(`session ${sessionId.slice(0, 8)} stream stt failed: ${e.error}`);
+      st.failed = true;
+      metrics.sttStream.inc({ outcome: 'error' });
+      st.final?.(null);
+      return;
+    }
+    if (e.type !== 'end') return;
+    if (st.clientEnded) return st.final?.(e.transcript);
+    if (st !== stream) return;
+    // server-side end of turn: the client stops sending and acknowledges with audio.end
+    stream = null;
+    dropUntilEnd = true;
+    send({ type: 'input.endpoint' });
+    const pcm = Buffer.concat(utterance);
+    resetUtterance();
+    startTurn({ audio: pcm, heard: e.transcript, endpoint: 'server' });
   };
 
   const end = (code: number, message: string, reason: 'idle' | 'session_length') => {
@@ -269,9 +309,14 @@ function runSession(ws: WebSocket, ip: string) {
         utteranceOverflow = true;
         return;
       }
-      if (!utterance.length) prewarm(); // a visitor started talking: warm provider connections for the turn
+      if (dropUntilEnd) return;
+      if (!utterance.length) {
+        prewarm(); // a visitor started talking: warm provider connections for the turn
+        if (streamStt) openStream();
+      }
       utterance.push(buf);
       utteranceBytes += buf.length;
+      stream?.s.push(buf);
       return;
     }
     let msg: ClientMessage;
@@ -321,16 +366,44 @@ function runSession(ws: WebSocket, ip: string) {
     } else if (msg.type === 'text.input') {
       startTurn({ text: String(msg.text ?? '').trim() });
     } else if (msg.type === 'audio.cancel') {
+      dropUntilEnd = false;
+      closeStream();
       resetUtterance();
     } else if (msg.type === 'audio.end') {
+      if (dropUntilEnd) {
+        dropUntilEnd = false; // the acknowledgement of input.endpoint
+        return;
+      }
       const pcm = Buffer.concat(utterance);
       if (utteranceOverflow) console.log(`session ${sessionId.slice(0, 8)} utterance capped at ${maxUtteranceBytes() / inputRate / 2}s`);
       resetUtterance();
-      startTurn({ audio: pcm });
+      const st = stream;
+      stream = null;
+      if (st && !st.failed && pcm.length) {
+        // the client's VAD or push-to-talk ended first: ask the stream for its final transcript now
+        st.clientEnded = true;
+        const heard = new Promise<string | null>((resolve) => {
+          const timer = setTimeout(() => resolve(null), config.stt.streamFallbackMs);
+          st.final = (t) => {
+            clearTimeout(timer);
+            resolve(t);
+          };
+        }).finally(() => st.s.close());
+        st.s.forceEnd();
+        // a short utterance can end before the stream has even connected: race it against batch STT
+        const race = st.s.connected
+          ? heard
+          : Promise.race([heard.then((t) => t ?? new Promise<never>(() => {})), batchTranscribe(pcm)]).catch(() => heard);
+        startTurn({ audio: pcm, heard: race, endpoint: 'client' });
+      } else {
+        st?.s.close();
+        startTurn({ audio: pcm });
+      }
     }
   });
 
-  function startTurn(input: { text: string } | { audio: Buffer }) {
+  /** `heard`: the streaming STT's transcript (or a promise of it; null = use batch STT on `audio`) */
+  function startTurn(input: { text: string } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' }) {
     if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
     if ('text' in input) {
       if (!input.text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
@@ -380,7 +453,8 @@ function runSession(ws: WebSocket, ip: string) {
           return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
         });
     // stage durations for metrics and the debug overlay; each stage is labelled with the model that ran it
-    const models = { stt: config.stt.model, llm: config.llm.model, guard: moderator?.model ?? 'off', tts: config.tts.modelId };
+    const streamed = 'heard' in input && input.heard !== undefined;
+    const models = { stt: streamed ? streamStt!.model : config.stt.model, llm: config.llm.model, guard: moderator?.model ?? 'off', tts: config.tts.modelId };
     const timings = (): TurnTimings => {
       const t: TurnTimings = { models: {} };
       const d = (a: number | undefined, b: number | undefined) => (a !== undefined && b !== undefined ? Math.round(b - a) : undefined);
@@ -413,8 +487,18 @@ function runSession(ws: WebSocket, ip: string) {
         // voice: transcribe, answer voice commands here (they never reach the LLM), then the same reply path
         const seconds = input.audio.length / 2 / inputRate;
         sttSeconds += seconds;
-        meter('stt', config.stt.model, seconds);
-        text = (await stt.transcribe(input.audio, inputRate, ctl.signal)).slice(0, MAX_INPUT_CHARS);
+        let heard = input.heard === undefined ? null : await input.heard;
+        if (streamed) meter('stt', streamStt!.model, seconds);
+        if (streamed && heard !== null) metrics.sttStream.inc({ outcome: `${input.endpoint}_endpoint` });
+        if (heard === null) {
+          if (streamed) {
+            models.stt = config.stt.model;
+            metrics.sttStream.inc({ outcome: 'fallback' });
+          }
+          meter('stt', config.stt.model, seconds);
+          heard = await stt.transcribe(input.audio, inputRate, ctl.signal);
+        }
+        text = heard.slice(0, MAX_INPUT_CHARS);
         sttMs = performance.now() - started;
         metrics.sttSeconds.observe(sttMs / 1000);
         send({ type: 'transcript.final', text });

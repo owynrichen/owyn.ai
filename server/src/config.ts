@@ -49,6 +49,16 @@ export const config = {
     apiKey: env('CF_API_TOKEN'),
     // Whisper language hint; empty = auto-detect
     language: env('STT_LANGUAGE', 'en'),
+    // batch = transcribe the whole utterance after audio.end (STT_MODEL); stream = feed STT_STREAM_MODEL while the
+    // visitor talks and let it decide the end of the turn (the batch model stays as the fallback)
+    mode: (env('STT_MODE', 'batch') === 'stream' ? 'stream' : 'batch') as 'batch' | 'stream',
+    streamModel: env('STT_STREAM_MODEL', '@cf/deepgram/flux'),
+    // Flux end-of-turn confidence (0.5-0.9), eager end of turn (0.3-0.9, 0 = off) and the silence timeout
+    eotThreshold: Number(env('STT_EOT_THRESHOLD', '0.7')),
+    eagerEotThreshold: Number(env('STT_EAGER_EOT_THRESHOLD', '0')),
+    eotTimeoutMs: Number(env('STT_EOT_TIMEOUT_MS', '3000')),
+    // after audio.end, wait this long for the stream's final transcript before falling back to batch STT
+    streamFallbackMs: Number(env('STT_STREAM_FALLBACK_MS', '1500')),
   },
   // how the LLM stream is cut into TTS requests (server/src/engines/chunker.ts); the first piece decides TTFA
   chunker: {
@@ -153,3 +163,11 @@ export const config = {
     variant: env('METRICS_VARIANT', 'default'),
   },
 };
+
+// Streaming STT decides the end of the turn on the server (input.endpoint), so the client's VAD hangover is only the
+// fallback: VAD_HANGOVER_STREAM_MS replaces VAD_HANGOVER_MS in that mode.
+if (config.stt.mode === 'stream') {
+  config.voice.serverEndpoint = true;
+  const h = Number(env('VAD_HANGOVER_STREAM_MS'));
+  if (env('VAD_HANGOVER_STREAM_MS') !== '' && Number.isFinite(h)) config.voice.hangoverMs = h;
+}
