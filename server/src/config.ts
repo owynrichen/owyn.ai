@@ -60,6 +60,13 @@ export const config = {
     // after audio.end, wait this long for the stream's final transcript before falling back to batch STT
     streamFallbackMs: Number(env('STT_STREAM_FALLBACK_MS', '1500')),
   },
+  // speculative LLM start on the streaming STT's eager end of turn (needs STT_MODE=stream and STT_EAGER_EOT_THRESHOLD):
+  // nothing is released until the end of turn confirms the transcript; caps bound the wasted tokens
+  speculation: {
+    enabled: env('SPECULATIVE_LLM', 'off') === 'on',
+    maxPerUtterance: Number(env('SPECULATIVE_MAX_PER_UTTERANCE', '2')),
+    maxPerMinute: Number(env('SPECULATIVE_PER_MINUTE', '10')),
+  },
   // how the LLM stream is cut into TTS requests (server/src/engines/chunker.ts); the first piece decides TTFA
   chunker: {
     first: (env('CHUNK_FIRST', 'clause') === 'sentence' ? 'sentence' : 'clause') as 'clause' | 'sentence',

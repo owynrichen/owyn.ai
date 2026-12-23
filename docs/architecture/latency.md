@@ -247,6 +247,7 @@ the 80 ms player lead. Workers AI was slow on the day (Nova-3 REST 0.7-2.7 s), s
 | --- | --- | --- | --- |
 | Phase 1 baseline (VAD 500 ms + Nova-3 REST) | 500 (VAD) | 2156 / 3180 | 4582 / 7445 |
 | + Flux streaming STT, server end of turn (`owyn-5uy.14`) | 449 (Flux on 4 of 6 turns; VAD + `ForceEndTurn` on the rest) | 526 / 1607 | 1642-1722 / 2107-3096 (two runs) |
+| + speculative LLM on eager end of turn, `STT_EAGER_EOT_THRESHOLD=0.4` (`owyn-5uy.15`) | 418 | | 1474 / 1888 |
 
 Notes (`.14`): Flux's end of turn fired 280-620 ms after speech on clear questions, i.e. usually just before the
 500 ms VAD. `ForceEndTurn` after the VAD returns the final transcript in ~190 ms once the stream is open; the
@@ -254,6 +255,14 @@ Notes (`.14`): Flux's end of turn fired 280-620 ms after speech on clear questio
 `Owyn` works mid-sentence ("So tell me, Owyn, ..."), but an utterance-initial "Hey Owyn" was rewritten as "payout"
 after a `TurnResumed` (Nova-3 REST heard it right): a small accuracy cost on greetings. Cost: Flux $0.0077/min vs
 Nova-3 REST $0.0052/min (+$0.0002 per 5 s turn, plus a batch call on short utterances).
+
+Notes (`.15`): 8 speculations in 6 turns: 6 committed, 2 dropped on `TurnResumed` (the mid-utterance pause after
+"Hey Owyn"), none on a changed transcript. A dropped speculation costs its prompt (~2.1k Gemma input tokens,
+~$0.0002) plus one Llama Guard input check; `owyn_speculation_wasted_units_total` meters the LLM part. The gain is
+smaller than the endpoint wait because Flux's eager event often fires together with, or only ~100-600 ms before,
+`EndOfTurn`. A speculative turn runs through the normal `CascadeEngine` path, so the first-token timeout and fallback
+model (`owyn-5uy.19`) apply to it unchanged; its input check runs on the eager transcript, which is only used when the
+final transcript has the same words, so nothing unmoderated is released.
 
 Running STT, LLM and TTS on owned hardware (installation, fallback) is covered in
 [local-engines](local-engines.md).
@@ -276,6 +285,8 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `STT_EOT_TIMEOUT_MS` | 3000 | | Flux ends a turn this long after speech regardless of confidence (the client VAD usually ends it first) |
 | `STT_STREAM_FALLBACK_MS` | 1500 | | after the client's `audio.end`, wait this long for the stream's transcript before batch STT |
 | `VAD_HANGOVER_STREAM_MS` | | | replaces `VAD_HANGOVER_MS` when `STT_MODE=stream` (the VAD is then the fallback endpoint); `/api/config` also sets `voice.serverEndpoint` |
+| `SPECULATIVE_LLM` | `off` | | `on` = start the LLM (and the input check) on Flux `EagerEndOfTurn`; nothing is shown, spoken or sent to TTS until `EndOfTurn` confirms the same words (case and punctuation ignored); `TurnResumed` or a different final transcript drops it |
+| `SPECULATIVE_MAX_PER_UTTERANCE`, `SPECULATIVE_PER_MINUTE` | 2, 10 | | caps on speculative starts per utterance and per session-minute (`owyn_speculation_total{outcome="capped"}`) |
 | `STT_PARAMS` | `{}` | | JSON of extra Deepgram query options (e.g. `{"smart_format":"false"}`) |
 | `STT_LANGUAGE` | `en` | | language hint |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_EXTRA_BODY`, `LLM_MAX_TOKENS` | | Gemma 4 26B A4B, thinking off | any OpenAI-compatible endpoint (Workers AI, vLLM, llama.cpp, Ollama) |

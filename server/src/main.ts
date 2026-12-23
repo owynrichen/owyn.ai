@@ -216,6 +216,8 @@ function runSession(ws: WebSocket, ip: string) {
   let starting = false;
   const history: ChatMessage[] = [];
   let turn: AbortController | null = null;
+  // a speculative turn started on an eager end of turn (SPECULATIVE_LLM), not yet confirmed
+  let speculation: AbortController | null = null;
   const turnTimes: number[] = [];
 
   // voice input: binary PCM16 frames accumulate until audio.end / audio.cancel
@@ -233,15 +235,44 @@ function runSession(ws: WebSocket, ip: string) {
 
   // streaming STT (STT_MODE=stream): the utterance is fed to the stream as it arrives; the stream's end of turn ends
   // the utterance (input.endpoint) unless the client's audio.end comes first, which forces the end of the turn
-  type Stream = { s: StreamingSTTSession; clientEnded: boolean; failed: boolean; final?: (t: string | null) => void };
+  type Confirm = { pcm: Buffer; endpoint: 'server' | 'client' } | null;
+  type Spec = { text: string; resolve: (c: Confirm) => void };
+  type Stream = { s: StreamingSTTSession; clientEnded: boolean; failed: boolean; final?: (t: string | null) => void; spec?: Spec | null; specs: number };
+  const specTimes: number[] = [];
+  /** drops the stream's speculation, if any */
+  const dropSpec = (st: Stream, outcome: 'resumed' | 'mismatch' | 'dropped') => {
+    if (!st.spec) return;
+    st.spec.resolve(null);
+    st.spec = null;
+    metrics.speculation.inc({ outcome });
+  };
+  /** the final transcript matches the speculation's closely enough to keep its reply (case, punctuation ignored) */
+  const sameWords = (a: string, b: string) => {
+    const n = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+    return n(a) === n(b);
+  };
+  const speculate = (st: Stream, transcript: string) => {
+    const c = config.speculation;
+    if (!c.enabled || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases)) return;
+    const now = Date.now();
+    while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
+    if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
+    st.specs++;
+    specTimes.push(now);
+    let resolve!: (c: Confirm) => void;
+    const confirm = new Promise<Confirm>((r) => (resolve = r));
+    st.spec = { text: transcript, resolve };
+    startTurn({ audio: Buffer.alloc(0), heard: transcript }, { confirm });
+  };
   let stream: Stream | null = null;
   let dropUntilEnd = false; // after input.endpoint: frames in flight until the client's audio.end are dropped
   const openStream = () => {
-    const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false };
+    const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false, specs: 0 };
     st.s = streamStt!.open(inputRate, (e) => onStreamEvent(st, e));
     stream = st;
   };
   const closeStream = () => {
+    if (stream) dropSpec(stream, 'dropped');
     stream?.s.close();
     stream = null;
   };
@@ -254,10 +285,12 @@ function runSession(ws: WebSocket, ip: string) {
       if (!st.failed) console.warn(`session ${sessionId.slice(0, 8)} stream stt failed: ${e.error}`);
       st.failed = true;
       metrics.sttStream.inc({ outcome: 'error' });
+      if (!st.clientEnded) dropSpec(st, 'dropped');
       st.final?.(null);
       return;
     }
-    if (e.type !== 'end') return;
+    if (e.type === 'eager') return speculate(st, e.transcript);
+    if (e.type === 'resumed') return dropSpec(st, 'resumed');
     if (st.clientEnded) return st.final?.(e.transcript);
     if (st !== stream) return;
     // server-side end of turn: the client stops sending and acknowledges with audio.end
@@ -266,7 +299,19 @@ function runSession(ws: WebSocket, ip: string) {
     send({ type: 'input.endpoint' });
     const pcm = Buffer.concat(utterance);
     resetUtterance();
-    startTurn({ audio: pcm, heard: e.transcript, endpoint: 'server' });
+    if (!confirmSpec(st, e.transcript, pcm, 'server')) startTurn({ audio: pcm, heard: e.transcript, endpoint: 'server' });
+  };
+  /** commits the stream's speculation if `transcript` matches it; false = none, or dropped (start a normal turn) */
+  const confirmSpec = (st: Stream, transcript: string | null, pcm: Buffer, endpoint: 'server' | 'client') => {
+    if (!st.spec) return false;
+    if (transcript === null || !sameWords(st.spec.text, transcript)) {
+      dropSpec(st, 'mismatch');
+      return false;
+    }
+    st.spec.resolve({ pcm, endpoint });
+    st.spec = null;
+    metrics.speculation.inc({ outcome: 'committed' });
+    return true;
   };
 
   const end = (code: number, message: string, reason: 'idle' | 'session_length') => {
@@ -295,6 +340,8 @@ function runSession(ws: WebSocket, ip: string) {
 
   ws.on('close', () => {
     turn?.abort();
+    if (stream) dropSpec(stream, 'dropped');
+    speculation?.abort();
     clearTimeout(maxTimer);
     clearTimeout(idleTimer);
     statusListeners.delete(onState);
@@ -394,7 +441,12 @@ function runSession(ws: WebSocket, ip: string) {
         const race = st.s.connected
           ? heard
           : Promise.race([heard.then((t) => t ?? new Promise<never>(() => {})), batchTranscribe(pcm)]).catch(() => heard);
-        startTurn({ audio: pcm, heard: race, endpoint: 'client' });
+        if (st.spec) {
+          // a speculation is running: keep it if the final transcript matches, else answer the final one
+          void race.then((t) => {
+            if (!confirmSpec(st, t, pcm, 'client')) startTurn({ audio: pcm, heard: Promise.resolve(t), endpoint: 'client' });
+          });
+        } else startTurn({ audio: pcm, heard: race, endpoint: 'client' });
       } else {
         st?.s.close();
         startTurn({ audio: pcm });
@@ -402,39 +454,89 @@ function runSession(ws: WebSocket, ip: string) {
     }
   });
 
-  /** `heard`: the streaming STT's transcript (or a promise of it; null = use batch STT on `audio`) */
-  function startTurn(input: { text: string } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' }) {
-    if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
-    if ('text' in input) {
-      if (!input.text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
-      if (input.text.length > MAX_INPUT_CHARS) return send({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
-    } else if (input.audio.length < inputRate * 2 * 0.2) {
-      return send({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
-    } else if (sttSeconds + input.audio.length / 2 / inputRate > config.limits.sttSecondsPerSession) {
+  /** Checks the per-session, per-IP and spend limits for a new turn and takes one; false = refused (error sent). */
+  function admit(audioBytes?: number): boolean {
+    if (audioBytes !== undefined && sttSeconds + audioBytes / 2 / inputRate > config.limits.sttSecondsPerSession) {
       reject('stt_per_session');
-      return send({ type: 'error', code: 'rate_limited', message: "That's all the listening I can do this session. You can still type." });
+      send({ type: 'error', code: 'rate_limited', message: "That's all the listening I can do this session. You can still type." });
+      return false;
     }
-    if (turn) return send({ type: 'error', code: 'busy', message: 'Still answering the last question' });
-    const state = spend.state;
-    if (state === 'closed') {
+    if (turn) {
+      send({ type: 'error', code: 'busy', message: 'Still answering the last question' });
+      return false;
+    }
+    if (spend.state === 'closed') {
       reject('closed');
-      return send({ type: 'error', code: 'closed', message: STATE_MESSAGES.closed! });
+      send({ type: 'error', code: 'closed', message: STATE_MESSAGES.closed! });
+      return false;
     }
     const now = Date.now();
     while (turnTimes.length && now - turnTimes[0]! > 60_000) turnTimes.shift();
     if (turnTimes.length >= config.limits.turnsPerMinute) {
       reject('rate_per_minute');
-      return send({ type: 'error', code: 'rate_limited', message: 'Slow down a little and try again in a minute' });
+      send({ type: 'error', code: 'rate_limited', message: 'Slow down a little and try again in a minute' });
+      return false;
     }
     if (!limiter.takeTurn(ip)) {
       reject('turns_per_ip');
-      return send({ type: 'error', code: 'rate_limited', message: "That's a lot of questions for one hour. Take a break and come back later." });
+      send({ type: 'error', code: 'rate_limited', message: "That's a lot of questions for one hour. Take a break and come back later." });
+      return false;
     }
     turnTimes.push(now);
+    return true;
+  }
+
+  /**
+   * `heard`: the streaming STT's transcript (or a promise of it; null = use batch STT on `audio`). With `spec`, the turn
+   * is a speculation on an eager end of turn: the LLM starts at once but nothing is sent (no text, no TTS, no
+   * turn.end) and no limits are taken until `spec.confirm` resolves with the utterance; null drops it silently.
+   */
+  function startTurn(
+    input: { text: string } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
+    spec?: { confirm: Promise<{ pcm: Buffer; endpoint: 'server' | 'client' } | null> },
+  ) {
+    if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
+    if (spec) {
+      // admission happens on confirm
+    } else if ('text' in input) {
+      if (!input.text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
+      if (input.text.length > MAX_INPUT_CHARS) return send({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
+    } else if (input.audio.length < inputRate * 2 * 0.2) {
+      return send({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
+    }
+    if (!spec && !admit('text' in input ? undefined : input.audio.length)) return;
+    const state = spend.state;
 
     const ctl = new AbortController();
-    turn = ctl;
-    const started = performance.now();
+    if (!spec) turn = ctl;
+    else speculation = ctl;
+    let started = performance.now();
+    // a speculation stays silent until committed; usage it metered is counted as wasted if it is dropped
+    let live = !spec;
+    let wasted: Array<[UsageKind, string, number]> | null = spec ? [] : null;
+    const tsend = (m: ServerMessage) => live && send(m);
+    const tmeter = (kind: UsageKind, model: string, units: number) => {
+      meter(kind, model, units);
+      wasted?.push([kind, model, units]);
+    };
+    const commit = spec?.confirm.then((c) => {
+      if (speculation === ctl) speculation = null;
+      const pcm = c?.pcm;
+      if (!c || !pcm || ctl.signal.aborted || !admit(pcm.length)) {
+        ctl.abort();
+        return false;
+      }
+      turn = ctl;
+      live = true;
+      wasted = null;
+      started = performance.now(); // turn times run from the confirmed end of turn, like a normal turn
+      const seconds = pcm.length / 2 / inputRate;
+      sttSeconds += seconds;
+      meter('stt', streamStt!.model, seconds);
+      metrics.sttStream.inc({ outcome: `${c.endpoint}_endpoint` });
+      send({ type: 'transcript.final', text });
+      return true;
+    });
     let firstAudio = 0;
     let firstText = 0;
     let sttMs = 0;
@@ -467,7 +569,7 @@ function runSession(ws: WebSocket, ip: string) {
       set('llmFirstToken', d(marks.llm_start, marks.llm_first_token), models.llm);
       set('llmFirstChunk', d(marks.llm_start, marks.llm_first_chunk), models.llm);
       if (moderator) set('guard', d(marks.llm_first_chunk, marks.first_release), models.guard);
-      set('ttsFirstAudio', d(marks.first_release, firstAudio || undefined), models.tts);
+      set('ttsFirstAudio', d(marks.first_release, firstAudio ? started + firstAudio : undefined), models.tts);
       if (firstAudio) set('firstAudio', Math.round(firstAudio));
       return t;
     };
@@ -480,11 +582,15 @@ function runSession(ws: WebSocket, ip: string) {
         metrics.stageSeconds.observe(v / 1000, { stage, model, variant: config.metrics.variant });
       }
     };
-    (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean }> => {
+    const run = (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean }> => {
       if ('text' in input) {
         text = input.text;
       } else {
         // voice: transcribe, answer voice commands here (they never reach the LLM), then the same reply path
+        if (spec) {
+          text = String(input.heard).slice(0, MAX_INPUT_CHARS);
+          return answer();
+        }
         const seconds = input.audio.length / 2 / inputRate;
         sttSeconds += seconds;
         let heard = input.heard === undefined ? null : await input.heard;
@@ -509,6 +615,9 @@ function runSession(ws: WebSocket, ip: string) {
         }
         if (!text) return { reply: '', skip: true };
       }
+      return answer();
+    })();
+    function answer() {
       return engine.runTextTurn(
         text,
         {
@@ -517,6 +626,7 @@ function runSession(ws: WebSocket, ip: string) {
           signal: ctl.signal,
           voice: state === 'normal',
           refusal: REFUSAL,
+          commit,
           ...(moderator
             ? {
                 inputCheck: check('input', [{ role: 'user', content: text }]),
@@ -527,23 +637,25 @@ function runSession(ws: WebSocket, ip: string) {
         {
           send: (m) => {
             if (m.type === 'reply.text.delta' && !firstText) firstText = performance.now() - started;
-            send(m);
+            tsend(m);
           },
           sendAudio: (pcm) => {
             if (!firstAudio) firstAudio = performance.now() - started;
             sendAudio(pcm);
           },
-          usage: meter,
+          usage: tmeter,
           llmModel: (model) => (models.llm = model),
           llmFailure: (model, reason) => {
             metrics.llmFailures.inc({ model, reason });
             console.warn(`session ${sessionId.slice(0, 8)} llm ${model} ${reason}${reason === 'mid_reply' ? ': reply cut short' : ': falling back'}`);
           },
-          mark: (m) => (marks[m] ??= performance.now() - started),
+          mark: (m) => (marks[m] ??= performance.now()),
         },
       );
-    })()
+    }
+    run
       .then(({ reply, moderated, skip }) => {
+        if (!live) return;
         if (!skip) history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
@@ -551,6 +663,7 @@ function runSession(ws: WebSocket, ip: string) {
         send({ type: 'turn.end', reason, timings: timings() });
       })
       .catch((err) => {
+        if (!live) return;
         if (ctl.signal.aborted) {
           metrics.turns.inc({ outcome: 'interrupted' });
           return send({ type: 'turn.end', reason: 'interrupted' });
@@ -563,6 +676,12 @@ function runSession(ws: WebSocket, ip: string) {
       })
       .finally(() => {
         if (turn === ctl) turn = null;
+        if (speculation === ctl) speculation = null;
+        if (!live) {
+          // a dropped speculation: meter what it cost
+          for (const [kind, model, units] of wasted ?? []) metrics.speculationWasted.inc({ kind, model }, units);
+          return;
+        }
         touch();
         const total = performance.now() - started;
         metrics.turnSeconds.observe(total / 1000);

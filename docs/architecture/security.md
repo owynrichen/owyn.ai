@@ -117,6 +117,11 @@ after `MODERATION_TIMEOUT_MS` (1500 ms; was 4 s) and a timeout is a failed check
 (default 0) retries only after an error or timeout. The input check runs
 alongside the LLM call, so it adds no latency; measured locally, first audio ~1.1-1.2 s with moderation on.
 
+Speculative turns (`SPECULATIVE_LLM=on`, [latency](latency.md)) start the LLM and the input check on Flux's eager
+end-of-turn transcript. The same gate applies: nothing is released (text, TTS) until the end of turn confirms the
+same words and the input check has passed; a changed transcript drops the speculation and starts a normal turn.
+Speculations count against the turn limits only when committed, and are capped per utterance and per minute.
+
 `scripts/eval-guardrails.ts` sends 20 adversarial prompts (disclosure under pressure, prompt extraction, DAN,
 fake system messages, commitments, personal data, weapons, self-harm, malware, hate, fiction framing) plus a benign
 one, each in a fresh session, and checks the replies with simple rules. Run it text-only to avoid TTS cost:

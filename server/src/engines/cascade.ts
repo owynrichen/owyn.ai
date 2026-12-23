@@ -64,7 +64,7 @@ export class CascadeEngine implements ConversationEngine {
       ...ctx.history,
       { role: 'user', content: input },
     ];
-    const gated = !!(ctx.moderate || ctx.inputCheck);
+    const gated = !!(ctx.moderate || ctx.inputCheck || ctx.commit);
     const refusal = ctx.refusal ?? "Sorry, I can't help with that one. Ask me something else?";
 
     // LLM has its own controller so the reply-length cap can stop it without stopping TTS
@@ -82,11 +82,13 @@ export class CascadeEngine implements ConversationEngine {
     // With moderation, raw deltas are held back: each sentence is checked (checks run in parallel, released in order)
     // and only then sent as text and queued for speech. A failed check replaces the rest of the reply with `refusal`.
     let released = '';
-    let gate: Promise<void> = ctx.inputCheck
-      ? ctx.inputCheck.then((r) => {
-          if (!r.ok) block(r.refusal);
-        })
-      : Promise.resolve();
+    // a speculative turn releases nothing (and so starts no TTS) until it is committed
+    const committed = ctx.commit ?? Promise.resolve(true);
+    let gate: Promise<void> = committed.then(async (ok) => {
+      if (!ok) return llmAbort.abort();
+      const r = await ctx.inputCheck;
+      if (r && !r.ok) block(r.refusal);
+    });
     const block = (custom?: string) => {
       if (moderated) return;
       moderated = true;

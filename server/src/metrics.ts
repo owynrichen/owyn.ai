@@ -97,6 +97,10 @@ export function createMetrics() {
     sttStream: registry.add(
       new Counter('owyn_stt_stream_total', 'Streaming STT utterances by outcome (server_endpoint, client_endpoint, fallback, error)'),
     ),
+    speculation: registry.add(
+      new Counter('owyn_speculation_total', 'Speculative LLM starts on an eager end of turn, by outcome (committed, resumed, mismatch, dropped, capped)'),
+    ),
+    speculationWasted: registry.add(new Counter('owyn_speculation_wasted_units_total', 'Metered units (tokens) spent on dropped speculations, by kind and model')),
     moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output) and verdict')),
     llmFailures: registry.add(
       new Counter('owyn_llm_failures_total', 'LLM failures by model and reason (timeout = no first token in time, error, mid_reply); timeout/error hand over to the fallback'),

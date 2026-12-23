@@ -55,6 +55,11 @@ export type TurnContext = {
   signal: AbortSignal;
   /** false = text-only turn (spend soft cap): no TTS */
   voice?: boolean;
+  /**
+   * speculative turn: the LLM starts now, but nothing (text, TTS) is released until this resolves true; false = the
+   * speculation was dropped (the caller also aborts `signal`)
+   */
+  commit?: Promise<boolean>;
   /** resolves false if the user's input must not be answered; checked before any reply text is released */
   inputCheck?: Promise<CheckResult>;
   /** output moderation, per sentence, before the sentence is shown or spoken */
