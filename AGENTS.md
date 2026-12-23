@@ -32,6 +32,9 @@ npm run build
 
 Quality gates before pushing code: `npm run -s typecheck` and `npm run -s build`.
 
+After pulling, run `npm ci` if `package-lock.json` changed (another agent may have added a dependency). Agents that add
+a dependency say so in their report.
+
 ## Likeness, photos and the art PC
 
 - Owyn's photos and anything derived from them (textures, scans, .blend files) stay on the NAS share
