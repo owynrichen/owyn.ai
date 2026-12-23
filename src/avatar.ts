@@ -60,6 +60,61 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const holder = new THREE.Group();
   pivot.add(holder);
 
+  // ?orbit=1 (debug): turn the head in front of the fixed lights to inspect it from every side. Drag to turn
+  // (yaw all the way round, pitch ±60°), wheel or pinch-free +/- keys to zoom, double-click or 0 to reset;
+  // ?spin=<deg/s> turns it on its own. Lights stay put, so the hair is lit as visitors would see it if he turned.
+  const orbitParams = new URLSearchParams(location.search);
+  const orbitOn = orbitParams.get('orbit') === '1';
+  let orbitYaw = 0;
+  let orbitPitch = 0;
+  let orbitZoom = 1;
+  const orbitSpin = THREE.MathUtils.degToRad(Number(orbitParams.get('spin')) || 0);
+  if (orbitOn) {
+    const el = renderer.domElement;
+    el.style.touchAction = 'none';
+    el.style.cursor = 'grab';
+    let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
+    el.addEventListener('pointerdown', (ev) => {
+      drag = { x: ev.clientX, y: ev.clientY, yaw: orbitYaw, pitch: orbitPitch };
+      el.setPointerCapture(ev.pointerId);
+      el.style.cursor = 'grabbing';
+    });
+    el.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const s = (Math.PI * 1.5) / Math.max(320, el.clientWidth);
+      orbitYaw = drag.yaw + (ev.clientX - drag.x) * s;
+      orbitPitch = THREE.MathUtils.clamp(drag.pitch + (ev.clientY - drag.y) * s, -Math.PI / 3, Math.PI / 3);
+    });
+    const end = () => {
+      drag = null;
+      el.style.cursor = 'grab';
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    const zoom = (f: number) => {
+      orbitZoom = THREE.MathUtils.clamp(orbitZoom * f, 0.4, 3);
+      onResize();
+    };
+    el.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      zoom(Math.exp(ev.deltaY * 0.001));
+    }, { passive: false });
+    const reset = () => {
+      orbitYaw = orbitPitch = 0;
+      orbitZoom = 1;
+      onResize();
+    };
+    el.addEventListener('dblclick', reset);
+    window.addEventListener('keydown', (ev) => {
+      if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
+      if (ev.key === '+' || ev.key === '=') zoom(0.9);
+      else if (ev.key === '-') zoom(1.1);
+      else if (ev.key === '0') reset();
+      else if (ev.key === 'ArrowLeft') orbitYaw -= Math.PI / 12;
+      else if (ev.key === 'ArrowRight') orbitYaw += Math.PI / 12;
+    });
+  }
+
   // placeholder head, replaced when a GLB head loads (sized like a real head, in metres)
   const placeholder = new THREE.Group();
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.1, 48, 32), new THREE.MeshStandardMaterial({ color: 0xd9c2b0, roughness: 0.6 }));
@@ -250,7 +305,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const visibleH = top - bottom;
     const visibleW = ipd * 2.05; // portrait: cheek to cheek, edge to edge
     const front = headBox.max.z;
-    const dist = Math.max(visibleH / 2 / tanV, visibleW / 2 / tanH);
+    const dist = Math.max(visibleH / 2 / tanV, visibleW / 2 / tanH) * orbitZoom;
     const lookY = (top + bottom) / 2;
     // the lens sits at eye height (eye contact) and tilts slightly down to the frame centre
     camera.position.set(centre.x, eyeMid.y, front + dist);
@@ -307,7 +362,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (v > 0.002) mouthApplied[k] = v;
     }
 
-    pivot.rotation.set(-(gp.headPitch + lf.headPitch), gp.headYaw + lf.headYaw, lf.headRoll, 'YXZ');
+    pivot.rotation.set(-(gp.headPitch + lf.headPitch) + orbitPitch, gp.headYaw + lf.headYaw + orbitYaw, lf.headRoll, 'YXZ');
     pivot.position.y = -holder.position.y + lf.headY;
     pivot.position.z = -holder.position.z + lf.headZ;
     for (const { node, base } of eyes) {
@@ -340,6 +395,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    if (orbitSpin) orbitYaw += orbitSpin * dt;
     if (autoTier && morphs) watchFps(now);
     frameHook?.(dt);
     apply(dt);
