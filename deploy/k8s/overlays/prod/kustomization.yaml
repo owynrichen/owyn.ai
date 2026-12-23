@@ -182,7 +182,21 @@ patches:
       value: '60000'
     - op: add
       path: /data/METRICS_VARIANT
-      value: phase1
+      value: phase2
+    # latency phase 2 (docs/architecture/latency.md): Flux streaming STT with server end of turn, plus speculative
+    # LLM start on EagerEndOfTurn. Roll back with STT_MODE=batch / SPECULATIVE_LLM=off. TTS stays on HTTP.
+    - op: add
+      path: /data/STT_MODE
+      value: stream
+    - op: add
+      path: /data/STT_EOT_THRESHOLD
+      value: '0.7'
+    - op: add
+      path: /data/STT_EAGER_EOT_THRESHOLD
+      value: '0.4'
+    - op: add
+      path: /data/SPECULATIVE_LLM
+      value: 'on'
   target:
     kind: ConfigMap
     name: owyn-ai-env
