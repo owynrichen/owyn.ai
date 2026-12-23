@@ -135,3 +135,15 @@ moustache): chin 21.4 → 11.8, upperLip 15.5 → 7.7, `hair.beardCoverageErr` 0
 (mouth bag only, inside the head): `holePx` 0 → 0; the other deltas (edge.upperLip 0.32 → 0.53, eyeApertureErr
 0.145 → 0.170, most landmark regions better) are suite sensitivity: the front model render differs in 31 pixels and
 the solved poses by ~0.03°, which MediaPipe amplifies. Runs record the client commit in the label from a6 on.
+
+## Shading runs (2026-12-22, owyn-9ah.20)
+
+Live head (head-owyn-a6), `--shading v1` vs `--shading v2`, 8 common photos: `color.globalDE` 12.15 → 11.51
+(better), `edge.upperLip` 0.53 → 0.23 (better), `ssim` 0.348 → 0.347 (holds); region colour patches move by
++0.0 to +0.7 ΔE76 (cheeks 5.77 → 6.09, forehead 6.93 → 7.58, upper lip 7.09 → 7.71, chin 11.64 → 11.67), below
+a just-noticeable difference. Landmark metrics (`nme`, `region.*`, `eyeApertureErr`) swing ±5–15 % in either
+direction between near-identical v2 variants (`--skin-off ...`, small constant tweaks), so MediaPipe on shaded
+renders sets the noise floor there; treat landmark deltas under ~15 % between shading modes as noise. The suite
+is deterministic for a fixed GLB and shading. The projected photo texture already contains Owyn's real shading
+and subsurface redness, so v2 partly double-counts it; a de-lit albedo would help both. `--shading site` (the
+site's one-sided key) is not comparable with the photos' light and regresses colour by design.

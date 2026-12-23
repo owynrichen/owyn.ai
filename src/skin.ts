@@ -171,7 +171,7 @@ export function bakeHead(root: THREE.Object3D) {
   for (let i = 0; i < P.length; i++) {
     bake[i * 3] = occlusion(all, P[i]!, N[i]!, AO_DIST);
     // curvature -> LUT row: 1/r with r in mm, x2 (row 1 = 2 mm radius); the low-poly mesh underestimates it
-    bake[i * 3 + 1] = Math.min(1, (curv[i]! / 1000) * 2 * 6);
+    bake[i * 3 + 1] = Math.min(1, (curv[i]! / 1000) * 2 * 3);
     bake[i * 3 + 2] = Math.min(1, thickness(solid, P[i]!, N[i]!, THICK_DIST) / THICK_DIST);
   }
   head.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 3));
@@ -448,7 +448,7 @@ const SKIN_AO_FRAGMENT = /* glsl */ `
 #ifdef SKIN_AO
 {
   float ambientOcclusion = mix( 1.0, vSkinBake.x, 0.85 ) * mix( 1.0, skinCavity, 0.5 );
-  vec3 aoTint = mix( vec3( ambientOcclusion ), pow( vec3( ambientOcclusion ), vec3( 0.75, 1.0, 1.1 ) ), 0.6 ); // occluded skin bleeds red
+  vec3 aoTint = mix( vec3( ambientOcclusion ), pow( vec3( ambientOcclusion ), vec3( 0.75, 1.0, 1.1 ) ), 0.3 ); // occluded skin bleeds red
   reflectedLight.indirectDiffuse *= aoTint;
   #if defined( USE_SHEEN )
     sheenSpecularIndirect *= ambientOcclusion;
