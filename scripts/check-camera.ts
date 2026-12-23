@@ -3,7 +3,10 @@
 // 1. Without ?camera=1 the camera is off: getUserMedia is never asked for video, no indicator, nothing loaded.
 // 2. With ?camera=1 a stubbed camera starts, the indicator shows next to the AI label, the detector worker runs and
 //    nothing is requested from another origin. The stub camera films the page's own clay head (?clay=1), so the
-//    detector has a face to find (Chrome's fake capture device hangs on macOS without a TCC grant).
+//    detector has a face to find (Chrome's fake capture device hangs on macOS without a TCC grant). The permission is
+//    still "prompt", so ?camera=1 waits for the first-run tap before asking.
+// 3. The camera debug window (?debug=1) shows the feed, a thick target box and crosshair for injected face boxes, and
+//    the viewport gaze marker; without debug/camdebug it never appears.
 import { chromium, type Page } from 'playwright-core';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:3000';
@@ -53,6 +56,7 @@ try {
     if (await page.evaluate(() => (window as unknown as { __videoAsked: number }).__videoAsked)) fail('camera requested without opt-in');
     if (await page.isVisible('#ai-disclosure .cam')) fail('camera indicator shown while off');
     if (!/camera off/.test(await debugText(page))) fail('debug overlay does not say camera off');
+    if (!/camera: off, enable/.test((await page.textContent('#camera-debug-link')) ?? '')) fail('no "camera: off, enable" link in debug mode');
     if (await page.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.includes('/camera/')))) fail('camera files loaded while off');
     if (offsite.length) fail('off-origin requests: ' + offsite.join(', '));
     if (errors.length) fail('page errors: ' + errors.join('; '));
@@ -61,6 +65,10 @@ try {
   }
   {
     const { page, offsite, errors } = await open('&camera=1');
+    await page.waitForSelector('#start-btn:not([disabled])', { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    if (await page.evaluate(() => (window as unknown as { __videoAsked: number }).__videoAsked)) fail('?camera=1 asked before a gesture while the permission is "prompt"');
+    await page.click('#start-btn');
     await page.waitForFunction(() => /camera on/.test(document.getElementById('debug')!.textContent ?? ''), null, { timeout: 20_000 });
     if (!(await page.isVisible('#ai-disclosure .cam'))) fail('camera indicator not visible');
     if (!(await page.isVisible('#ai-disclosure'))) fail('AI disclosure not visible');
@@ -70,6 +78,44 @@ try {
     console.log(line);
     const faces = Number(/faces (\d+)/.exec(line ?? '')?.[1] ?? 0);
     if (!faces) console.log('note: no face found in the clay head (detector ran, but the synthetic image is not a face to it)');
+    // debug window: inject two face boxes (the clay head may not count as a face) and check the target drawing
+    if (!(await page.isVisible('#camera-debug'))) fail('camera debug window not visible with ?debug=1');
+    await page.evaluate(() => {
+      const cam = (window as unknown as { __owynCamera: { onFaces(f: unknown[], ms: number): void } }).__owynCamera;
+      const faces = [{ x: 0.35, y: 0.25, w: 0.25, h: 0.3, score: 0.95 }, { x: 0.75, y: 0.4, w: 0.12, h: 0.15, score: 0.8 }];
+      cam.onFaces(faces, 5);
+      (window as unknown as { __feed: number }).__feed = window.setInterval(() => cam.onFaces(faces, 5), 50);
+    });
+    await page.waitForFunction(() => !!document.getElementById('camera-debug')?.dataset.target, null, { timeout: 5000 }).catch(() => fail('no target in the debug window'));
+    await page.waitForTimeout(300);
+    const dbg = await page.evaluate(() => {
+      const el = document.getElementById('camera-debug')!;
+      const c = el.querySelector('canvas')!;
+      const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let yellow = 0;
+      let red = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        const [r, g, b] = [px[i]!, px[i + 1]!, px[i + 2]!];
+        // the target colours: focus yellow, newcomer orange, speaker magenta, glance cyan
+        if ((r > 230 && g > 120 && b < 40) || (r > 230 && g < 100 && b > 190) || (r < 80 && g > 180 && b > 230)) yellow++;
+        if (px[i]! > 230 && px[i + 1]! < 80 && px[i + 2]! < 80) red++;
+      }
+      return { target: el.dataset.target, crosshair: el.dataset.crosshair, yellow, red, text: el.textContent ?? '', marker: document.body.dataset.gazeMarker };
+    });
+    await page.screenshot({ path: process.env.CAMDEBUG_SHOT ?? '/dev/null' }).catch(() => {});
+    console.log('debug window:', JSON.stringify({ ...dbg, text: undefined }));
+    if (dbg.yellow < 100) fail('target box not drawn thick in a highlight colour');
+    if (!dbg.crosshair || dbg.red < 10) fail('gaze crosshair not drawn');
+    if (!/looking at #\d+: (focus|speaker|glance|newcomer)/.test(dbg.text)) fail('no "looking at" label');
+    if (dbg.marker !== '1') fail('viewport gaze marker not shown');
+    // calibration and URL builder
+    await page.click('#camera-debug [data-cal="eyes"]');
+    await page.waitForFunction(() => /calibrated/.test(document.querySelector('#camera-debug .cal')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => fail('calibration did not run'));
+    await page.click('#camera-debug [data-copy]');
+    const q = await page.evaluate(() => document.getElementById('camera-debug')!.dataset.query ?? '');
+    if (!/^\?camera=1&camfov=/.test(q)) fail('copy URL params gave ' + q);
+    await page.click('#camera-debug [data-cal="reset"]');
+    await page.evaluate(() => clearInterval((window as unknown as { __feed: number }).__feed));
     // turn it off from the panel: the indicator goes away
     await page.keyboard.press('`');
     await page.uncheck('#camera-toggle');
@@ -77,6 +123,23 @@ try {
     if (offsite.length) fail('off-origin requests: ' + offsite.join(', '));
     if (errors.length) fail('page errors: ' + errors.join('; '));
     console.log('?camera=1 with a stub camera: ok');
+    await page.close();
+  }
+  {
+    // no debug flags: the window never shows, even with the camera on
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async (c?: MediaStreamConstraints) =>
+        c?.video ? (document.querySelector('#canvas-container canvas') as HTMLCanvasElement).captureStream(15) : new AudioContext().createMediaStreamDestination().stream;
+    });
+    await page.goto(`${base}/?clay=1&camera=1`);
+    await page.waitForSelector('#start-btn:not([disabled])', { timeout: 10_000 });
+    await page.click('#start-btn');
+    await page.waitForSelector('#ai-disclosure .cam', { timeout: 20_000 });
+    await page.waitForTimeout(1000);
+    if (await page.isVisible('#camera-debug')) fail('camera debug window visible without debug');
+    if (await page.isVisible('#camera-debug-link')) fail('debug camera link visible without debug');
+    console.log('no debug window without debug: ok');
     await page.close();
   }
 } finally {

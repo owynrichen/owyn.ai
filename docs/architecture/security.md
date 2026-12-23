@@ -90,7 +90,10 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   off-origin fetch/XHR; `@mediapipe/tasks-vision` is pinned to 0.10.21 because later versions include a usage
   logger that posts to `odml.pa.googleapis.com`. Check for it before upgrading:
   `grep -c odml.pa.googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs` must print 0.
-- **Debug preview**: `?debug=1` draws the camera image in the page itself; it is not sent anywhere.
+- **Debug window**: `?debug=1`, `?camdebug=1` or the panel's explicit "Show camera debug" toggle draws the camera
+  image in the page itself; it is not sent anywhere and never shows without one of those.
+- **Calibration**: only the solved camera offset and face width (numbers, no image) are kept, in this browser's
+  `localStorage`.
 - Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.
 
 ### Guardrails and moderation (`config/guardrails.md`, `server/src/guard/moderation.ts`)

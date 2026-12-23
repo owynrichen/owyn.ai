@@ -286,6 +286,32 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       gaze.lookAt(target ?? { x: camera.position.x, y: camera.position.y, z: camera.position.z });
     },
     screenToWorld,
+    /** debug overlays only (the camera debug window's gaze marker) */
+    addOverlay(obj: THREE.Object3D) {
+      scene.add(obj);
+    },
+    /** where the eyes are drawn in the page, CSS px from the viewport's top left (camera look-at origin) */
+    eyesInPage(): { x: number; y: number } {
+      const v = new THREE.Vector3();
+      if (eyes.length) {
+        for (const { node } of eyes) v.add(node.getWorldPosition(new THREE.Vector3()));
+        v.multiplyScalar(1 / eyes.length);
+      } else v.copy(eyeMid);
+      v.project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+    },
+    /** world eye centres and the render camera position, for debug overlays */
+    debugEyes(): { eyes: Vec3[]; lens: Vec3 } {
+      const v = new THREE.Vector3();
+      return {
+        eyes: eyes.map(({ node }) => {
+          node.getWorldPosition(v);
+          return { x: v.x, y: v.y, z: v.z };
+        }),
+        lens: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      };
+    },
     /** the thinking sub-phase (heard / thinking / considering), for the debug overlay and tests */
     thinkPhase: () => life.phase,
     stats(): AvatarStats {

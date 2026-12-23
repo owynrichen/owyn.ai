@@ -23,7 +23,47 @@ export function faceToScreenSpace(box: FaceBox, aspect: number, cfg: CameraConfi
   return { x: cfg.offset.x + nx * z * tanH, y: cfg.offset.y + ny * z * tanV, z: cfg.offset.z + z };
 }
 
-/** Screen-space metres -> the head's space, where `viewer` is the point the head looks at for "straight at you". */
-export function screenToHead(p: Vec3, viewer: Vec3, cfg: CameraConfig): Vec3 {
-  return { x: viewer.x + p.x * cfg.scale, y: viewer.y + p.y * cfg.scale, z: viewer.z + p.z * cfg.scale };
+/**
+ * Screen-space metres -> the head's space, where `viewer` is the point the head looks at for "straight at you".
+ * `eyes` is where the avatar's eyes are drawn on the physical screen (metres from the screen centre, z 0): a person
+ * straight out from the drawn eyes gets eye contact.
+ */
+export function screenToHead(p: Vec3, viewer: Vec3, cfg: CameraConfig, eyes: Vec3 = ZERO): Vec3 {
+  return { x: viewer.x + (p.x - eyes.x) * cfg.scale, y: viewer.y + (p.y - eyes.y) * cfg.scale, z: viewer.z + (p.z - eyes.z) * cfg.scale };
+}
+
+const ZERO: Vec3 = { x: 0, y: 0, z: 0 };
+
+/** CSS pixels per metre on the physical screen (see CameraConfig.screenWidthCm / dpi; a guess without them). */
+export function cssPxPerMetre(cfg: Pick<CameraConfig, 'screenWidthCm' | 'dpi'>, screenWidthCss: number, dpr: number): number {
+  if (cfg.screenWidthCm) return screenWidthCss / (cfg.screenWidthCm / 100);
+  const cssPerInch = cfg.dpi ? cfg.dpi / (dpr || 1) : 96;
+  return cssPerInch / 0.0254;
+}
+
+export type WindowGeometry = {
+  /** the eyes in the page, CSS px from the viewport's top left */
+  clientX: number;
+  clientY: number;
+  /** window.screenX/screenY, outer and inner sizes, screen.width/height (all CSS px) */
+  screenX: number;
+  screenY: number;
+  outerWidth: number;
+  outerHeight: number;
+  innerWidth: number;
+  innerHeight: number;
+  screenWidth: number;
+  screenHeight: number;
+};
+
+/**
+ * Where the drawn eyes are on the physical screen, metres from the screen centre (+x right, +y up). Assumes the
+ * browser chrome (tabs, address bar) is all above the page and side borders are equal; browsers don't say.
+ */
+export function eyesOnScreen(g: WindowGeometry, pxPerM: number): Vec3 {
+  const chromeTop = Math.max(0, g.outerHeight - g.innerHeight);
+  const side = Math.max(0, (g.outerWidth - g.innerWidth) / 2);
+  const sx = g.screenX + side + g.clientX;
+  const sy = g.screenY + chromeTop + g.clientY;
+  return { x: (sx - g.screenWidth / 2) / pxPerM, y: -(sy - g.screenHeight / 2) / pxPerM, z: 0 };
 }

@@ -17,6 +17,12 @@ export type CameraConfig = {
   maxFps: number;
   /** width of the downscaled frame sent to the detector, px */
   frameWidth: number;
+  /**
+   * Screen size for turning the head's on-screen position into metres. Browsers don't expose physical size:
+   * `screenWidthCm` (visible screen width) wins, else `dpi` (physical pixels per inch), else 96 CSS px per inch.
+   */
+  screenWidthCm: number | null;
+  dpi: number | null;
 };
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -27,6 +33,8 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   scale: 1,
   maxFps: 12,
   frameWidth: 320,
+  screenWidthCm: null,
+  dpi: null,
 };
 
 const num = (v: string | null, fallback: number, min: number, max: number) => {
@@ -34,7 +42,15 @@ const num = (v: string | null, fallback: number, min: number, max: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
 };
 
-/** ?camera=1 auto-enables; ?camfov=, ?camx=/camy=/camz= (metres), ?camflip=0, ?camfps=, ?camscale= tune it. */
+const opt = (v: string | null, min: number, max: number) => {
+  const n = v === null || v === '' ? NaN : Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
+};
+
+/**
+ * ?camera=1 auto-enables; ?camfov=, ?camx=/camy=/camz= (metres), ?camflip=0, ?camfps=, ?camscale=, ?camface= (face
+ * width, metres), ?camdpi= / ?camscreencm= (screen size) tune it.
+ */
 export function cameraConfigFrom(params: URLSearchParams): { autoStart: boolean; config: CameraConfig } {
   const d = DEFAULT_CAMERA_CONFIG;
   return {
@@ -50,6 +66,9 @@ export function cameraConfigFrom(params: URLSearchParams): { autoStart: boolean;
       flipX: params.get('camflip') !== '0',
       scale: num(params.get('camscale'), d.scale, 0.1, 10),
       maxFps: num(params.get('camfps'), d.maxFps, 1, 30),
+      faceWidthM: num(params.get('camface'), d.faceWidthM, 0.08, 0.3),
+      screenWidthCm: opt(params.get('camscreencm'), 5, 1000),
+      dpi: opt(params.get('camdpi'), 30, 1000),
     },
   };
 }

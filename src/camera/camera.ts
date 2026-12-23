@@ -32,6 +32,11 @@ export class CameraGaze {
   private fps = 0;
   private ms = 0;
   private lastFaceAt = 0;
+  private viewer: Vec3 = { x: 0, y: 0, z: 0 };
+  private headTarget: Vec3 | null = null;
+  /** where the avatar's eyes are drawn on the physical screen, metres from its centre (see eyesOnScreen) */
+  eyes: Vec3 = { x: 0, y: 0, z: 0 };
+  private sampling: Vec3[] | null = null;
   private current: Attention = { target: null, id: null, reason: 'none' };
   /** called whenever the status changes (indicator, toggle) */
   onStatus: (s: CameraStatus) => void = () => {};
@@ -107,6 +112,7 @@ export class CameraGaze {
     this.tracker.tracks = [];
     this.lastBoxes = [];
     this.current = { target: null, id: null, reason: 'none' };
+    this.headTarget = null;
     this.setStatus('off');
   }
 
@@ -152,6 +158,11 @@ export class CameraGaze {
     this.lastFaceAt = t;
     this.lastBoxes = faces;
     this.tracker.update(t, faces.map((box) => ({ box, pos: faceToScreenSpace(box, this.aspect, this.cfg) })));
+    const tr = this.sampling && this.tracker.tracks.find((x) => x.id === this.current.id);
+    if (tr) {
+      const o = this.cfg.offset;
+      this.sampling!.push({ x: tr.pos.x - o.x, y: tr.pos.y - o.y, z: tr.pos.z - o.z });
+    }
   }
 
   /**
@@ -164,7 +175,9 @@ export class CameraGaze {
     const t = now();
     this.tracker.tracks = this.tracker.tracks.filter((tr) => t - tr.lastSeen <= 0.8);
     this.current = this.policy.pick(t, this.tracker.tracks, { state });
-    return this.current.target && screenToHead(this.current.target, viewer, this.cfg);
+    this.viewer = viewer;
+    this.headTarget = this.current.target && screenToHead(this.current.target, viewer, this.cfg, this.eyes);
+    return this.headTarget;
   }
 
   stats(): CameraStats {
@@ -179,27 +192,62 @@ export class CameraGaze {
     };
   }
 
-  /** ?debug=1 only: draws the camera image and face boxes into a canvas in the page (never sent anywhere). */
-  drawPreview(canvas: HTMLCanvasElement) {
-    const ctx = canvas.getContext('2d');
-    const v = this.video;
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (this.status !== 'on' || !v) return;
-    canvas.height = Math.round(canvas.width / this.aspect);
-    ctx.save();
-    if (this.cfg.flipX) {
-      // show it mirrored, like a selfie view, so the boxes move the way the visitor does
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
+  /**
+   * Debug window only: the live video and what the tracker/attention see. The video element never leaves the page.
+   */
+  debugView() {
+    return {
+      video: this.status === 'on' ? this.video : null,
+      aspect: this.aspect,
+      cfg: this.cfg,
+      boxes: this.lastBoxes,
+      tracks: this.tracker.tracks,
+      attention: this.current,
+      viewer: this.viewer,
+      eyes: this.eyes,
+      headTarget: this.headTarget,
+    };
+  }
+
+  /** The current target's position relative to the camera (metres), averaged over `ms`; null if nobody was seen. */
+  async sampleTarget(ms = 1000): Promise<Vec3 | null> {
+    this.sampling = [];
+    await new Promise((r) => setTimeout(r, ms));
+    const s = this.sampling;
+    this.sampling = null;
+    if (!s.length) return null;
+    const sum = s.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y, z: a.z + p.z }), { x: 0, y: 0, z: 0 });
+    return { x: sum.x / s.length, y: sum.y / s.length, z: sum.z / s.length };
+  }
+
+  /** Live calibration from the debug window: new mapping values apply from the next detection. */
+  setConfig(patch: Partial<Pick<CameraConfig, 'hfovDeg' | 'offset' | 'flipX' | 'faceWidthM'>>) {
+    Object.assign(this.cfg, patch);
+  }
+
+  /**
+   * ?camera=1: start now if the camera is already allowed, otherwise on the first user gesture (the first-run tap).
+   * iOS Safari (and some Chrome setups) refuse or silently drop getUserMedia without a gesture when the permission
+   * isn't granted yet. Without the Permissions API, try once and fall back to the gesture if that fails.
+   */
+  async autoStart(): Promise<void> {
+    let state: string | null = null;
+    try {
+      state = (await navigator.permissions?.query({ name: 'camera' as PermissionName }))?.state ?? null;
+    } catch {
+      state = null; // Firefox/older Safari don't know the 'camera' permission name
     }
-    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
-    for (const b of this.lastBoxes) {
-      const tr = this.tracker.tracks.find((x) => x.box === b);
-      ctx.strokeStyle = tr && tr.id === this.current.id ? '#ff0' : '#0f0';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(b.x * canvas.width, b.y * canvas.height, b.w * canvas.width, b.h * canvas.height);
-    }
-    ctx.restore();
+    if (state === 'denied') return void this.setStatus('denied');
+    if (state === 'granted') return void this.start();
+    if (state === null && (await this.start()) === 'on') return;
+    if (this.status !== 'off' && this.status !== 'denied' && this.status !== 'error') return;
+    if (state === null) this.setStatus('off');
+    const go = () => {
+      removeEventListener('pointerup', go, true);
+      removeEventListener('keydown', go, true);
+      if (!this.active) void this.start();
+    };
+    addEventListener('pointerup', go, true);
+    addEventListener('keydown', go, true);
   }
 }

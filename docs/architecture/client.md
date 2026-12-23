@@ -160,9 +160,14 @@ while it has a target).
 
 The face looks at the people in front of the screen. **Off by default**; it starts only after an explicit choice:
 the "Camera (look at me)" toggle in the hidden panel (not remembered between visits), or `?camera=1` in the URL (the
-installation's kiosk URL, so it starts without a tap once the browser has the permission). While it is on, a red
+installation's kiosk URL). With `?camera=1`, `CameraGaze.autoStart()` asks the Permissions API first: `granted` starts
+at once (the kiosk, after the permission was given once); `prompt` waits for the first user gesture (the first-run
+tap), because iOS Safari and some Chrome setups refuse or drop `getUserMedia` without one; `denied` goes straight to
+the help text; browsers that don't know the `camera` permission name try once and fall back to the gesture. While it is on, a red
 "camera on" dot sits inside the AI-disclosure label (`showCameraOn` in `src/guard/disclosure.ts`), which stays
-visible. A refused or missing camera shows a toast and leaves pointer gaze as it was.
+visible. A refused camera shows browser-specific help (`cameraHelp` in `debug-math.ts`: Chrome's site-settings icon,
+Safari's Settings for owyn.ai, iOS's "aA" > Website Settings) as a toast and a note under the panel toggle, and
+leaves pointer gaze as it was; a missing camera shows a short toast.
 
 ```mermaid
 flowchart LR
@@ -189,8 +194,23 @@ flowchart LR
   (rendering stops too); turning the camera off stops the tracks.
 - **Mapping** (`mapping.ts`): a pinhole model. Distance = face width (16 cm) / (box width x 2 tan(hfov/2)); the box
   centre (eyes at 40% of its height) gives the direction; the camera offset from the screen centre is added. That
-  point (metres, relative to the screen centre, +z toward the viewer) is placed around the avatar's "straight at you"
-  point (`avatar.screenToWorld(0, 0)`), so someone at the screen centre gets eye contact.
+  point (metres, relative to the screen centre, +z toward the viewer) is taken relative to where the avatar's **eyes
+  are drawn on the physical screen** and placed around the avatar's "straight at you" point
+  (`avatar.screenToWorld(0, 0)`), so someone straight out from the drawn eyes gets eye contact.
+- **Eyes on screen** (`eyesOnScreen`, `cssPxPerMetre` in `mapping.ts`): the eye midpoint is projected to page pixels
+  (`avatar.eyesInPage()`), then `window.screenX/screenY` and the browser chrome (`outerHeight - innerHeight` above the
+  page, half of `outerWidth - innerWidth` at each side) give screen pixels, and the offset from `screen.width/height`
+  centre is turned into metres with `?camscreencm=` (visible screen width) or `?camdpi=` (physical pixels per inch;
+  divided by `devicePixelRatio`), else 96 CSS px per inch. Updated 4 times a second, so moving the window is followed.
+  **Limits**: browsers expose neither the physical screen size nor where the webcam is, multi-monitor `screenX` is
+  relative to the primary display, and the chrome split is a guess; calibration absorbs what's left.
+- **Calibration** (`calibration.ts`, `calibrate-flow.ts`): "Calibrate: look at Owyn's eyes and click" (panel and
+  debug window) averages the target face over 1 s (camera-relative) and solves the camera offset x/y so that face is
+  straight out from the drawn eyes (z is kept; no yaw/pitch, which a centred laptop/monitor webcam rarely needs). An
+  optional 2-point step (face in line with the window's left edge, then right edge) fits the metric scale: lateral
+  positions from a box don't depend on the FOV (x = n * faceWidth / 2w), so what it fits is the assumed face width
+  (`?camface=`), which also scales distance; the residual (degrees each edge sample lands off its edge) is shown.
+  Stored per device in `localStorage` (`owyn.camera.calibration`); `?camx=`/`?camy=` in the URL win over it.
 - **Smoothing**: each tracked face's position goes through a One Euro filter (min cutoff 0.5 Hz, beta 0.6): still
   faces don't jitter, walking ones lag ~0.1 s. Switching people is not smoothed: the gaze module turns it into a
   saccade with a head turn, as people do.
@@ -205,9 +225,17 @@ flowchart LR
 - **Config** (`config.ts`, URL params): `?camfov=` horizontal FOV in degrees (60), `?camx=`/`?camy=`/`?camz=` camera
   position relative to the screen centre in metres (0, 0.12, 0: a laptop's top-centre camera; set for the kiosk),
   `?camflip=0` if the camera image is already mirrored, `?camfps=` (12), `?camscale=` metres to head units (1).
-- **Debug**: `?debug=1` adds a `camera` line (detections/s, interval, ms per detection, faces, current target and
-  why) and a small preview (bottom left) of the camera image with face boxes (the target in yellow), drawn in the
-  page only.
+- **Debug**: `?debug=1` adds a `camera` line and a "camera: off, enable" button (bottom right). The **camera debug
+  window** (`debug-window.ts`) appears while the camera is on with `?debug=1`, `?camdebug=1` or the panel's "Show
+  camera debug" toggle, and never otherwise: draggable by its title bar, S/M/L widths, collapsible, bottom left by
+  default (the face is centred). It shows the feed mirrored when `camflip` is on, every face box with track id and
+  confidence (thin green), the target thick and coloured by reason (focus yellow, speaker magenta, glance cyan,
+  newcomer orange) with "looking at #2: newcomer", and a red crosshair where the eyes aim (`projectToImage`, the
+  inverse of the mapping: on the target's eyes when the maths is right). Stats: detections/s, ms per detection,
+  faces, target and state, its distance from the camera, the config, the eyes' on-screen position and the target's
+  off-axis angle. Sliders for fov/x/y/z and a flip toggle change the config live; "copy URL params" copies the
+  `?camera=1&camfov=...` query for the kiosk (`cameraQuery`). With it, the 3D view shows a ring 0.3 m in front of the
+  eyes on the gaze line plus a ray from each eye (`viewport-marker.ts`). All drawn in the page only.
 - **Cost**: in headless Chrome on the dev Mac, ~12 ms per detection on the CPU at 320x240, 11-12 detections/s: about
   15% of one core in the worker; the main thread only grabs the downscaled bitmap. No effect on the 60 fps render.
 

@@ -69,6 +69,9 @@ export function renderShell(root: HTMLElement) {
       </label>
       <label class="row"><span>Captions</span><input id="captions-toggle" type="checkbox" /></label>
       <label class="row"><span>Camera (look at me)</span><input id="camera-toggle" type="checkbox" /></label>
+      <p id="camera-help" class="row" hidden></p>
+      <button id="calibrate-btn" class="row" type="button">Calibrate: look at Owyn's eyes and click</button>
+      <label class="row"><span>Show camera debug</span><input id="camdebug-toggle" type="checkbox" /></label>
       <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
       <details class="about">
         <summary>About</summary>
@@ -82,7 +85,7 @@ export function renderShell(root: HTMLElement) {
     </aside>
 
     <div id="debug" class="debug" hidden></div>
-    <canvas id="camera-preview" class="camera-preview" width="160" hidden></canvas>
+    <button id="camera-debug-link" class="camera-debug-link" hidden></button>
   `;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   return {
@@ -104,7 +107,10 @@ export function renderShell(root: HTMLElement) {
     captionsToggle: $<HTMLInputElement>('captions-toggle'),
     volume: $<HTMLInputElement>('volume'),
     cameraToggle: $<HTMLInputElement>('camera-toggle'),
-    cameraPreview: $<HTMLCanvasElement>('camera-preview'),
+    cameraHelp: $('camera-help'),
+    calibrateBtn: $<HTMLButtonElement>('calibrate-btn'),
+    camdebugToggle: $<HTMLInputElement>('camdebug-toggle'),
+    cameraDebugLink: $<HTMLButtonElement>('camera-debug-link'),
     log: $('log'),
     debug: $('debug'),
   };

@@ -11,7 +11,7 @@ import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
-import { CameraGaze, cameraConfigFrom } from './camera';
+import { CameraDebugWindow, CameraGaze, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn } from './guard';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 
@@ -333,20 +333,59 @@ export function initApp(root: HTMLElement) {
 
   // camera look-at (src/camera): opt-in from the panel, or ?camera=1 for the installation; denied = pointer gaze
   const camCfg = cameraConfigFrom(params);
-  const camera = new CameraGaze(camCfg.config);
+  const camera = new CameraGaze(applyCalibration(camCfg.config, loadCalibration(), params));
   let cameraLooking = false;
+  // the gaze origin is where the eyes are drawn on the physical screen, not the screen centre
+  const screenGeometry = () => {
+    const cfg = camera.debugView().cfg;
+    const pxPerM = cssPxPerMetre(cfg, screen.width, devicePixelRatio);
+    const page = avatar.eyesInPage();
+    const g = { screenX, screenY, outerWidth, outerHeight, innerWidth, innerHeight, screenWidth: screen.width, screenHeight: screen.height };
+    return {
+      eyes: eyesOnScreen({ ...g, clientX: page.x, clientY: page.y }, pxPerM),
+      left: eyesOnScreen({ ...g, clientX: 0, clientY: page.y }, pxPerM),
+      right: eyesOnScreen({ ...g, clientX: innerWidth, clientY: page.y }, pxPerM),
+    };
+  };
+  const calibrator = new Calibrator(camera, screenGeometry);
+  ui.calibrateBtn.addEventListener('click', async () => {
+    toast(ui, 'Look at Owyn\'s eyes and hold still...');
+    toast(ui, await calibrator.eyeContact(), 6000);
+  });
+  // camera debug window + viewport gaze marker: only with ?debug=1, ?camdebug=1 or the panel's explicit toggle
+  ui.camdebugToggle.checked = debug || params.get('camdebug') === '1';
+  let camWin: CameraDebugWindow | null = null;
+  let gazeMarker: GazeMarker | null = null;
+  const camDebugOn = () => ui.camdebugToggle.checked && camera.status === 'on';
+  const syncCamDebug = () => {
+    if (camDebugOn() && !camWin) {
+      camWin = new CameraDebugWindow(camera, calibrator);
+      gazeMarker = new GazeMarker();
+      avatar.addOverlay(gazeMarker.group);
+    }
+    if (camWin) camWin.visible = camDebugOn();
+    if (gazeMarker && !camDebugOn()) gazeMarker.group.visible = false;
+    ui.cameraDebugLink.hidden = !debug;
+    ui.cameraDebugLink.textContent = camera.active ? 'camera: on, turn off' : `camera: ${camera.status}, enable`;
+  };
+  ui.camdebugToggle.addEventListener('change', syncCamDebug);
+  ui.cameraDebugLink.addEventListener('click', () => (camera.active ? camera.stop() : void camera.start()));
   camera.onStatus = (s) => {
     showCameraOn(s === 'on' || s === 'starting');
     ui.cameraToggle.checked = s === 'on' || s === 'starting';
-    ui.cameraPreview.hidden = !debug || s !== 'on';
-    if (s === 'denied') toast(ui, 'Camera blocked, so Owyn will follow your pointer instead.');
-    if (s === 'error') toast(ui, "The camera couldn't start.");
+    ui.cameraHelp.hidden = s !== 'denied';
+    ui.cameraHelp.textContent = s === 'denied' ? cameraHelp(navigator.userAgent, location.host || 'owyn.ai') + ' Until then Owyn follows your pointer.' : '';
+    if (s === 'denied') toast(ui, cameraHelp(navigator.userAgent, location.host || 'owyn.ai'), 9000);
+    if (s === 'error') toast(ui, "The camera couldn't start, so Owyn will follow your pointer instead.");
+    syncCamDebug();
   };
   ui.cameraToggle.addEventListener('change', () => {
     if (ui.cameraToggle.checked) void camera.start();
     else camera.stop();
   });
-  if (camCfg.autoStart) void camera.start();
+  syncCamDebug();
+  if (debug) (window as unknown as { __owynCamera?: CameraGaze }).__owynCamera = camera; // checks inject face boxes
+  if (camCfg.autoStart) void camera.autoStart();
 
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
   let gazeTimer = 0;
@@ -360,6 +399,8 @@ export function initApp(root: HTMLElement) {
   avatar.lookAt(null);
 
   let debugAt = 0;
+  let camDrawAt = 0;
+  let eyesAt = 0;
   avatar.onFrame(() => {
     if (state === 'thinking') {
       const clip = fillers.tick(performance.now());
@@ -374,11 +415,24 @@ export function initApp(root: HTMLElement) {
     voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
     avatar.setVisemes(player.weights());
     if (camera.status === 'on') {
+      if (performance.now() - eyesAt > 250) {
+        eyesAt = performance.now();
+        camera.eyes = screenGeometry().eyes;
+      }
       const target = camera.update(state, avatar.screenToWorld(0, 0));
       if (target) avatar.lookAt(target);
       else if (cameraLooking) avatar.lookAt(null);
       cameraLooking = !!target;
+      if (gazeMarker && camDebugOn()) {
+        const { eyes, lens } = avatar.debugEyes();
+        gazeMarker.update(eyes, target, lens);
+        document.body.dataset.gazeMarker = gazeMarker.group.visible ? '1' : '0';
+      }
     } else cameraLooking = false;
+    if (camWin?.visible && performance.now() - camDrawAt > 66) {
+      camDrawAt = performance.now();
+      camWin.draw();
+    }
     if (state === 'speaking' && !serverBusy && !player.playing) dispatch({ type: 'playbackDone' });
     if (debug && performance.now() - debugAt > 250) {
       debugAt = performance.now();
@@ -400,7 +454,6 @@ export function initApp(root: HTMLElement) {
   function cameraDebug() {
     const c = camera.stats();
     if (c.status !== 'on') return `camera ${c.status}`;
-    camera.drawPreview(ui.cameraPreview);
     return `camera on  det ${c.fps} fps (every ${c.interval} ms, ${c.ms} ms each)  faces ${c.faces}  target ${c.target}`;
   }
   ui.debug.hidden = !debug;
