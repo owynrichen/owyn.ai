@@ -35,3 +35,5 @@ pnpm-lock.yaml export-ignore
 # OS & editor
 .DS_Store export-ignore
 .vscode/ export-ignore
+*.onnx binary
+*.tflite binary

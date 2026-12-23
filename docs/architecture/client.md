@@ -18,7 +18,8 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
 | `state.ts` | Conversation state machine (pure). |
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
-| `vad.ts`, `voice.ts` | Energy VAD; utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
+| `vad.ts`, `voice.ts` | VAD state machine (energy, or neural with an energy pre-gate); utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
+| `silero.ts`, `silero.worker.ts`, `silero-client.ts` | Neural VAD: Silero v5 on onnxruntime-web (WASM SIMD, 1 thread) in a worker. |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `hair.ts` | Strand-card hair shading (Kajiya-Kay) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
@@ -146,13 +147,32 @@ Bluetooth); the new one compensates for what the browser reports.
 
 - `getUserMedia` with `echoCancellation`, `noiseSuppression`, `autoGainControl`; the worklet averages input samples
   down to 16 kHz and posts 320-sample frames. It is a real file (`vite.config.ts` keeps it out of data: URLs).
-- `EnergyVad`: adaptive noise floor; speech when RMS > max(0.012, 3 x noise) for 120 ms; ends after 500 ms below
-  (`VAD_HANGOVER_MS`), or 700 ms (`+ VAD_EXTEND_MS`) when the utterance looks unfinished: under 600 ms of speech, or
-  its last 200 ms still at >= 0.8 of its mean loudness (no trailing off). The knobs come from `/api/config` `voice`
-  ([latency](latency.md#tuning-knobs)); `?hangover=<ms>`, `?extend=<ms>` and `?lead=<ms>` override them for testing.
-  While Owyn talks it is stricter (2.2x threshold, 240 ms onset) so speaker bleed that survives echo cancellation
-  doesn't interrupt him. A neural VAD (Silero VAD, MIT, via onnxruntime-web, self-hosted; several MB of wasm) can replace it
-  behind the same `push(rms)` shape if rooms prove too noisy; it wasn't worth the bundle to start.
+- VAD (`src/vad.ts`, `EnergyVad`), one state machine over 20 ms frames with two ways to call a frame speech:
+  - **Silero (default)**: [Silero VAD v5](https://github.com/snakers4/silero-vad) (MIT, `public/vad/`, unmodified
+    v5.1.2 `silero_vad.onnx`, 2.3 MB, sha256 in `public/vad/NOTICE.txt`) on onnxruntime-web's WASM SIMD build
+    (MIT; 14.8 MB, 3.9 MB gzipped, a content-hashed Vite asset), single-threaded (the site isn't cross-origin
+    isolated, so no SharedArrayBuffer threads) in a dedicated worker (`src/silero.worker.ts`). All self-hosted: no
+    CDN, nothing leaves the device. It loads when hands-free starts; the energy VAD covers the ~0.6 s until it's
+    ready. The worker scores 512-sample (32 ms) windows with 64 samples of context and the LSTM state carried over;
+    `VoiceInput` holds each frame until its window's probability arrives (~24 ms average lag in Chrome: window fill
+    + ~0.7 ms inference + the message hop) so decisions stay in order, and decides on the last probability if more
+    than 8 frames wait (a stalled worker). Speech = probability >= `prob` 0.5 to start (>= `negProb` 0.35 to keep
+    going), behind a loose energy gate (RMS > 1.5 x the noise floor); 80 ms of it starts an utterance.
+  - **Energy (fallback)**: adaptive noise floor; speech when RMS > max(0.012, 3 x noise) for 120 ms. Used with
+    `?vad=energy`, `VAD_NEURAL=0`, on the low shading tier (weak device), until Silero is ready, and for good if it
+    fails to load, crashes or times out (15 s).
+  - **End of speech** (both): 500 ms of non-speech (`VAD_HANGOVER_MS`), or 700 ms (`+ VAD_EXTEND_MS`) when the
+    utterance looks unfinished: under 600 ms of speech, or its last 200 ms still at >= 0.8 of its mean loudness.
+  - **Barge-in** (while Owyn or a filler is talking, `strict`): his voice leaking past echo cancellation *is* speech
+    to Silero, so it needs a confident probability (>= `bargeProb` 0.85) **and** RMS above the strict energy bar
+    (2.2x; the noise floor tracks the echo) for `bargeMs` 200 ms, counted leakily (a dip below the bar takes 40 ms
+    off rather than restarting). Energy mode: 2.2x threshold for 240 ms.
+  - Knobs come from `/api/config` `voice` ([latency](latency.md#tuning-knobs)); on one device, `?vad=energy|silero`,
+    `?hangover=`, `?extend=`, `?vadprob=`, `?bargeprob=`, `?bargems=` and `?lead=` override them. `?debug=1` shows
+    the VAD in use, the live probability, Silero's load time, inference ms (mean/worst), lag and stale frames.
+  - The server's streaming STT endpointing (Flux end of turn, if enabled) may end turns sooner; the client VAD
+    still owns barge-in and is the endpoint fallback.
+  - Evaluation: `npx tsx tools/vad/eval.ts [--sweep]` (below, Testing).
 - `VoiceInput`: 300 ms pre-roll so first syllables survive; at most 12 s per utterance (server cap 15 s); utterances
   under 250 ms of speech are cancelled. `sentSeconds` and `onUtterance(seconds)` count audio sent to STT; the server
   meters it into the spend cap (`stt` usage) and caps it per session.
@@ -463,7 +483,20 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
 
 ## Testing
 
-- `npm test`: `src/test/voice.test.ts` (VAD, voice controller, state machine, command matcher, gaze).
+- `npm test`: `src/test/voice.test.ts` (energy VAD, voice controller, state machine, command matcher, gaze),
+  `src/test/vad.test.ts` (neural VAD state machine on synthetic probability/energy sequences: start, hysteresis,
+  hangover, extension, barge-in; `VoiceInput` with an asynchronous scorer: ordering, stalls, fallback) and
+  `src/test/player.test.ts` (player timing on a fake Web Audio clock: gapless scheduling, lead, underrun
+  re-anchoring, the audible clock lip-sync uses, filler hand-off).
+- `npx tsx tools/vad/eval.ts [--sweep] [--write]`: offline VAD evaluation. Scenes from real speech (Owyn's filler
+  clips decoded by headless Chrome, macOS `say` sentences and slow phrases; cached in `tools/vad/.cache/`, never in
+  git) mixed with synthetic room noise, music, clatter and Owyn's voice echoed at -20/-12 dB while he talks, run
+  through the real `VoiceInput` with both VADs (Silero runs in Node on the same WASM). Reports false starts, false
+  barge-ins, missed starts, premature ends, clipped starts (later than the 300 ms pre-roll), start and
+  end-of-speech latency, and Silero's CPU per window; `--sweep` tries hangover, probability and barge-in settings.
+- `npx tsx scripts/check-vad.ts http://127.0.0.1:<port>`: headless Chrome with a fake mic playing speech; checks
+  the Silero worker loads its WASM and model from the same origin, the probability rises and the VAD starts, prints
+  load/inference/lag, and that `?vad=energy` loads nothing.
 - `npx tsx scripts/check-page.ts http://127.0.0.1:<port> [--voice q.wav] [--shot out.png]` (needs a running server
   and Google Chrome, or `CHROME_PATH`): loads `?debug=1&clay=1`, checks the panel, captions and text input are
   hidden and the AI label visible, taps start, checks the intro is gone and the mic is hands-free, toggles the panel

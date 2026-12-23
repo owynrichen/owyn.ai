@@ -179,6 +179,25 @@ Beads (dependency order): `owyn-5uy.8` metrics → phase 1 `.9` Nova-3, `.10` cl
 `.15` speculative start (after `.14`), `.16` WebSocket TTS (after `.10`) → phase 3 `.17` ElevenLabs Agents spike.
 `owyn-5uy.6` is superseded by `.9`/`.11`/`.14`.
 
+### Neural VAD and the end of speech (`owyn-5uy.5`)
+
+Silero ([client](client.md#voice-input)) doesn't change the endpoint timer: the end is still 500 ms (+200 ms when
+unfinished) of non-speech. What it changes is *what counts as non-speech*: music or room noise no longer holds an
+utterance open (energy: p90 end-of-speech 0.9 s overall and up to 11 s under music in `tools/vad/eval.ts`; Silero
+p90 0.72 s everywhere). It adds ~24 ms of decision lag (window fill, inference, message hop), so a start or end
+fires ~24 ms later than energy would on clean audio; starts are covered by the 300 ms pre-roll. Results on the
+synthetic scenes (68 utterances; Owyn's voice, `say` voices, music/noise/clatter, -20/-12 dB echo, slow talkers):
+
+| VAD | false starts | false barge-ins | missed | premature ends | start p50/p90 | end of speech p50/p90 |
+| --- | --- | --- | --- | --- | --- | --- |
+| energy | 1 (music) | 0 | 6 (4 under music) | 25 (19 slow talker) | 195/383 ms | 560/910 ms (music p90 11 s) |
+| Silero | 0 | 0 | 4 (2 under music, 2 short words over echo) | 20 (20 slow talker) | 200/520 ms | 599/716 ms |
+
+Both cut slow talkers' 0.5-0.9 s pauses about equally: that is the hangover's job, not the VAD's. A shorter
+hangover with Silero (400+200) ends ~80 ms sooner for 2-3 more premature ends; it stays 500+200 until phone tests say
+otherwise. If the server's streaming STT (Flux) decides the end of turn, the client VAD remains the fallback and
+the barge-in detector.
+
 ### How this meets the fillers (`owyn-cfg.5`)
 
 - Fillers start on the client's end-of-turn signal (VAD `end`, push-to-talk release, or a future server
@@ -286,7 +305,8 @@ Running STT, LLM and TTS on owned hardware (installation, fallback) is covered i
 
 All server env (the `owyn-ai-env` ConfigMap; prod values in `deploy/k8s/overlays/prod/kustomization.yaml`, "Latency
 tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice`, `VoiceTuning` in
-`shared/protocol.ts`); `?hangover=`, `?extend=`, `?lead=` and `?fillers=` override them on one device for testing.
+`shared/protocol.ts`); `?hangover=`, `?extend=`, `?lead=`, `?fillers=`, `?vad=`, `?vadprob=`, `?bargeprob=` and
+`?bargems=` override them on one device for testing.
 
 | Knob | Default | Prod | What it does |
 | --- | --- | --- | --- |
@@ -324,6 +344,10 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `VAD_EXTEND_MS` | 200 | 200 | extra wait when the utterance looks unfinished; 0 = off |
 | `VAD_MIN_PHRASE_MS` | 600 | | utterances with less speech than this always get the extension |
 | `VAD_TAIL_RATIO` | 0.8 | | extension when the last 200 ms voiced are still >= this fraction of the mean loudness |
+| `VAD_NEURAL` | 1 | | 1 = Silero VAD (energy until it loads, or if it fails); 0 = energy only. `?vad=energy\|silero` per device |
+| `VAD_PROB`, `VAD_NEG_PROB` | 0.5, 0.35 | | Silero speech probability to start / to keep an utterance going |
+| `VAD_START_MS` | 80 | | Silero: speech needed to start (energy: 120 ms) |
+| `VAD_BARGE_PROB`, `VAD_BARGE_MS` | 0.85, 200 | | barge-in while Owyn talks: probability (and RMS over the strict energy bar) held this long |
 | `PLAYER_LEAD_MS` | 80 | 80 | client buffer before the first reply sample |
 | `LIP_ANTICIPATION_MS`, `LIP_ATTACK_MS`, `LIP_RELEASE_MS`, `LIP_SMOOTH_MS`, `LIP_LATENCY_MS` | 40, 60, 90, 18, 0 | | lip-sync timing ([client.md](client.md#lip-sync)) |
 | `LIP_JAW`, `LIP_ENVELOPE`, `LIP_GAIN` | 0.25, 0.6, 1.25 | | extra jawOpen; how much loudness scales the mouth; opening gain |

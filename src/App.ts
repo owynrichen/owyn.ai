@@ -10,6 +10,7 @@ import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
 import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
+import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
@@ -48,6 +49,13 @@ const timingsLine = (t: TurnTimings | null) =>
         .map((k) => `${k} ${t[k]}`)
         .join('  ')
     : '-';
+
+/** ?vad=energy|silero wins; then the server's VAD_NEURAL=0; then Silero except on the low shading tier (weak device). */
+export function vadKindFrom(param: string | null, neural: number | undefined, tier: string): 'silero' | 'energy' {
+  if (param === 'energy' || param === 'silero') return param;
+  if (neural === 0) return 'energy';
+  return tier === 'low' ? 'energy' : 'silero';
+}
 
 /** ?skin=v1|v2, ?tier=auto|high|mid|low; debug only: ?tone=agx|aces|neutral and per-feature ?sss=0 ?detail=0 ?ao=0 ?dual=0 ?trans=0 ?shadow=0 ?eyeocc=0 ?eyeedge=0 ?tear=0 ?hairsoft=0 */
 function shadingOptions(params: URLSearchParams, debug: boolean): Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> {
@@ -235,6 +243,13 @@ export function initApp(root: HTMLElement) {
     vad.extendMs = num('extend') ?? t.extendMs ?? vad.extendMs;
     vad.minPhraseMs = t.minPhraseMs ?? vad.minPhraseMs;
     vad.tailRatio = t.tailRatio ?? vad.tailRatio;
+    vad.prob = num('vadprob') ?? t.vadProb ?? vad.prob;
+    vad.negProb = t.vadNegProb ?? vad.negProb;
+    vad.neuralStartMs = t.vadStartMs ?? vad.neuralStartMs;
+    vad.bargeProb = num('bargeprob') ?? t.bargeProb ?? vad.bargeProb;
+    vad.bargeMs = num('bargems') ?? t.bargeMs ?? vad.bargeMs;
+    vadChoice = vadKindFrom(params.get('vad'), t.vadNeural, avatar.tier());
+    if (voice.mode === 'handsfree') applyVad();
     player.lead = (num('lead') ?? t.playerLeadMs ?? player.lead * 1000) / 1000;
     player.lip = lipSyncOptions(t as Partial<Record<string, number>>, debug ? params : null);
     // ?fillers=<ms> (fillerOptionsFrom) wins over the server's value
@@ -244,6 +259,13 @@ export function initApp(root: HTMLElement) {
   });
 
   let mic: Mic | null = null;
+  // neural VAD (src/silero-client.ts), loaded once hands-free starts; energy until it's ready or if it fails
+  let vadChoice: 'silero' | 'energy' = vadKindFrom(params.get('vad'), undefined, avatar.tier());
+  let scorer: SileroScorer | null = null;
+  function applyVad() {
+    if (vadChoice === 'silero') voice.setScorer((scorer ??= new SileroScorer()));
+    else voice.setScorer(null);
+  }
 
   async function setMode(mode: VoiceMode) {
     settings.mode = mode;
@@ -260,6 +282,7 @@ export function initApp(root: HTMLElement) {
       mic ??= new Mic(player.context!, (pcm) => voice.frame(pcm));
       await mic.start();
       voice.setMode(mode);
+      if (mode === 'handsfree') applyVad();
     } catch (err) {
       console.info('microphone unavailable:', err);
       voice.setMode('off');
@@ -484,7 +507,7 @@ export function initApp(root: HTMLElement) {
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
         `shading ${st.shading}`,
         `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
-        `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  lead ${Math.round(player.lead * 1000)}`,
+        `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  vad ${voice.vadKind}${voice.vad.lastProb >= 0 ? ` p ${voice.vad.lastProb.toFixed(2)}` : ''}${scorer ? ` (load ${scorer.loadMs} ms, infer ${scorer.inferMs.toFixed(2)}/${scorer.worstMs.toFixed(1)} ms, lag ${Math.round(scorer.lagMs)} ms, stale ${voice.stale}${scorer.error ? ` ${scorer.error}` : ''})` : ''}  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms, filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
         `ttfa ${metrics.lastFirstSampleMs ? metrics.lastEndpointMs + metrics.lastFirstSampleMs : '-'} ms = endpoint ${metrics.lastEndpointMs} + first sample ${metrics.lastFirstSampleMs || '-'}`,
         `server ${timingsLine(metrics.lastTimings)}`,

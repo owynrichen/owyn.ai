@@ -152,7 +152,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(404).end();
     return;
   }
-  res.writeHead(200, { 'content-type': file.type }).end(file.body);
+  // Vite's /assets/ are content-hashed (incl. the 15 MB onnxruntime WASM); the self-hosted models (/vad/, /camera/)
+  // aren't, so a day
+  const url = req.url ?? '';
+  const cache = url.startsWith('/assets/') ? { 'cache-control': 'public, max-age=31536000, immutable' } : /^\/(vad|camera)\//.test(url) ? { 'cache-control': 'public, max-age=86400' } : {};
+  res.writeHead(200, { 'content-type': file.type, ...cache }).end(file.body);
 });
 
 function originAllowed(req: IncomingMessage) {

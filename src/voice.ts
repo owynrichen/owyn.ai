@@ -6,6 +6,22 @@ import { MAX_UTTERANCE_SECONDS } from '../shared/protocol';
 
 export type VoiceMode = 'off' | 'ptt' | 'handsfree';
 
+/**
+ * A speech-probability source (Silero in a worker, src/silero-client.ts) fed the same 16 kHz frames. It scores in
+ * windows of its own size, asynchronously, and reports each window's probability with the stream position (samples
+ * fed so far) it covers up to. `failed` = use the energy VAD.
+ */
+export interface SpeechScorer {
+  feed(pcm: Int16Array): void;
+  reset(): void;
+  readonly ready: boolean;
+  readonly failed: boolean;
+  onScore: ((prob: number, endSample: number) => void) | null;
+}
+
+// frames waiting for their probability before the VAD falls back to the last one seen (a stalled worker)
+const MAX_PENDING = 8;
+
 export type VoiceOptions = {
   sendAudio(pcm: ArrayBuffer): boolean;
   /** returns false when the utterance could not be sent (e.g. disconnected) */
@@ -41,6 +57,12 @@ export class VoiceInput {
   lastEndpointMs = 0;
   /** total seconds sent this page load (STT cost counter) */
   sentSeconds = 0;
+  private scorer: SpeechScorer | null = null;
+  private pending: { pcm: Int16Array; rms: number; end: number }[] = [];
+  private fed = 0;
+  private prob = 0;
+  /** frames decided on a stale probability because the scorer fell behind (debug) */
+  stale = 0;
 
   constructor(private o: VoiceOptions) {
     this.frameMs = o.frameMs ?? 20;
@@ -56,8 +78,42 @@ export class VoiceInput {
 
   setMode(m: VoiceMode) {
     if (this.capturing) this.finish(m === 'off');
+    this.flush();
     this.mode = m;
     this.vad.reset();
+    this.scorer?.reset();
+    this.fed = 0;
+  }
+
+  /** Neural VAD on (a scorer) or off (null: energy only). */
+  setScorer(s: SpeechScorer | null) {
+    this.flush();
+    if (this.scorer) this.scorer.onScore = null;
+    this.scorer = s;
+    this.fed = 0;
+    if (s) {
+      s.reset();
+      s.onScore = (p, end) => this.scored(p, end);
+    }
+  }
+
+  /** Which VAD decides right now. */
+  get vadKind(): 'silero' | 'energy' {
+    return this.scorer?.ready && !this.scorer.failed ? 'silero' : 'energy';
+  }
+
+  private scored(p: number, end: number) {
+    this.prob = p;
+    while (this.pending.length && this.pending[0]!.end <= end) {
+      const f = this.pending.shift()!;
+      this.process(f.pcm, f.rms, p);
+    }
+  }
+
+  /** Decides the queued frames now (mode change, scorer swap, or a stalled scorer). */
+  private flush() {
+    const neural = this.vadKind === 'silero';
+    for (const f of this.pending.splice(0)) this.process(f.pcm, f.rms, neural ? this.prob : undefined);
   }
 
   /** Stricter VAD while Owyn is talking, so his own voice leaking past echo cancellation doesn't interrupt him. */
@@ -89,7 +145,25 @@ export class VoiceInput {
   frame(pcm: Int16Array) {
     this.level = rms(pcm);
     if (this.mode === 'off') return;
-    const ev = this.mode === 'handsfree' ? this.vad.push(this.level) : null;
+    const s = this.scorer;
+    if (this.mode === 'handsfree' && s?.ready && !s.failed) {
+      this.fed += pcm.length;
+      this.pending.push({ pcm, rms: this.level, end: this.fed });
+      s.feed(pcm);
+      while (this.pending.length > MAX_PENDING) {
+        const f = this.pending.shift()!;
+        this.stale++;
+        this.process(f.pcm, f.rms, this.prob);
+      }
+      return;
+    }
+    if (this.pending.length) this.flush();
+    this.process(pcm, this.level, undefined);
+  }
+
+  private process(pcm: Int16Array, level: number, prob: number | undefined) {
+    if (this.mode === 'off') return;
+    const ev = this.mode === 'handsfree' ? this.vad.push(level, prob) : null;
     if (this.capturing) {
       this.send(pcm);
       this.elapsed += this.frameMs;

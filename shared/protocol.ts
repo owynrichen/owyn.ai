@@ -92,6 +92,14 @@ export type VoiceTuning = {
   extendMs?: number;
   minPhraseMs?: number;
   tailRatio?: number;
+  /** neural VAD (Silero, src/silero.ts): 1 = on (default), 0 = energy only; speech probability to start / keep going,
+   * speech needed to start, and the barge-in bar while Owyn talks (probability held for bargeMs) */
+  vadNeural?: number;
+  vadProb?: number;
+  vadNegProb?: number;
+  vadStartMs?: number;
+  bargeProb?: number;
+  bargeMs?: number;
   /** player buffer before the first reply sample (src/player.ts) */
   playerLeadMs?: number;
   /** filler thresholds, ms after the end of speech (src/fillers.ts) */

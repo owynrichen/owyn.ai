@@ -130,3 +130,15 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Khronos PBR Neutral tone mapping** for v2: it keeps the photo albedo's hue; AgX greyed the skin, ACES pushed it orange.
 - **`?skin=v1` stays** as a public switch for A/B; the likeness suite gained `--shading v1|v2|site` and only compares
   runs with the same shading.
+
+## 2026-12-23: neural VAD (`owyn-5uy.5`)
+
+- **Silero VAD v5 on onnxruntime-web (WASM SIMD, single thread) in a worker**, default on, energy VAD as the
+  fallback (`?vad=energy`, `VAD_NEURAL=0`, low tier, load failure). The model (2.3 MB, MIT) is committed in
+  `public/vad/` with its licence and sha256; the 14.8 MB (3.9 MB gzip) runtime WASM is a hashed Vite asset served
+  with a one-year immutable cache. A hand-written JS port of the model was considered (no runtime download) but
+  rejected for correctness risk; revisit if the download hurts on phones.
+- **Barge-in needs Silero *and* energy**: Owyn's leaked voice is real speech to the model, so the strict energy bar
+  (which tracks the echo) stays in front of it. Without it the -12 dB echo scene gave 11 false barge-ins.
+- **Endpoint timer unchanged (500+200 ms)**: Silero fixes noise/music holding utterances open, not slow talkers'
+  pauses; that's for the hangover or server-side (Flux) end of turn.

@@ -1,6 +1,8 @@
-// Energy-based voice activity detector over 20 ms frames: an adaptive noise floor, a start threshold relative to it
-// (plus an absolute minimum), a minimum speech run to start and a silence hangover to end. No model, no download:
-// good enough to start; a neural VAD (Silero via onnxruntime-web) can replace it behind the same interface.
+// Voice activity detector over 20 ms frames. Energy mode: an adaptive noise floor, a start threshold relative to it
+// (plus an absolute minimum), a minimum speech run to start and a silence hangover to end. Neural mode (when a speech
+// probability comes with the frame, from Silero in src/silero.ts): the probability decides speech vs non-speech, with
+// hysteresis (start above `prob`, keep going above `negProb`), and energy is only a loose pre-gate. Both share the
+// hangover, the slow-talker extension and the stricter barge-in while Owyn is talking.
 
 export type VadOptions = {
   frameMs: number;
@@ -19,6 +21,15 @@ export type VadOptions = {
   extendMs: number;
   minPhraseMs: number;
   tailRatio: number;
+  /** neural mode: speech probability to start (and keep going: `negProb`), with energy above noise * gateRatio */
+  prob: number;
+  negProb: number;
+  gateRatio: number;
+  /** neural mode: consecutive speech needed to start */
+  neuralStartMs: number;
+  /** while Owyn is talking (barge-in): a confident probability held this long (neural), or 2x startMs (energy) */
+  bargeProb: number;
+  bargeMs: number;
 };
 
 export const DEFAULT_VAD: VadOptions = {
@@ -30,11 +41,19 @@ export const DEFAULT_VAD: VadOptions = {
   extendMs: 200,
   minPhraseMs: 600,
   tailRatio: 0.8,
+  prob: 0.5,
+  negProb: 0.35,
+  gateRatio: 1.5,
+  neuralStartMs: 80,
+  bargeProb: 0.85,
+  bargeMs: 200,
 };
 
 export type VadEvent = 'start' | 'end' | null;
 
 export class EnergyVad {
+  /** the last speech probability seen (neural mode), -1 in energy mode */
+  lastProb = -1;
   noise = 0.005;
   speaking = false;
   private run = 0; // ms of consecutive voiced frames (or silent frames while speaking)
@@ -59,17 +78,32 @@ export class EnergyVad {
     return Math.max(this.o.minRms * k, this.noise * this.o.ratio * k);
   }
 
-  /** Feeds one frame's RMS (0..1); returns 'start' / 'end' on transitions. */
-  push(rms: number): VadEvent {
-    const voiced = rms > this.threshold();
-    // the noise floor follows quiet frames quickly and loud ones very slowly
-    if (!voiced) this.noise += (rms - this.noise) * (rms < this.noise ? 0.2 : 0.05);
+  /** Is this frame speech? Energy only, or (with a probability) the neural decision behind a loose energy gate. */
+  voiced(rms: number, prob?: number): boolean {
+    if (prob === undefined) return rms > this.threshold();
+    // while Owyn talks his leaked voice *is* speech to the model: only speech louder than the echo can barge in
+    if (this.strict && !this.speaking) return prob >= this.o.bargeProb && rms > this.threshold();
+    const gate = rms > Math.max(this.o.minRms * 0.25, this.noise * this.o.gateRatio);
+    return gate && prob >= (this.speaking ? this.o.negProb : this.o.prob);
+  }
+
+  /** Feeds one frame's RMS (0..1) and, in neural mode, its speech probability; returns 'start' / 'end' on transitions. */
+  push(rms: number, prob?: number): VadEvent {
+    this.lastProb = prob ?? -1;
+    const voiced = this.voiced(rms, prob);
+    // the noise floor follows quiet frames quickly and loud ones very slowly (while strict, Owyn's echo counts as
+    // quiet, so the barge-in bar rises with it)
+    const loud = rms > this.threshold();
+    if (!loud) this.noise += (rms - this.noise) * (rms < this.noise ? 0.2 : 0.05);
     else this.noise += (rms - this.noise) * 0.002;
     this.noise = Math.min(Math.max(this.noise, 0.0005), 0.05);
 
-    const startMs = this.strict ? this.o.startMs * 2 : this.o.startMs;
+    const neural = prob !== undefined;
+    const startMs = this.strict ? (neural ? this.o.bargeMs : this.o.startMs * 2) : neural ? this.o.neuralStartMs : this.o.startMs;
     if (!this.speaking) {
-      this.run = voiced ? this.run + this.o.frameMs : 0;
+      // barge-in (neural): a leaky count, so one dip below the high bar inside a word doesn't restart it
+      const leaky = neural && this.strict;
+      this.run = voiced ? this.run + this.o.frameMs : leaky ? Math.max(0, this.run - 2 * this.o.frameMs) : 0;
       if (this.run >= startMs) {
         this.speaking = true;
         this.voicedMs = this.run;
