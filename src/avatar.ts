@@ -8,7 +8,7 @@ import type { VisemeWeights } from './player';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
-import { setupLighting, type ToneMap } from './lighting';
+import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 
 // how far each viseme opens the jaw (ARKit jawOpen) and the placeholder mouth
@@ -376,6 +376,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       gaze.lookAt(target ?? { x: camera.position.x, y: camera.position.y, z: camera.position.z });
     },
     screenToWorld,
+    /** what the camera-lit environment (src/camera/env-light.ts) needs; null for v1 shading */
+    envHost() {
+      return version === 'v1' ? null : { renderer, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill };
+    },
+    /** current quality tier */
+    tier: () => tier,
     /** debug overlays only (the camera debug window's gaze marker) */
     addOverlay(obj: THREE.Object3D) {
       scene.add(obj);

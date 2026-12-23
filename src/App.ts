@@ -12,7 +12,7 @@ import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
 import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
-import { CameraDebugWindow, CameraGaze, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
+import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn } from './guard';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 
@@ -356,6 +356,9 @@ export function initApp(root: HTMLElement) {
   const camCfg = cameraConfigFrom(params);
   const camera = new CameraGaze(applyCalibration(camCfg.config, loadCalibration(), params));
   let cameraLooking = false;
+  // camera-lit environment (src/camera/env-light.ts): on while the camera is on (v2 shading, not the low tier)
+  const envHost = avatar.envHost();
+  const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
   // the gaze origin is where the eyes are drawn on the physical screen, not the screen centre
   const screenGeometry = () => {
     const cfg = camera.debugView().cfg;
@@ -381,6 +384,7 @@ export function initApp(root: HTMLElement) {
   const syncCamDebug = () => {
     if (camDebugOn() && !camWin) {
       camWin = new CameraDebugWindow(camera, calibrator);
+      if (camEnv) camWin.attachEnv(camEnv);
       gazeMarker = new GazeMarker();
       avatar.addOverlay(gazeMarker.group);
     }
@@ -405,7 +409,7 @@ export function initApp(root: HTMLElement) {
     else camera.stop();
   });
   syncCamDebug();
-  if (debug) (window as unknown as { __owynCamera?: CameraGaze }).__owynCamera = camera; // checks inject face boxes
+  if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
   if (camCfg.autoStart) void camera.autoStart();
 
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
@@ -450,6 +454,7 @@ export function initApp(root: HTMLElement) {
         document.body.dataset.gazeMarker = gazeMarker.group.visible ? '1' : '0';
       }
     } else cameraLooking = false;
+    camEnv?.tick();
     if (camWin?.visible && performance.now() - camDrawAt > 66) {
       camDrawAt = performance.now();
       camWin.draw();
@@ -476,7 +481,7 @@ export function initApp(root: HTMLElement) {
   function cameraDebug() {
     const c = camera.stats();
     if (c.status !== 'on') return `camera ${c.status}`;
-    return `camera on  det ${c.fps} fps (every ${c.interval} ms, ${c.ms} ms each)  faces ${c.faces}  target ${c.target}`;
+    return `${camEnv?.debugLine() ?? 'camenv n/a'}\ncamera on  det ${c.fps} fps (every ${c.interval} ms, ${c.ms} ms each)  faces ${c.faces}  target ${c.target}`;
   }
   ui.debug.hidden = !debug;
   refresh();

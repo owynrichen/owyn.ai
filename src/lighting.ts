@@ -17,7 +17,7 @@ export const TONE: Record<ToneMap, THREE.ToneMapping> = {
 const KEY_DIR = new THREE.Vector3(-0.95, 0.8, 1.6).normalize();
 
 /** A small studio for reflections: dark room, a big warm softbox at the key, a cool fill card, a rim strip. */
-function studio() {
+export function studio() {
   const scene = new THREE.Scene();
   const room = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 12), new THREE.MeshBasicMaterial({ color: 0x1b1a1a, side: THREE.BackSide }));
   room.position.y = 1;
@@ -43,6 +43,9 @@ function studio() {
 
 export type Lighting = {
   key: THREE.DirectionalLight;
+  fill: THREE.DirectionalLight;
+  /** the environment set here (the camera-lit env in src/camera/env-light.ts blends over it and restores it) */
+  baseEnv: THREE.Texture;
   /** Fits the key light's shadow camera around a box (the head). */
   fitShadow(box: THREE.Box3): void;
   setShadows(on: boolean, mapSize: number): void;
@@ -53,7 +56,7 @@ export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
   if (version === 'v1') {
     renderer.toneMapping = TONE[tone ?? 'agx'];
     renderer.toneMappingExposure = 1.05;
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const baseEnv = (scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
     scene.environmentIntensity = 0.35;
     pmrem.dispose();
     const key = new THREE.DirectionalLight(0xfff1e0, 2.4);
@@ -65,13 +68,13 @@ export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
     const rim2 = new THREE.DirectionalLight(0xffe2c8, 1.2);
     rim2.position.set(-0.8, 0.6, -1.4);
     scene.add(key, fill, rim, rim2, new THREE.HemisphereLight(0xe8eeff, 0x2a2420, 0.35));
-    return { key, fitShadow() {}, setShadows() {} };
+    return { key, fill, baseEnv, fitShadow() {}, setShadows() {} };
   }
 
   renderer.toneMapping = TONE[tone ?? 'neutral'];
   renderer.toneMappingExposure = 1.0;
   const env = studio();
-  scene.environment = pmrem.fromScene(env, 0.02).texture;
+  const baseEnv = (scene.environment = pmrem.fromScene(env, 0.02).texture);
   scene.environmentIntensity = 0.32;
   pmrem.dispose();
   env.traverse((o) => {
@@ -101,6 +104,8 @@ export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
 
   return {
     key,
+    fill,
+    baseEnv,
     fitShadow(box) {
       const c = box.getCenter(new THREE.Vector3());
       const r = box.getSize(new THREE.Vector3()).length() / 2;

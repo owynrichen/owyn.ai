@@ -239,8 +239,29 @@ flowchart LR
 - **Cost**: in headless Chrome on the dev Mac, ~12 ms per detection on the CPU at 320x240, 11-12 detections/s: about
   15% of one core in the worker; the main thread only grabs the downscaled bitmap. No effect on the 60 fps render.
 
-Privacy: frames, images and detections never leave the browser (see [security.md](security.md#camera)). The
-disclosure panel and the About text say so.
+- **Camera-lit environment** (`env-light.ts`, `env-control.ts`, maths in `env-math.ts`): while the camera is on, the
+  webcam image also lights the face (v2 shading). On the GPU, every 0.5 s (high tier; 1 s on mid; off on low unless
+  `?camenv=1`): the `<video>` is box-filtered into a 32x24 target (sRGB decoded in the shader), averaged into a 1x1
+  mean, and drawn into a 128x64 half-float equirect. The front hemisphere maps directions through the same pinhole
+  model as the look-at (`camfov`, `camflip`; outside the frame the edge pixels extend, fading out toward the side
+  horizon), blurred again; behind him is the room's mean at 35%. The camera part is normalised: exposure to a mean
+  luminance of 0.3 (gain clamped 0.5-4x, so a dark room isn't blown up nor a bright one crushed) and a 70% white
+  balance against the mean (each channel within 1.6x), so a colour cast mostly goes but local colour stays (a red
+  shirt below the camera warms the chin and jaw). It is blended over the procedural studio (rendered once into a cube)
+  with strength 0.75 in front (40% of that behind), and the studio's HDR panels are added back so the key softbox
+  stays the catchlight; the v2 rig's key (shadow) and rims are unchanged. Temporal smoothing (time constant 1.2 s)
+  ping-pongs two equirects, then `PMREMGenerator.fromEquirectangular` reuses one target. The 1x1 mean is read back
+  asynchronously (`readRenderTargetPixelsAsync`, no stall) to tint the key 12% and the fill 35% (x strength) toward
+  the room's hue at constant luminance. Camera off or toggled off: the studio env and rig colours come back.
+  Flags: `?camenv=0` off, `?camenv=1` force on (also low tier), `?camenvk=0..1` strength. In the camera debug window:
+  a "camera lights the face" toggle, a strength slider, the env map thumbnail (64x32 equirect, read back only while
+  the window is open; the front of Owyn is at 3/4 width) and a `camenv` stats line (also in the `?debug=1` overlay).
+  **Cost** (dev Mac, headless Chrome on Metal, uncapped): ~0.4-1 ms of main-thread time per update; the GPU work is
+  below the noise even when forced to run every frame (1280x800 still > 1000 fps), so at 2 Hz it doesn't show; the
+  first update compiles the shaders (a one-off ~50-70 ms hitch when the camera starts). Not measured on phones yet.
+
+Privacy: frames, images, detections and the camera environment map never leave the browser (see
+[security.md](security.md#camera-srccamera-client-only)). The disclosure panel and the About text say so.
 
 ## Debug and privacy
 
@@ -279,6 +300,7 @@ flowchart LR
   L[skinLut: pre-integrated SSS] --> S
   D[skin-detail.webp] --> S
   R[portrait rig + studio PMREM + key shadow] --> S
+  C[camera env, when the camera is on] -.-> R
 ```
 
 - **Bake at load** (`bakeHead`, ~110-130 ms on the dev Mac for the 5.4k-vertex head, one-off): every mesh is

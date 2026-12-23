@@ -41,7 +41,8 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
       <p>What you type is sent to AI services (Cloudflare Workers AI, ElevenLabs) to answer you. Conversations
       aren't stored. Please don't share personal information.</p>
       <p>The camera is off unless you turn it on. When it's on (red dot), faces are found on this device only, so the
-      likeness can look at you: no video, images or face data ever leave your browser.</p>
+      likeness can look at you, and the camera image also lights Owyn's face, on this device only: no video, images or
+      face data ever leave your browser.</p>
     </div>
     <button type="button" aria-expanded="false" aria-controls="ai-disclosure-panel">AI likeness ⓘ<span class="status"></span><span class="cam" hidden>camera on</span></button>`;
   parent.appendChild(root);

@@ -86,6 +86,10 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   come back, are used for gaze and are discarded. No frames, images, embeddings or detections are sent to the
   server or anyone else, stored, or logged. There is no face recognition: faces get throwaway ids that last while
   they are in view.
+- **Lighting**: while the camera is on, a tiny blurred copy of the image (32x24, then a 128x64 environment map)
+  lights Owyn's face on the GPU (`src/camera/env-light.ts`). It lives in GPU memory only; the only reads back to
+  JavaScript are a 1x1 mean colour (to tint the lights) and, with the debug window open, a 64x32 thumbnail drawn in
+  that window. Neither is sent, stored or logged. `?camenv=0` turns it off.
 - **No third-party network**: the WASM runtime and model are self-hosted under `/camera/`; the worker rejects
   off-origin fetch/XHR; `@mediapipe/tasks-vision` is pinned to 0.10.21 because later versions include a usage
   logger that posts to `odml.pa.googleapis.com`. Check for it before upgrading:

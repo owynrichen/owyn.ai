@@ -6,6 +6,7 @@ import type { CameraGaze } from './camera';
 import { cameraQuery, projectToImage } from './debug-math';
 import { offAxisDeg } from './calibration';
 import type { Calibrator } from './calibrate-flow';
+import type { CameraEnvControl } from './env-control';
 
 const CSS = `
 .camdbg { position: fixed; left: 8px; bottom: 8px; width: 320px; z-index: 70; background: rgba(10, 12, 14, 0.88); color: #dfe; font: 11px/1.35 ui-monospace, Menlo, monospace; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.5); user-select: none; }
@@ -19,6 +20,7 @@ const CSS = `
 .camdbg pre { margin: 4px 0; white-space: pre-wrap; }
 .camdbg label { display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px; align-items: center; }
 .camdbg input[type=range] { width: 100%; }
+.camdbg canvas.envmap { width: 100%; image-rendering: pixelated; margin-top: 4px; }
 .camdbg .row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 `;
 
@@ -58,6 +60,12 @@ export class CameraDebugWindow {
         <div class="row"><button data-cal="eyes">Calibrate: look at Owyn's eyes and click</button></div>
         <div class="row"><button data-cal="left">2-pt: face at window left edge</button><button data-cal="right">right edge</button><button data-cal="reset">reset</button></div>
         <pre class="cal"></pre>
+        <div data-env hidden>
+          <div class="row"><label style="display:flex;gap:4px"><input type="checkbox" data-env-on />camera lights the face</label></div>
+          <label>light<input type="range" data-env-k min="0" max="1" step="0.05" /><output></output></label>
+          <canvas class="envmap" width="64" height="32" title="camera environment (equirect; front of Owyn at 3/4 width)"></canvas>
+          <pre class="env"></pre>
+        </div>
       </div>`;
     document.body.append(el);
     this.canvas = el.querySelector('canvas')!;
@@ -103,6 +111,36 @@ export class CameraDebugWindow {
     );
     el.querySelector('[data-collapse]')!.addEventListener('click', () => el.classList.toggle('collapsed'));
     this.draggable(el.querySelector('header')!);
+  }
+
+  private env: CameraEnvControl | null = null;
+
+  /** Adds the camera-lit environment's toggle, strength slider and env map thumbnail. */
+  attachEnv(env: CameraEnvControl) {
+    this.env = env;
+    const box = this.el.querySelector<HTMLElement>('[data-env]')!;
+    box.hidden = false;
+    const on = box.querySelector<HTMLInputElement>('[data-env-on]')!;
+    const k = box.querySelector<HTMLInputElement>('[data-env-k]')!;
+    on.checked = env.wanted;
+    k.value = String(env.light.opts.strength);
+    (k.nextElementSibling as HTMLOutputElement).value = env.light.opts.strength.toFixed(2);
+    on.addEventListener('change', () => (env.wanted = on.checked));
+    k.addEventListener('input', () => {
+      env.light.setStrength(Number(k.value));
+      (k.nextElementSibling as HTMLOutputElement).value = Number(k.value).toFixed(2);
+    });
+  }
+
+  private drawEnv() {
+    const env = this.env;
+    if (!env) return;
+    env.light.wantThumb = this.visible;
+    const c = this.el.querySelector<HTMLCanvasElement>('canvas.envmap')!;
+    const img = env.light.thumb;
+    if (img) c.getContext('2d')?.putImageData(img, 0, 0);
+    this.el.dataset.envUpdates = String(env.light.stats().updates);
+    this.el.querySelector<HTMLElement>('pre.env')!.textContent = env.debugLine();
   }
 
   private syncControls() {
@@ -233,5 +271,6 @@ export class CameraDebugWindow {
       cal.dataset.msg ?? '',
     ].join('\n');
     this.syncControls();
+    this.drawEnv();
   }
 }

@@ -6,3 +6,5 @@ export { cameraHelp, cameraQuery, projectToImage } from './debug-math';
 export { Calibrator } from './calibrate-flow';
 export { applyCalibration, loadCalibration } from './calibration';
 export { cssPxPerMetre, eyesOnScreen } from './mapping';
+export { CameraEnvControl } from './env-control';
+export { cameraEnvConfigFrom } from './env-math';

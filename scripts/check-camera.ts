@@ -7,6 +7,9 @@
 //    still "prompt", so ?camera=1 waits for the first-run tap before asking.
 // 3. The camera debug window (?debug=1) shows the feed, a thick target box and crosshair for injected face boxes, and
 //    the viewport gaze marker; without debug/camdebug it never appears.
+// 4. The camera-lit environment updates from a synthetic coloured stub camera (red below, i.e. a red shirt): the env
+//    map keeps updating, its mean colour is red, and the debug window shows the thumbnail. CAMENV_SHOT=<prefix> saves
+//    clay screenshots with the env on and off for a visual check.
 import { chromium, type Page } from 'playwright-core';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:3000';
@@ -123,6 +126,61 @@ try {
     if (offsite.length) fail('off-origin requests: ' + offsite.join(', '));
     if (errors.length) fail('page errors: ' + errors.join('; '));
     console.log('?camera=1 with a stub camera: ok');
+    await page.close();
+  }
+  {
+    const page = await browser.newPage({ viewport: { width: 960, height: 720 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'warning' && /camera/.test(m.text()) && console.log(m.text()));
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = async (c?: MediaStreamConstraints) => {
+        if (!c?.video) return new AudioContext().createMediaStreamDestination().stream;
+        const cv = Object.assign(document.createElement('canvas'), { width: 320, height: 240 });
+        const ctx = cv.getContext('2d')!;
+        // (no named functions in here: tsx would wrap them in a __name helper the page doesn't have)
+        setInterval(() => {
+          ctx.fillStyle = '#8a8f99'; // a grey room
+          ctx.fillRect(0, 0, 320, 240);
+          ctx.fillStyle = '#d01010'; // a red shirt filling the bottom
+          ctx.fillRect(0, 150, 320, 90);
+        }, 100);
+        return cv.captureStream(10);
+      };
+    });
+    await page.goto(`${base}/?debug=1&clay=1&camera=1&tier=high`);
+    await page.waitForSelector('#start-btn:not([disabled])', { timeout: 10_000 });
+    await page.click('#start-btn');
+    await page.waitForFunction(() => /camenv on/.test(document.getElementById('debug')!.textContent ?? ''), null, { timeout: 20_000 }).catch(async () => fail('camera env never turned on: ' + (await debugText(page))));
+    const updates = () => page.evaluate(() => Number(document.getElementById('camera-debug')?.dataset.envUpdates ?? 0));
+    const u0 = await updates();
+    await page.waitForTimeout(2500);
+    const u1 = await updates();
+    const line = (await debugText(page)).split('\n').find((l) => l.startsWith('camenv')) ?? '';
+    console.log(line);
+    if (u1 - u0 < 2) fail(`env map not updating (${u0} -> ${u1})`);
+    const mean = /mean ([\d.]+),([\d.]+),([\d.]+)/.exec(line);
+    if (!mean || !(Number(mean[1]) > Number(mean[2]) * 1.3)) fail('env mean colour not red-tinted: ' + line);
+    const thumb = await page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('#camera-debug canvas.envmap')!;
+      const px = c.getContext('2d')!.getImageData(0, 0, 64, 32).data;
+      let red = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i]! > px[i + 1]! + 40) red++;
+      return red;
+    });
+    if (thumb < 20) fail('env thumbnail missing or not red below: ' + thumb);
+    const shot = process.env.CAMENV_SHOT;
+    if (shot) {
+      await page.evaluate(() => ((document.getElementById('camera-debug') as HTMLElement).style.display = 'none'));
+      await page.screenshot({ path: `${shot}-on.png` });
+      await page.evaluate(() => ((document.getElementById('camera-debug') as HTMLElement).style.display = ''));
+      await page.uncheck('#camera-debug [data-env-on]');
+      await page.waitForTimeout(300);
+      await page.evaluate(() => ((document.getElementById('camera-debug') as HTMLElement).style.display = 'none'));
+      await page.screenshot({ path: `${shot}-off.png` });
+    }
+    if (errors.length) fail('page errors: ' + errors.join('; '));
+    console.log(`camera env from a red-shirt stub: ok (${u1 - u0} updates in 2.5 s, thumbnail red px ${thumb})`);
     await page.close();
   }
   {
