@@ -460,7 +460,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   inversion at roughness 0.3); the same absorption tints TT/TRT. Region from the atlas column: scalp (< 10), beard
   (10–11, 13), moustache (12), brows (14), lashes (15, rows 0–1), grey (15, rows 2–3, and the light strands in
   column 13 by texel luminance). Vertex colour and texel carry only per-strand brightness and root darkening.
-  Knobs: scalp [0.17, 0.03], beard [0.12, 0.03], moustache [0.02, 0.018] (denser than the beard, so lighter fibres
+  Knobs: scalp [0.17, 0.03], beard [0.12, 0.05] (0.03 in a8a; warmer for the shells), moustache [0.02, 0.018] (denser than the beard, so lighter fibres
   read the same colour; Owyn 2026-12-23), brows [0.18, 0.015], lashes [0.3, 0], grey [0.005, 0.0025];
   `setMelanin(region, e, p)` on the hair handle for tuning. Older heads keep their painted vertex colours. The scalp under the hair is
   underpainted with the root colour in the skin texture (`head_a3_skin.py SCALP_HAIR_MIX`), so gaps read as hair.
