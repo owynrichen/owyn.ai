@@ -219,4 +219,4 @@ moustache, brows) metrics against the photos at matching pose:
 
 ## Beads
 
-Filed under owyn-9ah (see the bead list in the owyn-9ah.26 notes for IDs).
+owyn-9ah.27 metrics → .28 Marschner and .29 beard shells; owyn-9ah.4 scan → .30 groom → .31 baked cards v2 (also after .28); .32 Owyn review (after .28, .29, .31) → .33 WebGPU strand spike (also after .30) → .34 installation tier.
