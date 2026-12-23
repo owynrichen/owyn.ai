@@ -38,6 +38,11 @@ DENSITY = globals().get("DENSITY", 1.0)              # global card count scale (
 BASE_LAYERS = globals().get("BASE_LAYERS", 4.5)      # scalp coverage layers (cards per area x card area)
 MID_LAYERS = globals().get("MID_LAYERS", 2.0)
 BEARD_LAYERS = globals().get("BEARD_LAYERS", 4.8)
+MOUSTACHE_LAYERS = globals().get("MOUSTACHE_LAYERS", 5.5)
+CHIN_KEEP = globals().get("CHIN_KEEP", 1.0)          # fraction of the brown (not grey) chin cards kept
+EDGE_SOFT = globals().get("EDGE_SOFT", 1.0)          # scales the beard's cheek/neck density ramps
+MU_SOFT = globals().get("MU_SOFT", 0.0)              # moustache density ramp toward the corners/nose (m; 0 = flat)
+KEY_REGIONS = globals().get("KEY_REGIONS", False)    # facial-hair: per-card-region keys, zero deltas elsewhere
 TIP_CLEAR = 0.003
 g2 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), g2)
@@ -137,7 +142,8 @@ for i in np.where(must | near_mouth)[0]:
     if bvh.ray_cast(Vector(P[i] + np.array([0, -0.0005, 0])), Vector((0, -1, 0)), 0.1)[0] is not None:
         must[i] = beard[i] = False
 # soft edges: 9 mm ramp below the cheek line, 10 mm above the neck line
-dens_beard = np.clip((z_top - z) / (0.003 + 0.006 * cheek_w), 0, 1) ** 1.3 * np.clip((z - z_neck + 0.006) / 0.010, 0, 1) ** 1.3
+dens_beard = (np.clip((z_top - z) / ((0.003 + 0.006 * cheek_w) * EDGE_SOFT), 0, 1) ** 1.3
+              * np.clip((z - z_neck + 0.006) / (0.010 * EDGE_SOFT), 0, 1) ** 1.3)
 dens_beard *= np.where(phi > 70, 0.75, 1.0)
 chin_c = np.array([0.0, float(L[152, 1]), float(L[152, 2])])
 
@@ -197,8 +203,8 @@ def card(pts, nrms, width, taper, u0, u1, row, twist=0.0):
 
 
 BROWN = np.array([0.32, 0.185, 0.095])   # light brown (Owyn); the photos measure darker
-BEARD = np.array([0.50, 0.32, 0.18])   # much lighter than a3: photos measure beard L* 38, moustache 53 (likeness suite)
-MOUSTACHE = np.array([0.66, 0.45, 0.27])
+BEARD = np.array(globals().get("BEARD", [0.50, 0.32, 0.18]))   # much lighter than a3: photos measure beard L* 38, moustache 53 (likeness suite)
+MOUSTACHE = np.array(globals().get("MOUSTACHE", [0.66, 0.45, 0.27]))
 WHITE = np.array([0.95, 0.95, 0.95])      # colour columns carry their own colour
 meshes = {m: {"V": [], "UV": [], "NR": [], "F": [], "COL": [], "force": [], "kind": [], "card": []}
           for m in ("hair", "facial-hair")}
@@ -314,10 +320,11 @@ for i in pick(beard, dens_beard, 0.007 * 0.0032, BEARD_LAYERS):   # one-segment 
             continue
     pts, nr, tri = grow(P[i], beard_dir(i), ln, 1, 0.0003 + 0.0008 * (rng.random() < 0.5),
                         rng.uniform(0.0012, 0.0022), ang, 0.3 * (ln > 0.004), rng.uniform(0, 6.3))
+    chin = z[i] < mouth_z - 0.012 and ax[i] < 0.03
     if grey_patch(P[i]):
         add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(13, 14)), WHITE,
             force_tri=tri, jitter=0.08, root_dark=0.15)
-    else:
+    elif not (chin and rng.random() > CHIN_KEEP):
         add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(10, 13)), BEARD,
             force_tri=tri)
 # single light-grey strands sprinkled through the chin patches
@@ -328,7 +335,11 @@ for i in pick(beard & (z < mouth_z - 0.012) & (ax < 0.028), dens_beard, 0.007 * 
     add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0012, 0.0018), 0.4, *col_u(15, 16, 2, 4)), WHITE,
         force_tri=tri, jitter=0.05, root_dark=0.1)
 
-mu_ids = pick(must, np.ones(len(P)), 0.007 * 0.0024, 5.5)
+mu_dens = np.ones(len(P))
+if MU_SOFT > 0:   # thinner toward the mouth corners and the nose base: soft edges
+    mu_dens = (np.clip((x_corner + 0.004 - ax) / MU_SOFT, 0.15, 1)
+               * np.clip((L[2, 2] + 0.002 - z) / MU_SOFT, 0.15, 1))
+mu_ids = pick(must, mu_dens, 0.007 * 0.0024, MOUSTACHE_LAYERS)
 for i in mu_ids:
     sx = np.sign(P[i, 0]) if abs(P[i, 0]) > 0.002 else rng.choice([-1, 1])
 
@@ -488,6 +499,39 @@ if bad:
     fh["F"] = [tuple(int(remap[j]) for j in f_) for f_ in fh["F"] if all(keepv[j] for j in f_)]
 mouth_dropped = len(bad)
 
+def transfer_region_keys(head, obj, binding, kinds, min_delta=5e-5, vert_min=2e-5):
+    """As head_a3_common.transfer_keys, but each card region only takes the keys that move it (beard/moustache: not
+    eye/brow keys; brows/lashes: eye/brow/cheek-squint/nose-sneer keys) and deltas under vert_min are exactly zero,
+    so the GLB's sparse morph accessors stay small (owyn-9ah.23)."""
+    me = obj.data
+    if me.shape_keys:
+        obj.shape_key_clear()
+    kb_ = head.data.shape_keys.key_blocks
+    n = len(head.data.vertices)
+    b_ = np.zeros(n * 3)
+    kb_[0].data.foreach_get("co", b_)
+    base_pts = g2["pose"](binding, b_.reshape(-1, 3), tris)
+    obj.shape_key_add(name="Basis", from_mix=False)
+    upper = np.isin(kinds, ["brows", "lashes"])
+    out = {}
+    for k in kb_[1:]:
+        k.data.foreach_get("co", b_)
+        pts = g2["pose"](binding, b_.reshape(-1, 3), tris)
+        face_up = k.name.startswith(("eye", "brow", "cheekSquint", "noseSneer"))
+        allow = upper if face_up else ~upper
+        if k.name.startswith(("cheekSquint", "noseSneer")):
+            allow = np.ones(len(kinds), bool)
+        d = np.linalg.norm(pts - base_pts, axis=1)
+        keep = allow & (d >= vert_min)
+        if not keep.any() or float(d[keep].max()) < min_delta:
+            continue
+        pts = np.where(keep[:, None], pts, base_pts)
+        sk = obj.shape_key_add(name=k.name, from_mix=False)
+        sk.data.foreach_set("co", pts.ravel())
+        out[k.name] = round(float(d[keep].max()) * 1000, 2)
+    return out
+
+
 objs, moved, verts = {}, {}, {}
 for nm, cd in meshes.items():
     me = bpy.data.meshes.new(f"{ASSET}-{nm}")
@@ -507,7 +551,10 @@ for nm, cd in meshes.items():
     col.objects.link(ob)
     binding = bind_card_verts(cd)
     # scalp: only keys that move it visibly (brow raises reach the hairline); keeps the morph data small
-    moved[nm] = g2["transfer_keys"](head, ob, binding, min_delta=3e-4 if nm == "hair" else 5e-5)
+    if nm == "facial-hair" and KEY_REGIONS:
+        moved[nm] = transfer_region_keys(head, ob, binding, np.array(cd["kind"]))
+    else:
+        moved[nm] = g2["transfer_keys"](head, ob, binding, min_delta=3e-4 if nm == "hair" else 5e-5)
     objs[nm], verts[nm] = ob, V
 
 # lip clearance per key (as head_a3_hair): moustache above the upper lip's stomion line, beard below the lower lip

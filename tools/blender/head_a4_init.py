@@ -9,7 +9,9 @@ Removes a previous "head-owyn-a4" collection and unused a4-prefixed datablocks f
 import bpy
 
 SHARE = globals().get("SHARE", "Y:/owyn.ai-assets")
-SRC, ASSET, SCENE = "head-owyn-a2", "head-owyn-a4", "owyn-head-a4"
+SRC = "head-owyn-a2"
+ASSET = globals().get("ASSET", "head-owyn-a4")
+SCENE = "owyn-head-" + ASSET.rsplit("-", 1)[-1]   # owyn-head-a4, owyn-head-a5, ...
 OLD, NEW = SRC + "-", ASSET + "-"
 
 old_col = bpy.data.collections.get(ASSET)

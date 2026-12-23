@@ -111,3 +111,15 @@ a3 with realistic hair (owyn-9ah.19: "the clumps of hair are not lifelike... rea
 - Result: 33.1k hair tris (45.7k total), 2048 hair atlas, GLB 4.73 MB (morph deltas of the 25k facial-hair vertices
   are most of the growth). Gotcha: the head mesh's mouth interior is open at the back, so at 3/4 views far-cheek
   beard cards show through an open mouth (a3 too; a head-mesh fix, not hair).
+
+## head-owyn-a5 (candidate, 2026-12-22)
+
+a4 with the beard and moustache moved toward the photos (owyn-9ah.23, Owyn: "a little farther"). `head_a5_build.py`
+runs the a4 steps (`head_a4_init` now takes `ASSET`) with new `head_a4_hair` parameters: lighter `BEARD`/`MOUSTACHE`
+vertex colours, `CHIN_KEEP` 0.12 (brown chin cards kept; grey patches untouched), `MOUSTACHE_LAYERS` 2 with `MU_SOFT`
+density ramps toward the corners and nose, `EDGE_SOFT` 1.5 (wider cheek/neck ramps), `STUBBLE` 0.1.
+`KEY_REGIONS`: facial-hair keys per card region (beard/moustache skip eye/brow keys, brows/lashes take only
+eye/brow/cheekSquint/noseSneer keys) and per-vertex deltas under 0.02 mm are exactly zero, so the sparse morph accessors
+shrink: GLB 4.73 → 3.68 MB. Likeness suite vs a4 (8 photos): chin 21.4 → 11.8, upperLip 15.5 → 7.7,
+beardCoverageErr .250 → .151 (a3 .149), nme .067 → .068; hair.py render beard L* 39 / moustache 38 (photos 38 / 53:
+the moustache median is of the darkest pixels, so it stays low), chin coverage .49 (photos ~.45).

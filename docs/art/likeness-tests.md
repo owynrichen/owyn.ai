@@ -115,6 +115,7 @@ photo without a face is skipped anyway). Add a set for the Scaniverse capture or
 
 | `head-owyn-a3-candidate` | 0.074 | 0.050 | 0.051 | 0.130 | 0.55 | 0.31 | 8.8 | 0 |
 | `head-owyn-a4-candidate-3` | 0.067 | 0.046 | 0.045 | 0.145 | 0.58 | 0.26 | 15.5 | 0 |
+| `head-owyn-a5-candidate` | 0.068 | 0.050 | 0.050 | 0.145 | 0.32 | 0.29 | 7.7 | 0 |
 
 (8 photos common to each pair of runs; full numbers in `data/art/likeness-history.jsonl`.) Hair metrics, a2 → a3:
 `hair.hairlineErr` 0.135 → 0.257 (a3 follows Owyn's "near-normal hairline", the photos measure higher; a2's
@@ -122,4 +123,5 @@ painted hair fill matched the photos' outline), `hair.beardCoverageErr` 0.184 �
 `hair.hairlineErr` 0.257 → 0.112 (run-to-run noise ~±0.03), `hair.beardCoverageErr` 0.149 → 0.250 and colour
 regressions on chin/upperLip (21.4 / 15.5 ΔE): the render's beard and moustache are denser and darker than the photos
 measure (hair.py render vs photo L*: beard 33 vs 38, moustache 31 vs 53; chin coverage 0.61 vs 0.41). Landmarks
-improve (nme 0.074 → 0.067, every region better), `mouth.aa.innerLift` 2.4 → 0.
+improve (nme 0.074 → 0.067, every region better), `mouth.aa.innerLift` 2.4 → 0. a4 → a5 (lighter, sparser beard and
+moustache): chin 21.4 → 11.8, upperLip 15.5 → 7.7, `hair.beardCoverageErr` 0.250 → 0.151, nme unchanged.
