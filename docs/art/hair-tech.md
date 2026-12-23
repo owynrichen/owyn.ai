@@ -3,7 +3,8 @@
 Spec for owyn-9ah.26. Owyn (2026-12-23): "The hair and beard need to look more realistic, it feels very early 2000s
 video game right now."
 
-Status: research and recommendation, nothing built. Written 2026-12-23.
+Status: written 2026-12-23. Phase 1 steps 1–3 built 2026-12-23: realism metrics (owyn-9ah.27, likeness-tests.md),
+Marschner + melanin shading (owyn-9ah.28, head-owyn-a8a), beard shells (owyn-9ah.29, head-owyn-a8b).
 
 ## Where we are (head-owyn-a5)
 

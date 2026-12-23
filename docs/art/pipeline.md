@@ -173,3 +173,18 @@ ori 0.47 → 0.41), beard and brows highlight/texture errors up 18–46 % (cards
 beard: the shells in a8b replace those cards), `hair.real.realism` 0.91 → 0.89; `eyeApertureErr` 0.083 → 0.128 is
 landmark noise (eyes unchanged).
 
+## head-owyn-a8b (candidate, 2026-12-23)
+
+a8a with the beard as client-side fur shells (owyn-9ah.29). `head_a8b_build.py` adds `HAIR SHELLS` and exports with
+`export_attributes`: `head_a4_hair` writes `_beard` (beard density averaged from the card candidates within 2.5 mm,
+including the soft cheek/neck ramps), `_beardgrey` (grey-patch share) and `_beardflow` (the cards' growth field,
+tangent) on the head's vertices (457 beard vertices, 45 grey); beard cards are kept only where the root normal is
+within ~60° of side-on to the front view (`|n_y| ≤ 0.5`, 60 % of those: 1401 of 3019) for the jaw-line silhouette,
+and the single grey chin strands are dropped (the shells colour grey per strand). The moustache stays cards.
+`src/beard.ts` draws the shells (docs/architecture/client.md § Hair). facial-hair 6.8k tris (a8a 10.2k), GLB 3.85 →
+3.02 MB (fewer facial-hair morph deltas). Suite vs a8a (v2, `202612231601`): `hair.real.beardEdge` 1.06 → 0.37,
+beard coherence 0.21 → 0.08, beard texture 0.11 → 0.06, beard highlights 1.44 → 1.21, `hair.real.realism` 0.89 →
+0.83, `nme` 0.070 → 0.062; render L* beard 32.7 / moustache 34.5 (matched); worse: `beardCoverageErr` 0.154 →
+0.176, beard/scalp orientation errors +14 %, `color.globalDE` 12.4 → 13.3 (darker, wider coat), `edge.lids` 0.016 →
+0.081 (eyes unchanged; still under a6's 0.19).
+

@@ -26,7 +26,8 @@ vl.objects.active = col.objects["head"]
 opts = dict(export_format="GLB", use_selection=True, export_yup=True, export_apply=False, export_morph=True,
             export_morph_normal=False, export_morph_tangent=False, export_animations=False,
             export_draco_mesh_compression_enable=False, export_vertex_color="MATERIAL", export_cameras=False,
-            export_lights=False, export_extras=False)
+            export_lights=False, export_extras=False,
+            export_attributes=globals().get("ATTRS", False))   # a8b: the head's _beard* shell attributes
 bpy.ops.export_scene.gltf(filepath=f"{SHARE}/export/models/{ASSET}.raw.glb", **opts)
 # no-photo preview GLB (skin = head_a3_skin's flat-skin preview with the same stubble/scalp layers) so agents can
 # review hair/eyes in the web client without seeing Owyn's photo texture: review/<ASSET>/preview.raw.glb

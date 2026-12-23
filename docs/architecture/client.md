@@ -471,6 +471,17 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   into the covered samples, which made hair over skin see-through to the page behind the alpha canvas (a3 too):
   every alpha-tested material now uses custom blending (rgb replaced, alpha added; `coverageAlpha()`), so hair
   stays opaque over skin and soft only at the silhouette.
+- **Beard shells** (`src/beard.ts`, heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
+  carries per-vertex `_beard` (density 0..1, also scales the length so the edges are stubble), `_beardgrey`
+  (grey-patch share) and `_beardflow` (unit growth direction) on `head`. The client draws the head's beard triangles
+  again as one instanced draw of N shells (`SHELLS_BY_TIER`: high 14, mid 6, low 2; 0 in clay), each instance pushed
+  out along the morphed normal (up to 3.4 mm) and combed along the flow (k² · 3.8 mm), sharing the head's morph
+  influences, so the beard follows every key and costs no GLB bytes. Fragments: a hashed grid of ~0.25 mm cells on
+  the skin (UV rescaled to metres): a cell holds a strand or not (85 % x density), with a length (35–100 %) and a
+  round section thinning toward the tip; the same cell in every shell is the same strand, so the stacked shells draw
+  slanted columns. Colour: beard or grey melanin (per strand, by `_beardgrey`), darker toward the root (0.5 → 1).
+  Standard lighting, no depth sorting (discard, opaque). The shell mesh is flagged `hairEdge` (not baked, no
+  shadows, hidden in clay). Beard cards remain only on the jaw-line silhouette; the moustache stays cards.
 - **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25): each hair mesh is drawn twice. The core pass is
   the alpha-to-coverage pass above with its cutoff raised from 0.4 to 0.55 (brows 0.7; beard and moustache, atlas
   columns 10–13, keep the GLB's 0.4: the raised cutoff made them faint, owyn-9ah.36) and depth write; the edge pass

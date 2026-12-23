@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeBeardShells, SHELLS_BY_TIER } from './beard';
 
 /*
  * Hair shading and secondary motion for the strand-card hair in head GLBs (head-owyn-a4+, tools/blender/head_a4_*.py).
@@ -37,7 +38,7 @@ const MAX_LAG = 0.005; // m
  */
 export const HAIR_MELANIN: Record<MelaninRegion, [number, number]> = {
   scalp: [0.17, 0.03],
-  beard: [0.12, 0.03],
+  beard: [0.12, 0.05],
   moustache: [0.02, 0.018],
   brows: [0.18, 0.015],
   lashes: [0.3, 0.0],
@@ -208,11 +209,19 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     frame = f;
     update(scalp.matrixWorld);
   };
+  // beard fur shells from the head mesh (heads with `_beard` attributes, a8b+)
+  const headMesh = root.getObjectByName('head') as THREE.Mesh | undefined;
+  const shells = headMesh?.isMesh ? makeBeardShells(headMesh, uniforms) : null;
+  shells?.setCount(SHELLS_BY_TIER.mid); // until the tier sets it (v1 skin never does)
+  /** Beard shell count (SHELLS_BY_TIER in src/beard.ts; 0 = off); no-op for heads without shell attributes. */
+  function setShells(n: number) {
+    shells?.setCount(n);
+  }
   /** Melanin knobs per region (dev tuning): [eumelanin, pheomelanin]; no effect on heads with painted colours. */
   function setMelanin(region: MelaninRegion, eu: number, pheo: number) {
     uniforms.hairMel.value[MELANIN_REGIONS.indexOf(region)]!.set(eu, pheo);
   }
-  return { uniforms, update, setSoft, setMelanin, melanin, edges };
+  return { uniforms, update, setSoft, setShells, setMelanin, melanin, shells: !!shells, edges };
 }
 
 /**

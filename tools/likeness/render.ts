@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
+import { SHELLS_BY_TIER } from '../../src/beard';
 import { isHairMaterial } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
@@ -73,7 +74,7 @@ async function load(url: string) {
   return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length };
 }
 
-async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): void } | null) {
+async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): void; setShells?(n: number): void } | null) {
   const detail = await new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null);
   if (detail) {
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
@@ -88,6 +89,7 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
   for (const k of off) if (k in f) (f as Record<string, boolean>)[k] = false;
   eyeOcc?.set(f);
   hair?.setSoft(f.hairsoft);
+  hair?.setShells?.(SHELLS_BY_TIER.high);
   head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail);
   const done = new Set<THREE.Material>();
   root.traverse((o) => {

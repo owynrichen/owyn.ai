@@ -9,6 +9,7 @@ import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
 import { setupEyes } from './eyes';
+import { SHELLS_BY_TIER } from './beard';
 import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 
@@ -150,7 +151,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   /** v2: bakes AO/curvature/thickness, swaps the skin for the skin shader, enables shadows; rerun on tier change. */
-  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null, hair: { setSoft(on: boolean): void } | null) {
+  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null, hair: { setSoft(on: boolean): void; setShells(n: number): void } | null) {
     const baked = bakeHead(model);
     const frame = faceFrame(model);
     const head = model.getObjectByName('head') as THREE.Mesh | undefined;
@@ -187,6 +188,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       eyeOcc?.set(f);
       if (opts.clay !== true) hair?.setSoft(f.hairsoft);
+      hair?.setShells(opts.clay === true ? 0 : SHELLS_BY_TIER[tier]);
       lighting.setShadows(f.shadow, SHADOW_MAP[tier]);
       model.traverse((o) => {
         const mesh = o as THREE.Mesh;

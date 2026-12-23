@@ -49,6 +49,12 @@ KEY_REGIONS = globals().get("KEY_REGIONS", False)    # facial-hair: per-card-reg
 NEUTRAL = globals().get("NEUTRAL", False)
 BEARD_COLS = (10, 12) if NEUTRAL else (10, 13)
 MU_COLS = (12, 13) if NEUTRAL else (10, 13)
+# a8b (owyn-9ah.29): the beard is drawn by the client as fur shells over the head mesh (src/hair.ts); the head gets
+# per-vertex attributes `_beard` (density 0..1, also the shell length), `_beardgrey` (grey-patch share) and
+# `_beardflow` (growth direction, unit, model space); beard cards are kept only where the jaw line makes the
+# silhouette (root normal within ~60 deg of side-on to the front view), the grey single strands are dropped
+SHELLS = globals().get("SHELLS", False)
+SIL_KEEP = globals().get("SIL_KEEP", 0.6)
 # a7 lashes (owyn-9ah.36/.35): roots on the lid-margin vertices (as src/eyes.ts finds them) instead of front rays,
 # which put the lower lashes ~2 mm low on the lid's front face; narrower, sparser, curled, lighter cards
 LASH_MARGIN = globals().get("LASH_MARGIN", False)
@@ -335,6 +341,9 @@ for i in pick(beard, dens_beard, 0.007 * 0.0032, BEARD_LAYERS):   # one-segment 
     pts, nr, tri = grow(P[i], beard_dir(i), ln, 1, 0.0003 + 0.0008 * (rng.random() < 0.5),
                         rng.uniform(0.0012, 0.0022), ang, 0.3 * (ln > 0.004), rng.uniform(0, 6.3))
     chin = z[i] < mouth_z - 0.012 and ax[i] < 0.03
+    if SHELLS and (abs(PN[i, 1]) > 0.5 or rng.random() > SIL_KEEP):
+        roots_by_kind.setdefault("beard", []).append([round(float(c_), 5) for c_ in P[i]])   # skin paint still uses them
+        continue
     if grey_patch(P[i]):
         add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(13, 14)), WHITE,
             force_tri=tri, jitter=0.08, root_dark=0.15)
@@ -342,7 +351,7 @@ for i in pick(beard, dens_beard, 0.007 * 0.0032, BEARD_LAYERS):   # one-segment 
         add("facial-hair", "beard", *card(pts, nr, rng.uniform(0.0028, 0.0038), 0.2, *col_u(*BEARD_COLS)), BEARD,
             force_tri=tri)
 # single light-grey strands sprinkled through the chin patches
-for i in pick(beard & (z < mouth_z - 0.012) & (ax < 0.028), dens_beard, 0.007 * 0.0015, 0.25):
+for i in ([] if SHELLS else pick(beard & (z < mouth_z - 0.012) & (ax < 0.028), dens_beard, 0.007 * 0.0015, 0.25)):
     if not grey_patch(P[i]) and rng.random() < 0.7:
         continue
     pts, nr, tri = grow(P[i], beard_dir(i), rng.uniform(0.005, 0.008), 2, 0.0008, 0.0022, rng.normal(0, 0.4), 0.4)
@@ -526,6 +535,46 @@ for en in (() if LASH_MARGIN else ("eye-L", "eye-R")):
             UV = [(u, tile_v(row, f)) for f in (0, 0.5, 1) for u in (u0, u1)]
             add("facial-hair", "lashes", V, UV, [nrm] * 6, [(0, 1, 3, 2), (2, 3, 5, 4)], np.array([0.02, 0.016, 0.014]),
                 force_tri=rtri[j], jitter=0.0, root_dark=0.0)
+
+# ---------------------------------------------------------------- beard shell attributes on the head (a8b)
+shell_info = {}
+if SHELLS:
+    from mathutils.kdtree import KDTree
+    bi = np.where(beard)[0]
+    kd = KDTree(len(bi))
+    for k_, i in enumerate(bi):
+        kd.insert(Vector(P[i]), k_)
+    kd.balance()
+    kd_all = KDTree(len(P))
+    for i in range(len(P)):
+        kd_all.insert(Vector(P[i]), i)
+    kd_all.balance()
+    me_h = head.data
+    nv = len(me_h.vertices)
+    dens_v, grey_v, flow_v = np.zeros(nv), np.zeros(nv), np.zeros((nv, 3))
+    hn = np.array([v_.normal[:] for v_ in me_h.vertices])
+    for vi in range(nv):
+        pv = co[vi]
+        near = kd_all.find_range(Vector(pv), 0.0025)
+        if not near:
+            continue
+        ids = np.array([n_[1] for n_ in near])
+        inb = beard[ids]
+        dens_v[vi] = float((dens_beard[ids] * inb).sum() / len(ids))
+        if dens_v[vi] <= 0.02:
+            dens_v[vi] = 0.0
+            continue
+        grey_v[vi] = float(np.mean([grey_patch(P[i]) for i in ids[inb]]))
+        j = bi[kd.find(Vector(pv))[1]]
+        d = beard_dir(j)(pv, hn[vi])
+        d = d - hn[vi] * d.dot(hn[vi])
+        flow_v[vi] = d / (np.linalg.norm(d) + 1e-9)
+    for nm_, data, typ in (("_beard", dens_v, "FLOAT"), ("_beardgrey", grey_v, "FLOAT"), ("_beardflow", flow_v, "FLOAT_VECTOR")):
+        if nm_ in me_h.attributes:
+            me_h.attributes.remove(me_h.attributes[nm_])
+        at = me_h.attributes.new(nm_, typ, "POINT")
+        at.data.foreach_set("vector" if typ == "FLOAT_VECTOR" else "value", data.ravel())
+    shell_info = {"beard_verts": int((dens_v > 0).sum()), "grey_verts": int((grey_v > 0.3).sum())}
 
 # ---------------------------------------------------------------- material (shared)
 mat = bpy.data.materials.get(f"{ASSET}-hair") or bpy.data.materials.new(f"{ASSET}-hair")
@@ -728,7 +777,7 @@ worst = {"moustache": sorted(((k, v_[0]) for k, v_ in clear.items()), key=lambda
 
 os.makedirs(f"{SHARE}/source/{ASSET}", exist_ok=True)
 json.dump(roots_by_kind, open(f"{SHARE}/source/{ASSET}/hair_roots.json", "w"))   # used by head_a3_skin.py
-result = {"mouth_dropped_cards": mouth_dropped, "mu_clear_dropped": mu_clear_dropped, "tris": {nm: sum(len(f_) - 2 for f_ in cd["F"]) for nm, cd in meshes.items()},
+result = {"shells": shell_info, "mouth_dropped_cards": mouth_dropped, "mu_clear_dropped": mu_clear_dropped, "tris": {nm: sum(len(f_) - 2 for f_ in cd["F"]) for nm, cd in meshes.items()},
           "verts": {nm: len(cd["V"]) for nm, cd in meshes.items()}, "cards": ncards,
           "keys": {nm: len(m_) for nm, m_ in moved.items()}, "lip_margin_mm_worst": worst, "lash_roots": lash_info,
           "hairline_z0": round(float(np.interp(0, bins, top_at) + 0.003 - brow_z) * HL_RATIO + brow_z, 4),

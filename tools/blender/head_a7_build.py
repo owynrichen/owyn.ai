@@ -26,7 +26,7 @@ STEPS = [
     ("head_a4_hair", HAIR),
     ("head_a3_skin", SKIN),
     ("head_a6_mouth", globals().get("MOUTH", {})),
-    ("head_a3_export", {"SAVE": globals().get("SAVE", True)}),
+    ("head_a3_export", {"SAVE": globals().get("SAVE", True), "ATTRS": globals().get("ATTRS", False)}),
 ]
 steps = {}
 for name, params in STEPS:
