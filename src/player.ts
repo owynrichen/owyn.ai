@@ -4,11 +4,24 @@ import type { Viseme } from '../shared/protocol';
 import { DEFAULT_LIPSYNC, Envelope, envelopeOf, lipWeights, type LipSyncOptions, type VisemeWeights } from './lipsync';
 
 export type { VisemeWeights } from './lipsync';
-// a filler with this little left (seconds) finishes before the reply starts: cutting a phrase mid-word sounds worse
-// than the reply starting a moment later, and the visitor is already hearing Owyn
-const FINISH = 2.5;
-const FADE = 0.12; // otherwise it fades out over this long
+// a filler never delays the reply by more than this (seconds): one that ends within it finishes, a longer one is cut
+// at its next word gap within it (or faded out over FADE when there is none)
+export const MAX_DELAY = 0.15;
+const FADE = 0.06;
+const GAP = 0.02; // silence between a filler and the reply
 const MP3_DELAY = 0.025; // decoder priming silence at the start of a decoded MP3 clip
+
+/**
+ * The next word gap in a loudness envelope (RMS per 10 ms frame) from `from` seconds, within `within` seconds: the
+ * offset (s) of the first frame quieter than a tenth of the clip's peak (or 0.01), or null.
+ */
+export function wordGap(values: number[], from: number, within: number): number | null {
+  const peak = values.reduce((a, b) => Math.max(a, b), 0);
+  const quiet = Math.max(0.01, peak * 0.1);
+  const i0 = Math.max(0, Math.ceil(from * 100));
+  for (let i = i0; i <= Math.floor((from + within) * 100) && i < values.length; i++) if (values[i]! < quiet) return Math.max(0, i / 100 - from);
+  return null;
+}
 
 export class SpeechPlayer {
   private ctx: AudioContext | null = null;
@@ -41,7 +54,16 @@ export class SpeechPlayer {
       this.gain.connect(this.analyser).connect(this.ctx.destination);
     }
     void this.ctx.resume();
+    // iOS: a sound started inside the gesture warms the output path, so the first filler isn't late or silent
+    if (!this.warmed) {
+      this.warmed = true;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      src.connect(this.ctx.destination);
+      src.start();
+    }
   }
+  private warmed = false;
 
   get context(): AudioContext | null {
     return this.ctx;
@@ -124,24 +146,28 @@ export class SpeechPlayer {
   }
 
   /**
-   * Where the real reply's first sample goes when a filler may still be playing: after it, with a breath of a gap,
-   * unless more than FINISH is left, when the filler fades out over FADE instead.
+   * Where the real reply's first sample goes when a filler may still be playing (`at`: where it would go anyway). The
+   * reply is never held back more than MAX_DELAY: a filler ending within that finishes (plus a GAP); otherwise it
+   * stops at its next word gap if there is one in time (a short fade), or fades out over FADE from now.
    */
   private handOff(at: number): number {
     const f = this.filler;
     const ctx = this.ctx!;
-    if (!f || ctx.currentTime >= f.end) return at;
-    const left = f.end - ctx.currentTime;
-    if (left <= FINISH) return Math.max(at, f.end + 0.06);
-    f.gain.gain.setValueAtTime(1, ctx.currentTime);
-    f.gain.gain.linearRampToValueAtTime(0, ctx.currentTime + FADE);
+    const now = ctx.currentTime;
+    if (!f || now >= f.end) return at;
+    if (f.end + GAP <= at + MAX_DELAY) return Math.max(at, f.end + GAP);
+    const gap = wordGap(f.env.values, now - f.start - MP3_DELAY, Math.max(0, at + MAX_DELAY - GAP - 0.02 - now));
+    const stop = now + (gap ?? 0);
+    const fade = gap === null ? FADE : 0.02;
+    f.gain.gain.setValueAtTime(1, stop);
+    f.gain.gain.linearRampToValueAtTime(0, stop + fade);
     try {
-      f.src.stop(ctx.currentTime + FADE + 0.01);
+      f.src.stop(stop + fade + 0.01);
     } catch {
       /* already stopped */
     }
-    f.end = ctx.currentTime + FADE;
-    return Math.max(at, ctx.currentTime + FADE);
+    f.end = stop + fade;
+    return Math.max(at, f.end + GAP);
   }
 
   stopFiller() {

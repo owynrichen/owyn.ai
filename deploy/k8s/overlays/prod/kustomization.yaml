@@ -176,12 +176,21 @@ patches:
     - op: add
       path: /data/PLAYER_LEAD_MS
       value: '80'
+    # fillers from the true end of speech (owyn-cfg.10): a short one at 750 ms once the server sends turn.slow (no
+    # reply chunk released within TURN_SLOW_HINT_MS of the turn's start, or the LLM falling back), else at 1.8 s;
+    # a long one from 2.5 s
     - op: add
       path: /data/FILLER_SHORT_AFTER_MS
-      value: '2000'
+      value: '1800'
+    - op: add
+      path: /data/FILLER_SHORT_HINT_MS
+      value: '750'
     - op: add
       path: /data/FILLER_LONG_AFTER_MS
-      value: '4000'
+      value: '2500'
+    - op: add
+      path: /data/TURN_SLOW_HINT_MS
+      value: '450'
     - op: add
       path: /data/MODERATION_TIMEOUT_MS
       value: '1500'

@@ -13,7 +13,7 @@ import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
 import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
-import { FillerScheduler, fillerOptionsFrom, loadFillers } from './fillers';
+import { FillerScheduler, fetchFillers, fillerOptionsFrom, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn } from './guard';
@@ -34,7 +34,35 @@ export type Metrics = {
   lastFillerMs: number;
   lastFiller: string;
   sttSeconds: number;
+  /** last voice turn, performance.now() times (0: didn't happen); the ?debug=1 overlay shows them from `speechEnd` */
+  turn: TurnTrace;
 };
+
+/**
+ * One voice turn's timeline. `speechEnd` is t0: the client VAD's last speech frame (push-to-talk: the release).
+ * `pause` is the provisional "heard" reaction, `thinking` the confirmed one (the utterance was sent).
+ */
+export type TurnTrace = {
+  speechEnd: number;
+  pause: number;
+  thinking: number;
+  audioEnd: number;
+  endpoint: number;
+  slow: number;
+  transcript: number;
+  firstText: number;
+  audioStart: number;
+  firstSample: number;
+  fillerAt: number;
+};
+const emptyTrace = (): TurnTrace => ({ speechEnd: 0, pause: 0, thinking: 0, audioEnd: 0, endpoint: 0, slow: 0, transcript: 0, firstText: 0, audioStart: 0, firstSample: 0, fillerAt: 0 });
+
+/** The overlay line: each mark in ms from the end of speech. */
+export function traceLine(t: TurnTrace): string {
+  if (!t.speechEnd) return '-';
+  const keys = ['pause', 'thinking', 'endpoint', 'audioEnd', 'transcript', 'slow', 'fillerAt', 'firstText', 'audioStart', 'firstSample'] as const;
+  return keys.filter((k) => t[k]).map((k) => `${k} ${Math.round(t[k] - t.speechEnd)}`).join('  ');
+}
 
 declare global {
   interface Window {
@@ -90,12 +118,15 @@ export function initApp(root: HTMLElement) {
   const player = new SpeechPlayer();
   player.setVolume(settings.volume);
 
-  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0 };
+  const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0, turn: emptyTrace() };
   window.__owyn = metrics;
 
   const fillerOptions = fillerOptionsFrom(params.get('fillers'));
   const fillers = new FillerScheduler([], fillerOptions ?? undefined);
   let fillerBuffers = new Map<string, AudioBuffer>();
+  // fetched now so only decoding is left after the first tap
+  const fillerBytes = fillerOptions ? fetchFillers() : null;
+  fillerBytes?.catch((err) => console.info('fillers unavailable:', err));
   let service: ServiceState = 'normal';
 
   let state: ConvState = 'intro';
@@ -108,10 +139,13 @@ export function initApp(root: HTMLElement) {
     document.body.dataset.state = s;
   };
 
+  let slowEarly = false; // turn.slow arrived before the utterance was handed to the filler scheduler
   let connected = false;
   let serverBusy = false; // an input was sent and its turn.end hasn't arrived
   let discarding = false; // ignore the rest of an interrupted turn until its turn.end
   let speechEndAt = 0;
+  let endpointAt = 0; // input.endpoint arrival for the utterance in progress
+  let pauseAt = 0; // its provisional pause (0: none, or speech resumed)
 
   const refresh = () => {
     ui.askBtn.disabled = !connected;
@@ -138,7 +172,10 @@ export function initApp(root: HTMLElement) {
         return false;
       }
       serverBusy = true;
-      speechEndAt = performance.now();
+      const now = performance.now();
+      // t0 for latency and fillers: when the visitor really stopped (the last speech frame), not when audio.end went
+      speechEndAt = Math.min(now, voice.lastSpeechEndAt || now);
+      metrics.turn = { ...emptyTrace(), speechEnd: speechEndAt, pause: pauseAt, audioEnd: now, endpoint: endpointAt };
       metrics.lastTranscriptMs = metrics.lastFirstAudioMs = metrics.lastFirstSampleMs = metrics.lastFillerMs = 0;
       metrics.lastEndpointMs = voice.lastEndpointMs;
       metrics.lastTimings = null;
@@ -147,15 +184,32 @@ export function initApp(root: HTMLElement) {
     },
     sendCancel: () => session.send({ type: 'audio.cancel' }),
     onSpeechStart() {
+      endpointAt = pauseAt = 0;
       if (!connected) session.wake();
       if (serverBusy || player.playing) interrupt(); // barge-in
       ui.caption.textContent = '';
       dispatch({ type: 'speechStart' });
     },
-    onSpeechEnd: (sent) => dispatch({ type: 'speechEnd', sent }),
+    onSpeechEnd(sent) {
+      dispatch({ type: 'speechEnd', sent });
+      if (sent && state === 'thinking') metrics.turn.thinking = performance.now();
+    },
+    // the "heard you" reaction starts on the VAD's energy drop, ~160 ms after the visitor stops, not after the
+    // hangover or the server's end of turn; if they go on, back to listening
+    onSpeechPause() {
+      if (state !== 'hearing') return;
+      pauseAt = performance.now();
+      dispatch({ type: 'speechPause' });
+    },
+    onSpeechResume() {
+      pauseAt = 0;
+      dispatch({ type: 'speechResume' });
+    },
     onUtterance(s, speech) {
       metrics.sttSeconds += s;
       fillers.begin(speechEndAt, { voice: true, service, speechSeconds: speech });
+      if (slowEarly) fillers.slowHint();
+      slowEarly = false;
     },
   });
   const session = new SessionClient({
@@ -174,9 +228,12 @@ export function initApp(root: HTMLElement) {
     onAudio(pcm) {
       if (discarding) return;
       const first = !metrics.lastFirstAudioMs && speechEndAt;
-      if (first) metrics.lastFirstAudioMs = Math.round(performance.now() - speechEndAt);
+      if (first) metrics.lastFirstAudioMs = Math.round(performance.now() - metrics.turn.audioEnd);
       player.addAudio(pcm);
-      if (first) metrics.lastFirstSampleMs = metrics.lastFirstAudioMs + player.firstSampleDelayMs;
+      if (first) {
+        metrics.lastFirstSampleMs = metrics.lastFirstAudioMs + player.firstSampleDelayMs;
+        metrics.turn.firstSample = performance.now() + player.firstSampleDelayMs;
+      }
     },
     onMessage(m: ServerMessage) {
       if (discarding) {
@@ -188,25 +245,34 @@ export function initApp(root: HTMLElement) {
       }
       switch (m.type) {
         case 'transcript.final':
-          if (speechEndAt) metrics.lastTranscriptMs = Math.round(performance.now() - speechEndAt);
+          if (speechEndAt) metrics.lastTranscriptMs = Math.round(performance.now() - metrics.turn.audioEnd);
+          if (speechEndAt) metrics.turn.transcript ||= performance.now();
           fillers.transcript(m.text);
           if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
           ui.caption.querySelector('.you')?.append(m.text);
           break;
         case 'input.endpoint':
+          endpointAt = performance.now();
           voice.endpoint();
+          break;
+        case 'turn.slow':
+          if (speechEndAt) metrics.turn.slow ||= performance.now();
+          if (fillers.active) fillers.slowHint();
+          else if (voice.listening) slowEarly = true;
           break;
         case 'ui.command':
           fillers.cancel();
           setPanel(ui, m.command === 'reveal');
           break;
         case 'reply.text.delta':
+          if (speechEndAt) metrics.turn.firstText ||= performance.now();
           if (!ui.caption.querySelector('.owyn')) ui.caption.append(Object.assign(document.createElement('span'), { className: 'owyn' }));
           ui.caption.querySelector('.owyn')!.append(m.text);
           break;
         case 'audio.start':
           fillers.cancel(); // the player hands off from a filler still playing
           player.begin(m.sampleRate);
+          if (speechEndAt) metrics.turn.audioStart ||= performance.now();
           dispatch({ type: 'audioStart' });
           break;
         case 'visemes':
@@ -243,6 +309,7 @@ export function initApp(root: HTMLElement) {
     vad.extendMs = num('extend') ?? t.extendMs ?? vad.extendMs;
     vad.minPhraseMs = t.minPhraseMs ?? vad.minPhraseMs;
     vad.tailRatio = t.tailRatio ?? vad.tailRatio;
+    voice.pauseMs = num('pause') ?? t.pauseMs ?? voice.pauseMs;
     vad.prob = num('vadprob') ?? t.vadProb ?? vad.prob;
     vad.negProb = t.vadNegProb ?? vad.negProb;
     vad.neuralStartMs = t.vadStartMs ?? vad.neuralStartMs;
@@ -254,7 +321,7 @@ export function initApp(root: HTMLElement) {
     player.lip = lipSyncOptions(t as Partial<Record<string, number>>, debug ? params : null);
     // ?fillers=<ms> (fillerOptionsFrom) wins over the server's value
     if (fillerOptions && !params.get('fillers')) {
-      fillers.o = { ...fillers.o, shortAfterMs: t.fillerShortAfterMs ?? fillers.o.shortAfterMs, longAfterMs: t.fillerLongAfterMs ?? fillers.o.longAfterMs };
+      fillers.o = { ...fillers.o, shortAfterMs: t.fillerShortAfterMs ?? fillers.o.shortAfterMs, shortHintMs: t.fillerShortHintMs ?? fillers.o.shortHintMs, longAfterMs: t.fillerLongAfterMs ?? fillers.o.longAfterMs };
     }
   });
 
@@ -298,7 +365,7 @@ export function initApp(root: HTMLElement) {
     metrics.started = true;
     player.unlock();
     if (fillerOptions && player.context) {
-      loadFillers(player.context).then(
+      loadFillers(player.context, fillerBytes ?? undefined).then(
         (f) => {
           fillers.setClips(f.clips);
           fillerBuffers = f.buffers;
@@ -464,6 +531,7 @@ export function initApp(root: HTMLElement) {
       if (clip && buf) {
         player.playFiller(buf, clip.visemes);
         metrics.lastFillerMs ||= Math.round(performance.now() - speechEndAt);
+        metrics.turn.fillerAt ||= performance.now();
         metrics.lastFiller = clip.id;
       }
     }
@@ -508,7 +576,8 @@ export function initApp(root: HTMLElement) {
         `shading ${st.shading}`,
         `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  vad ${voice.vadKind}${voice.vad.lastProb >= 0 ? ` p ${voice.vad.lastProb.toFixed(2)}` : ''}${scorer ? ` (load ${scorer.loadMs} ms, infer ${scorer.inferMs.toFixed(2)}/${scorer.worstMs.toFixed(1)} ms, lag ${Math.round(scorer.lagMs)} ms, stale ${voice.stale}${scorer.error ? ` ${scorer.error}` : ''})` : ''}  lead ${Math.round(player.lead * 1000)}`,
-        `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms, filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
+        `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms (from audio.end), filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
+        `from end of speech: ${traceLine(metrics.turn)}`,
         `ttfa ${metrics.lastFirstSampleMs ? metrics.lastEndpointMs + metrics.lastFirstSampleMs : '-'} ms = endpoint ${metrics.lastEndpointMs} + first sample ${metrics.lastFirstSampleMs || '-'}`,
         `server ${timingsLine(metrics.lastTimings)}`,
         `think ${avatar.thinkPhase() ?? '-'}`,

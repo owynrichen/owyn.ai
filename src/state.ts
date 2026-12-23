@@ -7,6 +7,9 @@ export type ConvEvent =
   | { type: 'start' }
   | { type: 'speechStart' }
   | { type: 'speechEnd'; sent: boolean }
+  /** provisional end of speech (VAD energy drop): thinking at once; speechResume takes it back */
+  | { type: 'speechPause' }
+  | { type: 'speechResume' }
   | { type: 'textSent' }
   | { type: 'audioStart' }
   | { type: 'turnEnd' }
@@ -22,7 +25,12 @@ export function next(s: ConvState, e: ConvEvent): ConvState {
     case 'speechStart':
       return 'hearing';
     case 'speechEnd':
-      return s === 'hearing' ? (e.sent ? 'thinking' : 'idle') : s;
+      // from thinking: the utterance had already paused provisionally
+      return s === 'hearing' || s === 'thinking' ? (e.sent ? 'thinking' : 'idle') : s;
+    case 'speechPause':
+      return s === 'hearing' ? 'thinking' : s;
+    case 'speechResume':
+      return s === 'thinking' ? 'hearing' : s;
     case 'textSent':
       return 'thinking';
     case 'audioStart':

@@ -18,8 +18,13 @@ const DEG = Math.PI / 180;
 
 /** What the face is doing inside the thinking state, by time since the visitor stopped talking. */
 export type ThinkPhase = 'heard' | 'thinking' | 'considering';
-/** seconds: the acknowledgement lasts HEARD; past CONSIDER the look turns slower and more inward */
-export const HEARD = 0.55;
+/**
+ * seconds: the acknowledgement lasts HEARD (it starts on the client VAD's provisional pause, ~150-200 ms after the
+ * visitor stops, and may be taken back if they go on); the look-away starts at LOOK_AWAY; past CONSIDER the look
+ * turns slower and more inward
+ */
+export const HEARD = 0.45;
+export const LOOK_AWAY = 0.3;
 export const CONSIDER = 2.5;
 
 export function thinkPhase(since: number): ThinkPhase {
@@ -32,7 +37,7 @@ const bump = (p: number) => (p <= 0 || p >= 1 ? 0 : Math.sin(Math.PI * p) ** 2);
 const ease = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
 
 /** One turn's randomised thinking style, so consecutive turns don't look the same. */
-type ThinkStyle = { ack: 'nod' | 'brows' | 'inhale'; side: 1 | -1; up: number; tilt: number; squint: number; pull: 'mouthLeft' | 'mouthRight' };
+type ThinkStyle = { ack: 'brows' | 'inhale'; ackGain: number; side: 1 | -1; up: number; tilt: number; squint: number; pull: 'mouthLeft' | 'mouthRight' };
 
 /** Per-state expression targets (ARKit names). */
 const EXPRESSIONS: Record<ConvState, Record<string, number>> = {
@@ -40,8 +45,8 @@ const EXPRESSIONS: Record<ConvState, Record<string, number>> = {
   idle: { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 },
   // attentive: brows up a little, eyes a little wider, slight smile
   hearing: { browInnerUp: 0.25, browOuterUpLeft: 0.1, browOuterUpRight: 0.1, eyeWideLeft: 0.15, eyeWideRight: 0.15, mouthSmileLeft: 0.1, mouthSmileRight: 0.1 },
-  // considering: brows draw in, lips press, eyes squint a touch
-  thinking: { browDownLeft: 0.2, browDownRight: 0.2, browInnerUp: 0.15, mouthPressLeft: 0.25, mouthPressRight: 0.25, eyeSquintLeft: 0.15, eyeSquintRight: 0.15, mouthLeft: 0.1 },
+  // considering: brows draw in (a readable furrow on a phone), lips press, eyes squint a touch
+  thinking: { browDownLeft: 0.32, browDownRight: 0.32, browInnerUp: 0.12, mouthPressLeft: 0.32, mouthPressRight: 0.32, eyeSquintLeft: 0.18, eyeSquintRight: 0.18, mouthLeft: 0.08 },
   speaking: { mouthSmileLeft: 0.1, mouthSmileRight: 0.1, browInnerUp: 0.05 },
 };
 
@@ -65,17 +70,23 @@ export class FaceLife {
   private style: ThinkStyle | null = null;
   private lastAck: ThinkStyle['ack'] | null = null;
   private lean = 0;
+  /** the thinking layer as it was when thinking ended, fading out (no snap on a resume or when the reply starts) */
+  private thinkOut: { morphs: Record<string, number>; pitch: number; yaw: number; roll: number; y: number; k: number } | null = null;
+  private thinkLeftAt = -10;
 
   constructor(private rand: () => number = Math.random) {}
 
   setState(s: ConvState) {
     if (s === this.state) return;
+    if (this.state === 'thinking') this.thinkLeftAt = this.t;
     this.state = s;
     this.stateSince = this.t;
     if (s === 'thinking') {
-      this.style = this.pickStyle();
+      // re-entered soon after a resume (the visitor paused mid-sentence again): a smaller, backchannel-sized nod
+      this.style = this.pickStyle(this.t - this.thinkLeftAt < 2 ? 0.5 : 1);
       this.nextWander = this.t;
     }
+    if (s === 'hearing') this.nextWander = this.t; // straight back to eye contact
     if (s === 'speaking') {
       // eye contact returns as the reply starts, and holds for a moment
       this.wanderYaw = this.wanderPitch = 0;
@@ -90,17 +101,18 @@ export class FaceLife {
     return this.state === 'thinking' ? thinkPhase(this.t - this.stateSince) : null;
   }
 
-  private pickStyle(): ThinkStyle {
-    const acks = (['nod', 'brows', 'inhale'] as const).filter((a) => a !== this.lastAck);
-    const ack = acks[Math.floor(this.rand() * acks.length)]!;
+  private pickStyle(ackGain = 1): ThinkStyle {
+    // always a nod, with a brow flash or an inhale, alternating between turns
+    const ack = this.lastAck === 'brows' ? 'inhale' : this.lastAck === 'inhale' ? 'brows' : this.rand() < 0.5 ? 'brows' : 'inhale';
     this.lastAck = ack;
     const side = this.rand() < 0.5 ? -1 : 1;
     return {
       ack,
+      ackGain,
       side,
       up: 0.4 + this.rand() * 0.6, // how far up (vs sideways) the look-away goes
       tilt: (2 + this.rand() * 2.5) * DEG * (this.rand() < 0.7 ? side : -side),
-      squint: 0.1 + this.rand() * 0.15,
+      squint: 0.12 + this.rand() * 0.15,
       pull: this.rand() < 0.5 ? 'mouthLeft' : 'mouthRight',
     };
   }
@@ -135,13 +147,22 @@ export class FaceLife {
 
     // expression: ease toward the state's targets
     const goal = EXPRESSIONS[s];
+    // into and out of thinking fast enough to read (~110 ms time constant), the other states more gently
+    const rate = s === 'thinking' || s === 'hearing' ? 9 : 4;
     for (const k of new Set([...Object.keys(this.expr), ...Object.keys(goal)])) {
       const c = this.expr[k] ?? 0;
-      this.expr[k] = c + ((goal[k] ?? 0) - c) * (1 - Math.exp(-4 * dt));
+      this.expr[k] = c + ((goal[k] ?? 0) - c) * (1 - Math.exp(-rate * dt));
       morphs[k] = this.expr[k]!;
     }
     const since = t - this.stateSince;
-    const think = s === 'thinking' && this.style ? this.thinkLayer(since, this.style) : null;
+    let think = s === 'thinking' && this.style ? this.thinkLayer(since, this.style) : null;
+    if (think) this.thinkOut = { ...think, k: 1 };
+    else if (this.thinkOut) {
+      const o = this.thinkOut;
+      o.k *= Math.exp(-dt / 0.12);
+      if (o.k < 0.01) this.thinkOut = null;
+      else think = { morphs: Object.fromEntries(Object.entries(o.morphs).map(([k, v]) => [k, v * o.k])), pitch: o.pitch * o.k, yaw: o.yaw * o.k, roll: o.roll * o.k, y: o.y * o.k };
+    }
     if (think) for (const [k, v] of Object.entries(think.morphs)) morphs[k] = (morphs[k] ?? 0) + v;
     if (s === 'speaking') {
       morphs.browInnerUp = (morphs.browInnerUp ?? 0) + speech * 0.25;
@@ -156,13 +177,13 @@ export class FaceLife {
         const st = this.style;
         const ph = thinkPhase(t - this.stateSince);
         if (ph === 'heard') {
-          // eye contact while acknowledging, then look away
-          this.wanderYaw = this.wanderPitch = 0;
-          this.nextWander = this.stateSince + HEARD * (0.6 + this.rand() * 0.5);
+          // eye contact while acknowledging, then a clear look up and to one side from LOOK_AWAY
+          if (t - this.stateSince < LOOK_AWAY) {
+            this.wanderYaw = this.wanderPitch = 0;
+            this.nextWander = this.stateSince + LOOK_AWAY + this.rand() * 0.06;
+          } else this.thinkAway(st, r);
         } else if (ph === 'thinking') {
-          // up and to one side (people look away to think), small re-fixations on that side
-          this.wanderYaw = st.side * (6 + this.rand() * 8) * (1.2 - st.up * 0.5) * DEG;
-          this.wanderPitch = (3 + st.up * 9 + r() * 1.5) * DEG;
+          this.thinkAway(st, r);
           this.nextWander = t + 0.7 + this.rand() * 1.2;
         } else {
           // considering: slow alternation, a glance back toward the visitor, then away (often the other side)
@@ -208,6 +229,13 @@ export class FaceLife {
     };
   }
 
+  /** Up and to one side (people look away to think), big enough to read on a phone; small re-fixations on that side. */
+  private thinkAway(st: ThinkStyle, r: () => number) {
+    this.wanderYaw = st.side * (9 + this.rand() * 6) * (1.2 - st.up * 0.4) * DEG;
+    this.wanderPitch = (5 + st.up * 8 + r() * 1.5) * DEG;
+    this.nextWander = this.t + 0.7 + this.rand() * 1.2;
+  }
+
   /** The thinking sub-phases on top of the base thinking expression: acknowledgement, look-away, considering. */
   private thinkLayer(since: number, st: ThinkStyle) {
     const m: Record<string, number> = {};
@@ -215,33 +243,36 @@ export class FaceLife {
     let yaw = 0;
     let roll = 0;
     let y = 0;
-    // "heard you": within a frame of the end of speech, one of a small nod, an eyebrow flash or an inhale
+    // "heard you": from the provisional end of speech, a nod (sized for a phone screen) with a brow flash or an inhale
     const a = since / HEARD;
-    if (st.ack === 'nod') pitch -= bump(a) * 3.5 * DEG;
-    else if (st.ack === 'brows') {
-      const b = bump(a * 1.15);
-      m.browInnerUp = b * 0.45;
-      m.browOuterUpLeft = m.browOuterUpRight = b * 0.35;
-      m.eyeWideLeft = m.eyeWideRight = b * 0.15;
+    const g = st.ackGain;
+    pitch -= bump(a) * 5 * DEG * g;
+    if (st.ack === 'brows') {
+      const b = bump(a * 1.1) * g;
+      m.browInnerUp = b * 0.55;
+      m.browOuterUpLeft = m.browOuterUpRight = b * 0.45;
+      m.eyeWideLeft = m.eyeWideRight = b * 0.2;
     } else {
-      const b = bump(a);
-      m.jawOpen = b * 0.07;
-      m.mouthShrugUpper = b * 0.1;
-      pitch += b * 1.5 * DEG;
-      y += b * 0.002;
+      // an inhale: lips part, the head rises a little (the chest and shoulders will carry it once there is a body)
+      const b = bump(a * 0.9) * g;
+      m.jawOpen = b * 0.1;
+      m.mouthShrugUpper = b * 0.12;
+      m.browInnerUp = b * 0.2;
+      y += b * 0.003;
     }
-    // look-away styling ramps in after the acknowledgement: squint, a pulled mouth, a tilt toward the averted side
-    const w = ease((since - HEARD * 0.6) / 0.6);
+    // look-away styling ramps in with the look-away: squint, pressed and pulled "hmm" lips, a tilt toward that side
+    const w = ease((since - LOOK_AWAY * 0.8) / 0.35);
     m.eyeSquintLeft = st.squint * w;
     m.eyeSquintRight = st.squint * w * 0.8;
-    m[st.pull] = 0.12 * w;
+    m[st.pull] = 0.15 * w;
+    m.mouthRollLower = 0.08 * w;
     roll += st.tilt * w;
-    yaw += st.side * 2 * DEG * w;
+    yaw += st.side * 3 * DEG * w;
     // considering: a slower, inward "hmm" mouth (lips rolled and pressed), one brow working, the chin up a touch
     const c = ease((since - CONSIDER) / 1.2);
     if (c > 0) {
       const slow = 0.5 + 0.5 * noise(since * 0.6, 7);
-      m.mouthRollLower = 0.18 * c;
+      m.mouthRollLower = (m.mouthRollLower ?? 0) + 0.12 * c;
       m.mouthShrugLower = 0.15 * c * slow;
       m.mouthPressLeft = m.mouthPressRight = 0.12 * c;
       m[st.side > 0 ? 'browDownRight' : 'browDownLeft'] = 0.15 * c;

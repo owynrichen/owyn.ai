@@ -31,7 +31,8 @@ stateDiagram-v2
   [*] --> intro
   intro --> idle: tap
   idle --> hearing: speech starts (VAD / push-to-talk)
-  hearing --> thinking: audio.end sent
+  hearing --> thinking: speech pauses (VAD, provisional) or audio.end sent
+  thinking --> hearing: speech resumes before the utterance was sent
   hearing --> idle: too short (audio.cancel)
   idle --> thinking: text.input
   thinking --> speaking: audio.start
@@ -48,14 +49,20 @@ come every 2-6 s (160 ms, sometimes doubled) and on attention shifts and large s
 
 ### Thinking sub-phases
 
-`thinking` is split by time since the visitor stopped (`life.ts thinkPhase`, shown as `think` in `?debug=1`), with
+`thinking` starts provisionally (owyn-cfg.10) as soon as the VAD sees `VAD_PAUSE_MS` (160 ms, `?pause=`) of
+non-speech inside an utterance (`voice.ts onSpeechPause`): ~150-200 ms after the visitor stops, not after the 500 ms
+hangover or the server's `input.endpoint`. If they go on (`onSpeechResume`) the face goes back to `hearing`: the
+thinking layer fades out over ~120 ms and eye contact returns at once, and a re-entry within 2 s gets a half-size
+nod (it reads as a listener's backchannel). The utterance being sent then keeps `thinking` without restarting it.
+
+`thinking` is split by time since it started (`life.ts thinkPhase`, shown as `think` in `?debug=1`), with
 a style randomised per turn (acknowledgement, side, how far up, tilt, squint, which corner of the mouth pulls) so
 consecutive turns differ:
 
 | Phase | When | Face and head |
 | --- | --- | --- |
-| heard | 0-0.55 s, from the first frame | eye contact held; one of a small nod (3.5°), an eyebrow flash (`browInnerUp`, `browOuterUp*`, `eyeWide*`) or an inhale (`jawOpen`, `mouthShrugUpper`, chin up), never the same twice in a row |
-| thinking | 0.55-2.5 s | eyes up and to one side with small re-fixations; `eyeSquint*`, `mouthLeft`/`mouthRight`, a head tilt and turn toward that side, on top of the base thinking brows and pressed lips |
+| heard | 0-0.45 s, from the first frame | eye contact held for 0.3 s; a 5° nod (bottom at ~0.22 s) with, alternating between turns, an eyebrow flash (`browInnerUp`, `browOuterUp*`, `eyeWide*`) or an inhale (`jawOpen`, `mouthShrugUpper`, head rises); sized for a phone screen |
+| thinking | from 0.3 s (`LOOK_AWAY`) to 2.5 s | eyes clearly up (5-13°) and to one side (9-18°) with small re-fixations; `eyeSquint*`, pressed and pulled "hmm" lips (`mouthLeft`/`mouthRight`, `mouthRollLower`), a head tilt and 3° turn toward that side, on top of the base thinking furrow (`browDown*` 0.32) and pressed lips; the base expression eases in with a ~110 ms time constant |
 | considering | past 2.5 s | slower look-aways that sometimes switch sides, with glances back at the visitor; a "hmm" mouth (`mouthRollLower`, `mouthShrugLower`, `mouthPress*`), one brow down, chin up a touch |
 | hand-off | `audio.start` | eye contact returns at once and holds ~1-2 s (the reply is scheduled ~80 ms, `PLAYER_LEAD_MS`, after `audio.start`, so the eyes land just before the first sound) |
 
@@ -78,23 +85,34 @@ ELEVENLABS_API_KEY="$(sops -d --extract '["stringData"]["ELEVENLABS_API_KEY"]' d
 
 The client decodes them all after the first tap. **The client decides** (`FillerScheduler`): the threshold has to
 fire with zero network delay (on a phone, a server-sent "play a filler" would arrive late or together with the
-audio it is meant to cover), and the server's existing turn messages already tell the client everything it needs, so
-the protocol is unchanged (still 3). Policy, measured from `audio.end`:
+audio it is meant to cover). The server only adds a hint, `turn.slow` (session-protocol.md; additive, still protocol
+3). Policy, measured from the **true end of speech** (the VAD's last speech frame, `voice.lastSpeechEndAt`; before
+owyn-cfg.10 it was `audio.end`, 0.3-0.7 s later):
 
 - only voice turns while the service is `normal`: no fillers for typed input (the visitor is reading the screen and
   the thinking face is enough), `text_only` or `closed`;
 - before `transcript.final`, only noncommittal `early` clips ("hmm", "so...", an inhale) and only after at least
   0.6 s of actual speech; an empty transcript ends the turn's fillers, a non-empty one opens the whole list;
-- the first, short, clip from 2 s (`FILLER_SHORT_AFTER_MS`; was 750 ms before the latency work brought the first
-  reply audio to ~1.5-2.5 s, so fillers now only cover the slow tail; `?fillers=<ms>` to try other values,
-  `?fillers=0` off); a long one (or the inhale) only past 4 s (`FILLER_LONG_AFTER_MS`), at least 600 ms after the previous clip ends; at most two per turn; none of the last three
-  clips again;
+- the first, short, clip from 750 ms once `turn.slow` arrived (`FILLER_SHORT_HINT_MS`; the server sends it when no
+  reply text reached TTS within `TURN_SLOW_HINT_MS` = 450 ms of the turn's start, or the LLM falls back), otherwise
+  from 1.8 s (`FILLER_SHORT_AFTER_MS`; `?fillers=<ms>` to try other values, `?fillers=0` off); a long one (or the
+  inhale) from 2.5 s (`FILLER_LONG_AFTER_MS`, the fallback turns land at ~3-3.6 s), at least 600 ms after the
+  previous clip ends; at most two per turn; none of the last three clips again;
 - `ui.command`, `audio.start`, `turn.end`, an error, a barge-in or a disconnect stop the scheduler. A clip already
-  playing finishes and the reply starts 60 ms after it (`player.ts handOff`) rather than cutting a phrase mid-word;
-  a clip with more than 2.5 s left would fade out over 120 ms instead.
+  playing never holds the reply back more than 150 ms (`player.ts MAX_DELAY`): one ending within that finishes (plus
+  20 ms), a longer one stops at its next word gap (envelope under a tenth of its peak) with a 20 ms fade, or fades
+  out over 60 ms at once when there is no gap in time.
+- The clip bytes are fetched at page load and decoded right after the first tap, which also plays a one-sample
+  silent buffer to warm the iOS output path.
 - While a clip plays the VAD runs in its strict (owner-speaking) mode, so the speaker's echo can't count as a barge-in.
 
-Measured locally (headless Chrome, `scripts/check-page.ts --voice`, prod engines, 4.5 s question): the first real
+Measured locally (owyn-cfg.10, headless Chrome, `scripts/check-page.ts --voice`, prod engines and knobs, three
+questions x 3, times from the true end of speech): before, `thinking` at 370-590 ms (p50 495; only on the VAD's
+end or `input.endpoint`), fillers on 2 of 9 turns at ~2.45-2.5 s, one delaying the reply by 455 ms; after, the
+provisional reaction at 125-212 ms (p50 155), `turn.slow` at 0.82-1.15 s, the short filler on 9 of 9 turns at
+0.83-1.16 s (p50 0.97 s), the reply's first sample 1.45-3.3 s (p50 2.05 s) at most 70 ms after its lead.
+
+Older (4.5 s question, phase 1): the first real
 audio arrived 2.3-3.4 s after the end of speech (6.8-7.9 s on slow STT runs); with fillers the first sound came at
 755-770 ms and the face reacts on the first frame.
 

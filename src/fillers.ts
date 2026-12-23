@@ -7,6 +7,8 @@ import type { ServiceState } from '../shared/protocol';
 export type FillerOptions = {
   /** ms after the end of speech before a short filler may play */
   shortAfterMs: number;
+  /** ms after the end of speech before a short filler may play once the server said the reply is slow (turn.slow) */
+  shortHintMs: number;
   /** ms after the end of speech before a long ("considering") filler may play */
   longAfterMs: number;
   /** most fillers in one turn */
@@ -17,9 +19,11 @@ export type FillerOptions = {
   earlySpeechSeconds: number;
 };
 
-// replies now start ~1.5-2.5 s after the end of speech (docs/architecture/latency.md), so a filler only covers the
-// slow tail; FILLER_SHORT_AFTER_MS / FILLER_LONG_AFTER_MS override these from the server
-export const DEFAULT_FILLER_OPTIONS: FillerOptions = { shortAfterMs: 2000, longAfterMs: 4000, maxPerTurn: 2, noRepeat: 3, earlySpeechSeconds: 0.6 };
+// all from the true end of speech (the VAD's last speech frame). Phase 2 replies start ~1.5-2 s after it, slow ones
+// (the LLM first-token fallback) ~3-3.6 s: a short acknowledgement at ~750 ms once the server says the reply isn't
+// close (turn.slow), otherwise at 1.8 s; a long one from 2.5 s. FILLER_SHORT_AFTER_MS, FILLER_SHORT_HINT_MS and
+// FILLER_LONG_AFTER_MS override these from the server (docs/architecture/client.md, Fillers)
+export const DEFAULT_FILLER_OPTIONS: FillerOptions = { shortAfterMs: 1800, shortHintMs: 750, longAfterMs: 2500, maxPerTurn: 2, noRepeat: 3, earlySpeechSeconds: 0.6 };
 
 /** ?fillers=0 turns them off, ?fillers=<ms> sets the short threshold (for trying it out). */
 export function fillerOptionsFrom(param: string | null): FillerOptions | null {
@@ -41,6 +45,7 @@ export class FillerScheduler {
   private played: FillerClip[] = [];
   private recent: string[] = [];
   private busyUntil = 0;
+  private slow = false;
 
   constructor(
     private clips: FillerClip[],
@@ -52,9 +57,13 @@ export class FillerScheduler {
     this.clips = clips;
   }
 
-  /** The visitor finished speaking (audio.end sent). Typed turns and degraded service never get fillers. */
-  begin(now: number, opts: { voice: boolean; service: ServiceState; speechSeconds?: number }) {
-    this.start = now;
+  /**
+   * The visitor's utterance was sent; `endOfSpeech` is when they really stopped talking (thresholds count from there).
+   * Typed turns and degraded service never get fillers.
+   */
+  begin(endOfSpeech: number, opts: { voice: boolean; service: ServiceState; speechSeconds?: number }) {
+    this.start = endOfSpeech;
+    this.slow = false;
     this.eligible = false;
     this.early = (opts.speechSeconds ?? 0) >= this.o.earlySpeechSeconds;
     this.played = [];
@@ -67,6 +76,11 @@ export class FillerScheduler {
     if (this.done) return;
     if (text.trim()) this.eligible = true;
     else this.done = true;
+  }
+
+  /** turn.slow: the server says the reply is not close, so the short filler may start from `shortHintMs`. */
+  slowHint() {
+    this.slow = true;
   }
 
   /** ui.command, first real audio, turn.end, interrupt, error, disconnect. */
@@ -84,7 +98,7 @@ export class FillerScheduler {
     const waited = now - this.start;
     let pool: FillerClip[];
     if (waited >= this.o.longAfterMs && !this.played.some((c) => c.kind !== 'short')) pool = this.clips.filter((c) => c.kind !== 'short');
-    else if (waited >= this.o.shortAfterMs && !this.played.length) pool = this.clips.filter((c) => c.kind === 'short');
+    else if (waited >= (this.slow ? Math.min(this.o.shortHintMs, this.o.shortAfterMs) : this.o.shortAfterMs) && !this.played.length) pool = this.clips.filter((c) => c.kind === 'short');
     else return null;
     if (!this.eligible) pool = pool.filter((c) => c.early);
     const fresh = pool.filter((c) => !this.recent.includes(c.id));
@@ -99,16 +113,35 @@ export class FillerScheduler {
   }
 }
 
-/** Loads the manifest and decodes every clip up front (small: about 70 KB in all), so playback is instant. */
-export async function loadFillers(ctx: AudioContext, base = '/fillers/'): Promise<{ clips: FillerClip[]; buffers: Map<string, AudioBuffer> }> {
+/** Fetches the manifest and every clip's bytes (small: about 70 KB in all); can run before the first tap. */
+export async function fetchFillers(base = '/fillers/'): Promise<{ manifest: FillerManifest; data: Map<string, ArrayBuffer> }> {
   const res = await fetch(`${base}manifest.json`);
   if (!res.ok) throw new Error(`fillers: HTTP ${res.status}`);
-  const m = (await res.json()) as FillerManifest;
+  const manifest = (await res.json()) as FillerManifest;
+  const data = new Map<string, ArrayBuffer>();
+  await Promise.all(
+    manifest.clips.map(async (c) => {
+      try {
+        const r = await fetch(base + c.file);
+        if (r.ok) data.set(c.id, await r.arrayBuffer());
+      } catch (err) {
+        console.info('filler unavailable:', c.id, err);
+      }
+    }),
+  );
+  return { manifest, data };
+}
+
+/** Decodes every clip up front (after the first tap: decoding needs the AudioContext), so playback is instant. */
+export async function loadFillers(ctx: AudioContext, fetched: ReturnType<typeof fetchFillers> = fetchFillers()): Promise<{ clips: FillerClip[]; buffers: Map<string, AudioBuffer> }> {
+  const { manifest: m, data: bytes } = await fetched;
   const buffers = new Map<string, AudioBuffer>();
   await Promise.all(
     m.clips.map(async (c) => {
       try {
-        const data = await (await fetch(base + c.file)).arrayBuffer();
+        const raw = bytes.get(c.id);
+        if (!raw) return;
+        const data = raw.slice(0); // decodeAudioData detaches its input
         // callback form too: older iOS Safari has no promise-returning decodeAudioData
         const buf = await new Promise<AudioBuffer>((ok, fail) => {
           const p = ctx.decodeAudioData(data, ok, fail);

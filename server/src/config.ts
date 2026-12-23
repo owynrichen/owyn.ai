@@ -60,6 +60,9 @@ export const config = {
     // after audio.end, wait this long for the stream's final transcript before falling back to batch STT
     streamFallbackMs: Number(env('STT_STREAM_FALLBACK_MS', '1500')),
   },
+  // turn.slow hint: a live turn with no reply chunk released to TTS this long after it started (0 = never; the LLM
+  // falling back always sends it), so the client may play a short filler early
+  turnSlowHintMs: Number(env('TURN_SLOW_HINT_MS', '450')),
   // speculative LLM start on the streaming STT's eager end of turn (needs STT_MODE=stream and STT_EAGER_EOT_THRESHOLD):
   // nothing is released until the end of turn confirms the transcript; caps bound the wasted tokens
   speculation: {
@@ -91,6 +94,8 @@ export const config = {
         ['bargeMs', 'VAD_BARGE_MS'],
         ['playerLeadMs', 'PLAYER_LEAD_MS'],
         ['fillerShortAfterMs', 'FILLER_SHORT_AFTER_MS'],
+        ['fillerShortHintMs', 'FILLER_SHORT_HINT_MS'],
+        ['pauseMs', 'VAD_PAUSE_MS'],
         ['fillerLongAfterMs', 'FILLER_LONG_AFTER_MS'],
         ['lipAnticipationMs', 'LIP_ANTICIPATION_MS'],
         ['lipAttackMs', 'LIP_ATTACK_MS'],

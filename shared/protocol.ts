@@ -57,6 +57,12 @@ export type ServerMessage =
    * `/api/config` voice.serverEndpoint is true.
    */
   | { type: 'input.endpoint' }
+  /**
+   * additive hint (optional, protocol 3): the reply won't be ready soon (no reply text released to TTS within
+   * TURN_SLOW_HINT_MS of the turn's start: `pending`; or the LLM is falling back: `fallback`), so the client may cover
+   * the wait with a filler earlier. At most once per reason per turn; never after the turn's first audio.
+   */
+  | { type: 'turn.slow'; reason: 'pending' | 'fallback' }
   /** a voice command matched on the final transcript; it never reaches the LLM */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }
@@ -105,6 +111,10 @@ export type VoiceTuning = {
   /** filler thresholds, ms after the end of speech (src/fillers.ts) */
   fillerShortAfterMs?: number;
   fillerLongAfterMs?: number;
+  /** short filler threshold once turn.slow arrived (ms after the end of speech) */
+  fillerShortHintMs?: number;
+  /** silence (ms) before the face shows a provisional "heard you" (src/voice.ts onSpeechPause) */
+  pauseMs?: number;
   /** lip-sync timing (src/lipsync.ts LipSyncOptions): anticipation, dominance attack/release, smoothing, extra latency (ms) */
   lipAnticipationMs?: number;
   lipAttackMs?: number;

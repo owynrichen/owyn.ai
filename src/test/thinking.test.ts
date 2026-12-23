@@ -189,3 +189,72 @@ describe('FaceLife thinking', () => {
     for (let i = 1; i < styles.length; i++) expect(styles[i]).not.toBe(styles[i - 1]);
   });
 });
+
+describe('FillerScheduler: phase-2 timing (from the true end of speech)', () => {
+  it('starts a short acknowledgement from shortHintMs once the server says the reply is slow, else from shortAfterMs', () => {
+    const o = DEFAULT_FILLER_OPTIONS;
+    expect(o.shortHintMs).toBeLessThanOrEqual(900);
+    expect(o.longAfterMs).toBeLessThanOrEqual(2600);
+    const first = (hintAt: number | null) => {
+      const s = new FillerScheduler(CLIPS, o, seq(0));
+      s.begin(0, { voice: true, service: 'normal', speechSeconds: 2 });
+      for (let t = 0; t <= 5000; t += 10) {
+        if (t === 450) s.transcript('what do you do?');
+        if (t === hintAt) s.slowHint();
+        const c = s.tick(t);
+        if (c) return [t, c.kind] as const;
+      }
+      return null;
+    };
+    expect(first(900)).toEqual([900, 'short']); // hint after the threshold: plays as it arrives
+    expect(first(500)).toEqual([o.shortHintMs, 'short']);
+    expect(first(null)).toEqual([o.shortAfterMs, 'short']);
+  });
+
+  it('a new turn forgets the previous turn\'s hint', () => {
+    const s = new FillerScheduler(CLIPS, DEFAULT_FILLER_OPTIONS, seq(0));
+    s.begin(0, { voice: true, service: 'normal' });
+    s.slowHint();
+    s.begin(10_000, { voice: true, service: 'normal' });
+    s.transcript('hi');
+    expect(s.tick(10_000 + DEFAULT_FILLER_OPTIONS.shortHintMs + 10)).toBe(null);
+  });
+});
+
+describe('FaceLife: provisional "heard" reaction', () => {
+  it('nods clearly within ~250 ms and looks up and away within ~350 ms', () => {
+    for (const r of [0.1, 0.5, 0.9]) {
+      const life = new FaceLife(() => r);
+      const gaze = new Gaze();
+      life.setState('hearing');
+      const before = step(life, gaze, 1);
+      life.setState('thinking');
+      const f = step(life, gaze, 0.22);
+      expect(before.headPitch - f.headPitch, `nod, rand ${r}`).toBeGreaterThan(3 * (Math.PI / 180));
+      step(life, gaze, 0.13);
+      expect(gaze.offsetPitch, `look up, rand ${r}`).toBeGreaterThan(4 * (Math.PI / 180));
+      expect(Math.abs(gaze.offsetYaw), `look aside, rand ${r}`).toBeGreaterThan(5 * (Math.PI / 180));
+    }
+  });
+
+  it('eases back to listening without a jump when the visitor goes on', () => {
+    const life = new FaceLife(seq(0.3, 0.7));
+    const gaze = new Gaze();
+    life.setState('hearing');
+    let prev = step(life, gaze, 1);
+    life.setState('thinking');
+    prev = step(life, gaze, 0.2); // mid-nod
+    life.setState('hearing');
+    let worstPitch = 0;
+    let worstMorph = 0;
+    for (let i = 0; i < 30; i++) {
+      const f = life.update(1 / 60, gaze);
+      worstPitch = Math.max(worstPitch, Math.abs(f.headPitch - prev.headPitch));
+      for (const k of new Set([...Object.keys(f.morphs), ...Object.keys(prev.morphs)])) if (!k.startsWith('eyeBlink')) worstMorph = Math.max(worstMorph, Math.abs((f.morphs[k] ?? 0) - (prev.morphs[k] ?? 0)));
+      prev = f;
+    }
+    expect(worstPitch).toBeLessThan(0.6 * (Math.PI / 180)); // per frame
+    expect(worstMorph).toBeLessThan(0.1);
+    expect(gaze.offsetYaw).toBeLessThan(2 * (Math.PI / 180)); // eye contact
+  });
+});

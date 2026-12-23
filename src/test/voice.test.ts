@@ -160,3 +160,52 @@ describe('gaze', () => {
     expect(p.headYaw + p.eyeYaw).toBeCloseTo(yaw, 1);
   });
 });
+
+describe('VoiceInput provisional pause', () => {
+  it('reports a pause ~pauseMs after the last speech frame, a resume when speech returns, and the true end of speech', () => {
+    let now = 0;
+    const log: string[] = [];
+    let pauseAt = -1;
+    const v = new VoiceInput({
+      sendAudio: () => true,
+      sendEnd: () => void log.push('end'),
+      sendCancel: () => log.push('cancel'),
+      onSpeechStart: () => log.push('start'),
+      onSpeechEnd: (sent) => log.push(sent ? 'sent' : 'dropped'),
+      onSpeechPause: (at) => {
+        pauseAt = at;
+        log.push(`pause@${now}`);
+      },
+      onSpeechResume: () => log.push(`resume@${now}`),
+      now: () => now,
+      vad: { hangoverMs: 500, extendMs: 0 },
+    });
+    v.setMode('handsfree');
+    const feed = (amp: number, n: number) => {
+      for (let i = 0; i < n; i++) {
+        now += 20;
+        v.frame(frame(amp));
+      }
+    };
+    feed(QUIET, 50);
+    feed(LOUD, 40); // speech until t = 1800
+    feed(QUIET, 10); // a 200 ms mid-sentence pause
+    feed(LOUD, 20); // speech until t = 2400
+    feed(QUIET, 30);
+    expect(log).toEqual(['start', 'pause@1960', 'resume@2020', 'pause@2560', 'end', 'sent']);
+    expect(pauseAt).toBe(2400);
+    expect(v.lastSpeechEndAt).toBe(2400);
+  });
+});
+
+describe('ConvState provisional thinking', () => {
+  it('goes hearing -> thinking on a pause, back on a resume, and stays thinking when the utterance is sent', () => {
+    let s: ConvState = next('hearing', { type: 'speechPause' });
+    expect(s).toBe('thinking');
+    expect(next(s, { type: 'speechResume' })).toBe('hearing');
+    expect(next(s, { type: 'speechEnd', sent: true })).toBe('thinking');
+    expect(next(s, { type: 'speechEnd', sent: false })).toBe('idle');
+    s = next('speaking', { type: 'speechPause' });
+    expect(s).toBe('speaking');
+  });
+});

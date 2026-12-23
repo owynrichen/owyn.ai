@@ -131,6 +131,11 @@ export class EnergyVad {
     return null;
   }
 
+  /** ms of non-speech since the last speech frame while an utterance is open (0 when the last frame was speech). */
+  get silentMs(): number {
+    return this.speaking ? this.run : 0;
+  }
+
   /** Does the utterance so far look mid-phrase (see `extendMs`)? */
   unfinished(): boolean {
     if (this.o.extendMs <= 0) return false;

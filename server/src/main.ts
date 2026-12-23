@@ -535,6 +535,7 @@ function runSession(ws: WebSocket, ip: string) {
       live = true;
       wasted = null;
       started = performance.now(); // turn times run from the confirmed end of turn, like a normal turn
+      armSlow();
       const seconds = pcm.length / 2 / inputRate;
       sttSeconds += seconds;
       meter('stt', streamStt!.model, seconds);
@@ -544,6 +545,17 @@ function runSession(ws: WebSocket, ip: string) {
     });
     let firstAudio = 0;
     let firstText = 0;
+    // turn.slow (shared/protocol.ts): once per reason, only while live and before the first audio
+    const slowSent = new Set<string>();
+    const slow = (reason: 'pending' | 'fallback') => {
+      if (!live || firstAudio || ctl.signal.aborted || slowSent.has(reason)) return;
+      slowSent.add(reason);
+      send({ type: 'turn.slow', reason });
+    };
+    const armSlow = () => {
+      if (config.turnSlowHintMs > 0) setTimeout(() => !marks.first_release && slow('pending'), config.turnSlowHintMs).unref?.();
+    };
+    if (!spec) armSlow();
     let sttMs = 0;
     const marks: Partial<Record<TurnMark, number>> = {};
     let text = '';
@@ -652,6 +664,7 @@ function runSession(ws: WebSocket, ip: string) {
           llmModel: (model) => (models.llm = model),
           llmFailure: (model, reason) => {
             metrics.llmFailures.inc({ model, reason });
+            if (reason !== 'mid_reply') slow('fallback');
             console.warn(`session ${sessionId.slice(0, 8)} llm ${model} ${reason}${reason === 'mid_reply' ? ': reply cut short' : ': falling back'}`);
           },
           mark: (m) => (marks[m] ??= performance.now()),
