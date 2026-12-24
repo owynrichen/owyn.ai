@@ -278,3 +278,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   there rather than adding a second corrective like `lipSeal`.
 - **Teeth are lit as in an open mouth** (AO baked open, no shadow map). A slightly bright tooth in a thin slit is a smaller
   error than black teeth in every sound.
+- 2026-12-24 — Keep the N563VW tail number in the persona and knowledge. Owyn's call after the FAA-registry note: the registry is public anyway; masking it in moderation (public-facts) stays.
