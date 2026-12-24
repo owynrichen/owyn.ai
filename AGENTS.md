@@ -8,7 +8,8 @@ Read before doing anything:
 1. `bd ready` / `bd prime`: what's open and what's next.
 2. `docs/PLAN.md`: architecture and phases. `docs/STATUS.md`: snapshot of where things stand.
 3. `docs/DECISIONS.md`: settled choices; don't relitigate without reason.
-4. `docs/architecture/deploy.md` (deploy, secrets) and `docs/art/pipeline.md` (likeness pipeline).
+4. `README.md` (overview and where everything lives), `docs/architecture/README.md` (index of the architecture
+   pages) and `docs/art/pipeline.md` (likeness pipeline).
 
 ## Architecture rules
 
@@ -17,9 +18,22 @@ Read before doing anything:
 - The persona is a replaceable Markdown file (`PERSONA_FILE`, the `owyn-persona` ConfigMap in the cluster). Never
   hard-code persona text in code.
 - Secrets: SOPS-encrypted in `deploy/k8s/**/secret.enc.yaml` or a gitignored `.env`; never in code, logs or docs.
-- A change to a system, protocol, data format, pipeline, security boundary or CI job updates the relevant
-  `docs/architecture/` page in the same change. Validate new or changed Mermaid diagrams with
-  `npx -y -p @mermaid-js/mermaid-cli mmdc -i <file> -o <tmp>`.
+
+## Documentation is part of "done"
+
+Every change keeps the docs true in the same commit; a change isn't finished until they match the code:
+- **Architecture pages:** a change to a system, protocol, data format, pipeline, setting, security boundary, deploy
+  manifest or CI job updates the relevant `docs/architecture/` (or `docs/art/`) page, and bumps its `Last reviewed:`
+  date. New pages are added to the index in `docs/architecture/README.md`. Validate new or changed Mermaid diagrams
+  with `npx -y -p @mermaid-js/mermaid-cli mmdc -i <file> -o <tmp>`.
+- **README.md:** update it when the change affects anything it describes: features, how to run or deploy, commands,
+  the repo layout, or the list of docs. Keep links pointing at files that exist.
+- **Settings:** a new or changed setting goes in `src/settings/registry.ts` and `docs/architecture/settings.md` is
+  regenerated (`npx tsx scripts/settings-doc.ts`).
+- **Decisions and status:** non-obvious choices go in `docs/DECISIONS.md`; phase or direction changes in
+  `docs/STATUS.md` and `docs/PLAN.md`.
+- Cross-reference instead of duplicating: link to the page that owns a topic rather than copying it.
+- Before handing off, check that every doc you touched still links to real paths and doesn't describe removed behaviour.
 
 ## Commands
 
