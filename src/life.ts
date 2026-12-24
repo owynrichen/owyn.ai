@@ -2,6 +2,7 @@
 // thinking / speaking states shown on the face (ARKit keys and small head poses), never in UI.
 import type { ConvState } from './state';
 import type { Gaze } from './gaze';
+import { NO_PROSODY, type Prosody } from './prosody';
 
 export type LifeFrame = {
   morphs: Record<string, number>;
@@ -143,8 +144,8 @@ export class FaceLife {
     };
   }
 
-  /** `speech` is the current mouth openness 0..1 while Owyn talks (drives emphasis nods and brow raises). */
-  update(dt: number, gaze: Gaze, speech = 0): LifeFrame {
+  /** `beat`: emphasis on the stressed syllable being said (brow pulse, nod). */
+  update(dt: number, gaze: Gaze, beat: Prosody = NO_PROSODY): LifeFrame {
     this.t += dt;
     const t = this.t;
     const s = this.state;
@@ -190,10 +191,10 @@ export class FaceLife {
       else think = { morphs: Object.fromEntries(Object.entries(o.morphs).map(([k, v]) => [k, v * o.k])), pitch: o.pitch * o.k, yaw: o.yaw * o.k, roll: o.roll * o.k, y: o.y * o.k };
     }
     if (think) for (const [k, v] of Object.entries(think.morphs)) morphs[k] = (morphs[k] ?? 0) + v;
-    if (s === 'speaking') {
-      morphs.browInnerUp = (morphs.browInnerUp ?? 0) + speech * 0.25;
-      morphs.browOuterUpLeft = speech * 0.15;
-      morphs.browOuterUpRight = speech * 0.15;
+    if (beat.brow) {
+      morphs.browInnerUp = (morphs.browInnerUp ?? 0) + beat.brow * 0.22;
+      morphs.browOuterUpLeft = (morphs.browOuterUpLeft ?? 0) + beat.brow * 0.16;
+      morphs.browOuterUpRight = (morphs.browOuterUpRight ?? 0) + beat.brow * 0.13;
     }
 
     // eye wander: idle glances; thinking looks up and away; hearing holds eye contact
@@ -259,7 +260,7 @@ export class FaceLife {
     return {
       morphs,
       headYaw: noise(t * 0.5, 1) * 1.5 * DEG * amp + (think?.yaw ?? 0) + this.wanderYaw * 0.35 * wk + extra.yaw,
-      headPitch: noise(t * 0.5, 2) * 1 * DEG * amp + breath * 0.4 * DEG - speech * 2.5 * DEG - lean * 2 * DEG + (think?.pitch ?? 0) + extra.pitch,
+      headPitch: noise(t * 0.5, 2) * 1 * DEG * amp + breath * 0.4 * DEG - beat.nod * 2.5 * DEG - lean * 2 * DEG + (think?.pitch ?? 0) + extra.pitch,
       headRoll: noise(t * 0.4, 3) * 1 * DEG + lean * 4 * DEG + (think?.roll ?? 0) + extra.roll,
       headY: breath * 0.0015 + (think?.y ?? 0) + extra.y,
       headZ: lean * 0.01,

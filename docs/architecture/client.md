@@ -151,6 +151,10 @@ All knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=
 `?lipAttack=`, `?lipRelease=`, `?lipJaw=`, `?lipEnv=`, `?lipGain=` (1.25: coarticulation averages vowels down), `?lipSmooth=`, `?lipLatency=`. `?debug=1` also draws a live
 plot (bottom left) of the applied mouth weights and the envelope, with the reported output/base latency.
 
+**Emphasis** (`src/prosody.ts`): stressed vowels of content words (`stress` 1) get a brow pulse, at most one per
+0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. It follows the same clock as the mouth
+(`LIP_PROSODY`, `?lipProsody=`). This replaced brows and nods driven by how far the mouth opened.
+
 **Measuring and timing.** `npx tsx tools/lipsync/eval.ts` measures the lips on the head's geometry against the audio
 and its forced alignment (results: [lipsync-spec.md](lipsync-spec.md#42-results)); `tools/lipsync/strips.ts` renders
 clay frame strips. `tools/lipsync/align.ts` runs Montreal Forced Aligner offline over the test and pre-baked clips;

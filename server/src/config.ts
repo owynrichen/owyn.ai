@@ -107,6 +107,7 @@ export const config = {
         ['lipSmoothMs', 'LIP_SMOOTH_MS'],
         ['lipLatencyMs', 'LIP_LATENCY_MS'],
         ['lipRefineMs', 'LIP_REFINE_MS'],
+        ['lipProsody', 'LIP_PROSODY'],
         ['lipJaw', 'LIP_JAW'],
         ['lipEnvelope', 'LIP_ENVELOPE'],
         ['lipGain', 'LIP_GAIN'],

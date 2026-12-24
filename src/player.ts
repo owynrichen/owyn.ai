@@ -1,6 +1,7 @@
 // Plays a turn's streamed PCM16 audio gaplessly on the Web Audio clock and turns the timed viseme track (or, when an
 // engine sends none, the audio amplitude) into mouth weights for the avatar.
 import type { Viseme } from '../shared/protocol';
+import { NO_PROSODY, prosodyAt, type Prosody } from './prosody';
 import { DEFAULT_LIPSYNC, Envelope, envelopeOf, lipWeights, type LipSyncOptions, type VisemeWeights } from './lipsync';
 
 export type { VisemeWeights } from './lipsync';
@@ -232,6 +233,17 @@ export class SpeechPlayer {
     const f = this.filler;
     if (f && now < f.end + 0.2) return lipWeights(f.track, now - f.start, { ...this.lip, aligned: true }, f.env);
     return {};
+  }
+
+  /** Emphasis (brows, nod) for "now", from the same track and clock as weights(). */
+  prosody(): Prosody {
+    if (!this.ctx || !(this.lip.prosody > 0)) return NO_PROSODY;
+    const now = this.audibleTime();
+    const t = now - this.turnStart;
+    let p = NO_PROSODY;
+    if (this.turnStart && t >= -0.2 && now < this.nextTime + 0.5) p = prosodyAt(this.track, t, this.env);
+    else if (this.filler && now < this.filler.end + 0.5) p = prosodyAt(this.filler.track, now - this.filler.start, this.filler.env);
+    return { brow: p.brow * this.lip.prosody, nod: p.nod * this.lip.prosody };
   }
 
   /** Fallback lip-sync for engines without alignment: loudness opens the jaw. */

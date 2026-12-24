@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
+import { beats, prosodyAt } from '../prosody';
 import { closureShift, DEFAULT_LIPSYNC, Envelope, lipSyncOptions, lipWeights, visemesToArkit } from '../lipsync';
 
 const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0 };
@@ -111,5 +112,24 @@ describe('heads and knobs', () => {
     expect(o.jaw).toBe(0.1);
     expect(o.envelope).toBe(0);
     expect(o.releaseMs).toBe(DEFAULT_LIPSYNC.releaseMs);
+  });
+});
+
+describe('prosody', () => {
+  const track = wordsToVisemes(['the', 'really', 'big', 'purple', 'dog', 'jumped', 'over', 'it'].map((word, i) => ({ word, start: i * 0.35, end: i * 0.35 + 0.3 })));
+  it('emphasises some stressed syllables of content words, not every one', () => {
+    const b = beats(track);
+    const stressed = track.filter((x) => x.stress === 1);
+    expect(b.length).toBeGreaterThan(1);
+    expect(b.length).toBeLessThan(stressed.length);
+    expect(b.filter((x) => x.nod).length).toBeLessThan(b.length);
+    for (let i = 1; i < b.length; i++) expect(b[i]!.t - b[i - 1]!.t).toBeGreaterThanOrEqual(0.7);
+    // nothing on the function word at the start
+    expect(b[0]!.t).toBeGreaterThanOrEqual(0.35);
+  });
+  it('pulses smoothly around the beat', () => {
+    const [b] = beats(track);
+    expect(prosodyAt(track, b!.t + 0.05).brow).toBeCloseTo(1, 1);
+    expect(prosodyAt(track, b!.t - 0.3).brow).toBe(0);
   });
 });

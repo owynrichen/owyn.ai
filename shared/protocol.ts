@@ -150,6 +150,8 @@ export type VoiceTuning = {
   lipLatencyMs?: number;
   /** how far a phoneme onset may move to meet the audio, ms (0 = off) */
   lipRefineMs?: number;
+  /** strength of brow pulses and nods on stressed syllables (1 = default, 0 = off) */
+  lipProsody?: number;
   /** extra jawOpen on top of the viseme keys, and how much loudness scales the opening (0..1) */
   lipJaw?: number;
   lipEnvelope?: number;

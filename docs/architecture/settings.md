@@ -49,6 +49,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?lipGain=` | Gain | number 0..3 (step 0.05) | auto | live | advanced, debug-only | Overall mouth opening. Auto: the server's LIP_* value. |
 | `?lipSmooth=` | Smoothing | number 0..200 (step 5, ms) | auto | live | advanced, debug-only | Morph smoothing. Auto: the server's LIP_* value. |
 | `?lipRefine=` | Onset refinement | number 0..150 (step 5, ms) | auto | live | advanced, debug-only | How far a phoneme's start may move to meet the audio (0 = off). Auto: the server's LIP_* value. |
+| `?lipProsody=` | Emphasis | number 0..2 (step 0.05) | auto | live | advanced, debug-only | Brow pulses and small nods on stressed syllables (0 = off). Auto: the server's LIP_* value. |
 | `?lipLatency=` | Latency | number -200..300 (step 5, ms) | auto | live | advanced, debug-only | Extra audio latency compensation. Auto: the server's LIP_* value. |
 
 ## Fillers

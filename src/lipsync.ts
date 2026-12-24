@@ -28,6 +28,8 @@ export type LipSyncOptions = {
   refineMs: number;
   /** the track was forced-aligned offline (pre-baked clips): no onset or closure snapping */
   aligned?: boolean;
+  /** strength of the brow pulses and nods on stressed syllables (src/prosody.ts); 0 = off */
+  prosody: number;
   /** extra audio output latency to assume beyond what the AudioContext reports (Bluetooth may need ~150) */
   latencyMs: number;
 };
@@ -42,6 +44,7 @@ export const DEFAULT_LIPSYNC: LipSyncOptions = {
   gain: 1.25,
   smoothMs: 18,
   refineMs: 60,
+  prosody: 1,
   latencyMs: 0,
 };
 
@@ -242,6 +245,7 @@ export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URL
     ['gain', 'lipGain', 'lipGain'],
     ['smoothMs', 'lipSmoothMs', 'lipSmooth'],
     ['refineMs', 'lipRefineMs', 'lipRefine'],
+    ['prosody', 'lipProsody', 'lipProsody'],
     ['latencyMs', 'lipLatencyMs', 'lipLatency'],
   ];
   for (const [k, cfgKey, param] of map) {

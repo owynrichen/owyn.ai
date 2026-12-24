@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import type { VisemeWeights } from './lipsync';
 import { MouthDriver } from './mouth';
+import { NO_PROSODY, type Prosody } from './prosody';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
@@ -394,6 +395,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   function setVisemes(weights: VisemeWeights, smoothMs?: number) {
     driver.setTarget(weights, smoothMs);
   }
+  let prosody: Prosody = NO_PROSODY;
   // last applied mouth weights (debug view)
   const mouthApplied: VisemeWeights = {};
 
@@ -404,7 +406,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // how open the mouth is (0..1): drives speech brows/nods and the placeholder
     const speech = driver.step(dt);
     const mouthCurrent = driver.current;
-    const lf = life.update(dt, gaze, state === 'speaking' ? speech : 0);
+    // emphasis plays with whatever is being heard, a filler included
+    const lf = life.update(dt, gaze, prosody);
     const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
 
     const all: Record<string, number> = { ...lf.morphs };
@@ -490,6 +493,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     canvas: renderer.domElement,
     ready,
     setVisemes,
+    /** brow and nod emphasis for this frame (src/prosody.ts) */
+    setProsody(p: Prosody) {
+      prosody = p;
+    },
     setState(s: ConvState) {
       state = s;
       life.setState(s);
