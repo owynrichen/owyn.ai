@@ -217,7 +217,34 @@ Reveal the panel with any of:
 
 Hide with the close button, <kbd>Esc</kbd>, the corner, <kbd>`</kbd>, or "hide controls". The panel holds the text
 input, push-to-talk button, stop, mic mode, captions toggle (off by default; captions show the visitor's transcript
-and the reply), volume, and About.
+and the reply), volume, the Settings menu and About.
+
+## Settings (`src/settings/`)
+
+Every URL parameter the client understands is one typed entry in `src/settings/registry.ts` (key, URL name(s), type:
+bool / number with range and step / enum / string, default, group, label, help, `apply: live | reload`, `public`,
+`debugOnly`, `devOnly`). The full generated table is [settings.md](settings.md) (`npx tsx scripts/settings-doc.ts`;
+a unit test fails if it is stale). Code reads settings only through `settings()` (`store.ts`), never `location.search`.
+
+- **Precedence**: URL parameter > saved on this device > default (`null` = "auto": the module default, or the
+  server's `/api/config` value). Existing links and kiosk URLs keep working. Invalid values are ignored; numbers are
+  clamped. `store.params()` gives the effective non-default values in URL form for the module parsers
+  (`cameraConfigFrom`, `attractConfigFrom`, `presetSource`, `kioskAgentFrom`, `lipSyncOptions`).
+- **Persistence**: `localStorage['owyn:settings'] = { v: 1, values, advanced }`, setting values only (no personal
+  data); another version is ignored; the old `owyn.settings` (captions, mode, volume) is migrated once. Values equal
+  to the default are not stored.
+- **Menu** (`menu.ts`, panel > Settings; with `?debug=1` also the overlay's "settings" button): one collapsible
+  section per group, toggles / sliders with their value ("auto (850 ms)" shows the live value) / selects, help text,
+  "on reload" and "from URL" badges, a Reload bar after reload-only changes, per-group reset, Reset all, and "Copy
+  URL with these settings" (for the kiosk). 44 px touch targets, labelled controls, `role=switch`, keyboard order.
+- **Visibility**: visitors see only `public` settings (mic, captions, volume, motion, quality); the rest appear
+  with `?debug=1` or the "Advanced settings" switch at the bottom of the menu (no secret: it only reveals tuning).
+  `debugOnly` settings (lip-sync, tone, shading features) take effect only with debug or Advanced on, as before;
+  `head` only in dev builds. The AI disclosure is outside the panel and always visible.
+- **Live vs reload**: live = voice/VAD timings and VAD kind, lead, lip-sync, filler thresholds (0 = off), camera
+  FOV/position/mirror/face width (`CameraGaze.setConfig`), attract on/off and tuning, camera debug, scene editor,
+  captions, volume, mic, motion. Everything else (quality, shading, clay, debug overlay, orbit/spin, camera fps,
+  scale, screen size, camera light, scene presets, kiosk) applies on reload.
 
 ## Scene and performance
 
@@ -398,6 +425,8 @@ Privacy: face presence only (box size, position, a rough yaw), no identification
 ([security.md](security.md#camera-srccamera-client-only)).
 
 ## Debug and privacy
+
+All parameters below are settings ([settings.md](settings.md)): also saved per device from the menu.
 
 - `?debug=1`: overlay with state, thinking phase, FPS, draw calls, camera, mic level/threshold/noise, last voice-turn
   latency (transcript, first audio, filler and when it started), perceived TTFA (`endpoint` = the VAD's silence wait
@@ -678,6 +707,11 @@ types, bad colours, duplicate ids and unknown HDRIs):
   with <kbd>`</kbd>/<kbd>Esc</kbd>. getUserMedia is stubbed with a stream playing a WAV (silence by default; Chrome's
   fake capture device hangs on macOS without a mic grant). With `--voice` it runs a real voice turn and prints
   latency; screenshots are clay at 1280x800, 390x844 and 844x390.
+- `src/settings/settings.test.ts`: registry consistency, URL parsing and validation, precedence, persistence and
+  migration, debug-only gating, effective params and share-URL round trip, and that settings.md is current.
+- `npx tsx scripts/check-settings.ts http://127.0.0.1:<port> [--shot out.png]` (Chrome; no server needed): the menu
+  shows only public settings to visitors, Advanced reveals the rest, changes persist across a reload, a URL param
+  overrides a saved value (badge), Reset all clears storage, `?debug=1` shows everything. Always `?clay=1`.
 - `src/test/camera.test.ts`: coordinate mapping, URL config, One Euro smoothing, the tracker, and the attention
   policy (holds, glances, newcomers, speaker, nobody) on synthetic detections with a seeded random.
 - `npx tsx scripts/check-camera.ts http://127.0.0.1:<port>`: the camera is off by default (no video request, no

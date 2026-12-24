@@ -2,28 +2,6 @@
 // hidden until revealed by a deliberate gesture (triple-tap or long-press on the face, the top-right corner hotspot,
 // the ` key) or a voice command (server-matched; see shared/commands.ts). The AI disclosure (src/guard) stays visible above all of it.
 import { MAX_INPUT_CHARS } from '../shared/protocol';
-import type { VoiceMode } from './voice';
-
-export type Settings = { captions: boolean; mode: VoiceMode; volume: number };
-
-const SETTINGS_KEY = 'owyn.settings';
-export const DEFAULT_SETTINGS: Settings = { captions: false, mode: 'handsfree', volume: 1 };
-
-export function loadSettings(): Settings {
-  try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') };
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-
-export function saveSettings(s: Settings) {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  } catch {
-    /* private mode */
-  }
-}
 
 export function renderShell(root: HTMLElement) {
   root.innerHTML = `
@@ -72,9 +50,11 @@ export function renderShell(root: HTMLElement) {
       <p id="camera-help" class="row" hidden></p>
       <label class="row"><span>Greet me when I walk up (camera)</span><input id="attract-toggle" type="checkbox" /></label>
       <button id="calibrate-btn" class="row" type="button">Calibrate: look at Owyn's eyes and click</button>
-      <label class="row"><span>Show camera debug</span><input id="camdebug-toggle" type="checkbox" /></label>
-      <label class="row" id="scenedebug-row" hidden><span>Scene editor</span><input id="scenedebug-toggle" type="checkbox" /></label>
       <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
+      <details id="settings-section" class="about settings-section">
+        <summary>Settings</summary>
+        <div id="settings-host"></div>
+      </details>
       <details class="about">
         <summary>About</summary>
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
@@ -90,6 +70,7 @@ export function renderShell(root: HTMLElement) {
 
     <div id="debug" class="debug" hidden></div>
     <button id="camera-debug-link" class="camera-debug-link" hidden></button>
+    <button id="settings-link" class="settings-link" hidden aria-controls="panel">settings</button>
   `;
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   return {
@@ -114,9 +95,9 @@ export function renderShell(root: HTMLElement) {
     cameraHelp: $('camera-help'),
     attractToggle: $<HTMLInputElement>('attract-toggle'),
     calibrateBtn: $<HTMLButtonElement>('calibrate-btn'),
-    camdebugToggle: $<HTMLInputElement>('camdebug-toggle'),
-    scenedebugRow: $<HTMLElement>('scenedebug-row'),
-    scenedebugToggle: $<HTMLInputElement>('scenedebug-toggle'),
+    settingsSection: $<HTMLDetailsElement>('settings-section'),
+    settingsHost: $('settings-host'),
+    settingsLink: $<HTMLButtonElement>('settings-link'),
     cameraDebugLink: $<HTMLButtonElement>('camera-debug-link'),
     log: $('log'),
     debug: $('debug'),

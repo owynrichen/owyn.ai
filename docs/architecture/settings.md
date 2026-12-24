@@ -1,0 +1,113 @@
+# Client settings
+
+<!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->
+
+Every setting is a URL parameter and a control in the Settings menu (hidden panel > Settings). Precedence: URL
+parameter > saved on this device > default ("auto" = the module default, or the server's `/api/config` value).
+Visibility: **public** settings show for every visitor; the rest with `?debug=1` or the panel's "Advanced"
+switch. **Debug-only** settings take effect only with `?debug=1` or Advanced on; **dev** ones only in dev builds.
+See [client.md, Settings](client.md#settings-srcsettings).
+
+## Conversation and voice
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?mic=` | Microphone | `handsfree` / `ptt` / `off` | `handsfree` | live | public | How you talk to Owyn. |
+| `?captions=` | Captions | bool | off | live | public | Show what you said and what Owyn answers. |
+| `?volume=` | Volume | number 0..1 (step 0.05) | `1` | live | public | Owyn's voice volume. |
+| `?vad=` | Speech detector | `silero` / `energy` | auto | live | advanced | Auto: neural unless the server says VAD_NEURAL=0 or on the low tier. |
+| `?hangover=` | Hangover | number 100..3000 (step 10, ms) | auto | live | advanced | Silence before your turn ends. Auto: the server value. |
+| `?extend=` | Hangover extension | number 0..3000 (step 10, ms) | auto | live | advanced | Extra wait after a trailing-off phrase. |
+| `?pause=` | Pause reaction | number 40..1000 (step 10, ms) | auto | live | advanced | Silence before the provisional "heard you" reaction. |
+| `?vadprob=` | Speech probability | number 0.05..0.99 (step 0.01) | auto | live | advanced | Neural VAD threshold for speech. |
+| `?bargeprob=` | Barge-in probability | number 0.05..0.99 (step 0.01) | auto | live | advanced | Neural VAD threshold for interrupting Owyn. |
+| `?bargems=` | Barge-in time | number 0..2000 (step 10, ms) | auto | live | advanced | Speech needed while Owyn talks before he stops. |
+| `?lead=` | Player lead | number 0..1000 (step 10, ms) | auto | live | advanced | Audio buffered before playback starts. |
+
+## Lip-sync
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?lipAhead=` | Anticipation | number 0..300 (step 5, ms) | auto | live | advanced, debug-only | How early the mouth moves before the sound. Auto: the server's LIP_* value. |
+| `?lipAttack=` | Attack | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to reach a viseme. Auto: the server's LIP_* value. |
+| `?lipRelease=` | Release | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to leave a viseme. Auto: the server's LIP_* value. |
+| `?lipJaw=` | Jaw | number 0..1 (step 0.01) | auto | live | advanced, debug-only | How much the jaw follows. Auto: the server's LIP_* value. |
+| `?lipEnv=` | Loudness envelope | number 0..1 (step 0.01) | auto | live | advanced, debug-only | How much loudness opens the mouth. Auto: the server's LIP_* value. |
+| `?lipGain=` | Gain | number 0..3 (step 0.05) | auto | live | advanced, debug-only | Overall mouth opening. Auto: the server's LIP_* value. |
+| `?lipSmooth=` | Smoothing | number 0..200 (step 5, ms) | auto | live | advanced, debug-only | Morph smoothing. Auto: the server's LIP_* value. |
+| `?lipLatency=` | Latency | number -200..300 (step 5, ms) | auto | live | advanced, debug-only | Extra audio latency compensation. Auto: the server's LIP_* value. |
+
+## Fillers
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?fillers=` | Short filler after | number 0..5000 (step 50, ms) | auto | live | advanced | "Hmm"-style clip if the reply is late, from the end of speech. 0 turns fillers off. Auto: the server value. |
+| `?fillerhint=` | Short filler (slow reply) | number 0..5000 (step 50, ms) | auto | live | advanced | Same, once the server says the reply is slow. |
+| `?fillerlong=` | Long filler after | number 0..8000 (step 50, ms) | auto | live | advanced | "Give me a second" clip. |
+
+## Camera and greeting
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?camera=` | Camera on at load | bool | off | reload | advanced | Starts the camera without the panel toggle (the installation). Visitors use the "Camera" switch above. |
+| `?camfov=` | Camera field of view | number 20..150 (step 1, °) | auto | live | advanced | Horizontal FOV of the webcam (60). |
+| `?camx=` | Camera x | number -2..2 (step 0.005, m) | auto | live | advanced | Position from the screen centre, + right. Overrides the calibration. |
+| `?camy=` | Camera y | number -2..2 (step 0.005, m) | auto | live | advanced | + up (0.12). Overrides the calibration. |
+| `?camz=` | Camera z | number -2..2 (step 0.005, m) | auto | live | advanced | + toward the viewer (0). |
+| `?camflip=` | Mirror camera image | bool | on | live | advanced | Off if the camera image is already mirrored. |
+| `?camface=` | Face width | number 0.08..0.3 (step 0.005, m) | auto | live | advanced | Average face width, for distance (0.16). |
+| `?camscale=` | Metres to head units | number 0.1..10 (step 0.1) | auto | reload | advanced | (1) |
+| `?camfps=` | Detection rate | number 1..30 (step 1, fps) | auto | reload | advanced | Ceiling (12). |
+| `?camscreencm=` | Screen width | number 5..1000 (step 0.5, cm) | auto | reload | advanced | Visible screen width, for gaze geometry. |
+| `?camdpi=` | Screen DPI | number 30..1000 (step 1, dpi) | auto | reload | advanced | Physical pixels per inch (if no screen width). |
+| `?camenv=` | Camera-lit environment | `1` / `0` | auto | reload | advanced | Auto: on with the camera, except on the low tier. |
+| `?camenvk=` | Camera light strength | number 0..1 (step 0.05) | auto | reload | advanced | (0.75) |
+| `?attract=` | Greet people (attract) at load | bool | off | live | advanced | Greets people who walk up while the camera is on. With "Camera on at load" it is the kiosk. |
+| `?attractdwell=` | Greet after | number 0.2..10 (step 0.1, s) | auto | live | advanced | How long someone must approach. |
+| `?attractcool=` | Greeting cooldown | number 0..3600 (step 5, s) | auto | live | advanced | Between any two greetings. |
+| `?attracttrackcool=` | Per-person cooldown | number 0..3600 (step 5, s) | auto | live | advanced | Before greeting the same person again. |
+| `?attractleave=` | Gone after | number 0.5..120 (step 0.5, s) | auto | live | advanced | Nobody seen for this long = left. |
+| `?attractminw=` | Band: min face width | number 0.01..1 (step 0.01) | auto | live | advanced | Distance band as face box width. |
+| `?attractmaxw=` | Band: max face width | number 0.01..1 (step 0.01) | auto | live | advanced | Distance band as face box width. |
+| `?attractwait=` | Hand-off wait | number 2..120 (step 1, s) | auto | live | advanced | Wait after a greeting before the nudge / giving up. |
+| `?attractnudge=` | Nudge | bool | on | live | advanced | A second prompt if nobody answers. |
+
+## Appearance
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?motion=` | Motion | `reduce` / `full` | auto | live | public | Auto: your device's reduced-motion setting. Reduced keeps the hair still and skips fades. |
+| `?tier=` | Quality | `auto` / `high` / `mid` / `low` | `auto` | reload | public | Auto adapts to the frame rate. |
+| `?skin=` | Shading model | `v2` / `v1` | `v2` | reload | advanced | v1 is the pre-2026-12 look for A/B. |
+| `?clay=` | Clay | `off` / `on` / `skin` | `off` | reload | advanced | Untextured head, for screenshots (privacy). |
+| `?tone=` | Tone mapping | `agx` / `aces` / `neutral` | auto | reload | advanced, debug-only | Auto: the shading model default. |
+| `?sss=` | Feature: subsurface | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?detail=` | Feature: detail normals | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?ao=` | Feature: ambient occlusion | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?dual=` | Feature: dual specular | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?trans=` | Feature: translucency | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?shadow=` | Feature: shadows | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?eyeocc=` | Feature: eye occlusion | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?eyeedge=` | Feature: eye edge | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?tear=` | Feature: tear line | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?hairsoft=` | Feature: soft hair | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?head=` | Head model | string | auto | reload | advanced, dev | Loads /models/<name>.glb (dev builds only). |
+
+## Debug
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?debug=` | Debug overlay | bool | off | reload | advanced | State, FPS, VAD, latency, lip plot; also shows every setting. |
+| `?camdebug=` | Camera debug window | bool | auto | live | advanced | Auto: on with the debug overlay. |
+| `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |
+| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (e.g. window, gallery, dramatic). |
+| `?preset=` | Preset (JSON or /scenes/ path) | string | auto | reload | advanced | Wins over the scene preset. |
+| `?orbit=` | Orbit | bool | off | reload | advanced | Drag to turn the head under fixed lights. |
+| `?spin=` | Spin | number -180..180 (step 1, °/s) | auto | reload | advanced | Orbit turns on its own. |
+
+## Kiosk
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?kiosk=` | Kiosk mode | bool | off | reload | advanced | Hides the cursor, blocks zoom, heartbeats to the local kiosk agent. |
+| `?kioskport=` | Kiosk agent port | number 1024..65535 (step 1) | auto | reload | advanced | On 127.0.0.1 (9333). |

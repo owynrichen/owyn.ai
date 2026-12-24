@@ -1,0 +1,160 @@
+// The Settings menu inside the hidden panel, rendered from the registry: grouped sections with toggles, sliders and
+// selects, help text, "on reload" badges, per-group and global reset, and "copy URL with these settings".
+import { GROUPS, SETTINGS, type SettingDef, type SettingValue } from './registry';
+import type { Settings } from './store';
+
+export type MenuOptions = {
+  /** the live value behind an "auto" setting (e.g. the server's hangover), to place its slider */
+  current?: (key: string) => number | undefined;
+  reload?: () => void;
+  copy?: (text: string) => Promise<void>;
+};
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+export function visible(s: Settings, d: SettingDef): boolean {
+  if (d.devOnly && !s.dev) return false;
+  return !!d.public || s.unlocked;
+}
+
+function fmt(d: SettingDef, v: SettingValue): string {
+  if (v === null) return 'auto';
+  if (d.type === 'number') return `${v}${d.unit ? ` ${d.unit}` : ''}`;
+  return String(v);
+}
+
+export class SettingsMenu {
+  readonly el: HTMLElement;
+  private status: HTMLElement;
+  constructor(
+    private s: Settings,
+    host: HTMLElement,
+    private o: MenuOptions = {},
+  ) {
+    this.el = document.createElement('div');
+    this.el.className = 'settings';
+    host.append(this.el);
+    this.status = document.createElement('p');
+    this.render();
+    s.on('*', () => this.sync());
+  }
+
+  render() {
+    const s = this.s;
+    const groups = GROUPS.map((g) => {
+      const defs = SETTINGS.filter((d) => d.group === g.id && visible(s, d));
+      if (!defs.length) return '';
+      return `<details class="set-group" data-group="${g.id}"${g.id === 'voice' ? ' open' : ''}>
+        <summary>${esc(g.label)}</summary>
+        ${defs.map((d) => this.row(d)).join('')}
+        <button type="button" class="set-reset" data-reset="${g.id}">Reset ${esc(g.label.toLowerCase())}</button>
+      </details>`;
+    }).join('');
+    this.el.innerHTML = `
+      ${groups}
+      <div class="set-reload" hidden role="status"><span>Some changes apply on reload.</span> <button type="button" data-act="reload">Reload</button></div>
+      <label class="set-row set-adv"><span>Advanced settings<small>Developer and debug settings (also with ?debug=1).</small></span>
+        <input type="checkbox" id="set-advanced" role="switch" ${s.unlocked ? 'checked' : ''} ${s.get('debug') === true && !s.advanced ? 'disabled' : ''} /></label>
+      <div class="set-actions">
+        <button type="button" data-act="copy">Copy URL with these settings</button>
+        <button type="button" data-act="reset-all">Reset all</button>
+      </div>
+      <input class="set-url" id="set-url" readonly hidden aria-label="URL with these settings" />
+      <p class="set-status" role="status" aria-live="polite"></p>`;
+    this.status = this.el.querySelector('.set-status')!;
+    this.wire();
+    this.sync();
+  }
+
+  private row(d: SettingDef): string {
+    const id = `set-${d.key}`;
+    const help = `${id}-help`;
+    const badge = `${d.apply === 'reload' ? '<span class="badge">on reload</span>' : ''}<span class="badge url" data-url hidden>from URL</span>`;
+    const label = `<label for="${id}">${esc(d.label)}${badge}</label>`;
+    const desc = `<small id="${help}">${esc(d.help)}</small>`;
+    const aria = `aria-describedby="${help}" data-key="${d.key}" id="${id}"`;
+    let control = '';
+    if (d.type === 'bool' && d.default !== null) control = `<input type="checkbox" role="switch" ${aria} />`;
+    else if (d.type === 'bool') control = `<select ${aria}><option value="">Auto</option><option value="1">On</option><option value="0">Off</option></select>`;
+    else if (d.type === 'enum')
+      control = `<select ${aria}>${d.default === null ? '<option value="">Auto</option>' : ''}${d.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select>`;
+    else if (d.type === 'number')
+      control = `<span class="set-num"><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" ${aria} /><output for="${id}"></output>${d.default === null ? `<button type="button" class="set-auto" data-auto="${d.key}" aria-label="${esc(d.label)}: back to auto">auto</button>` : ''}</span>`;
+    else control = `<input type="text" spellcheck="false" autocomplete="off" ${aria} placeholder="auto" />`;
+    return `<div class="set-row" data-row="${d.key}"><div class="set-text">${label}${desc}</div>${control}</div>`;
+  }
+
+  private wire() {
+    for (const el of this.el.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-key]')) {
+      const d = SETTINGS.find((x) => x.key === el.dataset.key)!;
+      const ev = d.type === 'number' ? 'input' : 'change';
+      el.addEventListener(ev, () => this.s.set(d.key, this.read(d, el)));
+    }
+    this.el.querySelectorAll<HTMLButtonElement>('[data-auto]').forEach((b) => b.addEventListener('click', () => this.s.reset(b.dataset.auto!)));
+    this.el.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) =>
+      b.addEventListener('click', () => {
+        this.s.resetGroup(b.dataset.reset as never);
+        this.say('Reset.');
+      }),
+    );
+    this.el.querySelector('#set-advanced')!.addEventListener('change', (e) => {
+      this.s.setAdvanced((e.target as HTMLInputElement).checked);
+      const open = [...this.el.querySelectorAll<HTMLDetailsElement>('details[open]')].map((x) => x.dataset.group);
+      this.render();
+      for (const g of open) this.el.querySelector<HTMLDetailsElement>(`details[data-group="${g}"]`)?.setAttribute('open', '');
+      this.el.querySelector<HTMLInputElement>('#set-advanced')?.focus();
+    });
+    this.el.querySelector('[data-act="reload"]')!.addEventListener('click', () => (this.o.reload ?? (() => location.reload()))());
+    this.el.querySelector('[data-act="reset-all"]')!.addEventListener('click', () => {
+      this.s.resetAll();
+      this.say('All settings reset.');
+    });
+    this.el.querySelector('[data-act="copy"]')!.addEventListener('click', async () => {
+      const url = this.s.shareUrl(location.origin + location.pathname);
+      const box = this.el.querySelector<HTMLInputElement>('#set-url')!;
+      box.value = url;
+      box.hidden = false;
+      try {
+        await (this.o.copy ?? ((t) => navigator.clipboard.writeText(t)))(url);
+        this.say('URL copied.');
+      } catch {
+        box.select();
+        this.say('Copy the URL from the box.');
+      }
+    });
+  }
+
+  private read(d: SettingDef, el: HTMLInputElement | HTMLSelectElement): SettingValue {
+    if (d.type === 'bool' && d.default !== null) return (el as HTMLInputElement).checked;
+    if (d.type === 'bool') return el.value === '' ? null : el.value === '1';
+    if (d.type === 'number') return Number(el.value);
+    return el.value === '' ? null : el.value;
+  }
+
+  private say(t: string) {
+    this.status.textContent = t;
+  }
+
+  /** Puts every control in step with the store. */
+  sync() {
+    for (const el of this.el.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-key]')) {
+      const d = SETTINGS.find((x) => x.key === el.dataset.key)!;
+      const v = this.s.get(d.key);
+      if (d.type === 'bool' && d.default !== null) (el as HTMLInputElement).checked = v === true;
+      else if (d.type === 'bool') el.value = v === null ? '' : v ? '1' : '0';
+      else if (d.type === 'number') {
+        const cur = v ?? this.o.current?.(d.key) ?? (d.min + d.max) / 2;
+        if (document.activeElement !== el) el.value = String(cur);
+        const out = el.parentElement!.querySelector('output')!;
+        out.textContent = v === null ? `auto${this.o.current?.(d.key) !== undefined ? ` (${fmt(d, this.o.current(d.key)!)})` : ''}` : fmt(d, v);
+        el.setAttribute('aria-valuetext', out.textContent);
+        const auto = el.parentElement!.querySelector<HTMLButtonElement>('.set-auto');
+        if (auto) auto.hidden = v === null;
+      } else el.value = v === null ? '' : String(v);
+      const row = this.el.querySelector<HTMLElement>(`[data-row="${d.key}"]`)!;
+      row.querySelector<HTMLElement>('[data-url]')!.hidden = this.s.source(d.key) !== 'url';
+      row.classList.toggle('inactive', !this.s.effective(d));
+    }
+    this.el.querySelector<HTMLElement>('.set-reload')!.hidden = this.s.pending.size === 0;
+  }
+}

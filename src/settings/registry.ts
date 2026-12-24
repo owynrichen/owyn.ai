@@ -1,0 +1,183 @@
+// The one list of client settings (owyn-cfg.12): every URL parameter the page understands, with its type, default,
+// group, label and help. src/settings/store.ts resolves them (URL > saved on this device > default) and
+// src/settings/menu.ts renders the Settings menu from it. docs/architecture/settings.md is generated from this file
+// (npx tsx scripts/settings-doc.ts).
+
+export type GroupId = 'voice' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'debug' | 'kiosk';
+
+export const GROUPS: ReadonlyArray<{ id: GroupId; label: string }> = [
+  { id: 'voice', label: 'Conversation and voice' },
+  { id: 'lipsync', label: 'Lip-sync' },
+  { id: 'fillers', label: 'Fillers' },
+  { id: 'camera', label: 'Camera and greeting' },
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'debug', label: 'Debug' },
+  { id: 'kiosk', label: 'Kiosk' },
+];
+
+type Base = {
+  key: string;
+  /** URL names; the first is written by "copy URL" */
+  url: readonly string[];
+  group: GroupId;
+  label: string;
+  help: string;
+  /** 'live': applied as soon as it changes; 'reload': on the next page load */
+  apply: 'live' | 'reload';
+  /** shown to every visitor; otherwise only with ?debug=1 or the panel's "Advanced" switch */
+  public?: boolean;
+  /** only takes effect with ?debug=1 or Advanced on (URL and saved values alike) */
+  debugOnly?: boolean;
+  /** only in dev builds (import.meta.env.DEV) */
+  devOnly?: boolean;
+};
+
+/** `null` default = "auto": the module's own default, or the server's (/api/config) where it has one. */
+export type BoolDef = Base & { type: 'bool'; default: boolean | null };
+export type NumberDef = Base & { type: 'number'; default: number | null; min: number; max: number; step: number; unit?: string; aliases?: Record<string, number> };
+export type EnumDef = Base & { type: 'enum'; default: string | null; options: ReadonlyArray<{ value: string; label: string }>; aliases?: Record<string, string> };
+export type StringDef = Base & { type: 'string'; default: string | null; pattern?: RegExp; maxLength?: number };
+export type SettingDef = BoolDef | NumberDef | EnumDef | StringDef;
+export type SettingValue = boolean | number | string | null;
+
+const ms = (key: string, url: string, group: GroupId, label: string, help: string, min: number, max: number, step = 10, extra: Partial<NumberDef> = {}): NumberDef => ({
+  key, url: [url], group, label, help, type: 'number', default: null, min, max, step, unit: 'ms', apply: 'live', ...extra,
+});
+const feature = (key: string, label: string): BoolDef => ({
+  key, url: [key], group: 'appearance', type: 'bool', default: null, label: `Feature: ${label}`, help: 'Auto: the quality tier decides. A/B switch for one shading feature.', apply: 'reload', debugOnly: true,
+});
+const lip = (key: string, url: string, label: string, help: string, min: number, max: number, step: number, unit?: string): NumberDef => ({
+  key, url: [url], group: 'lipsync', type: 'number', default: null, min, max, step, unit, label, help: `${help} Auto: the server's LIP_* value.`, apply: 'live', debugOnly: true,
+});
+
+export const SETTINGS: readonly SettingDef[] = [
+  // conversation and voice
+  { key: 'mode', url: ['mic'], group: 'voice', type: 'enum', default: 'handsfree', options: [{ value: 'handsfree', label: 'Hands-free' }, { value: 'ptt', label: 'Push to talk' }, { value: 'off', label: 'Off (type instead)' }], label: 'Microphone', help: 'How you talk to Owyn.', apply: 'live', public: true },
+  { key: 'captions', url: ['captions'], group: 'voice', type: 'bool', default: false, label: 'Captions', help: 'Show what you said and what Owyn answers.', apply: 'live', public: true },
+  { key: 'volume', url: ['volume'], group: 'voice', type: 'number', default: 1, min: 0, max: 1, step: 0.05, label: 'Volume', help: "Owyn's voice volume.", apply: 'live', public: true },
+  { key: 'vad', url: ['vad'], group: 'voice', type: 'enum', default: null, options: [{ value: 'silero', label: 'Neural (Silero)' }, { value: 'energy', label: 'Energy' }], label: 'Speech detector', help: 'Auto: neural unless the server says VAD_NEURAL=0 or on the low tier.', apply: 'live' },
+  ms('hangover', 'hangover', 'voice', 'Hangover', 'Silence before your turn ends. Auto: the server value.', 100, 3000),
+  ms('extend', 'extend', 'voice', 'Hangover extension', 'Extra wait after a trailing-off phrase.', 0, 3000),
+  ms('pause', 'pause', 'voice', 'Pause reaction', 'Silence before the provisional "heard you" reaction.', 40, 1000),
+  { key: 'vadprob', url: ['vadprob'], group: 'voice', type: 'number', default: null, min: 0.05, max: 0.99, step: 0.01, label: 'Speech probability', help: 'Neural VAD threshold for speech.', apply: 'live' },
+  { key: 'bargeprob', url: ['bargeprob'], group: 'voice', type: 'number', default: null, min: 0.05, max: 0.99, step: 0.01, label: 'Barge-in probability', help: 'Neural VAD threshold for interrupting Owyn.', apply: 'live' },
+  ms('bargems', 'bargems', 'voice', 'Barge-in time', 'Speech needed while Owyn talks before he stops.', 0, 2000),
+  ms('lead', 'lead', 'voice', 'Player lead', 'Audio buffered before playback starts.', 0, 1000),
+
+  // lip-sync
+  lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),
+  lip('lipAttack', 'lipAttack', 'Attack', 'Time to reach a viseme.', 0, 500, 5, 'ms'),
+  lip('lipRelease', 'lipRelease', 'Release', 'Time to leave a viseme.', 0, 500, 5, 'ms'),
+  lip('lipJaw', 'lipJaw', 'Jaw', 'How much the jaw follows.', 0, 1, 0.01),
+  lip('lipEnv', 'lipEnv', 'Loudness envelope', 'How much loudness opens the mouth.', 0, 1, 0.01),
+  lip('lipGain', 'lipGain', 'Gain', 'Overall mouth opening.', 0, 3, 0.05),
+  lip('lipSmooth', 'lipSmooth', 'Smoothing', 'Morph smoothing.', 0, 200, 5, 'ms'),
+  lip('lipLatency', 'lipLatency', 'Latency', 'Extra audio latency compensation.', -200, 300, 5, 'ms'),
+
+  // fillers
+  { key: 'fillers', url: ['fillers'], group: 'fillers', type: 'number', default: null, min: 0, max: 5000, step: 50, unit: 'ms', aliases: { off: 0 }, label: 'Short filler after', help: '"Hmm"-style clip if the reply is late, from the end of speech. 0 turns fillers off. Auto: the server value.', apply: 'live' },
+  ms('fillerHint', 'fillerhint', 'fillers', 'Short filler (slow reply)', 'Same, once the server says the reply is slow.', 0, 5000, 50),
+  ms('fillerLong', 'fillerlong', 'fillers', 'Long filler after', '"Give me a second" clip.', 0, 8000, 50),
+
+  // camera and attract
+  { key: 'camera', url: ['camera'], group: 'camera', type: 'bool', default: false, label: 'Camera on at load', help: 'Starts the camera without the panel toggle (the installation). Visitors use the "Camera" switch above.', apply: 'reload' },
+  { key: 'camfov', url: ['camfov'], group: 'camera', type: 'number', default: null, min: 20, max: 150, step: 1, unit: '°', label: 'Camera field of view', help: 'Horizontal FOV of the webcam (60).', apply: 'live' },
+  { key: 'camx', url: ['camx'], group: 'camera', type: 'number', default: null, min: -2, max: 2, step: 0.005, unit: 'm', label: 'Camera x', help: 'Position from the screen centre, + right. Overrides the calibration.', apply: 'live' },
+  { key: 'camy', url: ['camy'], group: 'camera', type: 'number', default: null, min: -2, max: 2, step: 0.005, unit: 'm', label: 'Camera y', help: '+ up (0.12). Overrides the calibration.', apply: 'live' },
+  { key: 'camz', url: ['camz'], group: 'camera', type: 'number', default: null, min: -2, max: 2, step: 0.005, unit: 'm', label: 'Camera z', help: '+ toward the viewer (0).', apply: 'live' },
+  { key: 'camflip', url: ['camflip'], group: 'camera', type: 'bool', default: true, label: 'Mirror camera image', help: 'Off if the camera image is already mirrored.', apply: 'live' },
+  { key: 'camface', url: ['camface'], group: 'camera', type: 'number', default: null, min: 0.08, max: 0.3, step: 0.005, unit: 'm', label: 'Face width', help: 'Average face width, for distance (0.16).', apply: 'live' },
+  { key: 'camscale', url: ['camscale'], group: 'camera', type: 'number', default: null, min: 0.1, max: 10, step: 0.1, label: 'Metres to head units', help: '(1)', apply: 'reload' },
+  { key: 'camfps', url: ['camfps'], group: 'camera', type: 'number', default: null, min: 1, max: 30, step: 1, unit: 'fps', label: 'Detection rate', help: 'Ceiling (12).', apply: 'reload' },
+  { key: 'camscreencm', url: ['camscreencm'], group: 'camera', type: 'number', default: null, min: 5, max: 1000, step: 0.5, unit: 'cm', label: 'Screen width', help: 'Visible screen width, for gaze geometry.', apply: 'reload' },
+  { key: 'camdpi', url: ['camdpi'], group: 'camera', type: 'number', default: null, min: 30, max: 1000, step: 1, unit: 'dpi', label: 'Screen DPI', help: 'Physical pixels per inch (if no screen width).', apply: 'reload' },
+  { key: 'camenv', url: ['camenv'], group: 'camera', type: 'enum', default: null, options: [{ value: '1', label: 'On (also low tier)' }, { value: '0', label: 'Off' }], label: 'Camera-lit environment', help: 'Auto: on with the camera, except on the low tier.', apply: 'reload' },
+  { key: 'camenvk', url: ['camenvk'], group: 'camera', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Camera light strength', help: '(0.75)', apply: 'reload' },
+  { key: 'attract', url: ['attract'], group: 'camera', type: 'bool', default: false, label: 'Greet people (attract) at load', help: 'Greets people who walk up while the camera is on. With "Camera on at load" it is the kiosk.', apply: 'live' },
+  { key: 'attractdwell', url: ['attractdwell'], group: 'camera', type: 'number', default: null, min: 0.2, max: 10, step: 0.1, unit: 's', label: 'Greet after', help: 'How long someone must approach.', apply: 'live' },
+  { key: 'attractcool', url: ['attractcool'], group: 'camera', type: 'number', default: null, min: 0, max: 3600, step: 5, unit: 's', label: 'Greeting cooldown', help: 'Between any two greetings.', apply: 'live' },
+  { key: 'attracttrackcool', url: ['attracttrackcool'], group: 'camera', type: 'number', default: null, min: 0, max: 3600, step: 5, unit: 's', label: 'Per-person cooldown', help: 'Before greeting the same person again.', apply: 'live' },
+  { key: 'attractleave', url: ['attractleave'], group: 'camera', type: 'number', default: null, min: 0.5, max: 120, step: 0.5, unit: 's', label: 'Gone after', help: 'Nobody seen for this long = left.', apply: 'live' },
+  { key: 'attractminw', url: ['attractminw'], group: 'camera', type: 'number', default: null, min: 0.01, max: 1, step: 0.01, label: 'Band: min face width', help: 'Distance band as face box width.', apply: 'live' },
+  { key: 'attractmaxw', url: ['attractmaxw'], group: 'camera', type: 'number', default: null, min: 0.01, max: 1, step: 0.01, label: 'Band: max face width', help: 'Distance band as face box width.', apply: 'live' },
+  { key: 'attractwait', url: ['attractwait'], group: 'camera', type: 'number', default: null, min: 2, max: 120, step: 1, unit: 's', label: 'Hand-off wait', help: 'Wait after a greeting before the nudge / giving up.', apply: 'live' },
+  { key: 'attractnudge', url: ['attractnudge'], group: 'camera', type: 'bool', default: true, label: 'Nudge', help: 'A second prompt if nobody answers.', apply: 'live' },
+
+  // appearance
+  { key: 'motion', url: ['motion'], group: 'appearance', type: 'enum', default: null, options: [{ value: 'reduce', label: 'Reduced' }, { value: 'full', label: 'Full' }], label: 'Motion', help: "Auto: your device's reduced-motion setting. Reduced keeps the hair still and skips fades.", apply: 'live', public: true },
+  { key: 'tier', url: ['tier'], group: 'appearance', type: 'enum', default: 'auto', options: [{ value: 'auto', label: 'Auto' }, { value: 'high', label: 'High' }, { value: 'mid', label: 'Medium' }, { value: 'low', label: 'Low (battery saver)' }], label: 'Quality', help: 'Auto adapts to the frame rate.', apply: 'reload', public: true },
+  { key: 'skin', url: ['skin'], group: 'appearance', type: 'enum', default: 'v2', options: [{ value: 'v2', label: 'v2' }, { value: 'v1', label: 'v1 (old look)' }], label: 'Shading model', help: 'v1 is the pre-2026-12 look for A/B.', apply: 'reload' },
+  { key: 'clay', url: ['clay'], group: 'appearance', type: 'enum', default: 'off', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'Everything' }, { value: 'skin', label: 'Skin only' }], aliases: { '': 'on', '1': 'on', '0': 'off' }, label: 'Clay', help: 'Untextured head, for screenshots (privacy).', apply: 'reload' },
+  { key: 'tone', url: ['tone'], group: 'appearance', type: 'enum', default: null, options: [{ value: 'agx', label: 'AgX' }, { value: 'aces', label: 'ACES' }, { value: 'neutral', label: 'Neutral' }], label: 'Tone mapping', help: 'Auto: the shading model default.', apply: 'reload', debugOnly: true },
+  feature('sss', 'subsurface'),
+  feature('detail', 'detail normals'),
+  feature('ao', 'ambient occlusion'),
+  feature('dual', 'dual specular'),
+  feature('trans', 'translucency'),
+  feature('shadow', 'shadows'),
+  feature('eyeocc', 'eye occlusion'),
+  feature('eyeedge', 'eye edge'),
+  feature('tear', 'tear line'),
+  feature('hairsoft', 'soft hair'),
+  { key: 'head', url: ['head'], group: 'appearance', type: 'string', default: null, pattern: /^[a-z0-9][a-z0-9_-]{0,63}$/i, label: 'Head model', help: 'Loads /models/<name>.glb (dev builds only).', apply: 'reload', devOnly: true },
+
+  // debug
+  { key: 'debug', url: ['debug'], group: 'debug', type: 'bool', default: false, label: 'Debug overlay', help: 'State, FPS, VAD, latency, lip plot; also shows every setting.', apply: 'reload' },
+  { key: 'camdebug', url: ['camdebug'], group: 'debug', type: 'bool', default: null, label: 'Camera debug window', help: 'Auto: on with the debug overlay.', apply: 'live' },
+  { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },
+  { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (e.g. window, gallery, dramatic).', apply: 'reload' },
+  { key: 'preset', url: ['preset'], group: 'debug', type: 'string', default: null, maxLength: 20000, label: 'Preset (JSON or /scenes/ path)', help: 'Wins over the scene preset.', apply: 'reload' },
+  { key: 'orbit', url: ['orbit'], group: 'debug', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights.', apply: 'reload' },
+  { key: 'spin', url: ['spin'], group: 'debug', type: 'number', default: null, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Orbit turns on its own.', apply: 'reload' },
+
+  // kiosk
+  { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },
+  { key: 'kioskport', url: ['kioskport'], group: 'kiosk', type: 'number', default: null, min: 1024, max: 65535, step: 1, label: 'Kiosk agent port', help: 'On 127.0.0.1 (9333).', apply: 'reload' },
+];
+
+export const SETTING = Object.fromEntries(SETTINGS.map((d) => [d.key, d])) as Record<string, SettingDef>;
+
+/** Parses a URL value; undefined if it isn't valid (then the next source wins). */
+export function parseValue(d: SettingDef, raw: string): SettingValue | undefined {
+  const v = raw.trim();
+  switch (d.type) {
+    case 'bool':
+      if (v === '' || /^(1|true|on|yes)$/i.test(v)) return true;
+      if (/^(0|false|off|no)$/i.test(v)) return false;
+      return undefined;
+    case 'number': {
+      if (d.aliases && v in d.aliases) return d.aliases[v]!;
+      return validate(d, v === '' ? NaN : Number(v));
+    }
+    case 'enum':
+      return validate(d, d.aliases && v in d.aliases ? d.aliases[v]! : v);
+    case 'string':
+      return validate(d, v);
+  }
+}
+
+/** Checks a typed value (saved, or from the menu): numbers are clamped and stepped, the rest must fit. */
+export function validate(d: SettingDef, v: unknown): SettingValue | undefined {
+  if (v === null) return null;
+  switch (d.type) {
+    case 'bool':
+      return typeof v === 'boolean' ? v : undefined;
+    case 'number': {
+      if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+      const c = Math.min(d.max, Math.max(d.min, v));
+      return Number(c.toFixed(6));
+    }
+    case 'enum':
+      return typeof v === 'string' && d.options.some((o) => o.value === v) ? v : undefined;
+    case 'string':
+      if (typeof v !== 'string' || !v || v.length > (d.maxLength ?? 200)) return undefined;
+      return !d.pattern || d.pattern.test(v) ? v : undefined;
+  }
+}
+
+/** The URL form of a value. */
+export function formatValue(d: SettingDef, v: SettingValue): string {
+  if (d.type === 'bool') return v ? '1' : '0';
+  if (d.key === 'clay') return v === 'on' ? '1' : String(v);
+  return String(v);
+}

@@ -70,6 +70,12 @@ export function isHairMaterial(m: THREE.Material | null | undefined): m is THREE
 }
 
 /** Installs the hair shader on the hair materials of a parsed head and drives its motion. No-op without a4-style cards. */
+let motionOverride: boolean | null = null;
+/** The Motion setting: true = reduced, false = full, null = the device's prefers-reduced-motion. */
+export function setReducedMotion(v: boolean | null) {
+  motionOverride = v;
+}
+
 export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean } = {}) {
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
@@ -160,7 +166,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   }
 
   const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const still = () => opts.reducedMotion ?? mq?.matches ?? false;
+  const still = () => opts.reducedMotion ?? motionOverride ?? mq?.matches ?? false;
 
   const K = (2 * Math.PI * FREQ) ** 2;
   const C = 2 * ZETA * 2 * Math.PI * FREQ;

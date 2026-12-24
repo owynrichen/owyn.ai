@@ -2,6 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
+import { settings } from './settings';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import { JAW, visemesToArkit, type VisemeWeights } from './lipsync';
@@ -63,12 +64,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   // ?orbit=1 (debug): turn the head in front of the fixed lights to inspect it from every side. Drag to turn
   // (yaw all the way round, pitch ±60°), wheel or pinch-free +/- keys to zoom, double-click or 0 to reset;
   // ?spin=<deg/s> turns it on its own. Lights stay put, so the hair is lit as visitors would see it if he turned.
-  const orbitParams = new URLSearchParams(location.search);
-  const orbitOn = orbitParams.get('orbit') === '1';
+  const orbitOn = settings().bool('orbit') === true;
   let orbitYaw = 0;
   let orbitPitch = 0;
   let orbitZoom = 1;
-  const orbitSpin = THREE.MathUtils.degToRad(Number(orbitParams.get('spin')) || 0);
+  const orbitSpin = THREE.MathUtils.degToRad(settings().num('spin') ?? 0);
   if (orbitOn) {
     const el = renderer.domElement;
     el.style.touchAction = 'none';

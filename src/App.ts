@@ -12,8 +12,10 @@ import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
-import { loadSettings, onRevealGesture, renderShell, saveSettings, setPanel, toast } from './ui';
-import { FillerScheduler, fetchFillers, fillerOptionsFrom, loadFillers } from './fillers';
+import { onRevealGesture, renderShell, setPanel, toast } from './ui';
+import { settings as appSettings, SettingsMenu, type Settings } from './settings';
+import { setReducedMotion } from './hair';
+import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn } from './guard';
@@ -86,48 +88,77 @@ export function vadKindFrom(param: string | null, neural: number | undefined, ti
   return tier === 'low' ? 'energy' : 'silero';
 }
 
-/** ?skin=v1|v2, ?tier=auto|high|mid|low; debug only: ?tone=agx|aces|neutral and per-feature ?sss=0 ?detail=0 ?ao=0 ?dual=0 ?trans=0 ?shadow=0 ?eyeocc=0 ?eyeedge=0 ?tear=0 ?hairsoft=0 */
-function shadingOptions(params: URLSearchParams, debug: boolean): Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> {
-  const pick = <T extends string>(v: string | null, ok: readonly T[]) => (ok.includes(v as T) ? (v as T) : undefined);
+/** Shading from the settings (src/settings/registry.ts): skin, tier; debug only: tone and the per-feature switches. */
+function shadingOptions(store: Settings): Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> {
   const out: Pick<AvatarOptions, 'skin' | 'tier' | 'features' | 'tone'> = {
-    skin: pick(params.get('skin'), ['v1', 'v2'] as const),
-    tier: pick(params.get('tier'), ['auto', 'high', 'mid', 'low'] as const),
+    skin: store.str('skin') as AvatarOptions['skin'],
+    tier: store.str('tier') as AvatarOptions['tier'],
   };
-  if (debug) {
-    out.tone = pick(params.get('tone'), ['agx', 'aces', 'neutral'] as const);
-    const features: Partial<SkinFeatures> = {};
-    for (const k of ['sss', 'detail', 'ao', 'dual', 'trans', 'shadow', 'eyeocc', 'eyeedge', 'tear', 'hairsoft'] as const) {
-      const v = params.get(k);
-      if (v === '0' || v === '1') features[k] = v === '1';
-    }
-    out.features = features;
+  const tone = store.str('tone');
+  if (tone) out.tone = tone as AvatarOptions['tone'];
+  const features: Partial<SkinFeatures> = {};
+  for (const k of ['sss', 'detail', 'ao', 'dual', 'trans', 'shadow', 'eyeocc', 'eyeedge', 'tear', 'hairsoft'] as const) {
+    const v = store.bool(k);
+    if (v !== null) features[k] = v;
   }
+  if (Object.keys(features).length) out.features = features;
   return out;
 }
 
 export function initApp(root: HTMLElement) {
-  const params = new URLSearchParams(location.search);
-  const debug = params.has('debug');
+  // every URL param goes through the settings registry (URL > saved on this device > default); `params` is the
+  // effective values in URL form for the module parsers (camera/, attract/, scenedebug/)
+  const store = appSettings();
+  const params = store.params();
+  const debug = store.bool('debug') === true;
+  const mode = () => store.str('mode') as VoiceMode;
   const ui = renderShell(root);
-  const settings = loadSettings();
-  const clay = params.get('clay');
+  const clay = store.str('clay');
   const avatar = createAvatar(ui.canvas, {
-    clay: clay === 'skin' ? 'skin' : params.has('clay'),
-    headUrl: headUrl(params.get('head'), import.meta.env.DEV),
-    ...shadingOptions(params, debug),
+    clay: clay === 'skin' ? 'skin' : clay === 'on',
+    headUrl: headUrl(store.str('head'), import.meta.env.DEV),
+    ...shadingOptions(store),
   });
   const player = new SpeechPlayer();
-  player.setVolume(settings.volume);
+  player.setVolume(store.num('volume') ?? 1);
+  const applyMotion = () => {
+    const m = store.str('motion');
+    setReducedMotion(m === null ? null : m === 'reduce');
+    document.documentElement.classList.toggle('reduce-motion', m === 'reduce');
+  };
+  applyMotion();
+  store.on('motion', applyMotion);
 
   const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0, turn: emptyTrace() };
   window.__owyn = metrics;
 
-  const fillerOptions = fillerOptionsFrom(params.get('fillers'));
-  const fillers = new FillerScheduler([], fillerOptions ?? undefined);
+  // fillers: the "fillers" setting is the short threshold (0: off); thresholds apply live (applyVoice)
+  const fillersOn = () => store.num('fillers') !== 0;
+  const fillers = new FillerScheduler([], { ...DEFAULT_FILLER_OPTIONS });
   let fillerBuffers = new Map<string, AudioBuffer>();
   // fetched now so only decoding is left after the first tap
-  const fillerBytes = fillerOptions ? fetchFillers() : null;
-  fillerBytes?.catch((err) => console.info('fillers unavailable:', err));
+  let fillerBytes: ReturnType<typeof fetchFillers> | null = null;
+  let fillersLoading = false;
+  const fetchFillerBytes = () => {
+    fillerBytes ??= fetchFillers();
+    fillerBytes.catch((err) => console.info('fillers unavailable:', err));
+  };
+  if (fillersOn()) fetchFillerBytes();
+  function ensureFillers() {
+    if (!fillersOn() || fillersLoading || !player.context) return;
+    fillersLoading = true;
+    fetchFillerBytes();
+    loadFillers(player.context, fillerBytes ?? undefined).then(
+      (f) => {
+        fillers.setClips(f.clips);
+        fillerBuffers = f.buffers;
+      },
+      (err) => {
+        fillersLoading = false;
+        console.info('fillers unavailable:', err);
+      },
+    );
+  }
   let service: ServiceState = 'normal';
 
   let state: ConvState = 'intro';
@@ -151,7 +182,7 @@ export function initApp(root: HTMLElement) {
   const refresh = () => {
     ui.askBtn.disabled = !connected;
     ui.startBtn.disabled = !connected && !metrics.started;
-    ui.pttBtn.hidden = settings.mode !== 'ptt';
+    ui.pttBtn.hidden = mode() !== 'ptt';
   };
 
   /** Stops whatever Owyn is doing (barge-in, stop button, new typed question). */
@@ -306,42 +337,64 @@ export function initApp(root: HTMLElement) {
     },
   });
 
-  // latency knobs from the server (/api/config `voice`), then ?hangover=<ms> and ?lead=<ms> to try values on a phone
-  void clientConfig().then(({ voice: t = {} }) => {
-    const num = (k: string) => (params.get(k) !== null && Number.isFinite(Number(params.get(k))) ? Number(params.get(k)) : undefined);
+  // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
+  // module default. Re-applied live whenever one of these settings changes.
+  let menu: SettingsMenu | null = null;
+  let serverVoice: NonNullable<Awaited<ReturnType<typeof clientConfig>>['voice']> = {};
+  const vadDefaults = { ...voice.vad.o, pauseMs: voice.pauseMs, lead: player.lead * 1000 };
+  function applyVoice() {
+    const t = serverVoice;
+    const num = (k: string) => store.num(k) ?? undefined;
     const vad = voice.vad.o;
-    vad.hangoverMs = num('hangover') ?? t.hangoverMs ?? vad.hangoverMs;
-    vad.extendMs = num('extend') ?? t.extendMs ?? vad.extendMs;
-    vad.minPhraseMs = t.minPhraseMs ?? vad.minPhraseMs;
-    vad.tailRatio = t.tailRatio ?? vad.tailRatio;
-    voice.pauseMs = num('pause') ?? t.pauseMs ?? voice.pauseMs;
-    vad.prob = num('vadprob') ?? t.vadProb ?? vad.prob;
-    vad.negProb = t.vadNegProb ?? vad.negProb;
-    vad.neuralStartMs = t.vadStartMs ?? vad.neuralStartMs;
-    vad.bargeProb = num('bargeprob') ?? t.bargeProb ?? vad.bargeProb;
-    vad.bargeMs = num('bargems') ?? t.bargeMs ?? vad.bargeMs;
-    vadChoice = vadKindFrom(params.get('vad'), t.vadNeural, avatar.tier());
-    if (voice.mode === 'handsfree') applyVad();
-    player.lead = (num('lead') ?? t.playerLeadMs ?? player.lead * 1000) / 1000;
-    player.lip = lipSyncOptions(t as Partial<Record<string, number>>, debug ? params : null);
-    // ?fillers=<ms> (fillerOptionsFrom) wins over the server's value
-    if (fillerOptions && !params.get('fillers')) {
-      fillers.o = { ...fillers.o, shortAfterMs: t.fillerShortAfterMs ?? fillers.o.shortAfterMs, shortHintMs: t.fillerShortHintMs ?? fillers.o.shortHintMs, longAfterMs: t.fillerLongAfterMs ?? fillers.o.longAfterMs };
+    vad.hangoverMs = num('hangover') ?? t.hangoverMs ?? vadDefaults.hangoverMs;
+    vad.extendMs = num('extend') ?? t.extendMs ?? vadDefaults.extendMs;
+    vad.minPhraseMs = t.minPhraseMs ?? vadDefaults.minPhraseMs;
+    vad.tailRatio = t.tailRatio ?? vadDefaults.tailRatio;
+    voice.pauseMs = num('pause') ?? t.pauseMs ?? vadDefaults.pauseMs;
+    vad.prob = num('vadprob') ?? t.vadProb ?? vadDefaults.prob;
+    vad.negProb = t.vadNegProb ?? vadDefaults.negProb;
+    vad.neuralStartMs = t.vadStartMs ?? vadDefaults.neuralStartMs;
+    vad.bargeProb = num('bargeprob') ?? t.bargeProb ?? vadDefaults.bargeProb;
+    vad.bargeMs = num('bargems') ?? t.bargeMs ?? vadDefaults.bargeMs;
+    const kind = vadKindFrom(store.str('vad'), t.vadNeural, avatar.tier());
+    if (kind !== vadChoice) {
+      vadChoice = kind;
+      if (voice.mode === 'handsfree') applyVad();
     }
+    player.lead = (num('lead') ?? t.playerLeadMs ?? vadDefaults.lead) / 1000;
+    player.lip = lipSyncOptions(t as Partial<Record<string, number>>, store.params());
+    const d = DEFAULT_FILLER_OPTIONS;
+    fillers.o = {
+      ...fillers.o,
+      shortAfterMs: (fillersOn() ? num('fillers') : undefined) ?? t.fillerShortAfterMs ?? d.shortAfterMs,
+      shortHintMs: num('fillerHint') ?? t.fillerShortHintMs ?? d.shortHintMs,
+      longAfterMs: num('fillerLong') ?? t.fillerLongAfterMs ?? d.longAfterMs,
+    };
+    if (!fillersOn()) fillers.cancel();
+    else if (metrics.started) ensureFillers();
+  }
+  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLatency'];
+  for (const k of VOICE_KEYS) store.on(k, applyVoice);
+  void clientConfig().then(({ voice: t = {} }) => {
+    serverVoice = t;
+    applyVoice();
+    menu?.sync();
   });
 
   let mic: Mic | null = null;
   // neural VAD (src/silero-client.ts), loaded once hands-free starts; energy until it's ready or if it fails
-  let vadChoice: 'silero' | 'energy' = vadKindFrom(params.get('vad'), undefined, avatar.tier());
+  let vadChoice: 'silero' | 'energy' = vadKindFrom(store.str('vad'), undefined, avatar.tier());
   let scorer: SileroScorer | null = null;
   function applyVad() {
     if (vadChoice === 'silero') voice.setScorer((scorer ??= new SileroScorer()));
     else voice.setScorer(null);
   }
 
+  let settingMode = false;
   async function setMode(mode: VoiceMode) {
-    settings.mode = mode;
-    saveSettings(settings);
+    settingMode = true;
+    if (store.str('mode') !== mode) store.set('mode', mode);
+    settingMode = false;
     ui.modeSelect.value = mode;
     refresh();
     if (mode === 'off') {
@@ -369,20 +422,12 @@ export function initApp(root: HTMLElement) {
     if (metrics.started) return;
     metrics.started = true;
     player.unlock();
-    if (fillerOptions && player.context) {
-      loadFillers(player.context, fillerBytes ?? undefined).then(
-        (f) => {
-          fillers.setClips(f.clips);
-          fillerBuffers = f.buffers;
-        },
-        (err) => console.info('fillers unavailable:', err),
-      );
-    }
+    ensureFillers();
     ensureGreetings();
     dispatch({ type: 'start' });
     ui.intro.classList.add('gone');
     setTimeout(() => ui.intro.remove(), 900);
-    void setMode(settings.mode);
+    void setMode(mode());
   });
 
   function ask() {
@@ -415,20 +460,27 @@ export function initApp(root: HTMLElement) {
     voice.cancel();
     interrupt();
   });
-  ui.modeSelect.value = settings.mode;
+  // the panel's quick controls and the Settings menu share the same settings
+  ui.modeSelect.value = mode();
   ui.modeSelect.addEventListener('change', () => void setMode(ui.modeSelect.value as VoiceMode));
-  ui.captionsToggle.checked = settings.captions;
-  ui.caption.hidden = !settings.captions;
-  ui.captionsToggle.addEventListener('change', () => {
-    settings.captions = ui.captionsToggle.checked;
-    ui.caption.hidden = !settings.captions;
-    saveSettings(settings);
+  store.on('mode', () => {
+    if (metrics.started && !settingMode) void setMode(mode());
+    ui.modeSelect.value = mode();
+    refresh();
   });
-  ui.volume.value = String(settings.volume);
-  ui.volume.addEventListener('input', () => {
-    settings.volume = Number(ui.volume.value);
-    player.setVolume(settings.volume);
-    saveSettings(settings);
+  const applyCaptions = () => {
+    ui.captionsToggle.checked = store.bool('captions') === true;
+    ui.caption.hidden = !ui.captionsToggle.checked;
+  };
+  applyCaptions();
+  store.on('captions', applyCaptions);
+  ui.captionsToggle.addEventListener('change', () => store.set('captions', ui.captionsToggle.checked));
+  ui.volume.value = String(store.num('volume') ?? 1);
+  ui.volume.addEventListener('input', () => store.set('volume', Number(ui.volume.value)));
+  store.on('volume', () => {
+    const v = store.num('volume') ?? 1;
+    player.setVolume(v);
+    if (document.activeElement !== ui.volume) ui.volume.value = String(v);
   });
   const ptt = (down: boolean) => (down ? voice.pttDown() : voice.pttUp());
   ui.pttBtn.addEventListener('pointerdown', () => ptt(true));
@@ -445,18 +497,24 @@ export function initApp(root: HTMLElement) {
     else if (e.key === '`' && !typing(e.target)) {
       e.preventDefault();
       setPanel(ui, ui.panel.hidden);
-    } else if (e.code === 'Space' && settings.mode === 'ptt' && !typing(e.target) && !e.repeat) {
+    } else if (e.code === 'Space' && mode() === 'ptt' && !typing(e.target) && !e.repeat) {
       e.preventDefault();
       ptt(true);
     }
   });
   window.addEventListener('keyup', (e) => {
-    if (e.code === 'Space' && settings.mode === 'ptt' && !typing(e.target)) ptt(false);
+    if (e.code === 'Space' && mode() === 'ptt' && !typing(e.target)) ptt(false);
   });
 
   // camera look-at (src/camera): opt-in from the panel, or ?camera=1 for the installation; denied = pointer gaze
   const camCfg = cameraConfigFrom(params);
   const camera = new CameraGaze(applyCalibration(camCfg.config, loadCalibration(), params));
+  const applyCameraConfig = () => {
+    const p = store.params();
+    const c = applyCalibration(cameraConfigFrom(p).config, loadCalibration(), p);
+    camera.setConfig({ hfovDeg: c.hfovDeg, offset: c.offset, flipX: c.flipX, faceWidthM: c.faceWidthM });
+  };
+  for (const k of ['camfov', 'camx', 'camy', 'camz', 'camflip', 'camface']) store.on(k, applyCameraConfig);
   let cameraLooking = false;
   // camera-lit environment (src/camera/env-light.ts): on while the camera is on (v2 shading, not the low tier)
   const envHost = avatar.envHost();
@@ -466,10 +524,9 @@ export function initApp(root: HTMLElement) {
   const sceneHost = { ...avatar.sceneDebugHost(), camEnv };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
   const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
-  ui.scenedebugRow.hidden = !debug;
-  ui.scenedebugToggle.checked = params.get('scenedebug') === '1';
-  ui.scenedebugToggle.addEventListener('change', () => void openSceneDebug(false).then((s) => s.setPanel(ui.scenedebugToggle.checked)));
-  if (ui.scenedebugToggle.checked || params.has('scene') || params.has('preset')) void openSceneDebug(ui.scenedebugToggle.checked);
+  const sceneDebugOn = () => store.bool('scenedebug') === true;
+  store.on('scenedebug', () => void openSceneDebug(false).then((s) => s.setPanel(sceneDebugOn())));
+  if (sceneDebugOn() || params.has('scene') || params.has('preset')) void openSceneDebug(sceneDebugOn());
   // the gaze origin is where the eyes are drawn on the physical screen, not the screen centre
   const screenGeometry = () => {
     const cfg = camera.debugView().cfg;
@@ -488,10 +545,10 @@ export function initApp(root: HTMLElement) {
     toast(ui, await calibrator.eyeContact(), 6000);
   });
   // camera debug window + viewport gaze marker: only with ?debug=1, ?camdebug=1 or the panel's explicit toggle
-  ui.camdebugToggle.checked = debug || params.get('camdebug') === '1';
+  // camdebug: auto = on with ?debug=1
   let camWin: CameraDebugWindow | null = null;
   let gazeMarker: GazeMarker | null = null;
-  const camDebugOn = () => ui.camdebugToggle.checked && camera.status === 'on';
+  const camDebugOn = () => (store.bool('camdebug') ?? debug) && camera.status === 'on';
   const syncCamDebug = () => {
     if (camDebugOn() && !camWin) {
       camWin = new CameraDebugWindow(camera, calibrator);
@@ -504,7 +561,7 @@ export function initApp(root: HTMLElement) {
     ui.cameraDebugLink.hidden = !debug;
     ui.cameraDebugLink.textContent = camera.active ? 'camera: on, turn off' : `camera: ${camera.status}, enable`;
   };
-  ui.camdebugToggle.addEventListener('change', syncCamDebug);
+  store.on('camdebug', syncCamDebug);
   ui.cameraDebugLink.addEventListener('click', () => (camera.active ? camera.stop() : void camera.start()));
   camera.onStatus = (s) => {
     showCameraOn(s === 'on' || s === 'starting');
@@ -574,6 +631,16 @@ export function initApp(root: HTMLElement) {
     if (attract.enabled && !camera.active) void camera.start();
     ensureGreetings();
   });
+  store.on('attract', () => {
+    attract.enabled = ui.attractToggle.checked = store.bool('attract') === true;
+    ensureGreetings();
+  });
+  const applyAttractTuning = () => {
+    const c = attractConfigFrom(store.params());
+    attract.presence.o = c.presence;
+    attract.handoff.o = c.handoff;
+  };
+  for (const k of ['attractdwell', 'attractcool', 'attracttrackcool', 'attractleave', 'attractminw', 'attractmaxw', 'attractwait', 'attractnudge']) store.on(k, applyAttractTuning);
   if (debug) Object.assign(window, { __owynAttract: attract });
 
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
@@ -593,7 +660,7 @@ export function initApp(root: HTMLElement) {
   let camDrawAt = 0;
   let eyesAt = 0;
   avatar.onFrame(() => {
-    if (state === 'thinking') {
+    if (state === 'thinking' && fillersOn()) {
       const clip = fillers.tick(performance.now());
       const buf = clip && fillerBuffers.get(clip.id);
       if (clip && buf) {
@@ -656,11 +723,34 @@ export function initApp(root: HTMLElement) {
       ].join('\n');
     }
   });
+  /** What an "auto" setting currently resolves to, for its slider. */
+  function liveValue(k: string): number | undefined {
+    const o = voice.vad.o;
+    const cam = camera.debugView().cfg;
+    const lip = player.lip as unknown as Record<string, number>;
+    const lipKey: Record<string, string> = { lipAhead: 'anticipationMs', lipAttack: 'attackMs', lipRelease: 'releaseMs', lipJaw: 'jaw', lipEnv: 'envelope', lipGain: 'gain', lipSmooth: 'smoothMs', lipLatency: 'latencyMs' };
+    const m: Record<string, number | undefined> = {
+      hangover: o.hangoverMs, extend: o.extendMs, pause: voice.pauseMs, vadprob: o.prob, bargeprob: o.bargeProb, bargems: o.bargeMs, lead: Math.round(player.lead * 1000),
+      fillers: fillers.o.shortAfterMs, fillerHint: fillers.o.shortHintMs, fillerLong: fillers.o.longAfterMs,
+      camfov: cam.hfovDeg, camx: cam.offset.x, camy: cam.offset.y, camz: cam.offset.z, camface: cam.faceWidthM, camscale: cam.scale, camfps: cam.maxFps,
+      attractdwell: attract.presence.o.dwellS, attractcool: attract.presence.o.globalCooldownS, attracttrackcool: attract.presence.o.trackCooldownS, attractleave: attract.presence.o.leaveS, attractminw: attract.presence.o.minW, attractmaxw: attract.presence.o.maxW, attractwait: attract.handoff.o.waitS,
+      spin: 0,
+    };
+    return k in lipKey ? lip[lipKey[k]!] : m[k];
+  }
   function cameraDebug() {
     const c = camera.stats();
     if (c.status !== 'on') return `camera ${c.status}`;
     return `${camEnv?.debugLine() ?? 'camenv n/a'}\ncamera on  det ${c.fps} fps (every ${c.interval} ms, ${c.ms} ms each)  faces ${c.faces}  target ${c.target}`;
   }
   ui.debug.hidden = !debug;
+  // the Settings menu (src/settings/menu.ts) in the hidden panel; "auto" sliders show the live value
+  menu = new SettingsMenu(store, ui.settingsHost, { current: (k) => liveValue(k) });
+  ui.settingsLink.hidden = !debug;
+  ui.settingsLink.addEventListener('click', () => {
+    setPanel(ui, true);
+    ui.settingsSection.open = true;
+    ui.settingsSection.scrollIntoView({ block: 'start' });
+  });
   refresh();
 }
