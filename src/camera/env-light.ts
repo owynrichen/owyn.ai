@@ -211,6 +211,20 @@ export class CameraEnvLight {
     this.mats.env.uniforms.strength!.value = s;
   }
 
+  /** Replaces the environment restored when the camera is off, and its intensity (the scene debug editor). */
+  setBase(env: THREE.Texture, intensity: number) {
+    this.host.baseEnv = env;
+    this.baseIntensity = intensity;
+    if (this.live) this.host.scene.environmentIntensity = intensity;
+    else this.sync();
+  }
+
+  /** Takes the key and fill's current colours as their untinted base (the scene debug editor changed them). */
+  rebaseColours() {
+    this.keyBase.copy(this.host.key.color);
+    this.fillBase.copy(this.host.fill.color);
+  }
+
   private get live() {
     return this.enabled && !!this.video && (this.video.image as HTMLVideoElement).readyState >= 2;
   }

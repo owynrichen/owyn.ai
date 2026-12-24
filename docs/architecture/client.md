@@ -23,6 +23,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `silero.ts`, `silero.worker.ts`, `silero-client.ts` | Neural VAD: Silero v5 on onnxruntime-web (WASM SIMD, 1 thread) in a worker. |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
+| `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
 ## State machine
@@ -404,6 +405,8 @@ Privacy: face presence only (box size, position, a rough yaw), no identification
 - `?skin=v1|v2` (any build): shading model, default v2; v1 is the pre-2026-12 look for A/B. `?tier=auto|high|mid|low`
   forces a quality tier. With `?debug=1` only: `?tone=agx|aces|neutral` and per-feature switches `?sss=0 ?detail=0
   ?ao=0 ?dual=0 ?trans=0 ?shadow=0 ?eyeocc=0 ?eyeedge=0 ?tear=0 ?hairsoft=0` (or `=1` to force on); the overlay's `shading` line shows the tier and what is off.
+- `?scenedebug=1` (or the "Scene editor" toggle in the `?debug=1` panel): the scene debug editor; `?scene=<name>` /
+  `?preset=<json|path>` apply a lighting preset without it. See [Scene debug editor](#scene-debug-editor-srcscenedebug).
 - `?head=<name>` (dev builds only, `import.meta.env.DEV`): loads `/models/<name>.glb` instead of `/models/head.glb` to
   try a candidate head, e.g. `?head=head-owyn-a3`. Only plain names are accepted (`headUrl()` in `src/head.ts`,
   unit-tested); production builds ignore it.
@@ -582,6 +585,73 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   thinking gestures and gaze/look-at all move it without any coupling to `avatar.ts`. `prefers-reduced-motion`
   turns it off. Unit-tested in `src/hair.test.ts` (bounded, settles, reduced motion).
 
+### Scene debug editor (`src/scenedebug/`)
+
+A debug-only editor for lights, environment, background and tone mapping, plus the preset format the kiosk loads.
+It's a separate chunk (≈ 270 KB: TransformControls, the HDR loader and the rect-light LUTs), dynamically imported
+only for `?scenedebug=1`, `?scene=`, `?preset=` or the "Scene editor" toggle in the `?debug=1` panel; otherwise the
+only cost is the hook in `App.ts`, the light names in `lighting.ts` and a flag check in the orbit drag handler.
+Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbit=1` to turn the head under the lights.
+
+- **Lights**: the rig's lights (`key`, `fill`, `rim`, `rim2`; v1 adds `hemi`) plus extra directional, point, spot
+  and rect-area lights. Each has a gizmo on a small sphere around the head (the real positions, about 2 m away, are
+  out of frame): click one or pick it in the list, drag it (TransformControls) to move the light around the head;
+  <kbd>R</kbd> switches to rotate (re-aims it), <kbd>T</kbd> back. Sliders: colour or temperature (K), intensity,
+  distance, shadow on/off, softness (PCF radius), bias, normal bias, map size, and spot cone, range, rect size.
+  "solo" shows one light alone (environment off), or only the environment. Rect-area lights go through three's
+  standard GGX + Lambert path (the skin shader only replaces `RE_Direct`), so they light the skin without the
+  pre-integrated SSS and cast no shadow. Shadows follow the quality tier: the low tier turns the shadow map off, and
+  a tier change resets the key's shadow and map size.
+- **Environment**: the procedural studio (default), the camera-lit env (if the camera is on; the editor sets
+  `CameraEnvControl.wanted` and hands its base env via `CameraEnvLight.setBase`, and `rebaseColours()` after the key
+  or fill colour changes so the camera tint starts from the edited colour), or one of five HDRIs; rotation and
+  intensity. Tone mapping operator and exposure.
+- **HDRIs** (`public/scenes/hdri/`, Poly Haven, CC0, credits in `NOTICE`): `studio_small_09`, `lebombo` (living
+  room), `kloofendal_overcast`, `hotel_room` (warm interior), `museum_of_ethnography` (gallery). 512×256 RLE RGBE,
+  370-425 KB each, made from the 1k originals by `node tools/scenedebug/hdr-downscale.mjs in.hdr out.hdr 512`.
+  Fetched only when picked.
+- **Scene** (a stub the scenes work, owyn-wkk.2, extends): the background (the page's CSS gradient, a colour, a
+  vertical gradient, or the environment with blur and intensity) and backdrop planes (colour, distance behind,
+  size; they receive shadows).
+- **Presets**: built-in `default`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
+  fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall). Copy JSON / Download / Copy URL; paste and
+  Import or upload a file. "Reset to default" restores the rig as captured when the editor loaded.
+
+**URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
+`?scene=<built-in name>` applies a built-in preset; `?preset=<URL-encoded JSON>` applies an inline preset;
+`?preset=<name>` or `?preset=/scenes/<path>.json` fetches a same-origin file under `/scenes/` (anything else is
+refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the default rig.
+
+**Preset format** (`src/scenedebug/preset.ts`, validated by `parsePreset`, which clamps numbers and rejects unknown
+types, bad colours, duplicate ids and unknown HDRIs):
+
+```json
+{
+  "format": "owyn-scene", "version": 1, "name": "window",
+  "lights": [
+    { "id": "key", "type": "directional", "enabled": true, "color": "#fff6ed", "kelvin": 6000, "intensity": 1.2,
+      "position": [-1.59, 0.4, 1.14], "target": [0, 0, 0], "castShadow": true,
+      "shadow": { "radius": 10, "bias": -0.0004, "normalBias": 0.0015, "mapSize": 1024 } },
+    { "id": "window", "type": "rect", "color": "#fffefa", "intensity": 6, "position": [-0.7, 0.15, 0.5],
+      "target": [0, 0, 0], "width": 0.8, "height": 1.1 }
+  ],
+  "env": { "source": "hdri", "hdri": "lebombo", "rotation": 90, "intensity": 0.45 },
+  "scene": { "background": { "type": "css" }, "backdrops": [] },
+  "tone": { "operator": "neutral", "exposure": 1 }
+}
+```
+
+- Positions and targets are metres relative to the head's centre (+x screen right, +y up, +z toward the viewer),
+  so presets survive a new head. Directional lights only use the direction (position − target).
+- `type`: `directional | point | spot | rect | hemisphere`; per type: `distance`/`decay` (point, spot), `angle`
+  (degrees)/`penumbra` (spot), `width`/`height` (rect), `groundColor` (hemisphere). `kelvin` is informational;
+  `color` is applied.
+- A rig light (`key`, `fill`, `rim`, `rim2`, `hemi`) missing from `lights` is turned off; its type can't change.
+  Other ids are created. At most 16 lights, 8 backdrops.
+- `env.source`: `studio | camera | hdri`; `scene.background.type`: `css | color | gradient | env`; `tone.operator`:
+  `neutral | agx | aces | none`. Omitted `env`, `scene`, `tone` take the defaults (studio at 0.32, CSS, Neutral 1.0).
+- `version` is bumped on incompatible changes; new optional fields don't bump it.
+
 ## Testing
 
 - `npm test`: `src/test/voice.test.ts` (energy VAD, voice controller, state machine, command matcher, gaze),
@@ -610,3 +680,10 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   indicator, no `/camera/` files loaded); with `?camera=1` a stubbed camera (it films the page's own clay head, which
   BlazeFace detects) starts, the indicator shows, the detector runs and finds a face, the panel toggle turns it off,
   and nothing is requested from another origin.
+- `src/scenedebug/preset.test.ts`: scene presets: every built-in round-trips, defaults, clamping and normalisation,
+  rejection of malformed input (bad JSON, format, version, types, colours, ids, duplicates, unknown HDRIs, too many
+  lights), `?scene=`/`?preset=` parsing (same-origin `/scenes/` only) and colour temperature.
+- `npx tsx scripts/check-scenedebug.ts http://127.0.0.1:<port> [--shot <prefix>]`: the editor chunk isn't fetched
+  without a flag; `?scenedebug=1&clay=1` shows the panel with the rig's lights, loading `gallery` adds the spot,
+  backdrop and HDRI, reset restores the rig, a bad import is reported; `?scene=dramatic`, an inline `?preset=` (light
+  count and world positions checked) and a `/scenes/` file apply without the panel. Screenshots are clay.

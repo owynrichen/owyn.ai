@@ -51,6 +51,11 @@ export type Lighting = {
   setShadows(on: boolean, mapSize: number): void;
 };
 
+/** the rig's lights are named so the scene debug editor (src/scenedebug/) can find them */
+function nameLights(lights: Record<string, THREE.Light>) {
+  for (const [name, l] of Object.entries(lights)) l.name = name;
+}
+
 export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene, version: SkinVersion, tone?: ToneMap): Lighting {
   const pmrem = new THREE.PMREMGenerator(renderer);
   if (version === 'v1') {
@@ -67,7 +72,9 @@ export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
     rim.position.set(0.6, 1.2, -1.6);
     const rim2 = new THREE.DirectionalLight(0xffe2c8, 1.2);
     rim2.position.set(-0.8, 0.6, -1.4);
-    scene.add(key, fill, rim, rim2, new THREE.HemisphereLight(0xe8eeff, 0x2a2420, 0.35));
+    const hemi = new THREE.HemisphereLight(0xe8eeff, 0x2a2420, 0.35);
+    nameLights({ key, fill, rim, rim2, hemi });
+    scene.add(key, fill, rim, rim2, hemi);
     return { key, fill, baseEnv, fitShadow() {}, setShadows() {} };
   }
 
@@ -94,6 +101,7 @@ export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
   rim.position.set(0.6, 0.8, -1.6);
   const rim2 = new THREE.DirectionalLight(0xffe2c8, 1.1);
   rim2.position.set(-0.8, 0.5, -1.4);
+  nameLights({ key, fill, rim, rim2 });
   scene.add(key, key.target, fill, rim, rim2);
 
   renderer.shadowMap.type = THREE.PCFShadowMap;

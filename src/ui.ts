@@ -73,6 +73,7 @@ export function renderShell(root: HTMLElement) {
       <label class="row"><span>Greet me when I walk up (camera)</span><input id="attract-toggle" type="checkbox" /></label>
       <button id="calibrate-btn" class="row" type="button">Calibrate: look at Owyn's eyes and click</button>
       <label class="row"><span>Show camera debug</span><input id="camdebug-toggle" type="checkbox" /></label>
+      <label class="row" id="scenedebug-row" hidden><span>Scene editor</span><input id="scenedebug-toggle" type="checkbox" /></label>
       <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
       <details class="about">
         <summary>About</summary>
@@ -114,6 +115,8 @@ export function renderShell(root: HTMLElement) {
     attractToggle: $<HTMLInputElement>('attract-toggle'),
     calibrateBtn: $<HTMLButtonElement>('calibrate-btn'),
     camdebugToggle: $<HTMLInputElement>('camdebug-toggle'),
+    scenedebugRow: $<HTMLElement>('scenedebug-row'),
+    scenedebugToggle: $<HTMLInputElement>('scenedebug-toggle'),
     cameraDebugLink: $<HTMLButtonElement>('camera-debug-link'),
     log: $('log'),
     debug: $('debug'),

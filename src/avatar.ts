@@ -75,6 +75,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     el.style.cursor = 'grab';
     let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
     el.addEventListener('pointerdown', (ev) => {
+      if (el.dataset.noOrbit) return; // the scene debug editor is dragging a light gizmo
       drag = { x: ev.clientX, y: ev.clientY, yaw: orbitYaw, pitch: orbitPitch };
       el.setPointerCapture(ev.pointerId);
       el.style.cursor = 'grabbing';
@@ -455,6 +456,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     /** what the camera-lit environment (src/camera/env-light.ts) needs; null for v1 shading */
     envHost() {
       return version === 'v1' ? null : { renderer, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill };
+    },
+    /** the scene debug editor's handles (src/scenedebug/, debug only) */
+    sceneDebugHost() {
+      return { renderer, scene, camera, lighting, version, studio, headBox: () => headBox };
     },
     /** current quality tier */
     tier: () => tier,

@@ -1,0 +1,9 @@
+HDRIs for the scene debug editor (src/scenedebug/). All from Poly Haven (https://polyhaven.com), licensed CC0 1.0
+(public domain): no attribution required, credited here anyway. Downscaled from the 1k .hdr originals to 512x256
+RGBE (RLE) with tools/scenedebug/hdr-downscale.mjs.
+
+studio_small_09.hdr        Studio Small 09            https://polyhaven.com/a/studio_small_09        Sergej Majboroda
+lebombo.hdr                Lebombo (living room)      https://polyhaven.com/a/lebombo                Greg Zaal
+kloofendal_overcast.hdr    Kloofendal Overcast        https://polyhaven.com/a/kloofendal_overcast    Greg Zaal
+hotel_room.hdr             Hotel Room (warm interior) https://polyhaven.com/a/hotel_room             Greg Zaal
+museum_of_ethnography.hdr  Museum of Ethnography      https://polyhaven.com/a/museum_of_ethnography  Oliksiy Yakovlyev

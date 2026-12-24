@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { BUILTIN_PRESETS, kelvinToHex, parsePreset, PresetError, presetSource, serialisePreset, type Preset } from './preset';
+
+const minimal = { format: 'owyn-scene', version: 1, lights: [] };
+
+describe('scene presets', () => {
+  it('every built-in preset round-trips through serialise + parse', () => {
+    for (const [name, p] of Object.entries(BUILTIN_PRESETS)) {
+      const back = parsePreset(serialisePreset(p));
+      expect(back.name).toBe(name);
+      expect(back.lights.map((l) => l.id)).toEqual(p.lights.map((l) => l.id));
+      expect(JSON.parse(serialisePreset(back))).toEqual(JSON.parse(serialisePreset(p)));
+    }
+  });
+
+  it('fills defaults for a minimal preset', () => {
+    const p = parsePreset(minimal);
+    expect(p.env).toEqual({ source: 'studio', rotation: 0, intensity: 0.32 });
+    expect(p.scene).toEqual({ background: { type: 'css' }, backdrops: [] });
+    expect(p.tone).toEqual({ operator: 'neutral', exposure: 1 });
+  });
+
+  it('normalises lights: clamps, lower-cases colours, rounds shadow map sizes, adds type defaults', () => {
+    const p = parsePreset({
+      ...minimal,
+      lights: [
+        { id: 'a', type: 'spot', color: '#AABBCC', intensity: 1e6, position: [0, 1, 999], castShadow: true, shadow: { mapSize: 700 } },
+        { id: 'b', type: 'rect', intensity: 3, position: [0, 0, 1] },
+      ],
+    });
+    const [a, b] = p.lights as [Preset['lights'][0], Preset['lights'][0]];
+    expect(a.color).toBe('#aabbcc');
+    expect(a.intensity).toBe(200);
+    expect(a.position[2]).toBe(50);
+    expect(a.shadow?.mapSize).toBe(512);
+    expect(a.target).toEqual([0, 0, 0]);
+    expect(a.angle).toBe(30);
+    expect(b.width).toBe(0.6);
+    expect(b.castShadow).toBeUndefined();
+  });
+
+  it.each([
+    ['not json', '{nope', /not JSON/],
+    ['wrong format', { ...minimal, format: 'x' }, /format/],
+    ['future version', { ...minimal, version: 2 }, /version/],
+    ['bad light type', { ...minimal, lights: [{ id: 'a', type: 'laser', intensity: 1, position: [0, 0, 0] }] }, /type/],
+    ['bad colour', { ...minimal, lights: [{ id: 'a', type: 'point', color: 'red', intensity: 1, position: [0, 0, 0] }] }, /#rrggbb/],
+    ['bad position', { ...minimal, lights: [{ id: 'a', type: 'point', intensity: 1, position: [0, 0] }] }, /\[x, y, z\]/],
+    ['NaN', { ...minimal, lights: [{ id: 'a', type: 'point', intensity: null, position: [0, 0, 0] }] }, /number/],
+    ['duplicate id', { ...minimal, lights: [{ id: 'a', type: 'point', intensity: 1, position: [0, 0, 0] }, { id: 'a', type: 'point', intensity: 1, position: [0, 0, 0] }] }, /duplicate/],
+    ['bad id', { ...minimal, lights: [{ id: '<script>', type: 'point', intensity: 1, position: [0, 0, 0] }] }, /id/],
+    ['unknown hdri', { ...minimal, env: { source: 'hdri', hdri: 'http://evil/x.hdr' } }, /hdri/],
+    ['too many lights', { ...minimal, lights: Array.from({ length: 17 }, (_, i) => ({ id: `l${i}`, type: 'point', intensity: 1, position: [0, 0, 0] })) }, /at most/],
+  ])('rejects %s', (_name, input, msg) => {
+    expect(() => parsePreset(input)).toThrow(PresetError);
+    expect(() => parsePreset(input)).toThrow(msg);
+  });
+
+  it('reads ?scene= and ?preset= (same-origin /scenes/ paths only)', () => {
+    expect(presetSource(new URLSearchParams('scene=gallery'))).toEqual({ kind: 'builtin', name: 'gallery' });
+    expect(presetSource(new URLSearchParams('preset=kiosk'))).toEqual({ kind: 'path', url: '/scenes/kiosk.json' });
+    expect(presetSource(new URLSearchParams('preset=/scenes/a/b.json'))).toEqual({ kind: 'path', url: '/scenes/a/b.json' });
+    const json = JSON.stringify(minimal);
+    expect(presetSource(new URLSearchParams({ preset: json }))).toEqual({ kind: 'inline', json });
+    expect(presetSource(new URLSearchParams(''))).toBeNull();
+    expect(() => presetSource(new URLSearchParams('scene=nope'))).toThrow(PresetError);
+    expect(() => presetSource(new URLSearchParams('preset=https://evil.example/x.json'))).toThrow(PresetError);
+    expect(() => presetSource(new URLSearchParams('preset=/scenes/../secret'))).toThrow(PresetError);
+  });
+
+  it('converts colour temperatures', () => {
+    expect(kelvinToHex(6600)).toBe('#ffffff');
+    expect(kelvinToHex(2700)).toMatch(/^#ffa[0-9a-f]{3}$/);
+    const blue = parseInt(kelvinToHex(10000).slice(5), 16);
+    const red = parseInt(kelvinToHex(10000).slice(1, 3), 16);
+    expect(blue).toBeGreaterThan(red);
+  });
+});

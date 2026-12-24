@@ -159,3 +159,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   density within 4 mm of the template's `ears` vertex group, and the build asserts nothing is left there.
 - `hair.real.scalp.hi` jumps for a9 because one render has no highlight blobs at all (hiFrag 0, log ratio blows
   up): a metric edge case from the toned-down highlights, not a regression in the look.
+
+## 2026-12-23: scene debug editor and presets (owyn-wkk.6)
+
+- Presets store light positions relative to the head's centre, not world space, so they survive a new head model;
+  directional lights keep only a direction. The rig's named lights are reused (a missing one is turned off) so the
+  camera-lit env and the tier's shadow switch keep working on them.
+- `?scene=`/`?preset=` work without `?debug` (the kiosk needs them) but only load built-ins, inline JSON or
+  same-origin files under `/scenes/`; everything is validated and clamped (no remote URLs, no unknown HDRIs).
+- Gizmos sit on a 17 cm sphere around the head rather than at the lights' real positions (≈ 2 m, out of frame).
+- HDRIs are 512×256 RGBE (≈ 400 KB each): enough for blurred reflections and a blurred background; Poly Haven CC0.

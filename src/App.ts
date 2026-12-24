@@ -458,6 +458,15 @@ export function initApp(root: HTMLElement) {
   // camera-lit environment (src/camera/env-light.ts): on while the camera is on (v2 shading, not the low tier)
   const envHost = avatar.envHost();
   const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
+  // scene debug editor (src/scenedebug/, lazy): ?scenedebug=1 or the ?debug=1 panel toggle; ?scene= / ?preset= apply
+  // a preset without the editor (the kiosk)
+  const sceneHost = { ...avatar.sceneDebugHost(), camEnv };
+  let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
+  const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
+  ui.scenedebugRow.hidden = !debug;
+  ui.scenedebugToggle.checked = params.get('scenedebug') === '1';
+  ui.scenedebugToggle.addEventListener('change', () => void openSceneDebug(false).then((s) => s.setPanel(ui.scenedebugToggle.checked)));
+  if (ui.scenedebugToggle.checked || params.has('scene') || params.has('preset')) void openSceneDebug(ui.scenedebugToggle.checked);
   // the gaze origin is where the eyes are drawn on the physical screen, not the screen centre
   const screenGeometry = () => {
     const cfg = camera.debugView().cfg;
