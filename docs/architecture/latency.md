@@ -412,6 +412,7 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `VAD_BARGE_PROB`, `VAD_BARGE_MS` | 0.85, 200 | | barge-in while Owyn talks: probability (and RMS over the strict energy bar) held this long |
 | `PLAYER_LEAD_MS` | 80 | 80 | client buffer before the first reply sample |
 | `LIP_ANTICIPATION_MS`, `LIP_ATTACK_MS`, `LIP_RELEASE_MS`, `LIP_SMOOTH_MS`, `LIP_LATENCY_MS` | 5, 50, 65, 18, 0 | | lip-sync timing ([client.md](client.md#lip-sync)) |
+| `LIP_PROFILE` | `owyn` | | whose mouth shapes per sound: `owyn` or `generic`; `owyn` changes the unset defaults of attack (54), release (56), envelope (0.77) and asymmetry (0.05) |
 | `LIP_REFINE_MS` | 60 | | how far a phoneme onset may move to meet the audio (live replies) |
 | `LIP_PROSODY` | 1 | | brow pulses and nods on stressed syllables (0 = off) |
 | `LIP_JAW`, `LIP_LIPS`, `LIP_GAIN` | 1, 1, 1 | | jaw activation, lip activation, gain on both |

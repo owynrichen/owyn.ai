@@ -20,8 +20,8 @@ const label = document.createElement('div');
 label.style.cssText = 'position:fixed;left:4px;top:2px;font:13px sans-serif;color:#fff';
 document.body.appendChild(label);
 
-/** The camera looks down on the mouth as the client's does. `yaw`: degrees the camera turns round the mouth (35 shows protrusion and the F/V tuck); `hair`: keep the beard */
-async function load(url: string, yaw: number, hair = false) {
+/** The camera looks down on the mouth as the client's does. `yaw`: degrees the camera turns round the mouth (35 shows protrusion and the F/V tuck); `hair`: keep the beard; `face`: the whole face from the front, framed as in Owyn's reference video, for MediaPipe (tools/lipsync/face.ts) */
+async function load(url: string, yaw: number, hair = false, face = false) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GLB HTTP ${res.status}`);
   const parsed = await parseHeadGlb(await res.arrayBuffer(), '/');
@@ -47,6 +47,13 @@ async function load(url: string, yaw: number, hair = false) {
   const a = (yaw * Math.PI) / 180;
   camera.position.set(Math.sin(a) * 0.34, look.y + 0.34 * VIEW_DROP, look.z + Math.cos(a) * 0.34);
   camera.lookAt(look);
+  if (face) {
+    camera.fov = 32;
+    camera.updateProjectionMatrix();
+    camera.position.set(0, look.y + 0.04, look.z + 0.6);
+    camera.lookAt(0, look.y + 0.04, look.z);
+    scene.background = new THREE.Color(0x808080);
+  }
 }
 
 function render(w: Record<string, number>, text = '') {

@@ -7,7 +7,9 @@
 // head's morph targets.
 import type { Viseme } from '../shared/protocol';
 import { SEAL_JAW, TUCK_JAW } from './mouth';
-import { shapeOf, type LipShape, type TongueShape } from './phonemeshapes';
+import type { LipShape, TongueShape } from './phonemeshapes';
+import { shapeOf } from './phonemeshapes';
+import { DEFAULT_PROFILE, GENERIC, PROFILES, type LipProfile } from './lipprofile';
 import { refinedOnset } from './timing';
 
 export type VisemeWeights = Record<string, number>;
@@ -46,6 +48,8 @@ export type LipSyncOptions = {
   aligned?: boolean;
   /** which keys the head has */
   rig?: Rig;
+  /** how the speaker says each sound (src/lipprofile.ts); default generic */
+  profile?: LipProfile;
 };
 
 export const DEFAULT_LIPSYNC: LipSyncOptions = {
@@ -186,12 +190,8 @@ function jitter(v: Viseme): number {
   return (x - Math.floor(x)) * 2 - 1;
 }
 
-/** how much of a vowel's jaw an unstressed (0), secondary (2) or stressed (1) syllable gets */
-const STRESS_JAW: Record<number, number> = { 0: 0.55, 1: 1.05, 2: 0.75 };
 /** F/V hold the tuck at least this long (s): shorter ones in quick speech would be gone before they're seen */
 const TUCK_HOLD = 0.08;
-/** rounding is prepared this much earlier than other shapes */
-const ROUND_AHEAD = 2.2;
 const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower'] as const;
 
 export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required<TongueShape> };
@@ -199,6 +199,7 @@ export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required
 /** The three channels at `t` seconds of the track's audible clock, or null when the mouth is at rest. */
 export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): Channels | null {
   if (!track.length) return null;
+  const { shapes, stressJaw, schwa, roundAhead } = o.profile ?? GENERIC;
   const tt = t + o.anticipationMs / 1000;
   const attack = Math.max(0.005, o.attackMs / 1000);
   const release = Math.max(0.005, o.releaseMs / 1000);
@@ -218,11 +219,11 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
   let roundTotal = 0;
   for (let i = Math.max(0, lo - 1); i < track.length; i++) {
     const v = track[i]!;
-    if (v.t > tt + 1.6 * attack * ROUND_AHEAD + 0.1) break;
+    if (v.t > tt + 1.6 * attack * roundAhead + 0.1) break;
     // a segment ends at the next item (a trailing one ends after a short hold)
     let start = onset(track, i, env, o);
     let end = track[i + 1] ? onset(track, i + 1, env, o) : v.t + 0.1;
-    const shape = shapeOf(v);
+    const shape = shapeOf(v, shapes);
     if (shape?.lips?.closed && env && o.envelope > 0 && !o.aligned) {
       // centre the closure on the audio's dip, at least 50 ms long
       const shift = closureShift(env, start, end);
@@ -237,7 +238,7 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
     }
     const raw = dominance(tt, start, end, attack, release);
     const rounds = !!(shape?.lips?.round || shape?.lips?.pucker);
-    const early = rounds ? dominance(tt, start, end, attack * ROUND_AHEAD, release) : raw;
+    const early = rounds ? dominance(tt, start, end, attack * roundAhead, release) : raw;
     if (!raw && !early) continue;
     if (!shape) {
       // silence pulls the mouth closed, weakly
@@ -250,7 +251,7 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
     const vowel = v.stress !== undefined;
     // HH carries the next vowel's shape lightly; unstressed syllables round and spread a little less too
     const size = v.phoneme === 'HH' ? 0.5 : vowel ? 0.6 + 0.4 * v.weight : 1;
-    const jawValue = shape.jaw * vary * (vowel ? (STRESS_JAW[v.stress!] ?? 1) * (v.stress === 0 && v.phoneme === 'AH' ? 0.8 : 1) : size);
+    const jawValue = shape.jaw * vary * (vowel ? (stressJaw[v.stress!] ?? 1) * (v.stress === 0 && v.phoneme === 'AH' ? schwa : 1) : size);
     const dj = raw * (shape.jawDom ?? 1);
     jaw += dj * jawValue;
     jawTotal += dj;
@@ -371,13 +372,15 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
 }
 
 /**
- * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipAhead= ?lipAttack= ?lipRelease=
+ * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|generic (whose table; it
+ * also sets the defaults of the knobs it was fitted with) ?lipAhead= ?lipAttack= ?lipRelease=
  * ?lipJaw= ?lipLips= ?lipAsym= ?lipVary= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
  * ?lipLatency= (ms, or a factor).
  */
-export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URLSearchParams | null): LipSyncOptions {
-  const o = { ...DEFAULT_LIPSYNC };
-  const map: Array<[Exclude<keyof LipSyncOptions, 'aligned' | 'rig'>, string, string]> = [
+export function lipSyncOptions(cfg: Partial<Record<string, number | string>>, params: URLSearchParams | null): LipSyncOptions {
+  const profile = PROFILES[params?.get('lipProfile') || cfg.lipProfile || DEFAULT_PROFILE] ?? PROFILES[DEFAULT_PROFILE]!;
+  const o: LipSyncOptions = { ...DEFAULT_LIPSYNC, ...profile.options, profile };
+  const map: Array<[Exclude<keyof LipSyncOptions, 'aligned' | 'rig' | 'profile'>, string, string]> = [
     ['anticipationMs', 'lipAnticipationMs', 'lipAhead'],
     ['attackMs', 'lipAttackMs', 'lipAttack'],
     ['releaseMs', 'lipReleaseMs', 'lipRelease'],
@@ -395,7 +398,7 @@ export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URL
   for (const [k, cfgKey, param] of map) {
     const p = params?.get(param);
     const v = p != null && p !== '' ? Number(p) : cfg[cfgKey];
-    if (v != null && Number.isFinite(v)) o[k] = v;
+    if (typeof v === 'number' && Number.isFinite(v)) o[k] = v;
   }
   return o;
 }

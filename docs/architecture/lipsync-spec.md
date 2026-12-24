@@ -3,7 +3,7 @@
 Last reviewed: 2026-12-24
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
-pipeline before it). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
+pipeline before it) and fitted to Owyn's own mouth (5.1). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
 (`visemes.ts`, `phonemes.ts`) and [client.md](client.md#lip-sync) (`src/lipsync.ts`, `src/avatar.ts`).
 
 Owyn (2026-12-23): "more realistic mouth movements and phoneme mapping, it doesn't look good right now and needs to
@@ -345,6 +345,27 @@ The misses are next to a bilabial, which wins: "of pickled" and "give me" (V bef
 Slightly worse: the jaw follows loudness a little less (it holds still for f/v and ch/sh), and fewer pre-baked clips are
 within 20 ms. a9 (`head.glb`) has no tuck key, so its f/v doesn't change.
 
+**Fitted to Owyn (owyn-vwb.18).** The per-sound table now comes from his reading (5.1); the old one stays as
+`lipProfile=generic`. Geometry on the same 32 clips, all / live:
+
+| metric | target | a10 generic | a10 owyn | b3 generic | b3 owyn | a9 generic | a9 owyn |
+|---|---|---|---|---|---|---|---|
+| p/b/m closed, % | >= 95 | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
+| closure centre abs error, ms | < 25 | 15.0 / 23.9 | 13.6 / 24.7 | 14.8 / 23.4 | 13.6 / 24.7 | 16.9 / 27.6 | 15.6 / 25.7 |
+| f/v tucked and seen, % | >= 90 | 90.9 / 93.8 | 90.9 / 93.8 | 90.9 / 93.8 | 90.9 / 93.8 | 0 / 0 | 0 / 0 |
+| ch/sh/zh/jh flared, % | >= 90 | 95.2 / 100 | 95.2 / 100 | 95.2 / 100 | 95.2 / 100 | 0 / 0 | 0 / 0 |
+| rounded vowels: width, % of neutral | <= 85 | 67.3 / 65.7 | 80.0 / 80.3 | 64.5 / 62.8 | 78.2 / 78.5 | 77.9 / 76.9 | 85.2 / 86.0 |
+| rounded vowels: protrusion, mm | >= 3 | 4.4 / 4.9 | **2.6 / 2.9** | 4.2 / 4.7 | **2.5 / 2.8** | 4.2 / 4.6 | **2.3 / 2.4** |
+| opening vs loudness r | >= 0.8 | 0.75 / 0.65 | 0.74 / 0.62 | 0.75 / 0.65 | 0.74 / 0.62 | 0.77 / 0.66 | 0.74 / 0.63 |
+| clips within 20 ms, % | 100 | 90 / 100 | 86 / 80 | 90 / 100 | 86 / 80 | 90 / 100 | 79 / 80 |
+| stressed/unstressed jaw | >= 1.4 | 2.05 / 1.57 | 1.92 / 1.53 | 2.05 / 1.57 | 1.92 / 1.53 | 2.02 / 1.54 | 1.89 / 1.51 |
+| jaw jerk rms, m/s^3 | below baseline | 153 / 124 | 148 / 115 | 153 / 124 | 148 / 115 | 152 / 124 | 148 / 116 |
+| lip asymmetry, % | 5-15 | 2.1 / 2.5 | 1.0 / 1.1 | 1.9 / 2.5 | 0.9 / 1.1 | 2.5 / 3.8 | 0.8 / 1.3 |
+
+Worse on purpose or by consequence: protrusion misses its 3 mm target because he rounds less than the target assumed
+(a front view shows his width, not how far his lips push out, so this one needs his eye); asymmetry is lower because his
+corners move equally; one more live clip is over 20 ms.
+
 ## 5. Owyn's reference recording (ground truth)
 
 A 30-60 s front-on video of Owyn speaking: phone on a tripod at eye level, ~60 cm, face filling a third of the frame,
@@ -367,6 +388,82 @@ unstressed; read twice, once calmly and once with energy):
 
 Plus 10 s of a free answer to a question he'd get on the site ("What do you do for work?") for natural prosody.
 
+### 5.1 What he does, and the fit (owyn-vwb.18)
+
+He recorded one reading (52.7 s, 30 fps, eyes on the script, no free answer) and an expressions take (87.5 s, section 8.1).
+All ten lines were read once, in order: each scores better against its own text than against another line's
+(forced-alignment likelihood).
+
+**Method**
+
+1. Audio put on the video's clock, then Montreal Forced Aligner. The audio track starts 47 ms into the video and
+   `afconvert` drops that gap, so its output can't be used for timing.
+2. `tools/lipsync/reference.py`: MediaPipe Face Landmarker per frame, in IMAGE mode, because VIDEO mode delays the curves by
+   15-25 ms and lowers the peaks by about 8 %. Besides the blendshapes it measures lip gap, mouth width and chin in units
+   of the distance between his inner eye corners (34 mm on the head).
+3. `tools/lipsync/response.ts`: the same measurement on 1,500 clay renders of a10 with random mouths gives a model of how
+   MediaPipe reads our head (held-out R² 0.96-0.99 for the distances, 0.91-0.97 for the mouth blendshapes the fit uses).
+4. `tools/lipsync/fit.ts`: his audio through our client, that model, and a least-squares fit of the table, stress, attack,
+   release and envelope to his curves, held towards the generic values. `--write` generates `src/owynshapes.ts`.
+5. `tools/lipsync/style.ts` writes the aggregates to `tools/lipsync/owyn-speech.json`. Per-frame data stays in
+   `~/.cache/owyn-ai/fit`, never in the repo.
+
+**Our mouth against his**, same script and audio, a10 (RMSE; distances in eye-corner units, 0.03 is about 1 mm). "Held
+out" predicts each line with a table fitted without it:
+
+| curve | generic | fitted | held out | r, generic to fitted |
+|---|---|---|---|---|
+| mouth width | 0.123 | 0.086 | 0.093 | 0.58 to 0.62 |
+| lip gap | 0.096 | 0.085 | 0.090 | 0.58 to 0.62 |
+| chin drop | 0.081 | 0.078 | 0.080 | 0.46 to 0.48 |
+| jawOpen | 0.079 | 0.063 | 0.070 | 0.57 to 0.60 |
+| mouthPucker | 0.189 | 0.161 | 0.166 | 0.48 to 0.55 |
+| mouthRollUpper | 0.185 | 0.150 | 0.155 | 0.46 to 0.44 |
+| mouthPressLeft | 0.150 | 0.133 | 0.136 | 0.45 to 0.42 |
+| mouthSmileLeft | 0.078 | 0.079 | 0.082 | 0.48 to 0.52 |
+| mouthRollLower | 0.060 | 0.059 | 0.059 | 0.36 to 0.47 |
+
+Per sound, the mean error of the narrowest width fell from 3.2 to 1.7 mm and of the widest gap from 1.7 to 1.2 mm. The
+real gain is width and rounding. The correlations barely move: the rest is how one take differs from another, landmark
+noise and timing, which no per-sound table can follow (that is what tier B is for).
+
+| mm over rest: widest gap / narrowest width | Owyn | generic | fitted |
+|---|---|---|---|
+| AA (5) | 9.5 / -3.5 | 13.4 / -4.1 | 10.3 / -3.5 |
+| AE (4) | 9.6 / +0.5 | 12.7 / -3.1 | 9.9 / -2.3 |
+| AY (6) | 11.3 / -1.0 | 11.5 / -3.5 | 10.8 / -3.0 |
+| IY, stressed (7) | 6.5 / -1.9 | 4.6 / -4.6 | 5.6 / -3.8 |
+| OW (9) | 7.6 / -7.8 | 9.7 / -14.4 | 8.0 / -9.1 |
+| UW (8) | 4.1 / -3.9 | 5.2 / -12.7 | 3.0 / -6.5 |
+| CH (5) | 6.0 / -5.7 | 6.5 / -8.4 | 5.6 / -7.6 |
+| S (12) | 3.6 / -0.9 | 5.0 / -4.0 | 4.4 / -2.9 |
+
+**His style**
+
+- **Opening: small to medium.** 3 mm typically, 7 mm at the 90th percentile, 14 mm at most. "ah" and "a" open about a
+  quarter less than the generic mouth; stressed vowels open 1.7 times as far as unstressed ones.
+- **Rounding: light.** About half the generic narrowing on "oh" and a third on "oo"; his mouth stays wide. "w" is the one
+  strongly rounded sound. The rounding starts early, about 70 ms before the jaw opens.
+- **Sides: even.** Both corners move the same amount. At rest his right side is pressed a little more.
+- **Brows: slow and phrase-sized.** They are clearly raised 10 % of the time, but barely more on stressed syllables
+  than at any other moment (1.5 against 1.2 mm).
+- **Head: moves gently, no beat.** Turns ±5°, nods ±2°, and hardly more on stressed syllables (1.9° against 1.5°).
+- **Pace: 3.6 syllables per second of speech**, a third of the reading being pauses. It is a reading, so don't take
+  this as his conversational pace.
+
+**Not taken from the data**
+
+- **p/b/m, f/v and ch/sh** keep their rules, and TH its jaw of 0.15: a front view can't see protrusion or the tongue.
+- **The overall lead** (`LIP_ANTICIPATION_MS`): the fit wanted about 17 ms more, his closures come 20 ms before ours, but the
+  phone's own sound-to-picture offset is unknown and could be all of it. The rounding lead is relative to his jaw, so it
+  is safe.
+- **Brow and nod emphasis** are unchanged: one reading with the eyes down is thin evidence for turning them off.
+
+**Limits:** one take, 2-16 tokens per sound, no "oy" or "zh" (the first follows "aw", the second is a rule).
+MediaPipe reads `cheekSquint`, `noseSneer` and `cheekPuff` as 0 and hardly sees stretch, upper-lip lift, lower-lip drop or
+funnel at speech strength, on him or on our head. His beard may shift the lip edges; the clay head has none. How much
+of the upper teeth he shows was not measured.
+
 ## 6. Steps (beads under owyn-vwb)
 
 See the beads filed with this spec (`bd list --parent owyn-vwb`): frame-strip and metrics tooling; head keys (rounded
@@ -375,6 +472,25 @@ O, FF tuck, CH, tongue tip, jaw-free visemes; with owyn-9ah.57); phoneme+stress 
 spike (callable-lipsync, then A2F on the GPU box); Owyn's reference recording and the fit to his curves.
 
 ## 7. Questions for Owyn
+
+**Answered by the recordings** (correct them if they look wrong; the rest still need you):
+
+| question | from the data |
+|---|---|
+| 1 opening | small to medium: 7 mm on wide sounds, 14 mm at most |
+| 3 smile, eyebrows | smile nearly even, the right a touch higher (0.84 against 0.80, upper lip 0.36 against 0.29). Eyebrows usually rise together; the left went higher in "sheepish" and "sad", the right in "skeptical". Left and right assume the phone didn't save a mirrored video: please confirm |
+| 4 leading side | none while talking |
+| 5 eyebrows | some, over whole phrases rather than on words (while reading) |
+| 6 head, talking | small slow movements, no nod on stressed words (while reading). Listening: not recorded |
+| 7 pace | partly: 3.6 syllables per second, clear pauses, but reading aloud |
+| 9 five / very | the lips come together (gap back to rest); whether the teeth show can't be measured |
+| 10 she / choose | the mouth narrows 4-6 mm; how far the lips push forward can't be seen from the front |
+| 11 oh / go / know | a little: 8 mm narrower, about half of what we had |
+| 15 amused, eyes | performed as a wide smile with the upper lip lifted, after a laugh; the eyes narrow slightly (0.2). Cheeks can't be measured |
+| 16 thinking, unsure | partly: "considering" is brows down, lower lip up and lips pressed; "confused" is brows high, lips rolled in; "thinking" looks away to his left |
+| 20 recording | done |
+
+Still open: 2, 8, 12, 13, 14, 17, 18, 19, 21, listening nods (6), and conversational pace (7).
 
 Answers tune the per-phoneme table, the prosody layer and the expression library (section 8). Short answers are fine;
 "I don't know, compare A/B" is a good answer too, and we'll build comparison strips for those.
@@ -448,6 +564,44 @@ reduced while speech visemes are active, as now; brow, eye, cheek and head chann
 | Agreement | head nod | mouthSmileL/R 0.2 | 2 nods, 8-10° | 0.6 s | "yeah", "right" |
 | Disagreement (gentle) | AU4 light plus head shake | browDownL/R 0.15, mouthPressL/R 0.2 | small shake, 5° | 0.6 s | "not quite"; never dismissive |
 | Excluded for now | AU9/10 (disgust), strong AU4+23 (anger), AU20 (fear) | - | - | - | off-brand for a public, friendly likeness; revisit only if Owyn asks |
+
+### 8.1 Owyn's own expressions, measured
+
+He named and performed 17 of these; this is each take's most active part, from `tools/lipsync/expressions.ts` (all keys, gaze
+and nods in `tools/lipsync/owyn-expressions.json`). One posed take each, so treat them as direction, not as exact
+targets. Weights are MediaPipe's, over his resting face; left and right are his own. `cheekSquint` can't be measured: keep
+the candidate values above. "Surprised" and "concerned" weren't recorded.
+
+| Expression | keys | head | onset / hold / release, ms |
+| --- | --- | --- | --- |
+| Warm smile | mouthSmileL/R 0.79, mouthShrugLower 0.27, browInnerUp 0.22, eyeSquint L 0.19 R 0.06, mouthPress L 0.16 R 0.11 | - | 230 / 1930 / 130 |
+| Polite smile | mouthSmileL/R 0.35, mouthShrugLower 0.36, mouthPressL/R 0.25, browInnerUp 0.19, mouthRollLower 0.12 | - | 1570 / 370 / 170 |
+| Amused | mouthSmile L 0.87 R 0.93, mouthUpperUp L 0.42 R 0.59, mouthPress L 0.05 R 0.21, eyeSquintL/R 0.20, browInnerUp 0.13 | - | 400 / 1930 / 170 |
+| Big grin | mouthSmile L 0.87 R 0.92, mouthUpperUp L 0.65 R 0.72, mouthLowerDown L 0.13 R 0.26, eyeSquintL/R 0.16, browInnerUp 0.17, mouthPress L 0.04 R 0.12 | - | 1270 / 2070 / 130 |
+| Interested | mouthPressL/R 0.42, mouthShrugLower 0.34, mouthRollLower 0.21, mouthSmileL/R 0.15, mouthDimple L 0.04 R 0.14 | chin up 5°, tilt 9° left | 700 / 600 / 470 |
+| Thinking | browOuterUp L 0.38 R 0.08, browInnerUp 0.26, mouthRollUpper 0.14, eyeSquint L 0.13 R 0.08 | turn 16° left, tilt 5° left | interrupted |
+| Considering | mouthShrugLower 0.47, mouthRollLower 0.32, browDownL/R 0.30, mouthPressL/R 0.27 | turn 7° right, chin up 6°, tilt 6° left | 300 / 670 / 2430 |
+| Skeptical | browInnerUp 0.66, mouthPress L 0.50 R 0.38, browOuterUp L 0.14 R 0.32, mouthShrugLower 0.17, mouthDimple L 0.14 R 0.09 | turn 10° left | 670 / 1330 / 400 |
+| Confused | browInnerUp 0.79, browOuterUpL/R 0.69, mouthRollLower 0.32, mouthRollUpper 0.21 | - | 100 / 1230 / 1300 |
+| Sad | browInnerUp 0.52, browOuterUp L 0.42 R 0.22, mouthRollLower 0.35, mouthRollUpper 0.25, mouthShrugLower 0.15 | chin up 9° | 3200 / 270 / 3570 |
+| Sheepish | browInnerUp 0.64, browOuterUp L 0.63 R 0.24, mouthPressL/R 0.45, mouthDimple L 0.13 R 0.19 | turn 7° left | 370 / 1530 / 1700 |
+| Proud | mouthSmileL/R 0.92, mouthUpperUp L 0.40 R 0.47, eyeSquint L 0.25 R 0.16, mouthPress L 0.03 R 0.14, mouthLowerDown L 0.08 R 0.14 | - | 230 / 3970 / 130 |
+| Determined | mouthPress L 0.28 R 0.16, browDownL/R 0.14, eyeSquint L 0.12 R 0.03 | - | 330 / 200 / 400 |
+| Encouraging listener | browOuterUpL/R 0.90, browInnerUp 0.84, mouthRollLower 0.18, mouthPressL/R 0.17 | tilt 5° left | 1230 / 2170 / 2500 |
+| Nostalgic | mouthRollLower 0.43, browInnerUp 0.39, browOuterUp L 0.31 R 0.14, mouthRollUpper 0.27, mouthPress L 0.12 R 0.21, mouthShrugLower 0.19 | chin up 5° | 1130 / 1400 / 3530 |
+| Agreement | mouthSmileL/R 0.59, mouthShrugLower 0.36, browInnerUp 0.17, eyeSquint L 0.14 R 0.02, mouthPressL/R 0.10 | nods 3.9° at 1.7 Hz | 430 / 1830 / 200 |
+| Gentle disagreement | browDownL/R 0.61, mouthPress L 0.25 R 0.37, eyeSquintL/R 0.22, mouthSmile L 0.13 R 0.23, mouthDimple L 0.01 R 0.18 | turn 8° left, tilt 5° right | 470 / 1470 / 2830 |
+
+Where he differs from the candidates:
+
+- **Smiles are bigger**: warm 0.8 (candidate 0.5), amused, grin and proud about 0.9. Polite is 0.35, close to the
+  candidate. The upper lip lift (0.4-0.7) is what separates a grin from a warm smile. Eyes narrow only about 0.2.
+- **His lips press or roll in for almost everything that isn't a smile**, including "interested", which has no raised
+  brows at all: a tilted head and a pressed mouth.
+- **"Encouraging listener" is raised brows** (0.85-0.9), not a smile. "Agreement" is a smile with quick nods.
+- **"Skeptical" lifts the inner brows** with pressed lips; the one-sided outer brow is mild (right 0.32).
+- **"Sad" and "nostalgic" are slow and lift the chin**; no mouth frown in either.
+- **"Gentle disagreement" is his strongest frown** (brows down 0.6): play it well below full strength.
 
 Implementation notes for when this is picked up:
 

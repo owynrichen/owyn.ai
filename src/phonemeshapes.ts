@@ -75,10 +75,10 @@ const FROM_VISEME: Record<string, string> = {
 };
 
 /** The shape a track item asks for, or null for silence. */
-export function shapeOf(item: { viseme: string; phoneme?: string }): Shape | null {
+export function shapeOf(item: { viseme: string; phoneme?: string }, shapes: Record<string, Shape> = SHAPES): Shape | null {
   if (item.viseme === 'viseme_sil') return null;
   const p = item.phoneme && item.phoneme !== 'HH' ? item.phoneme : FROM_VISEME[item.viseme];
   if (!p) return null;
   const glide = GLIDES[p];
-  return SHAPES[glide && item.viseme === glide[0] ? glide[1] : p] ?? null;
+  return shapes[glide && item.viseme === glide[0] ? glide[1] : p] ?? null;
 }

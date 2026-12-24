@@ -299,3 +299,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - GDELT is best-effort: it throttles hard, so it never holds a turn more than 1.5 s.
 
 - 2026-12-24 — Owyn lives in Seattle and keeps N563VW at Renton (KRNT), tail number kept in the persona; owynrichen.com knowledge is read from the site's public source repo — Owyn updates it there before the live site. The local news feed is now the Washington State Standard (CC BY-NC-ND), replacing OPB; Cascade PBS and KNKX ban automated collection in their terms.
+
+## 2026-12-24: lip-sync fitted to Owyn's own mouth (owyn-vwb.18)
+
+- **Compare MediaPipe with MediaPipe.** His blendshapes aren't used as weights: the same measurement is taken on clay renders of
+  our head and the table moves until the readings agree, so MediaPipe's blind spots cancel instead of being copied.
+- **A fitted table held towards the generic one**, not raw per-sound averages: one take gives 2-16 tokens per sound.
+- **Rules stay rules** where a front view can't see (lips pushing out on ch/sh, tongue on th) or the target is known
+  (p/b/m, f/v). The overall audio lead isn't fitted either: it can't be told from the phone's own offset.
+- **`owyn` is the default profile, `generic` stays selectable** (`LIP_PROFILE`, `?lipProfile=`) until he has compared them.
+- **Only aggregates are committed**; per-frame measurements of his face stay in the local cache.

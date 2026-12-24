@@ -3,6 +3,7 @@ import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
 import { beats, prosodyAt } from '../prosody';
 import { closureShift, DEFAULT_LIPSYNC, Envelope, lipChannels, lipSyncOptions, lipWeights, rigOf } from '../lipsync';
+import { GENERIC, OWYN } from '../lipprofile';
 import { MouthDriver, SEAL_JAW, TUCK_JAW } from '../mouth';
 
 const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0, variation: 0 };
@@ -107,6 +108,23 @@ describe('f/v and ch/sh', () => {
   });
 });
 
+describe("Owyn's profile", () => {
+  const rig = { ...NO_AHEAD, ...OWYN.options, profile: OWYN, rig: 'lipkeys' as const };
+  it('has every sound, and keeps the rules a front view cannot measure', () => {
+    expect(Object.keys(OWYN.shapes).sort()).toEqual(Object.keys(GENERIC.shapes).sort());
+    for (const p of ['P', 'B', 'M', 'F', 'V', 'CH', 'JH', 'SH', 'ZH']) expect(OWYN.shapes[p]).toEqual(GENERIC.shapes[p]);
+    // the tongue passes between the teeth on TH
+    for (const p of ['TH', 'DH']) expect(OWYN.shapes[p]!.jaw).toBeGreaterThanOrEqual(0.15);
+  });
+  it('rounds and opens less than the generic mouth, and still shuts on p/b/m', () => {
+    const say = (phoneme: string, viseme: string, o: typeof DEFAULT_LIPSYNC) => lipChannels([{ t: 0, viseme: `viseme_${viseme}`, weight: 1, phoneme, stress: 1 }, v(0.3, 'sil', 0)], 0.12, o)!;
+    const generic = { ...rig, profile: GENERIC };
+    expect(say('OW', 'O', rig).lips.round).toBeLessThan(say('OW', 'O', generic).lips.round);
+    expect(say('AA', 'aa', rig).jaw).toBeLessThan(say('AA', 'aa', generic).jaw);
+    expect(lipWeights([v(0, 'aa'), v(0.2, 'PP'), v(0.26, 'aa'), v(0.5, 'sil', 0)], 0.23, rig).lipClosed).toBeGreaterThan(0.9);
+  });
+});
+
 describe('envelope', () => {
   it('keeps the mouth shut where the audio is silent, whatever the track says', () => {
     const env = envFrom((t) => (t < 0.3 ? 1 : 0), 1);
@@ -180,7 +198,16 @@ describe('knobs', () => {
     expect(o.anticipationMs).toBe(20);
     expect(o.jaw).toBe(0.8);
     expect(o.envelope).toBe(0);
-    expect(o.releaseMs).toBe(DEFAULT_LIPSYNC.releaseMs);
+    expect(o.smoothMs).toBe(DEFAULT_LIPSYNC.smoothMs);
+  });
+  it('speaks like Owyn unless the server or the URL asks for the generic table', () => {
+    const o = lipSyncOptions({}, null);
+    expect(o.profile).toBe(OWYN);
+    expect(o.releaseMs).toBe(OWYN.options!.releaseMs);
+    const g = lipSyncOptions({ lipProfile: 'owyn' }, new URLSearchParams('lipProfile=generic'));
+    expect(g.profile).toBe(GENERIC);
+    expect(g.releaseMs).toBe(DEFAULT_LIPSYNC.releaseMs);
+    expect(lipSyncOptions({ lipProfile: 'nobody', lipReleaseMs: 90 }, null)).toMatchObject({ profile: OWYN, releaseMs: 90 });
   });
 });
 

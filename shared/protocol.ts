@@ -142,6 +142,8 @@ export type VoiceTuning = {
   fillerShortHintMs?: number;
   /** silence (ms) before the face shows a provisional "heard you" (src/voice.ts onSpeechPause) */
   pauseMs?: number;
+  /** whose mouth shapes per sound: `owyn` (default) or `generic` (src/lipprofile.ts) */
+  lipProfile?: string;
   /** lip-sync timing (src/lipsync.ts LipSyncOptions): anticipation, dominance attack/release, smoothing, extra latency (ms) */
   lipAnticipationMs?: number;
   lipAttackMs?: number;

@@ -1,0 +1,262 @@
+{
+ "note": "Aggregates of one 52.7 s reading (MediaPipe Face Landmarker, IMAGE mode; lengths over his resting face, mm at 34 mm between the inner eye corners). No per-frame data.",
+ "range": {
+  "owyn": {
+   "gapMm": { "p50": 3.3, "p90": 7.3, "p99": 13.9 },
+   "widthMm": { "p5": -7.1, "p50": -0.9, "p95": 3.3 }
+  },
+  "generic": {
+   "gapMm": { "p50": 1.8, "p90": 8.8, "p99": 15.2 },
+   "widthMm": { "p5": -13.2, "p50": -1.9, "p95": 1.1 }
+  },
+  "fitted": {
+   "gapMm": { "p50": 1.5, "p90": 7.4, "p99": 11.9 },
+   "widthMm": { "p5": -8.5, "p50": -1.8, "p95": 1.4 }
+  }
+ },
+ "stress": {
+  "owyn": {
+   "stressedMm": 6.8,
+   "unstressedMm": 4.1,
+   "ratio": 1.66
+  },
+  "generic": {
+   "stressedMm": 7.9,
+   "unstressedMm": 4.4,
+   "ratio": 1.79
+  },
+  "fitted": {
+   "stressedMm": 6.7,
+   "unstressedMm": 3.8,
+   "ratio": 1.79
+  }
+ },
+ "timing": {
+  "owyn": {
+   "closure centre vs sound ms": { "n": 24, "median": -20, "iqr": [ -50, 22 ] },
+   "opening half-way vs vowel onset ms": { "n": 48, "median": -22, "iqr": [ -46, 14 ] },
+   "rounding half-way vs onset ms": { "n": 19, "median": -94, "iqr": [ -134, -30 ] }
+  },
+  "generic": {
+   "closure centre vs sound ms": { "n": 25, "median": 0, "iqr": [ -21, 17 ] },
+   "opening half-way vs vowel onset ms": { "n": 57, "median": -18, "iqr": [ -34, 10 ] },
+   "rounding half-way vs onset ms": { "n": 22, "median": -42, "iqr": [ -102, -10 ] }
+  },
+  "fitted": {
+   "closure centre vs sound ms": { "n": 25, "median": -2, "iqr": [ -21, 10 ] },
+   "opening half-way vs vowel onset ms": { "n": 54, "median": -14, "iqr": [ -30, 30 ] },
+   "rounding half-way vs onset ms": { "n": 20, "median": -46, "iqr": [ -130, -14 ] }
+  }
+ },
+ "asymmetry": {
+  "cornerMotionMm": {
+   "left": 2.82,
+   "right": 2.82
+  },
+  "meanCornerRaiseMm": {
+   "left": -1,
+   "right": -0.62
+  },
+  "left share of corner motion": 0.5,
+  "smile": {
+   "left": 0.02,
+   "right": 0.024
+  },
+  "press": {
+   "left": 0.103,
+   "right": 0.161
+  },
+  "dimple": {
+   "left": 0.046,
+   "right": 0.064
+  },
+  "lowerDown": {
+   "left": 0.006,
+   "right": 0.008
+  },
+  "browOuterUp": {
+   "left": 0.148,
+   "right": 0.096
+  }
+ },
+ "brows": {
+  "sdMm": 2.56,
+  "p5p95Mm": 8.74,
+  "quietSdMm": 2.23,
+  "lift at stressed vowels mm": 1.51,
+  "lift at any time mm": 1.24,
+  "share of frames raised over 0.5": 0.1,
+  "leftRightR": 0.93
+ },
+ "head": {
+  "yawSd": 4.8,
+  "pitchSd": 2.3,
+  "rollSd": 1.4,
+  "rollMean": 4.6,
+  "speed deg/s": 13.9,
+  "pitch swing at stressed vowels deg": 1.85,
+  "pitch swing at any time deg": 1.52
+ },
+ "rate": {
+  "syllables per second of speech": 3.6,
+  "speech share of the reading": 0.66
+ },
+ "error": {
+  "generic": {
+   "gap": { "rmse": 0.0955, "r": 0.58, "his sd": 0.094, "our sd": 0.111, "bias": -0.008 },
+   "width": { "rmse": 0.1232, "r": 0.58, "his sd": 0.09, "our sd": 0.122, "bias": -0.07 },
+   "outer": { "rmse": 0.1062, "r": 0.59, "his sd": 0.115, "our sd": 0.113, "bias": -0.026 },
+   "up": { "rmse": 0.0559, "r": 0.07, "his sd": 0.036, "our sd": 0.039, "bias": -0.023 },
+   "chin": { "rmse": 0.081, "r": 0.46, "his sd": 0.087, "our sd": 0.066, "bias": 0 },
+   "jawOpen": { "rmse": 0.079, "r": 0.57, "his sd": 0.065, "our sd": 0.095, "bias": 0.01 },
+   "mouthPucker": { "rmse": 0.1891, "r": 0.48, "his sd": 0.18, "our sd": 0.189, "bias": 0.008 },
+   "mouthRollLower": { "rmse": 0.0597, "r": 0.36, "his sd": 0.064, "our sd": 0.017, "bias": 0.002 },
+   "mouthRollUpper": { "rmse": 0.1848, "r": 0.46, "his sd": 0.158, "our sd": 0.174, "bias": 0.065 },
+   "mouthPressLeft": { "rmse": 0.1501, "r": 0.45, "his sd": 0.088, "our sd": 0.129, "bias": -0.092 },
+   "mouthSmileLeft": { "rmse": 0.0775, "r": 0.48, "his sd": 0.076, "our sd": 0.075, "bias": 0.005 },
+   "mouthFunnel": { "rmse": 0.0146, "r": 0.36, "his sd": 0.009, "our sd": 0.015, "bias": 0.003 }
+  },
+  "fitted": {
+   "gap": { "rmse": 0.0854, "r": 0.62, "his sd": 0.094, "our sd": 0.094, "bias": -0.024 },
+   "width": { "rmse": 0.0863, "r": 0.62, "his sd": 0.09, "our sd": 0.085, "bias": -0.04 },
+   "outer": { "rmse": 0.1024, "r": 0.62, "his sd": 0.115, "our sd": 0.095, "bias": -0.043 },
+   "up": { "rmse": 0.0495, "r": 0.15, "his sd": 0.036, "our sd": 0.035, "bias": -0.018 },
+   "chin": { "rmse": 0.0783, "r": 0.48, "his sd": 0.087, "our sd": 0.059, "bias": -0.007 },
+   "jawOpen": { "rmse": 0.0628, "r": 0.6, "his sd": 0.065, "our sd": 0.073, "bias": -0.008 },
+   "mouthPucker": { "rmse": 0.1606, "r": 0.55, "his sd": 0.18, "our sd": 0.073, "bias": -0.05 },
+   "mouthRollLower": { "rmse": 0.0586, "r": 0.47, "his sd": 0.064, "our sd": 0.013, "bias": -0.002 },
+   "mouthRollUpper": { "rmse": 0.1504, "r": 0.44, "his sd": 0.158, "our sd": 0.112, "bias": 0.027 },
+   "mouthPressLeft": { "rmse": 0.1327, "r": 0.42, "his sd": 0.088, "our sd": 0.111, "bias": -0.075 },
+   "mouthSmileLeft": { "rmse": 0.0791, "r": 0.52, "his sd": 0.076, "our sd": 0.083, "bias": 0.009 },
+   "mouthFunnel": { "rmse": 0.0097, "r": 0.26, "his sd": 0.009, "our sd": 0.006, "bias": -0.001 }
+  }
+ },
+ "phones": {
+  "owyn": {
+   "AA1": { "n": 5, "gapPeak": 9.5, "gapMin": 3.2, "gapMean": 7.1, "widthMin": -3.5, "widthMean": -2.1, "chinPeak": 6.5, "jawOpenPeak": 0.2, "puckerPeak": 0.09, "puckerMean": 0.06, "rollLower": 0, "rollUpper": 0.11, "press": -0.1, "smile": 0, "funnel": 0.01, "ms": 124, "peakAt": 0.7 },
+   "AE1": { "n": 4, "gapPeak": 9.6, "gapMin": 4.1, "gapMean": 7.7, "widthMin": 0.5, "widthMean": 2.5, "chinPeak": 6.7, "jawOpenPeak": 0.14, "puckerPeak": 0, "puckerMean": 0, "rollLower": -0.04, "rollUpper": -0.01, "press": 0, "smile": 0.08, "funnel": 0, "ms": 115, "peakAt": 0.54 },
+   "AH0": { "n": 16, "gapPeak": 4.7, "gapMin": 2.1, "gapMean": 3.4, "widthMin": -2.2, "widthMean": -1.2, "chinPeak": 2.9, "jawOpenPeak": 0.07, "puckerPeak": 0.07, "puckerMean": 0.03, "rollLower": -0.01, "rollUpper": 0.06, "press": -0.05, "smile": 0.01, "funnel": 0, "ms": 58, "peakAt": 0.42 },
+   "AH1": { "n": 5, "gapPeak": 6.9, "gapMin": 1.6, "gapMean": 5, "widthMin": -2.7, "widthMean": -2.2, "chinPeak": 1.6, "jawOpenPeak": 0.14, "puckerPeak": 0.09, "puckerMean": 0.05, "rollLower": 0.01, "rollUpper": 0.11, "press": -0.09, "smile": 0, "funnel": 0, "ms": 86, "peakAt": 0.3 },
+   "AO1": { "n": 2, "gapPeak": 6, "gapMin": 5.1, "gapMean": 5.6, "widthMin": -7.4, "widthMean": -6.4, "chinPeak": 4.1, "jawOpenPeak": 0.14, "puckerPeak": 0.49, "puckerMean": 0.43, "rollLower": -0.01, "rollUpper": 0.4, "press": -0.15, "smile": 0, "funnel": 0.02, "ms": 90, "peakAt": 0.63 },
+   "AW1": { "n": 3, "gapPeak": 9.4, "gapMin": 1.2, "gapMean": 6, "widthMin": -4.4, "widthMean": -2, "chinPeak": 6.6, "jawOpenPeak": 0.22, "puckerPeak": 0.24, "puckerMean": 0.07, "rollLower": 0.02, "rollUpper": 0.07, "press": -0.08, "smile": 0.01, "funnel": 0, "ms": 187, "peakAt": 0.36 },
+   "AY1": { "n": 6, "gapPeak": 11.3, "gapMin": 2.5, "gapMean": 7.9, "widthMin": -1, "widthMean": 0.6, "chinPeak": 9.1, "jawOpenPeak": 0.21, "puckerPeak": 0.01, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.07, "press": -0.04, "smile": 0.01, "funnel": 0, "ms": 177, "peakAt": 0.36 },
+   "B": { "n": 6, "gapPeak": 4.6, "gapMin": -0.3, "gapMean": 1.1, "widthMin": -1.9, "widthMean": -1.2, "chinPeak": 5, "jawOpenPeak": 0.09, "puckerPeak": 0.03, "puckerMean": 0.01, "rollLower": 0.04, "rollUpper": 0.09, "press": -0.04, "smile": 0, "funnel": 0, "ms": 83, "peakAt": 0.67 },
+   "CH": { "n": 5, "gapPeak": 6, "gapMin": 3.3, "gapMean": 4.2, "widthMin": -5.7, "widthMean": -3.9, "chinPeak": 1.9, "jawOpenPeak": 0.12, "puckerPeak": 0.34, "puckerMean": 0.2, "rollLower": -0.04, "rollUpper": 0.06, "press": -0.14, "smile": 0, "funnel": 0.01, "ms": 144, "peakAt": 1 },
+   "D": { "n": 7, "gapPeak": 4.7, "gapMin": 2.3, "gapMean": 3.5, "widthMin": -1.7, "widthMean": -0.4, "chinPeak": 3.8, "jawOpenPeak": 0.07, "puckerPeak": 0.14, "puckerMean": 0.06, "rollLower": -0.01, "rollUpper": 0.04, "press": -0.05, "smile": 0.02, "funnel": 0, "ms": 81, "peakAt": 0.21 },
+   "DH": { "n": 10, "gapPeak": 4.8, "gapMin": 2.3, "gapMean": 3.4, "widthMin": -2, "widthMean": -1.2, "chinPeak": 2.5, "jawOpenPeak": 0.07, "puckerPeak": 0.01, "puckerMean": 0.01, "rollLower": -0.02, "rollUpper": 0.02, "press": -0.07, "smile": 0, "funnel": 0, "ms": 61, "peakAt": 0.68 },
+   "EH1": { "n": 8, "gapPeak": 6.8, "gapMin": 3.1, "gapMean": 5.4, "widthMin": -2, "widthMean": -0.7, "chinPeak": 5.3, "jawOpenPeak": 0.11, "puckerPeak": 0.07, "puckerMean": 0.02, "rollLower": -0.01, "rollUpper": 0.07, "press": -0.08, "smile": 0.03, "funnel": 0, "ms": 67, "peakAt": 0.56 },
+   "ER0": { "n": 9, "gapPeak": 3.6, "gapMin": 0.7, "gapMean": 2.3, "widthMin": -2.1, "widthMean": -1.3, "chinPeak": 2.8, "jawOpenPeak": 0.05, "puckerPeak": 0.01, "puckerMean": 0.01, "rollLower": 0.01, "rollUpper": 0.11, "press": -0.08, "smile": 0, "funnel": 0, "ms": 104, "peakAt": 0.55 },
+   "EY1": { "n": 5, "gapPeak": 6.9, "gapMin": 2.1, "gapMean": 5.2, "widthMin": -2.4, "widthMean": 1.2, "chinPeak": 6.1, "jawOpenPeak": 0.11, "puckerPeak": 0.19, "puckerMean": 0.03, "rollLower": -0.03, "rollUpper": 0, "press": -0.01, "smile": 0.04, "funnel": 0, "ms": 146, "peakAt": 0.37 },
+   "F": { "n": 7, "gapPeak": 3.3, "gapMin": -0.1, "gapMean": 0.8, "widthMin": -1.5, "widthMean": -0.5, "chinPeak": 1.6, "jawOpenPeak": 0.05, "puckerPeak": 0, "puckerMean": 0, "rollLower": 0.1, "rollUpper": 0.02, "press": 0.02, "smile": 0, "funnel": 0, "ms": 127, "peakAt": 0.57 },
+   "G": { "n": 5, "gapPeak": 5.2, "gapMin": 4, "gapMean": 4.6, "widthMin": -5, "widthMean": -4, "chinPeak": 4.6, "jawOpenPeak": 0.11, "puckerPeak": 0.38, "puckerMean": 0.25, "rollLower": -0.02, "rollUpper": 0.21, "press": -0.13, "smile": 0, "funnel": 0.01, "ms": 90, "peakAt": 0.75 },
+   "HH": { "n": 4, "gapPeak": 9.3, "gapMin": 5.4, "gapMean": 6.6, "widthMin": -5.8, "widthMean": -4.3, "chinPeak": 8.8, "jawOpenPeak": 0.22, "puckerPeak": 0.41, "puckerMean": 0.39, "rollLower": 0.02, "rollUpper": 0.27, "press": -0.06, "smile": 0, "funnel": 0.02, "ms": 150, "peakAt": 0.44 },
+   "IH0": { "n": 2, "gapPeak": 1.1, "gapMin": -0.2, "gapMean": 0.4, "widthMin": -0.7, "widthMean": 0, "chinPeak": 1.4, "jawOpenPeak": 0.01, "puckerPeak": 0, "puckerMean": 0, "rollLower": 0.02, "rollUpper": 0.01, "press": -0.03, "smile": 0, "funnel": 0, "ms": 55, "peakAt": 0.54 },
+   "IH1": { "n": 12, "gapPeak": 5.4, "gapMin": 2.4, "gapMean": 4.2, "widthMin": -1.7, "widthMean": -0.6, "chinPeak": 3.8, "jawOpenPeak": 0.07, "puckerPeak": 0.07, "puckerMean": 0.04, "rollLower": -0.03, "rollUpper": 0.01, "press": -0.07, "smile": 0, "funnel": 0, "ms": 83, "peakAt": 0.83 },
+   "IY0": { "n": 6, "gapPeak": 6.3, "gapMin": 3, "gapMean": 4.9, "widthMin": 0.1, "widthMean": 1.4, "chinPeak": 4.1, "jawOpenPeak": 0.09, "puckerPeak": 0, "puckerMean": 0, "rollLower": -0.02, "rollUpper": -0.04, "press": 0, "smile": 0.03, "funnel": 0, "ms": 102, "peakAt": 0.57 },
+   "IY1": { "n": 7, "gapPeak": 6.5, "gapMin": 3.4, "gapMean": 5.5, "widthMin": -1.9, "widthMean": 1.3, "chinPeak": 5, "jawOpenPeak": 0.07, "puckerPeak": 0.07, "puckerMean": 0.02, "rollLower": -0.04, "rollUpper": -0.01, "press": -0.08, "smile": 0.11, "funnel": 0.01, "ms": 120, "peakAt": 0.64 },
+   "JH": { "n": 3, "gapPeak": 4.8, "gapMin": 3.2, "gapMean": 3.7, "widthMin": -4.8, "widthMean": -3.6, "chinPeak": 0.1, "jawOpenPeak": 0.09, "puckerPeak": 0.3, "puckerMean": 0.18, "rollLower": -0.02, "rollUpper": 0.02, "press": -0.13, "smile": 0, "funnel": 0.01, "ms": 140, "peakAt": 0.42 },
+   "K": { "n": 12, "gapPeak": 6.5, "gapMin": 2.5, "gapMean": 4.5, "widthMin": -3.1, "widthMean": -1.7, "chinPeak": 5.4, "jawOpenPeak": 0.12, "puckerPeak": 0.18, "puckerMean": 0.12, "rollLower": -0.02, "rollUpper": 0.11, "press": -0.07, "smile": 0.01, "funnel": 0.01, "ms": 102, "peakAt": 0.33 },
+   "L": { "n": 16, "gapPeak": 5.7, "gapMin": 2.5, "gapMean": 4.1, "widthMin": -1, "widthMean": 0, "chinPeak": 3.8, "jawOpenPeak": 0.08, "puckerPeak": 0.01, "puckerMean": 0.01, "rollLower": -0.02, "rollUpper": 0.03, "press": -0.05, "smile": 0.02, "funnel": 0, "ms": 92, "peakAt": 0.56 },
+   "M": { "n": 9, "gapPeak": 3, "gapMin": 0.3, "gapMean": 1, "widthMin": -2.4, "widthMean": -1.1, "chinPeak": 3.4, "jawOpenPeak": 0.06, "puckerPeak": 0.07, "puckerMean": 0.02, "rollLower": 0.05, "rollUpper": 0.12, "press": 0, "smile": 0, "funnel": 0, "ms": 91, "peakAt": 0.49 },
+   "N": { "n": 8, "gapPeak": 4.3, "gapMin": 1.4, "gapMean": 2.6, "widthMin": -2.9, "widthMean": -1.6, "chinPeak": 1.8, "jawOpenPeak": 0.08, "puckerPeak": 0.06, "puckerMean": 0.02, "rollLower": 0.01, "rollUpper": 0.05, "press": -0.05, "smile": 0, "funnel": 0, "ms": 135, "peakAt": 0.23 },
+   "NG": { "n": 7, "gapPeak": 5.6, "gapMin": 3, "gapMean": 4.3, "widthMin": -0.6, "widthMean": 0.1, "chinPeak": 4, "jawOpenPeak": 0.09, "puckerPeak": 0.01, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.06, "press": -0.06, "smile": 0.01, "funnel": 0, "ms": 96, "peakAt": 0.17 },
+   "OW1": { "n": 9, "gapPeak": 7.6, "gapMin": 1.2, "gapMean": 4.6, "widthMin": -7.8, "widthMean": -6.1, "chinPeak": 5.9, "jawOpenPeak": 0.19, "puckerPeak": 0.61, "puckerMean": 0.41, "rollLower": 0.02, "rollUpper": 0.31, "press": -0.13, "smile": 0, "funnel": 0.02, "ms": 166, "peakAt": 0.26 },
+   "P": { "n": 10, "gapPeak": 5.3, "gapMin": -0.3, "gapMean": 1.6, "widthMin": -1.9, "widthMean": -1.2, "chinPeak": 5.2, "jawOpenPeak": 0.1, "puckerPeak": 0.02, "puckerMean": 0.01, "rollLower": 0, "rollUpper": 0.08, "press": -0.04, "smile": 0, "funnel": 0, "ms": 95, "peakAt": 0.59 },
+   "R": { "n": 10, "gapPeak": 6.1, "gapMin": 1.7, "gapMean": 3.8, "widthMin": -4.2, "widthMean": -3, "chinPeak": 5.2, "jawOpenPeak": 0.11, "puckerPeak": 0.25, "puckerMean": 0.17, "rollLower": -0.01, "rollUpper": 0.14, "press": -0.1, "smile": 0, "funnel": 0.01, "ms": 81, "peakAt": 0.81 },
+   "S": { "n": 12, "gapPeak": 3.6, "gapMin": 1, "gapMean": 1.9, "widthMin": -0.9, "widthMean": 0.5, "chinPeak": 1.6, "jawOpenPeak": 0.03, "puckerPeak": 0.02, "puckerMean": 0.01, "rollLower": -0.03, "rollUpper": -0.08, "press": 0.01, "smile": 0.03, "funnel": 0, "ms": 136, "peakAt": 0.49 },
+   "SH": { "n": 4, "gapPeak": 6.2, "gapMin": 4.3, "gapMean": 5.2, "widthMin": -3.8, "widthMean": -2, "chinPeak": 3.8, "jawOpenPeak": 0.06, "puckerPeak": 0.22, "puckerMean": 0.11, "rollLower": -0.04, "rollUpper": -0.02, "press": -0.12, "smile": 0.01, "funnel": 0.02, "ms": 183, "peakAt": 0.4 },
+   "T": { "n": 8, "gapPeak": 5.3, "gapMin": 2.3, "gapMean": 3.3, "widthMin": -1.3, "widthMean": 0.5, "chinPeak": 3.9, "jawOpenPeak": 0.07, "puckerPeak": 0.09, "puckerMean": 0.02, "rollLower": -0.02, "rollUpper": -0.04, "press": 0, "smile": 0.02, "funnel": 0, "ms": 79, "peakAt": 0.36 },
+   "TH": { "n": 7, "gapPeak": 4.6, "gapMin": 1.1, "gapMean": 2.5, "widthMin": -1.1, "widthMean": -0.3, "chinPeak": 3.9, "jawOpenPeak": 0.06, "puckerPeak": 0.01, "puckerMean": 0, "rollLower": -0.03, "rollUpper": -0.01, "press": -0.06, "smile": 0, "funnel": 0, "ms": 106, "peakAt": 0.57 },
+   "UH1": { "n": 2, "gapPeak": 5.3, "gapMin": 3.6, "gapMean": 4.6, "widthMin": -3, "widthMean": -2.6, "chinPeak": 3.4, "jawOpenPeak": 0.1, "puckerPeak": 0.09, "puckerMean": 0.05, "rollLower": -0.02, "rollUpper": 0.2, "press": -0.12, "smile": 0, "funnel": 0.01, "ms": 55, "peakAt": 0.5 },
+   "UW1": { "n": 8, "gapPeak": 4.1, "gapMin": 1.6, "gapMean": 3, "widthMin": -3.9, "widthMean": -2.8, "chinPeak": 2.5, "jawOpenPeak": 0.08, "puckerPeak": 0.15, "puckerMean": 0.07, "rollLower": -0.02, "rollUpper": 0.15, "press": -0.1, "smile": 0, "funnel": 0.01, "ms": 146, "peakAt": 0.53 },
+   "V": { "n": 8, "gapPeak": 2.4, "gapMin": -0.2, "gapMean": 0.6, "widthMin": -1.2, "widthMean": -0.3, "chinPeak": 2.4, "jawOpenPeak": 0.03, "puckerPeak": 0.03, "puckerMean": 0.01, "rollLower": 0.1, "rollUpper": 0.05, "press": -0.03, "smile": 0.01, "funnel": 0, "ms": 121, "peakAt": 0.13 },
+   "W": { "n": 4, "gapPeak": 8.3, "gapMin": 4.1, "gapMean": 6.2, "widthMin": -9.1, "widthMean": -6.5, "chinPeak": 7.1, "jawOpenPeak": 0.21, "puckerPeak": 0.8, "puckerMean": 0.5, "rollLower": 0, "rollUpper": 0.26, "press": -0.14, "smile": 0, "funnel": 0.02, "ms": 48, "peakAt": 0.98 },
+   "Y": { "n": 2, "gapPeak": 7.4, "gapMin": 3.6, "gapMean": 5.4, "widthMin": -1.3, "widthMean": -0.4, "chinPeak": 5.2, "jawOpenPeak": 0.1, "puckerPeak": 0.01, "puckerMean": 0.01, "rollLower": -0.03, "rollUpper": 0.01, "press": -0.08, "smile": 0.04, "funnel": 0, "ms": 90, "peakAt": 0.5 },
+   "Z": { "n": 11, "gapPeak": 2.9, "gapMin": 0.7, "gapMean": 1.5, "widthMin": -0.5, "widthMean": 0.7, "chinPeak": 1.8, "jawOpenPeak": 0.02, "puckerPeak": 0.05, "puckerMean": 0.01, "rollLower": -0.03, "rollUpper": -0.06, "press": -0.01, "smile": 0.05, "funnel": 0, "ms": 186, "peakAt": 0.46 }
+  },
+  "generic": {
+   "AA1": { "n": 5, "gapPeak": 13.4, "gapMin": 3.6, "gapMean": 8.8, "widthMin": -4.1, "widthMean": -3.2, "chinPeak": 8.4, "jawOpenPeak": 0.35, "puckerPeak": 0.03, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.1, "press": -0.22, "smile": 0.07, "funnel": 0.01, "ms": 124, "peakAt": 0.72 },
+   "AE1": { "n": 4, "gapPeak": 12.7, "gapMin": 4.1, "gapMean": 9.6, "widthMin": -3.1, "widthMean": -1.7, "chinPeak": 8.4, "jawOpenPeak": 0.35, "puckerPeak": 0.03, "puckerMean": 0.01, "rollLower": -0.02, "rollUpper": 0.15, "press": -0.19, "smile": 0.15, "funnel": 0.01, "ms": 115, "peakAt": 0.54 },
+   "AH0": { "n": 16, "gapPeak": 4.7, "gapMin": 2.1, "gapMean": 3.4, "widthMin": -4.2, "widthMean": -3, "chinPeak": 3.1, "jawOpenPeak": 0.08, "puckerPeak": 0.06, "puckerMean": 0.02, "rollLower": 0, "rollUpper": 0.1, "press": -0.14, "smile": 0, "funnel": 0, "ms": 58, "peakAt": 0.42 },
+   "AH1": { "n": 5, "gapPeak": 7.2, "gapMin": 2.7, "gapMean": 5, "widthMin": -4.9, "widthMean": -3.8, "chinPeak": 5, "jawOpenPeak": 0.14, "puckerPeak": 0.01, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.1, "press": -0.18, "smile": 0.02, "funnel": 0.01, "ms": 86, "peakAt": 0.45 },
+   "AO1": { "n": 2, "gapPeak": 10.6, "gapMin": 5.6, "gapMean": 8.9, "widthMin": -12.3, "widthMean": -10.9, "chinPeak": 5.8, "jawOpenPeak": 0.27, "puckerPeak": 0.41, "puckerMean": 0.33, "rollLower": 0.02, "rollUpper": 0.44, "press": -0.32, "smile": -0.01, "funnel": 0.02, "ms": 90, "peakAt": 0.75 },
+   "AW1": { "n": 3, "gapPeak": 12.2, "gapMin": 3.1, "gapMean": 8.2, "widthMin": -10.6, "widthMean": -7.7, "chinPeak": 7.5, "jawOpenPeak": 0.28, "puckerPeak": 0.38, "puckerMean": 0.14, "rollLower": 0, "rollUpper": 0.3, "press": -0.25, "smile": -0.02, "funnel": 0.01, "ms": 187, "peakAt": 0.56 },
+   "AY1": { "n": 6, "gapPeak": 11.5, "gapMin": 1.9, "gapMean": 6.3, "widthMin": -3.5, "widthMean": -2.2, "chinPeak": 8, "jawOpenPeak": 0.28, "puckerPeak": 0.01, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.11, "press": -0.14, "smile": 0.07, "funnel": 0.01, "ms": 177, "peakAt": 0.42 },
+   "B": { "n": 6, "gapPeak": 0.8, "gapMin": -0.1, "gapMean": 0.1, "widthMin": -3.5, "widthMean": -2.2, "chinPeak": 3, "jawOpenPeak": 0.02, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.02, "rollUpper": 0.08, "press": 0.01, "smile": -0.01, "funnel": 0, "ms": 83, "peakAt": 0.67 },
+   "CH": { "n": 5, "gapPeak": 6.5, "gapMin": 2.2, "gapMean": 4.5, "widthMin": -8.4, "widthMean": -7, "chinPeak": 2.6, "jawOpenPeak": 0.11, "puckerPeak": 0.16, "puckerMean": 0.07, "rollLower": -0.01, "rollUpper": 0.05, "press": -0.31, "smile": -0.02, "funnel": 0.02, "ms": 144, "peakAt": 0.85 },
+   "D": { "n": 7, "gapPeak": 6.5, "gapMin": 1.8, "gapMean": 3.8, "widthMin": -4.6, "widthMean": -3.5, "chinPeak": 4.3, "jawOpenPeak": 0.14, "puckerPeak": 0.15, "puckerMean": 0.09, "rollLower": 0, "rollUpper": 0.16, "press": -0.16, "smile": 0.04, "funnel": 0.01, "ms": 81, "peakAt": 0.15 },
+   "DH": { "n": 10, "gapPeak": 7.4, "gapMin": 3.2, "gapMean": 5, "widthMin": -4.6, "widthMean": -3.2, "chinPeak": 4.7, "jawOpenPeak": 0.15, "puckerPeak": 0.05, "puckerMean": 0.02, "rollLower": -0.01, "rollUpper": 0.14, "press": -0.17, "smile": 0.02, "funnel": 0, "ms": 61, "peakAt": 0.61 },
+   "EH1": { "n": 8, "gapPeak": 7.3, "gapMin": 2.4, "gapMean": 5.2, "widthMin": -4.2, "widthMean": -2.8, "chinPeak": 5.2, "jawOpenPeak": 0.16, "puckerPeak": 0.07, "puckerMean": 0.02, "rollLower": 0, "rollUpper": 0.14, "press": -0.16, "smile": 0.05, "funnel": 0.01, "ms": 67, "peakAt": 0.64 },
+   "ER0": { "n": 9, "gapPeak": 5, "gapMin": 1.8, "gapMean": 3.4, "widthMin": -5.9, "widthMean": -4.5, "chinPeak": 2.7, "jawOpenPeak": 0.08, "puckerPeak": 0.05, "puckerMean": 0.01, "rollLower": 0, "rollUpper": 0.13, "press": -0.22, "smile": -0.02, "funnel": 0, "ms": 104, "peakAt": 0.52 },
+   "EY1": { "n": 5, "gapPeak": 7.5, "gapMin": 1.4, "gapMean": 5, "widthMin": -5.2, "widthMean": -2.2, "chinPeak": 5.6, "jawOpenPeak": 0.16, "puckerPeak": 0.13, "puckerMean": 0.02, "rollLower": -0.01, "rollUpper": 0.16, "press": -0.13, "smile": 0.07, "funnel": 0.01, "ms": 146, "peakAt": 0.45 },
+   "F": { "n": 7, "gapPeak": 1, "gapMin": 0.2, "gapMean": 0.4, "widthMin": -2.6, "widthMean": -1.9, "chinPeak": 1.4, "jawOpenPeak": 0, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.01, "rollUpper": -0.04, "press": -0.21, "smile": -0.02, "funnel": 0, "ms": 127, "peakAt": 0.71 },
+   "G": { "n": 5, "gapPeak": 9.1, "gapMin": 2.4, "gapMean": 5.2, "widthMin": -8.5, "widthMean": -6, "chinPeak": 5.2, "jawOpenPeak": 0.22, "puckerPeak": 0.26, "puckerMean": 0.15, "rollLower": 0, "rollUpper": 0.24, "press": -0.23, "smile": 0, "funnel": 0.01, "ms": 90, "peakAt": 0.6 },
+   "HH": { "n": 4, "gapPeak": 6.3, "gapMin": 1.3, "gapMean": 3.3, "widthMin": -7.4, "widthMean": -6.2, "chinPeak": 4.9, "jawOpenPeak": 0.16, "puckerPeak": 0.29, "puckerMean": 0.22, "rollLower": 0.02, "rollUpper": 0.24, "press": -0.18, "smile": -0.01, "funnel": 0.01, "ms": 150, "peakAt": 0.75 },
+   "IH0": { "n": 2, "gapPeak": 1.1, "gapMin": 0.1, "gapMean": 0.6, "widthMin": -2, "widthMean": -1.9, "chinPeak": 1.8, "jawOpenPeak": 0.02, "puckerPeak": -0.01, "puckerMean": -0.01, "rollLower": 0.01, "rollUpper": 0.05, "press": -0.05, "smile": -0.01, "funnel": 0, "ms": 55, "peakAt": 0.42 },
+   "IH1": { "n": 12, "gapPeak": 5.5, "gapMin": 2.3, "gapMean": 4.2, "widthMin": -3.1, "widthMean": -2.2, "chinPeak": 3.9, "jawOpenPeak": 0.1, "puckerPeak": 0.05, "puckerMean": 0.02, "rollLower": -0.01, "rollUpper": 0.13, "press": -0.13, "smile": 0.05, "funnel": 0, "ms": 83, "peakAt": 0.56 },
+   "IY0": { "n": 6, "gapPeak": 5.9, "gapMin": 2, "gapMean": 3.6, "widthMin": -1.8, "widthMean": -0.2, "chinPeak": 4.3, "jawOpenPeak": 0.12, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.11, "press": -0.11, "smile": 0.14, "funnel": 0, "ms": 102, "peakAt": 0.53 },
+   "IY1": { "n": 7, "gapPeak": 4.6, "gapMin": 2, "gapMean": 3.4, "widthMin": -4.6, "widthMean": -1.7, "chinPeak": 3.7, "jawOpenPeak": 0.08, "puckerPeak": 0.01, "puckerMean": -0.02, "rollLower": -0.01, "rollUpper": 0.09, "press": -0.14, "smile": 0.08, "funnel": 0, "ms": 120, "peakAt": 0.43 },
+   "JH": { "n": 3, "gapPeak": 8.6, "gapMin": 2.2, "gapMean": 4.8, "widthMin": -7.1, "widthMean": -6.3, "chinPeak": 4.6, "jawOpenPeak": 0.16, "puckerPeak": 0.03, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.02, "press": -0.31, "smile": -0.02, "funnel": 0.01, "ms": 140, "peakAt": 0.67 },
+   "K": { "n": 12, "gapPeak": 6.1, "gapMin": 1, "gapMean": 2.9, "widthMin": -5.8, "widthMean": -4.1, "chinPeak": 4.1, "jawOpenPeak": 0.12, "puckerPeak": 0.2, "puckerMean": 0.12, "rollLower": 0, "rollUpper": 0.16, "press": -0.14, "smile": 0, "funnel": 0.01, "ms": 102, "peakAt": 0.44 },
+   "L": { "n": 16, "gapPeak": 7, "gapMin": 2.5, "gapMean": 4.8, "widthMin": -5.9, "widthMean": -3.5, "chinPeak": 4.7, "jawOpenPeak": 0.16, "puckerPeak": 0.18, "puckerMean": 0.07, "rollLower": 0, "rollUpper": 0.18, "press": -0.16, "smile": 0.03, "funnel": 0.01, "ms": 92, "peakAt": 0.57 },
+   "M": { "n": 9, "gapPeak": 0.9, "gapMin": 0, "gapMean": 0.1, "widthMin": -3.2, "widthMean": -2.3, "chinPeak": 2.6, "jawOpenPeak": 0.02, "puckerPeak": 0.01, "puckerMean": -0.01, "rollLower": 0.02, "rollUpper": 0.09, "press": 0.01, "smile": -0.01, "funnel": 0, "ms": 91, "peakAt": 0.33 },
+   "N": { "n": 8, "gapPeak": 7.4, "gapMin": 1.3, "gapMean": 4.4, "widthMin": -6.7, "widthMean": -4.2, "chinPeak": 4.6, "jawOpenPeak": 0.17, "puckerPeak": 0.19, "puckerMean": 0.08, "rollLower": 0, "rollUpper": 0.16, "press": -0.18, "smile": 0.01, "funnel": 0.01, "ms": 135, "peakAt": 0.29 },
+   "NG": { "n": 7, "gapPeak": 7, "gapMin": 2.1, "gapMean": 4.7, "widthMin": -3.6, "widthMean": -2.5, "chinPeak": 5, "jawOpenPeak": 0.16, "puckerPeak": 0.05, "puckerMean": 0.02, "rollLower": 0, "rollUpper": 0.14, "press": -0.11, "smile": 0.05, "funnel": 0.01, "ms": 96, "peakAt": 0.04 },
+   "OW1": { "n": 9, "gapPeak": 9.7, "gapMin": 2.5, "gapMean": 6.8, "widthMin": -14.4, "widthMean": -11.8, "chinPeak": 5.8, "jawOpenPeak": 0.25, "puckerPeak": 0.7, "puckerMean": 0.5, "rollLower": 0.03, "rollUpper": 0.48, "press": -0.31, "smile": -0.01, "funnel": 0.04, "ms": 166, "peakAt": 0.39 },
+   "P": { "n": 10, "gapPeak": 0.3, "gapMin": -0.1, "gapMean": 0, "widthMin": -2.6, "widthMean": -2, "chinPeak": 2.4, "jawOpenPeak": 0.01, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.02, "rollUpper": 0.08, "press": 0.02, "smile": -0.01, "funnel": 0, "ms": 95, "peakAt": 0.31 },
+   "R": { "n": 10, "gapPeak": 9, "gapMin": 4.4, "gapMean": 6.9, "widthMin": -8.5, "widthMean": -7.1, "chinPeak": 5, "jawOpenPeak": 0.19, "puckerPeak": 0.19, "puckerMean": 0.12, "rollLower": 0, "rollUpper": 0.28, "press": -0.27, "smile": -0.02, "funnel": 0.01, "ms": 81, "peakAt": 0.72 },
+   "S": { "n": 12, "gapPeak": 5, "gapMin": 0.8, "gapMean": 2.1, "widthMin": -4, "widthMean": -1.4, "chinPeak": 2.9, "jawOpenPeak": 0.09, "puckerPeak": 0.09, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.06, "press": -0.1, "smile": 0.06, "funnel": 0, "ms": 136, "peakAt": 0.46 },
+   "SH": { "n": 4, "gapPeak": 5.5, "gapMin": 3, "gapMean": 4.3, "widthMin": -7.7, "widthMean": -6.7, "chinPeak": 2.1, "jawOpenPeak": 0.08, "puckerPeak": 0.11, "puckerMean": 0.06, "rollLower": -0.01, "rollUpper": 0.05, "press": -0.31, "smile": -0.02, "funnel": 0.01, "ms": 183, "peakAt": 0.69 },
+   "T": { "n": 8, "gapPeak": 5.8, "gapMin": 1.4, "gapMean": 2.9, "widthMin": -4.4, "widthMean": -2.3, "chinPeak": 4.1, "jawOpenPeak": 0.11, "puckerPeak": 0.1, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.11, "press": -0.1, "smile": 0.03, "funnel": 0, "ms": 79, "peakAt": 0.32 },
+   "TH": { "n": 7, "gapPeak": 6.8, "gapMin": 1, "gapMean": 3.3, "widthMin": -4.1, "widthMean": -2.3, "chinPeak": 4.5, "jawOpenPeak": 0.14, "puckerPeak": 0.06, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.1, "press": -0.12, "smile": 0.03, "funnel": 0, "ms": 106, "peakAt": 0.86 },
+   "UH1": { "n": 2, "gapPeak": 7.2, "gapMin": 4.2, "gapMean": 6.3, "widthMin": -12.5, "widthMean": -11.5, "chinPeak": 3.5, "jawOpenPeak": 0.17, "puckerPeak": 0.59, "puckerMean": 0.49, "rollLower": 0.03, "rollUpper": 0.52, "press": -0.34, "smile": -0.01, "funnel": 0.02, "ms": 55, "peakAt": 0.5 },
+   "UW1": { "n": 8, "gapPeak": 5.2, "gapMin": 2.2, "gapMean": 4.2, "widthMin": -12.7, "widthMean": -11.1, "chinPeak": 2.8, "jawOpenPeak": 0.13, "puckerPeak": 0.63, "puckerMean": 0.46, "rollLower": 0.02, "rollUpper": 0.47, "press": -0.32, "smile": -0.02, "funnel": 0.02, "ms": 146, "peakAt": 0.38 },
+   "V": { "n": 8, "gapPeak": 2.2, "gapMin": 0.2, "gapMean": 0.6, "widthMin": -3.1, "widthMean": -2.2, "chinPeak": 1.8, "jawOpenPeak": 0.02, "puckerPeak": 0.04, "puckerMean": 0, "rollLower": 0.01, "rollUpper": -0.03, "press": -0.2, "smile": -0.02, "funnel": 0, "ms": 121, "peakAt": 0.13 },
+   "W": { "n": 4, "gapPeak": 8, "gapMin": 3.5, "gapMean": 5.9, "widthMin": -13.1, "widthMean": -11.9, "chinPeak": 4.8, "jawOpenPeak": 0.19, "puckerPeak": 0.67, "puckerMean": 0.54, "rollLower": 0.03, "rollUpper": 0.53, "press": -0.32, "smile": -0.02, "funnel": 0.03, "ms": 48, "peakAt": 0.85 },
+   "Y": { "n": 2, "gapPeak": 7.5, "gapMin": 1.8, "gapMean": 4.1, "widthMin": -5.9, "widthMean": -5.5, "chinPeak": 5.4, "jawOpenPeak": 0.21, "puckerPeak": 0.24, "puckerMean": 0.2, "rollLower": 0.01, "rollUpper": 0.29, "press": -0.2, "smile": 0.05, "funnel": 0.01, "ms": 90, "peakAt": 0.5 },
+   "Z": { "n": 11, "gapPeak": 3.2, "gapMin": 0.1, "gapMean": 1.4, "widthMin": -3.8, "widthMean": -0.7, "chinPeak": 2.3, "jawOpenPeak": 0.06, "puckerPeak": 0.15, "puckerMean": 0.04, "rollLower": -0.01, "rollUpper": 0.07, "press": -0.07, "smile": 0.08, "funnel": 0, "ms": 186, "peakAt": 0.07 }
+  },
+  "fitted": {
+   "AA1": { "n": 5, "gapPeak": 10.3, "gapMin": 2.9, "gapMean": 6.9, "widthMin": -3.5, "widthMean": -2.9, "chinPeak": 7.1, "jawOpenPeak": 0.23, "puckerPeak": 0.02, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.11, "press": -0.19, "smile": 0.04, "funnel": 0.01, "ms": 124, "peakAt": 0.67 },
+   "AE1": { "n": 4, "gapPeak": 9.9, "gapMin": 3.1, "gapMean": 7.6, "widthMin": -2.3, "widthMean": -1.1, "chinPeak": 7.2, "jawOpenPeak": 0.26, "puckerPeak": 0.01, "puckerMean": 0, "rollLower": -0.02, "rollUpper": 0.17, "press": -0.17, "smile": 0.15, "funnel": 0.01, "ms": 115, "peakAt": 0.54 },
+   "AH0": { "n": 16, "gapPeak": 4.3, "gapMin": 2, "gapMean": 3.1, "widthMin": -3.6, "widthMean": -2.6, "chinPeak": 2.9, "jawOpenPeak": 0.07, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.08, "press": -0.14, "smile": 0, "funnel": 0, "ms": 58, "peakAt": 0.35 },
+   "AH1": { "n": 5, "gapPeak": 6.9, "gapMin": 2.7, "gapMean": 4.7, "widthMin": -4.4, "widthMean": -3.4, "chinPeak": 4.7, "jawOpenPeak": 0.13, "puckerPeak": 0.01, "puckerMean": 0, "rollLower": 0, "rollUpper": 0.1, "press": -0.18, "smile": 0.03, "funnel": 0.01, "ms": 86, "peakAt": 0.38 },
+   "AO1": { "n": 2, "gapPeak": 9, "gapMin": 4.9, "gapMean": 7.5, "widthMin": -9.2, "widthMean": -8.2, "chinPeak": 5.2, "jawOpenPeak": 0.19, "puckerPeak": 0.18, "puckerMean": 0.12, "rollLower": 0.01, "rollUpper": 0.35, "press": -0.29, "smile": -0.02, "funnel": 0.01, "ms": 90, "peakAt": 0.75 },
+   "AW1": { "n": 3, "gapPeak": 11.3, "gapMin": 1.4, "gapMean": 7.1, "widthMin": -6.7, "widthMean": -4.8, "chinPeak": 7.4, "jawOpenPeak": 0.25, "puckerPeak": 0.11, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.18, "press": -0.19, "smile": -0.01, "funnel": 0.01, "ms": 187, "peakAt": 0.47 },
+   "AY1": { "n": 6, "gapPeak": 10.8, "gapMin": 1.5, "gapMean": 5.7, "widthMin": -3, "widthMean": -1.9, "chinPeak": 7.6, "jawOpenPeak": 0.27, "puckerPeak": 0.01, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.12, "press": -0.14, "smile": 0.08, "funnel": 0.01, "ms": 177, "peakAt": 0.36 },
+   "B": { "n": 6, "gapPeak": 0.7, "gapMin": -0.1, "gapMean": 0.1, "widthMin": -3, "widthMean": -2.1, "chinPeak": 2.6, "jawOpenPeak": 0.02, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.02, "rollUpper": 0.08, "press": 0.01, "smile": -0.01, "funnel": 0, "ms": 83, "peakAt": 0.68 },
+   "CH": { "n": 5, "gapPeak": 5.6, "gapMin": 2.3, "gapMean": 4.3, "widthMin": -7.6, "widthMean": -6.6, "chinPeak": 2.2, "jawOpenPeak": 0.08, "puckerPeak": 0.08, "puckerMean": 0.04, "rollLower": -0.01, "rollUpper": 0.03, "press": -0.31, "smile": -0.02, "funnel": 0.01, "ms": 144, "peakAt": 0.82 },
+   "D": { "n": 7, "gapPeak": 5.3, "gapMin": 1.8, "gapMean": 3.2, "widthMin": -3.7, "widthMean": -2.6, "chinPeak": 3.8, "jawOpenPeak": 0.1, "puckerPeak": 0.08, "puckerMean": 0.04, "rollLower": -0.01, "rollUpper": 0.12, "press": -0.14, "smile": 0.05, "funnel": 0, "ms": 81, "peakAt": 0.44 },
+   "DH": { "n": 10, "gapPeak": 6.4, "gapMin": 2.3, "gapMean": 4.2, "widthMin": -3.1, "widthMean": -2.1, "chinPeak": 4.3, "jawOpenPeak": 0.12, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.1, "press": -0.14, "smile": 0.03, "funnel": 0, "ms": 61, "peakAt": 0.75 },
+   "EH1": { "n": 8, "gapPeak": 6.1, "gapMin": 2.2, "gapMean": 4.4, "widthMin": -3.7, "widthMean": -2.4, "chinPeak": 4.4, "jawOpenPeak": 0.13, "puckerPeak": 0.06, "puckerMean": 0.02, "rollLower": 0, "rollUpper": 0.13, "press": -0.14, "smile": 0.05, "funnel": 0.01, "ms": 67, "peakAt": 0.59 },
+   "ER0": { "n": 9, "gapPeak": 3.6, "gapMin": 0.8, "gapMean": 2.1, "widthMin": -3.3, "widthMean": -2.8, "chinPeak": 2.6, "jawOpenPeak": 0.05, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0, "rollUpper": 0.07, "press": -0.14, "smile": -0.01, "funnel": 0, "ms": 104, "peakAt": 0.51 },
+   "EY1": { "n": 5, "gapPeak": 6.8, "gapMin": 1.3, "gapMean": 4.5, "widthMin": -4.4, "widthMean": -1.6, "chinPeak": 5.3, "jawOpenPeak": 0.14, "puckerPeak": 0.1, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.15, "press": -0.12, "smile": 0.09, "funnel": 0.01, "ms": 146, "peakAt": 0.45 },
+   "F": { "n": 7, "gapPeak": 0.9, "gapMin": 0.2, "gapMean": 0.3, "widthMin": -2.2, "widthMean": -1.8, "chinPeak": 1.3, "jawOpenPeak": -0.01, "puckerPeak": -0.01, "puckerMean": -0.01, "rollLower": 0.01, "rollUpper": -0.04, "press": -0.2, "smile": -0.02, "funnel": 0, "ms": 127, "peakAt": 0.71 },
+   "G": { "n": 5, "gapPeak": 6.7, "gapMin": 1.5, "gapMean": 3.8, "widthMin": -5.5, "widthMean": -4, "chinPeak": 4.3, "jawOpenPeak": 0.13, "puckerPeak": 0.05, "puckerMean": 0.03, "rollLower": 0, "rollUpper": 0.16, "press": -0.17, "smile": 0, "funnel": 0, "ms": 90, "peakAt": 0.6 },
+   "HH": { "n": 4, "gapPeak": 5, "gapMin": 0.4, "gapMean": 2.2, "widthMin": -4.6, "widthMean": -3.7, "chinPeak": 4.2, "jawOpenPeak": 0.11, "puckerPeak": 0.05, "puckerMean": 0.03, "rollLower": 0.01, "rollUpper": 0.14, "press": -0.12, "smile": -0.01, "funnel": 0, "ms": 150, "peakAt": 0.75 },
+   "IH0": { "n": 2, "gapPeak": 1.1, "gapMin": 0.1, "gapMean": 0.6, "widthMin": -2, "widthMean": -1.7, "chinPeak": 1.7, "jawOpenPeak": 0.02, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.01, "rollUpper": 0.05, "press": -0.04, "smile": 0, "funnel": 0, "ms": 55, "peakAt": 0.67 },
+   "IH1": { "n": 12, "gapPeak": 5.1, "gapMin": 2.1, "gapMean": 3.9, "widthMin": -2.8, "widthMean": -1.8, "chinPeak": 3.8, "jawOpenPeak": 0.09, "puckerPeak": 0.04, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.12, "press": -0.12, "smile": 0.06, "funnel": 0, "ms": 83, "peakAt": 0.61 },
+   "IY0": { "n": 6, "gapPeak": 5.5, "gapMin": 2.7, "gapMean": 4, "widthMin": -0.9, "widthMean": 0.4, "chinPeak": 4.1, "jawOpenPeak": 0.11, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.1, "press": -0.13, "smile": 0.18, "funnel": 0, "ms": 102, "peakAt": 0.65 },
+   "IY1": { "n": 7, "gapPeak": 5.6, "gapMin": 2.4, "gapMean": 4.1, "widthMin": -3.8, "widthMean": -0.6, "chinPeak": 4.3, "jawOpenPeak": 0.11, "puckerPeak": 0.01, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.09, "press": -0.16, "smile": 0.14, "funnel": 0, "ms": 120, "peakAt": 0.62 },
+   "JH": { "n": 3, "gapPeak": 8, "gapMin": 2.3, "gapMean": 4.6, "widthMin": -6.8, "widthMean": -6.3, "chinPeak": 4.1, "jawOpenPeak": 0.14, "puckerPeak": 0.02, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.02, "press": -0.31, "smile": -0.02, "funnel": 0.01, "ms": 140, "peakAt": 0.64 },
+   "K": { "n": 12, "gapPeak": 6.1, "gapMin": 1, "gapMean": 3.1, "widthMin": -5, "widthMean": -3.7, "chinPeak": 4.2, "jawOpenPeak": 0.12, "puckerPeak": 0.14, "puckerMean": 0.07, "rollLower": 0, "rollUpper": 0.15, "press": -0.14, "smile": 0, "funnel": 0, "ms": 102, "peakAt": 0.33 },
+   "L": { "n": 16, "gapPeak": 5.6, "gapMin": 2.2, "gapMean": 3.7, "widthMin": -4, "widthMean": -2.5, "chinPeak": 3.9, "jawOpenPeak": 0.11, "puckerPeak": 0.05, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.13, "press": -0.13, "smile": 0.04, "funnel": 0, "ms": 92, "peakAt": 0.55 },
+   "M": { "n": 9, "gapPeak": 0.6, "gapMin": 0, "gapMean": 0.1, "widthMin": -2.9, "widthMean": -2.2, "chinPeak": 2.3, "jawOpenPeak": 0.01, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.02, "rollUpper": 0.08, "press": 0.01, "smile": -0.01, "funnel": 0, "ms": 91, "peakAt": 0.44 },
+   "N": { "n": 8, "gapPeak": 6.1, "gapMin": 1.1, "gapMean": 3.5, "widthMin": -4.4, "widthMean": -3, "chinPeak": 4, "jawOpenPeak": 0.11, "puckerPeak": 0.03, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.11, "press": -0.14, "smile": 0, "funnel": 0, "ms": 135, "peakAt": 0.29 },
+   "NG": { "n": 7, "gapPeak": 6.3, "gapMin": 2, "gapMean": 4.3, "widthMin": -3.1, "widthMean": -1.9, "chinPeak": 4.7, "jawOpenPeak": 0.14, "puckerPeak": 0.02, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.13, "press": -0.1, "smile": 0.05, "funnel": 0, "ms": 96, "peakAt": 0.06 },
+   "OW1": { "n": 9, "gapPeak": 8, "gapMin": 1.1, "gapMean": 5, "widthMin": -9.1, "widthMean": -7.3, "chinPeak": 5, "jawOpenPeak": 0.16, "puckerPeak": 0.22, "puckerMean": 0.14, "rollLower": 0.01, "rollUpper": 0.3, "press": -0.26, "smile": -0.02, "funnel": 0.01, "ms": 166, "peakAt": 0.39 },
+   "P": { "n": 10, "gapPeak": 0.2, "gapMin": -0.1, "gapMean": 0, "widthMin": -2.5, "widthMean": -1.9, "chinPeak": 2.2, "jawOpenPeak": 0.01, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.02, "rollUpper": 0.07, "press": 0.02, "smile": -0.01, "funnel": 0, "ms": 95, "peakAt": 0.41 },
+   "R": { "n": 10, "gapPeak": 6.5, "gapMin": 2.2, "gapMean": 4.2, "widthMin": -5.4, "widthMean": -4.5, "chinPeak": 4, "jawOpenPeak": 0.12, "puckerPeak": 0.02, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.15, "press": -0.21, "smile": -0.01, "funnel": 0, "ms": 81, "peakAt": 0.7 },
+   "S": { "n": 12, "gapPeak": 4.4, "gapMin": 0.9, "gapMean": 2.3, "widthMin": -2.9, "widthMean": -1.2, "chinPeak": 2.6, "jawOpenPeak": 0.07, "puckerPeak": 0.03, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.05, "press": -0.12, "smile": 0.06, "funnel": 0, "ms": 136, "peakAt": 0.43 },
+   "SH": { "n": 4, "gapPeak": 5.1, "gapMin": 2.7, "gapMean": 3.9, "widthMin": -6.9, "widthMean": -6, "chinPeak": 1.8, "jawOpenPeak": 0.06, "puckerPeak": 0.04, "puckerMean": 0.01, "rollLower": -0.02, "rollUpper": 0.02, "press": -0.31, "smile": -0.02, "funnel": 0.01, "ms": 183, "peakAt": 0.65 },
+   "T": { "n": 8, "gapPeak": 5.2, "gapMin": 1.4, "gapMean": 2.7, "widthMin": -3.7, "widthMean": -1.8, "chinPeak": 3.9, "jawOpenPeak": 0.1, "puckerPeak": 0.06, "puckerMean": 0, "rollLower": -0.01, "rollUpper": 0.09, "press": -0.1, "smile": 0.04, "funnel": 0, "ms": 79, "peakAt": 0.19 },
+   "TH": { "n": 7, "gapPeak": 5.9, "gapMin": 0.8, "gapMean": 2.9, "widthMin": -2.5, "widthMean": -1.4, "chinPeak": 4.2, "jawOpenPeak": 0.11, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.08, "press": -0.1, "smile": 0.04, "funnel": 0, "ms": 106, "peakAt": 0.86 },
+   "UH1": { "n": 2, "gapPeak": 4.3, "gapMin": 1.9, "gapMean": 3.3, "widthMin": -7.2, "widthMean": -6.3, "chinPeak": 2.7, "jawOpenPeak": 0.07, "puckerPeak": 0.1, "puckerMean": 0.04, "rollLower": 0, "rollUpper": 0.23, "press": -0.25, "smile": -0.03, "funnel": 0, "ms": 55, "peakAt": 0.5 },
+   "UW1": { "n": 8, "gapPeak": 3, "gapMin": 0.7, "gapMean": 1.9, "widthMin": -6.5, "widthMean": -5.7, "chinPeak": 2.1, "jawOpenPeak": 0.04, "puckerPeak": 0.04, "puckerMean": 0, "rollLower": 0, "rollUpper": 0.17, "press": -0.21, "smile": -0.02, "funnel": 0, "ms": 146, "peakAt": 0.46 },
+   "V": { "n": 8, "gapPeak": 1.5, "gapMin": 0.1, "gapMean": 0.4, "widthMin": -2.5, "widthMean": -1.9, "chinPeak": 1.6, "jawOpenPeak": 0.01, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": 0.01, "rollUpper": -0.03, "press": -0.2, "smile": -0.02, "funnel": 0, "ms": 121, "peakAt": 0.25 },
+   "W": { "n": 4, "gapPeak": 8, "gapMin": 3.3, "gapMean": 5.8, "widthMin": -11.9, "widthMean": -10.6, "chinPeak": 4.9, "jawOpenPeak": 0.18, "puckerPeak": 0.55, "puckerMean": 0.41, "rollLower": 0.02, "rollUpper": 0.49, "press": -0.31, "smile": -0.02, "funnel": 0.02, "ms": 48, "peakAt": 0.94 },
+   "Y": { "n": 2, "gapPeak": 5.6, "gapMin": 0.8, "gapMean": 2.9, "widthMin": -3.1, "widthMean": -2.7, "chinPeak": 4.7, "jawOpenPeak": 0.13, "puckerPeak": 0, "puckerMean": -0.01, "rollLower": -0.01, "rollUpper": 0.15, "press": -0.12, "smile": 0.05, "funnel": 0, "ms": 90, "peakAt": 0.5 },
+   "Z": { "n": 11, "gapPeak": 2.3, "gapMin": 0.3, "gapMean": 1.2, "widthMin": -1.8, "widthMean": 0.3, "chinPeak": 1.9, "jawOpenPeak": 0.03, "puckerPeak": 0.02, "puckerMean": 0.01, "rollLower": -0.01, "rollUpper": 0.04, "press": -0.06, "smile": 0.09, "funnel": 0, "ms": 186, "peakAt": 0.14 }
+  }
+ }
+}

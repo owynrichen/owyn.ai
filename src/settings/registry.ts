@@ -79,6 +79,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'windviz', url: ['windviz', 'showwind'], group: 'view', type: 'bool', default: null, label: 'Show wind', help: 'Draws a fan upwind of the head, streamlines and a strength/direction/gust readout. Auto: on with the debug overlay.', apply: 'live', public: true },
 
   // lip-sync
+  { key: 'lipProfile', url: ['lipProfile'], group: 'lipsync', type: 'enum', default: null, options: [{ value: 'owyn', label: 'Owyn (measured)' }, { value: 'generic', label: 'Generic' }], label: 'Way of speaking', help: "Whose mouth shapes per sound: fitted to Owyn's own, or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn.", apply: 'live', debugOnly: true },
   lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),
   lip('lipAttack', 'lipAttack', 'Attack', 'Time to reach a viseme.', 0, 500, 5, 'ms'),
   lip('lipRelease', 'lipRelease', 'Release', 'Time to leave a viseme.', 0, 500, 5, 'ms'),

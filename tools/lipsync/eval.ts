@@ -3,9 +3,10 @@
 // audio and its forced alignment (tools/lipsync/align.ts). No rendering, no photos.
 // Usage: npx tsx tools/lipsync/eval.ts [--head public/models/head.glb] [--out <dir>] [--opts '{"gain":1}']
 //   --out: also writes metrics.json and one CSV of per-frame weights and measurements per clip
-//   --clips a,b: only these
+//   --clips a,b: only these; --profile owyn|generic: whose way of speaking (src/lipprofile.ts, default owyn)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
+import { PROFILES } from '../../src/lipprofile.ts';
 import { MouthDriver } from '../../src/mouth.ts';
 import { ALIGNMENTS, type Alignments } from './align.ts';
 import { decodeAll, loadClips, type Clip } from './audio.ts';
@@ -204,7 +205,8 @@ if (process.argv[1]?.endsWith('eval.ts')) {
   const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
   const headFile = opt('--head') ?? 'public/models/head.glb';
   const out = opt('--out');
-  const o: LipSyncOptions = { ...DEFAULT_LIPSYNC, ...(opt('--opts') ? JSON.parse(opt('--opts')!) : {}) };
+  const profile = PROFILES[opt('--profile') ?? 'owyn']!;
+  const o: LipSyncOptions = { ...DEFAULT_LIPSYNC, ...profile.options, profile, ...(opt('--opts') ? JSON.parse(opt('--opts')!) : {}) };
   const only = opt('--clips')?.split(',');
   const align: Alignments = JSON.parse(readFileSync(ALIGNMENTS, 'utf8'));
   const clips = loadClips().filter((c) => align[c.id] && (!only || only.includes(c.id)));

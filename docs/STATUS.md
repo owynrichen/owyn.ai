@@ -18,6 +18,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 ## In review (built, not live)
 
+- Lip-sync fitted to Owyn's own reading (owyn-vwb.18, `docs/architecture/lipsync-spec.md` 5.1): generic against
+  owyn clips in `owyn.ai-assets/review/lipsync-fit/`, and the open questions in section 7.
 - `head-owyn-a10` (a9 + jaw, lip and tongue keys) and `head-owyn-b3` (b2 + the same), F/V and CH/SH
   reworked: owyn-vwb.21.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
@@ -37,7 +39,6 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   overlay values (owyn-clh.7).
 - Phone tests: voice and barge-in, VAD in a noisy room, thinking reaction and fillers (owyn-5uy.4, owyn-s3t,
   owyn-cfg.6, owyn-cfg.11).
-- A 30-60 s front-on speaking video for lip-sync ground truth (owyn-vwb.17).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
 - Reviews: the heads and corpus above.

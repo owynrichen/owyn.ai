@@ -407,7 +407,7 @@ export function initApp(root: HTMLElement) {
       if (voice.mode === 'handsfree') applyVad();
     }
     player.lead = (num('lead') ?? t.playerLeadMs ?? vadDefaults.lead) / 1000;
-    player.lip = lipSyncOptions(t as Partial<Record<string, number>>, store.params());
+    player.lip = lipSyncOptions(t as Partial<Record<string, number | string>>, store.params());
     const d = DEFAULT_FILLER_OPTIONS;
     fillers.o = {
       ...fillers.o,
@@ -418,7 +418,7 @@ export function initApp(root: HTMLElement) {
     if (!fillersOn()) fillers.cancel();
     else if (metrics.started) ensureFillers();
   }
-  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLips', 'lipAsym', 'lipVary', 'lipRefine', 'lipProsody', 'lipLatency'];
+  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipProfile', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLips', 'lipAsym', 'lipVary', 'lipRefine', 'lipProsody', 'lipLatency'];
   for (const k of VOICE_KEYS) store.on(k, applyVoice);
   void clientConfig().then(({ voice: t = {} }) => {
     serverVoice = t;

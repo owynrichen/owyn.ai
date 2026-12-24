@@ -83,7 +83,7 @@ export const config = {
     maxChars: Number(env('CHUNK_MAX_CHARS', '220')),
   },
   // client-side latency knobs, served in /api/config as `voice` (shared/protocol.ts VoiceTuning); empty = client default
-  voice: Object.fromEntries(
+  voice: { ...(env('LIP_PROFILE') ? { lipProfile: env('LIP_PROFILE') } : {}), ...Object.fromEntries(
     (
       [
         ['hangoverMs', 'VAD_HANGOVER_MS'],
@@ -118,7 +118,7 @@ export const config = {
     )
       .filter(([, k]) => env(k) !== '' && Number.isFinite(Number(env(k))))
       .map(([f, k]) => [f, Number(env(k))]),
-  ) as VoiceTuning,
+  ) } as VoiceTuning,
   // voice commands handled before the LLM (shared/commands.ts); comma-separated phrases
   commands: {
     reveal: list(env('UI_REVEAL_PHRASES')),
