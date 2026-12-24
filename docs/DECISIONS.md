@@ -268,3 +268,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Rejected:** masking before the first check (weakens judgement on every sentence), masking names, and blocking S7
   only on PII patterns (would drop the classifier's own judgement). See
   [security](architecture/security.md#public-facts-and-s7).
+
+## 2026-12-24: f/v and ch/sh judged as the visitor sees them (owyn-vwb.20)
+
+- **Lip-sync metrics measure what the camera sees** (contact along the incisors, teeth visible past the upper lip from
+  eye height, held for 60 ms), not the closest pair of vertices: the old f/v metric passed 90-100 % on a mouth that
+  looked closed.
+- **`lipTuck` fixes the jaw instead of following it**: contact exists at one jaw height only, so the rig moves the jaw
+  there rather than adding a second corrective like `lipSeal`.
+- **Teeth are lit as in an open mouth** (AO baked open, no shadow map). A slightly bright tooth in a thin slit is a smaller
+  error than black teeth in every sound.

@@ -149,7 +149,11 @@ flowchart LR
 - **Stress**: a stressed vowel drops the jaw fully, secondary stress and function words about 3/4, unstressed about half
   (schwa less).
 - **Bilabials and F/V**: p/b/m shut the lips (the jaw gives way; rounding is flattened) and, in live replies, the
-  closure moves onto the audio's quietest point within ±80 ms. f/v tuck the lower lip.
+  closure moves onto the audio's quietest point within ±80 ms. f/v tuck the lower lip
+  under the upper teeth for at least 80 ms, with the jaw held where the lip meets them (`TUCK_JAW`), whatever the vowels
+  around it do.
+- **CH/SH/ZH/JH** flare the lips over closed teeth without rounding, and keep the flare through the silent start of CH and
+  JH (the loudness gate barely applies to it).
 - **Audio** (JA/LI): loudness scales the jaw (`LIP_ENVELOPE`, 0.85) and gates the mouth shut in silence; the lips keep
   their shape when speech is quiet and shape a little more with loud or bright speech.
 - **Clock**: the player samples at the audible time, `ctx.currentTime - outputLatency - baseLatency` (plus
@@ -536,11 +540,13 @@ flowchart LR
   C[camera env, when the camera is on] -.-> R
 ```
 
-- **Bake at load** (`bakeHead`, ~110-130 ms on the dev Mac for the 5.4k-vertex head, one-off): every mesh is
+- **Bake at load** (`bakeHead`, ~150-170 ms on the dev Mac for the 6.2k vertices of a9, one-off): every mesh is
   voxelised into a 96³ grid (hair cards at 0.2 opacity), then per head vertex 24 cosine-weighted rays give ambient
   occlusion (6 cm reach), the normal difference along edges gives curvature, and a ray along −n through a head-only
   grid gives thickness. Eyes, teeth and tongue get AO too (`aoBake`), which darkens the mouth interior and eye
-  corners. Rest pose only; morphs move the geometry but not the bake.
+  corners. Rest pose only; morphs move the geometry but not the bake. The exception is the teeth: they are baked with
+  the mouth open, on a finer grid of their own (closed lips would bake them black), and take no shadow map (the lips'
+  shadow blacked them out); 80 % of their AO applies to the direct light instead.
 - **Subsurface scattering** (`sss`): Penner's pre-integrated skin diffuse. A 64×32 LUT (N·L × curvature) is
   integrated at startup from d'Eon's six-Gaussian skin profile; the curvature row is per vertex. Shadowed key light
   keeps a little more red in the penumbra. The low tier falls back to per-channel wrap lighting.

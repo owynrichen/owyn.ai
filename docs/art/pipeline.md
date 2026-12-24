@@ -302,6 +302,12 @@ Result: 78 head targets, a10 3.52 MB, b3 3.51 MB (+0.07 / -0.03 MB). Moustache t
 12 moustache cards against b2 that would touch the lip in the new shapes. Tongue to teeth >= -0.1 mm in every viseme.
 Teeth are still one smooth band per jaw and the tongue is untextured (owyn-9ah.57).
 
+**2026-12-24 (owyn-vwb.20), both heads rebuilt under the same names** after Owyn's review: `lipTuck` now rolls the lower lip
+in until the upper incisors rest on it and lifts the upper lip 4.8 mm; `lipFlare` is a square flare instead of a narrow
+O. The `TUCK_*` and `FLARE_*` parameters are in `mouth_keys.py`; the other keys, the face at rest and the sizes are
+unchanged (moustache to lip margin still >= 1.3 mm). Judge mouth shapes from the client's camera and with its shading
+(`?clay=skin`), not only in level clay strips. Before/after: share `review/lipsync-fv-ch/`.
+
 Likeness suite (same client, `202612240546` a9 → `202612240529` a10, `202612240541` b2 → `202612240535` b3): `holePx` 0 in
 every open-mouth state. The closed face can't have regressed: positions, normals, UVs, skin texture, scalp hair and
 shell attributes of the raw GLBs are identical to a9 / b2 (only teeth, tongue and facial-hair cards differ). The suite still

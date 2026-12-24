@@ -89,6 +89,10 @@ Rules for a blender that uses them:
   the lips, so p/b/m stay sealed with the jaw open up to 0.4. Alone it pushes the lips through each other.
 - `tongueTipForward` needs `jawOpen` >= 0.15 (the tip passes between the incisors); `tongueTipUp` touches the ridge at
   `jawOpen` 0.05-0.15 and needs no more than about 0.3.
+- **`lipTuck` belongs with `jawOpen` 0.1** (`TUCK_JAW`): the key already contains the lift that jaw takes, so the upper
+  incisors rest on the lip there and nowhere else. Wider and the lip can't reach; shut and it runs into the lower teeth.
+- `lipFlare` goes with `jawOpen` 0.05 or less and no `lipRound`: it is a flat, nearly square opening with the closed
+  teeth in it. Rounding turns it into a small "oh".
 - `mouthPucker` + `mouthFunnel` add up to a round O at 0.5/0.5. Don't stack `lipRound`, `lipFlare` and
   `mouthPucker` beyond a total of about 1.2.
 - `viseme_*` are these mixes, **jaw included** (`VIS` in `mouth_keys.py`), so a client that only knows visemes gets
@@ -98,11 +102,11 @@ Rules for a blender that uses them:
 | viseme | mix |
 |---|---|
 | PP | lipClosed 1 |
-| FF | lipTuck 1, jawOpen .04 |
+| FF | lipTuck 1, jawOpen .1 |
 | TH | tongueTipForward 1, jawOpen .17, lipUpperUp .3, lipLowerDown .2 |
 | DD | tongueTipUp 1, jawOpen .12, lipSpread .15, lipUpperUp .3, lipLowerDown .3 |
 | kk | tongueBack 1, jawOpen .2, lipSpread .15, lipUpperUp .3, lipLowerDown .2 |
-| CH | lipFlare 1, jawOpen .05, tongueTipUp .4 |
+| CH | lipFlare 1, jawOpen .03, tongueTipUp .4 |
 | SS | lipSpread .5, jawOpen .03, lipUpperUp .45, lipLowerDown .55 |
 | nn | tongueTipUp 1, jawOpen .14, lipSpread .1, lipUpperUp .3, lipLowerDown .2 |
 | RR | lipRound .45, lipFlare .3, jawOpen .1, tongueBack .3 |
@@ -127,9 +131,11 @@ negative = inside a tooth):
 | viseme_U | a9 | -11.3 | +3.6 | 10.9 | 0 / 5.5 | 15.8 | 1.5 |
 | | a10 | -15.9 | +5.7 | 2.3 | 0.5 / 0 | 8.2 | 2.5 |
 | viseme_CH | a9 | -7.6 | +1.3 | 14.6 | 0 / 7.4 | 16.5 | 1.5 |
-| | a10 | -15.7 | +4.1 | 7.0 | 3.2 / 3.0 | 7.4 | 4.9 |
+| | a10 (first) | -15.7 | +4.1 | 7.0 | 3.2 / 3.0 | 7.4 | 4.9 |
+| | a10 (owyn-vwb.20) | -12.3 | +5.2 | 7.4 | 6.6 / 0.4 | 7.8 | 4.6 |
 | viseme_FF | a9 | +0.7 | -1.1 | 3.0 | 0 / 0.8 | 10.5 | 1.5 |
-| | a10 | -0.4 | -1.1 | 1.6 | 1.5 / 0 | **1.5** | 2.7 |
+| | a10 (first) | -0.4 | -1.1 | 1.6 | 1.5 / 0 | **1.5** | 2.7 |
+| | a10 (owyn-vwb.20) | -0.8 | -1.7 | 4.5 | 4.3 / 0 | **0.7** | 2.5 |
 | viseme_TH | a9 | -0.4 | -2.4 | 8.9 | 0 / 2.0 | 15.2 | **-0.9** |
 | | a10 | -1.7 | -0.8 | 7.3 | 1.7 / 1.9 | 6.9 | 0.0 |
 | viseme_aa | a9 | -2.2 | -5.3 | 23.2 | 0 / 5.9 | 28.2 | 1.5 |
@@ -244,7 +250,8 @@ measured against tier A on the same clips, then C if B wins on the metrics.
 | metric | how | target |
 |---|---|---|
 | bilabial closure | for each p/b/m (forced-aligned): min lip gap (rendered lip-landmark distance) within +-40 ms of the audio's closure | gap 0 on >= 95 %, centre error abs < 25 ms |
-| labiodental | f/v: lower lip within 2 mm of the upper teeth | >= 90 % |
+| labiodental | f/v: the upper incisors' edge within 1 mm of the lower lip's surface (mean of five places) and >= 1.5 mm of upper teeth seen from the client's camera, for >= 60 ms on end | >= 90 % |
+| palatal | ch/sh/zh/jh, mid-phone: protrusion >= 3 mm, width 62-90 % of neutral, lip gap near the corners >= 75 % of the middle's (square), lower teeth dropped <= 2 mm, >= 1.5 mm of upper teeth seen | >= 90 % |
 | rounding | mouth width at o/u/w/oh vs at neutral; protrusion | width <= 85 % of neutral, protr >= 3 mm |
 | opening vs audio | correlation of jaw opening with the loudness envelope at the best lag; the lag | r >= 0.8, lag within +-20 ms on every clip |
 | stress | mean jaw on stressed vs unstressed vowels | ratio >= 1.4 |
@@ -259,8 +266,9 @@ measured against tier A on the same clips, then C if B wins on the metrics.
   `src/mouth.ts`, 60 fps) and measures the lips on its geometry (no rendering). With `--out`: `metrics.json` and a
   per-frame CSV (measurements and weights) per clip.
 - `npx tsx tools/lipsync/strips.ts <dir> [--clips peter-piper] [--yaw 0,40]`: clay-only 60 fps PNG frames and contact
-  sheets from those CSVs.
-- Clips: 4 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
+  sheets from those CSVs. `--phones F,V` instead makes one labelled sheet with the middle frame of every such phone;
+  `--hair` keeps the beard. The camera looks down on the mouth by 11 degrees, as the client's does (`tools/lipsync/view.ts`).
+- Clips: 5 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
   timings, as for a reply) and the 27 filler and greeting clips (**prebaked**).
 - Ground truth: Montreal Forced Aligner phone timings (`tools/lipsync/align.ts`, `alignments.json`). Closed = lip gap
   within 1 mm of neutral.
@@ -303,6 +311,39 @@ owyn-vwb.11. Each cell is all / live.
 Not met: opening r on live sentences (0.65; loud closed sounds such as sibilants and nasals are loud with a shut
 mouth, so 0.8 may not be reachable there), asymmetry (kept below the target: more reads as a smirk; `lipAsym`), live
 closure centre on a9 (27 ms, from ElevenLabs word timings).
+
+**F/V and CH/SH (owyn-vwb.20).** Owyn, watching a10 and b3: "five" and "very" don't tuck, "she" and "choose" look off,
+while the table above says 88.9 % / 100 %. The weights were right (`lipTuck` reached 0.94-1.0 mid-phone; no viseme or
+expression fought it). Four other things were wrong:
+
+1. The metric took the closest pair of any lip vertex and any tooth vertex, at the best frame. The incisors were 2.5 mm
+   from the lip at mid-phone and still passed.
+2. The key moved the lip back but barely up, and lifted the upper lip 1.8 mm. The camera sits at eye height, so the
+   upper lip hides about 2-3 mm more than a level view shows: 0.1 mm of teeth was visible, i.e. a closed mouth. After an
+   open vowel the jaw was still at 0.12 and the lip hung clear of the teeth.
+3. In the client the teeth were nearly black: their AO was baked with the lips shut over them, and the lips' shadow fell on
+   them. The clay strips use their own lights, so they didn't show it
+   ([client.md](client.md#skin-shading-and-lighting)).
+4. CH/SH narrowed the mouth like a small O (`lipFlare` built from the pucker, plus `lipRound` 0.3), and the lips went flat
+   in the silent start of CH and JH.
+
+Old and new keys and client on the same 32 clips (`she-judge` is new), all / live:
+
+| metric | target | a10 before | a10 after | b3 before | b3 after |
+|---|---|---|---|---|---|
+| f/v tucked and seen >= 60 ms, % | >= 90 | 0 / 0 | 90.9 / 93.8 | 0 / 0 | 90.9 / 93.8 |
+| f/v incisors to lip at mid-phone, mm | <= 1 | 2.47 / 2.10 | 0.61 / 0.44 | 2.23 / 1.85 | 0.57 / 0.40 |
+| f/v upper teeth seen, mm | >= 1.5 | 0.11 / 0.07 | 2.21 / 2.23 | 0.04 / 0.03 | 2.32 / 2.35 |
+| ch/sh/zh/jh flared, % | >= 90 | 0 / 0 | 95.2 / 100 | 0 / 0 | 95.2 / 100 |
+| ch/sh squareness | >= 0.75 | 0.60 / 0.58 | 0.91 / 0.89 | 0.55 / 0.53 | 0.91 / 0.89 |
+| old f/v metric (any vertex within 2 mm), % | | 90.9 / 100 | 100 / 100 | 90.9 / 100 | 100 / 100 |
+| p/b/m closed, % | >= 95 | 100 / 100 | 100 / 100 | 100 / 100 | 100 / 100 |
+| jaw vs loudness r | | 0.84 / 0.75 | 0.83 / 0.71 | 0.84 / 0.75 | 0.83 / 0.71 |
+| clips within 20 ms, % | 100 | 93 / 100 | 90 / 100 | 93 / 100 | 90 / 100 |
+
+The misses are next to a bilabial, which wins: "of pickled" and "give me" (V before P and M) and "I'm just" (JH after M).
+Slightly worse: the jaw follows loudness a little less (it holds still for f/v and ch/sh), and fewer pre-baked clips are
+within 20 ms. a9 (`head.glb`) has no tuck key, so its f/v doesn't change.
 
 ## 5. Owyn's reference recording (ground truth)
 
