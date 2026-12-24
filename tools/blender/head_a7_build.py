@@ -30,7 +30,7 @@ STEPS = [
 ]
 steps = {}
 for name, params in STEPS:
-    g = {"SHARE": SHARE, "ASSET": ASSET, **params}
+    g = {"SHARE": SHARE, "ASSET": ASSET, **{k: globals()[k] for k in ("SRC", "FIT") if k in globals()}, **params}
     exec(open(f"{SHARE}/scripts/{name}.py").read(), g)
     steps[name] = g.get("result")
 result = {"steps": steps}

@@ -43,7 +43,7 @@ me = head.data
 assert me.shape_keys, "head has no shape keys"
 co, tris = g2["tri_data"](me)
 bvh = BVHTree.FromPolygons([Vector(c) for c in co], tris.tolist())
-L = g2["landmarks3d"](head, f"{SHARE}/source/head-owyn-a2/fit2.json")
+L = g2["landmarks3d"](head, f"{SHARE}/{globals().get('FIT', 'source/head-owyn-a2/fit2.json')}")   # b1: own fit2
 mouth_z = float(np.mean(L[[61, 291], 2]))
 x_corner = float((abs(L[61, 0]) + abs(L[291, 0])) / 2)
 lip_y = float(L[13, 1])

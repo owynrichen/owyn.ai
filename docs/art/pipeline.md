@@ -188,3 +188,53 @@ beard coherence 0.21 → 0.08, beard texture 0.11 → 0.06, beard highlights 1.4
 0.176, beard/scalp orientation errors +14 %, `color.globalDE` 12.4 → 13.3 (darker, wider coat), `edge.lids` 0.016 →
 0.081 (eyes unchanged; still under a6's 0.19).
 
+
+## head-owyn-b1 (Track B candidate, 2026-12-23)
+
+The rigged template (a2 topology: 67 keys, eyes, teeth, tongue, lids, mouth) wrapped onto Owyn's Scaniverse scan,
+with the scan's de-lit colour on the template UVs and the a9 hair rebuilt on the new surface (owyn-9ah.5, .30, .54).
+Scripts in `tools/blender/head_b1_*.py`; re-runnable on a new scan (`SCAN=<path under the share>`). The scan and
+everything derived from it stay on the share (`Scaniverse/`, `source/head-owyn-b1*/`); never view the scan
+texture or textured renders: clay (workbench single colour, `?clay=skin`) only.
+
+1. `head_b1_scan` (Blender): import into scene `owyn-scan-b1` (`b1scan-*`), weld the UV-seam splits, drop loose
+   parts, fill holes except the body cut, clay ortho views (front, ±30°) → `scan_landmarks.py` (Mac, MediaPipe; rays
+   per landmark) → `head_b1_align`: front-view hits on the scan (yawed views only cross-check points both see),
+   Umeyama similarity to the template's landmarks on the rigid set, outliers dropped. Re-render with
+   `RENDER_ONLY=True` (views now frontal through the alignment), landmarks, align again.
+2. `head_b1_base` = `head_b1_wrap` → `head_b1_texture` (Cycles, GPU) → clay front view, saved as
+   `source/head-owyn-b1-base.blend` (copy). Wrap: trimmed ICP (similarity, bare face skin only) from the landmark
+   start; per-vertex closest scan point (normals within 60°, ≤ 20 mm), moved inward by `HAIR_T` 4 mm under the a9
+   scalp roots and `BEARD_T` 3 mm under the beard (the scan's hair surface is not the skin); landmark pins where the
+   views agree; weights 0 on lids/eye sockets, lips + mouth interior (wide blend), nostrils and the neck (a hoodie in
+   the scan), 0.35 on ears; a smooth displacement field (Jacobi, data + edge smoothness). Eyes, teeth and tongue
+   translate with the field; lids re-cleared (`head_a2_lids`). Shape keys: each delta rotated by the local rotation
+   (Kabsch over a 25 mm neighbourhood; lips/mouth and each lid zone as one piece so the open mouth doesn't tear).
+3. Texture: bake the scan's base colour (selected-to-active, 2048, cage 12 mm) → **de-light**: log-luminance of bare
+   skin fit as albedo × S(n), S a 2nd-order spherical harmonic of the wrapped normal (9 coefficients, trimmed least
+   squares); every texel divided by S/mean (clamped 0.6–1.6), chroma untouched; fine shadows (nostrils, creases)
+   stay. Merge: confidence 0 in eye sockets, mouth interior and neck, 0.4 nostrils, 0.7 ears, fading where the wrap is
+   > 5 mm off the scan; the a2 photo skin, colour-matched per channel to the de-lit scan, fills the rest.
+4. `scan_landmarks.py ... fit2` on the base's clay front view → `source/head-owyn-b1/fit2.json` (the hair, skin and
+   mouth steps take `FIT`; the a4 init takes `SRC`). `head_b1_hairvol`: per-vertex hair map from the scan colour (as
+   numbers), thickness, boundary curves → `source/head-owyn-b1/{scan_hair.json, hair_volume.obj, hairline.obj}` for the
+   groom (owyn-9ah.44).
+5. `head_b1_build` (empty Blender file: the base's object names would collide) = the a9 build on the base with
+   `SIDEBURN` (band from 14 mm above the eye line to the jaw beard, 16 mm of arc in front of the ear's front edge,
+   4.5 mm gap to the ear, soft wavy front edge, scalp → beard flow over 15 mm; the old ear box no longer cuts it, ears
+   stay excluded by `EAR_CLEAR`), `CHIN_FILL` 0.9 (shell density floor on the chin and under the jaw + hole filling) and
+   `GREY_MAX` 0.35 (grey chin patches as a share of single strands). Then the usual fix → optimise → check.
+   `tools/likeness/orbit.mjs` takes clay orbit shots in the client (yaw/pitch by drag, UI hidden).
+
+Result: 10.0k head tris, hair 45.1k, facial-hair 7.7k, GLB 3.55 MB, all 67 targets. Scan: metric, ~10 % larger than
+the template (kept at template scale). Errors: landmark similarity rigid RMS 6.5–8.7 mm (MediaPipe on the smooth
+clay scan moves ±6 mm between views), ICP face skin 3.7 → 2.2 mm; wrap skin RMS 2.9 mm (p95 2.4), scalp 1.4, ears 1.3,
+beard 4.9 (under the jaw: hood); displacement median 3.7 mm, p95 9.3, max 20.5; key-frame rotation p95 11°; lip–teeth
+clearance ≥ 3.8 mm in every checked key; lids pushed ≤ 0.36 mm. De-lighting: skin log-luminance spread 0.66 → 0.45.
+Chin shell density p10 0.13 → 0.9 (holes < 0.3: 20 → 0); 53 sideburn vertices at density 1.
+Suite vs a9 (v2, 6 common photos, `202612240338` vs `202612240332`): shape better (`nme` 0.049 → 0.042, `ovalIou` 0.85
+→ 0.89, outline −30 %, jaw −27 %, nose −28 %), `beardCoverageErr` 0.162 → 0.142, `hairlineErr` 0.167 → 0.146,
+`hair.real.realism` 1.32 → 0.79, `upperLip` colour 9.9 → 5.2, holePx 0; worse: `color.globalDE` 13.1 → 20.4
+(forehead/cheek/chin +8–24 %: the scan's de-lit colour differs from the photos' light), `eyeApertureErr` 0.062 → 0.095
+and `region.eyes` +37 % (the scan has no usable eyes; lids are template), `beardEdge` 0.57 → 0.84 (the sideburn
+band), moustache highlight/texture.

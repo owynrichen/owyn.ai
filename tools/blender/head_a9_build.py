@@ -21,6 +21,6 @@ g = {"SHARE": SHARE, "ASSET": globals().get("ASSET", "head-owyn-a9"), "SAVE": gl
                              "mid_len": (1.2, 1.45), "mid_segs": 4},
               **globals().get("HAIR", {})},
      "SKIN": globals().get("SKIN", {}), "HAIRTEX": globals().get("HAIRTEX", {}), "MOUTH": globals().get("MOUTH", {}),
-     "ATTRS": True}
+     "ATTRS": True, **{k: globals()[k] for k in ("SRC", "FIT") if k in globals()}}
 exec(open(f"{SHARE}/scripts/head_a7_build.py").read(), g)
 result = g["result"]

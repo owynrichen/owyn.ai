@@ -72,6 +72,16 @@ SCALP_CARD = {"base_w": (0.006, 0.008), "mid_w": (0.0035, 0.005), "base_len": 1.
               "base_segs": None, "mid_segs": 4, **globals().get("SCALP_CARD", {})}
 SCALP_SHELL = globals().get("SCALP_SHELL", 0.0)
 SIDEBURN_DENS = globals().get("SIDEBURN_DENS", 0.75)   # beard density behind phi 70 deg (sideburns)
+# b1 (owyn-9ah.54): landmarks of this head's geometry (Track B heads have their own clay-render fit2.json)
+FIT = globals().get("FIT", "source/head-owyn-a2/fit2.json")
+# b1: a real sideburn band from the temple down in front of the ear to the beard at the jaw (None = a4..a9 behaviour):
+# width (m of arc in front of the ear's front edge), ear gap (m), top (m above the eye line), blend (m: scalp -> beard
+# flow and the overlap with the scalp's lower edge), front-edge noise (m) and soft front edge (m)
+SIDEBURN = globals().get("SIDEBURN")
+# b1: chin fill for the shells (density floor on the chin and under the jaw, then one smoothing pass over the beard
+# vertices so there are no holes) and a cap on the grey share so the light chin patches stay individual light hairs
+CHIN_FILL = globals().get("CHIN_FILL", 0.0)
+GREY_MAX = globals().get("GREY_MAX", 1.0)
 g2 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), g2)
 rng = np.random.default_rng(SEED)
@@ -79,7 +89,7 @@ rng = np.random.default_rng(SEED)
 col = bpy.data.collections[ASSET]
 head = g2["head_object"](col)
 co, tris = g2["tri_data"](head.data)
-L = g2["landmarks3d"](head, f"{SHARE}/source/head-owyn-a2/fit2.json")
+L = g2["landmarks3d"](head, f"{SHARE}/{FIT}")
 o, iod = g2["face_frame"](L)
 bvh = BVHTree.FromPolygons([Vector(c) for c in co], tris.tolist())
 eye_z = float(o[2])
@@ -184,6 +194,37 @@ for i in np.where(must | near_mouth)[0]:
 dens_beard = (np.clip((z_top - z) / ((0.003 + 0.006 * cheek_w) * EDGE_SOFT), 0, 1) ** 1.3
               * np.clip((z - z_neck + 0.006) / (0.010 * EDGE_SOFT), 0, 1) ** 1.3)
 dens_beard *= np.where(phi > 70, SIDEBURN_DENS, 1.0)
+sb_band = np.zeros(len(P), bool)
+sb_t = np.zeros(len(P))
+sb_info = {}
+if SIDEBURN:
+    SB = {"width": 0.016, "gap": 0.0045, "top": 0.012, "blend": 0.015, "noise": 0.0015, "soft": 0.003, **SIDEBURN}
+    _gi2 = head.vertex_groups["ears"].index
+    _ev = np.array([v_.index for v_ in head.data.vertices if any(g_.group == _gi2 and g_.weight > 0.5 for g_ in v_.groups)])
+    _rad = lambda q: np.hypot(q[..., 0], q[..., 1] - y_c)
+    _phi_e = np.degrees(np.abs(np.arctan2(co[_ev, 0], -(co[_ev, 1] - y_c))))
+    zs_ = np.arange(co[_ev, 2].min() - 0.01, co[_ev, 2].max() + 0.01, 0.002)
+    ear_front = np.array([np.min(np.where(np.abs(co[_ev, 2] - z_) < 0.006, _phi_e, 999)) for z_ in zs_])
+    _okf = ear_front < 900
+    ear_front = np.interp(zs_, zs_[_okf], ear_front[_okf])
+    ef = np.interp(z, zs_, ear_front)                     # ear front edge (deg) at each candidate's height
+    rad = _rad(P)
+    back_deg = ef - np.degrees(SB["gap"] / rad)
+    front_deg = back_deg - np.degrees((SB["width"] + SB["noise"] * np.sin(z * 520 + 1.3)) / rad)
+    z_lo = float(np.interp(80, [0, 40, 70, 92], [0.006, 0.02, 0.045, 0.07])) + 0.01   # meets the jaw beard
+    z_hi = eye_z + SB["top"]
+    sb_band = (phi > front_deg) & (phi < back_deg) & (z > z_lo) & (z < z_hi) & (PN[:, 2] > -0.6)
+    # natural front edge: soft over SB["soft"]; soft top into the scalp
+    sb_soft = (np.clip(np.radians(phi - front_deg) * rad / SB["soft"], 0, 1)
+               * np.clip((z_hi - z) / SB["soft"], 0, 1))
+    sb_t = np.clip((z_hi - z) / SB["blend"], 0, 1)        # 0 at the top (scalp flow) .. 1 (beard flow)
+    ear &= ~sb_band          # the old ear box cut the sideburn; the ear itself stays excluded by EAR_CLEAR
+    if ear_kd is not None:
+        sb_band &= ~np.array([near_ear(p_) if b_ else False for p_, b_ in zip(P, sb_band)])
+    beard |= sb_band & ~scalp
+    dens_beard = np.where(sb_band, np.maximum(dens_beard, SIDEBURN_DENS * sb_soft), dens_beard)
+    sb_info = {"cands": int(sb_band.sum()), "z_range": [round(z_lo, 4), round(z_hi, 4)],
+               "ear_front_deg": [round(float(ear_front.min()), 1), round(float(ear_front.max()), 1)]}
 chin_c = np.array([0.0, float(L[152, 1]), float(L[152, 2])])
 
 # ---------------------------------------------------------------- brows
@@ -350,7 +391,13 @@ def beard_dir(i):
     under = float(np.clip((-PN[i, 2] - 0.25) / 0.4, 0, 1))
     neck = float(np.clip((chin_c[2] - 0.012 - P[i, 2]) / 0.015, 0, 1))
 
-    def dirf(p, n, sx=sx, under=under, neck=neck):
+    sbt = float(sb_t[i]) if sb_band[i] else 1.0
+
+    def dirf(p, n, sx=sx, under=under, neck=neck, sbt=sbt):
+        if sbt < 1.0:   # sideburn: scalp flow (down, a little back) blending into the beard's
+            d0 = np.array([0.0, 0.35, -1.0])
+            d1 = np.array([0.0, -0.15, -1.0])
+            return (1 - sbt) * d0 + sbt * d1
         # toward the chin on the lower cheeks, but straight down beside the mouth (tips never drift over the lips)
         inward = 0.22 * float(np.clip((abs(p[0]) - x_corner - 0.008) / 0.012, 0, 1))
         cheek = np.array([-sx * inward, -0.15, -1.0])
@@ -614,6 +661,55 @@ if SHELLS:
         d = beard_dir(j)(pv, hn[vi])
         d = d - hn[vi] * d.dot(hn[vi])
         flow_v[vi] = d / (np.linalg.norm(d) + 1e-9)
+    fill_info = {}
+    if CHIN_FILL > 0 or SIDEBURN:
+        vz, vx = co[:, 2], np.abs(co[:, 0])
+        vphi = np.degrees(np.abs(np.arctan2(co[:, 0], -(co[:, 1] - y_c))))
+        z_neck_v = np.interp(vphi, [0, 40, 70, 92], [0.006, 0.02, 0.045, 0.07])
+        lip_poly = inside(co[:, 0], vz, poly_x)
+        chin_v = ((vx < 0.032) & (vz < L[17, 2] - 0.004) & (vz > z_neck_v - 0.004) & ~lip_poly & (vphi < 60)
+                  & (scalp_v == 0))
+        if ear_kd is not None:
+            chin_v &= ~np.array([near_ear(c_) for c_ in co])
+        before = dens_v[chin_v].copy()
+        ramp = np.clip((vz - (z_neck_v - 0.004)) / 0.008, 0, 1)
+        dens_v[chin_v] = np.maximum(dens_v[chin_v], CHIN_FILL * ramp[chin_v])
+        # sideburn shells: density on the band's vertices from the band candidates
+        sb_v = np.zeros(nv, bool)
+        if SIDEBURN:
+            si_ = np.where(sb_band)[0]
+            if len(si_):
+                kd_sb = KDTree(len(si_))
+                for k_, i in enumerate(si_):
+                    kd_sb.insert(Vector(P[i]), k_)
+                kd_sb.balance()
+                for vi in range(nv):
+                    hit_ = kd_sb.find(Vector(co[vi]))
+                    if hit_[2] < 0.002 and not (ear_kd is not None and near_ear(co[vi])):
+                        sb_v[vi] = True
+                        dens_v[vi] = max(dens_v[vi], float(dens_beard[si_[hit_[1]]]))
+                        scalp_v[vi] = 0.0
+        # fill holes: one smoothing pass over beard vertices (max of itself and the neighbour mean)
+        bv = (dens_v > 0.02) & (scalp_v == 0)
+        ed_ = np.array([e_.vertices[:] for e_ in me_h.edges])
+        acc_, cnt_ = np.zeros(nv), np.zeros(nv)
+        np.add.at(acc_, ed_[:, 0], dens_v[ed_[:, 1]] * bv[ed_[:, 1]])
+        np.add.at(acc_, ed_[:, 1], dens_v[ed_[:, 0]] * bv[ed_[:, 0]])
+        np.add.at(cnt_, ed_[:, 0], 1)
+        np.add.at(cnt_, ed_[:, 1], 1)
+        mean_ = acc_ / np.maximum(cnt_, 1)
+        hole = (chin_v | sb_v) & (mean_ > dens_v)
+        dens_v[hole] = mean_[hole]
+        for vi in np.where((chin_v | sb_v) & (np.linalg.norm(flow_v, axis=1) < 0.5) & (dens_v > 0.02))[0]:
+            j = bi[kd.find(Vector(co[vi]))[1]]
+            d = beard_dir(j)(co[vi], hn[vi])
+            d = d - hn[vi] * d.dot(hn[vi])
+            flow_v[vi] = d / (np.linalg.norm(d) + 1e-9)
+        grey_v = np.minimum(grey_v, GREY_MAX)
+        fill_info = {"chin_verts": int(chin_v.sum()), "chin_dens_before_p10_p50": [round(float(np.percentile(before, q)), 2) for q in (10, 50)],
+                     "chin_dens_after_p10_p50": [round(float(np.percentile(dens_v[chin_v], q)), 2) for q in (10, 50)],
+                     "chin_holes_lt_0.3_before_after": [int((before < 0.3).sum()), int((dens_v[chin_v] < 0.3).sum())],
+                     "sideburn_verts": int(sb_v.sum()), "sideburn_dens_p10_p50": [round(float(np.percentile(dens_v[sb_v], q)), 2) for q in (10, 50)] if sb_v.any() else None}
     attrs_ = [("_beard", dens_v, "FLOAT"), ("_beardgrey", grey_v, "FLOAT"), ("_beardflow", flow_v, "FLOAT_VECTOR")]
     if SCALP_SHELL > 0:
         attrs_.append(("_shellscalp", scalp_v, "FLOAT"))
@@ -622,7 +718,7 @@ if SHELLS:
             me_h.attributes.remove(me_h.attributes[nm_])
         at = me_h.attributes.new(nm_, typ, "POINT")
         at.data.foreach_set("vector" if typ == "FLOAT_VECTOR" else "value", data.ravel())
-    shell_info = {"beard_verts": int(((dens_v > 0) & (scalp_v == 0)).sum()), "scalp_verts": int((scalp_v > 0).sum()),
+    shell_info = {"fill": fill_info, "sideburn": sb_info, "beard_verts": int(((dens_v > 0) & (scalp_v == 0)).sum()), "scalp_verts": int((scalp_v > 0).sum()),
                   "grey_verts": int((grey_v > 0.3).sum())}
 
 # ---------------------------------------------------------------- material (shared)
