@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
+import { WIND_GLSL } from './wind';
 
 /*
  * Hair shading and secondary motion for the strand-card hair in head GLBs (head-owyn-a4+, tools/blender/head_a4_*.py).
@@ -22,6 +23,7 @@ import { makeBeardShells, SHELLS_BY_TIER } from './beard';
  * tip lags its point on the moving head in world space; the lag, in head space and clamped, bends the cards in the
  * vertex shader (weighted by distance to each point, region and (along the card)^2). Semi-implicit fixed-step
  * integration: stable, no explosions; resets after a stall. Off with prefers-reduced-motion.
+ * Wind (setWind, src/wind.ts) adds a stateless gust field in the same vertex shader, weighted per card (addWindWeights).
  */
 
 const N_SPRINGS = 6;
@@ -76,6 +78,24 @@ export function setReducedMotion(v: boolean | null) {
   motionOverride = v;
 }
 
+/**
+ * Procedural wind (owyn-9ah.46; docs/architecture/client.md § Hair): `strength` 0..1 (1 = WIND_MAX at a scalp card's
+ * tip), `dir` the azimuth the wind comes from in degrees (0 = from the front, toward the face; 90 = from the
+ * head's left, i.e. the viewer's right), `gust` 0..1 (0 = a steady push, 1 = strong gusts and lulls).
+ */
+export type Wind = { strength: number; dir: number; gust: number };
+export const WIND_PRESETS = {
+  off: { strength: 0, dir: 0, gust: 0 },
+  breeze: { strength: 0.3, dir: 35, gust: 0.7 }, // subtle idle breeze
+  fan: { strength: 0.7, dir: 0, gust: 0.1 }, // debug: a steady breeze from the front
+} as const satisfies Record<string, Wind>;
+const WIND_MAX = 0.008; // m of tip displacement at strength 1 (short hair)
+let wind: Wind = { ...WIND_PRESETS.off };
+/** The wind settings (live); strength 0 = off. */
+export function setWind(w: Wind) {
+  wind = { ...w };
+}
+
 export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean } = {}) {
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
@@ -99,6 +119,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairSpecWidth: { value: 0.22 }, // rad, extra longitudinal lobe width for card hair
     hairMel: { value: MELANIN_REGIONS.map((r) => new THREE.Vector2(...HAIR_MELANIN[r])) },
     hairEyes: { value: [new THREE.Vector3(1e3, 0, 0), new THREE.Vector3(1e3, 0, 0)] }, // world; lashes lie near them
+    hairWind: { value: new THREE.Vector4() }, // xyz: wind displacement at a scalp tip (mesh space, m); w: gustiness
+    hairTime: { value: 0 }, // s, wrapped
   };
   const eyeNodes = ['eye-L', 'eye-R'].map((n) => root.getObjectByName(n));
 
@@ -120,6 +142,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   const springs: Spring[] = refs.map((ref) => ({ ref, p: new THREE.Vector3(), v: new THREE.Vector3(), init: false }));
 
   for (const m of meshes) addFlow(m.geometry);
+  for (const m of meshes) addWindWeights(m.geometry, b.min.y + 0.15 * s.y, b.min.y + 0.35 * s.y);
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
   const melanin = meshes.every(neutralColours);
@@ -174,8 +197,10 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   const w = new THREE.Vector3();
   const d = new THREE.Vector3();
   const inv = new THREE.Matrix4();
+  const n3 = new THREE.Matrix3();
   let last = -1;
   let acc = 0;
+  let fixedTime: number | null = null;
 
   function update(world: THREE.Matrix4) {
     eyeNodes.forEach((n, i) => n?.getWorldPosition(uniforms.hairEyes.value[i]!));
@@ -187,6 +212,12 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
       return;
     }
     uniforms.hairGain.value = 1;
+    // wind: world direction (horizontal, toward where it blows) into mesh space through the inverse world matrix
+    uniforms.hairTime.value = fixedTime ?? now % 600;
+    const a = (wind.dir * Math.PI) / 180;
+    d.set(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(WIND_MAX * Math.min(Math.max(wind.strength, 0), 1.5));
+    d.applyMatrix3(n3.setFromMatrix4(inv.copy(world).invert()));
+    uniforms.hairWind.value.set(d.x, d.y, d.z, Math.min(Math.max(wind.gust, 0), 1));
     if (dt > 0.25) for (const sp of springs) sp.init = false; // tab was hidden: don't fling the hair
     dt = Math.min(dt, 0.1);
     acc += dt;
@@ -231,7 +262,59 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   function setMelanin(region: MelaninRegion, eu: number, pheo: number) {
     uniforms.hairMel.value[MELANIN_REGIONS.indexOf(region)]!.set(eu, pheo);
   }
-  return { uniforms, update, setSoft, setShells, setMelanin, melanin, shells: !!shells, edges };
+  /** Fixes the wind clock (s) for deterministic renders (the likeness suite); null = real time. */
+  function setTime(t: number | null) {
+    fixedTime = t;
+  }
+  return { uniforms, update, setSoft, setShells, setMelanin, setTime, melanin, shells: !!shells, edges };
+}
+
+/**
+ * Per-card wind weight and phase as a `hairWindW` vertex attribute (x: weight, y: phase 0..1), constant over a card
+ * (connected triangles) so it bends as one. Weight by region (atlas column): scalp 1 (base 0.7, flyaways 1.3),
+ * scalp cards rooted low (sideburns, nape: below `lo`..`hi` in mesh y) down to 0.4, beard 0.1, moustache, brows and
+ * lashes 0. The phase is a per-card hash: small jitter on the shared gust field.
+ */
+function addWindWeights(g: THREE.BufferGeometry, lo: number, hi: number) {
+  const pos = g.getAttribute('position');
+  const uv = g.getAttribute('uv');
+  const idx = g.index;
+  if (!uv || !idx || g.getAttribute('hairWindW')) return;
+  const n = pos.count;
+  const parent = new Int32Array(n).map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
+    return i;
+  };
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t));
+    for (const k of [1, 2]) {
+      const r = find(idx.getX(t + k));
+      if (r !== a) parent[r] = a;
+    }
+  }
+  // the root vertex of each card: smallest along-card coordinate
+  const rootOf = new Map<number, number>();
+  const along = (i: number) => 1 - (((4 * uv.getY(i)) % 1) + 1) % 1;
+  for (let i = 0; i < n; i++) {
+    const c = find(i);
+    const r = rootOf.get(c);
+    if (r === undefined || along(i) < along(r)) rootOf.set(c, i);
+  }
+  const out = new Float32Array(2 * n);
+  const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  for (let i = 0; i < n; i++) {
+    const c = find(i);
+    const r = rootOf.get(c)!;
+    const u = uv.getX(r);
+    let w: number;
+    if (u < 0.625) w = (u < 0.3125 ? 0.7 : u < 0.5 ? 1.0 : 1.3) * (0.4 + 0.6 * smooth((pos.getY(r) - lo) / (hi - lo)));
+    else if (u < 0.875) w = u >= 0.75 && u < 0.8125 ? 0 : 0.1; // column 12: moustache
+    else w = 0;
+    out[2 * i] = w;
+    out[2 * i + 1] = ((Math.sin(c * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  }
+  g.setAttribute('hairWindW', new THREE.BufferAttribute(out, 2));
 }
 
 /**
@@ -321,7 +404,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-5' : 'owyn-hair-5');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-6' : 'owyn-hair-6');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -333,6 +416,8 @@ uniform vec3 hairCentre[${N_SPRINGS}];
 uniform float hairGain;
 uniform vec3 hairEyes[2];
 attribute vec3 hairFlow;
+attribute vec2 hairWindW;
+${WIND_GLSL}
 varying vec3 vHairFlow;
 varying float vHairLash;
 varying float vHairLow;`,
@@ -353,6 +438,19 @@ varying float vHairLow;`,
     wsum += wi;
   }
   transformed += bend / wsum * (region * along * along * hairGain);
+  // wind (owyn-9ah.46): per-card weight (region) x along^2, gusts from the shared field; never into the scalp (the
+  // inward part along the card's normal, which is the scalp's, is dropped) and at most 1.5 x WIND_MAX x along
+  float wAmp = length(hairWind.xyz) * hairWindW.x * hairGain;
+  if (wAmp > 0.0) {
+    vec3 wDir = normalize(hairWind.xyz);
+    vec3 nrm = normalize(objectNormal);
+    vec2 gf = hairWindField(transformed, wDir, hairWindW.y);
+    vec3 side = normalize(cross(nrm, wDir) + 1e-5);
+    vec3 wd = wAmp * along * along * (wDir * gf.x + side * gf.y);
+    wd -= nrm * min(dot(wd, nrm), 0.0);
+    float lim = 0.012 * along;
+    transformed += wd * min(1.0, lim / (length(wd) + 1e-6));
+  }
   // lashes: atlas column 15, rows 0-1 (head_a4_hairtex.py), on cards around an eye (not brows higher up)
   vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vec3 eye = distance(wp, hairEyes[0]) < distance(wp, hairEyes[1]) ? hairEyes[0] : hairEyes[1];

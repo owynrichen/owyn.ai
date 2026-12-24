@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
 import { SHELLS_BY_TIER } from '../../src/beard';
-import { isHairMaterial } from '../../src/hair';
+import { isHairMaterial, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
 
@@ -31,6 +31,9 @@ export interface View {
   background?: number; // default grey; the mouth-hole check renders against magenta
   hideHair?: boolean; // hair cards hidden (the mouth-hole check: far-cheek beard would cover the hole)
   cullHeadBack?: boolean; // head skin single-sided (the GLB's is double-sided: the inside of the shell is not a mouth)
+  bald?: boolean; // every hair pass hidden (cards, edge pass, beard shells): the reference for the hair-quality masks
+  wind?: Wind; // hair wind (src/hair.ts); default off
+  time?: number; // s on the wind clock (deterministic sequences)
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -52,6 +55,7 @@ const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8b0a8, roughness: 0.7
 
 let model: THREE.Object3D | null = null;
 let morphs: MorphMap = new Map();
+let hairCtl: { setTime?(t: number | null): void } | null = null;
 const original = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
 const sides = new Map<THREE.Material, THREE.Side>();
 
@@ -62,6 +66,7 @@ async function load(url: string) {
   if (model) scene.remove(model);
   model = parsed.scene;
   morphs = parsed.morphs;
+  hairCtl = parsed.hair;
   original.clear();
   if (shading !== 'v1') await applySkin(model, parsed.hair);
   model.traverse((o) => {
@@ -137,7 +142,8 @@ function setView(v: View) {
   for (const [mesh, mat] of original) {
     const hairMesh = isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge || mesh.userData.eyeBand;
     mesh.material = v.clay || (v.clayHair && !hairMesh) ? clayMat : mat;
-    mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand));
+    mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand))
+      && !(v.bald && (isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge));
     if (mesh.name === 'head' && !Array.isArray(mesh.material)) {
       const m = mesh.material;
       if (!sides.has(m)) sides.set(m, m.side);
@@ -148,6 +154,8 @@ function setView(v: View) {
 
 function render(v: View) {
   setView(v);
+  setWind(v.wind ?? WIND_PRESETS.off);
+  hairCtl?.setTime?.(v.time ?? 0);
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
 }

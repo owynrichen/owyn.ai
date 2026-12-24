@@ -1,7 +1,7 @@
 // Likeness comparison suite: render the head GLB with the client's three.js loader at each photo's pose and
 // score it against the photos. Usage (see docs/art/likeness-tests.md):
 //   npm run art:likeness-test [-- --glb public/models/head.glb] [--photos data/art/likeness-photos.json] [--set <name>]
-//                             [--run-id <id>] [--label <text>] [--no-history] [--size 768]
+//                             [--run-id <id>] [--label <text>] [--no-history] [--size 768] [--hair-qa-only]
 //   npm run art:likeness-test -- --compare <runA> <runB>
 //   npm run art:likeness-test -- --setup       create the Python env (~/.cache/owyn-ai) and fetch the model
 import { createHash } from 'node:crypto';
@@ -14,6 +14,7 @@ import {
   aggregate, bandMasks, colorScores, enclosedKeyPx, hairScores, type HairNumbers, compare, edgeScore, eyeLineAngle, flatten, iou, landmarkScores, lightness, mouthScores, ovalMask,
   ssimMasked, type Img, type Pt,
 } from './metrics';
+import { hairQuality } from './hairqa-run';
 import { makeSheet } from './sheet';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -216,6 +217,13 @@ async function main() {
       const mc = [0, 1, 2].map((i) => pts.reduce((acc, q) => acc + q[i]!, 0) / pts.length);
       await render({ ...mouthView(mc, yaw, pitch), w: 768, h: 768, fullW: 768, fullH: 768, fy: (768 * 0.4) / 0.09, clayHair: true }, path.join(work, `clayhair-${nm}.png`));
     }
+    // hair quality (owyn-9ah.42): coverage uniformity, highlights, sparkle, sideburns, flicker; renders only
+    const hairQa = await hairQuality({ render, readPng, camView, model3d, work });
+    if (args.includes('--hair-qa-only')) {
+      writeJson(path.join(out, 'hairqa.json'), { runId, glb: path.basename(glb), glbSha256: hash, hairQa });
+      console.log(Object.entries(hairQa).map(([k, v]) => `${k.padEnd(34)} ${v}`).join('\n'));
+      return;
+    }
 
     // 4. pose per photo (PnP on rigid landmarks), render textured + clay at that camera
     writeJson(path.join(work, 'pnp-in.json'), { model: model3d, photos });
@@ -341,7 +349,7 @@ async function main() {
         fs.writeFileSync(path.join(out, 'sheets', `open-${state}.png`), makeSheet(photo, img, clay, rLm, [], pLm));
       }
     }
-    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole }).map(([k, v]) => [k, r4(v)]));
+    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole, ...hairQa }).map(([k, v]) => [k, r4(v)]));
     const result = {
       runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
       photoSet: setName, shading, skinOff: opt('skin-off', ''), photos: rows.length, skipped, renderer: 'three.js via src/head.ts, headless Chrome (SwiftShader)',

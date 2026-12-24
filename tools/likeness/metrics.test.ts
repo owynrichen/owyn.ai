@@ -191,4 +191,18 @@ describe('realismScores', () => {
     expect(d.beardEdge).toBeCloseTo(1);
     expect(realismScores(undefined, a)).toEqual({});
   });
+  it('compares highlight energy with the photo outside the realism sum', () => {
+    const p = { scalp: { ...st(0.5, 1, 1), hiRatio: 2, hiFrac2x: 0.01 } };
+    const d = realismScores(p, { scalp: { ...st(0.5, 1, 1), hiRatio: 8, hiFrac2x: 0.06 } });
+    expect(d['scalp.hiEnergy']).toBeCloseTo(2);
+    expect(d['scalp.hiExcess']).toBeCloseTo(0.05);
+    expect(d.realism).toBeCloseTo(0);
+  });
+});
+
+describe('hair colour', () => {
+  it('is the delta E of the median hair colours', () => {
+    const h = (L: number) => ({ hairline: {}, top: {}, beard: {}, colors: { scalp: { lab: [L, 10, 20] } } });
+    expect(hairScores(h(40), h(43))!['colorDE.scalp']).toBeCloseTo(3);
+  });
 });

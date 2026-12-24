@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WIND_GLSL } from './wind';
 
 /*
  * Beard fur shells (owyn-9ah.29, head-owyn-a8b+; docs/architecture/client.md § Hair). The head GLB carries per-vertex
@@ -68,6 +69,8 @@ attribute float _shellscalp;
 varying float vShellScalp;
 uniform float shellN;
 uniform float shellLen;
+uniform float hairGain;
+${WIND_GLSL}
 varying float vShellK;
 varying float vShellDens;
 varying float vShellGrey;`,
@@ -79,6 +82,15 @@ varying float vShellGrey;`,
   float k = (float(gl_InstanceID) + 1.0) / shellN;
   float len = shellLen * smoothstep(0.0, 0.7, _beard);
   transformed += normalize(objectNormal) * (k * len * 0.75) + _beardflow * (k * k * len * 0.85);
+  // wind (owyn-9ah.46): a faint sway of the outer shells (beard 0.1 of the scalp cards, scalp undercoat 0.4), along
+  // the skin only and clamped to 0.3 of the shell's height, so the coat never lifts off or sinks into the skin
+  float wAmp = length(hairWind.xyz) * mix(0.1, 0.4, _shellscalp) * hairGain;
+  if (wAmp > 0.0 && len > 0.0) {
+    vec3 nrm = normalize(objectNormal);
+    vec3 wd = wAmp * k * k * hairWindField(transformed, normalize(hairWind.xyz), 0.0).x * normalize(hairWind.xyz);
+    wd -= nrm * dot(wd, nrm);
+    transformed += wd * min(1.0, 0.3 * k * len / (length(wd) + 1e-7));
+  }
   vShellK = k;
   vShellDens = _beard;
   vShellGrey = _beardgrey;
@@ -124,7 +136,7 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
 }`,
       );
   };
-  mat.customProgramCacheKey = () => 'owyn-beard-shells-2';
+  mat.customProgramCacheKey = () => 'owyn-beard-shells-3';
   const mesh = new THREE.Mesh(sg, mat);
   mesh.name = 'beard-shells';
   mesh.morphTargetInfluences = head.morphTargetInfluences;

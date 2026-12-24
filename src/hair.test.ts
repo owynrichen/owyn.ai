@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { isHairMaterial, setupHair } from './hair';
+import { isHairMaterial, setupHair, setWind, WIND_PRESETS } from './hair';
 
 function head() {
   const root = new THREE.Group();
@@ -60,6 +60,28 @@ describe('hair', () => {
     const h = setupHair(head(), { reducedMotion: true })!;
     run(h, 1, () => 3);
     expect(h.uniforms.hairGain.value).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('blows in mesh space from the wind setting, per-card weights, off when still', () => {
+    vi.useFakeTimers();
+    const root = head();
+    const h = setupHair(root, { reducedMotion: false })!;
+    setWind(WIND_PRESETS.fan);
+    h.update(new THREE.Matrix4());
+    const w = h.uniforms.hairWind.value;
+    expect(w.z).toBeCloseTo(-0.008 * 0.7); // from the front: blows toward -z
+    expect(Math.hypot(w.x, w.y)).toBeLessThan(1e-9);
+    h.update(new THREE.Matrix4().makeRotationY(Math.PI / 2)); // head turned: the same world wind, rotated
+    expect(h.uniforms.hairWind.value.x).toBeCloseTo(0.008 * 0.7);
+    const a = (root.getObjectByName('hair') as THREE.Mesh).geometry.getAttribute('hairWindW');
+    for (let i = 0; i < a.count; i++) {
+      expect(a.getX(i)).toBeGreaterThanOrEqual(0);
+      expect(a.getX(i)).toBeLessThanOrEqual(1.3);
+    }
+    setWind(WIND_PRESETS.off);
+    h.update(new THREE.Matrix4());
+    expect(h.uniforms.hairWind.value.length()).toBe(0);
     vi.useRealTimers();
   });
 });

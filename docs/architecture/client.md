@@ -663,6 +663,19 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   reset after a stall (hidden tab). Driven from the scalp mesh's `onBeforeRender` once per frame, so idle motion,
   thinking gestures and gaze/look-at all move it without any coupling to `avatar.ts`. `prefers-reduced-motion`
   turns it off. Unit-tested in `src/hair.test.ts` (bounded, settles, reduced motion).
+- **Wind** (owyn-9ah.46, `src/wind.ts`): a stateless gust field in the same vertex shaders, added to the springs.
+  Settings `wind` (off / breeze / fan), `windstrength` (1 = 8 mm at the longest scalp tips), `winddir` (degrees the
+  wind comes from, 0 = the front), `windgust`; applied live through `setWind()` (App.ts), turned into a head-space
+  vector each frame so the wind stays put in the room as the head turns. Field: three travelling sines along the wind
+  (wavelengths ~45, 21 and 10 cm, 0.2-1 Hz) with a cross-wind term, plus a 0.15 Hz swell: neighbouring cards move
+  together; a per-card phase (`hairWindW.y`, a hash per connected card from `addWindWeights`) adds a small sideways
+  flutter. Weight per card (`hairWindW.x`): scalp 1 (base 0.7, flyaways 1.3), cards rooted low (sideburns, nape) down
+  to 0.4, beard 0.1, moustache, brows, lashes 0; times (along the card)². Safety: the part pointing into the scalp
+  (the card normal is the scalp's) is dropped and the offset is clamped to 12 mm × along, so roots never move and
+  nothing passes into the head. Beard shells sway along the skin only (normal part removed), 0.1 of the scalp (scalp
+  undercoat 0.4) × shell height², clamped to 0.3 of the shell's height, so the coat never lifts off. Off with reduced
+  motion (`hairGain` 0). Cost: ~12 ALU ops and 4 `sin` per hair vertex (no textures, no state, no CPU work beyond a
+  vec4 uniform), the same on every tier. The likeness suite drives it with a fixed clock (`setTime`).
 
 ### Scene debug editor (`src/scenedebug/`)
 

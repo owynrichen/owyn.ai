@@ -72,6 +72,10 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'orbit', url: ['orbit'], group: 'view', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset.', apply: 'live', public: true },
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
+  { key: 'wind', url: ['wind'], group: 'view', type: 'enum', default: 'off', options: [{ value: 'off', label: 'Off' }, { value: 'breeze', label: 'Idle breeze' }, { value: 'fan', label: 'Fan (steady, from the front)' }], label: 'Wind', help: 'Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset.', apply: 'live', public: true },
+  { key: 'windstrength', url: ['windstrength'], group: 'view', type: 'number', default: null, min: 0, max: 1.5, step: 0.05, label: 'Wind strength', help: '1 = 8 mm at the longest scalp tips. Auto: the preset (breeze 0.3, fan 0.7).', apply: 'live' },
+  { key: 'winddir', url: ['winddir'], group: 'view', type: 'number', default: null, min: -180, max: 180, step: 5, unit: '°', label: 'Wind from', help: '0 = from the front (the viewer), 90 = from his left (your right). Auto: the preset (breeze 35, fan 0).', apply: 'live' },
+  { key: 'windgust', url: ['windgust'], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Gustiness', help: '0 = steady, 1 = strong gusts and lulls. Auto: the preset (breeze 0.7, fan 0.1).', apply: 'live' },
 
   // lip-sync
   lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),

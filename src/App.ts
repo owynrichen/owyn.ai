@@ -15,7 +15,7 @@ import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
 import { onRevealGesture, renderShell, setPanel, toast } from './ui';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
-import { setReducedMotion } from './hair';
+import { setReducedMotion, setWind, WIND_PRESETS } from './hair';
 import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
@@ -144,6 +144,14 @@ export function initApp(root: HTMLElement) {
     avatar.loadHead(url).catch((err) => toast(ui, `That head model couldn't be loaded (${err?.message ?? err}).`));
   });
   Object.assign(window, { __owynView: () => avatar.viewDebug() });
+  const applyWind = () => {
+    const name = store.str('wind') ?? 'off';
+    const p = WIND_PRESETS[name in WIND_PRESETS ? (name as keyof typeof WIND_PRESETS) : 'off'];
+    if (p === WIND_PRESETS.off) return setWind(p);
+    setWind({ strength: store.num('windstrength') ?? p.strength, dir: store.num('winddir') ?? p.dir, gust: store.num('windgust') ?? p.gust });
+  };
+  applyWind();
+  for (const k of ['wind', 'windstrength', 'winddir', 'windgust']) store.on(k, applyWind);
 
   const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0, turn: emptyTrace() };
   window.__owyn = metrics;

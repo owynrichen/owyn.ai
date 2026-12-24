@@ -164,7 +164,8 @@ def realism(Lc, regions, ex, iod, skinL, beard_mask):
     - coh: mean structure-tensor coherence (0 isotropic .. 1 one orientation); ori: 8-bin orientation histogram
       (energy-weighted, face frame); bands: share of band-pass energy in 4 octaves (fine -> coarse); lbp: 10-bin
       uniform LBP histogram (micro-texture); cv: luminance coefficient of variation (salt-and-pepper, clumping);
-      hiFrag: bright blobs (top 8 % L*) per highlight pixel area (a broken band scores high, one stripe low)."""
+      hiFrag: bright blobs (top 8 % L*) per highlight pixel area (a broken band scores high, one stripe low);
+      hiRatio / hiFrac2x: highlight energy (owyn-9ah.42), p99 / median luminance and the share above 2 x median."""
     import cv2
     s = 64.0 / iod
     Ls = cv2.resize(Lc.astype(np.float32), None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
@@ -198,13 +199,17 @@ def realism(Lc, regions, ex, iod, skinL, beard_mask):
         lh = np.histogram(lbp[ms], 10, (-0.5, 9.5))[0]
         v = Ls[ms]
         hi = (Ls > np.percentile(v, 92)) & ms
+        Y = np.where(v > 8, ((v + 16) / 116) ** 3, v / 903.3)  # L* -> relative luminance
+        med = max(float(np.median(Y)), 1e-6)
         nlab = cv2.connectedComponents(hi.astype(np.uint8))[0] - 1
         out[k] = {"coh": round(float(np.average(coh[ms], weights=e + 1e-6)), 4),
                   "ori": [round(float(x), 4) for x in oh / (oh.sum() + 1e-9)],
                   "bands": [round(float(x), 4) for x in be / (be.sum() + 1e-9)],
                   "lbp": [round(float(x), 4) for x in lh / (lh.sum() + 1e-9)],
                   "cv": round(float(v.std() / (v.mean() + 1e-6)), 4),
-                  "hiFrag": round(float(nlab / (hi.sum() / 64.0 + 1e-6)), 4)}
+                  "hiFrag": round(float(nlab / (hi.sum() / 64.0 + 1e-6)), 4),
+                  "hiRatio": round(float(np.percentile(Y, 99)) / med, 4),
+                  "hiFrac2x": round(float((Y > 2 * med).mean()), 4)}
     # beard-boundary softness: 10-90 % rise width across the beard edge on skin, in IOD (skin->beard contrast over
     # the gradient magnitude at the boundary, median)
     bm = cv2.resize(beard_mask.astype(np.uint8), (Ls.shape[1], Ls.shape[0]), interpolation=cv2.INTER_NEAREST)

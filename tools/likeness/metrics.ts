@@ -285,7 +285,7 @@ export function ssimMasked(A: Float32Array, B: Float32Array, w: number, h: numbe
 
 /** Metric direction: -1 lower is better, +1 higher is better. */
 export function direction(key: string): 1 | -1 {
-  return /iou|ssim/i.test(key) ? 1 : -1;
+  return /iou|ssim/i.test(key) || /^hairqa\..*\.(coverage|mean)$/.test(key) ? 1 : -1;
 }
 
 export function flatten(o: unknown, prefix = '', out: Record<string, number> = {}) {
@@ -394,6 +394,7 @@ export interface HairNumbers {
   hairline: Record<string, number | null>; // keyed by x offset ('-0.6' .. '0.6')
   top: Record<string, number | null>;
   beard: Record<string, number>; // patch coverage 0..1 (moustache, chin, jaw, cheekLow, cheekHigh)
+  colors?: Record<string, { lab: number[] } | null>; // median CIELAB of hair pixels per region
   realism?: Record<string, RealismStats | number | null>; // per region (hair.py realism()), plus beardEdgeWidth (IOD)
 }
 
@@ -405,6 +406,8 @@ export interface RealismStats {
   lbp: number[]; // uniform LBP histogram (10 bins)
   cv: number; // luminance coefficient of variation
   hiFrag: number; // highlight blobs per highlight area
+  hiRatio?: number; // p99 / median luminance (owyn-9ah.42)
+  hiFrac2x?: number; // share of pixels above 2 x the median luminance
 }
 
 export const REALISM_REGIONS = ['scalp', 'beard', 'moustache', 'brows'] as const;
@@ -429,6 +432,9 @@ export function realismScores(photo: HairNumbers['realism'], render: HairNumbers
       hi: Math.abs(Math.log2((q.hiFrag + 1e-3) / (p.hiFrag + 1e-3))),
     };
     for (const [k, v] of Object.entries(e)) out[`${r}.${k}`] = v;
+    // highlight energy vs the photo (owyn-9ah.42), outside the realism sum: |log2| p99/median ratio, excess 2x share
+    if (p.hiRatio && q.hiRatio) out[`${r}.hiEnergy`] = Math.abs(Math.log2(q.hiRatio / p.hiRatio));
+    if (p.hiFrac2x !== undefined && q.hiFrac2x !== undefined) out[`${r}.hiExcess`] = Math.max(0, q.hiFrac2x - p.hiFrac2x);
     parts.push(e.coh + e.ori + e.tex + e.cv + 0.25 * e.hi);
   }
   const pw = photo.beardEdgeWidth, rw = render.beardEdgeWidth;
@@ -441,6 +447,7 @@ export interface HairScores {
   hairlineErr?: number; // |hairline/top ratio| difference, mean over x offsets present in both (pose-robust)
   beardCoverageErr?: number; // mean |coverage difference| over beard patches
   [realism: `real.${string}`]: number | undefined; // realismScores(), prefixed
+  [colour: `colorDE.${string}`]: number | undefined; // hair colour delta E per region
 }
 
 /** Hairline and beard-coverage agreement between a photo and a render (lower is better). */
@@ -457,5 +464,10 @@ export function hairScores(photo: HairNumbers | null, render: HairNumbers | null
   const bk = Object.keys(photo.beard).filter((k) => k in render.beard);
   if (bk.length) out.beardCoverageErr = mean(bk.map((k) => Math.abs(photo.beard[k]! - render.beard[k]!)));
   for (const [k, v] of Object.entries(realismScores(photo.realism, render.realism))) out[`real.${k}`] = v;
+  // hair colour (owyn-9ah.42): CIELAB delta E of the median hair colour per region
+  for (const r of ['scalp', 'beard', 'moustache'] as const) {
+    const a = photo.colors?.[r]?.lab, b = render.colors?.[r]?.lab;
+    if (a && b) out[`colorDE.${r}`] = deltaE(a, b);
+  }
   return out;
 }
