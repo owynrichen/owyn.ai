@@ -323,6 +323,11 @@ Real search adds its own time on top of the fixture (Brave ~0.3–0.8 s; prod us
 (`tool`) as the call starts makes the client play a "let me look that up" clip at once. Knobs: `TOOL_TIMEOUT_MS`
 (4000), `FETCH_TIMEOUT_MS` (3500), `TOOLS_MAX_PER_TURN` (2).
 
+News turns (2026-12-24, prod settings, local server): with the cached feeds the tool itself takes under 50 ms for
+general, tech and feed-matched topics; a topic the feeds don't carry waits for SearXNG and up to 1.5 s for GDELT.
+Whole text turn, four news questions twice each: 2.1–5.0 s (median ~3.3 s) with SearXNG news alone, 2.6–3.7 s
+(median ~2.9 s) with [News](tools.md#news) sources.
+
 ## Name accuracy (2026-12-23)
 
 Flux heard an opening "Hey Owyn" as "payout". `scripts/stt-names.ts` makes 25 greeting clips (5 lines, e.g. "Hey Owyn,

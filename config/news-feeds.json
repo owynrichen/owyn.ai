@@ -1,0 +1,19 @@
+{
+  "_doc": "RSS/Atom feeds behind the news tool (server/src/tools/news.ts; docs/architecture/tools.md, \"News\", has each outlet's terms). https only. category top/world = the general headlines; local is used only when asked. Read by a non-commercial personal site: headline and summary, always credited.",
+  "feeds": [
+    { "source": "NPR", "category": "top", "url": "https://feeds.npr.org/1001/rss.xml" },
+    { "source": "BBC News", "category": "top", "url": "https://feeds.bbci.co.uk/news/rss.xml" },
+    { "source": "PBS NewsHour", "category": "top", "url": "https://www.pbs.org/newshour/feeds/rss/headlines" },
+    { "source": "NPR", "category": "world", "url": "https://feeds.npr.org/1004/rss.xml" },
+    { "source": "BBC News", "category": "world", "url": "https://feeds.bbci.co.uk/news/world/rss.xml" },
+    { "source": "NPR", "category": "tech", "url": "https://feeds.npr.org/1019/rss.xml" },
+    { "source": "BBC News", "category": "tech", "url": "https://feeds.bbci.co.uk/news/technology/rss.xml" },
+    { "source": "NPR", "category": "business", "url": "https://feeds.npr.org/1006/rss.xml" },
+    { "source": "BBC News", "category": "business", "url": "https://feeds.bbci.co.uk/news/business/rss.xml" },
+    { "source": "NPR", "category": "science", "url": "https://feeds.npr.org/1007/rss.xml" },
+    { "source": "BBC News", "category": "science", "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
+    { "source": "NPR", "category": "sports", "url": "https://feeds.npr.org/1055/rss.xml" },
+    { "source": "BBC Sport", "category": "sports", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
+    { "source": "OPB", "category": "local", "url": "https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml" }
+  ]
+}

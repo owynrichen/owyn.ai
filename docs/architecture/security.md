@@ -242,6 +242,10 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   the socket's own `lookup`, so the address connected to is the one checked (no DNS rebinding). Redirects are
   followed by hand, at most 3, each re-checked and kept on the same site. 400 KB and 3.5 s caps, text/html and
   text/plain only, robots.txt honoured (agent `owynai-fetch`). Tools never run code or touch the filesystem.
+- **News feeds and GDELT** ([tools.md](tools.md#news)) are untrusted text like any result: titles, summaries and
+  outlet names go through the same cleaner and envelope. Feed URLs are ours (`config/news-feeds.json`, https only), not
+  visitor or model input; article links are only opened by `fetch_page`, with all its checks. GDELT receives the topic
+  the model wrote; the publishers only see the home IP fetching their feed, never a query.
 - **Egress.** The NetworkPolicy (`components/home/networkpolicy.yaml`) allows only DNS, TCP 443 to 0.0.0.0/0 minus
   10/8, 172.16/12, 192.168/16, 169.254/16 and 100.64/10 (no private egress even if the app check failed), and the
   SearXNG pod on 8080 by namespace and pod label.
@@ -279,5 +283,6 @@ ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CA
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
 `OPENSKY_CLIENT_SECRET`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,
 `TOOL_RESULT_MAX_CHARS`, `TOOL_DAILY_CAPS`, `SEARCH_PROVIDER`, `FETCH_MAX_BYTES`, `FETCH_TIMEOUT_MS`, `FLIGHTS_PROVIDER`,
-`WEATHER_TOOLS`. Knowledge: `KNOWLEDGE_MODE`, `KNOWLEDGE_SEARCH`, `KNOWLEDGE_INDEX_FILE`, `KNOWLEDGE_EMBED_MODEL`,
+`WEATHER_TOOLS`, `NEWS_PROVIDERS`, `NEWS_FEEDS_FILE`,
+`NEWS_CACHE_TTL_MS`, `NEWS_RESULTS`, `GDELT_SOURCE_LANG`, `GDELT_SOURCE_COUNTRY`. Knowledge: `KNOWLEDGE_MODE`, `KNOWLEDGE_SEARCH`, `KNOWLEDGE_INDEX_FILE`, `KNOWLEDGE_EMBED_MODEL`,
 `KNOWLEDGE_EMBED_TIMEOUT_MS`, `KNOWLEDGE_TOP_K`, `KNOWLEDGE_MIN_SCORE`, `KNOWLEDGE_MAX_CHARS`.

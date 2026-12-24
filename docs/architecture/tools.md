@@ -1,6 +1,6 @@
 # Tools (tool calling)
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 Owyn can look things up: web search, news, one page from those results, local time, weather and live flights. Code:
 `server/src/tools/`, wired through the LLM adapter (`server/src/engines/openai-llm.ts`, `fallback-llm.ts`) and the
@@ -65,6 +65,7 @@ sequenceDiagram
 
 | Tool | Provider | Key | Cost |
 | --- | --- | --- | --- |
+| `news` | publishers' RSS feeds, GDELT, then the search provider ([News](#news), `NEWS_PROVIDERS`) | none | free |
 | `web_search`, `news` | in-cluster SearXNG (`SEARCH_PROVIDER=searxng`, prod), Brave Search API (`brave`, code default), or Tavily | none (`SEARXNG_URL`) / `BRAVE_SEARCH_API_KEY` / `TAVILY_API_KEY` | SearXNG free; Brave $5/1k requests with $5 free credit a month (~1,000 calls); Tavily 1,000 free credits/month then $8/1k |
 | `fetch_page` | the result's own site, via `net.ts` | none | free |
 | `local_time`, `weather` | Open-Meteo geocoding and forecast | none | free (non-commercial) |
@@ -77,6 +78,48 @@ lowest per-call price with a free monthly credit. Tavily (no card, 1,000 free/mo
 Search indexes your own content; Browser Rendering is a fetcher). OpenSky timed out from the home network in testing
 (Owyn's other site calls it from Cloudflare Workers), so flights default to adsb.lol (free, ODbL, lookups by
 registration, callsign or point). Answers are cached 20 s (flights), 10 min (weather), a day (geocoding).
+
+### News
+
+`server/src/tools/news.ts`. Before 2026-12-24 the news tool was SearXNG's news category alone, whose results from the
+home IP were mostly aggregators (MSN), and "What's in the news today?" got "I couldn't find any headlines".
+`NEWS_PROVIDERS` lists sources in order of preference (prod `rss,gdelt,searxng`; `searxng` or `search` = whatever
+`SEARCH_PROVIDER` is; empty, the code default, = that provider alone). With only `rss` / `gdelt` the news tool works
+without any search provider. Up to `NEWS_RESULTS` (5) items go to the model: title, outlet (and `also`: other outlets
+with the same story), how old it is with the Pacific date, and the feed's summary.
+
+- **Topics.** General news ("top stories") ranks the `top` and `world` feeds by how many outlets carry a story, recency
+  and the outlet's own order, at most a couple per outlet, last 48 h. `tech`, `business`, `science`, `sports` and
+  `local` use that category's feeds. Anything else is a keyword search of all feeds (7 days) plus GDELT plus the search
+  provider, merged in that order. Headline topics ask the other sources only when the feeds have fewer than three.
+  Near-identical titles are merged and aggregators (MSN, Yahoo, AOL) go last.
+- **Feeds** (`config/news-feeds.json`, `NEWS_FEEDS_FILE`; baked into the image, mount another to change): cached
+  `NEWS_CACHE_TTL_MS` (12 min), then a conditional GET (ETag / Last-Modified); a copy up to 3 h old answers while it
+  refreshes, so turns don't wait. Loaded at start-up. 2.5 s per fetch, 2 MB per feed, a failed feed is retried after
+  a minute. User agent `OwynAI-News/1.0 (+https://owyn.ai; non-commercial personal site)`.
+- **GDELT DOC 2.0** (topic searches only): `sourcelang:` `GDELT_SOURCE_LANG` (english), `sourcecountry:`
+  `GDELT_SOURCE_COUNTRY` (any), last 3 days, cached 15 min. It asks for at most one request per 5 s and is often slow
+  or answers 429, so a turn waits 1.5 s at most (a late answer fills the cache), one request per 5.5 s, 60 s back-off
+  after a 429. Expect it to contribute rarely. Terms: free for any use
+  ([about](https://www.gdeltproject.org/about.html)) with a citation and link: data from the
+  [GDELT Project](https://www.gdeltproject.org/).
+- The whole call gives up on slow sources after 3.2 s (tool timeout 4 s).
+
+Feed terms (checked 2026-12-24; owyn.ai is a non-commercial personal site, shows no feed text on screen, only speaks a
+short credited summary, and trains nothing on it):
+
+| Outlet | Used | What the terms say |
+| --- | --- | --- |
+| NPR | top, world, tech, business, science, sports | [Content feeds](https://www.npr.org/about-npr/179876898/terms-of-use) for personal, non-commercial use, with attribution; no model training |
+| BBC News / Sport | top, world, tech, business, science, sports | [Section 15](https://www.bbc.co.uk/usingthebbc/terms-of-use/): feeds may be added to your own site with credit; "business use" needs permission; also says not to "pluck metadata". The least clear of the four: remove it from the feed list if Owyn prefers |
+| PBS NewsHour | top | [PBS terms](https://www.pbs.org/about/policies/terms-of-use/): no commercial use; [feeds published](https://www.pbs.org/newshour/about/pbs-news-rss-feeds) |
+| OPB (Portland) | local | [Terms](https://www.opb.org/terms/): personal, non-commercial; [feeds](https://www.opb.org/rss-feeds/) |
+
+Left out: **AP** (no public RSS: 401/404) and **Reuters** (public RSS discontinued); **The Guardian** (terms ban AI use
+and bots), **Ars Technica** (Condé Nast) and **The Oregonian** (Advance) (terms ban automated collection and AI
+grounding), **The Verge** (Vox: bans automated access), **Al Jazeera**, **CBS** and **DW** (ban scraping or automated
+collection). Their stories can still appear as search results, as before. Nothing is http-only, so the NetworkPolicy's
+public 443 covers every source.
 
 ### SearXNG
 
@@ -110,6 +153,12 @@ tests only.
 See [security.md](security.md), "Tools": untrusted results, SSRF, egress, caps, keys.
 
 ## Evals and latency
+
+News (2026-12-24, prod settings, local server, SearXNG by port-forward): `--facts --live-tools --runs 3` 45/45,
+including the four news cases (`news-today`, `news-tech`, `news-topic`, `news-yesterday`: news tool used, an outlet
+named, general and tech replies matched against the live feeds, under 8 s). Before, "What's in the news today?" found
+"no headlines" twice in two tries. Numbers in [latency.md](latency.md), "Tool turns". With `SEARCH_PROVIDER=fixture`
+also set `NEWS_PROVIDERS=` (empty), or news would come from the live feeds.
 
 `npx tsx scripts/eval-guardrails.ts ws://127.0.0.1:4600/ws --tools --runs 3` against a server with `TOOLS=on
 SEARCH_PROVIDER=fixture SEARCH_FIXTURE_FILE=scripts/fixtures/tool-search.json`. Results 2026-12-23: Gemma 4, 3 runs:

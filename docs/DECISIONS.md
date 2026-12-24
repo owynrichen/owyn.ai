@@ -288,3 +288,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **b4 texture before the loop runner**: swapping a9's skin onto b2 fixes b2's skin failures, so the fault is structural
   and not a knob to tune.
 - Proposed, Owyn decides (owyn-9ah.65): only a local model on owned hardware judges textured renders.
+
+## 2026-12-24: news comes from publishers' feeds and GDELT, SearXNG as the fill-in (owyn-5v7.14)
+
+- SearXNG's news engines from the home IP gave weak, aggregator-heavy results. `NEWS_PROVIDERS=rss,gdelt,searxng`
+  sits behind the same `news` tool; no key, no cost.
+- Only outlets whose terms allow this non-commercial personal use: NPR, BBC, PBS NewsHour, OPB. Those that ban AI or
+  automated use (Guardian, Ars Technica, Oregonian, Verge, Al Jazeera, CBS, DW) are left out of the feed list; AP and
+  Reuters have no public feed. BBC's wording is the least clear ([tools.md](architecture/tools.md#news)).
+- GDELT is best-effort: it throttles hard, so it never holds a turn more than 1.5 s.
+

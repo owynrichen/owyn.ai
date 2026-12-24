@@ -14,7 +14,7 @@ Live at <https://owyn.ai>.
 - LLM with a fallback model when the primary is slow or fails; a replaceable Markdown persona.
 - Speech in Owyn's ElevenLabs voice clone, streamed as it is generated, with short pre-baked "hmm" fillers.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).
-- Tools: web search and news (self-hosted SearXNG), page fetch, time, weather and live flights
+- Tools: web search (self-hosted SearXNG), news (RSS feeds, GDELT, SearXNG), page fetch, time, weather and live flights
   ([tools](docs/architecture/tools.md)).
 
 **The face**

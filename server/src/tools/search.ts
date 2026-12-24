@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { Tool, ToolContext, TurnState } from './registry.ts';
 import { cleanUntrusted, type ToolSource } from './untrusted.ts';
 
-export type SearchHit = { title: string; url: string; snippet: string; source: string; age?: string };
+export type SearchHit = { title: string; url: string; snippet: string; source: string; age?: string; also?: string[] };
 export type SearchMode = 'web' | 'news';
 
 export interface SearchProvider {
@@ -96,14 +96,42 @@ function present(hits: SearchHit[], turn: TurnState, maxChars: number) {
     const snippet = cleanUntrusted(stripTags(h.snippet), per);
     dropped += title.dropped + snippet.dropped;
     // the number is what fetch_page takes; URLs are never shown to the model
-    return { result: turn.results.length, source: source.name, ...(h.age ? { age: cleanUntrusted(h.age, 40).text } : {}), title: title.text, snippet: snippet.text };
+    const also = h.also?.length ? { also: h.also.map((n) => cleanUntrusted(n, 60).text) } : {};
+    return { result: turn.results.length, source: source.name, ...also, ...(h.age ? { age: cleanUntrusted(h.age, 40).text } : {}), title: title.text, snippet: snippet.text };
   });
   return { data: results.length ? { results } : { results: [], note: 'no results' }, dropped };
 }
 
 const QUERY = { type: 'string', minLength: 2, maxLength: 200, description: 'search query, in English' };
 
-export function searchTools(p: SearchProvider, o: { count: number; maxResultChars: number; perDay: { web_search: number; news: number } }): Tool[] {
+export type SearchToolOptions = {
+  count: number;
+  maxResultChars: number;
+  perDay: { web_search: number; news: number };
+  /** the news tool's own sources (news.ts) and result count; default: the search provider */
+  news?: SearchProvider;
+  newsCount?: number;
+};
+
+export function newsTool(p: SearchProvider, o: { count: number; maxResultChars: number; perDay: number }): Tool {
+  return {
+    spec: {
+      name: 'news',
+      description: 'Recent news headlines (past week) on a topic, with source names and ages. Use for "what is happening with ..." or "latest news" questions.',
+      parameters: {
+        type: 'object',
+        properties: { topic: { ...QUERY, description: 'news topic, in English: "top stories" for general news, "tech", "business", "science", "sports", "world" or "local" for a section, else the subject name' } },
+        required: ['topic'],
+        additionalProperties: false,
+      },
+    },
+    paid: p.paid ?? !(p instanceof FixtureSearch),
+    perDay: o.perDay,
+    run: async (args, ctx: ToolContext) => present(await p.search(String(args.topic), 'news', o.count, ctx.signal), ctx.turn, o.maxResultChars),
+  };
+}
+
+export function searchTools(p: SearchProvider, o: SearchToolOptions): Tool[] {
   const paid = p.paid ?? !(p instanceof FixtureSearch);
   return [
     {
@@ -117,15 +145,6 @@ export function searchTools(p: SearchProvider, o: { count: number; maxResultChar
       perDay: o.perDay.web_search,
       run: async (args, ctx: ToolContext) => present(await p.search(String(args.query), 'web', o.count, ctx.signal), ctx.turn, o.maxResultChars),
     },
-    {
-      spec: {
-        name: 'news',
-        description: 'Recent news headlines (past week) on a topic, with source names and ages. Use for "what is happening with ..." or "latest news" questions.',
-        parameters: { type: 'object', properties: { topic: { ...QUERY, description: 'news topic, in English' } }, required: ['topic'], additionalProperties: false },
-      },
-      paid,
-      perDay: o.perDay.news,
-      run: async (args, ctx: ToolContext) => present(await p.search(String(args.topic), 'news', o.count, ctx.signal), ctx.turn, o.maxResultChars),
-    },
+    newsTool(o.news ?? p, { count: o.newsCount ?? o.count, maxResultChars: o.maxResultChars, perDay: o.perDay.news }),
   ];
 }

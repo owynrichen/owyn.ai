@@ -10,6 +10,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
 - Head `head-owyn-a9` as `/models/head.glb`, lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
+- News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
+  (`docs/architecture/tools.md`, "News").
 - Persona v2, knowledge retrieval, tools with SearXNG search (`docs/architecture/tools.md`, `knowledge.md`).
 - Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile, the metrics token and ntfy
   alerts are off until their keys are added (`docs/architecture/security.md`).

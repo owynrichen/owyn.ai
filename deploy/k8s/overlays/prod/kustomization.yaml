@@ -500,6 +500,10 @@ patches:
     - op: add
       path: /data/SEARXNG_URL
       value: http://searxng.searxng.svc:8080
+    # news tool: publishers' RSS feeds (config/news-feeds.json), GDELT for topics, then SearXNG
+    - op: add
+      path: /data/NEWS_PROVIDERS
+      value: rss,gdelt,searxng
     - op: add
       path: /data/PRICE_OVERRIDES
       value: '{"tool:web_search":{"perUnit":0},"tool:news":{"perUnit":0}}'

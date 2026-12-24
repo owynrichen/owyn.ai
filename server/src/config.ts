@@ -195,6 +195,17 @@ export const config = {
       country: env('SEARCH_COUNTRY', 'US'),
       count: Number(env('SEARCH_RESULTS', '4')),
     },
+    // the news tool's sources in order of preference (server/src/tools/news.ts): rss, gdelt, searxng (or search =
+    // whatever SEARCH_PROVIDER is); empty = the search provider alone
+    news: {
+      providers: list(env('NEWS_PROVIDERS')),
+      feedsFile: resolve(env('NEWS_FEEDS_FILE', 'config/news-feeds.json')),
+      cacheTtlMs: Number(env('NEWS_CACHE_TTL_MS', '720000')),
+      count: Number(env('NEWS_RESULTS', '5')),
+      gdeltLanguage: env('GDELT_SOURCE_LANG', 'english'),
+      // FIPS country code or name without spaces (e.g. US); empty = any
+      gdeltCountry: env('GDELT_SOURCE_COUNTRY'),
+    },
     fetch: {
       maxBytes: Number(env('FETCH_MAX_BYTES', '400000')),
       timeoutMs: Number(env('FETCH_TIMEOUT_MS', '3500')),
