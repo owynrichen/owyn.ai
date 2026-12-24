@@ -1,0 +1,219 @@
+# Lip-sync quality: diagnosis, options and spec
+
+Status: research and spec (bead owyn-vwb.9, 2026-12-23). Nothing here changes the shipping lip-sync yet; the steps are
+filed as beads under owyn-vwb (listed at the end). Current pipeline: [session-protocol.md](session-protocol.md)
+(`visemes.ts`, `phonemes.ts`) and [client.md](client.md#lip-sync) (`src/lipsync.ts`, `src/avatar.ts`).
+
+Owyn (2026-12-23): "more realistic mouth movements and phoneme mapping, it doesn't look good right now and needs to
+be better."
+
+## 1. Diagnosis
+
+Sources: a shape-key audit of the shipped heads (`npx tsx tools/lipsync/shapes.ts public/models/<head>.glb`, new in
+this change: geometry only, no photos, no rendering), the timing measurement on the 15 filler clips
+(`npx tsx tools/lipsync/measure.ts`), and a code read of the mapper and blender. A rendered frame-strip review on the
+clay/preview heads is the first follow-up bead (owyn-vwb.10), because the same tool is needed for every later
+evaluation.
+
+### 1.1 Shape keys (head.glb; head-owyn-b2 gives the same numbers: the viseme keys come from the same template)
+
+Lip-region motion per key, mm (`width` = corner span change, `protr` = forward motion of the lips, `upper`/`lower` =
+vertical motion of each lip, `teeth`/`tongue` = how far the lower teeth / tongue move with the key):
+
+| key | max | width | protr | upper | lower | teeth | tongue | should be |
+|---|---|---|---|---|---|---|---|---|
+| viseme_aa | 28.4 | +0.3 | -5.3 | -2.0 | -11.8 | 21.2 | 19.3 | OK (jaw-dominated) |
+| viseme_O | 22.8 | -1.0 | **-0.6** | -0.9 | -9.2 | 13.7 | 12.4 | rounded: width -6..-10, protr +3..+5 |
+| viseme_U | 14.0 | -5.7 | +3.6 | +0.1 | -3.6 | 4.6 | 4.1 | close to right; could be smaller aperture |
+| viseme_CH | 14.7 | -1.2 | +1.3 | -0.2 | -5.1 | 6.1 | 5.5 | flared/protruded lips (protr +3..+4), teeth near-closed |
+| viseme_RR | 10.7 | -2.2 | +1.5 | -0.1 | -3.6 | 4.6 | 4.1 | OK-ish (rounded) |
+| viseme_FF | 4.2 | +0.4 | -1.1 | -0.1 | **-0.6** | 3.0 | 2.8 | lower lip **up and in** to the upper teeth (rollLower) |
+| viseme_PP | 5.8 | +3.0 | -0.5 | +0.1 | +1.7 | 0 | 0 | OK (closes, presses) |
+| viseme_TH | 11.8 | +0.7 | -2.4 | -0.9 | -4.8 | 9.1 | 11.4 | tongue tip **forward between the teeth**; tongue only follows the jaw |
+| viseme_DD / nn | 10.1 / 8.1 | | | | | 7.6 / 6.1 | 6.9 / 5.5 | tongue tip up to the ridge; the jaw nearly closed (~3 mm teeth gap, not 8) |
+| viseme_E / I | 14.3 / 7.8 | +3.4 / +4.0 | | | | | | OK (spread) |
+| mouthFunnel / Pucker | 17.4 / 16.3 | +1.0 / -8.6 | +3.6 / +5.2 | | | | | good keys, **unused during speech** |
+| tongueOut | 9.7 | | | | | 7.6 | 28.8 | the only independent tongue key |
+
+### 1.2 Defects, in order of visible impact
+
+1. **No rounding on O** (and weak on CH/SH/R): viseme_O is a jaw drop with no protrusion and almost no narrowing, so
+   "so", "go", "know", "oh" look like "ah". Rounding is the single most legible cue after bilabial closure.
+2. **Jaw and lips locked together.** Every viseme key carries its own jaw (`teeth` column) and `JAW[]` adds more;
+   there is no independent jaw channel (JALI's "JA" axis) and no lip channel (the "LI" axis). Loud/soft speech can
+   only scale the whole shape, so quiet speech is a smaller copy of loud speech instead of the same lips with less jaw.
+3. **Too few distinct shapes and wrong phoneme classes.** 15 Oculus visemes; AH (schwa, the most frequent vowel), AE
+   and AA all map to the widest `aa`, so unstressed syllables open as wide as stressed ones (a "flapping" look).
+   L maps to `nn`, ER to `RR`, HH has no shape; stress digits from CMUdict are thrown away.
+4. **FF is wrong**: the lower lip drops instead of tucking under the upper teeth; F/V (frequent: "of", "have",
+   "very") read as a slack mouth.
+5. **Tongue never articulates**: it moves only with the jaw. TH/DH ("the", "that", "think": very frequent) should show
+   the tip at the teeth; L/T/D/N show the tip on the ridge when the mouth is open. Teeth/tongue materials are bead
+   owyn-9ah.57.
+6. **Upper lip never lifts** (`upper` <= 0 on every viseme), so the upper teeth barely show on E/I/aa; real speech
+   shows the upper incisors on most open vowels. With no teeth show the mouth looks like a dark hole.
+7. **Perfectly symmetric, identical repetitions**: the same phoneme yields the same weights every time; no left/right
+   bias, no per-syllable variation, no corner (`mouthSmile`/`Dimple`/`Stretch`) or cheek motion. Speech suppresses the
+   expression keys (`MOUTH_EXPRESSION` x `keep`) instead of layering on them, so a smiling Owyn stops smiling to talk.
+8. **No prosody**: brows and nods follow mouth opening (`speech` in avatar.ts), not stressed syllables or pitch, so
+   emphasis lands on every open vowel rather than on the stressed word.
+9. **Timing** (measure.ts, current defaults, 15 fillers): mouth-vs-loudness lag -11 ms mean but per-clip spread -55 to
+   +200 ms ("give me a second": +200 ms, r 0.54); bilabial closure centre error mean -14 ms, **abs 50 ms**; r 0.75.
+   Inside a word the phonemes are spread by fixed duration ratios across the ElevenLabs character span, so a long
+   vowel and a short stop get the wrong share; the alignment itself is often 30-60 ms off (owyn-vwb.8). Closures are
+   snapped to the envelope dip, everything else is not.
+10. **Smoothness**: dominance curves are fine, but the final per-key exponential smoothing (18 ms) acts on viseme
+    weights, so two neighbouring visemes with different jaw both ramp at once and the jaw "double-steps" through
+    vowels; the jaw needs its own critically-damped (spring) channel with a velocity limit (~0.3 m/s at the chin).
+
+What already works: bilabials close fully (PP max 0.94, openness 0 at the closure), the mouth is shut in silence,
+output latency is compensated.
+
+## 2. State of the art (checked 2026-12-23)
+
+### 2.1 Audio-driven, ARKit-52 output
+
+| model | output | runs where | latency | licence | fit for owyn.ai |
+|---|---|---|---|---|---|
+| **NVIDIA Audio2Face-3D** v3.0 (diffusion) / v2.3 (regression, 18M) ([repo][a2f], [paper 2508.16401][a2f-paper], Aug 2025) | 52 ARKit + 16 tongue weights (via its blendshape solver), no head motion | CUDA/TensorRT GPU (SDK C++, MIT); ONNX weights on HF | v2.3 ~0.26 s look-ahead, v3.0 ~0.75 s (per callable's table) | SDK MIT; training framework Apache; **weights: NVIDIA Open Model License** (commercial use allowed, attribution and NVIDIA's terms); Audio2Emotion weights only usable with A2F; NIM container under NVIDIA's enterprise terms | Best quality bar, tongue included. Needs an NVIDIA GPU: the art PC's 2070 (shared with wiz-war) or the proposed 24 GB box ([local-engines.md](local-engines.md)); not on the k3s CPU nodes |
+| **callable-lipsync** tiny 17M / nano 2.4M ([README][callable]) | 51 ARKit (no tongueOut) + head rotation | CPU, Python or **browser WASM** (onnxruntime-web) | 0.16 s audio look-ahead (tiny: 0-0.64 s); ~6 ms per 40 ms frame in WASM | **Apache-2.0** | Strongest browser/server-CPU candidate; vendor benchmarks only, must be verified on Owyn's voice |
+| **LAM Audio2Expression** (Alibaba 3DAIGC, Apr 2025, [repo][lam]) and its CPU ONNX ports (wav2arkit_cpu, omote lam-a2e) | 52 ARKit @ 30 fps | server CPU/GPU; ports run on CPU (22x real time claimed), a 192 MB fp16 browser build exists | streaming, ~1-2 s windows in the ports | code and weights **Apache-2.0** (wav2vec2-base, Apache) | Good server-CPU option on k3s; heavier than callable |
+| EmoTalk (ICCV 2023) | 52 ARKit | GPU, whole clip | offline | **CC BY-NC 4.0**: not usable on a public site | no |
+| FaceFormer / CodeTalker / UniTalker / DiffPoseTalk | FLAME/mesh vertices (UniTalker has an ARKit head) | GPU, offline-grade | whole clip | MIT / MIT / Apache, but FLAME model files have their own non-commercial licence | research only; would need retargeting |
+| met4citizen HeadAudio ([repo][headaudio], Dec 2025) | Oculus visemes from MFCC in an AudioWorklet | browser | real time | MIT | weaker than our text-driven track (its own README says so) |
+| NeuroSync (AnimaVR) | 61 ARKit/LiveLink | server | | check before use (custom licence) | not evaluated |
+
+Commercial bar: MetaHuman Animator's audio-to-animation (UE 5.5+) and NVIDIA ACE produce full-face curves from audio
+with tongue and jaw separated; ElevenLabs/HeyGen/Synthesia talking heads are video-diffusion models (pixels, not rigs),
+which set the realism bar but are not usable for a real-time 3D head. All of the audio-driven rigs share the traits
+this head lacks: rounding, jaw-lip independence, corner and cheek motion, asymmetry and per-syllable variation.
+
+### 2.2 Procedural
+
+- **JALI** (Edwards, Landreth, Fiume, Singh, SIGGRAPH 2016): every phoneme gets a lip shape and a jaw value, and two
+  global axes scale them separately (JA = jaw activation, LI = lip activation) from the audio's loudness and pitch;
+  plus lip-heavy phonemes keep their lips at low JA. This is the fix for defect 2.
+- **Cohen-Massaro dominance coarticulation** (1993): already in `lipsync.ts`; extend it per channel (lips, jaw, tongue
+  have different dominance: e.g. lip rounding of /u/ spreads 2-3 phonemes ahead, "anticipatory rounding"; the tongue
+  is free during bilabials).
+- **Per-phoneme ARKit tables** (39 ARPAbet phonemes x ~20 mouth keys) instead of 15 visemes: what
+  Audio2Face/LiveLink output, and what MediaPipe measures from video, so it can be fitted to Owyn's face (section 5).
+- **Micro-variation**: per-syllable random gain (+-10 %), a persistent per-speaker asymmetry (one corner 5-15 % stronger,
+  `jawLeft/Right` +-0.03), corners following the underlying expression.
+- **Prosody**: stressed syllables (CMUdict stress 1) and pitch peaks drive `browInnerUp`/`browOuterUp` pulses and small
+  head nods (5-10 % of beats; never on every syllable).
+
+### 2.3 Timing
+
+- ElevenLabs character timestamps: measured 30-60 ms off the audio (owyn-vwb.8); per-phoneme timing inside a word is
+  our guess.
+- **Forced alignment on the server**: CTC alignment with a wav2vec2 English model (torchaudio's
+  `WAV2VEC2_ASR_BASE_960H`, Apache/MIT-compatible) or **Montreal Forced Aligner** (MIT; Kaldi; batch, good for the
+  pre-baked fillers and greetings). **Avoid `MMS_FA`**: its weights are CC BY-NC 4.0 ([torchaudio docs][mmsfa]).
+  Live alignment adds ~20-50 ms of CPU per sentence on the k3s nodes; cheaper still, refine only stops, fricative
+  onsets and vowel onsets against the audio envelope and spectral flux (extends the existing closure snap).
+
+### 2.4 Ground truth
+
+**MediaPipe Face Landmarker** (Face Mesh V2 + Blendshape V2, Apache-2.0 per the model cards) outputs the same 52 ARKit
+names from front-on video at 30-60 fps. Its mouth curves are noisy and under-predict `mouthFunnel`/`Pucker`/tongue, so
+use it per phoneme (averaged over many tokens) and for timing, not frame-exact.
+
+## 3. Recommendation
+
+### Tier A: procedural upgrade in the browser (do first; no new latency, no cost)
+
+1. **Head keys** (art; blocks the table): fix `viseme_O` (rounded, protruded), `viseme_FF` (lower lip tucked under the
+   upper teeth), `viseme_CH` (flared protrusion); add separate tongue keys (`tongueTipUp`, `tongueTipForward` for TH,
+   `tongueBack`) and an upper-lip lift that shows the incisors; make the viseme keys **jaw-free** (lips only) so the jaw
+   is its own channel. Tie in owyn-9ah.57 for the teeth/tongue look. Budget: +3-5 keys.
+2. **Mapper** (`phonemes.ts`): keep phonemes and stress in the track. Protocol stays compatible: add optional
+   `phoneme` and `stress` fields to each `visemes` item (old clients ignore them).
+3. **Blender** (`lipsync.ts`): per-phoneme ARKit table with three channels (lips, jaw, tongue), each with its own
+   dominance and spring; JALI JA/LI from the envelope (JA) and spectral tilt/pitch (LI); schwa and unstressed vowels
+   at ~50 % jaw; anticipatory rounding; asymmetry and micro-variation; layer speech on the current expression instead
+   of suppressing it (keep corners from a smile, add only deltas).
+4. **Prosody**: brow/nod pulses on stressed syllables of content words.
+5. **Timing**: refine vowel and stop onsets against the envelope as closures already are; pre-baked clips (fillers,
+   greetings) re-aligned offline with MFA.
+
+Expected: fixes defects 1-8 for the cost of art time and ~2-4 days of client work. Latency unchanged.
+
+### Tier B: audio-driven model streaming ARKit curves
+
+Run **callable-lipsync tiny** (Apache, CPU) on the session server, or Audio2Face-3D v2.3 on a GPU box for the
+installation, on the TTS audio as it streams; send a new optional message `blendshapes {t0, fps, names[], frames:
+number[][]}` (quantised to 8 bits, ~1.5 KB/s at 30 fps for ~25 mouth/jaw/cheek keys) alongside the PCM. The client
+plays it on the audio clock like visemes; a head without ARKit keys or a turn without frames falls back to visemes.
+
+- Latency: the model needs 0.16 s of audio ahead (callable) or 0.26 s (A2F v2.3) before it can emit the first frame;
+  the server already has each sentence's audio before the client plays it, so delay the first audio by at most that
+  look-ahead on the first sentence only (~+0.1-0.2 s to first sound) or start on visemes and cross-fade to the model
+  after 0.2 s (zero added latency).
+- Cost: callable tiny ~1 ms per 40 ms frame on one CPU thread: ~3 % of a core per active conversation on the k3s
+  nodes; A2F needs a GPU (the 24 GB box option, ~$700-1,600, shared with local engines).
+- Running it in the browser (onnxruntime-web, 17.7 MB) is possible but costs download and phone CPU; server-side is
+  preferred for the public site, client-side for the kiosk only if the box has spare CPU.
+
+### Tier C: hybrid (the target)
+
+The model's curves for the face (jaw, cheeks, corners, natural variation, timing from the audio itself), with the
+text-driven phoneme track enforcing the things models get wrong: full bilabial closure on p/b/m, labiodental tuck on
+f/v, rounding on o/u/w, tongue on TH/L. Blend per channel: `max(model, rule)` for closure, rule-weighted for rounding,
+model for everything else. Then fit both to Owyn's own curves (section 5).
+
+**Order**: tier A now (it also produces the better shape keys tier B/C need), a tier-B spike with callable-lipsync
+measured against tier A on the same clips, then C if B wins on the metrics.
+
+## 4. Evaluation
+
+Extend `tools/lipsync/measure.ts` and add a rendered frame-strip tool (headless Chromium, clay head, fixed camera,
+60 fps PNG strips of known sentences and fillers, plus the per-frame weights as CSV). Metrics, per clip and overall:
+
+| metric | how | target |
+|---|---|---|
+| bilabial closure | for each p/b/m (forced-aligned): min lip gap (rendered lip-landmark distance) within +-40 ms of the audio's closure | gap 0 on >= 95 %, centre error abs < 25 ms |
+| labiodental | f/v: lower lip within 2 mm of the upper teeth | >= 90 % |
+| rounding | mouth width at o/u/w/oh vs at neutral; protrusion | width <= 85 % of neutral, protr >= 3 mm |
+| opening vs audio | correlation of jaw opening with the loudness envelope at the best lag; the lag | r >= 0.8, lag within +-20 ms on every clip |
+| stress | mean jaw on stressed vs unstressed vowels | ratio >= 1.4 |
+| smoothness | jaw jerk / velocity limit violations per second | 0 velocity violations, jerk below tier-A baseline |
+| variation | std of the same phoneme's peak weights across tokens; L/R asymmetry | 5-15 %, not 0 |
+| vs Owyn (with his video) | per-blendshape RMSE and correlation, per-phoneme mean pose distance, against MediaPipe curves of his real face on the same script (audio of his recording fed through our pipeline) | lower RMSE than tier A on the 10 mouth keys that matter most (jawOpen, mouthClose, Funnel, Pucker, Lower/UpperDown/Up, Stretch, RollLower) |
+| subjective | Owyn A/B blind on 10 clips | prefers the new version |
+
+## 5. Owyn's reference recording (ground truth)
+
+A 30-60 s front-on video of Owyn speaking: phone on a tripod at eye level, ~60 cm, face filling a third of the frame,
+even light (no backlight), 60 fps if the phone allows, audio from the phone or a lav, neutral expression, natural pace.
+Stays on the NAS share (`owyn.ai-assets/`), never in git; analysed locally (MediaPipe on the art PC or Mac), only the
+derived per-phoneme curve table goes into the repo, and only if Owyn approves.
+
+Suggested script (phonetically rich: all English phonemes, bilabials, labiodentals, rounding, TH, L, stressed vs
+unstressed; read twice, once calmly and once with energy):
+
+> Hi, I'm Owyn. Thanks for coming by. (pause)
+> The quick brown fox jumps over the lazy dog. (pause)
+> Peter Piper picked a peck of pickled peppers; Bob made maple muffins. (pause)
+> Five vivid fish flew over the very first wave. (pause)
+> Who knew you could choose blue shoes, or go home slowly through the snow? (pause)
+> Think about this: three things, then the other thing. (pause)
+> She sells sea shells; Judge Charles chose cheese. (pause)
+> Really, I'd rather read a little longer, honestly. (pause)
+> Yeah... hmm... let me think... good question. Oh, wow, that's great!
+
+Plus 10 s of a free answer to a question he'd get on the site ("What do you do for work?") for natural prosody.
+
+## 6. Steps (beads under owyn-vwb)
+
+See the beads filed with this spec (`bd list --parent owyn-vwb`): frame-strip and metrics tooling; head keys (rounded
+O, FF tuck, CH, tongue tip, jaw-free visemes; with owyn-9ah.57); phoneme+stress in the protocol; tier-A blender
+(per-phoneme ARKit table, JALI, asymmetry, layering); prosody; timing refinement and MFA for pre-baked clips; tier-B
+spike (callable-lipsync, then A2F on the GPU box); Owyn's reference recording and the fit to his curves.
+
+[a2f]: https://github.com/NVIDIA/Audio2Face-3D
+[a2f-paper]: https://arxiv.org/abs/2508.16401
+[callable]: https://github.com/callabledev/callable-lipsync
+[lam]: https://github.com/aigc3d/LAM_Audio2Expression
+[headaudio]: https://github.com/met4citizen/HeadAudio
+[mmsfa]: https://docs.pytorch.org/audio/stable/generated/torchaudio.pipelines.MMS_FA.html
