@@ -8,6 +8,10 @@ import { withNotes } from '../persona.ts';
 
 /** LLM requests that may end in tool calls; the next one must answer in text */
 const MAX_TOOL_ROUNDS = 2;
+/** added to the last result before the text-only round; without it the model may try to call again */
+const LAST_ROUND_NOTE = '\n(No more lookups this turn: answer now, in plain speech, from the results above.)';
+/** said when lookups ran but the model produced no words */
+export const NO_ANSWER = "I looked, but I couldn't pin that down.";
 
 export type CascadeOptions = {
   maxReplyChars: number;
@@ -149,6 +153,7 @@ export class CascadeEngine implements ConversationEngine {
       const notes = ctx.knowledge ? await ctx.knowledge.catch(() => '') : '';
       if (notes) convo = [{ role: 'system', content: withNotes(ctx.persona, notes) }, ...messages.slice(1)];
       mark('llm_start');
+      let looked = false;
       try {
         // one LLM request per round; a round that ends in tool calls runs them and asks again with the results
         for (let round = 0; ; round++) {
@@ -193,7 +198,18 @@ export class CascadeEngine implements ConversationEngine {
               usage('llm_out', current, Math.ceil(roundText.length / 4));
             }
           }
-          if (!tools || !calls.length || llmAbort.signal.aborted) break;
+          if (!tools || !calls.length || llmAbort.signal.aborted || round >= MAX_TOOL_ROUNDS) {
+            if (looked && !reply.trim() && !llmAbort.signal.aborted) {
+              reply = NO_ANSWER;
+              const done = chunker.push(NO_ANSWER);
+              if (gated) done.forEach(release);
+              else {
+                out.send({ type: 'reply.text.delta', text: NO_ANSWER });
+                sentences.push(...done);
+              }
+            }
+            break;
+          }
           // tools run only for a committed turn whose input passed moderation: never on speculation
           if (!(await committed)) break;
           const checked = await ctx.inputCheck;
@@ -211,6 +227,9 @@ export class CascadeEngine implements ConversationEngine {
           }
           mark('tool_end');
           if (llmAbort.signal.aborted) break;
+          looked = true;
+          const last = results.at(-1);
+          if (last && (tools.remaining() <= 0 || round + 1 >= MAX_TOOL_ROUNDS)) last.content += LAST_ROUND_NOTE;
           convo = [...convo, { role: 'assistant', content: roundText, toolCalls: calls }, ...results];
         }
       } catch (err) {

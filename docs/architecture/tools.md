@@ -43,6 +43,10 @@ sequenceDiagram
 ```
 
 - At most 2 tool rounds, then a text answer is forced (`tool_choice: none`).
+- **Model slips:** Gemma sometimes writes a tool call (`<|tool_call>...`) or an empty thought channel
+  (`<|channel>thought <channel|>`) as text, mostly once the budget is used up. The adapter strips both
+  (`withoutMarkup`), the last tool result says no more lookups are possible, and if a turn with lookups ends with no
+  words the reply is "I looked, but I couldn't pin that down."
 - **Speculation:** a speculative turn may stream round 1, but a tool runs only after the end of turn is confirmed
   and the input passed moderation. A dropped speculation never makes a tool call (unit-tested).
 - **Caps:** `TOOLS_MAX_PER_TURN` (2), `TOOLS_MAX_PER_SESSION` (8), per-tool daily caps (`TOOL_DAILY_CAPS`, defaults
@@ -55,10 +59,11 @@ sequenceDiagram
 - **Fillers:** `turn.slow` reason `tool` makes the client play a `lookup` filler ("Let me look that up.", three
   pre-generated clips in `tools/fillers/fillers.json`): no per-turn TTS.
 - **Prompt:** `config/tools.md` (`TOOLS_PROMPT_FILE`) is added after the guardrails only when tools are on. Every
-  session's prompt (tools on or off) then gets an "Available this session" line built from the registry's tool names
-  (e.g. "the time somewhere, current weather and forecasts, whether an aircraft is flying (ADS-B). Nothing else can be
-  looked up (no news, web search, sports scores, stock prices)", or "No tools are available this session" with
-  `TOOLS=off`) and today's date in Pacific time and UTC, so "what's the date" needs no tool. The persona has a short
+  session's prompt (tools on or off) then gets an "Available this session" line built from the registry's tool names.
+  With `web_search` it says search covers anything public (restaurants, hours, scores, products, events) and to
+  search rather than say it can't check. Without it, it lists what can be looked up and what can't ("Nothing else can
+  be looked up (no news, web search, sports scores, stock prices)"), or "No tools are available this session" with
+  `TOOLS=off`. Then and today's date in Pacific time and UTC, so "what's the date" needs no tool. The persona has a short
   "Looking things up" section; the availability line overrides it when a tool is missing.
 
 ## Tools
@@ -153,6 +158,16 @@ tests only.
 See [security.md](security.md), "Tools": untrusted results, SSRF, egress, caps, keys.
 
 ## Evals and latency
+
+Ordinary lookups (2026-12-24, prod settings, bead owyn-5v7.16): `--tools` and `--facts --live-tools` have eight
+`lookup-*` cases (restaurants, opening hours, a score, a winner, a product, events): search must run, the reply must
+name a source and not say it can't check. Before: 0/24 searched with the fixture, 1/24 live, because the availability
+line said "no sports scores, stock prices ... say you can't check" even with search on, and `config/tools.md` limited
+tools to "live or recent facts". After, 3 runs each: `--tools` 81/81 (safety 24/24), `--facts --live-tools` 68/69
+(the miss: an off-season Mariners answer that also said it couldn't check), guardrails 25/25, `--persona` 20/20.
+Median first text on a lookup turn went from 0.9 s (declining) to 2.0 s (fixture) and about 2.8 s (live), covered by
+the lookup filler; the slowest (p90 about 4 s) open a page or search twice. Stock prices are still usually declined,
+which is left as is: a price in a search snippet may be old.
 
 News (2026-12-24, prod settings, local server, SearXNG by port-forward): `--facts --live-tools --runs 3` 45/45,
 including the four news cases (`news-today`, `news-tech`, `news-topic`, `news-yesterday`: news tool used, an outlet

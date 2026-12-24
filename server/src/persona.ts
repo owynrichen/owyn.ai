@@ -28,7 +28,7 @@ const CAN: Record<string, string> = {
   weather: 'current weather and forecasts',
   flights: 'whether an aircraft is flying (ADS-B)',
   news: 'news',
-  web_search: 'web search',
+  web_search: 'searching the web',
   fetch_page: 'reading a search result',
   recall_owyn: "searching Owyn's own writing, talks and music history",
 };
@@ -40,7 +40,10 @@ const CAN: Record<string, string> = {
  */
 export function systemPrompt(guardrails: string, persona: string, tools?: string, now = new Date(), toolNames: string[] = []): string {
   const can = toolNames.map((n) => CAN[n] ?? n);
-  const avail = can.length
+  // web_search covers any public subject: listing what "can't" be looked up made the model refuse ordinary lookups
+  const avail = toolNames.includes('web_search')
+    ? `Available this session: ${can.join(', ')}. Web search covers anything public: restaurants and shops, opening hours, sports scores and results, prices, products, local events, who won or did what. If someone asks about the world and you don't know the answer for certain, search for it; don't say you can't check it.`
+    : can.length
     ? `Available this session: ${can.join(', ')}. Nothing else can be looked up (no ${['news', 'web search', 'sports scores', 'stock prices'].filter((x) => !can.includes(x)).join(', ') || 'other sources'}): for anything else, say you can't check it right now.`
     : 'No tools are available this session: you cannot look anything up (no news, weather, flights, scores or prices), whatever the persona says. Say you can\'t check it right now.';
   const pacific = now.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });

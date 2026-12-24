@@ -138,7 +138,7 @@ export function searchTools(p: SearchProvider, o: SearchToolOptions): Tool[] {
       spec: {
         name: 'web_search',
         description:
-          'Search the web for current or factual information you do not know (recent events, prices, scores, facts that may have changed). Not for questions about Owyn or general chat. Returns numbered results with source names.',
+          'Search the web. Use it for any lookup you do not know for certain: restaurants and places (including "the best ..." questions), opening hours, sports scores and winners, product details, prices, local events, recent facts. Not for questions about Owyn or general chat. Returns numbered results with source names.',
         parameters: { type: 'object', properties: { query: QUERY }, required: ['query'], additionalProperties: false },
       },
       paid,

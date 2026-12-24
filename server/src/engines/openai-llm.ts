@@ -56,7 +56,7 @@ export class OpenAICompatLLM implements LLM {
     let usage: TokenUsage | null = null;
     try {
       const calls: ToolCall[] = [];
-      yield* this.parse(res.body, (u) => (usage = u), calls);
+      yield* withoutMarkup(this.parse(res.body, (u) => (usage = u), calls));
       if (tools && calls.length) tools.onToolCalls(calls.filter((c) => c.name));
     } finally {
       if (usage) onUsage?.(usage);
@@ -89,6 +89,55 @@ export class OpenAICompatLLM implements LLM {
       if (text) yield text;
     }
   }
+}
+
+/** [start, end] of markup Gemma sometimes writes as text; no end = drop the rest of the reply */
+const MARKUP: Array<[string, string?]> = [['<|tool_call'], ['<|channel>', '<channel|>']];
+
+/**
+ * Drops Gemma's control markup from the text: a tool call written as text (seen with tool_choice "none") and empty
+ * "thought" channels, so they are never shown or spoken. A tail that could start a marker is held for the next delta.
+ */
+export async function* withoutMarkup(deltas: AsyncIterable<string>): AsyncIterable<string> {
+  let buf = '';
+  // set while inside markup: its end marker, or '' for "drop the rest"
+  let until: string | null = null;
+  for await (const d of deltas) {
+    // '' marks a streaming tool call (FallbackLLM's liveness signal)
+    if (!d) {
+      yield d;
+      continue;
+    }
+    buf += d;
+    let out = '';
+    for (;;) {
+      if (until !== null) {
+        const at = until ? buf.indexOf(until) : -1;
+        if (at < 0) {
+          buf = until ? buf.slice(-(until.length - 1)) : '';
+          break;
+        }
+        buf = buf.slice(at + until.length);
+        until = null;
+      }
+      const next = MARKUP.map(([start, end]) => ({ at: buf.indexOf(start), start, end }))
+        .filter((m) => m.at >= 0)
+        .sort((a, b) => a.at - b.at)[0];
+      if (next) {
+        out += buf.slice(0, next.at);
+        buf = buf.slice(next.at + next.start.length);
+        until = next.end ?? '';
+        continue;
+      }
+      let keep = 0;
+      for (const [start] of MARKUP) for (let n = Math.min(buf.length, start.length - 1); n > keep; n--) if (start.startsWith(buf.slice(-n))) keep = n;
+      out += buf.slice(0, buf.length - keep);
+      buf = buf.slice(buf.length - keep);
+      break;
+    }
+    if (out) yield out;
+  }
+  if (until === null && buf) yield buf;
 }
 
 /** ChatMessage -> the OpenAI wire format (tool calls and tool results). */

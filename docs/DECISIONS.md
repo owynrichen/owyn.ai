@@ -338,3 +338,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **The mouth of an expression yields to speech** (completely to p/b/m, f/v and ch/sh), so lip-sync metrics don't move.
 - **Weights are Owyn's as measured**, not scaled to what MediaPipe reads back off our clay head, which is blind to brows,
   lip lift and roll; default strengths are lower than his posed takes and are his to judge.
+- 2026-12-24 — With web search on, the prompt tells Owyn to look up anything about the world he isn't sure of, instead of listing what he can't check — the list ("no sports scores ... say you can't check") made Gemma refuse almost every ordinary lookup (0/24 searched). Questions about Owyn, opinions and settled knowledge still use no tool; stock prices are still usually declined, since a price in a search snippet may be old (owyn-5v7.16).

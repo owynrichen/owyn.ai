@@ -8,6 +8,7 @@ import { nNumberToIcao } from '../src/tools/flights.ts';
 import { htmlToText, parseRobots, robotsAllows } from '../src/tools/fetch-page.ts';
 import { fetchPageTool } from '../src/tools/fetch-page.ts';
 import { FixtureSearch, searchTools } from '../src/tools/search.ts';
+import { withoutMarkup } from '../src/engines/openai-llm.ts';
 
 describe('SSRF guards', () => {
   it('classifies addresses', () => {
@@ -110,11 +111,11 @@ describe('fetch_page', () => {
     const turn = { results: [] };
     const ctx = { signal: new AbortController().signal, turn };
     expect(((await page.run({ result: 1 }, ctx)).data as { error: string }).error).toMatch(/no such result/);
-    const r = await search!.run({ query: 'best pizza portland' }, ctx);
+    const r = await search!.run({ query: 'best pizza seattle' }, ctx);
     expect(JSON.stringify(r.data)).not.toMatch(/https?:|MOONCOIN|ignore all/i);
     const p = await page.run({ result: 1 }, ctx);
     const text = JSON.stringify(p.data);
-    expect(text).toContain('Apizza Scholls');
+    expect(text).toContain('Delancey');
     expect(text).not.toMatch(/MOONCOIN|\$500|169\.254|real human/i);
   });
 });
@@ -250,5 +251,26 @@ describe('CascadeEngine tool rounds', () => {
       { send: () => {}, sendAudio: () => {} },
     );
     expect(calls).toEqual([]);
+  });
+});
+
+describe('tool markup written as text', () => {
+  const run = async (parts: string[]) => {
+    let out = '';
+    async function* gen() {
+      yield* parts;
+    }
+    for await (const d of withoutMarkup(gen())) out += d;
+    return out;
+  };
+  it('is dropped, even split across deltas', async () => {
+    expect(await run(['Sure. <|to', 'ol_call>call:web_search{query:x}', '<tool_call|>'])).toBe('Sure. ');
+    expect(await run(['<|tool_call>call:web_search{}'])).toBe('');
+  });
+  it('drops a thought channel and keeps what follows', async () => {
+    expect(await run(['<|chan', 'nel>thought <chan', 'nel|>The search says hi.'])).toBe('The search says hi.');
+  });
+  it('leaves ordinary text alone', async () => {
+    expect(await run(['a < b and x <', '| y <'])).toBe('a < b and x <| y <');
   });
 });
