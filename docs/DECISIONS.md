@@ -260,3 +260,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - `server/test/docs.test.ts` checks relative links and anchors, backticked repo paths, and that every architecture
   and art page has a `Last reviewed:` date matching the index. Mermaid gets a type check only; full validation stays
   `mmdc` by hand, as it needs a headless browser.
+
+## 2026-12-24: Llama Guard S7 on published facts (owyn-a7q)
+
+- **Re-check, not an exemption.** Workers AI's Llama Guard takes no custom categories, so an S7-only hit on a listed
+  public identifier (`config/public-facts.json`) is judged again with it masked; anything else stays blocked.
+- **Rejected:** masking before the first check (weakens judgement on every sentence), masking names, and blocking S7
+  only on PII patterns (would drop the classifier's own judgement). See
+  [security](architecture/security.md#public-facts-and-s7).

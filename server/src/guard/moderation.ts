@@ -1,7 +1,9 @@
 // Content moderation with Llama Guard 3 on Workers AI (POST /accounts/{id}/ai/run/@cf/meta/llama-guard-3-8b).
 // Llama Guard classifies the last message of a conversation: the user's input, or an assistant reply given the input.
-// Any error or unparseable answer counts as unsafe (fail closed).
+// Any error or unparseable answer counts as unsafe (fail closed). One exception to a verdict: an S7 (privacy) hit on a
+// published fact is re-checked with the fact masked (public-facts.ts).
 import type { ChatMessage } from '../engines/types.ts';
+import { loadPublicFacts, maskPublicFacts, type PublicFact } from './public-facts.ts';
 
 export type Verdict = { safe: boolean; categories: string[]; error?: boolean };
 export type Usage = { inputTokens: number; outputTokens: number };
@@ -15,6 +17,7 @@ export class WorkersAIModerator implements Moderator {
   constructor(
     private o: { accountId: string; apiKey: string; model: string; timeoutMs?: number; retries?: number },
     private fetchImpl: typeof fetch = fetch,
+    private publicFacts: PublicFact[] = loadPublicFacts(),
   ) {}
 
   get model() {
@@ -22,6 +25,20 @@ export class WorkersAIModerator implements Moderator {
   }
 
   async check(conversation: ChatMessage[], onUsage?: (u: Usage) => void): Promise<Verdict> {
+    const v = await this.judge(conversation, onUsage);
+    if (v.safe || v.error || v.categories.join() !== 'S7') return v;
+    const judged = conversation.at(-1);
+    const masked = judged && maskPublicFacts(judged.content, this.publicFacts);
+    if (!judged || !masked) return v;
+    // earlier turns are context only; mask them too so the fact reads the same throughout
+    const context = conversation.slice(0, -1).map((m) => ({ ...m, content: maskPublicFacts(m.content, this.publicFacts) ?? m.content }));
+    const again = await this.judge([...context, { ...judged, content: masked }], onUsage);
+    if (!again.safe) return v;
+    console.log('moderation: S7 on a published fact cleared by the masked re-check');
+    return again;
+  }
+
+  private async judge(conversation: ChatMessage[], onUsage?: (u: Usage) => void): Promise<Verdict> {
     let v = await this.once(conversation, onUsage);
     for (let i = 0; v.error && i < (this.o.retries ?? 0); i++) v = await this.once(conversation, onUsage);
     return v;

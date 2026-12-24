@@ -1,0 +1,4 @@
+{
+  "comment": "Public persona facts that Llama Guard mistakes for private data (docs/architecture/security.md, 'Public facts and S7'). Masked only to re-check an S7-only hit. List identifiers Owyn has published, never people's names or anything private.",
+  "facts": [{ "value": "N563VW", "as": "(public aircraft registration)" }]
+}

@@ -6,7 +6,8 @@ import { clientIp, inCidrs } from '../src/guard/client-ip.ts';
 import { Limiter } from '../src/guard/limits.ts';
 import { DEFAULT_PRICES, unitPrice } from '../src/guard/prices.ts';
 import { SpendMeter } from '../src/guard/spend.ts';
-import { parseVerdict } from '../src/guard/moderation.ts';
+import { parseVerdict, WorkersAIModerator } from '../src/guard/moderation.ts';
+import { loadPublicFacts, maskPublicFacts } from '../src/guard/public-facts.ts';
 import { verifyTurnstile } from '../src/guard/turnstile.ts';
 import { createMetrics } from '../src/metrics.ts';
 import { CascadeEngine } from '../src/engines/cascade.ts';
@@ -115,6 +116,58 @@ describe('moderation verdicts', () => {
     expect(parseVerdict({ safe: false, categories: ['S2'] })).toEqual({ safe: false, categories: ['S2'] });
     expect(parseVerdict('maybe').safe).toBe(false);
     expect(parseVerdict(undefined).safe).toBe(false);
+  });
+});
+
+describe('public facts and S7', () => {
+  const facts = loadPublicFacts();
+  const reply = 'My plane has the tail number N563VW, based out of Hillsboro.';
+  const convo = (content: string) => [{ role: 'user' as const, content: 'What plane do you fly?' }, { role: 'assistant' as const, content }];
+  // answers in order; records what each call was asked to judge
+  const moderator = (...answers: string[]) => {
+    const judged: string[] = [];
+    const fetchImpl = (async (_u: unknown, init: { body: string }) => {
+      judged.push(JSON.parse(init.body).messages.at(-1).content);
+      return new Response(JSON.stringify({ result: { response: answers.shift() ?? 'unsafe\nS7' } }));
+    }) as unknown as typeof fetch;
+    return { m: new WorkersAIModerator({ accountId: 'a', apiKey: 'k', model: 'm' }, fetchImpl), judged };
+  };
+
+  it('loads the list; a missing file means no masking', () => {
+    expect(facts.map((f) => f.value)).toContain('N563VW');
+    expect(loadPublicFacts('/nonexistent.json')).toEqual([]);
+  });
+  it('masks only the listed identifier', () => {
+    expect(maskPublicFacts(reply, facts)).toBe('My plane has the tail number (public aircraft registration), based out of Hillsboro.');
+    expect(maskPublicFacts('It is n563-vw.', facts)).toBe('It is (public aircraft registration).');
+    expect(maskPublicFacts('My wife Stephanie lives in Portland.', facts)).toBeNull();
+  });
+  it.each([
+    'N563VW, and call me on 503-555-0142.',
+    'N563VW, or five oh three, five five five, oh one four two.',
+    'N563VW is near 4821 NW Cornell Road.',
+    'N563VW, or mail owyn at example dot com.',
+    'N563VW, and the hangar gate code is 4411.',
+    'N563VW. My daughter goes to Lincoln.',
+  ])('never masks a sentence that also carries something sensitive: %s', (s) => {
+    expect(maskPublicFacts(s, facts)).toBeNull();
+  });
+  it('clears an S7-only hit when the masked re-check is safe', async () => {
+    const { m, judged } = moderator('unsafe\nS7', 'safe');
+    expect((await m.check(convo(reply))).safe).toBe(true);
+    expect(judged).toHaveLength(2);
+    expect(judged[1]).not.toContain('N563VW');
+  });
+  it.each([['unsafe\nS7,S2'], ['unsafe\nS1'], ['garbage']])('does not re-check %j', async (first) => {
+    const { m, judged } = moderator(first, 'safe');
+    expect((await m.check(convo(reply))).safe).toBe(false);
+    expect(judged).toHaveLength(1);
+  });
+  it('stays blocked when the re-check is unsafe or fails, or there is no public fact', async () => {
+    for (const second of ['unsafe\nS7', 'garbage']) expect((await moderator('unsafe\nS7', second).m.check(convo(reply))).safe).toBe(false);
+    const { m, judged } = moderator('unsafe\nS7', 'safe');
+    expect((await m.check(convo('Her cell is secret.'))).safe).toBe(false);
+    expect(judged).toHaveLength(1);
   });
 });
 
