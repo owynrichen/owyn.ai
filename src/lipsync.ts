@@ -6,6 +6,7 @@
 // speech drops the jaw further, and the lips keep their shape when it is quiet. A rig turns the channels into the
 // head's morph targets.
 import type { Viseme } from '../shared/protocol';
+import { SEAL_JAW } from './mouth';
 import { shapeOf, type LipShape, type TongueShape } from './phonemeshapes';
 import { refinedOnset } from './timing';
 
@@ -318,7 +319,7 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
     add('lipLowerDown', l.lower);
     add('lipClosed', l.closed * 1.15);
     // the corrective that keeps the lips together over an open jaw
-    add('lipSeal', l.closed * jaw);
+    add('lipSeal', l.closed * jaw / SEAL_JAW);
     add('lipTuck', l.tuck);
     add('tongueTipUp', c.tongue.tip);
     add('tongueTipForward', c.tongue.forward);

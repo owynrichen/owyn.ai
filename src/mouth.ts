@@ -8,6 +8,8 @@ const FIGHTS = ['jawOpen', 'mouthPressLeft', 'mouthPressRight', 'mouthRollLower'
   'mouthShrugUpper', 'mouthLeft', 'mouthRight', 'mouthPucker', 'mouthFunnel', 'mouthClose'];
 /** corners of an expression (kept through speech, except where the lips round or shut) */
 const CORNERS = ['mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthDimpleLeft', 'mouthDimpleRight'];
+/** the jawOpen that lipSeal = 1 cancels at the lips (SEAL_JAW in tools/blender/mouth_keys.py) */
+export const SEAL_JAW = 0.4;
 /** jaw spring stiffness (rad/s, critically damped) and top speed (jawOpen per second: about 0.25 m/s at the chin) */
 const JAW_OMEGA = 100;
 const JAW_SPEED = 8;
@@ -49,7 +51,9 @@ export class MouthDriver {
       this.current.jawOpen = Math.max(0, x);
     }
     // the seal corrective follows the jaw where it actually is, not where it was asked to go
-    if (this.current.lipClosed !== undefined) this.current.lipSeal = this.current.lipClosed * (this.current.jawOpen ?? 0);
+    if (this.current.lipClosed !== undefined) {
+      this.current.lipSeal = Math.min(1, this.current.lipClosed * (this.current.jawOpen ?? 0) / SEAL_JAW);
+    }
     return (this.speech = Math.min(1, this.current.jawOpen ?? 0));
   }
 

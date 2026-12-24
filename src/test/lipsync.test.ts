@@ -3,7 +3,7 @@ import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
 import { beats, prosodyAt } from '../prosody';
 import { closureShift, DEFAULT_LIPSYNC, Envelope, lipChannels, lipSyncOptions, lipWeights, rigOf } from '../lipsync';
-import { MouthDriver } from '../mouth';
+import { MouthDriver, SEAL_JAW } from '../mouth';
 
 const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0, variation: 0 };
 const ch = (track: Viseme[], t: number, env?: Envelope) => lipChannels(track, t, NO_AHEAD, env);
@@ -70,7 +70,7 @@ describe('bilabial closure', () => {
   it('seals over the jaw on a head with lip keys', () => {
     const w = lipWeights(track, 0.23, { ...NO_AHEAD, rig: 'lipkeys' });
     expect(w.lipClosed).toBeGreaterThan(0.9);
-    expect(w.lipSeal).toBeCloseTo(w.jawOpen!, 1);
+    expect(w.lipSeal).toBeCloseTo(w.jawOpen! / SEAL_JAW, 1);
     expect(rigOf((k) => ['lipClosed', 'lipTuck', 'lipRound'].includes(k))).toBe('lipkeys');
     expect(rigOf((k) => k === 'jawOpen')).toBe('arkit');
   });

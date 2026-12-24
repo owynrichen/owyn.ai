@@ -133,10 +133,8 @@ negative = inside a tooth):
 | viseme_aa | a9 | -2.2 | -5.3 | 23.2 | 0 / 5.9 | 28.2 | 1.5 |
 | | a10 | -5.4 | -2.6 | 20.0 | 2.6 / 4.5 | 15.1 | 1.2 |
 
-Eval with the client unchanged (visemes only, all 31 clips): f/v lip to teeth 10.8 -> 2.4 mm (a10) / 2.1 (b3), rounded
+Eval with the viseme-only client (before tier A, all 31 clips): f/v lip to teeth 10.8 -> 2.4 mm (a10) / 2.1 (b3), rounded
 vowels' protrusion 1.6 -> 3.7 / 3.5 mm, jaw velocity violations 0.95 -> 0.41 per s, p/b/m closed 100 % as before.
-`eval.ts` still reports the rounded width as about 94-98 %: `landmarks.ts` picks skin beside the mouth corners, not the
-corners themselves.
 
 `tongueOut` still passes 2 mm into the lower teeth (it did before); it isn't used in speech.
 
@@ -285,12 +283,12 @@ owyn-vwb.11. Each cell is all / live.
 
 | metric | target | baseline, a9 | after timing, a9 | tier A, a9 | tier A, a10 |
 |---|---|---|---|---|---|
-| p/b/m closed, % | >= 95 | 88.9 / 83.3 | 100 / 100 | 100 / 100 | 95.6 / 100 |
-| closure centre abs error, ms | < 25 | 34.2 / 35.5 | 16.1 / 26.0 | 16.9 / 27.6 | 19.3 / 27.1 |
+| p/b/m closed, % | >= 95 | 88.9 / 83.3 | 100 / 100 | 100 / 100 | 100 / 100 |
+| closure centre abs error, ms | < 25 | 34.2 / 35.5 | 16.1 / 26.0 | 16.9 / 27.6 | 15.0 / 24.4 |
 | f/v lip within 2 mm of the teeth, % | >= 90 | 0 / 0 | 0 / 0 | 0 / 0 | 88.9 / 100 |
 | rounded vowels: width, % of neutral | <= 85 | 77.5 / 74.6 | | 77.9 / 76.9 | 67.1 / 64.8 |
 | rounded vowels: protrusion, mm | >= 3 | 1.7 / 2.6 | | 4.2 / 4.6 | 4.3 / 4.8 |
-| opening vs loudness r | >= 0.8 | 0.70 / 0.58 | 0.72 / 0.58 | 0.78 / 0.65 | 0.78 / 0.68 |
+| opening vs loudness r | >= 0.8 | 0.70 / 0.58 | 0.72 / 0.58 | 0.78 / 0.65 | 0.76 / 0.65 |
 | jaw vs loudness r | | 0.71 / 0.58 | | 0.79 / 0.69 | 0.84 / 0.74 |
 | lag abs, ms | <= 20 | 29.5 / 18.8 | 16.6 / 7.5 | 13.9 / 6.3 | 13.9 / 6.3 |
 | clips within 20 ms, % | 100 | 54 / 75 | 86 / 100 | 93 / 100 | 93 / 100 |
@@ -300,9 +298,9 @@ owyn-vwb.11. Each cell is all / live.
 | same-phoneme peak spread, % (includes context) | > 0 | 50 / 50 | | 36 / 43 | 41 / 37 |
 | lip asymmetry, % | 5-15 | 0.6 / 0.8 | | 2.4 / 3.7 | 2.1 / 2.6 |
 
-Not met: opening r on live sentences (0.65-0.68; loud closed sounds such as sibilants and nasals are loud with a shut
+Not met: opening r on live sentences (0.65; loud closed sounds such as sibilants and nasals are loud with a shut
 mouth, so 0.8 may not be reachable there), asymmetry (kept below the target: more reads as a smirk; `lipAsym`), live
-closure centre (27 ms, from ElevenLabs word timings).
+closure centre on a9 (27 ms, from ElevenLabs word timings).
 
 ## 5. Owyn's reference recording (ground truth)
 
