@@ -2,7 +2,6 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
-import { settings } from './settings';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import { JAW, visemesToArkit, type VisemeWeights } from './lipsync';
@@ -21,7 +20,8 @@ const FOV = 28; // a portrait lens: little perspective distortion on a face
 
 export type AvatarOptions = {
   clay?: boolean | 'skin';
-  headUrl?: string;
+  /** the head to load first (a promise: the app checks ?head= against GET /api/models first) */
+  headUrl?: string | Promise<string>;
   /** shading model: v2 (default) = skin shader + portrait rig with shadows; v1 = plain glTF materials, old rig */
   skin?: SkinVersion;
   /** quality tier; 'auto' starts high (mid on touch devices) and steps down while the frame rate stays low */
@@ -61,59 +61,99 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const holder = new THREE.Group();
   pivot.add(holder);
 
-  // ?orbit=1 (debug): turn the head in front of the fixed lights to inspect it from every side. Drag to turn
-  // (yaw all the way round, pitch ±60°), wheel or pinch-free +/- keys to zoom, double-click or 0 to reset;
-  // ?spin=<deg/s> turns it on its own. Lights stay put, so the hair is lit as visitors would see it if he turned.
-  const orbitOn = settings().bool('orbit') === true;
+  // Orbit (View > Orbit, ?orbit=1): turn the head in front of the fixed lights to see it from every side. Drag to
+  // turn (yaw all the way round, pitch ±60°), wheel or +/- to zoom, arrows to turn, double-click or 0 to reset; Spin
+  // (?spin=<deg/s>) turns it on its own. Lights stay put, so the hair is lit as visitors would see it if he turned.
+  // Both are live (setOrbit/setSpin); turning orbit off eases the view back to the front.
   let orbitYaw = 0;
   let orbitPitch = 0;
   let orbitZoom = 1;
-  const orbitSpin = THREE.MathUtils.degToRad(settings().num('spin') ?? 0);
-  if (orbitOn) {
+  let orbitSpin = 0;
+  let easing = false; // easing back to the front view
+  let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  let detachOrbit: (() => void) | null = null;
+  const typingIn = (t: EventTarget | null) =>
+    t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || !!t.closest('.settings'));
+  function zoomBy(f: number) {
+    easing = false;
+    orbitZoom = THREE.MathUtils.clamp(orbitZoom * f, 0.4, 3);
+    onResize();
+  }
+  function resetView() {
+    // the shortest way back: yaw within ±180° first
+    orbitYaw = Math.atan2(Math.sin(orbitYaw), Math.cos(orbitYaw));
+    easing = true;
+  }
+  function setOrbit(on: boolean) {
+    if (on === !!detachOrbit) return;
     const el = renderer.domElement;
+    if (!on) {
+      detachOrbit!();
+      detachOrbit = null;
+      drag = null;
+      resetView();
+      return;
+    }
+    const ac = new AbortController();
+    const o = { signal: ac.signal };
     el.style.touchAction = 'none';
     el.style.cursor = 'grab';
-    let drag: { x: number; y: number; yaw: number; pitch: number } | null = null;
     el.addEventListener('pointerdown', (ev) => {
       if (el.dataset.noOrbit) return; // the scene debug editor is dragging a light gizmo
+      easing = false;
       drag = { x: ev.clientX, y: ev.clientY, yaw: orbitYaw, pitch: orbitPitch };
       el.setPointerCapture(ev.pointerId);
       el.style.cursor = 'grabbing';
-    });
+    }, o);
     el.addEventListener('pointermove', (ev) => {
       if (!drag) return;
       const s = (Math.PI * 1.5) / Math.max(320, el.clientWidth);
       orbitYaw = drag.yaw + (ev.clientX - drag.x) * s;
       orbitPitch = THREE.MathUtils.clamp(drag.pitch + (ev.clientY - drag.y) * s, -Math.PI / 3, Math.PI / 3);
-    });
+    }, o);
     const end = () => {
       drag = null;
       el.style.cursor = 'grab';
     };
-    el.addEventListener('pointerup', end);
-    el.addEventListener('pointercancel', end);
-    const zoom = (f: number) => {
-      orbitZoom = THREE.MathUtils.clamp(orbitZoom * f, 0.4, 3);
-      onResize();
-    };
+    el.addEventListener('pointerup', end, o);
+    el.addEventListener('pointercancel', end, o);
     el.addEventListener('wheel', (ev) => {
       ev.preventDefault();
-      zoom(Math.exp(ev.deltaY * 0.001));
-    }, { passive: false });
-    const reset = () => {
-      orbitYaw = orbitPitch = 0;
-      orbitZoom = 1;
-      onResize();
-    };
-    el.addEventListener('dblclick', reset);
+      zoomBy(Math.exp(ev.deltaY * 0.001));
+    }, { passive: false, signal: ac.signal });
+    el.addEventListener('dblclick', resetView, o);
     window.addEventListener('keydown', (ev) => {
-      if (ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement) return;
-      if (ev.key === '+' || ev.key === '=') zoom(0.9);
-      else if (ev.key === '-') zoom(1.1);
-      else if (ev.key === '0') reset();
+      if (typingIn(ev.target) || typingIn(document.activeElement) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === '+' || ev.key === '=') zoomBy(0.9);
+      else if (ev.key === '-') zoomBy(1.1);
+      else if (ev.key === '0') resetView();
       else if (ev.key === 'ArrowLeft') orbitYaw -= Math.PI / 12;
       else if (ev.key === 'ArrowRight') orbitYaw += Math.PI / 12;
-    });
+      else return;
+      if (ev.key.startsWith('Arrow')) easing = false;
+    }, o);
+    detachOrbit = () => {
+      ac.abort();
+      el.style.touchAction = '';
+      el.style.cursor = '';
+    };
+  }
+  /** per frame: spin, and the ease back to the front view */
+  function stepOrbit(dt: number) {
+    if (orbitSpin && !drag) orbitYaw += orbitSpin * dt;
+    if (!easing) return;
+    const k = 1 - Math.exp(-dt * 6);
+    if (!orbitSpin) orbitYaw += (0 - orbitYaw) * k;
+    orbitPitch += (0 - orbitPitch) * k;
+    orbitZoom += (1 - orbitZoom) * k;
+    onResize();
+    if (Math.abs(orbitPitch) < 1e-3 && Math.abs(orbitZoom - 1) < 1e-3 && (orbitSpin || Math.abs(orbitYaw) < 1e-3)) {
+      if (!orbitSpin) orbitYaw = 0;
+      orbitPitch = 0;
+      orbitZoom = 1;
+      easing = false;
+      onResize();
+    }
   }
 
   // placeholder head, replaced when a GLB head loads (sized like a real head, in metres)
@@ -156,26 +196,36 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   bindEyes(placeholder);
   frameHead(placeholder);
 
-  const ready = loadHead().then(
-    () => true,
-    (err) => {
-      console.info('head.glb not loaded, using placeholder:', err?.message ?? err);
-      return false;
-    },
-  );
+  let model: THREE.Object3D = placeholder;
+  let detailLoaded: THREE.Texture | null = null;
+  let headUrlNow = '';
+  let loadSeq = 0;
+  let detailTex: Promise<THREE.Texture | null> | null = null;
+  const ready = Promise.resolve(opts.headUrl ?? DEFAULT_HEAD_URL)
+    .then((url) => loadHead(url))
+    .then(
+      () => true,
+      (err) => {
+        console.info('head.glb not loaded, using placeholder:', err?.message ?? err);
+        return false;
+      },
+    );
 
-  async function loadHead() {
-    const url = opts.headUrl ?? DEFAULT_HEAD_URL;
+  /** Loads a head GLB and swaps it in (the old one is disposed): re-frames, re-bakes the skin and AO, re-binds eyes and hair. */
+  async function loadHead(url: string) {
+    const seq = ++loadSeq;
     const res = await fetch(url);
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
-    const [{ scene: model, morphs: map, hair }, detail] = await Promise.all([
-      res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/')),
-      version === 'v2' ? loadDetail() : null,
-    ]);
+    if (version === 'v2') detailTex ??= loadDetail();
+    const [{ scene: next, morphs: map, hair }, detail] = await Promise.all([res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/')), detailTex]);
+    if (seq !== loadSeq) {
+      disposeModel(next);
+      return; // a newer head was asked for meanwhile
+    }
     if (opts.clay) {
       const clay = new THREE.MeshStandardMaterial({ color: 0xb9aea4, roughness: 0.55 });
       const clayEye = new THREE.MeshStandardMaterial({ color: 0x4a4440, roughness: 0.3 });
-      model.traverse((o) => {
+      next.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
         if (mesh.userData.hairEdge && opts.clay === true) mesh.visible = false; // clay cards are opaque
@@ -184,19 +234,42 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         } else mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
       });
     }
-    if (version === 'v2') setupShading(model, detail, hair);
-    const gltf = { scene: model };
-    holder.remove(placeholder);
-    holder.add(gltf.scene);
+    if (version === 'v2') setupShading(next, detail, hair);
+    holder.remove(model);
+    if (model !== placeholder) disposeModel(model);
+    model = next;
+    holder.add(next);
     morphs = map;
-    bindEyes(gltf.scene);
-    frameHead(gltf.scene);
+    lastApplied.clear();
+    bindEyes(next);
+    frameHead(next);
+    headUrlNow = url;
     console.info(`${url} loaded: ${map.size} morph targets`);
+  }
+
+  function disposeModel(root: THREE.Object3D) {
+    const done = new Set<unknown>();
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!m || done.has(m)) continue;
+        done.add(m);
+        for (const v of Object.values(m)) {
+          if (!(v instanceof THREE.Texture) || done.has(v) || v === detailLoaded) continue;
+          done.add(v);
+          v.dispose();
+        }
+        m.dispose();
+      }
+    });
   }
 
   function loadDetail() {
     return new THREE.TextureLoader().loadAsync(DETAIL_URL).then(
       (t) => {
+        detailLoaded = t;
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.colorSpace = THREE.NoColorSpace;
         t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -396,7 +469,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
-    if (orbitSpin) orbitYaw += orbitSpin * dt;
+    stepOrbit(dt);
     if (autoTier && morphs) watchFps(now);
     frameHook?.(dt);
     apply(dt);
@@ -461,6 +534,21 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     sceneDebugHost() {
       return { renderer, scene, camera, lighting, version, studio, headBox: () => headBox };
     },
+    /** View > Orbit: drag/zoom/keys on or off (off eases back to the front view) */
+    setOrbit,
+    /** View > Spin, degrees per second (0 = off) */
+    setSpin(degPerSec: number) {
+      orbitSpin = THREE.MathUtils.degToRad(degPerSec || 0);
+      if (!orbitSpin && easing) orbitYaw = Math.atan2(Math.sin(orbitYaw), Math.cos(orbitYaw));
+    },
+    /** eases yaw, pitch and zoom back to the front view */
+    resetView,
+    /** true while an orbit drag is in progress (pointer gaze pauses) */
+    dragging: () => !!drag,
+    /** orbit state, for tests (?debug=1 exposes the avatar) */
+    viewDebug: () => ({ orbit: !!detachOrbit, yaw: orbitYaw, pitch: orbitPitch, zoom: orbitZoom, spin: THREE.MathUtils.radToDeg(orbitSpin), head: headUrlNow }),
+    /** View > Head model: loads another head live (rejects if it fails; the current head stays) */
+    loadHead,
     /** current quality tier */
     tier: () => tier,
     /** debug overlays only (the camera debug window's gaze marker) */

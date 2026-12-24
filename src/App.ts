@@ -5,7 +5,8 @@ import { lipSyncOptions } from './lipsync';
 import { LipPlot } from './lipplot';
 import { createAvatar, type AvatarOptions } from './avatar';
 import type { SkinFeatures } from './skin';
-import { headUrl } from './head';
+import { DEFAULT_HEAD_URL, fetchModels, headUrl } from './head';
+import { DEFAULT_MODEL } from '../shared/models';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
 import { Mic } from './mic';
@@ -114,9 +115,13 @@ export function initApp(root: HTMLElement) {
   const mode = () => store.str('mode') as VoiceMode;
   const ui = renderShell(root);
   const clay = store.str('clay');
+  // the head models the server lists (GET /api/models): the View > Head model choices and the ?head= allow-list
+  const models = fetchModels();
+  const modelNames = models.then((m) => m?.map((x) => x.name) ?? null);
+  const wantHead = () => store.str('head') ?? DEFAULT_MODEL;
   const avatar = createAvatar(ui.canvas, {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
-    headUrl: headUrl(store.str('head'), import.meta.env.DEV),
+    headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
   });
   const player = new SpeechPlayer();
@@ -128,6 +133,17 @@ export function initApp(root: HTMLElement) {
   };
   applyMotion();
   store.on('motion', applyMotion);
+  // View: orbit, spin and the head model apply live (src/avatar.ts setOrbit / setSpin / loadHead)
+  avatar.setOrbit(store.bool('orbit') === true);
+  avatar.setSpin(store.num('spin') ?? 0);
+  store.on('orbit', (v) => avatar.setOrbit(v === true));
+  store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
+  store.on('head', async () => {
+    await avatar.ready;
+    const url = headUrl(wantHead(), await modelNames, import.meta.env.DEV);
+    avatar.loadHead(url).catch((err) => toast(ui, `That head model couldn't be loaded (${err?.message ?? err}).`));
+  });
+  Object.assign(window, { __owynView: () => avatar.viewDebug() });
 
   const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0, turn: emptyTrace() };
   window.__owyn = metrics;
@@ -488,7 +504,7 @@ export function initApp(root: HTMLElement) {
   ui.pttBtn.addEventListener('pointerleave', () => ptt(false));
 
   // reveal: gesture on the face, the corner hotspot, the ` key; hide: the close button or Escape
-  onRevealGesture(ui.stage, () => setPanel(ui, true));
+  onRevealGesture(ui.stage, () => setPanel(ui, true), () => store.bool('orbit') === true);
   ui.hotspot.addEventListener('click', () => setPanel(ui, ui.panel.hidden));
   ui.panelClose.addEventListener('click', () => setPanel(ui, false));
   const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
@@ -646,7 +662,7 @@ export function initApp(root: HTMLElement) {
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
   let gazeTimer = 0;
   window.addEventListener('pointermove', (e) => {
-    if (cameraLooking) return;
+    if (cameraLooking || avatar.dragging()) return;
     avatar.lookAt(avatar.screenToWorld((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2));
     clearTimeout(gazeTimer);
     gazeTimer = window.setTimeout(() => avatar.lookAt(null), 2500);
@@ -734,7 +750,6 @@ export function initApp(root: HTMLElement) {
       fillers: fillers.o.shortAfterMs, fillerHint: fillers.o.shortHintMs, fillerLong: fillers.o.longAfterMs,
       camfov: cam.hfovDeg, camx: cam.offset.x, camy: cam.offset.y, camz: cam.offset.z, camface: cam.faceWidthM, camscale: cam.scale, camfps: cam.maxFps,
       attractdwell: attract.presence.o.dwellS, attractcool: attract.presence.o.globalCooldownS, attracttrackcool: attract.presence.o.trackCooldownS, attractleave: attract.presence.o.leaveS, attractminw: attract.presence.o.minW, attractmaxw: attract.presence.o.maxW, attractwait: attract.handoff.o.waitS,
-      spin: 0,
     };
     return k in lipKey ? lip[lipKey[k]!] : m[k];
   }
@@ -745,7 +760,11 @@ export function initApp(root: HTMLElement) {
   }
   ui.debug.hidden = !debug;
   // the Settings menu (src/settings/menu.ts) in the hidden panel; "auto" sliders show the live value
-  menu = new SettingsMenu(store, ui.settingsHost, { current: (k) => liveValue(k) });
+  menu = new SettingsMenu(store, ui.settingsHost, {
+    current: (k) => liveValue(k),
+    choices: async () => ((await models) ?? [{ name: DEFAULT_MODEL, bytes: 0 }]).map((m) => ({ value: m.name, label: m.bytes ? `${m.name} (${(m.bytes / 1e6).toFixed(1)} MB)` : m.name })),
+    actions: { view: [{ id: 'reset-view', label: 'Reset view', run: () => avatar.resetView() }] },
+  });
   ui.settingsLink.hidden = !debug;
   ui.settingsLink.addEventListener('click', () => {
     setPanel(ui, true);

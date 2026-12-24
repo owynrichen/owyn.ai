@@ -107,9 +107,18 @@ describe('settings store', () => {
     expect(new Settings({ search: '?lipGain=2', storage }).unlocked).toBe(true);
   });
 
-  it('dev-only settings need a dev build', () => {
-    expect(new Settings({ search: '?head=x', storage: null }).str('head')).toBe(null);
-    expect(new Settings({ search: '?head=x', storage: null, dev: true }).str('head')).toBe('x');
+  it('the View group is public and live, and ?head= works in production builds too', () => {
+    for (const k of ['orbit', 'spin', 'head']) {
+      expect(SETTING[k]!.group).toBe('view');
+      expect(SETTING[k]!.public).toBe(true);
+      expect(SETTING[k]!.apply).toBe('live');
+    }
+    expect(new Settings({ search: '?head=head-owyn-a9', storage: null }).str('head')).toBe('head-owyn-a9');
+    expect(new Settings({ search: '?head=head-owyn-a9.glb', storage: null }).str('head')).toBe('head-owyn-a9');
+    expect(new Settings({ search: '?head=../x', storage: null }).str('head')).toBe('head');
+    expect(new Settings({ search: '?orbit=1&spin=500', storage: null }).bool('orbit')).toBe(true);
+    expect(new Settings({ search: '?spin=500', storage: null }).num('spin')).toBe(180);
+    expect(new Settings({ storage: null }).num('spin')).toBe(0);
   });
 
   it('builds effective params and share URLs', () => {

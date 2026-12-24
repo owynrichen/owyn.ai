@@ -3,10 +3,13 @@
 // src/settings/menu.ts renders the Settings menu from it. docs/architecture/settings.md is generated from this file
 // (npx tsx scripts/settings-doc.ts).
 
-export type GroupId = 'voice' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'debug' | 'kiosk';
+import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
+
+export type GroupId = 'voice' | 'view' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'debug' | 'kiosk';
 
 export const GROUPS: ReadonlyArray<{ id: GroupId; label: string }> = [
   { id: 'voice', label: 'Conversation and voice' },
+  { id: 'view', label: 'View' },
   { id: 'lipsync', label: 'Lip-sync' },
   { id: 'fillers', label: 'Fillers' },
   { id: 'camera', label: 'Camera and greeting' },
@@ -36,7 +39,8 @@ type Base = {
 export type BoolDef = Base & { type: 'bool'; default: boolean | null };
 export type NumberDef = Base & { type: 'number'; default: number | null; min: number; max: number; step: number; unit?: string; aliases?: Record<string, number> };
 export type EnumDef = Base & { type: 'enum'; default: string | null; options: ReadonlyArray<{ value: string; label: string }>; aliases?: Record<string, string> };
-export type StringDef = Base & { type: 'string'; default: string | null; pattern?: RegExp; maxLength?: number };
+/** `choices`: the menu shows a select filled at runtime (e.g. 'models': GET /api/models) instead of a text box. */
+export type StringDef = Base & { type: 'string'; default: string | null; pattern?: RegExp; maxLength?: number; choices?: 'models' };
 export type SettingDef = BoolDef | NumberDef | EnumDef | StringDef;
 export type SettingValue = boolean | number | string | null;
 
@@ -63,6 +67,11 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'bargeprob', url: ['bargeprob'], group: 'voice', type: 'number', default: null, min: 0.05, max: 0.99, step: 0.01, label: 'Barge-in probability', help: 'Neural VAD threshold for interrupting Owyn.', apply: 'live' },
   ms('bargems', 'bargems', 'voice', 'Barge-in time', 'Speech needed while Owyn talks before he stops.', 0, 2000),
   ms('lead', 'lead', 'voice', 'Player lead', 'Audio buffered before playback starts.', 0, 1000),
+
+  // view
+  { key: 'orbit', url: ['orbit'], group: 'view', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset.', apply: 'live', public: true },
+  { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
+  { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
 
   // lip-sync
   lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),
@@ -119,7 +128,6 @@ export const SETTINGS: readonly SettingDef[] = [
   feature('eyeedge', 'eye edge'),
   feature('tear', 'tear line'),
   feature('hairsoft', 'soft hair'),
-  { key: 'head', url: ['head'], group: 'appearance', type: 'string', default: null, pattern: /^[a-z0-9][a-z0-9_-]{0,63}$/i, label: 'Head model', help: 'Loads /models/<name>.glb (dev builds only).', apply: 'reload', devOnly: true },
 
   // debug
   { key: 'debug', url: ['debug'], group: 'debug', type: 'bool', default: false, label: 'Debug overlay', help: 'State, FPS, VAD, latency, lip plot; also shows every setting.', apply: 'reload' },
@@ -127,8 +135,6 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },
   { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (e.g. window, gallery, dramatic).', apply: 'reload' },
   { key: 'preset', url: ['preset'], group: 'debug', type: 'string', default: null, maxLength: 20000, label: 'Preset (JSON or /scenes/ path)', help: 'Wins over the scene preset.', apply: 'reload' },
-  { key: 'orbit', url: ['orbit'], group: 'debug', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights.', apply: 'reload' },
-  { key: 'spin', url: ['spin'], group: 'debug', type: 'number', default: null, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Orbit turns on its own.', apply: 'reload' },
 
   // kiosk
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },
@@ -152,7 +158,7 @@ export function parseValue(d: SettingDef, raw: string): SettingValue | undefined
     case 'enum':
       return validate(d, d.aliases && v in d.aliases ? d.aliases[v]! : v);
     case 'string':
-      return validate(d, v);
+      return validate(d, d.choices === 'models' ? v.replace(/\.glb$/i, '') : v);
   }
 }
 

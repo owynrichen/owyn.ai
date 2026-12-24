@@ -116,15 +116,17 @@ export function setPanel(ui: Shell, open: boolean) {
 
 /**
  * Deliberate reveal gestures on `el`: three taps within 700 ms, or a 700 ms press without moving. Ordinary single
- * taps and drags do nothing, so visitors can touch the face freely.
+ * taps and drags do nothing, so visitors can touch the face freely. `pressOff`: no long-press (while orbit is on a
+ * press is the start of a drag); a tap that turned into a drag never counts.
  */
-export function onRevealGesture(el: HTMLElement, reveal: () => void) {
+export function onRevealGesture(el: HTMLElement, reveal: () => void, pressOff: () => boolean = () => false) {
   let taps: number[] = [];
   let pressTimer = 0;
   let down: { x: number; y: number } | null = null;
   el.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY };
     clearTimeout(pressTimer);
+    if (pressOff()) return;
     pressTimer = window.setTimeout(() => {
       down = null;
       taps = [];
@@ -133,7 +135,10 @@ export function onRevealGesture(el: HTMLElement, reveal: () => void) {
   });
   const cancel = () => clearTimeout(pressTimer);
   el.addEventListener('pointermove', (e) => {
-    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) cancel();
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) {
+      cancel();
+      down = null; // a drag, not a tap
+    }
   });
   el.addEventListener('pointercancel', cancel);
   el.addEventListener('pointerleave', cancel);

@@ -24,6 +24,14 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?bargems=` | Barge-in time | number 0..2000 (step 10, ms) | auto | live | advanced | Speech needed while Owyn talks before he stops. |
 | `?lead=` | Player lead | number 0..1000 (step 10, ms) | auto | live | advanced | Audio buffered before playback starts. |
 
+## View
+
+| URL | Setting | Type | Default | Applies | Visibility | Help |
+| --- | --- | --- | --- | --- | --- | --- |
+| `?orbit=` | Orbit | bool | off | live | public | Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset. |
+| `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
+| `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
+
 ## Lip-sync
 
 | URL | Setting | Type | Default | Applies | Visibility | Help |
@@ -91,7 +99,6 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?eyeedge=` | Feature: eye edge | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
 | `?tear=` | Feature: tear line | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
 | `?hairsoft=` | Feature: soft hair | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
-| `?head=` | Head model | string | auto | reload | advanced, dev | Loads /models/<name>.glb (dev builds only). |
 
 ## Debug
 
@@ -102,8 +109,6 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |
 | `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (e.g. window, gallery, dramatic). |
 | `?preset=` | Preset (JSON or /scenes/ path) | string | auto | reload | advanced | Wins over the scene preset. |
-| `?orbit=` | Orbit | bool | off | reload | advanced | Drag to turn the head under fixed lights. |
-| `?spin=` | Spin | number -180..180 (step 1, °/s) | auto | reload | advanced | Orbit turns on its own. |
 
 ## Kiosk
 

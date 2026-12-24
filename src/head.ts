@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { coverageAlpha, setupHair } from './hair';
+import { DEFAULT_MODEL, modelName, type ModelInfo } from '../shared/models';
 
 /** Morph target bindings of a loaded head: name -> list of [mesh, index]. */
 export type MorphMap = Map<string, Array<[THREE.Mesh, number]>>;
@@ -35,15 +36,28 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/')
 }
 
 /** Default head model URL. */
-export const DEFAULT_HEAD_URL = '/models/head.glb';
+export const DEFAULT_HEAD_URL = `/models/${DEFAULT_MODEL}.glb`;
 
 /**
- * Dev-only `?head=<name>` override to try a candidate head (e.g. `?head=head-owyn-a3` loads
- * /models/head-owyn-a3.glb). Only plain names under /models/ ending in .glb are allowed; anything else, or a
- * production build, gets the default head.
+ * The URL for the `?head=<name>` setting (e.g. `head-owyn-a9` loads /models/head-owyn-a9.glb). Only plain names
+ * (shared/models.ts) that are in `available` (GET /api/models) are allowed; `available` null (the list couldn't be
+ * fetched) allows any plain name in dev builds and only the default head otherwise.
  */
-export function headUrl(param: string | null, dev: boolean): string {
-  if (!dev || !param) return DEFAULT_HEAD_URL;
-  const name = param.replace(/\.glb$/, '');
-  return /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(name) && !name.includes('..') ? `/models/${name}.glb` : DEFAULT_HEAD_URL;
+export function headUrl(param: string | null, available: readonly string[] | null, dev = false): string {
+  const name = modelName(param);
+  if (!name) return DEFAULT_HEAD_URL;
+  const ok = available ? available.includes(name) : dev;
+  return ok ? `/models/${name}.glb` : DEFAULT_HEAD_URL;
+}
+
+/** The head models the server can serve (GET /api/models), or null if the call fails. */
+export async function fetchModels(): Promise<ModelInfo[] | null> {
+  try {
+    const res = await fetch('/api/models');
+    if (!res.ok) return null;
+    const body = (await res.json()) as { models?: ModelInfo[] };
+    return Array.isArray(body.models) ? body.models.filter((m) => modelName(m?.name) === m.name) : null;
+  } catch {
+    return null;
+  }
 }

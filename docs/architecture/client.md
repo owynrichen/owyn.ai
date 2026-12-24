@@ -237,14 +237,21 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
   section per group, toggles / sliders with their value ("auto (850 ms)" shows the live value) / selects, help text,
   "on reload" and "from URL" badges, a Reload bar after reload-only changes, per-group reset, Reset all, and "Copy
   URL with these settings" (for the kiosk). 44 px touch targets, labelled controls, `role=switch`, keyboard order.
-- **Visibility**: visitors see only `public` settings (mic, captions, volume, motion, quality); the rest appear
-  with `?debug=1` or the "Advanced settings" switch at the bottom of the menu (no secret: it only reveals tuning).
-  `debugOnly` settings (lip-sync, tone, shading features) take effect only with debug or Advanced on, as before;
-  `head` only in dev builds. The AI disclosure is outside the panel and always visible.
+- **Visibility**: visitors see only `public` settings (mic, captions, volume, the View group, motion, quality); the
+  rest appear with `?debug=1` or the "Advanced settings" switch at the bottom of the menu (no secret: it only reveals
+  tuning). `debugOnly` settings (lip-sync, tone, shading features) take effect only with debug or Advanced on, as
+  before. The AI disclosure is outside the panel and always visible.
+- **View group** (public, live): Orbit (`avatar.setOrbit`: attaches or detaches the drag / wheel / keyboard handlers;
+  off eases yaw, pitch and zoom back to the front), Spin in °/s (`avatar.setSpin`, 0 = off), a "Reset view" button
+  (`avatar.resetView`, menu `actions`) and Head model (see [Head models](#head-models-apimodels)). While orbit is on,
+  pointer gaze pauses during a drag, a long-press doesn't open the panel (a press starts a drag; triple-tap, the
+  corner and the ` key still do), a drag never counts as a tap, and the orbit keys (+ - 0 arrows) are ignored while
+  typing or while focus is in the Settings menu. `window.__owynView()` returns the orbit state and loaded head (for
+  checks).
 - **Live vs reload**: live = voice/VAD timings and VAD kind, lead, lip-sync, filler thresholds (0 = off), camera
   FOV/position/mirror/face width (`CameraGaze.setConfig`), attract on/off and tuning, camera debug, scene editor,
-  captions, volume, mic, motion. Everything else (quality, shading, clay, debug overlay, orbit/spin, camera fps,
-  scale, screen size, camera light, scene presets, kiosk) applies on reload.
+  captions, volume, mic, motion, orbit, spin, head model. Everything else (quality, shading, clay, debug overlay,
+  camera fps, scale, screen size, camera light, scene presets, kiosk) applies on reload.
 
 ## Scene and performance
 
@@ -440,9 +447,20 @@ All parameters below are settings ([settings.md](settings.md)): also saved per d
   ?ao=0 ?dual=0 ?trans=0 ?shadow=0 ?eyeocc=0 ?eyeedge=0 ?tear=0 ?hairsoft=0` (or `=1` to force on); the overlay's `shading` line shows the tier and what is off.
 - `?scenedebug=1` (or the "Scene editor" toggle in the `?debug=1` panel): the scene debug editor; `?scene=<name>` /
   `?preset=<json|path>` apply a lighting preset without it. See [Scene debug editor](#scene-debug-editor-srcscenedebug).
-- `?head=<name>` (dev builds only, `import.meta.env.DEV`): loads `/models/<name>.glb` instead of `/models/head.glb` to
-  try a candidate head, e.g. `?head=head-owyn-a3`. Only plain names are accepted (`headUrl()` in `src/head.ts`,
-  unit-tested); production builds ignore it.
+
+### Head models (`/api/models`)
+
+`GET /api/models` (`server/src/models.ts`) returns `{models: [{name, bytes}]}`: the `*.glb` files directly in
+`STATIC_DIR/models` and, when running from a checkout, the repo's `public/models` (so `npm run dev`, whose `/api`
+proxy goes to the local server, lists every local candidate head). Only plain names (`MODEL_NAME` in
+`shared/models.ts`, no dots, slashes or traversal) and regular files (no symlinks, no subdirectories); `head` first,
+then natural order. Production only serves `head.glb`; the other heads are uncommitted local files.
+
+The View > Head model select is filled from it (just `head` if the call fails). `?head=<name>` (any build) loads
+`/models/<name>.glb` only if `<name>` is in that list (`headUrl()` in `src/head.ts`, unit-tested); without the list,
+dev builds accept any plain name and production falls back to `head.glb`. Switching is live: `avatar.loadHead()`
+fetches the new GLB, re-bakes the skin and AO, swaps it in, disposes the old one's geometry, materials and
+textures, re-binds the eyes, morphs and hair, and re-frames; a failed load keeps the current head and shows a toast.
 
 ## Materials
 

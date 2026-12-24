@@ -35,6 +35,8 @@ for a click or key before reconnecting. With moderation on, `reply.text.delta` a
 sentence is released only after it passes the check), and a blocked reply ends with a canned refusal.
 `GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState, voice}`; `voice` is the
 client latency knobs (`VoiceTuning`: VAD hangover and extension, player lead, filler thresholds) from the server env.
+`GET /api/models` lists the head models the server can serve (`{models: [{name, bytes}]}`, see
+[client.md](client.md#head-models-apimodels)).
 
 Viseme names are the Oculus 15: `viseme_sil, viseme_PP, viseme_FF, viseme_TH, viseme_DD, viseme_kk, viseme_CH,
 viseme_SS, viseme_nn, viseme_RR, viseme_aa, viseme_E, viseme_I, viseme_O, viseme_U`.

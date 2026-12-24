@@ -4,6 +4,8 @@
 // Turnstile, the daily spend cap, guardrails and moderation. /metrics serves Prometheus metrics behind a token.
 import { createServer, type IncomingMessage } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { extname, join, normalize } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
@@ -21,6 +23,7 @@ import { verifyTurnstile } from './guard/turnstile.ts';
 import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
 import { createMetrics, Gauge } from './metrics.ts';
 import { configureHttp, prewarm } from './http.ts';
+import { listModels } from './models.ts';
 import {
   CLOSE_CODES,
   INPUT_SAMPLE_RATE,
@@ -59,6 +62,11 @@ async function serveStatic(url: string): Promise<{ body: Buffer; type: string } 
   }
   return null;
 }
+
+// head models: the served ones, plus the repo's public/models when running from a checkout (with `npm run dev`
+// Vite serves those, and its /api proxy comes here); the container has no public/ at runtime
+const localModels = fileURLToPath(new URL('../../public/models', import.meta.url));
+const modelDirs = [join(config.staticDir, 'models'), ...(existsSync(localModels) ? [localModels] : [])];
 
 configureHttp(config.http);
 const metrics = createMetrics();
@@ -152,6 +160,11 @@ const server = createServer(async (req, res) => {
     // public, non-secret client config
     const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: spend.state, voice: config.voice };
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
+    return;
+  }
+  if (path === '/api/models') {
+    const models = await listModels(modelDirs);
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ models }));
     return;
   }
   if (path === '/metrics') {

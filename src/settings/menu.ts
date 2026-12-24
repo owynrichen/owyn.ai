@@ -1,6 +1,6 @@
 // The Settings menu inside the hidden panel, rendered from the registry: grouped sections with toggles, sliders and
 // selects, help text, "on reload" badges, per-group and global reset, and "copy URL with these settings".
-import { GROUPS, SETTINGS, type SettingDef, type SettingValue } from './registry';
+import { GROUPS, SETTINGS, type GroupId, type SettingDef, type SettingValue } from './registry';
 import type { Settings } from './store';
 
 export type MenuOptions = {
@@ -8,6 +8,10 @@ export type MenuOptions = {
   current?: (key: string) => number | undefined;
   reload?: () => void;
   copy?: (text: string) => Promise<void>;
+  /** the options of a `choices` setting (e.g. the head models), fetched once */
+  choices?: (key: string) => Promise<ReadonlyArray<{ value: string; label: string }>>;
+  /** buttons at the end of a group (e.g. View > Reset view) */
+  actions?: Partial<Record<GroupId, ReadonlyArray<{ id: string; label: string; run: () => void }>>>;
 };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -26,6 +30,7 @@ function fmt(d: SettingDef, v: SettingValue): string {
 export class SettingsMenu {
   readonly el: HTMLElement;
   private status: HTMLElement;
+  private options = new Map<string, ReadonlyArray<{ value: string; label: string }>>();
   constructor(
     private s: Settings,
     host: HTMLElement,
@@ -37,6 +42,21 @@ export class SettingsMenu {
     this.status = document.createElement('p');
     this.render();
     s.on('*', () => this.sync());
+    for (const d of SETTINGS) {
+      if (d.type !== 'string' || !d.choices || !o.choices) continue;
+      void o.choices(d.key).then((list) => {
+        this.options.set(d.key, list);
+        this.fill(d);
+      });
+    }
+  }
+
+  private fill(d: SettingDef) {
+    const el = this.el.querySelector<HTMLSelectElement>(`select[data-key="${d.key}"]`);
+    const list = this.options.get(d.key);
+    if (!el || !list) return;
+    el.innerHTML = list.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+    this.sync();
   }
 
   render() {
@@ -47,7 +67,8 @@ export class SettingsMenu {
       return `<details class="set-group" data-group="${g.id}"${g.id === 'voice' ? ' open' : ''}>
         <summary>${esc(g.label)}</summary>
         ${defs.map((d) => this.row(d)).join('')}
-        <button type="button" class="set-reset" data-reset="${g.id}">Reset ${esc(g.label.toLowerCase())}</button>
+        ${(this.o.actions?.[g.id] ?? []).map((a) => `<button type="button" class="set-reset" data-action="${esc(a.id)}">${esc(a.label)}</button>`).join('')}
+        <button type="button" class="set-reset" data-reset="${g.id}">Reset ${esc(g.label.toLowerCase())}${this.o.actions?.[g.id] ? ' settings' : ''}</button>
       </details>`;
     }).join('');
     this.el.innerHTML = `
@@ -62,6 +83,7 @@ export class SettingsMenu {
       <input class="set-url" id="set-url" readonly hidden aria-label="URL with these settings" />
       <p class="set-status" role="status" aria-live="polite"></p>`;
     this.status = this.el.querySelector('.set-status')!;
+    for (const d of SETTINGS) this.fill(d);
     this.wire();
     this.sync();
   }
@@ -80,6 +102,7 @@ export class SettingsMenu {
       control = `<select ${aria}>${d.default === null ? '<option value="">Auto</option>' : ''}${d.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select>`;
     else if (d.type === 'number')
       control = `<span class="set-num"><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" ${aria} /><output for="${id}"></output>${d.default === null ? `<button type="button" class="set-auto" data-auto="${d.key}" aria-label="${esc(d.label)}: back to auto">auto</button>` : ''}</span>`;
+    else if (d.choices) control = `<select ${aria}><option value="${esc(String(this.s.get(d.key) ?? ''))}">${esc(String(this.s.get(d.key) ?? ''))}</option></select>`;
     else control = `<input type="text" spellcheck="false" autocomplete="off" ${aria} placeholder="auto" />`;
     return `<div class="set-row" data-row="${d.key}"><div class="set-text">${label}${desc}</div>${control}</div>`;
   }
@@ -90,6 +113,7 @@ export class SettingsMenu {
       const ev = d.type === 'number' ? 'input' : 'change';
       el.addEventListener(ev, () => this.s.set(d.key, this.read(d, el)));
     }
+    for (const a of Object.values(this.o.actions ?? {}).flat()) this.el.querySelector(`[data-action="${a.id}"]`)?.addEventListener('click', () => a.run());
     this.el.querySelectorAll<HTMLButtonElement>('[data-auto]').forEach((b) => b.addEventListener('click', () => this.s.reset(b.dataset.auto!)));
     this.el.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -150,7 +174,11 @@ export class SettingsMenu {
         el.setAttribute('aria-valuetext', out.textContent);
         const auto = el.parentElement!.querySelector<HTMLButtonElement>('.set-auto');
         if (auto) auto.hidden = v === null;
-      } else el.value = v === null ? '' : String(v);
+      } else {
+        const want = v === null ? '' : String(v);
+        if (el instanceof HTMLSelectElement && d.type === 'string' && ![...el.options].some((o) => o.value === want)) el.add(new Option(want, want));
+        el.value = want;
+      }
       const row = this.el.querySelector<HTMLElement>(`[data-row="${d.key}"]`)!;
       row.querySelector<HTMLElement>('[data-url]')!.hidden = this.s.source(d.key) !== 'url';
       row.classList.toggle('inactive', !this.s.effective(d));
