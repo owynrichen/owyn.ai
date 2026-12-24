@@ -1,5 +1,7 @@
 # Knowledge: retrieval over Owyn's public writing
 
+Last reviewed: 2026-12-23
+
 Bead `owyn-5v7.7`. Richer, accurate persona answers grounded in Owyn's own public writing and work, with no invented
 details. Code: `server/src/knowledge/`, `server/src/tools/recall.ts`, `tools/knowledge/fetch.ts`; data:
 `data/knowledge/`.

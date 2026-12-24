@@ -1,5 +1,7 @@
 # Hair and beard: lifelike grooming, rendering and motion (spec)
 
+Last reviewed: 2026-12-24
+
 Spec for owyn-9ah.41. Supersedes the plan in [hair-tech.md](hair-tech.md) (owyn-9ah.26), which stays as the
 record of the first round (Marschner shading, beard shells, metrics). Written 2026-12-23. Docs only: the current
 glitter/patchiness fix is owyn-9ah.40 and is not covered here except as a dependency.
@@ -389,7 +391,7 @@ fun, also tests curl); (7) WebGPU strands vs cards on his iPhone; (8) installati
 
 | Phase | Work | Effort | Risk | Beads |
 | --- | --- | --- | --- | --- |
-| 0 | finish glitter/patchiness fix; Owyn checks | in progress | | .40, .38, .39 |
+| 0 | finish glitter/patchiness fix; Owyn checks | done (head-owyn-a9) | | .40, .38, .39 |
 | 1 | evaluation additions (coverage uniformity, highlight energy, sparkle, sideburn, temporal) | 1-2 days | low | new: evaluation |
 | 1 | capture add-on (close-ups with scale, video, old long-hair photo) and local measurement script (density, flow, grey maps) | ½ day Owyn + 2 days | low; privacy handled locally | new: capture; .4 scan |
 | 2 | parametric groom `owyn_groom` with presets (short-neat, long-curly), regions incl. sideburns, ears, hairline vellus | 4-6 days | medium (art time, scan dependency) | .30 (updated), new: parametric groom |

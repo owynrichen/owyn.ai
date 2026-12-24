@@ -1,5 +1,7 @@
 # Session protocol, engines and lip-sync
 
+Last reviewed: 2026-12-24
+
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
 page itself (scene, face states, hidden UI, voice capture) is in [client.md](client.md).
@@ -78,7 +80,10 @@ sequenceDiagram
   end
 ```
 
-STT (`server/src/engines/workers-ai-stt.ts`, `STT_PROVIDER=workers-ai`, `STT_MODEL`, `STT_LANGUAGE` default `en`):
+The diagram and the next paragraph show batch STT, the code default. Production streams to Flux (below) with Deepgram
+Nova-3 as the batch model.
+
+Batch STT (`server/src/engines/workers-ai-stt.ts`, `STT_PROVIDER=workers-ai`, `STT_MODEL`, `STT_LANGUAGE` default `en`):
 the utterance is wrapped in a WAV header and posted base64 with `vad_filter: true` and
 `condition_on_previous_text: false` (cuts Whisper's "Thank you." hallucinations on near-silence). Audio seconds are
 metered as `stt` usage into the spend cap before the request; `STT_SECONDS_PER_SESSION` (default 300) caps one

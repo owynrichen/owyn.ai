@@ -1,8 +1,14 @@
 # Voice latency: budget and plan
 
+Last reviewed: 2026-12-24
+
 What a visitor waits between finishing a sentence and hearing Owyn answer (time to first audio, TTFA), where that
 time goes today, the options for cutting it, and the plan. Bead `owyn-5uy.7`; the follow-up work is filed as beads
 under `owyn-5uy` (see the end of this page).
+
+Status: phases 0-2 are built and live (streaming Flux STT, speculative LLM start, LLM fallback; WebSocket TTS stays
+off). Sections 1-3 are the original 2026-12-22 analysis, kept as history: "today" there means before those changes.
+Current prod values are in [Tuning knobs](#tuning-knobs).
 
 ## 1. Measured budget (2026-12-22)
 
@@ -293,7 +299,7 @@ change: one generation context per reply (no `previous_text` stitching, no gap b
 nothing unmoderated is spoken. Alignment: the live API sends `alignment` times from the stream's start (the docs say
 per message); the adapter accepts both, and visemes go through the same phoneme mapper (`VisemeStream`).
 
-Recommended prod values (for the coordinator): `STT_MODE=stream`, `STT_EOT_THRESHOLD=0.7`,
+Recommended values, since applied in prod: `STT_MODE=stream`, `STT_EOT_THRESHOLD=0.7`,
 `STT_EAGER_EOT_THRESHOLD=0.4`, `SPECULATIVE_LLM=on`, keep `VAD_HANGOVER_MS=500` (now the fallback), keep
 `TTS_TRANSPORT=http` until a larger sample shows the socket helps (switch to `ws` for A/B with its own
 `METRICS_VARIANT`). Expected perceived TTFA p50 ~1.5-1.6 s (from ~2.2 s after phase 1, same-day baseline 4.6 s).
@@ -313,7 +319,7 @@ round 2 to the answer's first token. Measured with text-only eval turns (`--tool
 | one tool (DeepSeek primary) | ~2.0 s | median 0.5 s |
 | search + fetch_page | ~7.5 s (Gemma timed out once per round and fell back) | ~3.1 s incl. the middle LLM round |
 
-Real search adds Brave's ~0.3–0.8 s. First audio is first text plus TTS. The wait is covered by fillers: `turn.slow`
+Real search adds its own time on top of the fixture (Brave ~0.3–0.8 s; prod uses SearXNG). First audio is first text plus TTS. The wait is covered by fillers: `turn.slow`
 (`tool`) as the call starts makes the client play a "let me look that up" clip at once. Knobs: `TOOL_TIMEOUT_MS`
 (4000), `FETCH_TIMEOUT_MS` (3500), `TOOLS_MAX_PER_TURN` (2).
 
@@ -362,16 +368,16 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `STT_PROVIDER` | `workers-ai` | `workers-ai` | STT adapter (`server/src/engines/index.ts`) |
 | `STT_MODEL` | `@cf/openai/whisper-large-v3-turbo` | `@cf/deepgram/nova-3` | `@cf/deepgram/*` uses the Deepgram adapter (raw linear16, query options); others the Whisper one |
 | `STT_KEYTERMS` | `Owyn` | `Owyn` | comma list boosted by Deepgram `keyterm` (ignored by Whisper) |
-| `STT_MODE` | `batch` | | `stream` = feed `STT_STREAM_MODEL` during speech and end the turn on its end of turn (`input.endpoint`); batch STT stays as the fallback |
+| `STT_MODE` | `batch` | `stream` | `stream` = feed `STT_STREAM_MODEL` during speech and end the turn on its end of turn (`input.endpoint`); batch STT stays as the fallback |
 | `STT_STREAM_KEYTERMS` | (= `STT_KEYTERMS`) | | Flux's own keyterm list, if it should differ (phrases and "Owen" measured worse) |
 | `STT_NAME_FIX` | `on` | `on` | map an opening misheard "Owyn" ("Hey, Owen.", "payout") to Owyn in stream and batch transcripts |
 | `STT_STREAM_MODEL` | `@cf/deepgram/flux` | | streaming STT adapter (Flux; also gets `STT_KEYTERMS`) |
-| `STT_EOT_THRESHOLD` | 0.7 | | Flux end-of-turn confidence (0.5-0.9); lower ends sooner, cuts off more. Hands-free only: push-to-talk (`audio.mode ptt`) ends on the release |
-| `STT_EAGER_EOT_THRESHOLD` | 0 (off) | | Flux eager end of turn (0.3-0.9), needed for `SPECULATIVE_LLM` |
+| `STT_EOT_THRESHOLD` | 0.7 | 0.7 | Flux end-of-turn confidence (0.5-0.9); lower ends sooner, cuts off more. Hands-free only: push-to-talk (`audio.mode ptt`) ends on the release |
+| `STT_EAGER_EOT_THRESHOLD` | 0 (off) | 0.4 | Flux eager end of turn (0.3-0.9), needed for `SPECULATIVE_LLM` |
 | `STT_EOT_TIMEOUT_MS` | 3000 | | Flux ends a turn this long after speech regardless of confidence (the client VAD usually ends it first) |
 | `STT_STREAM_FALLBACK_MS` | 1500 | | after the client's `audio.end`, wait this long for the stream's transcript before batch STT |
 | `VAD_HANGOVER_STREAM_MS` | | | replaces `VAD_HANGOVER_MS` when `STT_MODE=stream` (the VAD is then the fallback endpoint); `/api/config` also sets `voice.serverEndpoint` |
-| `SPECULATIVE_LLM` | `off` | | `on` = start the LLM (and the input check) on Flux `EagerEndOfTurn`; nothing is shown, spoken or sent to TTS until `EndOfTurn` confirms the same words (case and punctuation ignored); `TurnResumed` or a different final transcript drops it |
+| `SPECULATIVE_LLM` | `off` | `on` | `on` = start the LLM (and the input check) on Flux `EagerEndOfTurn`; nothing is shown, spoken or sent to TTS until `EndOfTurn` confirms the same words (case and punctuation ignored); `TurnResumed` or a different final transcript drops it |
 | `SPECULATIVE_MAX_PER_UTTERANCE`, `SPECULATIVE_PER_MINUTE` | 2, 10 | | caps on speculative starts per utterance and per session-minute (`owyn_speculation_total{outcome="capped"}`) |
 | `TTS_TRANSPORT` | `http` | | `ws` = one ElevenLabs `stream-input` WebSocket per reply (pre-opened when a visitor starts talking, reused within 45 s), each sentence pushed once moderation clears it |
 | `TTS_WS_CHUNK_SCHEDULE` | `50,120,160,250` | | ws: `chunk_length_schedule` (characters before ElevenLabs generates; ElevenLabs' default is 120,160,250,290) |
@@ -409,7 +415,7 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `FILLER_SHORT_AFTER_MS`, `FILLER_SHORT_HINT_MS`, `FILLER_LONG_AFTER_MS` | 1800, 750, 2500 | 1800, 750, 2500 | filler thresholds from the true end of speech (the VAD's last speech frame); `HINT` applies once `turn.slow` arrived |
 | `TURN_SLOW_HINT_MS` | 450 | 450 | server: send `turn.slow` when no reply text reached TTS this long after the turn started (0 = only on LLM fallback); raise it (~700) to play the early filler on fewer turns |
 | `VAD_PAUSE_MS` | 160 | | client: silence before the provisional "heard" reaction (`?pause=`) |
-| `METRICS_VARIANT` | `default` | `phase1` | `variant` label on `owyn_turn_stage_seconds`, for A/B and before/after |
+| `METRICS_VARIANT` | `default` | `phase2` | `variant` label on `owyn_turn_stage_seconds`, for A/B and before/after |
 
 Metrics: `owyn_turn_stage_seconds{stage, model, variant}` with stages `stt`, `llm_first_token`, `llm_first_chunk`
 (from the LLM request), `guard` (first chunk ready to released: the output check and the input check if slower),

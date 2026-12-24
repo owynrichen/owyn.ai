@@ -1,6 +1,8 @@
 # Security and abuse controls
 
-owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, later STT audio)
+Last reviewed: 2026-12-24
+
+owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the brief threat model and the controls in place
 (Phase 4, beads `owyn-clh.*`). Code: `server/src/guard/`, `server/src/metrics.ts`, `src/guard/`.
 
@@ -14,7 +16,7 @@ and speaks with a synthetic likeness of a real person. This page is the brief th
 | Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
 | Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
 | Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source |
-| Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera)) |
+| Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera-srccamera-client-only)) |
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 
 Out of scope for now: authenticated users, per-user quotas beyond IP, heavy voice-input abuse beyond the
@@ -27,7 +29,7 @@ caps below, DDoS at the network layer (Cloudflare's job), and the operator's own
 
 Every paid call is metered: LLM tokens from the stream's `usage` (requested with `stream_options.include_usage`;
 estimated at ~4 chars/token when missing or aborted), TTS characters per request (ElevenLabs bills per character),
-moderation tokens, and STT audio seconds (metered before each Whisper request; utterances are capped at
+moderation tokens, and STT audio seconds (metered per request or streamed second; utterances are capped at
 `MAX_UTTERANCE_SECONDS`, a session at `STT_SECONDS_PER_SESSION` of audio, and voice turns count against the same
 turn limits as typed ones). `prices.ts` holds USD per unit with sources and dates; unknown
 models fall back to a pessimistic price, and `PRICE_OVERRIDES` (JSON) overrides any entry without a rebuild.

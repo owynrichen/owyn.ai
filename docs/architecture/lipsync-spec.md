@@ -1,5 +1,7 @@
 # Lip-sync quality: diagnosis, options and spec
 
+Last reviewed: 2026-12-23
+
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
 (`visemes.ts`, `phonemes.ts`) and [client.md](client.md#lip-sync) (`src/lipsync.ts`, `src/avatar.ts`).

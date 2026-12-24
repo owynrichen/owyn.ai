@@ -1,5 +1,7 @@
 # Humanoit evaluation (2026-12-23)
 
+Last reviewed: 2026-12-23
+
 Bead: owyn-9ah.53. Source: github.com/azakhary/humanoit at HEAD of 2026-12-23 (v1.2.0), read from a clone in the
 temp folder. Related: [hair-and-beard-spec.md](hair-and-beard-spec.md), [hair-tech.md](hair-tech.md), Phase 6
 (owyn-wkk).

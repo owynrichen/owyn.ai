@@ -1,5 +1,7 @@
 # Local engines: STT, LLM and TTS on owned hardware
 
+Last reviewed: 2026-12-23
+
 Options for running the voice pipeline on hardware Owyn owns: for the art installation (offline, no per-minute cost,
 no provider in the loop) and as a fallback for the public site (provider outage, the daily spend cap). Bead
 `owyn-jbm.3`; follow-ups are beads under `owyn-jbm` (end of this page). Latency terms as in [latency](latency.md).

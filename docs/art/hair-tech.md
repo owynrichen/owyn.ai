@@ -1,5 +1,7 @@
 # Hair tech: next-gen realistic hair and beard on the web
 
+Last reviewed: 2026-12-24
+
 Spec for owyn-9ah.26. Owyn (2026-12-23): "The hair and beard need to look more realistic, it feels very early 2000s
 video game right now."
 
@@ -12,7 +14,7 @@ Flakes fix 2026-12-23 (owyn-9ah.40, head-owyn-a9): flow-field strand tangents an
 (per-card tangents gave each card its own glint), highlights toned to `hairSpec` 0.35, narrower longer overlapping
 scalp strips, a scalp shell undercoat, denser beard/sideburn shells, and an ear exclusion mask (`EAR_CLEAR`).
 
-## Where we are (head-owyn-a5)
+## Where we were (head-owyn-a5)
 
 - ~33k triangles of alpha-tested strand cards (scalp `hair` ~19k, `facial-hair` ~14k), one 2048² procedural strand
   atlas (16 x 4 tiles, `tools/blender/head_a4_hairtex.py`), Kajiya-Kay with two shifted highlights, alpha-to-coverage,

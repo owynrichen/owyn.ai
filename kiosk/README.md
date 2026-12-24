@@ -38,8 +38,8 @@ screen, opening hours and a nightly restart. Design and rationale: [docs/archite
 4. Optional: an Owyn-approved image for the offline screen at `/etc/owyn-kiosk/resting.jpg` (not in git).
 5. Remote access: `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up --ssh`. Open no ports.
 
-The `?kiosk=1` hook the agent relies on is in the client from this change on; until the site is promoted with it,
-the agent sees no heartbeats from owyn.ai and restarts the browser every couple of minutes.
+The agent relies on the client's `?kiosk=1` hook: a server running a client without it sends no heartbeats, and the
+agent restarts the browser every couple of minutes.
 
 ## Operate
 

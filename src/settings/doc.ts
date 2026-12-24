@@ -19,6 +19,8 @@ export function settingsMarkdown(): string {
   const out = [
     '# Client settings',
     '',
+    'Last reviewed: 2026-12-24',
+    '',
     '<!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->',
     '',
     'Every setting is a URL parameter and a control in the Settings menu (hidden panel > Settings). Precedence: URL',

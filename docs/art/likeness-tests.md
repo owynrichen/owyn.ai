@@ -1,5 +1,7 @@
 # Likeness tests
 
+Last reviewed: 2026-12-23
+
 `npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
 last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
 is a generic template with a projected texture.

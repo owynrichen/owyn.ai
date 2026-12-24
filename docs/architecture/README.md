@@ -1,0 +1,41 @@
+# Architecture and art docs
+
+Index of every page in `docs/architecture/` and `docs/art/`. A change to a system updates its page and its
+`Last reviewed:` date in the same commit (`AGENTS.md`); `npm test` checks that every page is listed here with the same
+date.
+
+## Reading order for newcomers
+
+1. [../../README.md](../../README.md), then [../PLAN.md](../PLAN.md) and [../STATUS.md](../STATUS.md).
+2. [session-protocol.md](session-protocol.md): the boundary between client and server.
+3. [client.md](client.md), then [deploy.md](deploy.md) and [security.md](security.md).
+4. As needed: tools, knowledge, latency, lip-sync, kiosk, local engines.
+5. For the head: [../art/pipeline.md](../art/pipeline.md) and [../art/likeness-tests.md](../art/likeness-tests.md).
+
+[../DECISIONS.md](../DECISIONS.md) says why things are the way they are.
+
+## Architecture
+
+| Page | Covers | Last reviewed |
+| --- | --- | --- |
+| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-24 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-24 |
+| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-24 |
+| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy | 2026-12-24 |
+| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-24 |
+| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-23 |
+| [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-23 |
+| [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-24 |
+| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation | 2026-12-23 |
+| [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
+| [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-23 |
+
+## Art
+
+| Page | Covers | Last reviewed |
+| --- | --- | --- |
+| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-24 |
+| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-23 |
+| [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
+| [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
+| [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

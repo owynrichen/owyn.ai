@@ -1,5 +1,7 @@
 # Kiosk shell (installation)
 
+Last reviewed: 2026-12-23
+
 The installation runs the normal client in Chromium on a small Linux box with a portrait screen, a USB webcam, a mic
 and speakers: no keyboard, no tap needed, recovers by itself. Code: `kiosk/` (install script, agent, units, policy;
 operator guide in [kiosk/README.md](../../kiosk/README.md)) and the opt-in client hook `src/kiosk.ts` (`?kiosk=1`).
@@ -82,7 +84,7 @@ failing (the client's own service-state handling and the cluster's alerts cover 
 ## Remote ops
 
 - **Alerts**: `NTFY_URL` (and `NTFY_TOKEN`) in `kiosk.conf`: the same ntfy pattern as the cluster alerts
-  ([security.md](security.md#metrics-and-alerts-servermetricsts-deployk8scomponentshomemonitoringyaml)), at most once
+  ([security.md](security.md#metrics-and-alerts-serversrcmetricsts-deployk8scomponentshomemonitoringyaml)), at most once
   an hour per kind. The cluster's `/metrics` is scraped, not pushed to, so the box doesn't report there.
 - **Dead-man switch**: `PING_URL` is fetched every 5 minutes while healthy and `<PING_URL>/fail` otherwise
   (healthchecks.io or a self-hosted equivalent alerts when the pings stop, e.g. a power cut).

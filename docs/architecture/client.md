@@ -1,5 +1,7 @@
 # Client: the page
 
+Last reviewed: 2026-12-24
+
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
 ([session-protocol.md](session-protocol.md)); the public-site guards (AI disclosure, Turnstile, service status) live in
@@ -280,8 +282,9 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
   its bounding box is no guide): landscape fits from just under the chin to the upper forehead; portrait fits cheek
   to cheek, edge to edge. A 28° lens keeps the face undistorted. The camera sits at eye height.
 - The head hangs from a neck pivot; eye nodes (`eye-L`, `eye-R`) rotate for gaze alongside the eyeLook* keys.
-- Budget: 6 draw calls, ~12.6k triangles, 67 morph targets; 60 fps in Chrome on the dev Mac at 1280x800; not yet measured on phones (owyn-cfg.1 follow-up). JS bundle
-  ~172 KB gzip (three.js), GLB 0.6 MB. Rendering stops while the tab is hidden (`setAnimationLoop`).
+- Live head (a9): 3.4 MB GLB, 67 morph targets, ~45k scalp-hair triangles plus facial hair and beard shells; frame
+  rates on the dev Mac are in [DECISIONS](../DECISIONS.md) (2026-12-23, hair). Not yet measured on phones. Rendering
+  stops while the tab is hidden (`setAnimationLoop`).
 
 ## Gaze API
 

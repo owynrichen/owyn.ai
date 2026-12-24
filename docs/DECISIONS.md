@@ -254,3 +254,9 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   `tongue*` keys next to a jaw-only `jawOpen`.
 - **`lipSeal` is a separate corrective**, not a redefined `mouthClose`: the client uses `mouthClose` on its own as an
   expression, where ARKit's meaning (relative to an open jaw) would push the lips through each other.
+
+## 2026-12-24: docs are checked by `npm test` (owyn-9r5)
+
+- `server/test/docs.test.ts` checks relative links and anchors, backticked repo paths, and that every architecture
+  and art page has a `Last reviewed:` date matching the index. Mermaid gets a type check only; full validation stays
+  `mmdc` by hand, as it needs a headless browser.

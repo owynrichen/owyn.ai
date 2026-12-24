@@ -1,8 +1,9 @@
 # Deploy
 
-owyn.ai runs as one stateless container on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
-The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging, observability,
-storage or backups.
+Last reviewed: 2026-12-24
+
+owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
+The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
 
 ## Topology
 
@@ -107,6 +108,8 @@ at `/config/persona.md` (`PERSONA_FILE`). Edit it and push: no image rebuild. Th
 session; the generator's name hash changes, so the Deployment rolls too.
 
 ## First deploy checklist (by hand, in order)
+
+Done for owyn.ai; kept for rebuilding the deployment from scratch.
 
 1. Cloudflare: create an API token with **Account > Workers AI** permission for the account; note the account id.
 2. Replace `REPLACE_WITH_CF_ACCOUNT_ID` (twice) in `deploy/k8s/overlays/prod/kustomization.yaml`.

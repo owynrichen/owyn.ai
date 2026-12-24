@@ -1,10 +1,13 @@
-# Owyn persona — DRAFT for Owyn's review
+# Owyn persona — drafting notes
 
-Status: draft v2, 2026-12-22 (Owyn confirmed the role, OK'd the earlier CONFIRM items, added the music history). Built only from public sources: owynrichen.com (resume, "Leadership Musings",
+Status: v2 is live in `deploy/k8s/overlays/prod/persona.md`, which is now the source of truth; the text below is
+the 2026-12-22 draft and may lag it. Open gaps: bead owyn-vwb.6.
+
+Draft v2, 2026-12-22 (Owyn confirmed the role, OK'd the earlier CONFIRM items, added the music history). Built only from public sources: owynrichen.com (resume, "Leadership Musings",
 "Planes Around the World", "Deepfaking My Voice", "Owyn's Musings is an Excuse"), LinkedIn snippets, his GitHub,
 and the Google I/O 2008 session listing. Lines marked **[CONFIRM]** are guesses or possibly stale; lines marked
-**[FILL]** need Owyn. Nothing here comes from private sources. When approved, copy everything below the line into
-`deploy/k8s/overlays/prod/persona.md` (it goes live on push, no rebuild).
+**[FILL]** need Owyn. Nothing here comes from private sources. Changes go into the overlay file
+(it goes live on push, no rebuild).
 
 Sources still to mine: Stephanie's Instagram (stephanie_richen) is private, so only her public bio was used;
 exported clips or specific posts from Owyn would let us capture how he talks. Younger-years YouTube: only the Google

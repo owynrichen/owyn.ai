@@ -1,6 +1,12 @@
 # Likeness art pipeline
 
+Last reviewed: 2026-12-24
+
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
+
+**Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. a10, b1 and
+b3 await Owyn's review; b2 is in progress. The per-head sections below are a history, written when each was a
+candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
 Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (free landmark-fit head now, Scaniverse scan + MPFB2 wrap next, FaceBuilder as paid fallback; ARKit/viseme shape keys)
@@ -34,7 +40,7 @@ Stand-in head for lip-sync, rebuilt by scripts in `tools/blender/` (copied to th
    `head_a_sweep.py` (clay key renders and textured renders into `review/head-owyn-a/`).
 3. Export (selection), then `node tools/art-glb.mjs fix` (keep the asset's scene, strip `.NNN` names),
    `gltf-transform optimize` (owyn-export flags), `node tools/art-glb.mjs check` (67 names), `npm run art:sync`,
-   copy to `public/models/head.glb` (gitignored until Owyn approves).
+   copy to `public/models/head.glb` (`*.glb` is gitignored; an approved head is force-added).
 4. Result: 12.6k tris, 615 KB, 2048 skin + 512 eye WebP.
 
 Rejected: `face-to-blendshape-3d` (a 478-vertex face mask, not a head; heuristic morphs; loads its model from a
