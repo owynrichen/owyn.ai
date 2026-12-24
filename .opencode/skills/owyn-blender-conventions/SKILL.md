@@ -18,7 +18,7 @@ Blender 5.x (with the MCP add-on) and ComfyUI run on a separate Windows art PC (
   - `Head/`: Owyn's original HEIC photos. **Read-only**: never move, rename, edit or delete. Derived JPEGs go in `Head/jpg/` (see `owyn-likeness`).
   - `source/`: `.blend` files and intermediate meshes/textures (`source/<id>.blend`).
   - `export/models/`: `<id>.raw.glb` (Blender export) and `<id>.glb` (optimised).
-  - `review/`: screenshots and renders.
+  - `review/`: screenshots and renders; `review/index.html` is generated (`owyn-art-review` § Ask Owyn).
   - `scripts/`: copies of `tools/blender/*.py` to run on the art PC.
 - `npm run art:sync [-- models] [--dry-run]` copies optimised `.glb` files (never `.raw.glb`) into `public/models/` (Vite serves it at `/models/`).
 

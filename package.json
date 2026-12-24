@@ -15,6 +15,7 @@
     "art:sync": "node tools/art-share.mjs sync",
     "test": "vitest run",
     "art:likeness-test": "tsx tools/likeness/run.ts",
+    "review:index": "tsx tools/review/index.ts",
     "server:prod": "bash scripts/server-prod.sh"
   },
   "dependencies": {

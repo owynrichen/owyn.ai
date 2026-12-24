@@ -59,6 +59,11 @@ a dependency say so in their report.
   `owyn-blender-conventions`).
 - The art PC's GPU (Blender, ComfyUI) is shared with wiz-war: one job at a time. Run `npm run art:check-pc` first.
 
+## Asking Owyn to review
+
+Any step that needs his judgement adds a bead labelled `review` and a `review.json` on the share, then runs
+`npm run review:index` (format: `.opencode/skills/owyn-art-review/SKILL.md`, "Ask Owyn").
+
 ## Parallel agents
 
 - Agents that edit code at the same time each work in their own git worktree (OpenCode's worktree tool, or

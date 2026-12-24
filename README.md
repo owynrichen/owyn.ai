@@ -82,6 +82,7 @@ environment.
 
 ```bash
 npm run typecheck
+npm run review:index   # one page of everything waiting for Owyn's review, written to the art share (review/index.html)
 npm test              # vitest: client, server, tools and docs checks
 npm run build         # production client in dist/
 ```

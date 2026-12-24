@@ -29,4 +29,27 @@ Load `owyn-blender-conventions` first. Screenshots go to the share's `review/<id
 ## Record
 
 - Problems: note them on the asset's bead (no photos attached; link the share path instead) and send it back to `owyn-likeness` or `owyn-export`.
-- Pass: tell Owyn and point him to `review/<id>/`. Approval is his decision only; record it on the bead (who, date, checklist), close the bead, and only then may `public/models/<id>.glb` be committed.
+- Pass: ask Owyn (next section). Approval is his decision only; record it on the bead (who, date, checklist), close the bead, and only then may `public/models/<id>.glb` be committed.
+
+## Ask Owyn (every review step)
+
+Any step that needs Owyn's eyes or ears (art or not) does all of this, then tells him to open `review/index.html` on the share:
+
+1. A bead titled `Owyn: review …` with the `review` label (`bd label add <id> review`).
+2. `review/<folder>/review.json` next to the files (names relative to the folder; all fields but `bead` optional):
+
+   ```json
+   {
+     "title": "New teeth (a11, b4)",
+     "bead": "owyn-xxx",
+     "questions": ["Too white?", "Any gaps of yours missing?"],
+     "files": ["shown-first.png", "then-this.mp4"],
+     "pairs": [["a10-before.png", "a11-after.png"]],
+     "urls": ["http://localhost:5173/?head=head-owyn-a11"]
+   }
+   ```
+
+   `*-before.*` / `*-after.*` names pair without `pairs`. Only `localhost` URLs are shown. No photos needed: a step with only URLs still gets a folder.
+3. `npm run review:index` (again after closing the bead, which moves the item to Done with the close reason).
+
+The generator reads file names, manifests and beads only. Never open the images or videos to write a manifest.

@@ -16,6 +16,7 @@ Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (f
 
 - **Machines**: Blender 5.x (blendermcp) and ComfyUI run on the Windows art PC (RTX 2070 8 GB, shared with wiz-war: one GPU job at a time). Files move through the NAS share `owyn.ai-assets/`. Addresses in `tools/artpc.mjs`, folders in `data/art/share.json`.
 - **Commands**: `npm run art:check-pc` (art PC, ComfyUI queue, Blender port, share), `npm run art:paths` (both sides' paths), `npm run art:sync [-- models] [--dry-run]` (optimised `.glb` → `public/models/`).
+- **Owyn's reviews**: each step that needs him adds a bead labelled `review` and `review/<folder>/review.json` on the share, then runs `npm run review:index`, which writes `review/index.html` (all pending items on one page, opened from disk; format in the `owyn-art-review` skill). It reads file names, manifests and beads, never the media; the page stays on the share.
 - **Privacy**: photos and derived files stay on the share; the web `.glb` is committed only after Owyn approves it.
 - **Contract with the client**: one GLB, separate `head`/`eye-L`/`eye-R`/`teeth-upper`/`teeth-lower`/`tongue` meshes, ARKit 52 + `viseme_*` 15 shape keys with exact names (listed in the likeness skill).
 

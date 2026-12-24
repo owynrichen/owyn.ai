@@ -12,5 +12,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "server/src", "shared", "tools/likeness"]
+  "include": ["src", "server/src", "shared", "tools/likeness", "tools/review"]
 }
