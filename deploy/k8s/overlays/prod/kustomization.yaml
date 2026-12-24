@@ -23,7 +23,7 @@ configMapGenerator:
   namespace: owyn-ai
 images:
 - name: ghcr.io/owynrichen/owyn.ai
-  newTag: e719ee8
+  newTag: f41d586
     # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
     # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
     # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
@@ -163,6 +163,19 @@ images:
     # a long one from 2.5 s
     # latency phase 2 (docs/architecture/latency.md): Flux streaming STT with server end of turn, plus speculative
     # LLM start on EagerEndOfTurn. Roll back with STT_MODE=batch / SPECULATIVE_LLM=off. TTS stays on HTTP.
+    # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
+    # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
+    # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
+    # Gemma 4 thinks before answering by default; skip that for spoken latency (server/src/engines/openai-llm.ts)
+    # no Gemma token in 2.5 s (its tail hit 16-29 s): abort and ask DeepSeek V4.1 flash (passes the guardrail eval;
+    # same endpoint, key and extra body). docs/architecture/latency.md
+    # fillers from the true end of speech (owyn-cfg.10): a short one at 750 ms once the server sends turn.slow (no
+    # reply chunk released within TURN_SLOW_HINT_MS of the turn's start, or the LLM falling back), else at 1.8 s;
+    # a long one from 2.5 s
+    # latency phase 2 (docs/architecture/latency.md): Flux streaming STT with server end of turn, plus speculative
+    # LLM start on EagerEndOfTurn. Roll back with STT_MODE=batch / SPECULATIVE_LLM=off. TTS stays on HTTP.
+    # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search needs BRAVE_SEARCH_API_KEY in the Secret; until
+    # then only local_time, weather (Open-Meteo) and flights (adsb.lol) are offered
 patches:
 - patch: |-
     - op: replace
