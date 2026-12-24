@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -332,6 +332,95 @@ See the beads filed with this spec (`bd list --parent owyn-vwb`): frame-strip an
 O, FF tuck, CH, tongue tip, jaw-free visemes; with owyn-9ah.57); phoneme+stress in the protocol; tier-A blender
 (per-phoneme ARKit table, JALI, asymmetry, layering); prosody; timing refinement and MFA for pre-baked clips; tier-B
 spike (callable-lipsync, then A2F on the GPU box); Owyn's reference recording and the fit to his curves.
+
+## 7. Questions for Owyn
+
+Answers tune the per-phoneme table, the prosody layer and the expression library (section 8). Short answers are fine;
+"I don't know, compare A/B" is a good answer too, and we'll build comparison strips for those.
+
+**How you speak**
+
+1. When you talk, does your mouth open wide or stay fairly small? Do people ever say you mumble, or that you're very
+   expressive?
+2. Do you show your top teeth, bottom teeth, both or neither when you talk normally? When you smile?
+3. Is your smile symmetric, or does one side go up more (which side)? Same question for raising an eyebrow.
+4. Do you lead with one side of your mouth when you talk (a slight lopsided habit)? Many people do.
+5. How much do your eyebrows move when you talk: a lot (punctuating words), some, or barely?
+6. Do you nod or tilt your head while making a point? While listening?
+7. How fast do you talk compared with most people? Do you pause a lot, or run sentences together?
+8. Any habits we should mirror in the face ("so...", "right?", a laugh at the end of sentences, pressing your lips
+   before you answer, looking up when you think)?
+
+**Specific sounds**
+
+9. On "five / very", does your lower lip visibly touch your top teeth, or is it subtle?
+10. On "she / choose", do your lips push forward noticeably?
+11. On "oh / go / know", do your lips round a lot or a little?
+12. Does your tongue show on "th" ("think", "that")?
+13. Anything in the current animation that looks "not you" even if it's technically correct (too precise, too
+    rubbery, too stiff)?
+
+**Expression and mood**
+
+14. Which emotions should Owyn show at all, and which never (e.g. no anger, no disgust, no sarcasm)? How strongly:
+    subtle, natural, or a bit theatrical for the installation?
+15. When you're amused, is it a closed-mouth smile, a grin, or a laugh? Do your eyes crinkle?
+16. When you're thinking hard or unsure, what does your face do (squint, purse lips, look away, scratch your beard)?
+17. When someone says something sad or serious, how do you react (soften, nod slowly, go still)?
+18. How playful should he be: deadpan, dry humour, or openly goofy? Does it change for kids vs adults?
+19. Should he react visibly to the visitor's mood (smile when they smile), and how much?
+
+**Recording and reference**
+
+20. Are you OK recording the section 5 script plus a few emotional takes (a laugh, a "hmm", surprise, a warm smile,
+    a sympathetic nod)? Same privacy rules: NAS only, analysed locally.
+21. Are there existing videos of you talking (talks, interviews) you'd want used as references, and are any
+    off-limits?
+
+## 8. Expression library (for later phases)
+
+Candidate facial actions to layer over speech (section 3's "speak through the expression"), driven by the
+conversation state, the sentiment work (owyn-5v7.9) and prosody. Each is a short recipe in ARKit-52 keys (weights are
+starting points at full intensity; scale to 0.3-0.6 for "subtle"; L/R means both sides), with the FACS action units it
+approximates, head and gaze behaviour, timing, and cautions. Mouth keys (smile, press, pucker, funnel, frown) are
+reduced while speech visemes are active, as now; brow, eye, cheek and head channels stay fully active during speech.
+
+| Expression | FACS | ARKit keys (weight) | Head / gaze | Timing | Use / caution |
+| --- | --- | --- | --- | --- | --- |
+| Warm smile | AU6+12 | mouthSmileL/R 0.5, cheekSquintL/R 0.4, eyeSquintL/R 0.2 | slight tilt, soft eye contact | onset 300 ms, hold, slow release | greetings, thanks; the cheek and eye crinkle makes it genuine (Duchenne) |
+| Polite smile | AU12 | mouthSmileL/R 0.3 | neutral | onset 200 ms | transitions; no eye crinkle |
+| Amused / chuckle | AU6+12+25 | mouthSmileL/R 0.7, cheekSquintL/R 0.6, eyeSquintL/R 0.4, jawOpen 0.15 in pulses | small head bob back | 2-3 jaw pulses at ~5 Hz | jokes; pair with a laugh clip; don't loop |
+| Grin (big) | AU6+12+25+26 | mouthSmileL/R 0.9, cheekSquintL/R 0.7, jawOpen 0.25, mouthUpperUpL/R 0.3 | head back slightly | fast onset | rare, high energy only |
+| Interested / curious | AU1+2+5 | browInnerUp 0.4, browOuterUpL/R 0.3, eyeWideL/R 0.2 | lean in, tilt 5-8° | onset 250 ms | listening to a new topic |
+| Thinking | AU4+14 plus gaze | browDownL/R 0.25, eyeSquintL/R 0.2, mouthPressL/R 0.3, mouthLeft or mouthRight 0.2 | gaze up to one side, slight head turn | hold 0.5-2 s | the existing thinking state; vary the side |
+| Considering / "hmm" | AU17+24 | mouthShrugLower 0.3, mouthPressL/R 0.4, browInnerUp 0.15 | slow nod or slight tilt | 0.5-1.5 s | before a nuanced answer |
+| Skeptical (playful) | AU2 one side + AU14 | browOuterUp (one side) 0.5, mouthDimple (same side) 0.3, eyeSquint (other side) 0.2 | head back slightly | 400 ms | teasing; keep it light, never at the visitor's expense |
+| Surprised (positive) | AU1+2+5+26 | browInnerUp 0.6, browOuterUpL/R 0.6, eyeWideL/R 0.5, jawOpen 0.2 | head back 3-5° | onset 120 ms, release 600 ms | "Oh wow!"; pair with intonation |
+| Confused | AU1+4, one-sided mouth | browDownL 0.3, browInnerUp 0.3, mouthRight 0.2, eyeSquintR 0.2 | tilt 8-10° | 300 ms | didn't hear, or an unclear question |
+| Concerned / empathetic | AU1+4+15, soft | browInnerUp 0.5, browDownL/R 0.15, mouthFrownL/R 0.15, mouthPressL/R 0.2 | slow nod, softer gaze | onset 500 ms | sad or serious topics; avoid overacting |
+| Sad (mild) | AU1+15+17 | browInnerUp 0.5, mouthFrownL/R 0.3, mouthShrugLower 0.2 | head down 3°, gaze down briefly | slow | rare; only in context (sentiment work) |
+| Sheepish / embarrassed | AU12+14 plus gaze | mouthSmileL/R 0.3, mouthPressL/R 0.2, mouthDimple (one side) 0.2 | gaze down to one side then back, small head shrug | 600 ms | self-deprecating humour ("I'm mostly pixels") |
+| Proud / pleased | AU12+24 | mouthSmileL/R 0.4, mouthPressL/R 0.2 | chin up (head pitch about 3°), steady eye contact | slow | talking about work or music |
+| Determined / emphatic | AU4+23 | browDownL/R 0.3, mouthPressL/R 0.3, jawForward 0.1 | firm nod on stress | on stressed syllables | making a point (leadership topics) |
+| Encouraging listener | AU1+12 | browInnerUp 0.2, mouthSmileL/R 0.25 | slow nods at phrase ends | continuous, low | while the visitor talks (backchannel) |
+| Nostalgic | AU12 plus gaze aversion | mouthSmileL/R 0.3, eyeSquintL/R 0.15 | gaze up and away, slow | 1-2 s | music history, MySpace days |
+| Agreement | head nod | mouthSmileL/R 0.2 | 2 nods, 8-10° | 0.6 s | "yeah", "right" |
+| Disagreement (gentle) | AU4 light plus head shake | browDownL/R 0.15, mouthPressL/R 0.2 | small shake, 5° | 0.6 s | "not quite"; never dismissive |
+| Excluded for now | AU9/10 (disgust), strong AU4+23 (anger), AU20 (fear) | - | - | - | off-brand for a public, friendly likeness; revisit only if Owyn asks |
+
+Implementation notes for when this is picked up:
+
+- Represent each expression as data (a small JSON library: keys and weights, head and gaze curves,
+  onset/hold/release), blended by priority and intensity, so the persona, sentiment and prosody layers can request
+  them without code changes.
+- Intensity comes from context: the LLM could tag a reply with a mood (a short additive `expression` hint in the
+  protocol), and the sentiment work reads the visitor. Smooth across turns so he doesn't flick between moods.
+- Add micro-expressions (100-200 ms flashes of interest or amusement) and blinks timed to phrase boundaries; vary
+  weights by about ±15 % and alternate sides for one-sided actions.
+- Evaluate with Owyn's emotional reference takes (question 20): fit each recipe's weights to his real curves, as
+  section 4 does for speech, then an A/B review with him.
+- Needs good brow, cheek and eye-squint shape keys on the head (check them with the shape audit,
+  `tools/lipsync/shapes.ts`), and ties into owyn-5v7.9 (sentiment-adaptive tone).
 
 [a2f]: https://github.com/NVIDIA/Audio2Face-3D
 [a2f-paper]: https://arxiv.org/abs/2508.16401

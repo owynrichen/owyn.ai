@@ -26,7 +26,7 @@ date.
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-23 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-23 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-24 |
-| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation | 2026-12-23 |
+| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, questions for Owyn, expression library | 2026-12-24 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-23 |
 
