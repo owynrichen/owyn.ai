@@ -31,6 +31,11 @@ Load `owyn-blender-conventions` first. Screenshots go to the share's `review/<id
 - Problems: note them on the asset's bead (no photos attached; link the share path instead) and send it back to `owyn-likeness` or `owyn-export`.
 - Pass: ask Owyn (next section). Approval is his decision only; record it on the bead (who, date, checklist), close the bead, and only then may `public/models/<id>.glb` be committed.
 
+## Blind A/B between heads
+
+`npm run rating:sheet -- --runs <a>,<b>[,<c>]` then, once Owyn has downloaded his answers, `npm run rating:import`
+(numbers only; see `docs/art/realism-loop.md`, "Owyn's ratings"). Don't open the session's images.
+
 ## Ask Owyn (every review step)
 
 Any step that needs Owyn's eyes or ears (art or not) does all of this, then tells him to open `review/index.html` on the share:

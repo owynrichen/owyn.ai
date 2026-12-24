@@ -59,7 +59,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `config/` | Guardrails, tool prompt and default persona |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |
-| `tools/` | Art, lip-sync, likeness, VAD, filler and knowledge tooling |
+| `tools/` | Art, lip-sync, likeness, rating, VAD, filler and knowledge tooling |
 | `deploy/` | Kubernetes and Argo CD manifests, SOPS-encrypted secrets |
 | `kiosk/` | Installation kiosk: installer, agent, units, policy ([guide](kiosk/README.md)) |
 | `docs/` | Plan, status, decisions, architecture and art docs |
@@ -83,6 +83,8 @@ environment.
 ```bash
 npm run typecheck
 npm run review:index   # one page of everything waiting for Owyn's review, written to the art share (review/index.html)
+npm run rating:sheet -- --runs b4,a11   # blind A/B sheet of two or more heads for Owyn, on the art share
+npm run rating:import  # store his answers (numbers only) and score the heads
 npm test              # vitest: client, server, tools and docs checks
 npm run build         # production client in dist/
 ```

@@ -322,3 +322,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 ## 2026-12-24: the beard is real strands (owyn-9ah.62)
 
 - The beard is real strands grown in the client from the head's existing maps (`src/strands.ts`), on WebGL2 at the high and mid tiers; fur shells stay only for the low tier — shells are flat from the front, whatever their thickness. Growing at load costs no GLB bytes and works on every head and face key; roots are morphed on the CPU into a small texture. Opaque ribbons with MSAA, not alpha-to-coverage, which left a dither pattern (owyn-9ah.62).
+
+## 2026-12-24: Owyn's A/B ratings are a static page and a numbers-only history (owyn-9ah.66)
+
+- A page on the share opened from disk, with a download and `npm run rating:import`, instead of a local server: nothing
+  has to run while Owyn rates, and the page's content security policy blocks all requests.
+- Pictures are copied under random names, so nothing visible says which head is which.
+- `data/art/realism-ratings.jsonl` keys heads by name and GLB sha256, so scores add up across sessions and runs
+  ([realism-loop](art/realism-loop.md#owyns-ratings)).

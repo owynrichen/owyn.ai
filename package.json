@@ -16,6 +16,8 @@
     "test": "vitest run",
     "art:likeness-test": "tsx tools/likeness/run.ts",
     "review:index": "tsx tools/review/index.ts",
+    "rating:sheet": "tsx tools/rating/sheet.ts",
+    "rating:import": "tsx tools/rating/import.ts",
     "server:prod": "bash scripts/server-prod.sh"
   },
   "dependencies": {

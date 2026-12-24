@@ -308,10 +308,33 @@ off for that question. Recalibrate when the model, the rubric or the kind of hea
 
 ### Owyn's ratings
 
-- Blind A/B page served locally: random order and sides, about 40 pairs a session, some repeated to measure his own
-  consistency (owyn-9ah.66, first session owyn-9ah.67).
-- When: once for calibration, at each loop checkpoint, and before any publish. Not every round.
-- Stored as run ids and choices. His word beats every metric; when they disagree, the metric changes.
+Built (owyn-9ah.66, `tools/rating/`): a blind A/B sheet opened from disk, no server and no network.
+
+```sh
+npm run rating:sheet -- --runs b4,b5,a11        # writes review/ratings/<session>/ on the share and refreshes the review index
+npm run rating:sheet -- --runs b4,a11 --dry-run # which runs and how many pairs, writes nothing
+npm run rating:import                           # after "Download answers": history, scores, agreement with the metrics
+```
+
+- **Heads:** `--runs` takes likeness run ids, or head names: the newest GPU, `v2`, all-features run of
+  `head-owyn-<name>.glb`, preferring one with `--realism` renders (check the printed run ids). Runs that differ in
+  shading or renderer are refused without `--allow-mixed`. Renders made with a different client can differ by more than
+  the head, so use runs of the same client.
+- **Views:** `--views front,q34,photos,open` (default the first three): the front, the two 3/4 views, each photo's pose
+  and the open mouth, all under neutral light. Both sides of a pair come from the same file of each run. Photos
+  themselves are not shown: Owyn is his own reference. There are no textured profiles or close-ups; click to zoom.
+- **Pairs:** `--pairs 40`, spread evenly over the head combinations, sides random; about 15 % come back later with the
+  sides swapped.
+- **Questions** (`--topics`): looks more like you, more like a real person, skin, beard, beard edge, eyes. Answers: left
+  or right, clearly or slightly, or can't tell. Keys 1-5 or arrows; answers are kept in the browser until downloaded.
+- **Stored** in `data/art/realism-ratings.jsonl`, one line per session: run ids, head names and GLB sha256, view names,
+  question, value -2..2 (> 0 prefers the second head) and the side it was on. No images. The session's mapping
+  (`session.json`) and picture copies (neutral file names) stay on the share.
+- **Results** (printed by the import over the whole history): a Bradley-Terry score per head and question ("clearly"
+  counts as a win, "slightly" as three quarters), how often repeated pairs got the same choice, and for each checklist
+  metric how often it prefers the head Owyn picked, where the two runs differ by more than twice its noise.
+- When: once for calibration, at each loop checkpoint, and before any publish. Not every round. First session:
+  owyn-9ah.67. His word beats every metric; when they disagree, the metric changes.
 
 ## Automation
 
@@ -369,7 +392,7 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | 1 | b5 skin texture: photo detail over the scan's low band, colour from the photos | owyn-9ah.64 | - |
 | 1 | **Owyn:** who may judge textured renders | owyn-9ah.65 | - |
 | 1 | **Owyn:** controlled photo set; close-ups | owyn-9ah.10, owyn-9ah.43 | - |
-| 2 | Rating page; **Owyn:** first session | owyn-9ah.66, owyn-9ah.67 | - |
+| 2 | Rating page (built); **Owyn:** first session | owyn-9ah.66, owyn-9ah.67 | - |
 | 2 | Repeatable suite job with stored noise | owyn-9ah.71 | - |
 | 2 | CI clay smoke | owyn-9ah.70 | - |
 | 2 | **Owyn:** higher-detail scan | owyn-9ah.74 | - |
