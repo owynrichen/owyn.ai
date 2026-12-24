@@ -4,6 +4,7 @@
 // Bilabials (PP) dominate strongly and suppress the jaw and the other shapes, so the lips really meet on p/b/m.
 // The audio's loudness envelope (when known) scales how far the mouth opens and keeps it shut in silence.
 import type { Viseme } from '../shared/protocol';
+import { refinedOnset } from './timing';
 
 export type VisemeWeights = Record<string, number>;
 
@@ -23,12 +24,16 @@ export type LipSyncOptions = {
   gain: number;
   /** per-frame smoothing time constant in the avatar (anti-jitter) */
   smoothMs: number;
+  /** how far a phoneme onset may move to meet the audio (src/timing.ts); 0 = the track's timing as is */
+  refineMs: number;
+  /** the track was forced-aligned offline (pre-baked clips): no onset or closure snapping */
+  aligned?: boolean;
   /** extra audio output latency to assume beyond what the AudioContext reports (Bluetooth may need ~150) */
   latencyMs: number;
 };
 
 export const DEFAULT_LIPSYNC: LipSyncOptions = {
-  anticipationMs: 40,
+  anticipationMs: 10,
   attackMs: 60,
   releaseMs: 90,
   closureDominance: 4,
@@ -36,6 +41,7 @@ export const DEFAULT_LIPSYNC: LipSyncOptions = {
   envelope: 0.6,
   gain: 1.25,
   smoothMs: 18,
+  refineMs: 60,
   latencyMs: 0,
 };
 
@@ -86,10 +92,10 @@ export class Envelope {
   }
 }
 
-/** Envelope of a whole decoded clip, skipping `skip` seconds (an MP3 decoder's priming silence). */
-export function envelopeOf(buf: { sampleRate: number; getChannelData(c: number): Float32Array }, skip = 0): Envelope {
+/** Envelope of a whole decoded clip (decoders drop the MP3 priming themselves). */
+export function envelopeOf(buf: { sampleRate: number; getChannelData(c: number): Float32Array }): Envelope {
   const e = new Envelope(buf.sampleRate);
-  e.add(buf.getChannelData(0).subarray(Math.round(skip * buf.sampleRate)));
+  e.add(buf.getChannelData(0));
   return e;
 }
 
@@ -130,6 +136,20 @@ function dominance(t: number, start: number, end: number, attack: number, releas
   return 1;
 }
 
+const onsets = new WeakMap<Viseme, number>();
+/** an item's onset, snapped to the audio once it has arrived (cached per item) */
+function onset(track: Viseme[], i: number, env: Envelope | null | undefined, o: LipSyncOptions): number {
+  const v = track[i]!;
+  if (!env || o.aligned || !(o.refineMs > 0)) return v.t;
+  let t = onsets.get(v);
+  if (t === undefined) {
+    const r = refinedOnset(track, i, env, o.refineMs / 1000);
+    if (r === null) return v.t;
+    onsets.set(v, (t = r));
+  }
+  return t;
+}
+
 /**
  * Mouth weights at `t` seconds of the track's audible clock: viseme_* blended by dominance plus `jawOpen`. `env` is
  * the loudness envelope of the same audio (optional).
@@ -155,9 +175,9 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
     const v = track[i]!;
     if (v.t > tt + 1.6 * attack) break;
     // a segment ends at the next item (a trailing one ends after a short hold)
-    let start = v.t;
-    let end = track[i + 1]?.t ?? v.t + 0.1;
-    if (v.viseme === 'viseme_PP' && env && o.envelope > 0) {
+    let start = onset(track, i, env, o);
+    let end = track[i + 1] ? onset(track, i + 1, env, o) : v.t + 0.1;
+    if (v.viseme === 'viseme_PP' && env && o.envelope > 0 && !o.aligned) {
       // centre the closure on the audio's dip, at least 50 ms long
       const shift = closureShift(env, start, end);
       const pad = Math.max(0, 0.05 - (end - start)) / 2;
@@ -208,11 +228,12 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
 
 /**
  * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipAhead= ?lipAttack= ?lipRelease=
- * ?lipJaw= ?lipEnv= ?lipGain= ?lipSmooth= ?lipLatency= (ms, or 0..1 for jaw/env).
+ * ?lipJaw= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
+ * ?lipLatency= (ms, or 0..1 for jaw/env).
  */
 export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URLSearchParams | null): LipSyncOptions {
   const o = { ...DEFAULT_LIPSYNC };
-  const map: Array<[keyof LipSyncOptions, string, string]> = [
+  const map: Array<[Exclude<keyof LipSyncOptions, 'aligned'>, string, string]> = [
     ['anticipationMs', 'lipAnticipationMs', 'lipAhead'],
     ['attackMs', 'lipAttackMs', 'lipAttack'],
     ['releaseMs', 'lipReleaseMs', 'lipRelease'],
@@ -220,6 +241,7 @@ export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URL
     ['envelope', 'lipEnvelope', 'lipEnv'],
     ['gain', 'lipGain', 'lipGain'],
     ['smoothMs', 'lipSmoothMs', 'lipSmooth'],
+    ['refineMs', 'lipRefineMs', 'lipRefine'],
     ['latencyMs', 'lipLatencyMs', 'lipLatency'],
   ];
   for (const [k, cfgKey, param] of map) {

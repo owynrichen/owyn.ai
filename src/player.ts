@@ -9,7 +9,6 @@ export type { VisemeWeights } from './lipsync';
 export const MAX_DELAY = 0.15;
 const FADE = 0.06;
 const GAP = 0.02; // silence between a filler and the reply
-const MP3_DELAY = 0.025; // decoder priming silence at the start of a decoded MP3 clip
 
 /**
  * The next word gap in a loudness envelope (RMS per 10 ms frame) from `from` seconds, within `within` seconds: the
@@ -135,7 +134,7 @@ export class SpeechPlayer {
     src.connect(gain).connect(this.gain);
     const start = ctx.currentTime + 0.02;
     src.start(start);
-    this.filler = { src, gain, start, end: start + buf.duration, track, env: envelopeOf(buf, MP3_DELAY) };
+    this.filler = { src, gain, start, end: start + buf.duration, track, env: envelopeOf(buf) };
     src.onended = () => {
       if (this.filler?.src === src) this.filler = null;
     };
@@ -156,7 +155,7 @@ export class SpeechPlayer {
     const now = ctx.currentTime;
     if (!f || now >= f.end) return at;
     if (f.end + GAP <= at + MAX_DELAY) return Math.max(at, f.end + GAP);
-    const gap = wordGap(f.env.values, now - f.start - MP3_DELAY, Math.max(0, at + MAX_DELAY - GAP - 0.02 - now));
+    const gap = wordGap(f.env.values, now - f.start, Math.max(0, at + MAX_DELAY - GAP - 0.02 - now));
     const stop = now + (gap ?? 0);
     const fade = gap === null ? FADE : 0.02;
     f.gain.gain.setValueAtTime(1, stop);
@@ -219,7 +218,7 @@ export class SpeechPlayer {
     const baseLatencyMs = Math.round((ctx.baseLatency || 0) * 1000);
     if (this.turnStart && now >= this.turnStart && now < this.nextTime + 0.2) return { t: now - this.turnStart, env: this.env?.at(now - this.turnStart) ?? null, outputLatencyMs, baseLatencyMs, source: 'reply' };
     const f = this.filler;
-    if (f && now < f.end + 0.2) return { t: now - f.start - MP3_DELAY, env: f.env.at(now - f.start - MP3_DELAY), outputLatencyMs, baseLatencyMs, source: 'filler' };
+    if (f && now < f.end + 0.2) return { t: now - f.start, env: f.env.at(now - f.start), outputLatencyMs, baseLatencyMs, source: 'filler' };
     return { t: 0, env: null, outputLatencyMs, baseLatencyMs, source: 'none' };
   }
 
@@ -231,7 +230,7 @@ export class SpeechPlayer {
     // keep sampling a little past the end so the release curve closes the mouth smoothly
     if (this.turnStart && t >= -0.2 && now < this.nextTime + 0.2) return this.track.length ? lipWeights(this.track, t, this.lip, this.env) : this.amplitudeWeights();
     const f = this.filler;
-    if (f && now < f.end + 0.2) return lipWeights(f.track, now - f.start - MP3_DELAY, this.lip, f.env);
+    if (f && now < f.end + 0.2) return lipWeights(f.track, now - f.start, { ...this.lip, aligned: true }, f.env);
     return {};
   }
 

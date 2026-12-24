@@ -11,7 +11,7 @@ be better."
 
 Sources: a shape-key audit of the shipped heads (`npx tsx tools/lipsync/shapes.ts public/models/<head>.glb`, new in
 this change: geometry only, no photos, no rendering), the timing measurement on the 15 filler clips
-(`npx tsx tools/lipsync/measure.ts`), and a code read of the mapper and blender. A rendered frame-strip review on the
+(`tools/lipsync/measure.ts`, since replaced by `eval.ts`), and a code read of the mapper and blender. A rendered frame-strip review on the
 clay/preview heads is the first follow-up bead (owyn-vwb.10), because the same tool is needed for every later
 evaluation.
 
@@ -167,7 +167,7 @@ measured against tier A on the same clips, then C if B wins on the metrics.
 
 ## 4. Evaluation
 
-Extend `tools/lipsync/measure.ts` and add a rendered frame-strip tool (headless Chromium, clay head, fixed camera,
+`tools/lipsync/eval.ts` (first written as an extension of `measure.ts`) and a rendered frame-strip tool (headless Chromium, clay head, fixed camera,
 60 fps PNG strips of known sentences and fillers, plus the per-frame weights as CSV). Metrics, per clip and overall:
 
 | metric | how | target |
@@ -213,6 +213,28 @@ eval uses. "f/v" needs a lower-lip tuck key (bead owyn-vwb.11).
 | jaw jerk rms, m/s^3 | below baseline | 341 | 277 |
 | same-phoneme peak spread, % (includes context) | > 0 | 50 | 50 |
 | lip asymmetry, % | 5-15 | 0.6 | 0.8 |
+
+**Timing (owyn-vwb.15).** Three causes of late or early mouths, found against the forced alignment:
+ElevenLabs gives the space before a word its own time although the word is already being spoken (onsets were 44 ms
+late; a word now starts two thirds of the way back into that space); decoded MP3 clips have their priming already
+removed, so the player's extra 25 ms skip made fillers late (removed); and the 40 ms anticipation was compensating for
+both (now 10). Onsets are then refined on the loudness envelope (live) or taken from MFA (pre-baked).
+
+| live phoneme onset error vs alignment | before | word boundaries | + refinement |
+|---|---|---|---|
+| mean abs, ms (bias) | 47.8 (+44) | 21.5 (-1) | 19.5 (-4) |
+
+| metric | baseline all / live | after timing all / live |
+|---|---|---|
+| p/b/m closed, % | 88.9 / 83.3 | 100 / 100 |
+| closure centre abs error, ms | 34.2 / 35.5 | 16.1 / 26.0 |
+| opening lag abs, ms | 29.5 / 18.8 | 16.6 / 7.5 |
+| clips with lag within 20 ms, % | 54 / 75 | 86 / 100 |
+| opening r | 0.70 / 0.58 | 0.72 / 0.58 |
+| stressed/unstressed jaw | 1.40 / 1.19 | 1.58 / 1.25 |
+
+The remaining prebaked clips outside 20 ms are very short ones ("hmm", "so") where the lag of a near-flat mouth curve
+is not meaningful.
 
 ## 5. Owyn's reference recording (ground truth)
 

@@ -148,6 +148,8 @@ export type VoiceTuning = {
   lipReleaseMs?: number;
   lipSmoothMs?: number;
   lipLatencyMs?: number;
+  /** how far a phoneme onset may move to meet the audio, ms (0 = off) */
+  lipRefineMs?: number;
   /** extra jawOpen on top of the viseme keys, and how much loudness scales the opening (0..1) */
   lipJaw?: number;
   lipEnvelope?: number;

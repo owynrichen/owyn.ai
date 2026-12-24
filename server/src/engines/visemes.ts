@@ -3,7 +3,7 @@
 // only closes (viseme_sil) at pauses and punctuation, not between every word. Coarticulation (blending, anticipation,
 // bilabial closure) is the client's job (src/lipsync.ts); this only says which shape is due when.
 import type { Viseme } from '../../../shared/protocol.ts';
-import { isFunctionWord, phonemesToSegments, wordPhonemes } from './phonemes.ts';
+import { isFunctionWord, phonemesToSegments, timedToSegments, wordPhonemes, type Segment, type TimedPhoneme } from './phonemes.ts';
 
 export const VISEMES = [
   'viseme_sil', 'viseme_PP', 'viseme_FF', 'viseme_TH', 'viseme_DD', 'viseme_kk', 'viseme_CH', 'viseme_SS',
@@ -16,6 +16,9 @@ export const PAUSE = 0.15;
 export type Alignment = { characters: string[]; starts: number[]; ends: number[] };
 /** one aligned word; `pause` is true when punctuation follows it (the mouth may close after it) */
 export type Word = { word: string; start: number; end: number; pause?: boolean };
+
+/** how much of the space before a word belongs to the word (fitted to the forced alignment, tools/lipsync/timing.ts) */
+const SPACE_SHARE = 2 / 3;
 
 const WORD_CHAR = /[\p{L}\p{N}'’-]/u;
 
@@ -35,15 +38,18 @@ export function wordsFromAlignment(a: Alignment, partial = false): { words: Word
     }
     let j = i;
     while (j < n && WORD_CHAR.test(a.characters[j]!)) j++;
-    if (j === n && partial) return { words, rest: i };
-    words.push({ word: a.characters.slice(i, j).join(''), start: a.starts[i] ?? 0, end: a.ends[j - 1] ?? a.starts[j - 1] ?? 0 });
+    // ElevenLabs gives the space before a word its own time, but the word is already being spoken in it (forced
+    // alignment puts word onsets earlier than the first letter's time): the word starts most of the way back into it
+    const space = i > 0 && a.characters[i - 1] === ' ' && (a.starts[i] ?? 0) - (a.starts[i - 1] ?? 0) < PAUSE ? i - 1 : i;
+    if (j === n && partial) return { words, rest: space };
+    words.push({ word: a.characters.slice(i, j).join(''), start: (a.starts[i] ?? 0) - SPACE_SHARE * ((a.starts[i] ?? 0) - (a.starts[space] ?? 0)), end: a.ends[j - 1] ?? a.starts[j - 1] ?? 0 });
     i = j;
   }
   return { words, rest: n };
 }
 
-/** Builds a viseme timeline (seconds, offset by `offset`) from aligned words. */
-export function wordsToVisemes(words: Word[], offset = 0, closeAtEnd = true): Viseme[] {
+/** A track under construction: repeats merge and a silence that would end after the next shape is dropped. */
+function timeline(offset = 0) {
   const out: Viseme[] = [];
   const push = (t: number, viseme: string, weight: number, phoneme?: string, stress?: number) => {
     const last = out.at(-1);
@@ -51,11 +57,43 @@ export function wordsToVisemes(words: Word[], offset = 0, closeAtEnd = true): Vi
     if (last && round(offset + t) <= last.t && last.viseme === 'viseme_sil') out.pop();
     out.push({ t: round(offset + t), viseme, weight: Math.round(weight * 100) / 100, ...(phoneme ? { phoneme } : {}), ...(stress !== undefined ? { stress } : {}) });
   };
+  const add = (s: Segment) => push(s.start, `viseme_${s.viseme}`, s.weight, s.phoneme, s.stress);
+  return { out, add, close: (t: number) => push(t, 'viseme_sil', 0) };
+}
+
+/** Builds a viseme timeline (seconds, offset by `offset`) from aligned words. */
+export function wordsToVisemes(words: Word[], offset = 0, closeAtEnd = true): Viseme[] {
+  const { out, add, close } = timeline(offset);
   words.forEach((w, i) => {
-    for (const s of phonemesToSegments(wordPhonemes(w.word), w.start, w.end, isFunctionWord(w.word))) push(s.start, `viseme_${s.viseme}`, s.weight, s.phoneme, s.stress);
+    for (const s of phonemesToSegments(wordPhonemes(w.word), w.start, w.end, isFunctionWord(w.word))) add(s);
     const next = words[i + 1];
-    if (next ? w.pause || next.start - w.end >= PAUSE : closeAtEnd) push(w.end, 'viseme_sil', 0);
+    if (next ? w.pause || next.start - w.end >= PAUSE : closeAtEnd) close(w.end);
   });
+  return out;
+}
+
+/**
+ * Builds a viseme timeline from forced-aligned phones (tools/lipsync/align.ts; silences are any other label), `words`
+ * (when known) saying which are function words. A word the aligner didn't know (`spn`) is spread over its span.
+ */
+export function phonesToVisemes(phones: TimedPhoneme[], words: Word[] = []): Viseme[] {
+  const { out, add, close } = timeline();
+  const speech = phones.filter((p) => /^([A-Z]+[0-9]?|spn)$/.test(p.phoneme));
+  const wordAt = (p: TimedPhoneme) => words.find((w) => (p.start + p.end) / 2 >= w.start - 0.1 && (p.start + p.end) / 2 <= w.end + 0.1);
+  let i = 0;
+  while (i < speech.length) {
+    // a run of phones without a pause between them, cut at the words the function-word rule needs
+    const word = wordAt(speech[i]!);
+    let j = i + 1;
+    while (j < speech.length && speech[j]!.start - speech[j - 1]!.end < PAUSE && wordAt(speech[j]!) === word) j++;
+    const run = speech.slice(i, j);
+    const demote = !!word && isFunctionWord(word.word);
+    const known = run.every((p) => p.phoneme !== 'spn');
+    for (const s of known ? timedToSegments(run, demote) : phonemesToSegments(wordPhonemes(word?.word ?? ''), run[0]!.start, run.at(-1)!.end, demote)) add(s);
+    const next = speech[j];
+    if (!next || next.start - run.at(-1)!.end >= PAUSE) close(run.at(-1)!.end);
+    i = j;
+  }
   return out;
 }
 

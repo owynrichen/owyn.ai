@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, type LipSyncOptions } from '../../src/lipsync.ts';
 import { MouthDriver } from '../../src/mouth.ts';
 import { ALIGNMENTS, type Alignments } from './align.ts';
-import { decodeAll, loadClips, MP3_DELAY, type Clip } from './audio.ts';
+import { decodeAll, loadClips, type Clip } from './audio.ts';
 import { loadLandmarks, type Pose } from './landmarks.ts';
 
 export const FPS = 60;
@@ -21,11 +21,11 @@ export type Frame = { t: number; w: Record<string, number>; p: Pose };
 
 export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSyncOptions, visemeKeys: boolean, pose: (w: Record<string, number>) => Pose): Frame[] {
   const env = new Envelope(rate);
-  env.add(pcm.subarray(Math.round(MP3_DELAY * rate)));
+  env.add(pcm);
   const driver = new MouthDriver();
   const frames: Frame[] = [];
   for (let t = -0.1; t < pcm.length / rate + 0.3; t += 1 / FPS) {
-    driver.setTarget(lipWeights(clip.track, t - MP3_DELAY, o, env), o.smoothMs);
+    driver.setTarget(lipWeights(clip.track, t, { ...o, aligned: clip.set === 'prebaked' }, env), o.smoothMs);
     driver.step(1 / FPS);
     const w: Record<string, number> = { ...EXPRESSION };
     driver.combine(w, visemeKeys);

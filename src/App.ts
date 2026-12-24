@@ -418,7 +418,7 @@ export function initApp(root: HTMLElement) {
     if (!fillersOn()) fillers.cancel();
     else if (metrics.started) ensureFillers();
   }
-  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLatency'];
+  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipRefine', 'lipLatency'];
   for (const k of VOICE_KEYS) store.on(k, applyVoice);
   void clientConfig().then(({ voice: t = {} }) => {
     serverVoice = t;
@@ -784,7 +784,7 @@ export function initApp(root: HTMLElement) {
     const o = voice.vad.o;
     const cam = camera.debugView().cfg;
     const lip = player.lip as unknown as Record<string, number>;
-    const lipKey: Record<string, string> = { lipAhead: 'anticipationMs', lipAttack: 'attackMs', lipRelease: 'releaseMs', lipJaw: 'jaw', lipEnv: 'envelope', lipGain: 'gain', lipSmooth: 'smoothMs', lipLatency: 'latencyMs' };
+    const lipKey: Record<string, string> = { lipAhead: 'anticipationMs', lipAttack: 'attackMs', lipRelease: 'releaseMs', lipJaw: 'jaw', lipEnv: 'envelope', lipGain: 'gain', lipSmooth: 'smoothMs', lipRefine: 'refineMs', lipLatency: 'latencyMs' };
     const m: Record<string, number | undefined> = {
       hangover: o.hangoverMs, extend: o.extendMs, pause: voice.pauseMs, vadprob: o.prob, bargeprob: o.bargeProb, bargems: o.bargeMs, lead: Math.round(player.lead * 1000),
       fillers: fillers.o.shortAfterMs, fillerHint: fillers.o.shortHintMs, fillerLong: fillers.o.longAfterMs,

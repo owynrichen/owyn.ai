@@ -3,10 +3,21 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { FillerManifest } from '../../shared/fillers.ts';
 import type { Viseme } from '../../shared/protocol.ts';
-import { wordsToVisemes } from '../../server/src/engines/visemes.ts';
+import { wordsFromAlignment, wordsToVisemes, type Alignment } from '../../server/src/engines/visemes.ts';
 import { CORPUS_DIR, CORPUS_JSON, type CorpusClip } from './corpus.ts';
 
-export const MP3_DELAY = 0.025;
+/** the corpus's word timings as the character alignment they came from (spaces fill the gaps between words) */
+function alignmentOf(words: CorpusClip['words']): Alignment {
+  const a: Alignment = { characters: [], starts: [], ends: [] };
+  const add = (c: string, start: number, end: number) => { a.characters.push(c); a.starts.push(start); a.ends.push(end); };
+  words.forEach((w, i) => {
+    if (i) add(' ', words[i - 1]!.end, w.start);
+    const d = (w.end - w.start) / w.word.length;
+    [...w.word].forEach((c, k) => add(c, w.start + k * d, w.start + (k + 1) * d));
+    if (w.pause) add(',', w.end, w.end);
+  });
+  return a;
+}
 
 export type Clip = {
   id: string;
@@ -23,7 +34,7 @@ export function loadClips(): Clip[] {
     .filter((c) => c.words?.length)
     .map((c): Clip => ({ id: c.id, set: 'prebaked', path: `public/fillers/${c.file}`, text: c.text, track: c.visemes }));
   const corpus: CorpusClip[] = existsSync(CORPUS_JSON) ? JSON.parse(readFileSync(CORPUS_JSON, 'utf8')) : [];
-  const live = corpus.map((c): Clip => ({ id: c.id, set: 'live', path: `${CORPUS_DIR}/${c.file}`, text: c.text, track: wordsToVisemes(c.words) }));
+  const live = corpus.map((c): Clip => ({ id: c.id, set: 'live', path: `${CORPUS_DIR}/${c.file}`, text: c.text, track: wordsToVisemes(wordsFromAlignment(alignmentOf(c.words)).words) }));
   return [...live, ...pre];
 }
 

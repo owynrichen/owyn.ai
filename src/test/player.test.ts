@@ -159,13 +159,13 @@ describe('SpeechPlayer filler hand-off', () => {
   it('cuts a longer filler at its next word gap, never holding the reply more than MAX_DELAY', () => {
     player.lead = 0.08;
     const buf = fillerBuf(1.5);
-    buf.getChannelData(0).fill(0, Math.round(0.6 * 24000), Math.round(0.7 * 24000)); // a word gap at 0.6-0.7 s (+ MP3 priming)
+    buf.getChannelData(0).fill(0, Math.round(0.6 * 24000), Math.round(0.7 * 24000)); // a word gap at 0.6-0.7 s
     player.playFiller(buf, []); // 10.02 .. 11.52
     ctx.currentTime = 10.5;
     player.begin(24000);
     player.addAudio(pcm(100));
     const stop = ctx.started[0]!.stoppedAt!;
-    expect(stop).toBeGreaterThan(10.6); // at the gap: 10.02 + 0.025 + 0.6 = 10.645, plus the 20 ms fade
+    expect(stop).toBeGreaterThan(10.6); // at the gap: 10.02 + 0.6 = 10.62, plus the 20 ms fade
     expect(stop).toBeLessThan(10.7);
     const reply = ctx.started.at(-1)!.at;
     expect(reply - (10.5 + 0.08)).toBeLessThanOrEqual(MAX_DELAY + 1e-9);
@@ -191,13 +191,13 @@ describe('SpeechPlayer filler hand-off', () => {
     expect(wordGap([0.2, 0.2], 0, 1)).toBe(null);
   });
 
-  it('reports the filler as playing on the audible clock (MP3 priming skipped)', () => {
+  it('reports the filler as playing on the audible clock (from its first decoded sample)', () => {
     player.playFiller(fillerBuf(1), []);
     expect(player.fillerPlaying).toBe(true);
     ctx.currentTime = 10.3;
     const d = player.debugInfo();
     expect(d.source).toBe('filler');
-    expect(d.t).toBeCloseTo(10.3 - 0.05 - 10.02 - 0.025, 6);
+    expect(d.t).toBeCloseTo(10.3 - 0.05 - 10.02, 6);
     ctx.currentTime = 11.1;
     expect(player.fillerPlaying).toBe(false);
   });

@@ -133,7 +133,10 @@ mouth weights every frame, the same way for replies and fillers and for any head
   (60) before it and falling `LIP_RELEASE_MS` (90) after it; overlapping segments blend by dominance
   (Cohen-Massaro). Tongue consonants (DD, kk, nn, SS, RR) and silence dominate weakly, so vowels shape the mouth
   through them; PP/FF dominate 4x.
-- **Anticipation**: the mouth leads the audio by `LIP_ANTICIPATION_MS` (40).
+- **Anticipation**: the mouth leads the audio by `LIP_ANTICIPATION_MS` (10).
+- **Onset refinement** (`src/timing.ts`, live replies only): each vowel, stop and fricative onset moves up to
+  `LIP_REFINE_MS` (60) onto the matching rise or fall of the loudness envelope. Pre-baked clips are not touched: their
+  tracks come from a forced alignment (below).
 - **Bilabials**: inside a p/b/m the lips are fully shut (viseme_PP to 1, jaw and other shapes suppressed), and the
   closure is moved onto the audio's quietest point within ±80 ms (ElevenLabs' character times are often 30-60 ms off).
 - **Loudness**: the envelope (RMS at 100 Hz of the PCM as it arrives, or of the decoded filler) scales the opening by
@@ -148,20 +151,11 @@ All knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=
 `?lipAttack=`, `?lipRelease=`, `?lipJaw=`, `?lipEnv=`, `?lipGain=` (1.25: coarticulation averages vowels down), `?lipSmooth=`, `?lipLatency=`. `?debug=1` also draws a live
 plot (bottom left) of the applied mouth weights and the envelope, with the reported output/base latency.
 
-Measured offline on the 12 spoken filler clips (`npx tsx tools/lipsync/measure.ts --before <old manifest>`: real
-audio decoded in headless Chrome, 60 fps simulation, device latency 0):
-
-| | before | after |
-| --- | --- | --- |
-| mouth vs loudness lag (best cross-correlation; + = late) | +33 ms | -9 ms |
-| correlation of mouth openness with loudness | 0.67 | 0.78 |
-| p/b/m closure centre vs audio closure (mean / mean abs) | +35 / 78 ms | +3 / 47 ms |
-| mouth openness at the audio closure (share of widest) | 0.18 | 0.00 |
-| peak viseme_PP | 0.43 | 0.92 |
-| openness in silence | 0.14 | 0.05 |
-
-On top of that the old player drew the mouth `outputLatency` early (~10-40 ms on laptop speakers, 150+ ms on
-Bluetooth); the new one compensates for what the browser reports.
+**Measuring and timing.** `npx tsx tools/lipsync/eval.ts` measures the lips on the head's geometry against the audio
+and its forced alignment (results: [lipsync-spec.md](lipsync-spec.md#42-results)); `tools/lipsync/strips.ts` renders
+clay frame strips. `tools/lipsync/align.ts` runs Montreal Forced Aligner offline over the test and pre-baked clips;
+`npm run fillers -- --revisemes` then times the filler and greeting tracks from those phones (run both after
+generating new clip audio). `tools/lipsync/timing.ts` reports live onset error against the alignment.
 
 ## Voice input
 

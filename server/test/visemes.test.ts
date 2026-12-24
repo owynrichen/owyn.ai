@@ -58,9 +58,9 @@ describe('alignmentToVisemes / VisemeStream', () => {
   const text = 'Hi mom, my pal.';
   const chars = [...text];
   const a = { characters: chars, starts: chars.map((_, i) => i * 0.06), ends: chars.map((_, i) => i * 0.06 + 0.06) };
-  it('cuts words from aligned characters and marks punctuation', () => {
+  it('cuts words from aligned characters (starting inside the space before) and marks punctuation', () => {
     const { words } = wordsFromAlignment(a);
-    expect(words.map((w) => [w.word, +w.start.toFixed(3), !!w.pause])).toEqual([['Hi', 0, false], ['mom', 0.18, true], ['my', 0.48, false], ['pal', 0.66, true]]);
+    expect(words.map((w) => [w.word, +w.start.toFixed(3), !!w.pause])).toEqual([['Hi', 0, false], ['mom', 0.14, true], ['my', 0.44, false], ['pal', 0.62, true]]);
   });
   it('applies the offset', () => {
     const v = alignmentToVisemes(a, 1);

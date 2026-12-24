@@ -5,9 +5,11 @@
 //     npm run fillers -- [--force] [id...]
 // After a mapper change, `npm run fillers -- --revisemes` re-derives every clip's visemes from its stored word timings
 // (or, for clips made before those were stored, recovers them from the old grapheme track) without any API call.
+// After generating new audio, run `npx tsx tools/lipsync/align.ts` and then --revisemes to time it from the forced
+// alignment.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { wordsFromAlignment, wordsToVisemes } from '../../server/src/engines/visemes.ts';
+import { phonesToVisemes, wordsFromAlignment, wordsToVisemes } from '../../server/src/engines/visemes.ts';
 import { wordsFromLegacyTrack } from './legacy.ts';
 import type { FillerClip, FillerManifest, GreetingClip } from '../../shared/fillers.ts';
 
@@ -28,13 +30,17 @@ const only = args.filter((a) => !a.startsWith('--'));
 mkdirSync(out, { recursive: true });
 const old: FillerManifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : { clips: [] };
 if (args.includes('--revisemes')) {
+  // forced-aligned phone timings (npx tsx tools/lipsync/align.ts) beat ElevenLabs' word timings where present
+  const aligned: Record<string, Array<[string, number, number]>> = existsSync('tools/lipsync/alignments.json') ? JSON.parse(readFileSync('tools/lipsync/alignments.json', 'utf8')) : {};
+  const visemes = (id: string, words: NonNullable<FillerClip['words']>) =>
+    aligned[id] ? phonesToVisemes(aligned[id].map(([phoneme, start, end]) => ({ phoneme, start, end })), words) : wordsToVisemes(words);
   for (const c of old.clips) {
     if (c.kind === 'breath') continue;
     c.words ??= wordsFromLegacyTrack(c.text, c.visemes);
-    c.visemes = wordsToVisemes(c.words);
+    c.visemes = visemes(c.id, c.words);
     console.log(`${c.id}: ${c.visemes.length} visemes`);
   }
-  for (const g of old.greetings ?? []) if (g.words) g.visemes = wordsToVisemes(g.words);
+  for (const g of old.greetings ?? []) if (g.words) g.visemes = visemes(g.id, g.words);
   writeFileSync(manifestPath, JSON.stringify(old, null, 1) + '\n');
   process.exit(0);
 }

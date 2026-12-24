@@ -86,6 +86,7 @@ export const SETTINGS: readonly SettingDef[] = [
   lip('lipEnv', 'lipEnv', 'Loudness envelope', 'How much loudness opens the mouth.', 0, 1, 0.01),
   lip('lipGain', 'lipGain', 'Gain', 'Overall mouth opening.', 0, 3, 0.05),
   lip('lipSmooth', 'lipSmooth', 'Smoothing', 'Morph smoothing.', 0, 200, 5, 'ms'),
+  lip('lipRefine', 'lipRefine', 'Onset refinement', "How far a phoneme's start may move to meet the audio (0 = off).", 0, 150, 5, 'ms'),
   lip('lipLatency', 'lipLatency', 'Latency', 'Extra audio latency compensation.', -200, 300, 5, 'ms'),
 
   // fillers

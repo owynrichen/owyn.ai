@@ -201,7 +201,7 @@ Details in [client.md](client.md).
 
 ## Testing
 
-`npm test` (vitest): VAD, voice-input controller, conversation state machine, voice-command matcher, gaze, G2P + viseme mapper, lip-sync coarticulation (bilabial closure, a rendered sentence timeline; `tools/lipsync/measure.ts` measures timing against real filler audio), sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
+`npm test` (vitest): VAD, voice-input controller, conversation state machine, voice-command matcher, gaze, G2P + viseme mapper, lip-sync coarticulation (bilabial closure, a rendered sentence timeline; `tools/lipsync/eval.ts` measures the lips against real audio), sentence chunker, SSE/NDJSON parsers, and the guards (limits, IP trust, spend
 state machine and persistence, Turnstile, moderation parsing, metering and moderation gating in the cascade). End to end against real services:
 `npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws` checks event order and prints time to first text and audio;
 `npx tsx scripts/smoke-voice.ts utterance.wav ws://...` streams a 16 kHz WAV as a voice turn and prints transcript and
