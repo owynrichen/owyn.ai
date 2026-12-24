@@ -234,6 +234,40 @@ the sideburn blend band carried into the scalp underlayer, soft trimmed edges fr
 **fins/short cards along the jaw and cheek silhouette** (shells show layering edge-on). Shells are the right
 choice for a 3-6 mm beard at every tier; strands are only worth it at the high and installation tiers.
 
+### Path B2: beard strands in WebGL2 (built, owyn-9ah.62)
+
+Supersedes Path B at the high and mid tiers. Owyn, 2026-12-24, on shells of the right thickness: "the beard still looks
+painted on". Shells only show depth at grazing angles; from the front, our default view, every layer lines up and the
+beard is a flat sheet, and its cut-out cells leave a speckled edge. No shell setting fixes that, so the beard is now
+hair geometry. Built in `src/strands.ts` ([client.md](../architecture/client.md), Hair).
+
+| Option | For | Against |
+| --- | --- | --- |
+| Strands baked in Blender with their own shape keys | full groom tools | 42k strands × 78 keys: far over the GLB budget; every head rebuilt for each change |
+| Strands in the GLB, roots bound by barycentrics | groom tools, small morph cost | a new export format and a rebuild per head |
+| **Strands grown in the client from the head's maps** (chosen) | no GLB bytes, works on every head and key at once, tuned without Blender | grown at load (0.2–0.4 s); limited to what the maps describe |
+| More or better cards | cheap | clumpy; the same painted look from the front |
+
+Measured with the realism checklist ([realism-loop.md](realism-loop.md); before = `real2-*-n1`, after = `beardfinal-*`):
+
+| Check (limit) | a9 | a10 | b3 |
+| --- | --- | --- | --- |
+| strand coherence (≥ 0.45) | 0.43 → 0.66 | 0.44 → 0.68 | 0.31 → 0.66 |
+| contrast vs photos, log2 (≥ -0.4) | -0.74 → -0.32 | -0.72 → -0.35 | -0.81 → **-0.54** |
+| apparent height, mm (≥ 3) | 2.2 → 3.6 | 1.9 → 3.9 | 2.0 → 3.3 |
+| edge specks per cm² (≤ 30) | 515 → 5 | 516 → 4 | 206 → 2 |
+| LPIPS beard (≤ 0.563) | 0.67 → 0.48 | 0.67 → 0.48 | 0.67 → 0.49 |
+| cheek edge width, mm (4-15) | 8.6 → **3.2** | 8.4 → **3.2** | 7.9 → **3.2** |
+| coverage error vs photos (≤ 0.15) | 0.16 → **0.21** | 0.17 → **0.22** | 0.26 → **0.20** |
+
+Bold = still fails. `hair.scalpGap` also fails, and wrongly: it counts forehead skin between the fine hairs in front of
+the hairline as a gap in the scalp. Frame time (dev Mac, headless Chrome, uncapped, a9, before → after): 390x844@2 high
+7.4 → 8.7 ms, mid 6.6 → 6.9, low unchanged; 1280x800 high 3.8 → 5.1, mid 3.5 → 3.8. No phone measured yet.
+
+Morphed roots come from a small CPU-filled texture: transform feedback isn't exposed by three.js, and sampling the
+full morph texture in the vertex shader would cost 3 vertices × every active key per strand vertex. A groom from the
+scan (owyn-9ah.30) can later replace the growing step and keep the storage, shader and tiers.
+
 ### Path C: WebGPU strands (high tier and installation)
 
 Feasibility (Dec 2026): WebGPU ships in Chrome/Edge (desktop and Android) and Safari 26 (iOS/iPadOS/macOS). Several
@@ -259,9 +293,9 @@ to TSL: that port is the main cost and should be a separate bead.
 
 | Tier | Scalp | Beard / moustache | Shading | Shadows | Motion |
 | --- | --- | --- | --- | --- | --- |
-| low (WebGL2, weak phones) | cards v2, single A2C pass | shells 2-4 | Marschner lite (R + MS), no TT | baked AO proxy | vertex-shader wind + springs |
-| mid (most phones, WebGL2 or WebGPU) | cards v2 + edge pass | shells 6-8 + jaw fins | full Marschner | baked proxy | springs → guide-skinned cards (CPU worker) |
-| high (desktop, iOS 26 A15+) | WebGPU strands 15-60k (cards v2 if WebGL2) | shells 12-16 + fins (strands optional) | full Marschner + DOM | 512² DOM | GPU guides (compute) |
+| low (WebGL2, weak phones) | cards v2, single A2C pass | shells 3 | Marschner lite (R + MS), no TT | baked AO proxy | vertex-shader wind + springs |
+| mid (most phones, WebGL2 or WebGPU) | cards v2 + edge pass | strands 20k (built) | full Marschner | baked proxy | springs → guide-skinned cards (CPU worker) |
+| high (desktop, iOS 26 A15+) | WebGPU strands 15-60k (cards v2 if WebGL2) | strands 42k (built, WebGL2) | full Marschner + DOM | 512² DOM | GPU guides (compute) |
 | installation (local RTX) | WebGPU strands 100k+, long-curly preset if Owyn wants | strands 30k + shells underlayer | full + DOM 1024² | DOM + contact shadow on skin | GPU guides + room wind |
 
 **Installation.** Use the same web client in a kiosk browser (Chrome, WebGPU, D3D12/Vulkan) at
@@ -405,7 +439,7 @@ fun, also tests curl); (7) WebGPU strands vs cards on his iPhone; (8) installati
 
 ## Decisions in this spec
 
-- Shells stay the beard's core on all tiers; strands only add on top at high/installation.
+- Beard: strands at high and mid, shells only at low (owyn-9ah.62; replaces "shells stay the core on all tiers").
 - The groom is the single source of truth; cards, shell maps, guides and strands are all derived from it.
 - Curl is a function of length inside one groom, not separate grooms.
 - Dynamics go springs → vertex wind → simulated guides (worker, then GPU), with the same guide data at every step.

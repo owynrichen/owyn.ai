@@ -26,6 +26,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
+| `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
 ## State machine
@@ -687,7 +688,32 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   into the covered samples, which made hair over skin see-through to the page behind the alpha canvas (a3 too):
   every alpha-tested material now uses custom blending (rgb replaced, alpha added; `coverageAlpha()`), so hair
   stays opaque over skin and soft only at the silhouette.
-- **Beard shells** (`src/beard.ts`, heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
+- **Beard strands** (`src/strands.ts`, high and mid tiers, heads with `_beard` attributes; owyn-9ah.62): the beard,
+  moustache, sideburns and a fringe along the hairline are real short hairs, grown in the client from the maps the GLB
+  already carries, so every head from a8b on gets them with no rebuild and no GLB bytes.
+  - *Growing* (`growStrands()`, once per head, about 0.2–0.4 s on the dev Mac; seeded, so always the same beard): evenly
+    spaced roots over the head's triangles by `_beard` density; length from `_beardlen` (8.5 mm × a density ramp without
+    it), ±25 %; direction from `_beardflow` combed down (the painted flow parts on the chin); 2.8 mm tufts that share a
+    lean, length and tone. The moustache takes its density, direction and trim line from the GLB's moustache cards,
+    which were cleared against the lips when the head was built. Grey hairs are picked one by one by `_beardgrey`.
+    Heads without a sideburn band (before b1) get one bridged from the temple hair to the beard. Left bare: the inside
+    of the mouth (the maps cover it), the ears, and lip skin that `jawOpen` drags into the opening.
+    Sparse short hairs run 9 mm past the painted edge on the cheeks and neck (`BEARD_FEATHER`), clear of the mouth.
+  - *Following the face*: a strand is a quadratic curve stored in its root triangle's own basis (edge 1, edge 2,
+    normal). `RootMorph` applies the morph targets on the CPU to the ~1,200 root vertices only (sparse deltas, ~0.3 ms,
+    skipped while no key changes) into a 128-wide RGBA32F texture; the vertex shader rebuilds the root frame from it.
+    One texture upload, no per-strand morph data; every key of every head works, including keys added later.
+  - *Drawing*: one instanced draw of camera-facing ribbons, `STRANDS_BY_TIER` high 42,000 × 5 segments, mid 20,000 × 3
+    (thicker), low none: the shells below. Opaque, tapered, never thinner than half a pixel, with MSAA for the edges.
+    Alpha-to-coverage was tried and dropped: GPUs dither it in a fixed screen pattern, so overlapping hairs never add
+    up to full cover and the jaw showed through as a checkerboard.
+  - *Shading*: per-strand tangent Marschner-lite (wrapped multiple scattering, weak R and TRT lobes), roots darker the
+    deeper the coat, the skin's baked AO, melanin colours as below with per-strand brightness.
+  - *Undercoat*: the skin under the hair gets one smooth blended tint that follows the density (`beard-undercoat`), so
+    there is no dithered edge; it also replaces the scalp's shell undercoat at these tiers.
+  - The facial-hair mesh then draws only brows and lashes (`beardLast()` + draw range). `setBeard(tier)` on the hair
+    handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
+- **Beard shells** (`src/beard.ts`, the low tier since owyn-9ah.62; heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
   carries per-vertex `_beard` (density 0..1, also scales the length so the edges are stubble), `_beardgrey`
   (grey-patch share) and `_beardflow` (unit growth direction) on `head`. The client draws the head's beard triangles
   again as one instanced draw of N shells (`SHELLS_BY_TIER`: high 12, mid 8, low 3; 0 in clay; a8b had 14/6/2), each instance pushed
@@ -742,7 +768,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   flutter. Weight per card (`hairWindW.x`): scalp 1 (base 0.7, flyaways 1.3), cards rooted low (sideburns, nape) down
   to 0.4, beard 0.1, moustache, brows, lashes 0; times (along the card)². Safety: the part pointing into the scalp
   (the card normal is the scalp's) is dropped and the offset is clamped to 12 mm × along, so roots never move and
-  nothing passes into the head. Beard shells sway along the skin only (normal part removed), 0.1 of the scalp (scalp
+  nothing passes into the head. Beard strands and shells sway along the skin only (normal part removed), 0.1 of the scalp (scalp
   undercoat 0.4) × shell height², clamped to 0.3 of the shell's height, so the coat never lifts off. Off with reduced
   motion (`hairGain` 0). Cost: ~12 ALU ops and 4 `sin` per hair vertex (no textures, no state, no CPU work beyond a
   vec4 uniform), the same on every tier. The likeness suite drives it with a fixed clock (`setTime`).

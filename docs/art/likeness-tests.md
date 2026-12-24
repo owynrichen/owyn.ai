@@ -126,6 +126,13 @@ DISTS MIT), created on first use or with `--setup --realism`. Textured renders s
 `--compare` uses only photos that have scores in both runs, marks a metric `better`/`worse` when it moves ≥ 3 %
 (and ≥ 0.001), and `REGRESSION` when it gets ≥ 6 % worse.
 
+### Beard clearance
+
+`npx tsx tools/likeness/beard-clearance.ts public/models/<id>.glb` (geometry only, no photos, no rendering): grows the
+client's strands and, for every face key at full weight, reports how deep any hair reaches into the mouth opening and
+how far the moustache stays above the upper lip. Fails above 1 mm. Heads whose `jawOpen` also moves the upper lip
+(before a10 / b3) need `--lips <the matching a10 / b3 GLB>` to locate the lip seam. Run it on every new head.
+
 ## Outputs and privacy
 
 - Share `review/likeness-tests/<run id>/`: `results.json` (per photo and aggregate, pose, raw edge values, GLB

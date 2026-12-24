@@ -319,3 +319,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Swapped onto finished heads** (a11, b4) instead of rebuilding them, so nothing else can differ from a10 / b3.
 - **Light in the mouth follows the morph weights** rather than a finer shadow map: the shadow map can't resolve a lip slit
   and blacked the teeth out before.
+## 2026-12-24: the beard is real strands (owyn-9ah.62)
+
+- The beard is real strands grown in the client from the head's existing maps (`src/strands.ts`), on WebGL2 at the high and mid tiers; fur shells stay only for the low tier — shells are flat from the front, whatever their thickness. Growing at load costs no GLB bytes and works on every head and face key; roots are morphed on the CPU into a small texture. Opaque ribbons with MSAA, not alpha-to-coverage, which left a dither pattern (owyn-9ah.62).

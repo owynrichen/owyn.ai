@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
+import { makeStrands, STRANDS_BY_TIER } from './strands';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
 /*
@@ -254,10 +255,25 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   // beard fur shells from the head mesh (heads with `_beard` attributes, a8b+)
   const headMesh = root.getObjectByName('head') as THREE.Mesh | undefined;
   const shells = headMesh?.isMesh ? makeBeardShells(headMesh, uniforms) : null;
-  shells?.setCount(SHELLS_BY_TIER.mid); // until the tier sets it (v1 skin never does)
-  /** Beard shell count (SHELLS_BY_TIER in src/beard.ts; 0 = off); no-op for heads without shell attributes. */
-  function setShells(n: number) {
-    shells?.setCount(n);
+  // the same beard as real strands (owyn-9ah.62); while they are drawn, the beard and moustache cards are not
+  const facial = meshes.find((m) => m.name === 'facial-hair');
+  let strands: ReturnType<typeof makeStrands> = null;
+  let cardsLeft = 0; // indices of the facial-hair cards that stay (brows, lashes) while strands are drawn
+  /**
+   * Beard coat per quality tier: strands, or the fur shells where a tier has none; 'off' = cards only. Nothing is
+   * drawn until the first call; the strands are grown then, as many as the tier needs.
+   */
+  function setBeard(tier: 'high' | 'mid' | 'low' | 'off') {
+    let n: number = tier === 'off' ? 0 : STRANDS_BY_TIER[tier];
+    if (n && shells && (!strands || strands.count < 0.9 * n)) {
+      strands?.dispose();
+      strands = makeStrands(headMesh!, facial, uniforms, n);
+      if (strands && facial && !cardsLeft) cardsLeft = beardLast(facial.geometry);
+    }
+    if (!strands) n = 0;
+    strands?.setCount(n);
+    shells?.setCount(tier === 'off' || n ? 0 : SHELLS_BY_TIER[tier]);
+    facial?.geometry.setDrawRange(0, n ? cardsLeft : Infinity);
   }
   /** Melanin knobs per region (dev tuning): [eumelanin, pheomelanin]; no effect on heads with painted colours. */
   function setMelanin(region: MelaninRegion, eu: number, pheo: number) {
@@ -267,7 +283,19 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   function setTime(t: number | null) {
     fixedTime = t;
   }
-  return { uniforms, update, setSoft, setShells, setMelanin, setTime, melanin, shells: !!shells, edges };
+  return { uniforms, update, setSoft, setBeard, setMelanin, setTime, melanin, shells: !!shells, edges };
+}
+
+/** Reorders the facial-hair triangles to brows and lashes first; returns how many indices those take. */
+function beardLast(g: THREE.BufferGeometry) {
+  const idx = g.index!, uv = g.getAttribute('uv');
+  const keep: number[] = [], beard: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = idx.getX(t), col = Math.floor(uv.getX(a) * 16); // atlas columns 10-13: beard and moustache
+    (col < 14 ? beard : keep).push(a, idx.getX(t + 1), idx.getX(t + 2));
+  }
+  g.setIndex([...keep, ...beard]);
+  return keep.length;
 }
 
 /**

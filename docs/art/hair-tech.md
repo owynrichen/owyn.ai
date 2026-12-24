@@ -10,6 +10,7 @@ length, density, tiers, dynamics and wind, evaluation).** This page remains the 
 
 Status: written 2026-12-23. Phase 1 steps 1–3 built 2026-12-23: realism metrics (owyn-9ah.27, likeness-tests.md),
 Marschner + melanin shading (owyn-9ah.28, head-owyn-a8a), beard shells (owyn-9ah.29, head-owyn-a8b).
+Beard strands 2026-12-24 (owyn-9ah.62): the shells are now only the low tier's beard, see the spec's Path B2.
 Flakes fix 2026-12-23 (owyn-9ah.40, head-owyn-a9): flow-field strand tangents and card-widened lobes in the client
 (per-card tangents gave each card its own glint), highlights toned to `hairSpec` 0.35, narrower longer overlapping
 scalp strips, a scalp shell undercoat, denser beard/sideburn shells, and an ear exclusion mask (`EAR_CLEAR`).

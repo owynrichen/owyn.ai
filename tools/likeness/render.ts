@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
-import { SHELLS_BY_TIER } from '../../src/beard';
 import { isHairMaterial, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
@@ -74,6 +73,7 @@ async function load(url: string) {
   morphs = parsed.morphs;
   hairCtl = parsed.hair;
   original.clear();
+  parsed.hair?.setBeard((query.get('tier') as 'high' | 'mid' | 'low' | null) ?? 'high');
   if (shading !== 'v1') await applySkin(model, parsed.hair);
   model.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -85,7 +85,7 @@ async function load(url: string) {
   return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length };
 }
 
-async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): void; setShells?(n: number): void } | null) {
+async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): void; setBeard?(tier: 'high' | 'mid' | 'low' | 'off'): void } | null) {
   const detail = await new THREE.TextureLoader().loadAsync(DETAIL_URL).catch(() => null);
   if (detail) {
     detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
@@ -100,7 +100,7 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
   for (const k of off) if (k in f) (f as Record<string, boolean>)[k] = false;
   eyeOcc?.set(f);
   hair?.setSoft(f.hairsoft);
-  hair?.setShells?.(SHELLS_BY_TIER.high);
+  hair?.setBeard?.((query.get('tier') as 'high' | 'mid' | 'low' | null) ?? 'high');
   head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail);
   const done = new Set<THREE.Material>();
   root.traverse((o) => {
@@ -151,7 +151,7 @@ function setView(v: View) {
   for (const [mesh, mat] of original) {
     const hairMesh = isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge || mesh.userData.eyeBand;
     mesh.material = v.clay || (v.clayHair && !hairMesh) ? clayMat : mat;
-    mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand))
+    mesh.visible = !(v.hideHair && (isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand))
       && !(v.bald && (isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge));
     if (v.pass) {
       mesh.visible = mesh.name === 'head';
