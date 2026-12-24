@@ -23,6 +23,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - `head-owyn-a10` (a9 + jaw, lip and tongue keys) and `head-owyn-b3` (b2 + the same), F/V and CH/SH
   reworked: owyn-vwb.21.
 - `head-owyn-a11` and `head-owyn-b4` (a10 / b3 + individual teeth, gums and a new tongue): owyn-9ah.78.
+- Expression library with Owyn's recipes (owyn-vwb.23, `docs/architecture/client.md` "Expressions"): clay clips in
+  `owyn.ai-assets/review/expressions/`.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).

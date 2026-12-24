@@ -7,6 +7,7 @@ import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import { rigOf, type Rig, type VisemeWeights } from './lipsync';
 import { MouthDriver } from './mouth';
 import { NO_PROSODY, type Prosody } from './prosody';
+import { ExpressionDirector } from './expressions';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
@@ -190,6 +191,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   const gaze = new Gaze();
   const life = new FaceLife();
+  const director = new ExpressionDirector();
+  let shown: string | null = null;
   let state: ConvState = 'intro';
 
   bindEyes(placeholder);
@@ -423,14 +426,19 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // emphasis plays with whatever is being heard, a filler included
     const lf = life.update(dt, gaze, prosody);
     const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
+    const ex = director.update(dt, state, life.phase);
+    if (director.player.current !== shown) {
+      shown = director.player.current;
+      if (shown && Math.random() < 0.5) life.blink();
+    }
 
     const all: Record<string, number> = { ...lf.morphs };
     for (const [k, v] of Object.entries(gp.morphs)) all[k] = (all[k] ?? 0) + v;
-    const mouthW = driver.combine(all);
+    const mouthW = driver.combine(all, ex.morphs);
     for (const k of Object.keys(mouthApplied)) delete mouthApplied[k];
     for (const [k, v] of Object.entries(mouthW)) if (v > 0.002) mouthApplied[k] = v;
 
-    pivot.rotation.set(-(gp.headPitch + lf.headPitch) + orbitPitch, gp.headYaw + lf.headYaw + orbitYaw, lf.headRoll, 'YXZ');
+    pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + orbitYaw, lf.headRoll + ex.roll, 'YXZ');
     pivot.position.y = -holder.position.y + lf.headY;
     pivot.position.z = -holder.position.z + lf.headZ;
     for (const { node, base } of eyes) {
@@ -517,6 +525,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       state = s;
       life.setState(s);
     },
+    /** when the face shows which expression (src/expressions.ts) */
+    expressions: director,
     /** attract mode: nobody there (the waiting idle) */
     setWaiting: (on: boolean) => life.setWaiting(on),
     /** attract mode: the greeting / nudge face */

@@ -1,0 +1,279 @@
+// The expression library (docs/architecture/lipsync-spec.md section 8): Owyn's measured expressions as data
+// (expressions.json), a player that runs one at a time (onset, hold, release, head pose, nods) and a director that
+// decides when: the thinking face, the visitor talking, the reply's words and now and then while idle. Never on every
+// sentence. The mouth keys give way to lip-sync in src/mouth.ts. Pure: the avatar and the eval drive it the same way.
+import library from './expressions.json';
+
+export type Expression = {
+  id: string;
+  label: string;
+  /** measured: Owyn's own take; provisional: not recorded, a candidate recipe */
+  source: string;
+  /** default intensity in use (his posed takes are full strength) */
+  level: number;
+  weights: Record<string, number>;
+  onsetMs: number;
+  holdMs: number;
+  releaseMs: number;
+  /** degrees: yaw to his left, pitch up, roll to his right shoulder */
+  head: { yaw: number; pitch: number; roll: number };
+  /** while held: swing (peak to peak, degrees) and rate; `shake` turns the head instead of nodding */
+  nod?: { deg: number; hz: number; shake?: boolean };
+  added?: string[];
+};
+
+export const EXPRESSIONS_LIBRARY: Expression[] = library.expressions as unknown as Expression[];
+const BY_ID = new Map(EXPRESSIONS_LIBRARY.map((e) => [e.id, e]));
+const ALIASES: Record<string, string> = { smile: 'warm', hmm: 'considering', press: 'considering', brow: 'listener', brows: 'listener', laugh: 'amused', surprise: 'surprised' };
+export const findExpression = (name: string): Expression | undefined => BY_ID.get(ALIASES[name] ?? name);
+
+const DEG = Math.PI / 180;
+/** his takes snap off in 130 ms (a posed face being dropped): in use nothing comes or goes faster than this (ms) */
+const MIN_ONSET = 150;
+const MIN_RELEASE = 350;
+/** reduced motion: slower, and the head stays still */
+const REDUCED_ONSET = 500;
+/** how fast a replaced expression leaves (ms) */
+const REPLACED_MS = 300;
+
+const ease = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
+
+export type ExpressionFrame = { morphs: Record<string, number>; yaw: number; pitch: number; roll: number };
+
+type Playing = { e: Expression; gain: number; age: number; onset: number; hold: number; release: number; delay: number };
+
+/** envelope 0..1 of a playing expression at its age (ms) */
+function level(p: Playing): number {
+  const a = p.age - p.delay;
+  if (a <= 0) return 0;
+  return Math.min(ease(a / p.onset), 1 - ease((a - p.onset - p.hold) / p.release));
+}
+
+export class ExpressionPlayer {
+  private playing: Playing[] = [];
+  reducedMotion = false;
+  /** the expression asked for last (null once it has ended) */
+  get current(): string | null {
+    return this.playing.at(-1)?.e.id ?? null;
+  }
+
+  /** Starts an expression (`gain` scales its level) and lets any other leave. Unknown names are ignored. */
+  play(name: string, gain = 1, delaySec = 0): boolean {
+    const e = findExpression(name);
+    if (!e) return false;
+    const delay = delaySec * 1000;
+    this.releaseAll(REPLACED_MS, delay);
+    this.playing.push({
+      e,
+      gain: e.level * gain,
+      age: 0,
+      delay,
+      onset: Math.max(this.reducedMotion ? REDUCED_ONSET : MIN_ONSET, e.onsetMs),
+      hold: e.holdMs,
+      release: Math.max(MIN_RELEASE, e.releaseMs),
+    });
+    return true;
+  }
+
+  /** Lets everything go (barge-in, a new turn). */
+  stop(releaseMs = REPLACED_MS) {
+    this.releaseAll(releaseMs, 0);
+  }
+
+  private releaseAll(releaseMs: number, afterMs: number) {
+    this.playing = this.playing.filter((p) => p.age > p.delay); // never started: drop
+    for (const p of this.playing) {
+      const into = p.age - p.delay;
+      if (into >= p.onset + p.hold) continue; // already leaving
+      // end the hold where the next one starts; keep the level continuous by shortening the onset if still rising
+      if (into + afterMs < p.onset) {
+        p.gain *= ease((into + afterMs) / p.onset);
+        p.onset = Math.max(1, into + afterMs);
+      }
+      p.hold = Math.max(0, into + afterMs - p.onset);
+      p.release = releaseMs;
+    }
+  }
+
+  update(dt: number): ExpressionFrame {
+    const out: ExpressionFrame = { morphs: {}, yaw: 0, pitch: 0, roll: 0 };
+    for (const p of this.playing) p.age += dt * 1000;
+    this.playing = this.playing.filter((p) => p.age - p.delay < p.onset + p.hold + p.release);
+    for (const p of this.playing) {
+      const k = level(p) * p.gain;
+      if (k <= 0) continue;
+      for (const [key, w] of Object.entries(p.e.weights)) out.morphs[key] = (out.morphs[key] ?? 0) + w * k;
+      if (this.reducedMotion) continue;
+      out.yaw += p.e.head.yaw * DEG * k;
+      out.pitch += p.e.head.pitch * DEG * k;
+      out.roll += p.e.head.roll * DEG * k;
+      const n = p.e.nod;
+      if (!n) continue;
+      const swing = (n.deg / 2) * DEG * Math.sin((2 * Math.PI * n.hz * Math.max(0, p.age - p.delay)) / 1000) * level(p);
+      if (n.shake) out.yaw += swing;
+      else out.pitch += swing;
+    }
+    return out;
+  }
+}
+
+/** Reply cues: the first that matches a sentence wins. `gain` < 1 plays it smaller. */
+const CUES: ReadonlyArray<{ re: RegExp; id: string; gain?: number; smile?: boolean }> = [
+  { re: /\b(sorry to hear|that('s| is) (really )?(hard|tough|rough|awful)|condolences|so sorry)\b/i, id: 'concerned' },
+  { re: /\b(ha(ha)+|heh|that('s| is) funny|hilarious|joke|joking|kidding)\b/i, id: 'amused', smile: true },
+  { re: /\b(pixels|digital (twin|version|me)|just a(n)? (ai|computer|program))\b/i, id: 'sheepish' },
+  { re: /\b(not quite|not really|i('d| would) disagree|i don't think so)\b/i, id: 'disagree' },
+  { re: /\b(back in the day|myspace|i used to|those days)\b/i, id: 'nostalgic' },
+  { re: /\b(hmm+|not sure|hard to say|let me think|it depends|good question)\b/i, id: 'considering', gain: 0.8 },
+  { re: /\b(wow|no way|really\?)/i, id: 'surprised', gain: 0.6 },
+  { re: /\b(proud|shipped|we built|my team)\b/i, id: 'proud', smile: true, gain: 0.8 },
+  { re: /\b(awesome|amazing|fantastic|love (it|that|this)|favou?rite)\b/i, id: 'grin', smile: true, gain: 0.8 },
+  { re: /\b(thanks|thank you|nice to meet|great to (meet|see|hear))\b|^\s*(hi|hey|hello)\b/i, id: 'warm', smile: true },
+  { re: /^\s*(yeah|yes|yep|absolutely|definitely|totally|exactly|for sure)\b/i, id: 'agree', smile: true, gain: 0.8 },
+];
+/** the visitor saying something sad: Owyn looks concerned and doesn't smile at the answer */
+const SAD = /\b(died|passed away|funeral|cancer|diagnos\w+|lost my|laid off|got fired|divorce|depress\w+|i('m| am) (so |really |very )?(sad|lonely|anxious|struggling))\b/i;
+
+export const cueFor = (sentence: string) => CUES.find((c) => c.re.test(sentence));
+
+/** at most this many reply cues per turn, and this long (s) between any two cued or idle expressions */
+const CUES_PER_TURN = 2;
+const GAP_S = 9;
+/** not every match shows */
+const CHANCE = 0.75;
+/** how fast a reply is spoken, to place a cue at its sentence (characters per second) */
+const CHARS_PER_S = 15;
+/** idle: seconds between small expressions; hearing: how long the visitor talks before the brows may go up */
+const IDLE_MIN_S = 25;
+const IDLE_SPAN_S = 30;
+const LISTEN_AFTER_S = 3.5;
+
+export type DirectorState = 'intro' | 'idle' | 'hearing' | 'thinking' | 'speaking';
+
+export class ExpressionDirector {
+  private t = 0;
+  private lastAt = -GAP_S;
+  private lastId = '';
+  private nextIdle: number;
+  private state: DirectorState = 'intro';
+  private since = 0;
+  private listened = false;
+  private considered = false;
+  private sad = false;
+  private reply = '';
+  private read = 0;
+  private cues = 0;
+  private speakStart = -1;
+  /** ?expr=: this one (or `all`) on a loop, nothing else */
+  private forced: { ids: string[]; gain: number; i: number; next: number } | null = null;
+
+  constructor(readonly player: ExpressionPlayer = new ExpressionPlayer(), private rand: () => number = Math.random) {
+    this.nextIdle = IDLE_MIN_S;
+  }
+
+  /** `name`, `name:gain` or `all` on a loop, `off` for none at all, null for the normal triggers. */
+  force(spec: string | null) {
+    this.forced = null;
+    if (!spec) return this.player.stop();
+    const [name = '', g] = spec.split(':');
+    const ids = name === 'all' ? EXPRESSIONS_LIBRARY.map((e) => e.id) : findExpression(name) ? [name] : [];
+    if (name === 'off') this.player.stop();
+    if (ids.length || name === 'off') this.forced = { ids, gain: Number(g) || 1, i: 0, next: this.t };
+  }
+
+  /** Once now (the debug buttons). */
+  fire(id: string) {
+    this.player.play(id);
+  }
+
+  /** A new question: forget the last reply. */
+  newTurn() {
+    this.reply = '';
+    this.read = this.cues = 0;
+    this.speakStart = -1;
+    this.sad = false;
+    this.considered = false;
+  }
+
+  /** Barge-in or stop: the face lets go. */
+  interrupt() {
+    this.newTurn();
+    if (!this.forced) this.player.stop();
+  }
+
+  visitorSaid(text: string) {
+    this.sad = SAD.test(text);
+  }
+
+  replyDelta(text: string) {
+    this.reply += text;
+  }
+
+  private play(id: string, gain: number, delay = 0) {
+    // ±15 % so it never looks the same twice
+    if (!this.player.play(id, gain * (0.85 + this.rand() * 0.3), delay)) return;
+    this.lastId = id;
+    this.lastAt = this.t + delay;
+  }
+
+  private free(id: string, delay = 0) {
+    return this.t + delay - this.lastAt >= GAP_S && id !== this.lastId;
+  }
+
+  /** `thinking`: life.ts's sub-phase. */
+  update(dt: number, state: DirectorState, thinking: string | null = null): ExpressionFrame {
+    this.t += dt;
+    const t = this.t;
+    if (state !== this.state) {
+      const was = this.state;
+      this.state = state;
+      this.since = t;
+      this.listened = false;
+      if (state === 'hearing' && was !== 'thinking') this.newTurn();
+      if (state === 'speaking') this.speakStart = t;
+      this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
+    }
+    const f = this.forced;
+    if (f) {
+      if (f.ids.length && t >= f.next) {
+        const id = f.ids[f.i++ % f.ids.length]!;
+        this.player.play(id, f.gain);
+        const e = findExpression(id)!;
+        f.next = t + (Math.max(MIN_ONSET, e.onsetMs) + e.holdMs + Math.max(MIN_RELEASE, e.releaseMs)) / 1000 + 0.8;
+      }
+      return this.player.update(dt);
+    }
+
+    if (state === 'thinking' && thinking === 'considering' && !this.considered) {
+      this.considered = true;
+      if (this.sad) this.play('concerned', 0.8);
+      else if (this.rand() < 0.5) this.play(this.rand() < 0.6 ? 'considering' : 'thinking', 0.7);
+    }
+    if (state === 'hearing' && !this.listened && t - this.since >= LISTEN_AFTER_S) {
+      this.listened = true;
+      if (this.free('listener') && this.rand() < 0.35) this.play('listener', 0.7);
+    }
+    if (state === 'speaking') this.readReply();
+    if (state === 'idle' && t >= this.nextIdle) {
+      this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
+      const id = this.rand() < 0.6 ? 'polite' : 'interested';
+      if (!this.player.reducedMotion && this.free(id)) this.play(id, 0.6);
+    }
+    return this.player.update(dt);
+  }
+
+  /** Looks for a cue in each whole sentence of the reply and schedules it for about when it is said. */
+  private readReply() {
+    const sentence = /[^.!?]*[.!?]+/g;
+    sentence.lastIndex = this.read;
+    for (let m = sentence.exec(this.reply); m; m = sentence.exec(this.reply)) {
+      this.read = sentence.lastIndex;
+      const cue = cueFor(m[0]);
+      if (!cue || (this.sad && cue.smile) || this.cues >= CUES_PER_TURN) continue;
+      const delay = Math.max(0, this.speakStart + m.index / CHARS_PER_S - this.t);
+      if (!this.free(cue.id, delay) || this.rand() >= CHANCE) continue;
+      this.cues++;
+      this.play(cue.id, cue.gain ?? 1, delay);
+    }
+  }
+}

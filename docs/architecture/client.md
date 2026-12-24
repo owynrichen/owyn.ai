@@ -15,6 +15,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `ui.ts` | DOM shell, first-run moment, hidden panel, reveal gestures, settings (localStorage `owyn.settings`). |
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
+| `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
@@ -192,6 +193,31 @@ clay frame strips. `tools/lipsync/align.ts` runs Montreal Forced Aligner offline
 `npm run fillers -- --revisemes` then times the filler and greeting tracks from those phones (run both after
 generating new clip audio). `eval.ts --profile generic` measures the old table; `tools/lipsync/fit.ts` refits Owyn's from
 his reference video. `tools/lipsync/timing.ts` reports live onset error against the alignment.
+
+## Expressions
+
+[Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases). `expressions.json` is data: per expression,
+ARKit weights, onset / hold / release, head pose, nods and a default level (measured from Owyn, or marked
+`provisional`). `ExpressionPlayer` runs one at a time, adds it on top of idle life, gaze and prosody, and fades the
+previous one out (300 ms). `ExpressionDirector` decides when:
+
+| trigger | expression |
+| --- | --- |
+| thinking passes 2.5 s (`considering` phase) | half the time: considering or thinking at 0.7 |
+| the visitor has talked for 3.5 s | sometimes (35 %): encouraging listener (brows) |
+| a sentence of the reply matches a cue (`CUES` in `expressions.ts`: thanks and hellos, jokes, "hmm, it depends", "yeah", "not quite", "back in the day", "digital twin", "proud", "amazing", "wow", sad news) | that expression, 75 % of the time, placed at about when the sentence is said (15 characters a second from `audio.start`) |
+| the visitor's words are sad (`SAD`) | concerned while thinking; no smiles cued in that answer |
+| idle for 25-55 s | a small polite smile or interest (not with reduced motion) |
+
+So he never reacts to every sentence: at most two cues a reply, 9 s between expressions, never the same one twice in a
+row, intensity ±15 %, and half the onsets come with a blink. Barge-in and Stop let the face go. **Under speech**
+(`mouth.ts`): brows, eyes and cheeks stay; the mouth gives way completely to p/b/m, f/v and ch/sh, smile, frown and
+dimple keep two thirds otherwise (less when rounding), and lip lifts, press, roll and jaw wait until he stops.
+**Reduced motion**: no head pose or nods, onsets at least 500 ms, no idle expressions.
+
+Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
+stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug
+group has a button per expression. `tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
 
 ## Voice input
 
@@ -854,6 +880,8 @@ types, bad colours, duplicate ids and unknown HDRIs):
 
 ## Testing
 
+- `src/test/expressions.test.ts`: the library keeps the measured weights, envelopes, replacement, reduced motion, the
+  mouth under closures and f/v, and the director's rate limits and sad-news rule.
 - `npm test`: `src/test/voice.test.ts` (energy VAD, voice controller, state machine, command matcher, gaze),
   `src/test/vad.test.ts` (neural VAD state machine on synthetic probability/energy sequences: start, hysteresis,
   hangover, extension, barge-in; `VoiceInput` with an asynchronous scorer: ordering, stalls, fallback) and

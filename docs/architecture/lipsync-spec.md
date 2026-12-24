@@ -605,19 +605,29 @@ Where he differs from the candidates:
 - **"Sad" and "nostalgic" are slow and lift the chin**; no mouth frown in either.
 - **"Gentle disagreement" is his strongest frown** (brows down 0.6): play it well below full strength.
 
-Implementation notes for when this is picked up:
+### 8.2 What is built (owyn-vwb.23)
 
-- Represent each expression as data (a small JSON library: keys and weights, head and gaze curves,
-  onset/hold/release), blended by priority and intensity, so the persona, sentiment and prosody layers can request
-  them without code changes.
-- Intensity comes from context: the LLM could tag a reply with a mood (a short additive `expression` hint in the
-  protocol), and the sentiment work reads the visitor. Smooth across turns so he doesn't flick between moods.
-- Add micro-expressions (100-200 ms flashes of interest or amusement) and blinks timed to phrase boundaries; vary
-  weights by about ±15 % and alternate sides for one-sided actions.
-- Evaluate with Owyn's emotional reference takes (question 20): fit each recipe's weights to his real curves, as
-  section 4 does for speech, then an A/B review with him.
-- Needs good brow, cheek and eye-squint shape keys on the head (check them with the shape audit,
-  `tools/lipsync/shapes.ts`), and ties into owyn-5v7.9 (sentiment-adaptive tone).
+`src/expressions.json` holds the library: the 16 measured takes of 8.1 with their weights, timing and head pose, plus
+`surprised`, `concerned` and `thinking` (his take was interrupted) as **provisional** candidate recipes. Each has a
+default `level` (how strongly it plays in conversation: 0.45 for gentle disagreement, mostly 0.6-0.8); `cheekSquint`
+is added to the three big smiles from the candidates. `src/expressions.ts` plays and triggers them, and
+[client.md](client.md#expressions) describes the triggers, layering and debug controls. No protocol change: reply cues
+are read from `reply.text.delta` on the client.
+
+Decisions: onsets and releases are floored (150 / 350 ms) because his 130 ms releases are a posed face being dropped;
+one-sided actions keep his sides (likeness) instead of alternating; variation is ±15 % of intensity.
+
+**Lip-sync eval** (`eval.ts --expr all`: each expression held at full measured strength through all 32 clips, a11 and
+b4): p/b/m closed, closure timing, f/v tuck, incisor contact and teeth shown, and ch/sh/zh/jh flare and squareness are
+identical to the run without one. What moves: rounded vowels up to 2.6 points wider (all still within 85 %) and, for
+the expressions that part the lips or drop the jaw (grin, surprised), the loudness correlation, because they show in the
+silence around each clip.
+
+**Against Owyn's takes** (`exprs.ts read`, MediaPipe on clay renders): the reading can only be trusted for the mouth
+corners and the lip press. Our clay head reads 0.3-0.8 for his 0.8-0.9 smiles (grin and proud closest, warm smile
+lowest, b4 lower than a11), and about 0 for brows, eye widening, upper-lip lift, shrug and roll, although those keys
+move the mesh 3.5-10 mm (hair kept for brows changes nothing). So the weights are his as measured, not re-fitted to
+the reading; his review decides the strength.
 
 [a2f]: https://github.com/NVIDIA/Audio2Face-3D
 [a2f-paper]: https://arxiv.org/abs/2508.16401

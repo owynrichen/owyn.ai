@@ -148,6 +148,7 @@ export const SETTINGS: readonly SettingDef[] = [
   // debug
   { key: 'debug', url: ['debug'], group: 'debug', type: 'bool', default: false, label: 'Debug overlay', help: 'State, FPS, VAD, latency, lip plot; also shows every setting.', apply: 'reload' },
   { key: 'camdebug', url: ['camdebug'], group: 'debug', type: 'bool', default: null, label: 'Camera debug window', help: 'Auto: on with the debug overlay.', apply: 'live' },
+  { key: 'expr', url: ['expr'], group: 'debug', type: 'string', default: null, pattern: /^[a-z]+(:[0-9]+(\.[0-9]+)?)?$/i, label: 'Expression', help: 'Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once.', apply: 'live', debugOnly: true },
   { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },
   { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (e.g. window, gallery, dramatic).', apply: 'reload' },
   { key: 'preset', url: ['preset'], group: 'debug', type: 'string', default: null, maxLength: 20000, label: 'Preset (JSON or /scenes/ path)', help: 'Wins over the scene preset.', apply: 'reload' },

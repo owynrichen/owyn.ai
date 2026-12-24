@@ -330,3 +330,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - Pictures are copied under random names, so nothing visible says which head is which.
 - `data/art/realism-ratings.jsonl` keys heads by name and GLB sha256, so scores add up across sessions and runs
   ([realism-loop](art/realism-loop.md#owyns-ratings)).
+
+## 2026-12-24: expressions are data, triggered on the client (owyn-vwb.23)
+
+- **Reply cues are read from the reply text in the client**, not sent by the server or tagged by the LLM: no protocol or
+  prompt change, and a wrong or missed cue costs nothing. An `expression` hint in the protocol can be added later.
+- **The mouth of an expression yields to speech** (completely to p/b/m, f/v and ch/sh), so lip-sync metrics don't move.
+- **Weights are Owyn's as measured**, not scaled to what MediaPipe reads back off our clay head, which is blind to brows,
+  lip lift and roll; default strengths are lower than his posed takes and are his to judge.

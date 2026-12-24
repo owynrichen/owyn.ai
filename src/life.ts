@@ -123,6 +123,11 @@ export class FaceLife {
     if (this.blinkStart < 0) this.blinkStart = this.t;
   }
 
+  /** A blink now (with an expression's onset). */
+  blink() {
+    if (this.blinkStart < 0) this.blinkStart = this.t;
+  }
+
   /** The thinking sub-phase (null outside thinking). */
   get phase(): ThinkPhase | null {
     return this.state === 'thinking' ? thinkPhase(this.t - this.stateSince) : null;

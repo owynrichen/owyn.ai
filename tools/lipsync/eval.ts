@@ -3,10 +3,13 @@
 // audio and its forced alignment (tools/lipsync/align.ts). No rendering, no photos.
 // Usage: npx tsx tools/lipsync/eval.ts [--head public/models/head.glb] [--out <dir>] [--opts '{"gain":1}']
 //   --out: also writes metrics.json and one CSV of per-frame weights and measurements per clip
+//   --expr <id|all>[:gain]: hold that expression (src/expressions.json) through every clip, at gain x its measured
+//     weights; `all` runs each one in turn and prints the metrics side by side
 //   --clips a,b: only these; --profile owyn|generic: whose way of speaking (src/lipprofile.ts, default owyn)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
 import { PROFILES } from '../../src/lipprofile.ts';
+import { EXPRESSIONS_LIBRARY, findExpression } from '../../src/expressions.ts';
 import { MouthDriver } from '../../src/mouth.ts';
 import { ALIGNMENTS, type Alignments } from './align.ts';
 import { decodeAll, loadClips, type Clip } from './audio.ts';
@@ -25,7 +28,7 @@ const FLARED = (p: Pose) => p.protr >= 3 && p.square >= 0.75 && p.width >= 0.62 
 
 export type Frame = { t: number; w: Record<string, number>; p: Pose };
 
-export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSyncOptions, pose: (w: Record<string, number>) => Pose): Frame[] {
+export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSyncOptions, pose: (w: Record<string, number>) => Pose, expression?: Record<string, number>): Frame[] {
   const env = new Envelope(rate);
   env.add(pcm);
   const driver = new MouthDriver();
@@ -34,7 +37,7 @@ export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSync
     driver.setTarget(lipWeights(clip.track, t, { ...o, aligned: clip.set === 'prebaked' }, env), o.smoothMs);
     driver.step(1 / FPS);
     const w: Record<string, number> = { ...EXPRESSION };
-    driver.combine(w);
+    driver.combine(w, expression);
     frames.push({ t, w, p: pose(w) });
   }
   return frames;
@@ -215,6 +218,23 @@ if (process.argv[1]?.endsWith('eval.ts')) {
   const { loadMeshes } = await import('./geom.ts');
   const keys = (await loadMeshes(headFile)).get('head')!.morphTargetDictionary!;
   o.rig = rigOf((k) => k in keys);
+  const expr = opt('--expr');
+  if (expr) {
+    const [name = '', gain] = expr.split(':');
+    const list = name === 'all' ? EXPRESSIONS_LIBRARY : [findExpression(name)!];
+    const table: Record<string, Summary> = {};
+    for (const e of [null, ...list]) {
+      const w = e && Object.fromEntries(Object.entries(e.weights).map(([k, v]) => [k, v * (Number(gain) || 1)]));
+      const ms = clips.map((c) => measureClip(simulate(c, audio.get(c.id)!.pcm, audio.get(c.id)!.rate, o, head.pose, w ?? undefined), align[c.id]!, envelopeRms(audio.get(c.id)!.pcm, audio.get(c.id)!.rate)));
+      table[e?.id ?? '(none)'] = summarise(ms);
+    }
+    const keys = Object.keys(table['(none)']!).filter((k) => /closure|f\/v|ch\/sh|rounded|aperture r|jaw r|lag|silent/.test(k));
+    console.log(`${headFile} (rig ${o.rig}): ${clips.length} clips, expression held at ${gain || 1} x measured`);
+    for (const k of keys) console.log(k.padEnd(42), Object.entries(table).map(([id, t]) => `${id} ${t[k]}`).join(' | '));
+    if (out) mkdirSync(out, { recursive: true });
+    if (out) writeFileSync(`${out}/expressions.json`, JSON.stringify({ head: headFile, gain: Number(gain) || 1, table }, null, 1) + '\n');
+    process.exit(0);
+  }
   const rows: Array<{ clip: Clip; m: ReturnType<typeof measureClip> }> = [];
   if (out) mkdirSync(out, { recursive: true });
   for (const c of clips) {

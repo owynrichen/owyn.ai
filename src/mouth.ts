@@ -12,6 +12,13 @@ const CORNERS = ['mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFr
 export const SEAL_JAW = 0.4;
 /** the jawOpen lipTuck is shaped for: the upper teeth rest on the lip there (TUCK_JAW in tools/blender/mouth_keys.py) */
 export const TUCK_JAW = 0.1;
+/** expression mouth keys that stay (smaller) through speech: the corners */
+const HELD = /^mouth(Smile|Frown|Dimple|Stretch)/;
+/** expression keys that move the mouth at all (the rest, brows, eyes and cheeks, never give way) */
+const MOUTHY = /^(mouth|jaw|tongue)/;
+/** how fast the expression's mouth gives way to speech, and comes back after it (ms) */
+const TALK_IN = 40;
+const TALK_OUT = 350;
 /** jaw spring stiffness (rad/s, critically damped) and top speed (jawOpen per second: about 0.25 m/s at the chin) */
 const JAW_OMEGA = 100;
 const JAW_SPEED = 8;
@@ -23,6 +30,8 @@ export class MouthDriver {
   private jawVelocity = 0;
   /** how open the mouth is (0..1) after the last step */
   speech = 0;
+  /** 0..1: how much he is talking, held over the short pauses (the expression's mouth gives way by it) */
+  private talk = 0;
 
   setTarget(weights: VisemeWeights, smoothMs?: number) {
     if (smoothMs !== undefined) this.smoothMs = smoothMs;
@@ -56,6 +65,8 @@ export class MouthDriver {
     if (this.current.lipClosed !== undefined) {
       this.current.lipSeal = Math.min(1, this.current.lipClosed * (this.current.jawOpen ?? 0) / SEAL_JAW);
     }
+    const now = Math.min(1, Math.max(0, ...Object.values(this.current)) * 3);
+    this.talk += (now - this.talk) * (1 - Math.exp(-(dt * 1000) / (now > this.talk ? TALK_IN : TALK_OUT)));
     return (this.speech = Math.min(1, this.current.jawOpen ?? 0));
   }
 
@@ -63,13 +74,27 @@ export class MouthDriver {
    * Adds the mouth to the face's expression weights (`all`, changed in place): speech layers on the expression rather
    * than replacing it (a smile's corners stay). Returns the mouth weights as applied.
    */
-  combine(all: Record<string, number>): VisemeWeights {
+  combine(all: Record<string, number>, expression?: Record<string, number>): VisemeWeights {
     const c = this.current;
     const talking = Math.min(1, Math.max(0, ...Object.values(c)) * 3);
     const narrow = Math.min(1, (c.mouthPucker ?? 0) + (c.mouthFunnel ?? 0) + (c.lipRound ?? 0) + (c.viseme_PP ?? 0) + (c.lipClosed ?? 0));
     for (const k of FIGHTS) if (all[k]) all[k] *= 1 - talking;
     for (const k of CORNERS) if (all[k]) all[k] *= 1 - 0.7 * narrow;
+    if (expression) this.layer(all, expression, narrow);
     for (const [k, v] of Object.entries(c)) all[k] = (all[k] ?? 0) + v;
     return c;
+  }
+
+  /**
+   * An expression (src/expressions.ts) on top: brows, eyes and cheeks as they are; its mouth yields to speech. Shut
+   * lips (p/b/m), the f/v tuck and the ch/sh flare take the mouth completely; otherwise the corners keep two thirds
+   * (less when rounding) and everything else waits for him to stop talking.
+   */
+  private layer(all: Record<string, number>, expression: Record<string, number>, narrow: number) {
+    const c = this.current;
+    const lock = Math.min(1, 1.6 * Math.max(c.lipClosed ?? 0, c.viseme_PP ?? 0, c.lipTuck ?? 0, c.viseme_FF ?? 0, c.lipFlare ?? 0, c.viseme_CH ?? 0));
+    const corners = (1 - 0.35 * this.talk) * (1 - lock) * (1 - Math.min(1, 1.4 * narrow));
+    const others = (1 - this.talk) * (1 - lock);
+    for (const [k, v] of Object.entries(expression)) all[k] = (all[k] ?? 0) + v * (!MOUTHY.test(k) ? 1 : HELD.test(k) ? corners : others);
   }
 }

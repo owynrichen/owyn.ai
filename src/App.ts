@@ -3,6 +3,7 @@
 // renders the head untextured (?clay=skin: only the skin), dev builds only: ?head=<name> loads /models/<name>.glb.
 import { lipSyncOptions } from './lipsync';
 import { LipPlot } from './lipplot';
+import { EXPRESSIONS_LIBRARY } from './expressions';
 import { createAvatar, type AvatarOptions } from './avatar';
 import type { SkinFeatures } from './skin';
 import { DEFAULT_HEAD_URL, fetchModels, headUrl } from './head';
@@ -133,6 +134,17 @@ export function initApp(root: HTMLElement) {
   };
   applyMotion();
   store.on('motion', applyMotion);
+  // expressions (src/expressions.ts): ?expr= for debugging, and calmer with reduced motion
+  const stillQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  const applyExpressionMotion = () => {
+    const m = store.str('motion');
+    avatar.expressions.player.reducedMotion = m === null ? stillQuery.matches : m === 'reduce';
+  };
+  applyExpressionMotion();
+  store.on('motion', applyExpressionMotion);
+  stillQuery.addEventListener('change', applyExpressionMotion);
+  avatar.expressions.force(store.str('expr'));
+  store.on('expr', () => avatar.expressions.force(store.str('expr')));
   // View: orbit, spin and the head model apply live (src/avatar.ts setOrbit / setSpin / loadHead)
   avatar.setOrbit(store.bool('orbit') === true);
   avatar.setSpin(store.num('spin') ?? 0);
@@ -236,6 +248,7 @@ export function initApp(root: HTMLElement) {
     }
     player.stop();
     fillers.cancel();
+    avatar.expressions.interrupt();
     dispatch({ type: 'interrupt' });
   }
 
@@ -326,6 +339,7 @@ export function initApp(root: HTMLElement) {
           if (speechEndAt) metrics.lastTranscriptMs = Math.round(performance.now() - metrics.turn.audioEnd);
           if (speechEndAt) metrics.turn.transcript ||= performance.now();
           fillers.transcript(m.text);
+          avatar.expressions.visitorSaid(m.text);
           if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
           ui.caption.querySelector('.you')?.append(m.text);
           break;
@@ -349,6 +363,7 @@ export function initApp(root: HTMLElement) {
           if (speechEndAt) metrics.turn.firstText ||= performance.now();
           if (!ui.caption.querySelector('.owyn')) ui.caption.append(Object.assign(document.createElement('span'), { className: 'owyn' }));
           ui.caption.querySelector('.owyn')!.append(m.text);
+          avatar.expressions.replyDelta(m.text);
           break;
         case 'audio.start':
           fillers.cancel(); // the player hands off from a filler still playing
@@ -488,6 +503,8 @@ export function initApp(root: HTMLElement) {
       serverBusy = true;
       speechEndAt = 0;
       ui.input.value = '';
+      avatar.expressions.newTurn();
+      avatar.expressions.visitorSaid(text);
       dispatch({ type: 'textSent' });
     }
   }
@@ -809,7 +826,10 @@ export function initApp(root: HTMLElement) {
   menu = new SettingsMenu(store, ui.settingsHost, {
     current: (k) => liveValue(k),
     choices: async () => ((await models) ?? [{ name: DEFAULT_MODEL, bytes: 0 }]).map((m) => ({ value: m.name, label: m.bytes ? `${m.name} (${(m.bytes / 1e6).toFixed(1)} MB)` : m.name })),
-    actions: { view: [{ id: 'reset-view', label: 'Reset view', run: () => avatar.resetView() }] },
+    actions: {
+      view: [{ id: 'reset-view', label: 'Reset view', run: () => avatar.resetView() }],
+      debug: EXPRESSIONS_LIBRARY.map((e) => ({ id: `expr-${e.id}`, label: e.label, run: () => avatar.expressions.fire(e.id) })),
+    },
   });
   ui.settingsLink.hidden = !debug;
   ui.settingsLink.addEventListener('click', () => {
