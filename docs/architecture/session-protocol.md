@@ -16,6 +16,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | binary | Voice input: raw PCM16 mono at `inputSampleRate` (default `INPUT_SAMPLE_RATE` = 16000), 20 ms frames. Frames accumulate into the current utterance; past `MAX_UTTERANCE_SECONDS` (15; `MAX_UTTERANCE_SECONDS` env may lower it) the rest is dropped. |
 | C -> S | `audio.end` | End of the utterance: the server transcribes it, sends `transcript.final`, then answers on the same path as `text.input`. Under 0.2 s of audio just gets `turn.end`. Counts against the same turn limits. |
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
+| C -> S | `audio.mode` | `{mode: 'ptt' \| 'handsfree'}`, from the next utterance (the client sends it at each speech start). `ptt`: only `audio.end` ends the utterance, never the server's streaming end of turn. `session.start` may carry the same as `audioMode`. Additive: no protocol bump; default `handsfree`. |
 | S -> C | `session.ready {protocol, sessionId, limits?}` | Session usable. `limits`: `{maxSessionSeconds, idleSeconds}`. |
 | S -> C | `service.status {state, message?}` | After `session.ready` and on every change: `normal`, `text_only` (replies without audio) or `closed` (turns refused until 00:00 UTC). From the daily spend cap ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)). |
 | S -> C | `turn.slow` | Additive hint, `{ reason: 'pending' \| 'fallback' \| 'tool' }`: no reply text reached TTS within `TURN_SLOW_HINT_MS` (450 ms) of the turn's start (a speculative turn: of its commit), the LLM is falling back after its first-token timeout, or a tool call started (`tool`: the client plays a `lookup` filler, [tools.md](tools.md)). At most once per reason per turn, never after the first audio. The client may start a short filler earlier (client.md, Fillers); clients that don't know it ignore it. No protocol bump. |
@@ -95,8 +96,18 @@ WebSocket): the server opens a Flux stream on an utterance's first frame and for
   0.5-1.3 s, so very short utterances), batch STT races it. A failed or silent stream falls back to batch STT on the
   buffered audio. `owyn_stt_stream_total{outcome}` counts server_endpoint, client_endpoint, fallback and error.
 
-Flux sockets can't be pre-opened: Workers AI closes one that has been idle for ~5 s. Push-to-talk still gets server
-endpointing (a long pause while holding the button can end the turn); the client keeps the VAD for barge-in.
+Flux sockets can't be pre-opened: Workers AI closes one that has been idle for ~5 s.
+
+Push-to-talk (`audioMode: 'ptt'` in `session.start`, or `audio.mode` before an utterance's first frame) opts out of
+server endpointing: the stream is opened in hold mode, so a Flux `EndOfTurn` while the button is held ends nothing (its
+transcript is kept and joined with what follows), `EagerEndOfTurn` is ignored (no speculative start), and only the
+release (`audio.end`) ends the turn. If Flux had already ended its turn and nothing was said since, the held transcript
+answers at once without a `ForceEndTurn` round trip. Hands-free (the default) is unchanged.
+
+Transcripts (stream and batch) then pass a conservative name post-correction (`STT_NAME_FIX`,
+`server/src/engines/name-fix.ts`): an opening vocative that is a known mishearing of "Owyn" ("Hey, Owen.", "Hi,
+Arwin.", "payout") becomes "Owyn"; `owyn_stt_name_fix_total{source}` counts them. Results in
+[latency](latency.md#name-accuracy-2026-12-23).
 
 ## Turn flow
 

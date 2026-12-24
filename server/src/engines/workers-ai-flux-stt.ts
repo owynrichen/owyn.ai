@@ -18,6 +18,8 @@ export type FluxOptions = {
   eagerEotThreshold?: number;
   /** a turn ends this long after speech regardless of confidence; Flux default 5000 */
   eotTimeoutMs?: number;
+  /** tests: another endpoint than Workers AI */
+  baseUrl?: string;
 };
 
 type FluxMessage = { type?: string; event?: string; transcript?: string; end_of_turn_confidence?: number; description?: string };
@@ -35,16 +37,20 @@ export class WorkersAIFluxSTT implements StreamingSTT {
     if (this.o.eagerEotThreshold) q.set('eager_eot_threshold', String(this.o.eagerEotThreshold));
     if (this.o.eotTimeoutMs) q.set('eot_timeout_ms', String(this.o.eotTimeoutMs));
     for (const k of this.o.keyterms ?? []) q.append('keyterm', k);
-    return `wss://api.cloudflare.com/client/v4/accounts/${this.o.accountId}/ai/run/${this.o.model}?${q}`;
+    return `${this.o.baseUrl ?? `wss://api.cloudflare.com/client/v4/accounts/${this.o.accountId}/ai/run`}/${this.o.model}?${q}`;
   }
 
-  open(sampleRate: number, onEvent: (e: SttTurnEvent) => void): StreamingSTTSession {
+  open(sampleRate: number, onEvent: (e: SttTurnEvent) => void, opts: { hold?: boolean } = {}): StreamingSTTSession {
     const ws = new WebSocket(this.url(sampleRate), { headers: { authorization: `Bearer ${this.o.apiKey}` } });
     const queue: Buffer[] = [];
     let closed = false;
     let ended = false;
     let forced = false;
     let last = '';
+    // hold: the transcripts of the turns Flux ended on its own, joined into one at forceEnd()
+    let held = '';
+    let inTurn = false;
+    const join = (t: string) => [held, t].filter(Boolean).join(' ');
     const emit = (e: SttTurnEvent) => {
       if (ended) return;
       if (e.type === 'end' || e.type === 'error') ended = true;
@@ -68,24 +74,31 @@ export class WorkersAIFluxSTT implements StreamingSTT {
       } catch {
         return;
       }
-      if (m.type === 'Error') return emit({ type: 'error', transcript: last, error: m.description ?? 'flux error' });
+      if (m.type === 'Error') return emit({ type: 'error', transcript: join(last), error: m.description ?? 'flux error' });
       const t = (m.transcript ?? '').trim();
       if (t) last = t;
-      if (m.event === 'EagerEndOfTurn') emit({ type: 'eager', transcript: t });
-      else if (m.event === 'TurnResumed') emit({ type: 'resumed', transcript: t });
-      else if (m.event === 'EndOfTurn') {
-        emit({ type: 'end', transcript: t, forced });
+      if (m.event === 'StartOfTurn' || t) inTurn = true;
+      if (m.event === 'EndOfTurn') {
+        inTurn = false;
+        if (opts.hold && !forced) {
+          held = join(t);
+          last = '';
+          return;
+        }
+        emit({ type: 'end', transcript: join(t), forced });
         close();
-      }
+      } else if (opts.hold) return;
+      else if (m.event === 'EagerEndOfTurn') emit({ type: 'eager', transcript: t });
+      else if (m.event === 'TurnResumed') emit({ type: 'resumed', transcript: t });
     });
     ws.on('unexpected-response', (_req, res) => {
-      emit({ type: 'error', transcript: last, error: `flux HTTP ${res.statusCode}` });
+      emit({ type: 'error', transcript: join(last), error: `flux HTTP ${res.statusCode}` });
       res.resume();
     });
-    ws.on('error', (err) => emit({ type: 'error', transcript: last, error: err.message }));
+    ws.on('error', (err) => emit({ type: 'error', transcript: join(last), error: err.message }));
     ws.on('close', () => {
       closed = true;
-      emit({ type: 'error', transcript: last, error: 'flux closed before end of turn' });
+      emit({ type: 'error', transcript: join(last), error: 'flux closed before end of turn' });
     });
     const close = () => {
       if (closed) return;
@@ -105,6 +118,11 @@ export class WorkersAIFluxSTT implements StreamingSTT {
       forceEnd() {
         if (closed || ended) return;
         forced = true;
+        if (held && !inTurn) {
+          // held, and nothing said since Flux's last end of turn: there is no turn left to force
+          emit({ type: 'end', transcript: held, forced });
+          return close();
+        }
         sendOrQueue(JSON.stringify({ type: 'ForceEndTurn' }));
       },
       close() {

@@ -197,7 +197,8 @@ Bluetooth); the new one compensates for what the browser reports.
   under 250 ms of speech are cancelled. `sentSeconds` and `onUtterance(seconds)` count audio sent to STT; the server
   meters it into the spend cap (`stt` usage) and caps it per session.
 - Modes: hands-free (default), push-to-talk (hold the panel button or Space), off. No mic (refused or absent) turns
-  voice off and opens the panel with the text box.
+  voice off and opens the panel with the text box. Each utterance starts with `audio.mode` (`ptt` or `handsfree`), so
+  with push-to-talk only the release ends the turn, however long the visitor pauses while holding.
 - Voice turns pause with the session: if the server closed it for idleness, starting to talk reconnects
   (`SessionClient.wake()`), and the visitor repeats themselves.
 

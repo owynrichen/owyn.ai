@@ -16,9 +16,17 @@ export const INPUT_SAMPLE_RATE = 16000;
 /** Longest utterance the server accepts; the client ends an utterance itself before this. */
 export const MAX_UTTERANCE_SECONDS = 15;
 
+/**
+ * How the visitor's utterances end: `handsfree` (default) = the client's VAD or the server's streaming end of turn
+ * (`input.endpoint`); `ptt` = only the visitor's release (`audio.end`), however long they pause while holding.
+ */
+export type AudioMode = 'ptt' | 'handsfree';
+
 export type ClientMessage =
   /** `turnstileToken`: a fresh Cloudflare Turnstile token when `/api/config` returns a `turnstileSiteKey`. */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode }
+  /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
+  | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
   /** ends the utterance sent as binary frames since the last audio.end/audio.cancel: transcribe and answer it */
   | { type: 'audio.end' }

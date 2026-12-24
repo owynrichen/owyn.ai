@@ -33,7 +33,7 @@ export function createStreamingSTT(): StreamingSTT | null {
       accountId: s.accountId,
       apiKey: s.apiKey,
       model: s.streamModel,
-      keyterms: s.keyterms,
+      keyterms: s.streamKeyterms.length ? s.streamKeyterms : s.keyterms,
       eotThreshold: s.eotThreshold,
       eagerEotThreshold: s.eagerEotThreshold,
       eotTimeoutMs: s.eotTimeoutMs,

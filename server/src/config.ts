@@ -43,6 +43,10 @@ export const config = {
     model: env('STT_MODEL', '@cf/openai/whisper-large-v3-turbo'),
     // words the STT should favour (Deepgram keyterm prompting; ignored by Whisper)
     keyterms: list(env('STT_KEYTERMS', 'Owyn')),
+    // the streaming model's keyterms (Flux); empty = STT_KEYTERMS
+    streamKeyterms: list(env('STT_STREAM_KEYTERMS', '')),
+    // map an opening misheard name ("Hey, Owen.", "payout") to Owyn: on/off (server/src/engines/name-fix.ts)
+    nameFix: env('STT_NAME_FIX', 'on') !== 'off',
     // JSON of extra provider options (Deepgram query parameters), e.g. {"smart_format":"true"}
     params: JSON.parse(env('STT_PARAMS', '{}')) as Record<string, string>,
     accountId: env('CF_ACCOUNT_ID'),

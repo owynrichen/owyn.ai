@@ -310,6 +310,10 @@ patches:
     - op: add
       path: /data/SPECULATIVE_LLM
       value: 'on'
+    # opening "Hey, Owen." / "payout" -> "Hey Owyn" (docs/architecture/latency.md, name accuracy); keyterms stay Owyn
+    - op: add
+      path: /data/STT_NAME_FIX
+      value: 'on'
     # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search needs BRAVE_SEARCH_API_KEY in the Secret; until
     # then only local_time, weather (Open-Meteo) and flights (adsb.lol) are offered
     - op: add

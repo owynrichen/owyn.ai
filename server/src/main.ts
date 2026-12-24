@@ -13,6 +13,7 @@ import { config } from './config.ts';
 import { loadGuardrails, loadPersona, loadToolsPrompt, systemPrompt } from './persona.ts';
 import { createTools } from './tools/index.ts';
 import { createEngine, createSTT, createStreamingSTT } from './engines/index.ts';
+import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp } from './guard/client-ip.ts';
@@ -30,6 +31,7 @@ import {
   MAX_INPUT_CHARS,
   MAX_UTTERANCE_SECONDS,
   PROTOCOL_VERSION,
+  type AudioMode,
   type ClientMessage,
   type ServerMessage,
   type ServiceState,
@@ -226,6 +228,13 @@ const engine = createEngine();
 const stt = createSTT();
 const streamStt = createStreamingSTT();
 if (streamStt) console.log(`stt: streaming ${streamStt.model} (end of turn on the server), batch fallback ${config.stt.model}`);
+/** the name post-correction (STT_NAME_FIX): an opening "Hey Owen" / "payout" becomes "Hey Owyn" */
+function fixHeard(text: string, source: 'stream' | 'batch') {
+  if (!config.stt.nameFix) return text;
+  const r = fixName(text);
+  if (r.fixed) metrics.sttNameFix.inc({ source });
+  return r.text;
+}
 const phrases = {
   reveal: config.commands.reveal.length ? config.commands.reveal : DEFAULT_REVEAL_PHRASES,
   hide: config.commands.hide.length ? config.commands.hide : DEFAULT_HIDE_PHRASES,
@@ -255,6 +264,8 @@ function runSession(ws: WebSocket, ip: string) {
 
   // voice input: binary PCM16 frames accumulate until audio.end / audio.cancel
   let inputRate = INPUT_SAMPLE_RATE;
+  // push-to-talk: the visitor's release (audio.end) ends the utterance, never the streaming STT's end of turn
+  let audioMode: AudioMode = 'handsfree';
   let utterance: Buffer[] = [];
   let utteranceBytes = 0;
   let utteranceOverflow = false;
@@ -301,7 +312,7 @@ function runSession(ws: WebSocket, ip: string) {
   let dropUntilEnd = false; // after input.endpoint: frames in flight until the client's audio.end are dropped
   const openStream = () => {
     const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false, specs: 0 };
-    st.s = streamStt!.open(inputRate, (e) => onStreamEvent(st, e));
+    st.s = streamStt!.open(inputRate, (e) => onStreamEvent(st, e), { hold: audioMode === 'ptt' });
     stream = st;
   };
   const closeStream = () => {
@@ -414,6 +425,7 @@ function runSession(ws: WebSocket, ip: string) {
       starting = true;
       const rate = Number(msg.inputSampleRate);
       if (rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
+      if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -442,6 +454,9 @@ function runSession(ws: WebSocket, ip: string) {
           send({ type: 'error', code: 'internal', message: 'Something went wrong' });
         })
         .finally(() => (starting = false));
+    } else if (msg.type === 'audio.mode') {
+      // applies from the next utterance
+      if (msg.mode === 'ptt' || msg.mode === 'handsfree') audioMode = msg.mode;
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'text.input') {
@@ -636,7 +651,7 @@ function runSession(ws: WebSocket, ip: string) {
       } else {
         // voice: transcribe, answer voice commands here (they never reach the LLM), then the same reply path
         if (spec) {
-          text = String(input.heard).slice(0, MAX_INPUT_CHARS);
+          text = fixHeard(String(input.heard), 'stream').slice(0, MAX_INPUT_CHARS);
           return answer();
         }
         const seconds = input.audio.length / 2 / inputRate;
@@ -650,8 +665,8 @@ function runSession(ws: WebSocket, ip: string) {
             metrics.sttStream.inc({ outcome: 'fallback' });
           }
           meter('stt', config.stt.model, seconds);
-          heard = await stt.transcribe(input.audio, inputRate, ctl.signal);
-        }
+          heard = fixHeard(await stt.transcribe(input.audio, inputRate, ctl.signal), 'batch');
+        } else heard = fixHeard(heard, 'stream');
         text = heard.slice(0, MAX_INPUT_CHARS);
         sttMs = performance.now() - started;
         metrics.sttSeconds.observe(sttMs / 1000);

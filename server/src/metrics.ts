@@ -97,6 +97,7 @@ export function createMetrics() {
     sttStream: registry.add(
       new Counter('owyn_stt_stream_total', 'Streaming STT utterances by outcome (server_endpoint, client_endpoint, fallback, error)'),
     ),
+    sttNameFix: registry.add(new Counter('owyn_stt_name_fix_total', 'Transcripts whose opening name was corrected to Owyn (server/src/engines/name-fix.ts), by STT source')),
     speculation: registry.add(
       new Counter('owyn_speculation_total', 'Speculative LLM starts on an eager end of turn, by outcome (committed, resumed, mismatch, dropped, capped)'),
     ),

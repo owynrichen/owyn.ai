@@ -234,6 +234,8 @@ export function initApp(root: HTMLElement) {
     onSpeechStart() {
       endpointAt = pauseAt = 0;
       if (!connected) session.wake();
+      // before the utterance's first frame: with push-to-talk the server waits for the release, not its end of turn
+      session.send({ type: 'audio.mode', mode: voice.mode === 'ptt' ? 'ptt' : 'handsfree' });
       if (serverBusy || player.playing) interrupt(); // barge-in
       ui.caption.textContent = '';
       dispatch({ type: 'speechStart' });

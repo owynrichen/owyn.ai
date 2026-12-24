@@ -159,7 +159,11 @@ export interface StreamingSTTSession {
 
 export interface StreamingSTT {
   readonly model: string;
-  open(sampleRate: number, onEvent: (e: SttTurnEvent) => void): StreamingSTTSession;
+  /**
+   * `hold` (push-to-talk): the visitor decides the end of the turn, so the stream's own end of turn ends nothing:
+   * no `eager`/`resumed`, and `end` only after forceEnd(), with everything heard since open().
+   */
+  open(sampleRate: number, onEvent: (e: SttTurnEvent) => void, opts?: { hold?: boolean }): StreamingSTTSession;
 }
 
 export interface STT {

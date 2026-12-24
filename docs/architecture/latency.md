@@ -317,6 +317,31 @@ Real search adds Brave's ~0.3–0.8 s. First audio is first text plus TTS. The w
 (`tool`) as the call starts makes the client play a "let me look that up" clip at once. Knobs: `TOOL_TIMEOUT_MS`
 (4000), `FETCH_TIMEOUT_MS` (3500), `TOOLS_MAX_PER_TURN` (2).
 
+## Name accuracy (2026-12-23)
+
+Flux heard an opening "Hey Owyn" as "payout". `scripts/stt-names.ts` makes 25 greeting clips (5 lines, e.g. "Hey Owyn,
+how are you?", "Owyn, what's up?", "Hi Owyn, tell me about your plane", in Owyn's ElevenLabs voice and 4 macOS `say`
+voices; cached locally, never in git), streams each to Flux at real time with a push-to-talk-style release
+(`ForceEndTurn` 300 ms after the clip) and sends it to Nova-3 REST, per keyterm set. "Owyn" counted as heard:
+
+| engine, keyterms | raw | after the name fix | Owyn's voice (raw / fixed) | p50 transcript after release |
+| --- | --- | --- | --- | --- |
+| Flux, none | 0/25 | 19/25 | | 170 ms |
+| **Flux, `Owyn`** (prod) | 18/25 | **22/25** | 3/5 / 5/5 | 200 ms |
+| Flux, `Owyn`,`Owen` | 0/25 | 21/25 | | 155 ms |
+| Flux, `Owyn`,`Hey Owyn`,`Hi Owyn` | 12/25 | | | 130 ms |
+| Nova-3, none | 0/25 | 24/25 | | 980 ms |
+| **Nova-3, `Owyn`** (fallback) | 24/25 | **25/25** | | 960 ms |
+
+Phrase keyterms make Flux worse; an "Owen" keyterm just makes it write "Owen". Flux's misses are mostly "Owen" (and
+"Hey, Alan.", "Heyo.", "payroll"), which `server/src/engines/name-fix.ts` (`STT_NAME_FIX`, on) maps back: only an
+opening vocative after a greeting, an opening close-sounding name followed by punctuation, or a known greeting+name
+blend as the first word ("payout" -> "Hey Owyn"); "What is the payout", "Owen Wilson is funny" are left alone
+(unit-tested). Cost nil, latency <1 ms; `owyn_stt_name_fix_total{source}` counts fixes. The 3 left are a dropped or
+mangled name ("Hey,", "in WhatsApp"), which neither a fix nor a re-check of a known mishearing would catch, so the
+Nova-3 re-check of the first 1.5 s (~+0.9 s and a second STT call) wasn't built. A faster-than-real-time feed made
+Flux truncate and drop words: measure at real time.
+
 ## Tuning knobs
 
 All server env (the `owyn-ai-env` ConfigMap; prod values in `deploy/k8s/overlays/prod/kustomization.yaml`, "Latency
@@ -330,8 +355,10 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `STT_MODEL` | `@cf/openai/whisper-large-v3-turbo` | `@cf/deepgram/nova-3` | `@cf/deepgram/*` uses the Deepgram adapter (raw linear16, query options); others the Whisper one |
 | `STT_KEYTERMS` | `Owyn` | `Owyn` | comma list boosted by Deepgram `keyterm` (ignored by Whisper) |
 | `STT_MODE` | `batch` | | `stream` = feed `STT_STREAM_MODEL` during speech and end the turn on its end of turn (`input.endpoint`); batch STT stays as the fallback |
+| `STT_STREAM_KEYTERMS` | (= `STT_KEYTERMS`) | | Flux's own keyterm list, if it should differ (phrases and "Owen" measured worse) |
+| `STT_NAME_FIX` | `on` | `on` | map an opening misheard "Owyn" ("Hey, Owen.", "payout") to Owyn in stream and batch transcripts |
 | `STT_STREAM_MODEL` | `@cf/deepgram/flux` | | streaming STT adapter (Flux; also gets `STT_KEYTERMS`) |
-| `STT_EOT_THRESHOLD` | 0.7 | | Flux end-of-turn confidence (0.5-0.9); lower ends sooner, cuts off more |
+| `STT_EOT_THRESHOLD` | 0.7 | | Flux end-of-turn confidence (0.5-0.9); lower ends sooner, cuts off more. Hands-free only: push-to-talk (`audio.mode ptt`) ends on the release |
 | `STT_EAGER_EOT_THRESHOLD` | 0 (off) | | Flux eager end of turn (0.3-0.9), needed for `SPECULATIVE_LLM` |
 | `STT_EOT_TIMEOUT_MS` | 3000 | | Flux ends a turn this long after speech regardless of confidence (the client VAD usually ends it first) |
 | `STT_STREAM_FALLBACK_MS` | 1500 | | after the client's `audio.end`, wait this long for the stream's transcript before batch STT |
