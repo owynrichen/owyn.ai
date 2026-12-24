@@ -5,7 +5,7 @@
 //   --out: also writes metrics.json and one CSV of per-frame weights and measurements per clip
 //   --expr <id|all>[:gain]: hold that expression (src/expressions.json) through every clip, at gain x its measured
 //     weights; `all` runs each one in turn and prints the metrics side by side
-//   --clips a,b: only these; --profile owyn|generic: whose way of speaking (src/lipprofile.ts, default owyn)
+//   --clips a,b: only these; --profile owyn|owyn-1|generic: whose way of speaking (src/lipprofile.ts, default owyn)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
 import { PROFILES } from '../../src/lipprofile.ts';
@@ -34,7 +34,7 @@ export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSync
   const driver = new MouthDriver();
   const frames: Frame[] = [];
   for (let t = -0.1; t < pcm.length / rate + 0.3; t += 1 / FPS) {
-    driver.setTarget(lipWeights(clip.track, t, { ...o, aligned: clip.set === 'prebaked' }, env), o.smoothMs);
+    driver.setTarget(lipWeights(clip.track, t, { ...o, aligned: clip.set === 'prebaked' }, env), o.smoothMs, !!o.profile?.flow);
     driver.step(1 / FPS);
     const w: Record<string, number> = { ...EXPRESSION };
     driver.combine(w, expression);

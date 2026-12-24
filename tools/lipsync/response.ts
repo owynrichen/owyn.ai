@@ -1,6 +1,7 @@
 // How MediaPipe sees our head's mouth: a smooth model (kernel ridge regression) from the lip channels to its readings,
 // from clay renders of random mouths, so the fit (fit.ts) can compare our mouth with Owyn's without rendering.
-// Usage: npx tsx tools/lipsync/response.ts sample <head.glb> [n]   (renders, measures, writes ~/.cache/owyn-ai/fit/response.json)
+// Usage: npx tsx tools/lipsync/response.ts sample <head.glb> [n] [name]   (renders, measures, writes
+//   ~/.cache/owyn-ai/fit/<name>.json; name: `response`, the a10 model the table was fitted with, or `response-b5` for flow.ts)
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -32,7 +33,7 @@ const kernel = (a: ArrayLike<number>, b: ArrayLike<number>) => {
 export const vectorOf = (w: Record<string, number>) => KEYS.map((k) => Math.min(1, w[k] ?? 0));
 
 export type Response = { x: number[][]; alpha: number[][]; mean: number[]; neutral: number[] };
-export const loadResponse = (): Response => JSON.parse(readFileSync(`${CACHE}/response.json`, 'utf8'));
+export const loadResponse = (name = 'response'): Response => JSON.parse(readFileSync(`${CACHE}/${name}.json`, 'utf8'));
 export function predict(m: Response, v: number[]): number[] {
   const out = m.mean.slice();
   for (let i = 0; i < m.x.length; i++) {
@@ -75,6 +76,7 @@ function train(x: number[][], y: number[][], noise = 0.01): Omit<Response, 'neut
 if (process.argv[2] === 'sample') {
   const head = process.argv[3]!;
   const n = Number(process.argv[4] ?? 1500);
+  const name = process.argv[5] ?? 'response';
   let seed = 1;
   const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
   const weights = Array.from({ length: n }, (_, i) => {
@@ -86,7 +88,7 @@ if (process.argv[2] === 'sample') {
     if (w.lipClosed) w.lipSeal = Math.min(1, w.lipClosed * w.jawOpen / 0.4);
     return w;
   });
-  const rows = await measureFaces(head, weights, 'response-frames');
+  const rows = await measureFaces(head, weights, `${name}-frames`);
   const ok = rows.flatMap((r, i) => (r ? [{ x: vectorOf(weights[i]!), y: featuresOf(r) }] : []));
   const test = ok.filter((_, i) => i % 8 === 7);
   const fit = train(ok.filter((_, i) => i % 8 !== 7).map((r) => r.x), ok.filter((_, i) => i % 8 !== 7).map((r) => r.y));
@@ -96,5 +98,5 @@ if (process.argv[2] === 'sample') {
     const se = test.reduce((s, r) => s + (r.y[k]! - predict({ ...fit, neutral: [] }, r.x)[k]!) ** 2, 0);
     return [f, { sd: +Math.sqrt(ss / test.length).toFixed(3), rmse: +Math.sqrt(se / test.length).toFixed(3), r2: +(1 - se / ss).toFixed(2) }];
   })));
-  writeFileSync(`${CACHE}/response.json`, JSON.stringify({ ...train(ok.map((r) => r.x), ok.map((r) => r.y)), neutral: featuresOf(rows[0]!) }));
+  writeFileSync(`${CACHE}/${name}.json`, JSON.stringify({ ...train(ok.map((r) => r.x), ok.map((r) => r.y)), neutral: featuresOf(rows[0]!) }));
 }

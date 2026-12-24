@@ -752,7 +752,7 @@ export function initApp(root: HTMLElement) {
     // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
     voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
     player.lip.rig = avatar.rig();
-    avatar.setVisemes(player.weights(), player.lip.smoothMs);
+    avatar.setVisemes(player.weights(), player.lip.smoothMs, !!player.lip.profile?.flow);
     avatar.setProsody(player.prosody());
     if (lipPlot) {
       const d = player.debugInfo();

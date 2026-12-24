@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { findChrome } from './audio.ts';
 
-export async function renderFaces(headFile: string, weights: Array<Record<string, number>>, dir: string, port = 8573, hair = false) {
+export async function renderFaces(headFile: string, weights: Array<Record<string, number>>, dir: string, port = Number(process.env.LIP_PORT ?? 8573), hair = false) {
   const tmp = 'tools/lipsync/_render.glb';
   copyFileSync(headFile, tmp);
   rmSync(dir, { recursive: true, force: true });

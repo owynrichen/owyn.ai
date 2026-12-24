@@ -3,7 +3,7 @@ import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
 import { beats, prosodyAt } from '../prosody';
 import { closureShift, DEFAULT_LIPSYNC, Envelope, lipChannels, lipSyncOptions, lipWeights, rigOf } from '../lipsync';
-import { GENERIC, OWYN } from '../lipprofile';
+import { GENERIC, OWYN, OWYN_1 } from '../lipprofile';
 import { MouthDriver, SEAL_JAW, TUCK_JAW } from '../mouth';
 
 const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0, variation: 0 };
@@ -112,7 +112,9 @@ describe("Owyn's profile", () => {
   const rig = { ...NO_AHEAD, ...OWYN.options, profile: OWYN, rig: 'lipkeys' as const };
   it('has every sound, and keeps the rules a front view cannot measure', () => {
     expect(Object.keys(OWYN.shapes).sort()).toEqual(Object.keys(GENERIC.shapes).sort());
-    for (const p of ['P', 'B', 'M', 'F', 'V', 'CH', 'JH', 'SH', 'ZH']) expect(OWYN.shapes[p]).toEqual(GENERIC.shapes[p]);
+    for (const p of ['F', 'V', 'CH', 'JH', 'SH', 'ZH']) expect(OWYN.shapes[p]).toEqual(GENERIC.shapes[p]);
+    // how open the jaw stays behind p/b/m is his
+    for (const p of ['P', 'B', 'M']) expect(OWYN.shapes[p]!.lips).toEqual(GENERIC.shapes[p]!.lips);
     // the tongue passes between the teeth on TH
     for (const p of ['TH', 'DH']) expect(OWYN.shapes[p]!.jaw).toBeGreaterThanOrEqual(0.15);
   });
@@ -122,6 +124,47 @@ describe("Owyn's profile", () => {
     expect(say('OW', 'O', rig).lips.round).toBeLessThan(say('OW', 'O', generic).lips.round);
     expect(say('AA', 'aa', rig).jaw).toBeLessThan(say('AA', 'aa', generic).jaw);
     expect(lipWeights([v(0, 'aa'), v(0.2, 'PP'), v(0.26, 'aa'), v(0.5, 'sil', 0)], 0.23, rig).lipClosed).toBeGreaterThan(0.9);
+  });
+});
+
+describe('flowing between sounds', () => {
+  const p = (t: number, viseme: string, phoneme: string, stress?: number): Viseme => ({ t, viseme: `viseme_${viseme}`, weight: 1, phoneme, ...(stress === undefined ? {} : { stress }) });
+  const of = (profile: typeof OWYN) => ({ ...NO_AHEAD, ...profile.options, profile, rig: 'lipkeys' as const });
+  const curve = (track: Viseme[], profile: typeof OWYN, f: (c: ReturnType<typeof ch>) => number, from: number, to: number, env?: Envelope) => {
+    const y: number[] = [];
+    for (let t = from; t < to; t += 0.005) y.push(f(lipChannels(track, t, of(profile), env)));
+    return y;
+  };
+  const jaw = (c: ReturnType<typeof ch>) => c?.jaw ?? 0;
+  const syllables = [p(0, 'aa', 'AA', 1), p(0.12, 'DD', 'T'), p(0.18, 'aa', 'AA', 1), p(0.3, 'DD', 'T'), p(0.36, 'aa', 'AA', 1), p(0.5, 'sil', '')];
+  it('spends less time parked than the plateaus did', () => {
+    const parked = (profile: typeof OWYN) => {
+      const y = curve(syllables, profile, jaw, 0.05, 0.42);
+      return y.slice(1).filter((v, i) => Math.abs(v - y[i]!) < 0.001).length / y.length;
+    };
+    expect(parked(OWYN)).toBeLessThan(parked(OWYN_1) * 0.7);
+  });
+  it('keeps the jaw loose between syllables', () => {
+    const y = curve(syllables, OWYN, jaw, 0.06, 0.4);
+    expect(Math.min(...y)).toBeGreaterThan(Math.max(...y) * 0.4);
+  });
+  it('closes fully on even the shortest p/b/m, with the jaw still open behind the lips', () => {
+    const c = lipChannels([p(0, 'aa', 'AA', 1), p(0.2, 'PP', 'P'), p(0.23, 'aa', 'AA', 1), p(0.5, 'sil', '')], 0.215, of(OWYN))!;
+    expect(c.lips.closed).toBeGreaterThan(0.97);
+    expect(c.jaw).toBeGreaterThan(0.1);
+  });
+  it('stays parted through a short pause, shuts in a long one and opens for the breath after it', () => {
+    const say = (pause: number) => [p(0, 'aa', 'AA', 1), p(0.3, 'sil', ''), p(0.3 + pause, 'aa', 'AA', 1), p(0.7 + pause, 'sil', '')];
+    const env = (pause: number) => envFrom((t) => (t < 0.3 || (t > 0.3 + pause && t < 0.7 + pause) ? 1 : 0), 1.2 + pause);
+    expect(Math.min(...curve(say(0.3), OWYN, jaw, 0.3, 0.6, env(0.3)))).toBeGreaterThan(0.05);
+    expect(Math.min(...curve(say(0.3), OWYN_1, jaw, 0.3, 0.6, env(0.3)))).toBeLessThan(0.01);
+    const long = (t: number) => jaw(lipChannels(say(1.5), t, of(OWYN), env(1.5)));
+    expect(long(1)).toBeLessThan(0.01);
+    expect(long(1.65)).toBeGreaterThan(0.05);
+  });
+  it('shuts when he is done, and does not breathe in before a hum', () => {
+    expect(jaw(lipChannels([p(0, 'aa', 'AA', 1), p(0.3, 'sil', '')], 0.5, of(OWYN)))).toBeLessThan(0.01);
+    expect(jaw(lipChannels([p(0.4, 'PP', 'M'), p(0.9, 'sil', '')], 0.2, of(OWYN)))).toBeLessThan(0.01);
   });
 });
 
@@ -179,6 +222,16 @@ describe('mouth driver', () => {
     d.combine(all);
     expect(all.mouthSmileLeft).toBeCloseTo(0.3);
     expect(all.mouthPressLeft).toBeLessThan(0.05);
+  });
+  it('eases the lips into a movement in a flowing profile, at the same pace', () => {
+    const run = (flowing: boolean) => {
+      const d = new MouthDriver();
+      d.setTarget({ lipRound: 1 }, 18, flowing);
+      return Array.from({ length: 30 }, () => (d.step(1 / 240), d.current.lipRound!));
+    };
+    const [plain, flowing] = [run(false), run(true)];
+    expect(flowing[0]).toBeLessThan(plain[0]! / 2);
+    expect(flowing.at(-1)).toBeGreaterThan(0.99);
   });
   it('limits how fast the jaw moves', () => {
     const d = new MouthDriver();

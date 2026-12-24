@@ -1,7 +1,28 @@
 // Whose way of speaking the mouth follows: the per-phoneme table and how stress and rounding work, selectable for A/B.
 import type { LipSyncOptions } from './lipsync';
+import { FLOW, FLOW_ROUND_AHEAD, FLOW_SCHWA, FLOW_SHAPES, FLOW_STRESS, FLOW_TIMING } from './owynflow';
 import { OWYN_SCHWA, OWYN_SHAPES, OWYN_STRESS, OWYN_TIMING } from './owynshapes';
 import { SHAPES, type Shape } from './phonemeshapes';
+
+/** how a flowing mouth moves; without it each sound is a plateau with quick ramps (the first versions, for A/B) */
+export type Flow = {
+  /** the jaw's movements are this much longer than the lips' (attackMs + releaseMs) */
+  jawSlow: number;
+  /** half the length (ms) of the movement that shuts the lips or tucks the lower one */
+  closeMs: number;
+  /** loudness is averaged over this much either side (ms), so the jaw follows syllables */
+  loudMs: number;
+  /** how strongly the face between sounds pulls (a sound is 1) */
+  restDom: number;
+  /** the mouth in a short pause or where the voice breaks off: lips parted, not shut */
+  parted: { jaw: number; upper: number; lower: number };
+  /** a longer pause: the lips have come together after this long (ms) ... */
+  settleMs: number;
+  /** ... and part again this long before the next sound, for the breath (ms) */
+  breathMs: number;
+  /** how much of its opening the jaw gives up while the lips are shut on p/b/m: 0 = the lips do it alone */
+  jawShut: number;
+};
 
 export type LipProfile = {
   shapes: Record<string, Shape>;
@@ -11,14 +32,16 @@ export type LipProfile = {
   schwa: number;
   /** rounding is prepared this much earlier than other shapes (times the attack) */
   roundAhead: number;
+  /** how the mouth moves from sound to sound */
+  flow?: Flow;
   /** knobs this speaker needs different from DEFAULT_LIPSYNC (the server's LIP_* and the URL still win) */
   options?: Partial<Omit<LipSyncOptions, 'profile' | 'rig' | 'aligned'>>;
 };
 
 export const GENERIC: LipProfile = { shapes: SHAPES, stressJaw: { 0: 0.55, 1: 1.05, 2: 0.75 }, schwa: 0.8, roundAhead: 2.2 };
 
-/** fitted to Owyn's own mouth (tools/lipsync/fit.ts) */
-export const OWYN: LipProfile = {
+/** the first fit to Owyn's own mouth: his shapes, held and snapped between */
+export const OWYN_1: LipProfile = {
   shapes: Object.fromEntries(Object.entries(SHAPES).map(([p, s]) => [p, { ...s, ...OWYN_SHAPES[p] }])),
   stressJaw: OWYN_STRESS,
   schwa: OWYN_SCHWA,
@@ -29,5 +52,15 @@ export const OWYN: LipProfile = {
   options: { ...OWYN_TIMING, asymmetry: 0.05 },
 };
 
-export const PROFILES: Record<string, LipProfile> = { owyn: OWYN, generic: GENERIC };
+/** fitted to how his mouth moves as well as where it goes (tools/lipsync/fit.ts, measured by tools/lipsync/flow.ts) */
+export const OWYN: LipProfile = {
+  shapes: Object.fromEntries(Object.entries(SHAPES).map(([p, s]) => [p, { ...s, ...FLOW_SHAPES[p] }])),
+  stressJaw: FLOW_STRESS,
+  schwa: FLOW_SCHWA,
+  roundAhead: FLOW_ROUND_AHEAD,
+  flow: FLOW,
+  options: { ...FLOW_TIMING, asymmetry: 0.05 },
+};
+
+export const PROFILES: Record<string, LipProfile> = { owyn: OWYN, 'owyn-1': OWYN_1, generic: GENERIC };
 export const DEFAULT_PROFILE = 'owyn';

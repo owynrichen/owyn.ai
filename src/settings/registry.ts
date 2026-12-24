@@ -86,7 +86,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // lip-sync
   { key: 'expressions', url: ['expressions'], group: 'lipsync', type: 'bool', default: false, label: 'Automatic expressions', help: 'Enable automatic expression-library reactions. Off until the upper-face rig is ready; debug expression controls still work.', apply: 'live' },
-  { key: 'lipProfile', url: ['lipProfile'], group: 'lipsync', type: 'enum', default: null, options: [{ value: 'owyn', label: 'Owyn (measured)' }, { value: 'generic', label: 'Generic' }], label: 'Way of speaking', help: "Whose mouth shapes per sound: fitted to Owyn's own, or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn.", apply: 'live', debugOnly: true },
+  { key: 'lipProfile', url: ['lipProfile'], group: 'lipsync', type: 'enum', default: null, options: [{ value: 'owyn', label: 'Owyn (flowing)' }, { value: 'owyn-1', label: 'Owyn, first fit' }, { value: 'generic', label: 'Generic' }], label: 'Way of speaking', help: "Whose mouth: fitted to how Owyn's own moves, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn.", apply: 'live', debugOnly: true },
   lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),
   lip('lipAttack', 'lipAttack', 'Attack', 'Time to reach a viseme.', 0, 500, 5, 'ms'),
   lip('lipRelease', 'lipRelease', 'Release', 'Time to leave a viseme.', 0, 500, 5, 'ms'),

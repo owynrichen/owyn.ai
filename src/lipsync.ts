@@ -3,13 +3,14 @@
 // dominance curve that rises before it and falls after it; overlapping segments blend by dominance (Cohen-Massaro), so
 // short consonants shade the vowels around them. Rounding starts early (anticipatory), bilabials shut the lips whatever
 // surrounds them, the tongue is free while the lips are busy. As in JALI, the audio scales jaw and lips separately: loud
-// speech drops the jaw further, and the lips keep their shape when it is quiet. A rig turns the channels into the
+// speech drops the jaw further, and the lips keep their shape when it is quiet. A profile with `flow` replaces the
+// dominance plateaus with bell-shaped movements and keeps the lips parted through short pauses (flowChannels). A rig turns the channels into the
 // head's morph targets.
 import type { Viseme } from '../shared/protocol';
 import { SEAL_JAW, TUCK_JAW } from './mouth';
 import type { LipShape, TongueShape } from './phonemeshapes';
 import { shapeOf } from './phonemeshapes';
-import { DEFAULT_PROFILE, GENERIC, PROFILES, type LipProfile } from './lipprofile';
+import { DEFAULT_PROFILE, GENERIC, PROFILES, type Flow, type LipProfile } from './lipprofile';
 import { refinedOnset } from './timing';
 
 export type VisemeWeights = Record<string, number>;
@@ -118,6 +119,21 @@ export class Envelope {
     return Math.min(1, Math.max(0, (v - 0.008) / (this.peak * 0.7)) ** 0.6);
   }
 
+  /** loudness at t as a bell-weighted average over +-`half` seconds: syllables without the ripple of single frames */
+  smooth(t: number, half: number): number | null {
+    const from = Math.max(0, Math.ceil((t - half) * this.rate));
+    const to = Math.min(this.values.length - 1, Math.floor((t + half) * this.rate));
+    if (t * this.rate + 1 >= this.values.length || !this.values.length) return null;
+    let sum = 0;
+    let total = 0;
+    for (let i = from; i <= to; i++) {
+      const w = 1 + Math.cos((Math.PI * (i / this.rate - t)) / half);
+      sum += w * Math.min(1, Math.max(0, (this.values[i]! - 0.008) / (this.peak * 0.7)) ** 0.6);
+      total += w;
+    }
+    return total ? sum / total : 0;
+  }
+
   /** brightness at t relative to the voice's own average, -1..1 (0 where unknown) */
   brightness(t: number): number {
     const v = this.tilts[Math.floor(t * this.rate)];
@@ -170,6 +186,23 @@ function dominance(t: number, start: number, end: number, attack: number, releas
   return 1;
 }
 
+/** how much of a movement towards something (a bell-shaped speed, `before` + `after` seconds long) is done at `u` seconds from its middle */
+function reached(u: number, before: number, after: number): number {
+  if (u <= -before) return 0;
+  if (u >= after) return 1;
+  const h = u < 0 ? before : after;
+  const area = (x: number) => x + Math.sin(Math.PI * x) / Math.PI;
+  return (u < 0 ? before * (1 + area(u / h)) : before + after * area(u / h)) / (before + after);
+}
+
+/**
+ * A segment's pull at `t` in a flowing profile: each boundary is one smooth movement, so neighbours always add up to 1,
+ * a long sound is reached and held, and a short one is passed through on an arc (Cohen-Massaro's undershoot) instead of
+ * being jumped to and parked on.
+ */
+const pull = (t: number, start: number, end: number, before: number, after: number) =>
+  reached(t - start, before, after) - reached(t - end, before, after);
+
 const onsets = new WeakMap<Viseme, number>();
 /** an item's onset, snapped to the audio once it has arrived (cached per item) */
 function onset(track: Viseme[], i: number, env: Envelope | null | undefined, o: LipSyncOptions): number {
@@ -192,6 +225,10 @@ function jitter(v: Viseme): number {
 
 /** F/V hold the tuck at least this long (s): shorter ones in quick speech would be gone before they're seen */
 const TUCK_HOLD = 0.08;
+/** half the length (s) of the tuck's own movement: quick, so it doesn't eat into the sound before it */
+const TUCK_MOVE = 0.04;
+/** the same for ch/sh */
+const FLARE_MOVE = 0.065;
 const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower'] as const;
 
 export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required<TongueShape> };
@@ -199,7 +236,8 @@ export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required
 /** The three channels at `t` seconds of the track's audible clock, or null when the mouth is at rest. */
 export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): Channels | null {
   if (!track.length) return null;
-  const { shapes, stressJaw, schwa, roundAhead } = o.profile ?? GENERIC;
+  const { shapes, stressJaw, schwa, roundAhead, flow } = o.profile ?? GENERIC;
+  if (flow) return flowChannels(track, t, o, env);
   const tt = t + o.anticipationMs / 1000;
   const attack = Math.max(0.005, o.attackMs / 1000);
   const release = Math.max(0.005, o.releaseMs / 1000);
@@ -292,6 +330,11 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
   }
   jaw = Math.min(1, jaw * ja);
   for (const k of LIP_KEYS) lips[k] = Math.min(1, lips[k] * (k === 'flare' ? flare : li));
+  return settle(jaw, lips, tongue);
+}
+
+/** what the lip shapes do to each other */
+function settle(jaw: number, lips: Required<LipShape>, tongue: Required<TongueShape>): Channels {
   // rounding and spreading pull opposite ways; a shut or tucked mouth does nothing else
   lips.spread *= 1 - Math.min(1, lips.round + lips.pucker);
   const busy = Math.max(lips.closed, lips.tuck);
@@ -305,6 +348,139 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
   lips.flare *= 1 - busy;
   lips.tuck *= 1 - lips.closed;
   return { jaw, lips, tongue };
+}
+
+const ease = (x: number) => {
+  const c = Math.max(0, Math.min(1, x));
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * How far the lips are parted (0..1) when no sound is being made: fully inside a phrase; in a pause they come together
+ * and part again for the breath before the next phrase, which in a short pause leaves no time to shut at all.
+ */
+function parting(track: Viseme[], t: number, flow: Flow): number {
+  let lo = 0;
+  let hi = track.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (track[mid]!.t <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  const v = track[lo - 1];
+  if (v && v.viseme !== 'viseme_sil') return 1;
+  const next = track[lo];
+  // he shuts his mouth when he's done, and leaves it shut after p/b/m
+  const shut = !next || /^[PBM]$/.test(track[lo - 2]?.phoneme ?? '');
+  const after = v && !shut ? 1 - ease((t - v.t) / (flow.settleMs / 1000)) : 0;
+  // no breath through the mouth before an m or a hum
+  const hum = next?.phoneme === 'M' || (next?.phoneme === 'HH' && track[lo + 1]?.phoneme === 'M');
+  const ahead = next && !hum ? ease(1 - (next.t - t) / (flow.breathMs / 1000)) : 0;
+  return Math.max(after, ahead);
+}
+
+/** lipChannels for a profile with `flow`: the same sounds and rules, moved between continuously. */
+function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envelope | null): Channels | null {
+  const { shapes, stressJaw, schwa, roundAhead, flow } = o.profile as LipProfile & { flow: Flow };
+  const tt = t + o.anticipationMs / 1000;
+  const before = Math.max(0.01, o.attackMs / 1000);
+  const after = Math.max(0.01, o.releaseMs / 1000);
+  const [jawBefore, jawAfter] = [before * flow.jawSlow, after * flow.jawSlow];
+  const roundBefore = before * roundAhead;
+  const shut = flow.closeMs / 1000;
+  const reach = Math.max(before, after, jawBefore, jawAfter, roundBefore, shut) + 0.1;
+  let lo = 0;
+  let hi = track.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (track[mid]!.t < tt - reach) lo = mid + 1;
+    else hi = mid;
+  }
+  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, closed: 0, tuck: 0 };
+  const tongue: Required<TongueShape> = { tip: 0, forward: 0, back: 0 };
+  let jaw = 0;
+  let teeth = 0;
+  // before the first sound, after the last and in pauses the parted or resting lips pull, a little weaker than a sound
+  const open = parting(track, tt, flow);
+  const share = { jaw: 0, lips: 0, round: 0 };
+  const total = { jaw: 0, lips: 0, round: 0 };
+  for (let i = Math.max(0, lo - 1); i < track.length; i++) {
+    const v = track[i]!;
+    if (v.t > tt + reach) break;
+    const start = onset(track, i, env, o);
+    const end = Math.max(start, track[i + 1] ? onset(track, i + 1, env, o) : v.t + 0.1);
+    const shape = shapeOf(v, shapes);
+    const l = shape?.lips;
+    if (shape) {
+      // ch/sh must be out over shut teeth by its middle, however short: quicker, and started early enough
+      const quick = l?.flare === 1;
+      const early = quick ? Math.max(0, FLARE_MOVE - (end - start) / 2) : 0;
+      const wj = quick ? pull(tt, start - early, end + early, FLARE_MOVE, FLARE_MOVE) : pull(tt, start, end, jawBefore, jawAfter);
+      const wl = quick ? wj : pull(tt, start, end, before, after);
+      if (quick && wj > teeth) teeth = wj;
+      const wr = l?.round || l?.pucker ? pull(tt, start, end, roundBefore, after) : wl;
+      const vary = 1 + o.variation * jitter(v);
+      const vowel = v.stress !== undefined;
+      const size = v.phoneme === 'HH' ? 0.5 : vowel ? 0.6 + 0.4 * v.weight : 1;
+      const stress = vowel ? (stressJaw[v.stress!] ?? 1) * (v.stress === 0 && v.phoneme === 'AH' ? schwa : 1) : size;
+      const insist = quick ? 1.6 : 1;
+      const dj = wj * (shape.jawDom ?? 1) * insist;
+      const dl = wl * (shape.lipDom ?? 1) * insist;
+      const dr = wr * (shape.lipDom ?? 1);
+      share.jaw += wj; share.lips += wl; share.round += wr;
+      total.jaw += dj; total.lips += dl; total.round += dr;
+      jaw += dj * shape.jaw * vary * stress;
+      if (l) for (const k of LIP_KEYS) if (l[k]) lips[k] += (k === 'round' || k === 'pucker' ? dr : dl) * l[k]! * size * vary;
+      const g = shape.tongue;
+      // the tongue is quick, and must arrive however short the sound
+      if (g) {
+        const m = Math.max(0, shut - (end - start) / 2);
+        const w = pull(tt, start - m, end + m, shut, shut);
+        for (const k of Object.keys(g) as Array<keyof TongueShape>) tongue[k] = Math.max(tongue[k], w * g[k]! * Math.min(1, vary));
+      }
+    }
+    if (l?.closed || l?.tuck) {
+      // shut lips and the f/v tuck are always reached: the movement starts early enough to arrive by the middle
+      let [a, b] = [start, end];
+      const hold = l.tuck ? TUCK_HOLD : 0;
+      if (l.closed && env && o.envelope > 0 && !o.aligned) {
+        const shift = closureShift(env, start, end);
+        a += shift;
+        b += shift;
+      }
+      const half = l.tuck ? Math.min(shut, TUCK_MOVE) : shut;
+      const pad = Math.max(0, half + hold / 2 - (b - a) / 2);
+      const w = pull(tt, a - pad, b + pad, half, half);
+      if (l.closed) lips.closed = Math.max(lips.closed, w);
+      else lips.tuck = Math.max(lips.tuck, w);
+    }
+  }
+  if (share.jaw + share.lips + share.round + lips.closed + lips.tuck + open <= 1e-4) return null;
+  const parted = (k: string) => open * ((flow.parted as Record<string, number>)[k] ?? 0);
+  const blend = (k: string, sum: number, c: keyof typeof share) => {
+    const rest = Math.max(0, 1 - share[c]) * flow.restDom;
+    return (sum + rest * parted(k)) / (total[c] + rest || 1);
+  };
+  jaw = blend('jaw', jaw, 'jaw');
+  jaw *= 1 - 0.75 * teeth;
+  for (const k of LIP_KEYS) lips[k] = blend(k, lips[k], k === 'round' || k === 'pucker' ? 'round' : 'lips');
+
+  let ja = o.jaw * o.gain;
+  let li = o.lips * o.gain;
+  let gate = 1;
+  const e = env && o.envelope > 0 ? env.smooth(tt, flow.loudMs / 1000) : null;
+  if (e !== null) {
+    // the voice breaking off leaves the lips parted; it doesn't slam them. Heard over a longer stretch than the
+    // loudness: the silence inside a t, k or ch is part of the sound
+    const voice = ease((env!.smooth(tt, (2 * flow.loudMs) / 1000) ?? e) / 0.15);
+    // CH and JH start silent, with the lips already out
+    gate = Math.max(voice, teeth * 0.85);
+    ja *= 1 - o.envelope + o.envelope * Math.min(1.35, 0.25 + 1.2 * e);
+    li *= 1 + 0.12 * Math.max(-1, Math.min(1, e - 0.6));
+  }
+  jaw = Math.min(1, jaw * ja * gate + parted('jaw') * (1 - gate));
+  for (const k of LIP_KEYS) lips[k] = Math.min(1, lips[k] * li * gate + parted(k) * (1 - gate));
+  return settle(jaw, lips, tongue);
 }
 
 /** A head's morph weights for the channels. */
@@ -321,7 +497,7 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
   const l = c.lips;
   let jaw = c.jaw;
   if (o.rig === 'lipkeys') {
-    jaw *= 1 - 0.55 * l.closed;
+    jaw *= 1 - (o.profile?.flow?.jawShut ?? 0.55) * l.closed;
     // the lip meets the teeth at one jaw height only, however open the vowels around it or quiet the sound
     jaw += (TUCK_JAW - jaw) * l.tuck;
     add('lipRound', l.round);
@@ -372,7 +548,7 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
 }
 
 /**
- * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|generic (whose table; it
+ * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|owyn-1|generic (whose table; it
  * also sets the defaults of the knobs it was fitted with) ?lipAhead= ?lipAttack= ?lipRelease=
  * ?lipJaw= ?lipLips= ?lipAsym= ?lipVary= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
  * ?lipLatency= (ms, or a factor).

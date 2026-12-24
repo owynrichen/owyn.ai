@@ -144,17 +144,22 @@ flowchart LR
   M --> D
 ```
 
-- **Way of speaking** (`src/lipprofile.ts`, `LIP_PROFILE`, `?lipProfile=`): `owyn` (default) uses jaw and lip values, stress
-  and timing fitted to his own reading (`src/owynshapes.ts`, generated;
-  [lipsync-spec.md](lipsync-spec.md#51-what-he-does-and-the-fit-owyn-vwb18)); `generic` is the table before that, for A/B. A
+- **Way of speaking** (`src/lipprofile.ts`, `LIP_PROFILE`, `?lipProfile=`): `owyn` (default) uses jaw and lip values, stress,
+  timing and movement fitted to his own reading (`src/owynflow.ts`, generated;
+  [lipsync-spec.md](lipsync-spec.md#52-the-fit-of-his-movement-owyn-vwb27)). For A/B: `owyn-1` is the first fit
+  (`src/owynshapes.ts`, no flow) and `generic` the table before that. A
   profile also sets the defaults of a few knobs below; `LIP_*` and URL values still win. Numbers in brackets below are
   the generic ones, with Owyn's after them where they differ.
 - **Per-phoneme table** (`src/phonemeshapes.ts`): for each ARPAbet phoneme a jaw value, a lip shape (round, pucker,
   spread, flare, upper, lower, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
   and lips). Tongue consonants barely touch the lips, so the vowels around them shape the mouth through them.
-- **Coarticulation**: each item is a segment with a dominance curve rising `LIP_ATTACK_MS` (50; Owyn 54) before it and falling
-  `LIP_RELEASE_MS` (65; 56) after it; overlapping segments blend (Cohen-Massaro). Rounding starts about twice as early
-  (anticipatory rounding; over three times for Owyn). The tongue is independent of the lips.
+- **Coarticulation**: each item is a segment with a dominance curve rising `LIP_ATTACK_MS` (50; Owyn 85) before it and falling
+  `LIP_RELEASE_MS` (65; 85) after it; overlapping segments blend (Cohen-Massaro). Rounding starts about twice as early
+  (anticipatory rounding). The tongue is independent of the lips.
+- **Flow** (`owyn` only, `flowChannels`): the curves are bell-shaped movements instead of plateaus with ramps, so short sounds are
+  passed through on an arc; the lips stay parted in short pauses and open for a breath before the next phrase; the jaw stays
+  loose behind p/b/m; loudness is averaged over a syllable. Measured against his video in
+  [lipsync-spec.md](lipsync-spec.md#43-flow-how-the-mouth-moves-between-sounds-owyn-vwb27).
 - **Stress**: a stressed vowel drops the jaw fully, secondary stress and function words about 3/4, unstressed about half
   (schwa less).
 - **Bilabials and F/V**: p/b/m shut the lips (the jaw gives way; rounding is flattened) and, in live replies, the
@@ -163,7 +168,7 @@ flowchart LR
   around it do.
 - **CH/SH/ZH/JH** flare the lips over closed teeth without rounding, and keep the flare through the silent start of CH and
   JH (the loudness gate barely applies to it).
-- **Audio** (JA/LI): loudness scales the jaw (`LIP_ENVELOPE`, 0.85; Owyn 0.77) and gates the mouth shut in silence; the lips keep
+- **Audio** (JA/LI): loudness scales the jaw (`LIP_ENVELOPE`, 0.85; Owyn 0.7) and gates the mouth shut in silence; the lips keep
   their shape when speech is quiet and shape a little more with loud or bright speech.
 - **Clock**: the player samples at the audible time, `ctx.currentTime - outputLatency - baseLatency` (plus
   `LIP_LATENCY_MS` for outputs that under-report, e.g. Bluetooth).
@@ -177,7 +182,7 @@ flowchart LR
 - **Asymmetry and variation**: one corner leads a little (`LIP_ASYMMETRY`, 0.15; Owyn 0.05) and each sound differs by up to
   `LIP_VARIATION` (10 %), deterministically.
 - **MouthDriver** (`src/mouth.ts`): the jaw is a critically damped spring with a top speed; lips and tongue are
-  low-passed (`LIP_SMOOTH_MS`, 18). Speech layers on the face's expression: a smile's corners stay (less while the
+  low-passed (`LIP_SMOOTH_MS`, 18), or a quick spring with the same delay in a flowing profile. Speech layers on the face's expression: a smile's corners stay (less while the
   lips round or shut); shapes that fight articulation (pressed or rolled lips, pouts, life's jawOpen) give way.
 
 Knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=1` or Advanced, the Lip-sync settings:
@@ -193,8 +198,8 @@ left) of the applied weights by channel and the loudness envelope.
 and its forced alignment (results: [lipsync-spec.md](lipsync-spec.md#42-results)); `tools/lipsync/strips.ts` renders
 clay frame strips. `tools/lipsync/align.ts` runs Montreal Forced Aligner offline over the test and pre-baked clips;
 `npm run fillers -- --revisemes` then times the filler and greeting tracks from those phones (run both after
-generating new clip audio). `eval.ts --profile generic` measures the old table; `tools/lipsync/fit.ts` refits Owyn's from
-his reference video. `tools/lipsync/timing.ts` reports live onset error against the alignment.
+generating new clip audio). `eval.ts --profile owyn-1` or `generic` measures the older ones; `tools/lipsync/fit.ts` refits Owyn's
+from his reference video and `tools/lipsync/flow.ts` compares the movement with it. `tools/lipsync/timing.ts` reports live onset error against the alignment.
 
 ## Expressions
 

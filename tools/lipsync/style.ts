@@ -3,7 +3,7 @@
 // Usage: npx tsx tools/lipsync/style.ts
 import { writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC } from '../../src/lipsync.ts';
-import { GENERIC, OWYN } from '../../src/lipprofile.ts';
+import { GENERIC, OWYN_1 as OWYN } from '../../src/lipprofile.ts';
 import { drive, errors, loadReading, ours } from './fit.ts';
 import { FEATURES, loadResponse } from './response.ts';
 

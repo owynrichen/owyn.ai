@@ -3,7 +3,7 @@
 Last reviewed: 2026-12-24
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
-pipeline before it) and fitted to Owyn's own mouth (5.1). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
+pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
 (`visemes.ts`, `phonemes.ts`) and [client.md](client.md#lip-sync) (`src/lipsync.ts`, `src/avatar.ts`).
 
 Owyn (2026-12-23): "more realistic mouth movements and phoneme mapping, it doesn't look good right now and needs to
@@ -270,6 +270,8 @@ measured against tier A on the same clips, then C if B wins on the metrics.
 - `npx tsx tools/lipsync/strips.ts <dir> [--clips peter-piper] [--yaw 0,40]`: clay-only 60 fps PNG frames and contact
   sheets from those CSVs. `--phones F,V` instead makes one labelled sheet with the middle frame of every such phone;
   `--hair` keeps the beard. The camera looks down on the mouth by 11 degrees, as the client's does (`tools/lipsync/view.ts`).
+- `npx tsx tools/lipsync/flow.ts [--render <head>]`: how the mouth moves, against Owyn's video (4.3; needs the private data).
+  `blend.ts` checks in-between shapes; `flowvideo.ts` makes before/after clay videos with sound and curves.
 - Clips: 5 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
   timings, as for a reply) and the 27 filler and greeting clips (**prebaked**).
 - Ground truth: Montreal Forced Aligner phone timings (`tools/lipsync/align.ts`, `alignments.json`). Closed = lip gap
@@ -348,7 +350,7 @@ Slightly worse: the jaw follows loudness a little less (it holds still for f/v a
 within 20 ms. a9 (`head.glb`) has no tuck key, so its f/v doesn't change.
 
 **Fitted to Owyn (owyn-vwb.18).** The per-sound table now comes from his reading (5.1); the old one stays as
-`lipProfile=generic`. Geometry on the same 32 clips, all / live:
+`lipProfile=generic`, and this first fit as `owyn-1` (4.3). Geometry on the same 32 clips, all / live:
 
 | metric | target | a10 generic | a10 owyn | b3 generic | b3 owyn | a9 generic | a9 owyn |
 |---|---|---|---|---|---|---|---|
@@ -367,6 +369,60 @@ within 20 ms. a9 (`head.glb`) has no tuck key, so its f/v doesn't change.
 Worse on purpose or by consequence: protrusion misses its 3 mm target because he rounds less than the target assumed
 (a front view shows his width, not how far his lips push out, so this one needs his eye); asymmetry is lower because his
 corners move equally; one more live clip is over 20 ms.
+
+### 4.3 Flow: how the mouth moves between sounds (owyn-vwb.27)
+
+Owyn, on b5's mouth: "it doesn't flow as well as the video". Section 4's metrics check where the mouth is on each sound,
+not how it gets there. `tools/lipsync/flow.ts` compares movement: his reading's audio through our client, MediaPipe on clay
+renders of b5 speaking it (`--render`), and the same measurements on both curves and his, over his seven runs of speech.
+`owyn-1` is the first fit (5.1), `owyn` the flowing one (5.2).
+
+| lip opening unless said | Owyn | owyn-1 | owyn |
+|---|---|---|---|
+| held still for 80 ms or more, % of the time | 37.2 | 48.2 | **37.9** |
+| the same, chin / mouth width | 26.8 / 29.6 | 60.3 / 51.9 | 50.3 / 48.1 |
+| movements per second | 4.4 | 3.6 | 4.1 |
+| top speed over mean speed in a movement (a smooth arc is 1.9) | 1.91 | 2.21 | **1.99** |
+| 10 to 90 % of a movement, ms | 100 | 83 | **100** |
+| movement power at 6-10 Hz, % | 6.3 | 8.9 | 7.6 |
+| jerk over speed, 1/s² | 671 | 693 | 679 |
+| r with his curve | | 0.60 | 0.65 |
+| r with his speed: opening / width / chin | | 0.52 / 0.46 / 0.49 | 0.59 / 0.52 / 0.49 |
+| shape distance after warping time by up to 100 ms (DTW): opening / width / chin | | 0.41 / 0.40 / 0.50 | 0.36 / 0.36 / 0.44 |
+| lag, ms (steps of 17; the phone's own offset is unknown) | | 17 | 17 |
+| jaw jerk on the head's geometry, 32 clips, m/s³ | | 145 | 80 |
+
+**What made it look mechanical**
+
+1. **Dead pauses.** In the short breaks inside and around his phrases his lips stay parted (3.2 mm on average) and keep moving, and he
+   opens about 0.3 s before the next phrase to breathe in. Ours shut to 0.1 mm and froze whenever the audio went quiet.
+2. **Plateaus.** Each sound had a flat-topped weight with quick ramps: move, park, move. Longer ramps or more smoothing
+   didn't help (they kept the parking and lost range and correlation).
+3. **p/b/m held too long** with the jaw shut behind the lips. His lips touch and go, and his jaw stays partly open.
+4. **Loudness, frame by frame, on the jaw**: ripple, and a slam at every dip. His own opening follows loudness with r only
+   0.31 (ours 0.59), so the r >= 0.8 target in section 4 asks for more than a real mouth does.
+
+**Not a cause:** in-between shapes. `tools/lipsync/blend.ts` moves between all 756 pairs of sounds: the lips never cross by more than
+1 mm, and transitions that leave the range of their two ends by over 1.5 mm fell from 50 to 2. No corrective keys needed.
+
+Section 4's checks on b5, all / live:
+
+| metric | target | owyn-1 | owyn |
+|---|---|---|---|
+| p/b/m closed, % | >= 95 | 100 / 100 | 100 / 100 |
+| closure centre abs error, ms | < 25 | 13.6 / 24.7 | 12.9 / 23.0 |
+| f/v tucked and seen, % | >= 90 | 90.9 / 93.8 | 95.5 / 100 |
+| ch/sh/zh/jh flared, % | >= 90 | 95.2 / 100 | 95.2 / 100 |
+| rounded vowels: width % / protrusion mm | <= 85 / >= 3 | 78.2 / 2.5 | 78.5 / 2.5 |
+| stressed/unstressed jaw | >= 1.4 | 1.92 / 1.53 | 1.85 / 1.51 |
+| clips within 20 ms, % | 100 | 86 / 80 | **79** / 100 |
+| opening vs loudness r | >= 0.8 | 0.74 / 0.62 | 0.69 / 0.63 |
+
+Worse: pre-baked clips within 20 ms (88 to 75 %). Three are 25 ms off, one 55, and two are 200 ms off, where the
+correlation has no clear peak ("Give me a second" was already).
+
+**Still short of him:** the chin moves about 60 % as far (his jaw drops behind narrowed lips, which our keys don't do), and
+chin and width are held more. Part of that is MediaPipe's jitter on a real face, which clay renders don't have.
 
 ## 5. Owyn's reference recording (ground truth)
 
@@ -405,8 +461,8 @@ All ten lines were read once, in order: each scores better against its own text 
    of the distance between his inner eye corners (34 mm on the head).
 3. `tools/lipsync/response.ts`: the same measurement on 1,500 clay renders of a10 with random mouths gives a model of how
    MediaPipe reads our head (held-out R² 0.96-0.99 for the distances, 0.91-0.97 for the mouth blendshapes the fit uses).
-4. `tools/lipsync/fit.ts`: his audio through our client, that model, and a least-squares fit of the table, stress, attack,
-   release and envelope to his curves, held towards the generic values. `--write` generates `src/owynshapes.ts`.
+4. `tools/lipsync/fit.ts` (as it was; now 5.2): his audio through our client, that model, and a least-squares fit of the table, stress, attack,
+   release and envelope to his curves, held towards the generic values. The result is `src/owynshapes.ts`.
 5. `tools/lipsync/style.ts` writes the aggregates to `tools/lipsync/owyn-speech.json`. Per-frame data stays in
    `~/.cache/owyn-ai/fit`, never in the repo.
 
@@ -465,6 +521,25 @@ noise and timing, which no per-sound table can follow (that is what tier B is fo
 MediaPipe reads `cheekSquint`, `noseSneer` and `cheekPuff` as 0 and hardly sees stretch, upper-lip lift, lower-lip drop or
 funnel at speech strength, on him or on our head. His beard may shift the lip edges; the clay head has none. How much
 of the upper teeth he shows was not measured.
+
+### 5.2 The fit of his movement (owyn-vwb.27)
+
+`fit.ts` now fits the `owyn` profile (`src/owynflow.ts`, generated), starting from 5.1's table, which stays as `owyn-1`
+(`src/owynshapes.ts`). What changed:
+
+- **Movement** (`flowChannels` in `src/lipsync.ts`): each boundary between sounds is one movement with a bell-shaped speed. A long
+  sound is reached and held; a short one is passed through on an arc. The jaw's movements are 15 % longer than the lips';
+  rounding starts about twice as early.
+- **Pauses**: the lips stay parted where the voice breaks off, come together over 0.4 s and part again 0.4 s before the next
+  phrase. They stay shut after p/b/m, before "m" or a hum, and when the turn is over.
+- **Always reached**: p/b/m, f/v and ch/sh start early enough to arrive by the middle of the sound, however short it is.
+- **Loudness** is averaged over ±50 ms (whether there is a voice, over ±100 ms).
+- **The objective** also counts speed and the overall amount of movement. Without that, least squares shrinks the mouth.
+- **Limits** keep section 4 passing: movements up to 85 ms either side, unstressed vowels at most 0.6, loudness at least 0.7,
+  rounding no less than 95 % of the first fit's.
+
+Lines held out of the fit are predicted with r 0.65 for the opening and 0.61 for the width (0.69 and 0.64 when fitted).
+The model of how MediaPipe reads our head was redone on b5 (held-out R² 0.93-0.99 for the distances).
 
 ## 6. Steps (beads under owyn-vwb)
 

@@ -1,6 +1,6 @@
 // How the lip-sync weights become the head's morph weights each frame: a spring with a speed limit for the jaw (it has
-// mass), quick smoothing for lips and tongue, and layering on the face's expression. Pure, so the avatar and the
-// lip-sync eval (tools/lipsync/eval.ts) drive the head identically.
+// mass), quick smoothing (a quick spring in a flowing profile) for lips and tongue, and layering on the face's
+// expression. Pure, so the avatar and the lip-sync eval (tools/lipsync/eval.ts) drive the head identically.
 import type { VisemeWeights } from './lipsync';
 
 // expression shapes that fight articulation: they give way while the mouth is talking
@@ -28,12 +28,16 @@ export class MouthDriver {
   readonly current: VisemeWeights = {};
   private smoothMs = 18;
   private jawVelocity = 0;
+  private flowing = false;
+  private velocity: VisemeWeights = {};
   /** how open the mouth is (0..1) after the last step */
   speech = 0;
   /** 0..1: how much he is talking, held over the short pauses (the expression's mouth gives way by it) */
   private talk = 0;
 
-  setTarget(weights: VisemeWeights, smoothMs?: number) {
+  /** `flowing`: the lips get the jaw's kind of spring too, so they ease into a movement instead of jerking off */
+  setTarget(weights: VisemeWeights, smoothMs?: number, flowing = false) {
+    this.flowing = flowing;
     if (smoothMs !== undefined) this.smoothMs = smoothMs;
     for (const k of Object.keys(this.target)) this.target[k] = 0;
     for (const [k, v] of Object.entries(weights)) this.target[k] = v;
@@ -45,7 +49,15 @@ export class MouthDriver {
     for (const k of Object.keys(this.target)) {
       if (k === 'jawOpen' && this.smoothMs > 0) continue;
       const c = this.current[k] ?? 0;
-      this.current[k] = c + (this.target[k]! - c) * a;
+      if (this.flowing && this.smoothMs > 0) {
+        // critically damped, solved exactly so any frame rate is stable; its delay equals the plain smoothing's
+        const w = 2000 / this.smoothMs;
+        const d = c - this.target[k]!;
+        const m = (this.velocity[k] ?? 0) + w * d;
+        const f = Math.exp(-w * dt);
+        this.current[k] = Math.max(0, this.target[k]! + (d + m * dt) * f);
+        this.velocity[k] = (m - w * (d + m * dt)) * f;
+      } else this.current[k] = c + (this.target[k]! - c) * a;
     }
     if (this.smoothMs > 0 && 'jawOpen' in this.target) {
       // small steps keep the spring stable at any frame rate

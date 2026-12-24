@@ -366,3 +366,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - Brow density, direction and colour are medians measured on Owyn's photos, not a painted look; sliders move from there.
 - Lashes hang on the lid's front edge and a frame turned away from the eyeball, not on skin triangles: lid triangles roll
   and fold in a blink, which threw the lashes in all directions.
+
+## 2026-12-24: the mouth flows between sounds (owyn-vwb.27)
+
+- **Bell-shaped movements instead of plateaus with ramps**, computed from the track (it is known ahead), not more smoothing: smoothing
+  kept the mouth parking on each sound and cost range and timing.
+- **Lips stay parted in short pauses and open for a breath**, because his do; silence no longer means a shut mouth.
+- **Following loudness less is accepted**: his own mouth follows it with r 0.31, so the 0.8 target isn't chased. Closures, f/v,
+  ch/sh and stress stay hard limits in the fit.
+- **No corrective shapes**: measured, blending wasn't the problem.
+- **`owyn` is the new one and stays the default; `owyn-1` keeps the first fit** until he has compared them.

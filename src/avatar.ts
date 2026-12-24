@@ -409,8 +409,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
    * Drives the mouth: morph weights (0..1) for this head's rig (src/lipsync.ts). Missing names count as 0.
    * `smoothMs`: anti-jitter time constant.
    */
-  function setVisemes(weights: VisemeWeights, smoothMs?: number) {
-    driver.setTarget(weights, smoothMs);
+  function setVisemes(weights: VisemeWeights, smoothMs?: number, flowing = false) {
+    driver.setTarget(weights, smoothMs, flowing);
   }
   let prosody: Prosody = NO_PROSODY;
   // last applied mouth weights (debug view)
