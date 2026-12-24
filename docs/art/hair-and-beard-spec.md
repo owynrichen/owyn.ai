@@ -408,3 +408,7 @@ fun, also tests curl); (7) WebGPU strands vs cards on his iPhone; (8) installati
 - Curl is a function of length inside one groom, not separate grooms.
 - Dynamics go springs → vertex wind → simulated guides (worker, then GPU), with the same guide data at every step.
 - The installation runs the same web client at a new `install` tier, not a native renderer.
+- Humanoit (github.com/azakhary/humanoit) is a reference, not a pipeline tool: its characters are Epic-licensed
+  MetaHuman data, it can't keep our head topology or shape keys, and SAFE-Hair is non-commercial. We port only its
+  MIT or Apache hair pieces: the `COLOR_0` pigment plus anisotropy-map card contract (.31), the XPBD multi-span guide
+  solver (.47), and the GroomLab lock-curl maths (.44). See [humanoit-evaluation.md](humanoit-evaluation.md).
