@@ -28,7 +28,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
-| S -> C | `visemes {items: [{t, viseme, weight}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next (one item per phoneme since owyn-vwb.8; same format). Items may arrive slightly out of order across messages; the client sorts. Optional: engines without alignment send none. |
+| S -> C | `visemes {items: [{t, viseme, weight, phoneme?, stress?}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next (one item per phoneme since owyn-vwb.8). `phoneme` (ARPAbet, no stress digit) and, on vowels, `stress` (1 primary in a content word, 2 secondary or function word, 0 unstressed) are optional additions (owyn-vwb.12); old clients ignore them. Items may arrive slightly out of order across messages; the client sorts. Optional: engines without alignment send none. |
 | S -> C | `turn.end {reason, timings?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. |
 | S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
@@ -170,7 +170,7 @@ sequenceDiagram
   out, contractions handled and letter-to-sound rules for unknown words; the phonemes are spread over the word's
   aligned span by typical relative durations and mapped to the Oculus 15 (diphthongs split in two, `HH` takes the
   next vowel's shape lightly). Weights: stressed vowels 1, unstressed 0.65 (schwa 0.45), bilabials 1, other
-  consonants 0.8. `viseme_sil` only at pauses (>= 150 ms) and punctuation, not between every word.
+  consonants 0.8. Each item keeps its ARPAbet phoneme and CMUdict stress (function words' primary stress is sent as 2). `viseme_sil` only at pauses (>= 150 ms) and punctuation, not between every word.
 - `sse.ts`: SSE and NDJSON stream parsers.
 
 Session (`main.ts`): the system prompt is `config/guardrails.md` + the persona from `PERSONA_FILE`, reloaded per

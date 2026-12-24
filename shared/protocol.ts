@@ -44,8 +44,13 @@ export type ClientMessage =
  * One timed mouth shape: `t` is seconds from the first sample of the turn's audio, `viseme` an Oculus viseme name
  * (`viseme_sil`, `viseme_PP`, `viseme_FF`, `viseme_TH`, `viseme_DD`, `viseme_kk`, `viseme_CH`, `viseme_SS`,
  * `viseme_nn`, `viseme_RR`, `viseme_aa`, `viseme_E`, `viseme_I`, `viseme_O`, `viseme_U`), held until the next item.
+ *
+ * Optional (additive, protocol 3): `phoneme` is the ARPAbet phoneme without its stress digit (`AH`, `OW`, `M`; `HH`
+ * carries the next vowel's `viseme`), absent on silence. `stress`, on vowels only: 1 = primary stress in a content word
+ * (where emphasis lands), 2 = secondary stress or a function word ("to", "you"), 0 = unstressed. Clients that don't
+ * know them use `viseme` alone.
  */
-export type Viseme = { t: number; viseme: string; weight: number };
+export type Viseme = { t: number; viseme: string; weight: number; phoneme?: string; stress?: number };
 
 /**
  * Whole-service state from the daily spend cap: `normal`; `text_only` (replies come as text, no audio); `closed`

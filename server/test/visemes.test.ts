@@ -31,6 +31,10 @@ describe('wordsToVisemes', () => {
     expect(v[1]!.t).toBeGreaterThan(0.05);
     expect(v.at(-1)!.t).toBe(0.3);
   });
+  it('carries the phoneme, and stress on vowels only (function words demoted to 2)', () => {
+    const v = wordsToVisemes([{ word: 'you', start: 0, end: 0.2 }, { word: 'mop', start: 0.21, end: 0.5 }]);
+    expect(v.map((x) => [x.phoneme, x.stress])).toEqual([['Y', undefined], ['UW', 2], ['M', undefined], ['AA', 1], ['P', undefined], [undefined, undefined]]);
+  });
   it('keeps the mouth moving between words; closes only at pauses and punctuation', () => {
     const v = wordsToVisemes([
       { word: 'so', start: 0, end: 0.2 },

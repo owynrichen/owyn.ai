@@ -88,7 +88,7 @@ describe('offline timeline of a known sentence', () => {
     return `${t.toFixed(2)} ${top ? `${top[0].slice(7)} ${top[1].toFixed(2)}` : '-'}`;
   });
   it('renders a stable timeline', () => {
-    expect(track.map((x) => x.viseme.slice(7)).join(' ')).toBe('PP E I PP I U I CH U DD O kk aa PP aa U DD I DD sil');
+    expect(track.map((x) => x.viseme.slice(7)).join(' ')).toBe('PP E I PP I U I CH U DD DD O kk aa PP aa U DD I DD sil');
     expect(frames).toMatchSnapshot();
   });
   it('closes the lips for each bilabial (m, b, b) and opens for the vowels', () => {

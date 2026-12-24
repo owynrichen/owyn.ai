@@ -23,12 +23,14 @@
     {
      "t": 0,
      "viseme": "viseme_PP",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.139,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.372,
@@ -58,12 +60,14 @@
     {
      "t": 0,
      "viseme": "viseme_PP",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.152,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.406,
@@ -93,17 +97,20 @@
     {
      "t": 0,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.221,
      "viseme": "viseme_PP",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.286,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.395,
@@ -139,17 +146,22 @@
     {
      "t": 0,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.132,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 0.29,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 0.395,
@@ -178,22 +190,28 @@
     {
      "t": 0,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 0.076,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.187,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.261,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.337,
@@ -223,27 +241,36 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 0.09,
      "viseme": "viseme_U",
-     "weight": 0.68
+     "weight": 0.68,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 0.149,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.211,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.3,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.36,
@@ -272,52 +299,65 @@
     {
      "t": 0,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "G"
     },
     {
      "t": 0.061,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 0.171,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 0.279,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.335,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.391,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.491,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.56,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "CH"
     },
     {
      "t": 0.616,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 0.716,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.778,
@@ -352,12 +392,16 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.118,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.197,
@@ -367,47 +411,59 @@
     {
      "t": 0.244,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 0.314,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.358,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.397,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 0.437,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 0.507,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.555,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.594,
      "viseme": "viseme_I",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "IH",
+     "stress": 0
     },
     {
      "t": 0.664,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 0.708,
@@ -442,42 +498,59 @@
     {
      "t": 0,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 0.046,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.128,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.221,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.256,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 0.372,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "TH"
     },
     {
      "t": 0.452,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 0.569,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
+    },
+    {
+     "t": 0.642,
+     "viseme": "viseme_kk",
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.708,
@@ -519,17 +592,21 @@
     {
      "t": 0,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.098,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.274,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 0.372,
@@ -558,122 +635,169 @@
     {
      "t": 0,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "G"
     },
     {
      "t": 0.052,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 0.145,
      "viseme": "viseme_FF",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "V"
     },
     {
      "t": 0.244,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.271,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 0.36,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 0.453,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.498,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.563,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.6,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 0.665,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.706,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
+    },
+    {
+     "t": 0.778,
+     "viseme": "viseme_DD",
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.795,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.871,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "TH"
     },
     {
      "t": 0.918,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 0.987,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
+    },
+    {
+     "t": 1.029,
+     "viseme": "viseme_kk",
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 1.126,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 1.196,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "B"
     },
     {
      "t": 1.235,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AW",
+     "stress": 1
     },
     {
      "t": 1.292,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AW",
+     "stress": 1
     },
     {
      "t": 1.331,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.405,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "DH"
     },
     {
      "t": 1.48,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 2
     },
     {
      "t": 1.588,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.649,
@@ -744,12 +868,14 @@
     {
      "t": 0,
      "viseme": "viseme_PP",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.1,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.267,
@@ -759,57 +885,72 @@
     {
      "t": 0.557,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "DH"
     },
     {
      "t": 0.606,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 2
     },
     {
      "t": 0.677,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.717,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.801,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 0.871,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "G"
     },
     {
      "t": 0.905,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 0.964,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 1.044,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 1.074,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 1.128,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.161,
@@ -819,42 +960,59 @@
     {
      "t": 1.311,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 1.345,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 1.405,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.474,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 1.496,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 1.567,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "TH"
     },
     {
      "t": 1.614,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 1.683,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
+    },
+    {
+     "t": 1.725,
+     "viseme": "viseme_kk",
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 1.764,
@@ -925,27 +1083,36 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 0.064,
      "viseme": "viseme_U",
-     "weight": 0.68
+     "weight": 0.68,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 0.106,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.149,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.213,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.255,
@@ -955,67 +1122,87 @@
     {
      "t": 0.325,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.35,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AW",
+     "stress": 1
     },
     {
      "t": 0.405,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AW",
+     "stress": 1
     },
     {
      "t": 0.476,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 0.505,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.627,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.641,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.72,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "P"
     },
     {
      "t": 0.76,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 0.831,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.917,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "DH"
     },
     {
      "t": 0.974,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 2
     },
     {
      "t": 1.058,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 1.115,
@@ -1074,67 +1261,85 @@
     {
      "t": 0,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 0.043,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.12,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.209,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.236,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 0.325,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 0.374,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 0.462,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.569,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "DH"
     },
     {
      "t": 0.622,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 2
     },
     {
      "t": 0.7,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.824,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 2
     },
     {
      "t": 0.914,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "P"
     },
     {
      "t": 0.964,
@@ -1183,27 +1388,34 @@
     {
      "t": 0,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.041,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 1
     },
     {
      "t": 0.152,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 0.29,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 2
     },
     {
      "t": 0.355,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.395,
@@ -1213,42 +1425,53 @@
     {
      "t": 0.464,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 0.492,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.541,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.604,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.631,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 0.72,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "CH"
     },
     {
      "t": 0.788,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.908,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.975,
@@ -1298,32 +1521,40 @@
     {
      "t": 0,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.054,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 0.149,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.244,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.294,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.366,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.406,
@@ -1333,77 +1564,99 @@
     {
      "t": 0.453,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.502,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.535,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 0.604,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.638,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.688,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.721,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.789,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 0.882,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.921,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.96,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 1.029,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 1.126,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 1.178,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 1.271,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 1.323,
@@ -1464,12 +1717,16 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.112,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.186,
@@ -1479,32 +1736,41 @@
     {
      "t": 0.232,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.262,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.328,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.441,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "DH"
     },
     {
      "t": 0.512,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 2
     },
     {
      "t": 0.615,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 0.673,
@@ -1544,17 +1810,22 @@
     {
      "t": 0,
      "viseme": "viseme_E",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.04,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.128,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.186,
@@ -1564,47 +1835,61 @@
     {
      "t": 0.244,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.283,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 0.352,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.43,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 2
     },
     {
      "t": 0.48,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.58,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.643,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.685,
      "viseme": "viseme_FF",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "V"
     },
     {
      "t": 0.737,
      "viseme": "viseme_RR",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "ER",
+     "stress": 0
     },
     {
      "t": 0.813,
@@ -1614,57 +1899,74 @@
     {
      "t": 0.894,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.929,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 1.022,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 1.051,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 1.094,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 1.123,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.156,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.219,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "B"
     },
     {
      "t": 1.274,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 1.354,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 1.408,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.463,
@@ -1674,82 +1976,105 @@
     {
      "t": 1.51,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 1.553,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 1.582,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 1.702,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 1.755,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 1.791,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 1.836,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.872,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 1.909,
      "viseme": "viseme_I",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "IY",
+     "stress": 0
     },
     {
      "t": 2.02,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "P"
     },
     {
      "t": 2.069,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 2.156,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 2.206,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 2.266,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 2.353,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 2.402,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "Z"
     },
     {
      "t": 2.462,
@@ -1826,17 +2151,22 @@
     {
      "t": 0,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.067,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.215,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.313,
@@ -1846,42 +2176,53 @@
     {
      "t": 0.418,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.454,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 1
     },
     {
      "t": 0.517,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.556,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.632,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.72,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "CH"
     },
     {
      "t": 0.791,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 1
     },
     {
      "t": 0.916,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.987,
@@ -1926,17 +2267,22 @@
     {
      "t": 0,
      "viseme": "viseme_E",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.032,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.104,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.151,
@@ -1946,62 +2292,79 @@
     {
      "t": 0.197,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 0.224,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.264,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.291,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.321,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.372,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.401,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.44,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.466,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.496,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 0.569,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.596,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 0.639,
@@ -2011,97 +2374,124 @@
     {
      "t": 0.685,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.738,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 0.773,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.859,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "JH"
     },
     {
      "t": 0.892,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 0.95,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.989,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.068,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 1.138,
      "viseme": "viseme_E",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 1.16,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 1.22,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 1.3,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 2
     },
     {
      "t": 1.343,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.416,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 1.486,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 1.546,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 1.596,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 1.645,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 1
     },
     {
      "t": 1.733,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.788,
@@ -2111,32 +2501,42 @@
     {
      "t": 1.869,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 1.927,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 1.997,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 2.101,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 2.156,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 2.277,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 2.357,
@@ -2228,17 +2628,22 @@
     {
      "t": 0,
      "viseme": "viseme_E",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.045,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.143,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.209,
@@ -2248,22 +2653,28 @@
     {
      "t": 0.267,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "Y"
     },
     {
      "t": 0.305,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.441,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.5,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 1
     },
     {
      "t": 0.604,
@@ -2273,47 +2684,61 @@
     {
      "t": 0.685,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.733,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 0.818,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.906,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.972,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 1.05,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 1.161,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 1.211,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 1.32,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 1.393,
@@ -2369,12 +2794,16 @@
     {
      "t": 0,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.091,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.151,
@@ -2384,17 +2813,22 @@
     {
      "t": 0.197,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.222,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.277,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 0.313,
@@ -2404,37 +2838,47 @@
     {
      "t": 0.383,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.456,
      "viseme": "viseme_FF",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "V"
     },
     {
      "t": 0.506,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 0.546,
      "viseme": "viseme_I",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "IY",
+     "stress": 0
     },
     {
      "t": 0.619,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.66,
      "viseme": "viseme_aa",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "AH",
+     "stress": 2
     },
     {
      "t": 0.733,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.778,
@@ -2444,62 +2888,78 @@
     {
      "t": 0.824,
      "viseme": "viseme_U",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 0.865,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 1.021,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 1.055,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 1
     },
     {
      "t": 1.116,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.154,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.188,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 1.265,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.286,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 1.381,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "CH"
     },
     {
      "t": 1.452,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 1
     },
     {
      "t": 1.577,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.648,
@@ -2561,47 +3021,59 @@
     {
      "t": 0,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "G"
     },
     {
      "t": 0.049,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 0.137,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 0.221,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.259,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AO",
+     "stress": 1
     },
     {
      "t": 0.319,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 0.353,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.39,
      "viseme": "viseme_I",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "IH",
+     "stress": 0
     },
     {
      "t": 0.45,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 0.488,
@@ -2611,42 +3083,53 @@
     {
      "t": 0.557,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.583,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 1
     },
     {
      "t": 0.63,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.659,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.725,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.801,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "CH"
     },
     {
      "t": 0.872,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 1
     },
     {
      "t": 0.997,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.068,
@@ -2697,52 +3180,66 @@
     {
      "t": 0,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "G"
     },
     {
      "t": 0.052,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 1
     },
     {
      "t": 0.145,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 0.232,
      "viseme": "viseme_aa",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "AE",
+     "stress": 2
     },
     {
      "t": 0.304,
      "viseme": "viseme_FF",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "F"
     },
     {
      "t": 0.353,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.394,
      "viseme": "viseme_RR",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "ER",
+     "stress": 0
     },
     {
      "t": 0.465,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.51,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 1
     },
     {
      "t": 0.582,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.627,
@@ -2752,47 +3249,61 @@
     {
      "t": 0.673,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.715,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 0.789,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.871,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.921,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 0.982,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "EY",
+     "stress": 1
     },
     {
      "t": 1.091,
      "viseme": "viseme_aa",
-     "weight": 0.35
+     "weight": 0.35,
+     "phoneme": "HH"
     },
     {
      "t": 1.153,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 1.291,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 1
     },
     {
      "t": 1.382,
@@ -2843,27 +3354,34 @@
     {
      "t": 0,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 1
     },
     {
      "t": 0.088,
      "viseme": "viseme_FF",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "V"
     },
     {
      "t": 0.149,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.204,
      "viseme": "viseme_I",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "IH",
+     "stress": 0
     },
     {
      "t": 0.293,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 0.348,
@@ -2873,42 +3391,53 @@
     {
      "t": 0.418,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 0.446,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AA",
+     "stress": 1
     },
     {
      "t": 0.497,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.529,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.597,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.662,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "CH"
     },
     {
      "t": 0.73,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 1
     },
     {
      "t": 0.85,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 0.917,
@@ -2954,42 +3483,54 @@
     {
      "t": 0,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.047,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.109,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "OW",
+     "stress": 1
     },
     {
      "t": 0.232,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "P"
     },
     {
      "t": 0.29,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 0.349,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.452,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "SH"
     },
     {
      "t": 0.523,
      "viseme": "viseme_RR",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "ER",
+     "stress": 0
     },
     {
      "t": 0.627,
@@ -2999,92 +3540,118 @@
     {
      "t": 0.708,
      "viseme": "viseme_CH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "JH"
     },
     {
      "t": 0.75,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AH",
+     "stress": 1
     },
     {
      "t": 0.824,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.875,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.007,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AO",
+     "stress": 1
     },
     {
      "t": 1.106,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 1.207,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 1.239,
      "viseme": "viseme_E",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "EH",
+     "stress": 0
     },
     {
      "t": 1.296,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.332,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 1.389,
      "viseme": "viseme_FF",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "V"
     },
     {
      "t": 1.429,
      "viseme": "viseme_RR",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "ER",
+     "stress": 0
     },
     {
      "t": 1.52,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "Y"
     },
     {
      "t": 1.56,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UH",
+     "stress": 2
     },
     {
      "t": 1.631,
      "viseme": "viseme_RR",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "R"
     },
     {
      "t": 1.726,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 1.782,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "D"
     },
     {
      "t": 1.813,
      "viseme": "viseme_I",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "IY",
+     "stress": 0
     },
     {
      "t": 1.869,
@@ -3094,52 +3661,67 @@
     {
      "t": 1.927,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 1.97,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "AY",
+     "stress": 2
     },
     {
      "t": 1.999,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 2.078,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 2.117,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IH",
+     "stress": 1
     },
     {
      "t": 2.187,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 2.235,
      "viseme": "viseme_aa",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "AH",
+     "stress": 0
     },
     {
      "t": 2.304,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 2.348,
      "viseme": "viseme_I",
-     "weight": 0.45
+     "weight": 0.45,
+     "phoneme": "IH",
+     "stress": 0
     },
     {
      "t": 2.417,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 2.461,
@@ -3210,82 +3792,105 @@
     {
      "t": 0,
      "viseme": "viseme_I",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "Y"
     },
     {
      "t": 0.046,
      "viseme": "viseme_U",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "UW",
+     "stress": 2
     },
     {
      "t": 0.174,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.201,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 2
     },
     {
      "t": 0.249,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.337,
      "viseme": "viseme_aa",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AE",
+     "stress": 1
     },
     {
      "t": 0.414,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 0.468,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "K"
     },
     {
      "t": 0.557,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 0.589,
      "viseme": "viseme_I",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "IY",
+     "stress": 2
     },
     {
      "t": 0.697,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 0.763,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 0.804,
      "viseme": "viseme_I",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "IY",
+     "stress": 0
     },
     {
      "t": 0.869,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "TH"
     },
     {
      "t": 0.914,
      "viseme": "viseme_I",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "IH",
+     "stress": 2
     },
     {
      "t": 0.98,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 1.021,
@@ -3295,17 +3900,21 @@
     {
      "t": 1.068,
      "viseme": "viseme_U",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "W"
     },
     {
      "t": 1.105,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 1.17,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 1.207,
@@ -3315,67 +3924,86 @@
     {
      "t": 1.265,
      "viseme": "viseme_O",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "AO",
+     "stress": 1
     },
     {
      "t": 1.34,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "L"
     },
     {
      "t": 1.382,
      "viseme": "viseme_PP",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "M"
     },
     {
      "t": 1.429,
      "viseme": "viseme_O",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 1.49,
      "viseme": "viseme_U",
-     "weight": 0.68
+     "weight": 0.68,
+     "phoneme": "OW",
+     "stress": 2
     },
     {
      "t": 1.531,
      "viseme": "viseme_SS",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "S"
     },
     {
      "t": 1.583,
      "viseme": "viseme_DD",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "T"
     },
     {
      "t": 1.683,
      "viseme": "viseme_E",
-     "weight": 1
+     "weight": 1,
+     "phoneme": "EH",
+     "stress": 1
     },
     {
      "t": 1.751,
      "viseme": "viseme_nn",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "N"
     },
     {
      "t": 1.794,
      "viseme": "viseme_I",
-     "weight": 0.65
+     "weight": 0.65,
+     "phoneme": "IY",
+     "stress": 0
     },
     {
      "t": 1.862,
      "viseme": "viseme_TH",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "TH"
     },
     {
      "t": 1.909,
      "viseme": "viseme_I",
-     "weight": 0.85
+     "weight": 0.85,
+     "phoneme": "IH",
+     "stress": 2
     },
     {
      "t": 1.977,
      "viseme": "viseme_kk",
-     "weight": 0.8
+     "weight": 0.8,
+     "phoneme": "NG"
     },
     {
      "t": 2.02,

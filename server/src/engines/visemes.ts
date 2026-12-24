@@ -3,7 +3,7 @@
 // only closes (viseme_sil) at pauses and punctuation, not between every word. Coarticulation (blending, anticipation,
 // bilabial closure) is the client's job (src/lipsync.ts); this only says which shape is due when.
 import type { Viseme } from '../../../shared/protocol.ts';
-import { phonemesToSegments, wordPhonemes } from './phonemes.ts';
+import { isFunctionWord, phonemesToSegments, wordPhonemes } from './phonemes.ts';
 
 export const VISEMES = [
   'viseme_sil', 'viseme_PP', 'viseme_FF', 'viseme_TH', 'viseme_DD', 'viseme_kk', 'viseme_CH', 'viseme_SS',
@@ -45,14 +45,14 @@ export function wordsFromAlignment(a: Alignment, partial = false): { words: Word
 /** Builds a viseme timeline (seconds, offset by `offset`) from aligned words. */
 export function wordsToVisemes(words: Word[], offset = 0, closeAtEnd = true): Viseme[] {
   const out: Viseme[] = [];
-  const push = (t: number, viseme: string, weight: number) => {
+  const push = (t: number, viseme: string, weight: number, phoneme?: string, stress?: number) => {
     const last = out.at(-1);
-    if (last && last.viseme === viseme && Math.abs(last.weight - weight) < 0.05) return;
+    if (last && last.viseme === viseme && last.phoneme === phoneme && last.stress === stress && Math.abs(last.weight - weight) < 0.05) return;
     if (last && round(offset + t) <= last.t && last.viseme === 'viseme_sil') out.pop();
-    out.push({ t: round(offset + t), viseme, weight: Math.round(weight * 100) / 100 });
+    out.push({ t: round(offset + t), viseme, weight: Math.round(weight * 100) / 100, ...(phoneme ? { phoneme } : {}), ...(stress !== undefined ? { stress } : {}) });
   };
   words.forEach((w, i) => {
-    for (const s of phonemesToSegments(wordPhonemes(w.word), w.start, w.end)) push(s.start, `viseme_${s.viseme}`, s.weight);
+    for (const s of phonemesToSegments(wordPhonemes(w.word), w.start, w.end, isFunctionWord(w.word))) push(s.start, `viseme_${s.viseme}`, s.weight, s.phoneme, s.stress);
     const next = words[i + 1];
     if (next ? w.pause || next.start - w.end >= PAUSE : closeAtEnd) push(w.end, 'viseme_sil', 0);
   });
