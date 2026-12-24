@@ -63,7 +63,7 @@ describe('hair', () => {
     vi.useRealTimers();
   });
 
-  it('blows in mesh space from the wind setting, per-card weights, off when still', () => {
+  it('blows in world space from the wind setting, per-card weights, off when still', () => {
     vi.useFakeTimers();
     const root = head();
     const h = setupHair(root, { reducedMotion: false })!;
@@ -72,8 +72,10 @@ describe('hair', () => {
     const w = h.uniforms.hairWind.value;
     expect(w.z).toBeCloseTo(-0.008 * 0.7); // from the front: blows toward -z
     expect(Math.hypot(w.x, w.y)).toBeLessThan(1e-9);
-    h.update(new THREE.Matrix4().makeRotationY(Math.PI / 2)); // head turned: the same world wind, rotated
-    expect(h.uniforms.hairWind.value.x).toBeCloseTo(0.008 * 0.7);
+    // head turned and the mesh quantised: the wind stays where it is in the room
+    h.update(new THREE.Matrix4().makeRotationY(Math.PI / 2).scale(new THREE.Vector3(0.13, 0.13, 0.13)));
+    expect(w.z).toBeCloseTo(-0.008 * 0.7);
+    expect(Math.hypot(w.x, w.y)).toBeLessThan(1e-9);
     const a = (root.getObjectByName('hair') as THREE.Mesh).geometry.getAttribute('hairWindW');
     for (let i = 0; i < a.count; i++) {
       expect(a.getX(i)).toBeGreaterThanOrEqual(0);

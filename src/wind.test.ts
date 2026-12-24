@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { WIND_GLSL, windDirWorld, windField } from './wind';
+import { WIND_FIELD_GLSL, WIND_GLSL, windDirWorld, windField } from './wind';
 
 type V = { x: number; y: number; z: number };
 // Runs the GLSL hairWindField body as JS (a literal transliteration of its few constructs), so the CPU copy can't drift
 function glslField(p: V, dir: V, phase: number, t: number, w: number): [number, number] {
-  const body = WIND_GLSL.slice(WIND_GLSL.indexOf('{', WIND_GLSL.indexOf('hairWindField')) + 1, WIND_GLSL.lastIndexOf('}'))
+  const body = WIND_FIELD_GLSL.slice(WIND_FIELD_GLSL.indexOf('{', WIND_FIELD_GLSL.indexOf('hairWindField')) + 1, WIND_FIELD_GLSL.lastIndexOf('}'))
     .replace(/\/\/[^\n]*/g, '')
     .replace(/\bfloat\b/g, 'const')
     .replace(/vec3\(([^)]*)\)/g, '[$1]')
@@ -34,6 +34,12 @@ describe('wind field', () => {
             n++;
           }
     expect(n).toBe(144);
+  });
+  it('the shaders sample the field at the world position, along the world wind', () => {
+    // the GLSL helper is run on a GPU with the head turned by scripts/check-wind.ts
+    expect(WIND_GLSL).toContain('f.pos = (model * vec4(p, 1.0)).xyz;');
+    expect(WIND_GLSL).toContain('f.dir = hairWind.xyz / max(f.amp, 1e-9);');
+    expect(WIND_GLSL.match(/hairWindField\(f\.pos, f\.dir,/g)).toHaveLength(2);
   });
   it('gust 0 is a steady push; direction 0 blows away from the viewer (-z)', () => {
     expect(windField({ x: 0.1, y: 0, z: 0 }, windDirWorld(0), 0, 12, 0)[0]).toBe(1);

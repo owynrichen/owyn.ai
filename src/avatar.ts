@@ -556,14 +556,15 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const r = renderer.domElement.getBoundingClientRect();
       return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
     },
-    /** world eye centres and the render camera position, for debug overlays */
-    debugEyes(): { eyes: Vec3[]; lens: Vec3 } {
+    /** world eye centres, their midpoint with the head at rest, and the render camera position, for debug overlays */
+    debugEyes(): { eyes: Vec3[]; rest: Vec3; lens: Vec3 } {
       const v = new THREE.Vector3();
       return {
         eyes: eyes.map(({ node }) => {
           node.getWorldPosition(v);
           return { x: v.x, y: v.y, z: v.z };
         }),
+        rest: { x: eyeMid.x, y: eyeMid.y, z: eyeMid.z },
         lens: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
       };
     },

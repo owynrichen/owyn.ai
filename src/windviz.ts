@@ -19,8 +19,8 @@ const VERTS = (RING_SEG + BLADES + LINES) * 2;
 
 export type WindViz = ReturnType<typeof createWindViz>;
 
-/** `view()`: world eye centres and the lens (avatar.debugEyes); the wind aims just below and behind the eyes . `add`: the avatar's addOverlay. */
-export function createWindViz(add: (o: THREE.Object3D) => void, view: () => { eyes: { x: number; y: number; z: number }[]; lens: { x: number; y: number; z: number } }, hudHost: HTMLElement) {
+/** `view()`: the eyes' rest midpoint and the lens (avatar.debugEyes), so the fan stays put as the head turns. `add`: the avatar's addOverlay. */
+export function createWindViz(add: (o: THREE.Object3D) => void, view: () => { rest: { x: number; y: number; z: number }; lens: { x: number; y: number; z: number } }, hudHost: HTMLElement) {
   const pos = new Float32Array(VERTS * 3);
   const col = new Float32Array(VERTS * 3);
   const geo = new THREE.BufferGeometry();
@@ -74,13 +74,10 @@ export function createWindViz(add: (o: THREE.Object3D) => void, view: () => { ey
     const wd = windDirWorld(w.dir);
     dir.set(wd.x, wd.y, wd.z);
     side.crossVectors(dir, up).normalize();
-    const { eyes: es, lens } = view();
-    c.set(0, 0, 0);
-    for (const e of es) c.x += e.x / es.length, c.y += e.y / es.length, c.z += e.z / es.length;
-    if (es.length) c.y -= 0.03;
-    // the shader samples the field in head-mesh space; along-wind phase is the same in any frame, so take the
-    // head centre as the origin (the HUD gust is exactly the field at the mesh origin)
-    gust0 = strength > 0 ? windField({ x: 0, y: 0, z: 0 }, wd, 0, t, gust)[0] : 0;
+    const { rest, lens } = view();
+    c.set(rest.x, rest.y - 0.03, rest.z); // just below the eyes of the head at rest
+    // the same world-space field as the shaders: the HUD gust is the field at the aim point
+    gust0 = strength > 0 ? windField(c, wd, 0, t, gust)[0] : 0;
     spin += dt * (1 + 14 * strength * gust0);
     vi = 0;
     // wind from the viewer's side: keep the fan in front of the lens, halfway, and small enough to frame the face
@@ -106,8 +103,7 @@ export function createWindViz(add: (o: THREE.Object3D) => void, view: () => { ey
     for (const q of parts) {
       const along = -fanD + q.k * (DOWNWIND + fanD);
       p.copy(c).addScaledVector(dir, along).addScaledVector(side, q.u * FAN_R).addScaledVector(up, q.v * FAN_R);
-      const rel = { x: p.x - c.x, y: p.y - c.y, z: p.z - c.z };
-      const g = strength > 0 ? windField(rel, wd, 0, t, gust)[0] : 0;
+      const g = strength > 0 ? windField(p, wd, 0, t, gust)[0] : 0;
       q.k += (dt * speed * g) / (DOWNWIND + fanD);
       if (q.k > 1) q.k -= 1;
       const fade = Math.sin(Math.PI * Math.min(Math.max(q.k, 0), 1));

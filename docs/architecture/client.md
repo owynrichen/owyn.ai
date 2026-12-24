@@ -698,8 +698,12 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   turns it off. Unit-tested in `src/hair.test.ts` (bounded, settles, reduced motion).
 - **Wind** (owyn-9ah.46, `src/wind.ts`): a stateless gust field in the same vertex shaders, added to the springs.
   Settings `wind` (off / breeze / fan), `windstrength` (1 = 8 mm at the longest scalp tips), `winddir` (degrees the
-  wind comes from, 0 = the front), `windgust`; applied live through `setWind()` (App.ts), turned into a head-space
-  vector each frame so the wind stays put in the room as the head turns. Field: three travelling sines along the wind
+  wind comes from, 0 = the front), `windgust`; applied live through `setWind()` (App.ts). **The wind is fixed in the
+  room** (owyn-9ah.68): direction, gust field and lengths are world space, in metres. Each vertex shader takes its
+  world position and normal from `modelMatrix` (`hairWindFrame` in `WIND_GLSL`), computes the offset in the world and
+  brings it back to the mesh's own (turned, quantised) space, so the hair of a head that turns (gaze, idle motion,
+  orbit, camera look-at) moves as if in a steady breeze. A new hair shader (e.g. strand geometry) includes
+  `WIND_GLSL`, shares the `hairWind` / `hairTime` uniforms and calls `hairCardWind` or `hairSkinWind`. Field: three travelling sines along the wind
   (wavelengths ~45, 21 and 10 cm, 0.2-1 Hz) with a cross-wind term, plus a 0.15 Hz swell: neighbouring cards move
   together; a per-card phase (`hairWindW.y`, a hash per connected card from `addWindWeights`) adds a small sideways
   flutter. Weight per card (`hairWindW.x`): scalp 1 (base 0.7, flyaways 1.3), cards rooted low (sideburns, nape) down
@@ -718,8 +722,8 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   frame the face), 48 short streamlines flowing from it past the head, and a corner readout (compass, strength,
   direction, gustiness, and a bar for the live gust factor). The CPU copy of `hairWindField` (`windField`, unit-tested
   against the GLSL text) drives the blade speed and each streamline's speed, length and brightness, on the same clock
-  (`windTime`) as the shader; the HUD gust is the field at the head's origin. Everything is world-fixed like the wind,
-  so it stays put while the head orbits. One `LineSegments` draw (additive, no depth write, ~260 vertices rebuilt per
+  (`windTime`) as the shader; the HUD gust is the field where the fan aims, just below the eyes of the head at rest.
+  Everything is world-fixed like the wind, so it stays put while the head turns or orbits. One `LineSegments` draw (additive, no depth write, ~260 vertices rebuilt per
   frame); hidden = not drawn and not updated, and the module is never fetched unless shown.
 
 ### Scene debug editor (`src/scenedebug/`)
@@ -815,7 +819,9 @@ types, bad colours, duplicate ids and unknown HDRIs):
   migration, debug-only gating, effective params and share-URL round trip, and that settings.md is current.
 - `npx tsx scripts/check-wind.ts http://127.0.0.1:<port> [--shot prefix]` (running server, built client): no wind
   visual by default; with `?debug=1&wind=fan&clay=1` the fan and streamlines are in the scene, the HUD reads the fan
-  preset, blades and lines move between frames; a slider moved while Off switches Wind to Custom. Clay only.
+  preset, blades and lines move between frames; a slider moved while Off switches Wind to Custom; `WIND_GLSL` run on
+  the GPU with the model turned 90° and 180° moves the same world points the same way, and the fan stays put while
+  `?clay=skin&wind=fan&orbit=1` is turned 90°. Clay only.
 - `npx tsx scripts/check-settings.ts http://127.0.0.1:<port> [--shot out.png]` (Chrome; no server needed): the menu
   shows only public settings to visitors, Advanced reveals the rest, changes persist across a reload, a URL param
   overrides a saved value (badge), Reset all clears storage, `?debug=1` shows everything. Always `?clay=1`.
