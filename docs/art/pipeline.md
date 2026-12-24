@@ -245,6 +245,45 @@ Suite vs a9 (v2, 6 common photos, `202612240338` vs `202612240332`): shape bette
 and `region.eyes` +37 % (the scan has no usable eyes; lids are template), `beardEdge` 0.57 → 0.84 (the sideburn
 band), moustache highlight/texture.
 
+## head-owyn-b2 (Track B candidate, 2026-12-24)
+
+b1 with the under-eye colour fixed and the beard as volume instead of paint (owyn-9ah.56: Owyn, "the beard looks
+painted on ... a weird color under the eyes"). Diagnosed numerically only (`tools/blender/head_b2_diag.py`: CIELAB
+stats of the skin textures per face region and in rings around each eye, as differences from the cheek; no textured
+image viewed).
+
+- **Under the eyes**: b1 showed the a2 photo fill there (wrap > 5 mm off the scan's dented closed eyes: confidence 0),
+  matched to the scan by one global per-channel ratio. Against the scan's much redder cheeks (a* 20 vs forehead 12)
+  it read as a darker grey-green crescent: under-eye vs cheek ΔE 10.5 (L* −6, a* −8, hue +10°; photo skin 3.9,
+  a* −1). Around the eye the scan itself adds a shadow the SH(n) de-light can't remove (overhead light occluded by
+  brow and nose; S(n) 2.3x the cheek's there, the 0.6 clamp hit on 36–39 % of beard/under-jaw texels): medially
+  12–18 mm from the eye L* −24..−28 vs the cheek (a9 −6..−11).
+- **Beard**: two causes. The scan's beard was baked into the skin (beard zone ΔE 19.6 vs the cheek, L* −17, with a
+  darker halo 2–10 mm outside, ΔE 7.5); and a client bug since a8b: `src/beard.ts` used the quantised GLB's local
+  units as metres (node scale ~0.156), so the 4.5 mm shells were ~0.7 mm thick and the 0.25 mm strands ~0.04 mm: a
+  painted film of felt, with only the jaw-line cards giving relief.
+
+`head_b2_texture.py` (run in `source/head-owyn-b1-base.blend`, saved as `source/head-owyn-b2-base.blend` with the
+datablocks renamed): bake as b1; confidence feathered inward (no dent leakage); de-light `log Y = SH(n) + k log AO`
+(hemisphere visibility of head + eyes, k 1.5, clamp 0.6–1.6); the photo fill matched per band (photo detail, the
+de-lit scan's local low band in log RGB, pull-push into the holes); a periocular fallback (21 → 30 mm from each eye,
+below the eye line) to the photo's own structure shifted to the cheek-level scan colour; de-beard: under the
+beard/moustache roots and b1's shell density the low band is replaced by well-lit front-facing bare skin (pull-push)
+with 35 % of the detail kept. `head_b2_build.py` = the b1 build on that base with `HAIR SHELL_LEN` (`_beardlen` per
+vertex: 8 mm, 35 % at the cheek-line/neck edge by density, 25 % at the lips, 75 % on sideburns; scalp undercoat
+unchanged) and `SKIN STUBBLE` 0.12. Client (`src/beard.ts`, docs/architecture/client.md § Hair): metres → local
+units, `_beardlen`, shell count scaled with the longest strand (x1.78 for b2), ~2 mm clumps and deeper root shading
+for long coats. The unit fix also gives a9/b1 their intended 4.5 mm beards; the scalp undercoat keeps its old scale.
+
+Texture, region ΔE vs the cheek (b1 → b2, a9): under-eye 10.5 → 4.9 (3.8), hue +9.7° → +3.9°; beard zone 19.6 → 7.9
+(15.5); halo 7.5 → 5.0 (4.8); beard-edge L* gradient 0.91 → 0.42; eye-socket seam gradient 2.9x → 2.1x its
+surroundings (a9 1.9x); medial ring L* −24..−28 → −6..−10. GLB 3.54 MB, all 67 targets. Suite (v2, same client,
+`202612240458` b1 → `202612240453` b2, 5 photos): `color.regions.underEye` (new patch) 4.23 → 3.13, cheeks 5.52 →
+5.20, `hair.real.beardEdge` 0.82 → 0.62, beard cv 0.13 → 0.10, eyes/nose regions −8/−15 %; worse: chin 12.3 → 13.5,
+forehead 6.6 → 7.2, `beardCoverageErr` 0.18 → 0.24 (fuller beard than the photos' light one), holePx 8 → 32 (O); the
+scalp realism deltas are within the suite's run-to-run noise (a9 vs itself flags ~19 metrics). Clay-skin orbits:
+`review/head-owyn-b2/orbit-clayskin/{b2,b1,a9}` (current client) and `*-as-reviewed` (before the unit fix).
+
 ## head-owyn-a10 and head-owyn-b3: mouth keys for lip-sync (2026-12-23)
 
 a10 = a9, b3 = b2 plus `tools/blender/mouth_keys.py` (owyn-vwb.11); the face at rest is unchanged. What the keys are and

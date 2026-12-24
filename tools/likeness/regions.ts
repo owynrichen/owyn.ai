@@ -49,6 +49,8 @@ export const COLOR_PATCHES: Record<string, Array<[number, number]>> = {
   cheeks: [[50, 0.12], [280, 0.12]],
   upperLip: [[164, 0.06], [92, 0.05], [322, 0.05]],
   chin: [[199, 0.1]],
+  // under-eye skin (MediaPipe lower-3 ring below each eye): b1's grey-green crescent (owyn-9ah.56)
+  underEye: [[118, 0.05], [119, 0.045], [347, 0.05], [348, 0.045]],
 };
 
 // inner lip contours (edge of the mouth opening), corner to corner

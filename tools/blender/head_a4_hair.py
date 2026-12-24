@@ -82,6 +82,11 @@ SIDEBURN = globals().get("SIDEBURN")
 # vertices so there are no holes) and a cap on the grey share so the light chin patches stay individual light hairs
 CHIN_FILL = globals().get("CHIN_FILL", 0.0)
 GREY_MAX = globals().get("GREY_MAX", 1.0)
+# b2 (owyn-9ah.56): per-vertex shell length `_beardlen` (m) so the beard has volume (a short beard is 5-10 mm, not
+# a 3.4 mm film): {"beard": full length, "edge": share kept at the cheek-line / neck edge (soft taper by density),
+# "lip": clearance (m) within which it shortens toward the lips, "sideburn": share on the sideburn band}. Scalp
+# undercoat vertices keep the client's default (4.5 mm x density ramp). None = no attribute (client default).
+SHELL_LEN = globals().get("SHELL_LEN")
 g2 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), g2)
 rng = np.random.default_rng(SEED)
@@ -711,6 +716,24 @@ if SHELLS:
                      "chin_holes_lt_0.3_before_after": [int((before < 0.3).sum()), int((dens_v[chin_v] < 0.3).sum())],
                      "sideburn_verts": int(sb_v.sum()), "sideburn_dens_p10_p50": [round(float(np.percentile(dens_v[sb_v], q)), 2) for q in (10, 50)] if sb_v.any() else None}
     attrs_ = [("_beard", dens_v, "FLOAT"), ("_beardgrey", grey_v, "FLOAT"), ("_beardflow", flow_v, "FLOAT_VECTOR")]
+    if SHELL_LEN:
+        sl = {"beard": 0.008, "edge": 0.35, "lip": 0.007, "sideburn": 0.75, **SHELL_LEN}
+        dn = np.clip(dens_v, 0, 1)
+        t_ = np.clip((dn - 0.1) / 0.75, 0, 1)
+        len_v = sl["beard"] * (sl["edge"] + (1 - sl["edge"]) * t_ * t_ * (3 - 2 * t_))
+        LIP_I = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 185, 40, 39, 37, 0, 267, 269, 270, 409]
+        d_lip = np.min([np.linalg.norm(co - L[i], axis=1) for i in LIP_I if not np.isnan(L[i]).any()], 0)
+        len_v *= np.clip(0.25 + 0.75 * (d_lip - 0.002) / max(sl["lip"], 1e-6), 0.25, 1.0)
+        sbm = locals().get("sb_v")
+        if sbm is not None and len(sbm) == nv:
+            len_v[sbm] *= sl["sideburn"]
+        len_v[scalp_v > 0] = 0.0045 * np.clip(dn[scalp_v > 0] / 0.7, 0, 1) ** 2 * (3 - 2 * np.clip(dn[scalp_v > 0] / 0.7, 0, 1))
+        len_v[dens_v <= 0] = 0.0
+        attrs_.append(("_beardlen", len_v, "FLOAT"))
+        bvm = (dens_v > 0.5) & (scalp_v == 0)
+        shell_info_len = {"beard_len_mm_p10_p50_p90": [round(float(np.percentile(len_v[bvm], q)) * 1000, 2) for q in (10, 50, 90)] if bvm.any() else None}
+    else:
+        shell_info_len = {}
     if SCALP_SHELL > 0:
         attrs_.append(("_shellscalp", scalp_v, "FLOAT"))
     for nm_, data, typ in attrs_:
@@ -719,7 +742,7 @@ if SHELLS:
         at = me_h.attributes.new(nm_, typ, "POINT")
         at.data.foreach_set("vector" if typ == "FLOAT_VECTOR" else "value", data.ravel())
     shell_info = {"fill": fill_info, "sideburn": sb_info, "beard_verts": int(((dens_v > 0) & (scalp_v == 0)).sum()), "scalp_verts": int((scalp_v > 0).sum()),
-                  "grey_verts": int((grey_v > 0.3).sum())}
+                  "grey_verts": int((grey_v > 0.3).sum()), **shell_info_len}
 
 # ---------------------------------------------------------------- material (shared)
 mat = bpy.data.materials.get(f"{ASSET}-hair") or bpy.data.materials.new(f"{ASSET}-hair")

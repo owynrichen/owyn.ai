@@ -1,6 +1,6 @@
 # Likeness tests
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 `npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
 last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
@@ -67,7 +67,7 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
 | `eyeApertureErr` | Mean \|aperture(render) − aperture(photo)\| over both eyes (lid gap / eye width). `eyeApertureRatio` (per photo only) shows the direction: > 1 = eyes more open than Owyn's. Eye metrics are skipped for photos where Owyn blinks (`eyeBlink` > 0.4). |
 | `ovalIou` | IoU of the face-oval polygons (MediaPipe oval landmarks) in the shared camera frame: outline/placement. |
 | `color.globalDE` | CIELAB ΔE (76) of the face-oval mean colour, before white balance: baked light + tone together. |
-| `color.regions.<r>` | ΔE per patch (`forehead`, `cheeks`, `upperLip`, `chin`) after scaling the render's linear RGB so its oval mean matches the photo's (von Kries). Separates relative tone (a dark upper-lip patch) from global light. |
+| `color.regions.<r>` | ΔE per patch (`forehead`, `cheeks`, `upperLip`, `chin`, `underEye`: MediaPipe 118/119/347/348, owyn-9ah.56) after scaling the render's linear RGB so its oval mean matches the photo's (von Kries). Separates relative tone (a dark upper-lip patch) from global light. |
 | `edge.upperLip`, `edge.lids` | Hard-edge score in the mustache band (nose base to upper-lip outline) and the upper-lid bands: mean L* per 1-px row across the band (rows parallel to the eye line), steepest step, render vs photo: `max(0, log2(render / photo))`. 0 = no sharper than the photo, 1 = twice as sharp. Averaging along the band cancels pores and stubble, so it picks up coherent lines (texture seams, painted lines). |
 | `ssim` | SSIM of greyscale L* in 8×8 windows inside the photo's face oval (no warping: the render is at the photo's camera). Structural, weak while the texture is a projection. |
 | `mouth.<state>.innerLift` | Open-mouth states (`closed`, `jawOpen50`, `aa`, `O`), render only: how much lighter (L*) the band just inside the mouth opening is than the lips. Inner lips and the mouth interior should not be lighter than the vermilion; skin-coloured inner lips (head-owyn-a) are. |

@@ -15,6 +15,7 @@ SHARE = globals().get("SHARE", "Y:/owyn.ai-assets")
 HAIR = {"SIDEBURN": {"width": 0.016, "top": 0.014}, "SIDEBURN_DENS": 1.0, "CHIN_FILL": 0.9, "GREY_MAX": 0.35,
         **globals().get("HAIR", {})}
 g = {"SHARE": SHARE, "ASSET": globals().get("ASSET", "head-owyn-b1"), "SRC": globals().get("SRC", "head-owyn-b1-base"),
-     "FIT": globals().get("FIT", "source/head-owyn-b1/fit2.json"), "HAIR": HAIR, "SAVE": globals().get("SAVE", True)}
+     "FIT": globals().get("FIT", "source/head-owyn-b1/fit2.json"), "HAIR": HAIR, "SAVE": globals().get("SAVE", True),
+     **{k: globals()[k] for k in ("SKIN", "HAIRTEX", "MOUTH") if k in globals()}}
 exec(open(f"{SHARE}/scripts/head_a9_build.py").read(), g)
 result = g["result"]

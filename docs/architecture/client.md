@@ -659,6 +659,11 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   cards, mildly darker toward the root (0.72 → 1; the a8b 0.5 → 1 read as speckle). head-owyn-a9+ also writes the
   scalp into these attributes (`_shellscalp` = 1, scalp growth direction): a short undercoat under the scalp cards so
   thinning hair reads continuous, not as bald patches between clumps.
+  Lengths are metres converted to the head's local units (the quantised GLB's node scale, ~0.156; before owyn-9ah.56
+  local units were used as metres, so the shells were ~0.7 mm thick; the scalp undercoat keeps that reviewed scale).
+  head-owyn-b2+: optional `_beardlen` (m per vertex) replaces the 4.5 mm x density ramp; the shell count scales with
+  the longest strand (up to x2) and long coats get ~2 mm clumps (strands pulled toward a jittered clump centre with
+  height, per-clump length and tone) and deeper root shading (0.42 → 1).
   Standard lighting, no depth sorting (discard, opaque). The shell mesh is flagged `hairEdge` (not baked, no
   shadows, hidden in clay). Beard cards remain only on the jaw-line silhouette; the moustache stays cards.
 - **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25): each hair mesh is drawn twice. The core pass is
