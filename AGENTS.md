@@ -55,12 +55,21 @@ a dependency say so in their report.
 
 ## Choosing a model for subagents
 
-Pick the cheapest model that does the task well (look up exact IDs with OpenCode's `models` tool):
-- **Top** (Claude Opus, GPT-6.3 Astra): coordinating session, hard debugging, architecture, security/secrets, the
-  likeness pipeline (long history).
-- **Mid** (Claude Sonnet: the default): most build work, tests, docs, CI tweaks.
-- **Low-mid / cheap** (GPT-6.1 Terra, Claude Haiku): mechanical changes, read-only exploration, log triage, bead
-  bookkeeping. Never for security config or public docs about the deployment.
+Pick the cheapest model that does the task well, and set it explicitly on every subagent (the default inherits the
+coordinator's top-tier model). IDs and prices (USD per million tokens in/out, 2026-12); re-check with the `models` tool:
+
+| Tier | Model ID | In/out | Use for in owyn.ai |
+| --- | --- | --- | --- |
+| Top | `github-copilot/claude-opus-5.6` | 4 / 20 | Coordinating; likeness/Blender pipeline work (long history, judgement, privacy rules); security, secrets and guardrails; cross-system debugging (latency, races); specs that set direction |
+| Mid (default) | `github-copilot/claude-sonnet-5.6` | 2 / 10 | Most build work: client features (camera, attract, settings, wind, lip-sync implementation), server features following existing patterns, tests, evals, docs, CI and deploy manifests |
+| Mid alt | `github-copilot/gpt-6.2-sol` | 2 / 10 | Second opinion or review of a Sonnet change |
+| Low-mid | `github-copilot/gpt-6.1-terra` | 1 / 5 | Mechanical, well-specified edits: renames, settings-registry entries, doc regeneration, small fixes with a clear repro |
+| Cheap | `github-copilot/claude-haiku-5.5` | 0.1 / 0.5 | Read-only exploration, log/CI triage, summaries, bead bookkeeping |
+
+- Escalate to Opus when a task failed twice on a cheaper model, touches security/secrets/guardrails or Owyn's photos
+  and scan, or needs judgement across many systems. Have Opus review large Sonnet-built changes before Owyn sees them.
+- Never use the cheap tier for guardrails, security config, persona text or public docs about the deployment.
+- Research/spec tasks: Sonnet for gathering and drafting; Opus when the spec sets architecture or licence decisions.
 
 ## Session completion
 
