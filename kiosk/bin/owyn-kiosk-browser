@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Runs inside cage (the Wayland kiosk compositor) as the kiosk user: rotates the display, cleans up the profile after
+# a crash, then execs Chromium on the agent's /start URL (which redirects to the app, the offline or the closed screen).
+# Started by owyn-kiosk.service; docs/architecture/kiosk.md.
+set -euo pipefail
+
+CONFIG=${OWYN_KIOSK_CONFIG:-/etc/owyn-kiosk/kiosk.conf}
+if [ -r "$CONFIG" ]; then
+  # shellcheck source=SCRIPTDIR/../kiosk.conf.example
+  . "$CONFIG"
+fi
+
+AGENT_PORT=${AGENT_PORT:-9333}
+DISPLAY_TRANSFORM=${DISPLAY_TRANSFORM:-normal}
+DISPLAY_OUTPUT=${DISPLAY_OUTPUT:-}
+PROFILE_DIR=${PROFILE_DIR:-$HOME/chromium-profile}
+EXTRA_CHROMIUM_FLAGS=${EXTRA_CHROMIUM_FLAGS:-}
+FAKE_MEDIA_UI=${FAKE_MEDIA_UI:-1}
+
+# Portrait: rotate every output (or just DISPLAY_OUTPUT) with wlr-output-management (cage >= 0.1.5).
+if [ "$DISPLAY_TRANSFORM" != "normal" ] && command -v wlr-randr >/dev/null; then
+  outputs=$DISPLAY_OUTPUT
+  [ -n "$outputs" ] || outputs=$(wlr-randr | awk '/^[^ ]/ {print $1}')
+  for o in $outputs; do
+    wlr-randr --output "$o" --transform "$DISPLAY_TRANSFORM" || echo "rotate $o failed" >&2
+  done
+fi
+
+# Wait for the agent so the first page is the right one.
+for _ in $(seq 1 30); do
+  curl -fsS -o /dev/null "http://127.0.0.1:$AGENT_PORT/status" && break
+  sleep 1
+done
+
+# After a crash or a hard restart Chromium offers to restore the session; mark the last exit as clean.
+prefs="$PROFILE_DIR/Default/Preferences"
+if [ -f "$prefs" ]; then
+  sed -i -e 's/"exit_type":"[^"]*"/"exit_type":"Normal"/' -e 's/"exited_cleanly":false/"exited_cleanly":true/' "$prefs"
+fi
+
+browser=""
+for b in chromium chromium-browser google-chrome-stable; do
+  if command -v "$b" >/dev/null; then browser=$b; break; fi
+done
+[ -n "$browser" ] || { echo "no Chromium found" >&2; exit 1; }
+
+# shellcheck disable=SC2054 # commas inside --disable-features are part of the value
+flags=(
+  --kiosk
+  --ozone-platform=wayland
+  --user-data-dir="$PROFILE_DIR"
+  --no-first-run
+  --no-default-browser-check
+  --noerrdialogs
+  --disable-infobars
+  --hide-crash-restore-bubble
+  --disable-session-crashed-bubble
+  --disable-pinch
+  --overscroll-history-navigation=0
+  --disable-features=Translate,TranslateUI,OverscrollHistoryNavigation,TouchpadOverscrollHistoryNavigation,MediaRouter
+  --autoplay-policy=no-user-gesture-required
+  --password-store=basic
+  --check-for-update-interval=31536000
+  --disable-component-update
+)
+# Auto-grants camera/mic prompts; the managed policy limits capture to the kiosk origin (VideoCaptureAllowedUrls).
+[ "$FAKE_MEDIA_UI" = "1" ] && flags+=(--use-fake-ui-for-media-stream)
+# shellcheck disable=SC2206 # word splitting of the extra flags is intended
+[ -n "$EXTRA_CHROMIUM_FLAGS" ] && flags+=($EXTRA_CHROMIUM_FLAGS)
+
+exec "$browser" "${flags[@]}" "http://127.0.0.1:$AGENT_PORT/start"

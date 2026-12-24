@@ -1,0 +1,22 @@
+[Unit]
+Description=owyn.ai kiosk agent (heartbeat watchdog, offline screen, opening hours, alerts)
+Documentation=file:///opt/owyn-kiosk/README.md
+After=network.target
+
+[Service]
+Type=simple
+User=owyn-kiosk
+Environment=OWYN_KIOSK_CONFIG=/etc/owyn-kiosk/kiosk.conf
+# screen on/off commands (wlopm) talk to cage's Wayland socket
+Environment=XDG_RUNTIME_DIR=/run/user/%U
+Environment=WAYLAND_DISPLAY=wayland-0
+ExecStart=/usr/bin/python3 /opt/owyn-kiosk/bin/owyn-kiosk-agent
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ReadWritePaths=/var/lib/owyn-kiosk
+ProtectHome=read-only
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+# Smoke test: cage (headless wlroots backend) + Chromium + the agent + the managed policy, in Debian 13.
+# Built and run by kiosk/test/smoke.sh (podman or ENGINE=docker).
+FROM debian:trixie-slim
+RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+      cage wlr-randr wlopm chromium python3 curl ca-certificates fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+RUN useradd --create-home owyn-kiosk && install -d -o owyn-kiosk /var/lib/owyn-kiosk /run/user/1000 \
+    && chmod 0700 /run/user/1000 && chown owyn-kiosk /run/user/1000
+COPY kiosk/bin/ /opt/owyn-kiosk/bin/
+COPY kiosk/www/ /opt/owyn-kiosk/www/
+COPY kiosk/policies/owyn-kiosk.json /etc/chromium/policies/managed/owyn-kiosk.json
+COPY dist/ /srv/dist/
+USER owyn-kiosk
+ENV XDG_RUNTIME_DIR=/run/user/1000 WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+    OWYN_KIOSK_CONFIG=/tmp/kiosk.conf

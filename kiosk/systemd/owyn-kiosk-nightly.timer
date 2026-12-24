@@ -1,0 +1,10 @@
+[Unit]
+Description=owyn.ai kiosk nightly browser restart
+
+[Timer]
+# install.sh writes NIGHTLY_RESTART from kiosk.conf into a drop-in (override.conf)
+OnCalendar=*-*-* 04:00:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

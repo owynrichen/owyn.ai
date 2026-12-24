@@ -184,3 +184,14 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   spoken announcement: no per-turn TTS spend.
 - Tool results are untrusted data (cleaned, capped, wrapped in a labelled JSON envelope); the spoken answer is
   moderated as before.
+
+## 2026-12-24: installation kiosk shell (owyn-jbm.9)
+
+- **cage** (Wayland kiosk compositor) started by a systemd unit on tty1 as user `owyn-kiosk` (`PAMName=login`), not
+  X11 + openbox or a display manager: one app, nothing to escape to, rotation and screen power via wlroots tools.
+- **Managed policy over flags** where Chromium has one (camera/mic/autoplay limited to the kiosk origin, URL
+  allowlist, translate/sign-in/devtools off); flags only for kiosk, autoplay, the media prompt and the bubbles.
+- **Heartbeat agent, not the DevTools protocol**: a loopback-only Python stdlib agent receives `?kiosk=1`
+  heartbeats and answers reload/offline/closed; it restarts the browser unit (polkit, that unit only) when they
+  stop. No CDP port, so nothing local can drive the browser. It also owns the start URL, the offline screen and
+  opening hours, and sends ntfy alerts / dead-man pings. It sends its own User-Agent: Cloudflare 403s Python-urllib.

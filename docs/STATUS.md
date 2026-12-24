@@ -35,6 +35,7 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
 
 ## Next (see beads for detail)
 - Attract mode (owyn-cfg.9) landed: try `?camera=1&attract=1&debug=1` on a laptop (step away, come back); kiosk browser flags for owyn-jbm.9 are in docs/architecture/client.md (Attract mode).
+- Kiosk shell (owyn-jbm.9) is in `kiosk/` (cage + Chromium + watchdog agent; docs/architecture/kiosk.md): needs a promote (for the `?kiosk=1` heartbeat) and a try on real hardware.
 
 - Hair: head-owyn-a9 (owyn-9ah.40: no flakes, even coverage, no ear hair, matte highlights) waits for Owyn's review (owyn-9ah.52); the client shading fix also improves a7 on the next promote.
 - Promote the Phase 1 image and try it on https://owyn.ai.

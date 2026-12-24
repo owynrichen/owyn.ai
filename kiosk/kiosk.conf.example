@@ -1,0 +1,41 @@
+# owyn.ai kiosk configuration: /etc/owyn-kiosk/kiosk.conf (KEY=value, sourced by bash and read by the agent).
+# After editing: sudo owyn-kiosk-ctl apply   (re-renders the policy and restarts the agent and the browser)
+
+# Which screen the kiosk shows and the app's URL parameters. Paste the camera calibration from the camera debug
+# window's "copy URL params" into KIOSK_PARAMS. kiosk=1 is added automatically.
+KIOSK_NAME="owyn-kiosk-1"
+KIOSK_URL="https://owyn.ai/"
+KIOSK_PARAMS="camera=1&attract=1&tier=auto"
+# Local server on this box instead (see kiosk/README.md "Local mode"); localhost is a secure context for the camera.
+#KIOSK_URL="http://localhost:3000/"
+# Reachability check; default: <origin of KIOSK_URL>/api/health
+HEALTH_URL=""
+
+# Display: portrait = 90 or 270 (wlr-randr transforms: normal, 90, 180, 270, flipped-90, ...). Empty output = all.
+DISPLAY_TRANSFORM="90"
+DISPLAY_OUTPUT=""
+
+# Opening hours (local time). Empty OPEN_HOURS = always open. Days: e.g. "tue-sun" or "mon,wed-fri". May cross
+# midnight ("18:00-02:00"). Outside them the page goes black (no camera, mic or audio) and the screen turns off.
+OPEN_HOURS="10:00-18:00"
+OPEN_DAYS=""
+SCREEN_OFF_CMD="wlopm --off '*'"
+SCREEN_ON_CMD="wlopm --on '*'"
+# Monitors that ignore wlopm: DDC/CI instead (apt install ddcutil; add the kiosk user to group i2c)
+#SCREEN_OFF_CMD="ddcutil setvcp d6 4"
+#SCREEN_ON_CMD="ddcutil setvcp d6 1"
+
+# Nightly browser restart (systemd OnCalendar)
+NIGHTLY_RESTART="*-*-* 04:00:00"
+
+# Remote health (optional; leave empty to disable). ntfy topic URL for alerts (offline > 10 min, 3+ browser
+# restarts in 30 min); PING_URL is a dead-man switch pinged every 5 minutes (healthchecks.io style, /fail on trouble).
+NTFY_URL=""
+NTFY_TOKEN=""
+PING_URL=""
+
+# Advanced
+AGENT_PORT="9333"
+HEARTBEAT_STALE_S="60"
+FAKE_MEDIA_UI="1"
+EXTRA_CHROMIUM_FLAGS=""

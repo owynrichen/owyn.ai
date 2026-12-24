@@ -54,7 +54,8 @@ Prefer a dedicated LAN address over the art PC's Tailscale address (allowing `10
 the pod unless it is a /32). These services have no authentication of their own: bind them to the LAN interface, put
 a bearer token in front if the server supports one (`llama-server --api-key`, vLLM `--api-key`; the adapters already
 send `LLM_API_KEY`), and keep them off the Cloudflare tunnel. For the offline installation the server runs on the
-same box or LAN, without the cluster, so none of this applies there.
+same box or LAN, without the cluster, so none of this applies there. The kiosk shell on that box then points at
+`http://localhost:3000/` ([kiosk.md](kiosk.md#local-mode)).
 
 ## Keeping Owyn's voice
 

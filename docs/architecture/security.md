@@ -104,6 +104,10 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   itself; only the kiosk (`?camera=1&attract=1`) opens the mic hands-free after a greeting.
 - **Calibration**: only the solved camera offset and face width (numbers, no image) are kept, in this browser's
   `localStorage`.
+- **Kiosk box** ([kiosk.md](kiosk.md)): a Chromium managed policy grants camera and mic to the kiosk origin only and
+  blocks every other URL; the `?kiosk=1` heartbeat (fps and app state, no media) goes only to a loopback agent that
+  checks the `Origin`; DevTools and the remote-debugging port stay off; remote access via Tailscale or a tunnel, no
+  open ports. Venue signage text: [kiosk.md](kiosk.md#privacy-and-venue-signage).
 - Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.
 
 ### Guardrails and moderation (`config/guardrails.md`, `server/src/guard/moderation.ts`)

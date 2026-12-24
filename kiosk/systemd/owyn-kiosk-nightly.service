@@ -1,0 +1,6 @@
+[Unit]
+Description=owyn.ai kiosk nightly browser restart
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl restart owyn-kiosk.service

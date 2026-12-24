@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Owyn is resting</title>
+<style>
+  html, body { margin: 0; height: 100%; cursor: none; overflow: hidden; }
+  body {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh;
+    background: radial-gradient(ellipse at 50% 40%, #2b2f3a 0%, #12141a 70%);
+    color: #d9d4cc; font: 300 4vmin/1.4 system-ui, sans-serif; text-align: center;
+  }
+  img { max-width: 70vw; max-height: 55vh; border-radius: 2vmin; opacity: 0.9; display: none; }
+  .breath { width: 10vmin; height: 10vmin; border-radius: 50%; background: #d9d4cc33; animation: b 6s ease-in-out infinite; }
+  @keyframes b { 50% { transform: scale(1.6); background: #d9d4cc11; } }
+  small { font-size: 2vmin; opacity: 0.5; }
+</style>
+</head>
+<body>
+<img src="/resting.jpg" alt="" onload="this.style.display='block'">
+<div class="breath"></div>
+<div>Owyn is resting.<br>He'll be back in a moment.</div>
+<small>Reconnecting&hellip;</small>
+<script>
+  // Shown by the kiosk agent while owyn.ai is unreachable; the agent's reply sends us back once it is.
+  setInterval(async () => {
+    try {
+      const r = await fetch('/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ page: 'offline' }) });
+      const { action } = await r.json();
+      if (action !== 'none') location.href = '/start';
+    } catch {}
+  }, 5000);
+</script>
+</body>
+</html>

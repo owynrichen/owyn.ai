@@ -382,13 +382,17 @@ them to talk; when nobody is there he idles naturally.
   per-track dwell timers, which track was greeted with which clip and when, the global cooldown left.
   `scripts/check-attract.ts` runs a kiosk approach, a passer-by and the flag-off case headlessly with injected face
   boxes.
-- **Kiosk browser flags** (the shell, bead owyn-jbm.9): Chromium needs
+- **Kiosk browser flags** (the shell, bead owyn-jbm.9, implemented in `kiosk/`: [kiosk.md](kiosk.md)): Chromium needs
   `--autoplay-policy=no-user-gesture-required` (greetings play and the page starts without a tap) and camera and mic
   allowed for the origin without a prompt: `--use-fake-ui-for-media-stream` (auto-accepts the permission prompt;
   fine on a dedicated kiosk) or, better, an enterprise policy `VideoCaptureAllowedUrls` / `AudioCaptureAllowedUrls`
   = `["https://owyn.ai"]`; plus `--kiosk`, `--noerrdialogs`, `--disable-session-crashed-bubble`,
   `--disable-features=Translate`, `--check-for-update-interval=31536000`. Without autoplay the first-run tap is
   still shown and the first visitor's tap starts everything.
+
+- `?kiosk=1` (`src/kiosk.ts`, the kiosk shell only): hides the cursor, blocks zoom and the context menu, and posts a
+  heartbeat (fps, state) to the kiosk agent on `127.0.0.1:9333` (`?kioskport=`), which may answer reload / offline /
+  closed ([kiosk.md](kiosk.md#watchdog-and-recovery)). It starts before the app, so a failed start reports 0 fps.
 
 Privacy: face presence only (box size, position, a rough yaw), no identification, nothing stored or sent
 ([security.md](security.md#camera-srccamera-client-only)).

@@ -100,3 +100,8 @@ session; the generator's name hash changes, so the Deployment rolls too.
 8. cloudflared LXC: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
    the DNS record for `owyn.ai` (CNAME to the tunnel, proxied).
 9. Check: `kubectl -n owyn-ai get pods`, then `https://owyn.ai/api/health`.
+
+## Installation kiosk
+
+The installation screen is a separate box running Chromium in kiosk mode against this deployment (or a local
+server): no cluster changes, no inbound ports. See [kiosk.md](kiosk.md) and `kiosk/README.md`.

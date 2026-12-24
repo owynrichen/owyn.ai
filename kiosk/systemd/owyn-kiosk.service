@@ -1,0 +1,33 @@
+# Chromium in cage on tty1 as the kiosk user: the auto-login session (no display manager, no getty on tty1).
+[Unit]
+Description=owyn.ai kiosk (cage + Chromium)
+Documentation=file:///opt/owyn-kiosk/README.md
+After=systemd-user-sessions.service plymouth-quit-wait.service network-online.target owyn-kiosk-agent.service
+Wants=network-online.target owyn-kiosk-agent.service
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=owyn-kiosk
+PAMName=login
+WorkingDirectory=~
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+Environment=OWYN_KIOSK_CONFIG=/etc/owyn-kiosk/kiosk.conf
+# -d: no client-side decorations; -s: allow VT switching (Ctrl+Alt+F2 for a console when a keyboard is plugged in)
+ExecStart=/usr/bin/cage -d -s -- /opt/owyn-kiosk/bin/owyn-kiosk-browser
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=graphical.target

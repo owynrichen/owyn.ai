@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Closed</title>
+<style>html, body { margin: 0; height: 100%; background: #000; cursor: none; }</style>
+</head>
+<body>
+<script>
+  // Outside opening hours: black, no camera, no mic, no audio. The agent also turns the screen off.
+  setInterval(async () => {
+    try {
+      const r = await fetch('/heartbeat', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ page: 'closed' }) });
+      const { action } = await r.json();
+      if (action !== 'none') location.href = '/start';
+    } catch {}
+  }, 5000);
+</script>
+</body>
+</html>

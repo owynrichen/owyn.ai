@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Operator commands for the owyn.ai kiosk (run with sudo except status). docs/architecture/kiosk.md.
+set -euo pipefail
+
+STATE_DIR=/var/lib/owyn-kiosk
+CONFIG=${OWYN_KIOSK_CONFIG:-/etc/owyn-kiosk/kiosk.conf}
+AGENT_PORT=9333
+if [ -r "$CONFIG" ]; then
+  # shellcheck source=SCRIPTDIR/../kiosk.conf.example
+  . "$CONFIG"
+fi
+
+usage() {
+  cat <<USAGE
+usage: owyn-kiosk-ctl <command>
+  status            agent status (online, open, heartbeat age, restarts)
+  open | closed     force open / closed (screen on/off) until 'auto'
+  auto              follow OPEN_HOURS again
+  reload            reload the page at the next heartbeat
+  restart           restart the browser (and cage)
+  apply             re-render the policy and timer from kiosk.conf, restart agent and browser
+  logs              follow the kiosk logs
+USAGE
+}
+
+as_kiosk() { install -o owyn-kiosk -g owyn-kiosk -m 0644 /dev/stdin "$1"; }
+
+case "${1:-}" in
+  status) curl -fsS "http://127.0.0.1:$AGENT_PORT/status"; echo ;;
+  open | closed | auto) printf '%s\n' "$1" | as_kiosk "$STATE_DIR/override" ;;
+  reload) : | as_kiosk "$STATE_DIR/reload" ;;
+  restart) systemctl restart owyn-kiosk.service ;;
+  apply) exec /opt/owyn-kiosk/install.sh --apply ;;
+  logs) exec journalctl -f -u owyn-kiosk.service -u owyn-kiosk-agent.service ;;
+  *) usage; exit 2 ;;
+esac
