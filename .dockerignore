@@ -12,3 +12,4 @@ tools
 data
 *.md
 !config/*.md
+!data/knowledge/index.json

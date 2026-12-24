@@ -7,11 +7,16 @@ import { ToolRegistry, type RegistryOptions, type Tool } from './registry.ts';
 import { BraveSearch, FixtureSearch, searchTools, TavilySearch, type SearchProvider } from './search.ts';
 import { SearxngSearch } from './searxng.ts';
 import { timeTools } from './time-weather.ts';
+import { recallTool } from './recall.ts';
+import type { KnowledgeBase } from '../knowledge/index.ts';
 
 /** calls per UTC day per tool; TOOL_DAILY_CAPS overrides. Paid search: 100 + 50 calls = at most $0.75/day at Brave's price */
-export const DEFAULT_DAILY_CAPS: Record<string, number> = { web_search: 100, news: 50, fetch_page: 200, local_time: 1000, weather: 500, flights: 300 };
+export const DEFAULT_DAILY_CAPS: Record<string, number> = { web_search: 100, news: 50, fetch_page: 200, local_time: 1000, weather: 500, flights: 300, recall_owyn: 1000 };
 
-export function createTools(o: Omit<RegistryOptions, 'maxPerTurn' | 'maxPerSession' | 'timeoutMs' | 'maxResultChars'>): { registry: ToolRegistry | null; notes: string[] } {
+export function createTools(
+  o: Omit<RegistryOptions, 'maxPerTurn' | 'maxPerSession' | 'timeoutMs' | 'maxResultChars'>,
+  knowledge?: KnowledgeBase | null,
+): { registry: ToolRegistry | null; notes: string[] } {
   const t = config.tools;
   const notes: string[] = [];
   if (!t.enabled) return { registry: null, notes: ['off (TOOLS)'] };
@@ -33,6 +38,10 @@ export function createTools(o: Omit<RegistryOptions, 'maxPerTurn' | 'maxPerSessi
   if (t.weather) tools.push(...timeTools({ perDay: { local_time: caps.local_time!, weather: caps.weather! } }));
   if (t.flights.provider === 'adsblol') tools.push(flightsTool(new AdsbLol(), { perDay: caps.flights! }));
   else if (t.flights.provider === 'opensky') tools.push(flightsTool(new OpenSky({ clientId: t.flights.openskyClientId, clientSecret: t.flights.openskyClientSecret }), { perDay: caps.flights! }));
+
+  if (knowledge && (config.knowledge.mode === 'tool' || config.knowledge.mode === 'both')) {
+    tools.push(recallTool(knowledge, { perDay: caps.recall_owyn!, meter: (tokens) => o.meter('llm_in', config.knowledge.embedModel, tokens) }));
+  }
 
   const allowed = tools.filter((x) => !t.allow.length || t.allow.includes(x.spec.name));
   if (!allowed.length) return { registry: null, notes: [...notes, 'no tools configured'] };

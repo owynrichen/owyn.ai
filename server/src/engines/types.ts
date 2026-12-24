@@ -99,6 +99,11 @@ export type TurnContext = {
   refusal?: string;
   /** tools the LLM may call this turn (server/src/tools); absent = none */
   tools?: TurnTools;
+  /**
+   * retrieved notes for this question (server/src/knowledge): a system-prompt section, awaited before the first LLM
+   * request; '' or a rejection = none
+   */
+  knowledge?: Promise<string>;
 };
 
 /**

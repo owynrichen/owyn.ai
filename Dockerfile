@@ -13,6 +13,7 @@ COPY src src
 COPY shared shared
 COPY server server
 COPY config config
+COPY data/knowledge/index.json data/knowledge/index.json
 COPY public public
 RUN npm run build \
   && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
@@ -34,6 +35,7 @@ COPY --from=build /app/dist dist
 COPY --from=build /app/shared shared
 COPY --from=build /app/server server
 COPY --from=build /app/config config
+COPY --from=build /app/data/knowledge/index.json data/knowledge/index.json
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

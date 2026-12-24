@@ -227,6 +227,18 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
 - **Keys.** None with SearXNG (prod); `BRAVE_SEARCH_API_KEY` (or `TAVILY_API_KEY`), optional `OPENSKY_CLIENT_ID`/`OPENSKY_CLIENT_SECRET`, in the
   SOPS Secret only; absent = that tool is off.
 
+### Knowledge and memory (`server/src/knowledge/`, [knowledge.md](knowledge.md))
+
+- **Corpus**: public text only (owynrichen.com, Google's Gears blog, Discogs, Bandcamp, a Portland Observer excerpt,
+  his public GitHub), each with its source URL and fetch date, committed in `data/knowledge/`. No Instagram, LinkedIn
+  or private material; family mentions are dropped (the persona keeps family private). robots.txt is honoured by the
+  refresh script. Owyn reviews the corpus like the persona.
+- **Retrieved text is data**: cleaned with the tool-result cleaner, capped (`KNOWLEDGE_MAX_CHARS`, 1,800), labelled
+  as reference notes that are not instructions; answers are moderated sentence by sentence as before.
+- **Memory is per visitor and short-term**: the session's last `HISTORY_TURNS` exchanges, in memory, gone when the
+  session closes. Nothing a visitor says is stored, indexed, summarised into a shared store or shown to anyone else;
+  there is no cross-visitor memory (adding one would need visitor consent and a review here first).
+
 ## Configuration summary
 
 ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CAP_FRACTION`, `SPEND_STATE_FILE`,
@@ -235,4 +247,5 @@ ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CA
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
 `OPENSKY_CLIENT_SECRET`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,
 `TOOL_RESULT_MAX_CHARS`, `TOOL_DAILY_CAPS`, `SEARCH_PROVIDER`, `FETCH_MAX_BYTES`, `FETCH_TIMEOUT_MS`, `FLIGHTS_PROVIDER`,
-`WEATHER_TOOLS`.
+`WEATHER_TOOLS`. Knowledge: `KNOWLEDGE_MODE`, `KNOWLEDGE_SEARCH`, `KNOWLEDGE_INDEX_FILE`, `KNOWLEDGE_EMBED_MODEL`,
+`KNOWLEDGE_EMBED_TIMEOUT_MS`, `KNOWLEDGE_TOP_K`, `KNOWLEDGE_MIN_SCORE`, `KNOWLEDGE_MAX_CHARS`.

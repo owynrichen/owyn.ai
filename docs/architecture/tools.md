@@ -66,6 +66,7 @@ sequenceDiagram
 | `web_search`, `news` | in-cluster SearXNG (`SEARCH_PROVIDER=searxng`, prod), Brave Search API (`brave`, code default), or Tavily | none (`SEARXNG_URL`) / `BRAVE_SEARCH_API_KEY` / `TAVILY_API_KEY` | SearXNG free; Brave $5/1k requests with $5 free credit a month (~1,000 calls); Tavily 1,000 free credits/month then $8/1k |
 | `fetch_page` | the result's own site, via `net.ts` | none | free |
 | `local_time`, `weather` | Open-Meteo geocoding and forecast | none | free (non-commercial) |
+| `recall_owyn` | Owyn's public writing ([knowledge.md](knowledge.md)), `KNOWLEDGE_MODE=tool` or `both` only | none | free |
 | `flights` | adsb.lol (`FLIGHTS_PROVIDER=adsblol`, default) or OpenSky | none (OpenSky: optional `OPENSKY_CLIENT_ID/SECRET`) | free |
 
 Provider choice (Dec 2026): Brave has its own index, a news endpoint on the same key and plan, 50 req/s, and the

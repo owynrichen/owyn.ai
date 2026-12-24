@@ -12,6 +12,8 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
 import { loadGuardrails, loadPersona, loadToolsPrompt, presenceNote, systemPrompt } from './persona.ts';
 import { createTools } from './tools/index.ts';
+import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
+import { WorkersAiEmbedder } from './knowledge/embed.ts';
 import { createEngine, createSTT, createStreamingSTT } from './engines/index.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
@@ -118,6 +120,39 @@ function meter(kind: UsageKind, model: string, units: number) {
   metrics.spendUsd.inc({ kind, model }, usd);
 }
 
+// knowledge retrieval over Owyn's public writing (server/src/knowledge); a missing index turns it off, not the server
+const k = config.knowledge;
+const knowledge =
+  k.mode === 'off'
+    ? null
+    : await new KnowledgeBase({
+        embedder: k.search === 'embedding' && config.stt.accountId && config.stt.apiKey ? new WorkersAiEmbedder({ accountId: config.stt.accountId, apiKey: config.stt.apiKey, model: k.embedModel }) : null,
+        topK: k.topK,
+        minScore: k.minScore,
+        embedTimeoutMs: k.embedTimeoutMs,
+        maxChars: k.maxChars,
+      })
+        .load(k.indexFile)
+        .catch((err) => {
+          console.warn(`knowledge off: ${err instanceof Error ? err.message : err}`);
+          return null;
+        });
+console.log(`knowledge: ${knowledge ? `${k.mode}, ${knowledge.documents} documents, ${knowledge.size} chunks (${k.search === 'embedding' ? knowledge.model : 'keyword'})` : 'off'}`);
+
+/** retrieved notes for a question about Owyn (KNOWLEDGE_MODE auto/both), '' otherwise; never throws */
+async function recall(text: string, signal: AbortSignal, meterFn: (kind: UsageKind, model: string, units: number) => void): Promise<string> {
+  if (!knowledge || (k.mode !== 'auto' && k.mode !== 'both') || !wantsKnowledge(text, knowledge)) return '';
+  try {
+    const r = await knowledge.search(text, signal);
+    if (r.tokens) meterFn('llm_in', k.embedModel, r.tokens);
+    metrics.stageSeconds.observe(r.ms / 1000, { stage: 'knowledge', model: r.method === 'embedding' ? k.embedModel : 'keyword', variant: config.metrics.variant });
+    const notes = knowledge.notes(r.hits);
+    return notes ? notesSection(notes) : '';
+  } catch {
+    return '';
+  }
+}
+
 // tools (server/src/tools): per-day caps read the spend meter's persisted per-tool call counts
 const { registry: tools, notes: toolNotes } = createTools({
   usedToday: (tool) => spend.breakdown.units[`tool:${tool}`] ?? 0,
@@ -128,7 +163,7 @@ const { registry: tools, notes: toolNotes } = createTools({
     if (outcome === 'ok' || outcome === 'error' || outcome === 'timeout') metrics.toolSeconds.observe(seconds, { tool });
   },
   log: (msg) => console.warn(msg),
-});
+}, knowledge);
 console.log(`tools: ${tools ? tools.names.join(', ') : 'none'}${toolNotes.length ? ` (${toolNotes.join('; ')})` : ''}`);
 
 metrics.registry.add(new Gauge('owyn_sessions_active', 'Open sessions', () => [[{}, limiter.activeSessions]]));
@@ -699,6 +734,7 @@ function runSession(ws: WebSocket, ip: string) {
           voice: state === 'normal',
           refusal: REFUSAL,
           commit,
+          knowledge: recall(text, ctl.signal, tmeter),
           tools:
             tools && toolSession
               ? tools.forTurn(toolSession, {

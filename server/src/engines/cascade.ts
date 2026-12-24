@@ -4,6 +4,7 @@
 import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, ToolCall, ToolOptions, TTS, TurnContext, TurnOutput } from './types.ts';
 import { SentenceChunker, type ChunkerOptions } from './chunker.ts';
 import { PCM16_MIME } from '../../../shared/protocol.ts';
+import { withNotes } from '../persona.ts';
 
 /** LLM requests that may end in tool calls; the next one must answer in text */
 const MAX_TOOL_ROUNDS = 2;
@@ -145,6 +146,8 @@ export class CascadeEngine implements ConversationEngine {
       };
       const tools = ctx.tools;
       let convo = messages;
+      const notes = ctx.knowledge ? await ctx.knowledge.catch(() => '') : '';
+      if (notes) convo = [{ role: 'system', content: withNotes(ctx.persona, notes) }, ...messages.slice(1)];
       mark('llm_start');
       try {
         // one LLM request per round; a round that ends in tool calls runs them and asks again with the results

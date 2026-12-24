@@ -16,6 +16,12 @@ export async function loadToolsPrompt(): Promise<string> {
   return (await readFile(config.tools.promptFile, 'utf8')).trim();
 }
 
+/** Adds a turn's retrieved notes to the system prompt, ahead of the closing guardrails reminder. */
+export function withNotes(system: string, notes: string): string {
+  const i = system.lastIndexOf('\n\n(Reminder:');
+  return i < 0 ? `${system}\n\n${notes}` : `${system.slice(0, i)}\n\n${notes}${system.slice(i)}`;
+}
+
 /** what each tool lets the model look up, for the "available this session" line */
 const CAN: Record<string, string> = {
   local_time: 'the time somewhere',
@@ -24,6 +30,7 @@ const CAN: Record<string, string> = {
   news: 'news',
   web_search: 'web search',
   fetch_page: 'reading a search result',
+  recall_owyn: "searching Owyn's own writing, talks and music history",
 };
 
 /**

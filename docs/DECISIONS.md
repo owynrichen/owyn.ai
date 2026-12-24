@@ -219,3 +219,16 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   head-follows shift is gaze.ts as before (no new animation code).
 - **Presence hint is a count only** (`presence {people}`), additive, turned into one system-prompt line for 2+
   people; "someone just joined" once after the count rises. No positions, identities or who-spoke.
+
+## 2026-12-23: knowledge retrieval (owyn-5v7.7)
+
+- **Automatic retrieval, not a tool**: persona questions get excerpts in the system prompt before the LLM starts.
+  The `recall_owyn` tool route costs an extra LLM round (first text 2.1 s vs 1.1 s); it stays as `KNOWLEDGE_MODE=tool`.
+- **Keyword (TF-IDF) search by default; bge-m3 embeddings precomputed but optional**: on ~50 KB of text both found the
+  right documents for every eval question, and the per-turn embedding call added 250-350 ms (interleaved A/B).
+  `KNOWLEDGE_SEARCH=embedding` switches it on when the corpus grows.
+- **No vector database**: the index is a committed JSON file (95 chunks) loaded in memory; refreshed by
+  `tools/knowledge/fetch.ts`.
+- **No running summary for long sessions**: history is already capped at six exchanges; a summary would add an LLM
+  call. No cross-visitor memory.
+- Bandcamp is transcribed by hand (it serves scripts a bot check; not worked around).

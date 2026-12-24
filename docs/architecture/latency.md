@@ -342,6 +342,14 @@ mangled name ("Hey,", "in WhatsApp"), which neither a fix nor a re-check of a kn
 Nova-3 re-check of the first 1.5 s (~+0.9 s and a second STT call) wasn't built. A faster-than-real-time feed made
 Flux truncate and drop words: measure at real time.
 
+## Knowledge retrieval (2026-12-23)
+
+Persona questions get retrieved notes before the LLM starts ([knowledge.md](knowledge.md)). Interleaved A/B, 8
+questions × 3 rounds per variant, text only: median first text 1,067 ms with it off, 957 ms with keyword search
+(the default; ~0 ms search, ~450 more prompt tokens: no measurable cost), 1,331 ms with a bge-m3 embedding call per
+turn, and 2.1 s with the `recall_owyn` tool route (an extra LLM round). Knobs: `KNOWLEDGE_SEARCH`,
+`KNOWLEDGE_EMBED_TIMEOUT_MS` (350), `KNOWLEDGE_MAX_CHARS` (1800). Stage metric `owyn_turn_stage_seconds{stage="knowledge"}`.
+
 ## Tuning knobs
 
 All server env (the `owyn-ai-env` ConfigMap; prod values in `deploy/k8s/overlays/prod/kustomization.yaml`, "Latency

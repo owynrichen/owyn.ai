@@ -205,6 +205,22 @@ export const config = {
     // a short instructions file appended to the system prompt when tools are on (how to use and cite them)
     promptFile: resolve(env('TOOLS_PROMPT_FILE', 'config/tools.md')),
   },
+  // retrieval over Owyn's public writing (server/src/knowledge, docs/architecture/knowledge.md). auto = questions
+  // about Owyn get matching excerpts in the system prompt before the LLM starts; tool = a recall_owyn tool (needs
+  // TOOLS=on; costs an extra LLM round); both; off
+  knowledge: {
+    mode: (['auto', 'tool', 'both', 'off'].includes(env('KNOWLEDGE_MODE', 'auto')) ? env('KNOWLEDGE_MODE', 'auto') : 'off') as 'auto' | 'tool' | 'both' | 'off',
+    indexFile: resolve(env('KNOWLEDGE_INDEX_FILE', 'data/knowledge/index.json')),
+    // must match the model the index was built with; queries are embedded with it (CF_ACCOUNT_ID, CF_API_TOKEN)
+    embedModel: env('KNOWLEDGE_EMBED_MODEL', '@cf/baai/bge-m3'),
+    // keyword = TF-IDF in memory (~0 ms; as good as embeddings on this small corpus, measured 2026-12-23); embedding =
+    // embed the question on Workers AI (+250-350 ms per turn; keyword ranking after KNOWLEDGE_EMBED_TIMEOUT_MS)
+    search: (env('KNOWLEDGE_SEARCH', 'keyword') === 'embedding' ? 'embedding' : 'keyword') as 'embedding' | 'keyword',
+    embedTimeoutMs: Number(env('KNOWLEDGE_EMBED_TIMEOUT_MS', '350')),
+    topK: Number(env('KNOWLEDGE_TOP_K', '3')),
+    minScore: Number(env('KNOWLEDGE_MIN_SCORE', '0.5')),
+    maxChars: Number(env('KNOWLEDGE_MAX_CHARS', '1800')),
+  },
   turnstile: {
     // both needed; either empty = Turnstile off (local dev, the offline installation)
     siteKey: env('TURNSTILE_SITE_KEY'),
