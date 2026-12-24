@@ -18,7 +18,7 @@ Live at <https://owyn.ai>.
   ([tools](docs/architecture/tools.md)).
 
 **The face**
-- A three.js head with skin, hair, beard and eye shading, idle life, expressions and thinking reactions.
+- A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are opt-in for now ([client](docs/architecture/client.md#expressions)).
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
 - Optional camera look-at, on-device: eye contact, attention across several people, and an attract mode that greets
   people who walk up.

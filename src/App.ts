@@ -135,7 +135,9 @@ export function initApp(root: HTMLElement) {
   };
   applyMotion();
   store.on('motion', applyMotion);
-  // expressions (src/expressions.ts): ?expr= for debugging, and calmer with reduced motion
+  // expressions (src/expressions.ts): automatic reactions are opt-in; ?expr= and buttons remain independent
+  avatar.expressions.setAutomatic(store.bool('expressions') === true);
+  store.on('expressions', (v) => avatar.expressions.setAutomatic(v === true));
   const stillQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const applyExpressionMotion = () => {
     const m = store.str('motion');

@@ -201,7 +201,10 @@ his reference video. `tools/lipsync/timing.ts` reports live onset error against 
 [Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases). `expressions.json` is data: per expression,
 ARKit weights, onset / hold / release, head pose, nods and a default level (measured from Owyn, or marked
 `provisional`). `ExpressionPlayer` runs one at a time, adds it on top of idle life, gaze and prosody, and fades the
-previous one out (300 ms). `ExpressionDirector` decides when:
+previous one out (300 ms). Automatic library expressions are off by default until the upper-face rig lands
+(owyn-vwb.25); `?expressions=1` or the live Settings switch opts in. This does not disable `life.ts`'s separate
+baseline state faces, thinking motion, attract gestures, blinks or speech prosody. When enabled,
+`ExpressionDirector` decides when:
 
 | trigger | expression |
 | --- | --- |
@@ -219,7 +222,8 @@ dimple keep two thirds otherwise (less when rounding), and lip lifts, press, rol
 
 Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
 stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug
-group has a button per expression. `tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
+group has a button per expression. These manual controls work even when automatic expressions are off.
+`tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
 
 ## Voice input
 

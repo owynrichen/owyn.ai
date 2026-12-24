@@ -611,8 +611,9 @@ Where he differs from the candidates:
 `surprised`, `concerned` and `thinking` (his take was interrupted) as **provisional** candidate recipes. Each has a
 default `level` (how strongly it plays in conversation: 0.45 for gentle disagreement, mostly 0.6-0.8); `cheekSquint`
 is added to the three big smiles from the candidates. `src/expressions.ts` plays and triggers them, and
-[client.md](client.md#expressions) describes the triggers, layering and debug controls. No protocol change: reply cues
-are read from `reply.text.delta` on the client.
+[client.md](client.md#expressions) describes the triggers, layering and debug controls. Automatic library triggers are
+off by default until the upper-face rig lands (owyn-vwb.25); `?expressions=1` opts in, while debug playback works
+independently. No protocol change: reply cues are read from `reply.text.delta` on the client.
 
 Decisions: onsets and releases are floored (150 / 350 ms) because his 130 ms releases are a posed face being dropped;
 one-sided actions keep his sides (likeness) instead of alternating; variation is ±15 % of intensity.

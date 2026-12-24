@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cueFor, EXPRESSIONS_LIBRARY, ExpressionDirector, ExpressionPlayer, findExpression } from '../expressions';
 import { MouthDriver } from '../mouth';
+import { Settings } from '../settings/store';
 
 const measured = JSON.parse(readFileSync('tools/lipsync/owyn-expressions.json', 'utf8')).expressions as Array<{ weights: Record<string, number>; onsetMs?: number }>;
 
@@ -78,8 +79,12 @@ describe('expression mouth under speech', () => {
 });
 
 describe('expression director', () => {
-  const director = () => new ExpressionDirector(new ExpressionPlayer(), () => 0.3);
-  const shown = (d: ExpressionDirector, secs: number, state: 'speaking' | 'thinking' | 'idle', phase: string | null = null) => {
+  const director = (automatic = true) => {
+    const d = new ExpressionDirector(new ExpressionPlayer(), () => 0.3);
+    d.setAutomatic(automatic);
+    return d;
+  };
+  const shown = (d: ExpressionDirector, secs: number, state: 'speaking' | 'thinking' | 'idle' | 'hearing', phase: string | null = null) => {
     const seen: string[] = [];
     run(secs, (dt) => {
       d.update(dt, state, phase);
@@ -119,5 +124,58 @@ describe('expression director', () => {
     d.replyDelta('Thanks! ');
     run(1, (dt) => d.update(dt, 'idle'));
     expect(shown(d, 60, 'speaking')).toEqual([]);
+  });
+
+  it('resolves the automatic setting from defaults, URL and live changes', () => {
+    const defaults = new Settings({ storage: null });
+    expect(defaults.bool('expressions')).toBe(false);
+    const enabled = new Settings({ search: '?expressions=1', storage: null });
+    expect(enabled.bool('expressions')).toBe(true);
+    const disabled = new Settings({ search: '?expressions=0', storage: null });
+    expect(disabled.bool('expressions')).toBe(false);
+    const d = director(false);
+    enabled.on('expressions', (v) => d.setAutomatic(v === true));
+    d.setAutomatic(enabled.bool('expressions') === true);
+    d.replyDelta('Thanks!');
+    expect(shown(d, 1, 'speaking')).toEqual(['warm']);
+    enabled.set('expressions', false);
+    expect(shown(d, 1, 'speaking').at(-1)).toBe('warm'); // existing expression fades out
+    expect(d.player.current).toBeNull();
+  });
+
+  it('gates every automatic trigger without replaying disabled cues', () => {
+    for (const automatic of [false, true]) {
+      const d = () => director(automatic);
+      const thinking = d();
+      expect(shown(thinking, 1, 'thinking', 'considering')).toEqual(automatic ? ['considering'] : []);
+      const sad = d();
+      sad.visitorSaid('My dog died.');
+      expect(shown(sad, 1, 'thinking', 'considering')).toEqual(automatic ? ['concerned'] : []);
+      const listening = d();
+      expect(shown(listening, 5, 'hearing')).toEqual(automatic ? ['listener'] : []);
+      const reply = d();
+      reply.replyDelta('Thanks!');
+      expect(shown(reply, 1, 'speaking')).toEqual(automatic ? ['warm'] : []);
+      const idle = d();
+      expect(shown(idle, 40, 'idle')).toEqual(automatic ? ['polite'] : []);
+    }
+    const d = director(false);
+    d.replyDelta('Thanks!');
+    expect(shown(d, 1, 'speaking')).toEqual([]);
+    d.setAutomatic(true);
+    expect(shown(d, 1, 'speaking')).toEqual([]);
+  });
+
+  it('allows forced loops and buttons while automatic reactions are off', () => {
+    const d = director(false);
+    d.force('grin');
+    expect(shown(d, 8, 'idle')).toEqual(['grin']);
+    d.force(null);
+    run(1, (dt) => d.update(dt, 'idle'));
+    d.fire('warm');
+    expect(shown(d, 1, 'idle')).toEqual(['warm']);
+    d.setAutomatic(true);
+    d.setAutomatic(false);
+    expect(shown(d, 0.2, 'idle')).toEqual(['warm']);
   });
 });

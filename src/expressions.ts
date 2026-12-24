@@ -164,6 +164,8 @@ export class ExpressionDirector {
   private read = 0;
   private cues = 0;
   private speakStart = -1;
+  private automatic = false;
+  private playingAutomatic = false;
   /** ?expr=: this one (or `all`) on a loop, nothing else */
   private forced: { ids: string[]; gain: number; i: number; next: number } | null = null;
 
@@ -171,9 +173,18 @@ export class ExpressionDirector {
     this.nextIdle = IDLE_MIN_S;
   }
 
+  /** Automatic library reactions are opt-in; manual playback is independent. */
+  setAutomatic(on: boolean) {
+    if (this.automatic === on) return;
+    this.automatic = on;
+    if (!on && this.playingAutomatic) this.player.stop();
+    if (!on) this.playingAutomatic = false;
+  }
+
   /** `name`, `name:gain` or `all` on a loop, `off` for none at all, null for the normal triggers. */
   force(spec: string | null) {
     this.forced = null;
+    this.playingAutomatic = false;
     if (!spec) return this.player.stop();
     const [name = '', g] = spec.split(':');
     const ids = name === 'all' ? EXPRESSIONS_LIBRARY.map((e) => e.id) : findExpression(name) ? [name] : [];
@@ -183,7 +194,7 @@ export class ExpressionDirector {
 
   /** Once now (the debug buttons). */
   fire(id: string) {
-    this.player.play(id);
+    if (this.player.play(id)) this.playingAutomatic = false;
   }
 
   /** A new question: forget the last reply. */
@@ -212,6 +223,7 @@ export class ExpressionDirector {
   private play(id: string, gain: number, delay = 0) {
     // ±15 % so it never looks the same twice
     if (!this.player.play(id, gain * (0.85 + this.rand() * 0.3), delay)) return;
+    this.playingAutomatic = true;
     this.lastId = id;
     this.lastAt = this.t + delay;
   }
@@ -241,6 +253,15 @@ export class ExpressionDirector {
         const e = findExpression(id)!;
         f.next = t + (Math.max(MIN_ONSET, e.onsetMs) + e.holdMs + Math.max(MIN_RELEASE, e.releaseMs)) / 1000 + 0.8;
       }
+      return this.player.update(dt);
+    }
+
+    if (!this.automatic) {
+      // Do not replay old text or mid-state reactions when the switch is enabled later.
+      this.read = this.reply.length;
+      if (state === 'thinking') this.considered = true;
+      if (state === 'hearing') this.listened = true;
+      if (state === 'idle') this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
       return this.player.update(dt);
     }
 
