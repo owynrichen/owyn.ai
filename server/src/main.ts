@@ -414,7 +414,7 @@ function runSession(ws: WebSocket, ip: string) {
           verified = true;
         }
         const [g, p, tp] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined)]);
-        persona = systemPrompt(g, p, tp);
+        persona = systemPrompt(g, p, tp, new Date(), tools?.names ?? []);
         metrics.sessions.inc();
         send({
           type: 'session.ready',
