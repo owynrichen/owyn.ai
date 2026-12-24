@@ -1,11 +1,16 @@
 // Who to look at. A small tracker gives faces stable ids across detections (nearest centre), smooths each face's
 // position (One Euro), and drops faces unseen for a moment. The attention policy then picks one, like a person would:
 // - hold attention on someone for 3-6 s before reconsidering;
-// - while the visitor is talking (state `hearing`), look at the likely speaker: the largest (closest) face, which is
-//   who the mic hears best; no glances away while listening;
+// - while the visitor is talking (state `hearing`), look at the active speaker (speaker.ts: mouth movement while the
+//   VAD hears speech; without mouth data, the largest/closest face, after 1 s); switch as soon as the estimate does
+//   (it has its own ~0.25 s hysteresis; the eyes jump first and the head follows in gaze.ts); no glances away;
+// - thinking: stay with whoever asked (the speaker at the end of their turn);
+// - while Owyn talks to a group, share his gaze: start with whoever asked, hold on one person for about a phrase
+//   (`phraseS`), then move on, favouring the asker; now and then a short glance at a quiet person;
 // - otherwise, when the hold runs out with several people there, sometimes glance at another person (0.6-1.2 s, then
 //   back), sometimes move attention to them;
-// - look briefly at a newcomer once they have been in view for 0.3 s;
+// - look briefly at a newcomer once they have been in view for 0.3 s (not while listening);
+// - never look at someone turned away (|yaw| > maxYaw); if everyone is, no target;
 // - nobody there: no target (the caller falls back to idle saccades and pointer gaze).
 // Thinking-time gaze aversion is an offset in life.ts on top of this target, so it still wins while thinking.
 import type { Vec3 } from '../gaze';
@@ -72,25 +77,52 @@ export class FaceTracker {
   }
 }
 
-export type AttentionContext = { state: ConvState };
-export type Attention = { target: Vec3 | null; id: number | null; reason: 'none' | 'focus' | 'speaker' | 'glance' | 'newcomer' };
+export type AttentionConfig = {
+  /** while Owyn talks to a group: seconds on one person (about a phrase), randomised +-30% */
+  phraseS: number;
+  /** chance that a hand-over while talking is a short glance at a quiet person instead */
+  quietGlance: number;
+  /** weight of the asker when choosing who to talk to next (others 1) */
+  askerWeight: number;
+  /** |yaw| above this = turned away: never looked at */
+  maxYaw: number;
+};
+
+export const DEFAULT_ATTENTION: AttentionConfig = { phraseS: 2.8, quietGlance: 0.25, askerWeight: 2.5, maxYaw: 0.5 };
+
+export type AttentionContext = {
+  state: ConvState;
+  /** active speaker estimate (speaker.ts); source 'size' = only the closest-face guess */
+  speaker?: { id: number | null; source: 'mouth' | 'size' | 'none' };
+};
+export type AttentionReason = 'none' | 'focus' | 'speaker' | 'asker' | 'share' | 'glance' | 'newcomer';
+export type Attention = { target: Vec3 | null; id: number | null; reason: AttentionReason };
 
 export class AttentionPolicy {
   private focus: number | null = null;
   private focusSince = 0;
   private holdUntil = 0;
+  private focusReason: AttentionReason = 'focus';
   private glance: { id: number; until: number; reason: 'glance' | 'newcomer' } | null = null;
+  /** who spoke last (the speaker when their turn ended): Owyn answers them */
+  asker: number | null = null;
+  private lastState: ConvState = 'idle';
 
-  constructor(private rand: () => number = Math.random) {}
+  constructor(
+    private rand: () => number = Math.random,
+    public o: AttentionConfig = { ...DEFAULT_ATTENTION },
+  ) {}
 
   private hold(now: number) {
     this.holdUntil = now + 3 + this.rand() * 3;
   }
 
-  private setFocus(id: number, now: number) {
+  private setFocus(id: number, now: number, reason: AttentionReason = 'focus', holdS?: number) {
+    if (id !== this.focus) this.focusSince = now;
     this.focus = id;
-    this.focusSince = now;
-    this.hold(now);
+    this.focusReason = reason;
+    if (holdS === undefined) this.hold(now);
+    else this.holdUntil = now + holdS;
   }
 
   /** Attract mode: look at this person now (the one being greeted) and hold. */
@@ -99,7 +131,17 @@ export class AttentionPolicy {
     this.glance = null;
   }
 
-  pick(now: number, tracks: Track[], ctx: AttentionContext): Attention {
+  private phrase() {
+    return this.o.phraseS * (0.7 + this.rand() * 0.6);
+  }
+
+  pick(now: number, all: Track[], ctx: AttentionContext): Attention {
+    const facing = (t: Track) => t.box.yaw === undefined || Math.abs(t.box.yaw) <= this.o.maxYaw;
+    const tracks = all.filter(facing);
+    const allIds = new Set(all.map((t) => t.id));
+    if (this.asker !== null && !allIds.has(this.asker)) this.asker = null;
+    const prev = this.lastState;
+    this.lastState = ctx.state;
     if (!tracks.length) {
       this.focus = null;
       this.glance = null;
@@ -108,23 +150,42 @@ export class AttentionPolicy {
     const byId = new Map(tracks.map((t) => [t.id, t]));
     const largest = tracks.reduce((a, b) => (b.box.w > a.box.w ? b : a));
     const listening = ctx.state === 'hearing';
-    const speaker = listening && tracks.length > 1;
+    const talking = ctx.state === 'speaking';
+    const sp = ctx.speaker;
+    const estimated = sp && sp.id !== null && byId.has(sp.id) ? sp : null;
 
     if (this.focus === null || !byId.has(this.focus)) {
       this.setFocus(largest.id, now);
       for (const t of tracks) if (now - t.firstSeen < 0.3 || t.id === largest.id) t.greeted = true;
     }
 
-    // the likely speaker takes attention quickly (after 1 s on the current person, so it doesn't flicker)
-    if (speaker && largest.id !== this.focus && now - this.focusSince > 1) {
-      this.setFocus(largest.id, now);
+    if (listening && tracks.length > 1) {
+      if (estimated?.source === 'mouth') {
+        // the estimate is already debounced: follow it at once
+        if (estimated.id !== this.focus || this.focusReason !== 'speaker') this.setFocus(estimated.id!, now, 'speaker');
+        this.asker = estimated.id;
+      } else if (largest.id !== this.focus && now - this.focusSince > 1) {
+        // no mouth data: the closest face is who the mic hears best (after 1 s on the current person, no flicker)
+        this.setFocus(largest.id, now, 'speaker');
+      } else if (largest.id === this.focus) this.focusReason = 'speaker';
+      if (this.focusReason === 'speaker') this.asker = this.focus;
+      this.glance = null;
+    } else if (listening) {
+      this.asker = tracks[0]!.id;
+    }
+
+    // Owyn starts answering (or thinking about) someone: look at whoever asked
+    if ((ctx.state === 'thinking' || talking) && prev !== ctx.state && this.asker !== null && byId.has(this.asker)) {
+      if (prev === 'hearing' || prev === 'idle' || ctx.state === 'thinking') this.setFocus(this.asker, now, 'asker', talking ? this.phrase() : undefined);
       this.glance = null;
     }
+    if (ctx.state === 'thinking' && this.focus !== null) this.holdUntil = Math.max(this.holdUntil, now + 0.5);
 
     if (this.glance && (this.glance.until <= now || !byId.has(this.glance.id) || listening)) {
       // back on the focus person: stay a while before the next glance or switch
       this.glance = null;
-      this.hold(now);
+      if (talking) this.holdUntil = now + this.phrase() * 0.6;
+      else this.hold(now);
     }
 
     if (!this.glance && !listening) {
@@ -136,9 +197,25 @@ export class AttentionPolicy {
     }
     for (const t of tracks) if (t.id === this.focus) t.greeted = true;
 
-    if (!this.glance && now >= this.holdUntil) {
+    if (!this.glance && now >= this.holdUntil && !listening) {
       const others = tracks.filter((t) => t.id !== this.focus);
-      if (others.length && !listening) {
+      if (talking && others.length) {
+        // sharing the answer: next person for a phrase, favouring the asker; sometimes a glance at a quiet one
+        const quiet = others.filter((t) => t.id !== this.asker);
+        if (quiet.length && this.rand() < this.o.quietGlance) {
+          const q = quiet[Math.floor(this.rand() * quiet.length)]!;
+          this.glance = { id: q.id, until: now + 0.5 + this.rand() * 0.5, reason: 'glance' };
+        } else {
+          const w = others.map((t) => (t.id === this.asker ? this.o.askerWeight : 1));
+          let r = this.rand() * w.reduce((a, b) => a + b, 0);
+          let i = 0;
+          while (i < others.length - 1 && (r -= w[i]!) > 0) i++;
+          const next = others[i]!;
+          this.setFocus(next.id, now, next.id === this.asker ? 'asker' : 'share', this.phrase());
+        }
+      } else if (talking) {
+        this.holdUntil = now + this.phrase();
+      } else if (others.length && ctx.state !== 'thinking') {
         const r = this.rand();
         const other = others[Math.floor(this.rand() * others.length)]!;
         if (r < 0.35) this.glance = { id: other.id, until: now + 0.6 + this.rand() * 0.6, reason: 'glance' };
@@ -152,6 +229,7 @@ export class AttentionPolicy {
       return { target: g.pos, id: g.id, reason: this.glance.reason };
     }
     const f = byId.get(this.focus!)!;
-    return { target: f.pos, id: f.id, reason: speaker && f.id === largest.id ? 'speaker' : 'focus' };
+    const reason = listening && tracks.length > 1 ? 'speaker' : this.focusReason === 'speaker' ? 'focus' : this.focusReason;
+    return { target: f.pos, id: f.id, reason };
   }
 }

@@ -86,6 +86,14 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   come back, are used for gaze and are discarded. No frames, images, embeddings or detections are sent to the
   server or anyone else, stored, or logged. There is no face recognition: faces get throwaway ids that last while
   they are in view.
+- **Who's speaking** (`src/camera/speaker.ts`): with two or more faces in view, the same worker runs MediaPipe's
+  Face Landmarker (self-hosted `/camera/face_landmarker.task`) on a few frames a second; it returns only each face's
+  centre and how open its mouth is (one number). That number, over the last 0.6 s, against the local VAD, picks who
+  is talking so Owyn can look at them. No landmarks or blendshapes leave the worker; nothing is stored, sent or
+  logged; it cannot tell who anyone is.
+- **Presence hint**: the only thing derived from the camera that reaches the server is a count, `presence {people}`
+  (0-9, people facing the screen), so the persona can say "you two". No identities, positions, images or
+  timings; the server keeps it in memory for the session only and adds one line to the prompt (`presenceNote`).
 - **Lighting**: while the camera is on, a tiny blurred copy of the image (32x24, then a 128x64 environment map)
   lights Owyn's face on the GPU (`src/camera/env-light.ts`). It lives in GPU memory only; the only reads back to
   JavaScript are a 1x1 mean colour (to tint the lights) and, with the debug window open, a 64x32 thumbnail drawn in

@@ -23,6 +23,16 @@ export type CameraConfig = {
    */
   screenWidthCm: number | null;
   dpi: number | null;
+  /** mouth-movement samples per second for the active-speaker estimate with 2+ faces (Face Landmarker); 0 = off */
+  mouthFps: number;
+  /** a new active speaker must lead for this long, ms */
+  speakerSwitchMs: number;
+  /** while Owyn talks to a group: seconds on one person before moving on */
+  phraseS: number;
+  /** while Owyn talks to a group: chance a hand-over is a short glance at a quiet person */
+  quietGlance: number;
+  /** head yaw (-1..1, 0 = facing the camera) beyond which a person is turned away and never looked at */
+  maxYaw: number;
 };
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -35,6 +45,11 @@ export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
   frameWidth: 320,
   screenWidthCm: null,
   dpi: null,
+  mouthFps: 8,
+  speakerSwitchMs: 250,
+  phraseS: 2.8,
+  quietGlance: 0.25,
+  maxYaw: 0.5,
 };
 
 const num = (v: string | null, fallback: number, min: number, max: number) => {
@@ -49,7 +64,8 @@ const opt = (v: string | null, min: number, max: number) => {
 
 /**
  * ?camera=1 auto-enables; ?camfov=, ?camx=/camy=/camz= (metres), ?camflip=0, ?camfps=, ?camscale=, ?camface= (face
- * width, metres), ?camdpi= / ?camscreencm= (screen size) tune it.
+ * width, metres), ?camdpi= / ?camscreencm= (screen size) tune it; ?cammouth= (mouth samples/s, 0 off), ?spkswitch= (ms),
+ * ?attnphrase= (s), ?attnquiet= (0..1), ?attnyaw= (0..1) tune group attention.
  */
 export function cameraConfigFrom(params: URLSearchParams): { autoStart: boolean; config: CameraConfig } {
   const d = DEFAULT_CAMERA_CONFIG;
@@ -69,6 +85,11 @@ export function cameraConfigFrom(params: URLSearchParams): { autoStart: boolean;
       faceWidthM: num(params.get('camface'), d.faceWidthM, 0.08, 0.3),
       screenWidthCm: opt(params.get('camscreencm'), 5, 1000),
       dpi: opt(params.get('camdpi'), 30, 1000),
+      mouthFps: num(params.get('cammouth'), d.mouthFps, 0, 15),
+      speakerSwitchMs: num(params.get('spkswitch'), d.speakerSwitchMs, 0, 2000),
+      phraseS: num(params.get('attnphrase'), d.phraseS, 0.5, 15),
+      quietGlance: num(params.get('attnquiet'), d.quietGlance, 0, 1),
+      maxYaw: num(params.get('attnyaw'), d.maxYaw, 0.1, 1),
     },
   };
 }

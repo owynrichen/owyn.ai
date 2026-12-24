@@ -208,3 +208,14 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   provider derives "MSN" / the title's " - NBC News" suffix.
 - **Free tools aren't paid**: `SearchProvider.paid` lets SearXNG run past the spend soft cap; prod prices its calls at 0
   via `PRICE_OVERRIDES` (the Brave price stays the code default).
+
+## 2026-12-24: multi-person attention (owyn-5v7.2)
+
+- **Mouth movement x VAD for the active speaker**, not audio direction (one mic) or lip reading: the Face Landmarker
+  runs in the existing detector worker only with 2+ faces, at <= 8 frames/s on a 480 px frame, and returns one
+  number per face (mouth openness). Single-person use costs nothing extra; the 3.7 MB model loads on first need.
+  Falls back to the closest face (the old heuristic) when there's no mouth data.
+- **The estimate carries the hysteresis** (250 ms lead), the attention policy follows it at once; the eyes-first,
+  head-follows shift is gaze.ts as before (no new animation code).
+- **Presence hint is a count only** (`presence {people}`), additive, turned into one system-prompt line for 2+
+  people; "someone just joined" once after the count rises. No positions, identities or who-spoke.

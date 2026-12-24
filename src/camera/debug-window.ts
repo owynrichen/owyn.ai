@@ -25,7 +25,16 @@ const CSS = `
 `;
 
 const SIZES = { S: 220, M: 320, L: 480 } as const;
-const COLOURS = { focus: '#ffd400', speaker: '#ff4fd8', glance: '#3cf', newcomer: '#ff8a00', none: '#fff' } as const;
+const COLOURS = { focus: '#ffd400', speaker: '#ff4fd8', asker: '#ff4fd8', share: '#b9f', glance: '#3cf', newcomer: '#ff8a00', none: '#fff' } as const;
+const WHY = {
+  focus: 'holding attention',
+  speaker: 'active speaker',
+  asker: 'answering whoever asked',
+  share: 'sharing the answer with the group',
+  glance: 'glance',
+  newcomer: 'newcomer',
+  none: '',
+} as const;
 
 export class CameraDebugWindow {
   readonly el: HTMLElement;
@@ -221,13 +230,26 @@ export class CameraDebugWindow {
       ctx.fillRect(x0, Math.max(0, b.y * H - 14), ctx.measureText(label).width + 6, 14);
       ctx.fillStyle = colour;
       ctx.fillText(label, x0 + 3, Math.max(11, b.y * H - 3));
+      // mouth-activity meter under the box (only with 2+ faces and mouth samples); magenta = estimated speaker
+      const act = d.activity.get(t.id);
+      if (act !== undefined) {
+        const y = Math.min(H - 6, (b.y + b.h) * H + 2);
+        const talking = d.speaker.id === t.id && d.speaker.source === 'mouth';
+        ctx.fillStyle = 'rgba(0,0,0,.6)';
+        ctx.fillRect(x0, y, b.w * W, 5);
+        ctx.fillStyle = talking ? '#ff4fd8' : '#7f7';
+        ctx.fillRect(x0, y, b.w * W * act, 5);
+        if (talking) ctx.fillText('speaking', x0, Math.min(H - 8, y + 16));
+      }
       if (on) {
         const rel = { x: t.pos.x - d.cfg.offset.x, y: t.pos.y - d.cfg.offset.y, z: t.pos.z - d.cfg.offset.z };
         dist = Math.hypot(rel.x, rel.y, rel.z);
-        targetText = `looking at #${t.id}: ${d.attention.reason}`;
+        targetText = `looking at #${t.id}: ${WHY[d.attention.reason]}`;
       }
     }
     this.el.dataset.target = target === null ? '' : String(target);
+    this.el.dataset.reason = d.attention.reason;
+    this.el.dataset.speaker = d.speaker.id === null ? '' : `${d.speaker.id}:${d.speaker.source}`;
 
     const p = d.headTarget && projectToImage(d.headTarget, d.viewer, d.aspect, d.cfg, d.eyes);
     this.el.dataset.crosshair = p ? `${p.u.toFixed(3)},${p.v.toFixed(3)}` : '';
@@ -258,6 +280,7 @@ export class CameraDebugWindow {
     this.stats.textContent = [
       `${s.status}  det ${s.fps} fps  ${s.ms} ms/det  every ${s.interval} ms`,
       `faces ${s.faces}  ${targetText}${dist !== null ? `  ~${dist.toFixed(2)} m` : ''}`,
+      `speaker ${s.speaker}  asker ${d.asker === null ? '-' : `#${d.asker}`}  mouths ${s.lmMs} ms`,
       `fov ${cfg.hfovDeg}  x ${cfg.offset.x}  y ${cfg.offset.y}  z ${cfg.offset.z}  flip ${cfg.flipX ? 1 : 0}`,
       'red crosshair = where the eyes aim',
     ].join('\n');

@@ -7,6 +7,7 @@
 //    still "prompt", so ?camera=1 waits for the first-run tap before asking.
 // 3. The camera debug window (?debug=1) shows the feed, a thick target box and crosshair for injected face boxes, and
 //    the viewport gaze marker; without debug/camdebug it never appears.
+// 5. (inside 2.) Three stub faces with synthetic mouth movement: the active speaker, debug meters, the presence hint.
 // 4. The camera-lit environment updates from a synthetic coloured stub camera (red below, i.e. a red shirt): the env
 //    map keeps updating, its mean colour is red, and the debug window shows the thumbnail. CAMENV_SHOT=<prefix> saves
 //    clay screenshots with the env on and off for a visual check.
@@ -109,7 +110,7 @@ try {
     console.log('debug window:', JSON.stringify({ ...dbg, text: undefined }));
     if (dbg.yellow < 100) fail('target box not drawn thick in a highlight colour');
     if (!dbg.crosshair || dbg.red < 10) fail('gaze crosshair not drawn');
-    if (!/looking at #\d+: (focus|speaker|glance|newcomer)/.test(dbg.text)) fail('no "looking at" label');
+    if (!/looking at #\d+: (holding attention|active speaker|glance|newcomer)/.test(dbg.text)) fail('no "looking at" label');
     if (dbg.marker !== '1') fail('viewport gaze marker not shown');
     // calibration and URL builder
     await page.click('#camera-debug [data-cal="eyes"]');
@@ -118,6 +119,58 @@ try {
     const q = await page.evaluate(() => document.getElementById('camera-debug')!.dataset.query ?? '');
     if (!/^\?camera=1&camfov=/.test(q)) fail('copy URL params gave ' + q);
     await page.click('#camera-debug [data-cal="reset"]');
+    await page.evaluate(() => clearInterval((window as unknown as { __feed: number }).__feed));
+    // 5. multi-person: three stub faces, the middle one moving its mouth while the "VAD" hears speech (the state is
+    //    forced to hearing): it becomes the active speaker, the debug window shows meters and the reason, and the
+    //    server gets a presence hint of 3 people (a count only)
+    // (no named arrow functions inside evaluate: tsx would wrap them in a __name helper the page doesn't have)
+    await page.evaluate(() => {
+      const w = window as unknown as { __sent: string[] };
+      w.__sent = [];
+      const send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (this: WebSocket, d: string | ArrayBufferLike | Blob | ArrayBufferView) {
+        if (typeof d === 'string' && d.includes('"presence"')) w.__sent.push(d);
+        return send.call(this, d);
+      };
+
+      type Cam = { onFaces(f: unknown[], ms: number): void; addMouths(t: number, m: unknown[]): void; update: (s: string, v: unknown, speech?: boolean) => unknown };
+      const cam = (window as unknown as { __owynCamera: Cam }).__owynCamera;
+      const faces = [
+        { x: 0.1, y: 0.3, w: 0.2, h: 0.24, score: 0.95 },
+        { x: 0.4, y: 0.3, w: 0.18, h: 0.22, score: 0.95 },
+        { x: 0.7, y: 0.3, w: 0.16, h: 0.2, score: 0.9 },
+      ];
+      const orig = cam.update.bind(cam);
+      cam.update = (_s, v) => orig('hearing', v, true);
+      let i = 0;
+      (window as unknown as { __feed: number }).__feed = window.setInterval(() => {
+        cam.onFaces(faces, 5);
+        const t = performance.now() / 1000;
+        cam.addMouths(t, faces.map((f, k) => ({ cx: f.x + f.w / 2, cy: f.y + f.h / 2, open: k === 1 ? 0.01 + 0.035 * Math.max(0, Math.sin(i * 1.9)) : 0.012 + 0.002 * Math.sin(i * 0.7 + k) })));
+        i++;
+      }, 100);
+    });
+    // the middle face's track id (ids carry over from the earlier boxes and the real detection of the clay head)
+    const mid = await page.evaluate(() => {
+      const cam = (window as unknown as { __owynCamera: { tracks(): Array<{ id: number; box: { x: number; w: number } }> } }).__owynCamera;
+      return String(cam.tracks().reduce((a, b) => (Math.abs(b.box.x + b.box.w / 2 - 0.49) < Math.abs(a.box.x + a.box.w / 2 - 0.49) ? b : a)).id);
+    });
+    await page.waitForFunction((id) => document.getElementById('camera-debug')?.dataset.speaker === `${id}:mouth`, mid, { timeout: 8000 }).catch(() => fail('the mouth-moving face did not become the speaker'));
+    await page.waitForTimeout(2000);
+    const multi = await page.evaluate(() => {
+      const el = document.getElementById('camera-debug')!;
+      const c = el.querySelector('canvas')!;
+      const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let magenta = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i]! > 230 && px[i + 1]! < 100 && px[i + 2]! > 190) magenta++;
+      return { speaker: el.dataset.speaker, target: el.dataset.target, reason: el.dataset.reason, magenta, stats: el.querySelector('.stats')?.textContent ?? '' };
+    });
+    console.log('multi-person:', JSON.stringify(multi));
+    if (multi.target !== mid || multi.reason !== 'speaker') fail('not looking at the active speaker');
+    if (multi.magenta < 50) fail('no speaker meter / highlight drawn');
+    if (!multi.stats.includes(`speaker #${mid} (mouth`)) fail('stats do not name the speaker');
+    const sent = await page.evaluate(() => (window as unknown as { __sent: string[] }).__sent);
+    if (!sent.some((p) => /"people":3/.test(p))) fail('no presence hint of 3 people sent: ' + sent.join(' '));
     await page.evaluate(() => clearInterval((window as unknown as { __feed: number }).__feed));
     // turn it off from the panel: the indicator goes away
     await page.keyboard.press('`');

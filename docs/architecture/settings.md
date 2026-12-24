@@ -70,6 +70,11 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?camdpi=` | Screen DPI | number 30..1000 (step 1, dpi) | auto | reload | advanced | Physical pixels per inch (if no screen width). |
 | `?camenv=` | Camera-lit environment | `1` / `0` | auto | reload | advanced | Auto: on with the camera, except on the low tier. |
 | `?camenvk=` | Camera light strength | number 0..1 (step 0.05) | auto | reload | advanced | (0.75) |
+| `?cammouth=` | Who is speaking: mouth samples | number 0..15 (step 1, /s) | auto | live | advanced | With 2+ people, how often mouth movement is measured on this device to find who is talking (8). 0: the closest face is assumed. |
+| `?spkswitch=` | Speaker switch | number 0..2000 (step 10, ms) | auto | live | advanced | How long a new speaker must lead before Owyn looks at them (250). |
+| `?attnphrase=` | Group: time per person | number 0.5..15 (step 0.1, s) | auto | live | advanced | While Owyn talks to a group, how long he looks at one person before moving on (2.8). |
+| `?attnquiet=` | Group: glance at quiet people | number 0..1 (step 0.05) | auto | live | advanced | Chance a hand-over is a short glance at someone who has not spoken (0.25). |
+| `?attnyaw=` | Turned away above | number 0.1..1 (step 0.05) | auto | live | advanced | Head turn (0 facing, 1 profile) beyond which Owyn does not look at someone (0.5). |
 | `?attract=` | Greet people (attract) at load | bool | off | live | advanced | Greets people who walk up while the camera is on. With "Camera on at load" it is the kiosk. |
 | `?attractdwell=` | Greet after | number 0.2..10 (step 0.1, s) | auto | live | advanced | How long someone must approach. |
 | `?attractcool=` | Greeting cooldown | number 0..3600 (step 5, s) | auto | live | advanced | Between any two greetings. |

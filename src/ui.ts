@@ -60,7 +60,8 @@ export function renderShell(root: HTMLElement) {
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
         It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
         are found on this device only and the camera image also lights Owyn's face there; no video or images leave
-        your browser. With "greet me when I walk up" on, the camera only notices that a face is there and getting
+        your browser. With several people in view it also watches, on this device, whose mouth is moving, to look at
+        whoever is talking, and tells the server only how many people are there. With "greet me when I walk up" on, the camera only notices that a face is there and getting
         closer, so Owyn can say hi: nobody is identified and nothing is stored.</p>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>

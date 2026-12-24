@@ -8,11 +8,12 @@ import type { ConvState } from '../state';
 import type { CameraConfig } from './config';
 import { faceToScreenSpace, screenToHead, type FaceBox } from './mapping';
 import { AttentionPolicy, FaceTracker, type Attention } from './attention';
-import type { WorkerIn, WorkerOut } from './detector.worker';
+import { SpeakerEstimator } from './speaker';
+import type { Mouth, WorkerIn, WorkerOut } from './detector.worker';
 
 export type CameraStatus = 'off' | 'starting' | 'on' | 'denied' | 'error';
 
-export type CameraStats = { status: CameraStatus; fps: number; ms: number; faces: number; target: string; interval: number };
+export type CameraStats = { status: CameraStatus; fps: number; ms: number; faces: number; target: string; interval: number; lmMs: number; speaker: string };
 
 const now = () => performance.now() / 1000;
 
@@ -27,6 +28,10 @@ export class CameraGaze {
   private interval: number;
   private tracker = new FaceTracker();
   private policy = new AttentionPolicy();
+  readonly speaker = new SpeakerEstimator();
+  private mouthAt = 0;
+  private lmMs = 0;
+  private speech = false;
   private aspect = 4 / 3;
   private lastBoxes: FaceBox[] = [];
   private fps = 0;
@@ -42,6 +47,7 @@ export class CameraGaze {
   onStatus: (s: CameraStatus) => void = () => {};
 
   constructor(private cfg: CameraConfig) {
+    this.tune();
     this.interval = 1000 / cfg.maxFps;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) clearTimeout(this.timer);
@@ -69,7 +75,7 @@ export class CameraGaze {
           if (this.status === 'starting') reject(new Error(m.message));
           console.warn('camera:', m.message);
           this.busy = false;
-        } else this.onFaces(m.faces, m.ms);
+        } else this.onFaces(m.faces, m.ms, m.mouths, m.lmMs);
       };
       w.onerror = (e) => reject(new Error(e.message));
       w.postMessage({ type: 'init', base: `${import.meta.env.BASE_URL}camera/` } satisfies WorkerIn);
@@ -110,6 +116,7 @@ export class CameraGaze {
   stop() {
     this.stopStream();
     this.tracker.tracks = [];
+    this.speaker.update(now(), [], false);
     this.lastBoxes = [];
     this.current = { target: null, id: null, reason: 'none' };
     this.headTarget = null;
@@ -137,17 +144,22 @@ export class CameraGaze {
     this.sentAt = performance.now();
     try {
       this.aspect = v.videoWidth / v.videoHeight || this.aspect;
-      const w = this.cfg.frameWidth;
-      const bitmap = await createImageBitmap(v, { resizeWidth: w, resizeHeight: Math.round(w / this.aspect), resizeQuality: 'low' });
-      this.worker.postMessage({ type: 'frame', bitmap, ts: performance.now() } satisfies WorkerIn, [bitmap]);
+      // mouth movement only with 2+ faces, at mouthFps, on a larger frame (mouths are small at 320 px)
+      const t = performance.now();
+      const mouths = this.cfg.mouthFps > 0 && this.tracker.tracks.length > 1 && t - this.mouthAt >= 1000 / this.cfg.mouthFps - 20;
+      if (mouths) this.mouthAt = t;
+      const w = mouths ? Math.max(480, this.cfg.frameWidth) : this.cfg.frameWidth;
+      const bitmap = await createImageBitmap(v, { resizeWidth: w, resizeHeight: Math.round(w / this.aspect), resizeQuality: mouths ? 'medium' : 'low' });
+      this.worker.postMessage({ type: 'frame', bitmap, ts: performance.now(), mouths } satisfies WorkerIn, [bitmap]);
     } catch {
       this.busy = false;
     }
     this.schedule(this.interval);
   }
 
-  private onFaces(faces: FaceBox[], ms: number) {
+  private onFaces(faces: FaceBox[], ms: number, mouths?: Mouth[], lmMs?: number) {
     this.busy = false;
+    if (lmMs !== undefined) this.lmMs += (lmMs - this.lmMs) * 0.2;
     const round = performance.now() - this.sentAt;
     this.ms += (ms - this.ms) * 0.2;
     // adaptive rate: back off when a detection takes most of the frame budget, recover slowly
@@ -158,6 +170,7 @@ export class CameraGaze {
     this.lastFaceAt = t;
     this.lastBoxes = faces;
     this.tracker.update(t, faces.map((box) => ({ box, pos: faceToScreenSpace(box, this.aspect, this.cfg) })));
+    if (mouths) this.addMouths(t, mouths);
     const tr = this.sampling && this.tracker.tracks.find((x) => x.id === this.current.id);
     if (tr) {
       const o = this.cfg.offset;
@@ -165,16 +178,42 @@ export class CameraGaze {
     }
   }
 
+  /** Matches landmarked mouths to tracks (nearest box centre, inside the box) and feeds the speaker estimate. */
+  addMouths(t: number, mouths: Mouth[]) {
+    for (const m of mouths) {
+      let best: { id: number; d: number } | null = null;
+      for (const tr of this.tracker.tracks) {
+        const b = tr.box;
+        const d = Math.hypot(m.cx - (b.x + b.w / 2), m.cy - (b.y + b.h / 2));
+        if (d < Math.max(b.w, b.h) * 0.6 && (!best || d < best.d)) best = { id: tr.id, d };
+      }
+      if (best) this.speaker.mouth(t, best.id, m.open);
+    }
+  }
+
+  /** Applies the speaker and attention tuning from the config. */
+  private tune() {
+    this.speaker.o = { ...this.speaker.o, switchS: this.cfg.speakerSwitchMs / 1000 };
+    Object.assign(this.policy.o, { phraseS: this.cfg.phraseS, quietGlance: this.cfg.quietGlance, maxYaw: this.cfg.maxYaw });
+  }
+
+  /** How many people are in view and facing the screen (for the server's presence hint; no identities). */
+  people(): number {
+    return this.tracker.tracks.filter((t) => t.box.yaw === undefined || Math.abs(t.box.yaw) <= this.cfg.maxYaw).length;
+  }
+
   /**
    * Per frame: who to look at, as a head-space point (null = nobody there). `viewer` is the avatar's "straight at
    * you" point (the screen centre).
    */
-  update(state: ConvState, viewer: Vec3): Vec3 | null {
+  update(state: ConvState, viewer: Vec3, speech = state === 'hearing'): Vec3 | null {
     if (this.status !== 'on') return null;
     // drop faces that haven't been confirmed lately (also covers a stalled detector)
     const t = now();
     this.tracker.tracks = this.tracker.tracks.filter((tr) => t - tr.lastSeen <= 0.8);
-    this.current = this.policy.pick(t, this.tracker.tracks, { state });
+    this.speech = speech;
+    const sp = this.speaker.update(t, this.tracker.tracks.map((tr) => ({ id: tr.id, w: tr.box.w })), speech);
+    this.current = this.policy.pick(t, this.tracker.tracks, { state, speaker: sp });
     this.viewer = viewer;
     this.headTarget = this.current.target && screenToHead(this.current.target, viewer, this.cfg, this.eyes);
     return this.headTarget;
@@ -199,6 +238,8 @@ export class CameraGaze {
       faces: this.tracker.tracks.length,
       target: this.current.id === null || !p ? '-' : `#${this.current.id} ${this.current.reason} (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)}) m`,
       interval: Math.round(this.interval),
+      lmMs: Math.round(this.lmMs * 10) / 10,
+      speaker: this.speaker.current.id === null ? '-' : `#${this.speaker.current.id} (${this.speaker.current.source}${this.speaker.current.source === 'mouth' ? ` ${Math.round(this.speaker.current.confidence * 100)}%` : ''})${this.speech ? ' speech' : ''}`,
     };
   }
 
@@ -213,6 +254,9 @@ export class CameraGaze {
       boxes: this.lastBoxes,
       tracks: this.tracker.tracks,
       attention: this.current,
+      speaker: this.speaker.current,
+      activity: this.speaker.activity,
+      asker: this.policy.asker,
       viewer: this.viewer,
       eyes: this.eyes,
       headTarget: this.headTarget,
@@ -231,8 +275,9 @@ export class CameraGaze {
   }
 
   /** Live calibration from the debug window: new mapping values apply from the next detection. */
-  setConfig(patch: Partial<Pick<CameraConfig, 'hfovDeg' | 'offset' | 'flipX' | 'faceWidthM'>>) {
+  setConfig(patch: Partial<Pick<CameraConfig, 'hfovDeg' | 'offset' | 'flipX' | 'faceWidthM' | 'mouthFps' | 'speakerSwitchMs' | 'phraseS' | 'quietGlance' | 'maxYaw'>>) {
     Object.assign(this.cfg, patch);
+    this.tune();
   }
 
   /**

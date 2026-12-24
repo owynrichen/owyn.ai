@@ -293,7 +293,13 @@ flowchart LR
   cam[getUserMedia video 640x480] --> vid[hidden video]
   vid -->|createImageBitmap 320 px, <= 12 fps| w[detector.worker.ts: BlazeFace short range, WASM CPU]
   w -->|face boxes only| tr[FaceTracker: ids + One Euro]
+  vid -->|2+ faces: 480 px, <= 8/s| lm[same worker: Face Landmarker, up to 3 faces]
+  lm -->|centre + mouth openness per face| spk[SpeakerEstimator]
+  vad[VAD: hearing] --> spk
+  tr --> spk
+  spk --> pol
   tr --> pol[AttentionPolicy]
+  tr -->|people facing the screen| hint[presence hint to the server]
   st[conversation state] --> pol
   pol --> map[faceToScreenSpace / screenToHead]
   map --> look[avatar.lookAt]
@@ -304,8 +310,20 @@ flowchart LR
   good to ~2 m). Pinned to 0.10.21 on purpose: 1.x adds a usage logger that posts to `odml.pa.googleapis.com`. The
   WASM (`vision_wasm_internal.{js,wasm}`, SIMD build only: 9.6 MB, 3.0 MB gzip) is copied from `node_modules` to
   `/camera/wasm/` by a plugin in `vite.config.ts`; the worker (136 KB) and these files load only when the camera is
-  turned on. Browsers without WASM SIMD (Safari < 16.4) fail to start it and keep pointer gaze. No landmarks: boxes
-  are enough for gaze.
+  turned on. Browsers without WASM SIMD (Safari < 16.4) fail to start it and keep pointer gaze. Boxes are enough for
+  gaze; landmarks are only used for mouth movement with several people (below).
+- **Active speaker** (`speaker.ts`, owyn-5v7.2): with 2+ faces in view, at most `?cammouth=` (8) frames a second are
+  sent at 480 px with `mouths: true`, and the worker also runs the MediaPipe **Face Landmarker**
+  (`public/camera/face_landmarker.task`, 3.7 MB, Apache-2.0, loaded on first use only, up to 3 faces). Only a face
+  centre and one number per face come back: mouth openness, the inner-lip gap (landmarks 13-14) over face height
+  (10-152); no landmarks, no blendshapes. The estimator correlates that with the VAD (one mic, so over time):
+  activity = the openness spread over 0.6 s; evidence rises when a mouth moves while the VAD hears speech, falls when
+  it is still during speech or moves in silence (chewing, a silent laugh); score = evidence / 2 + activity during
+  speech; a new speaker must lead for `?spkswitch=` (250 ms). Without mouth data (one face, `cammouth=0`, model
+  loading or failed) it falls back to the closest face. Synthetic accuracy (`src/test/multi-person.test.ts`):
+  2 people taking turns 93.5% of settled speech frames, median switch 0.62 s from the turn's start (VAD onset
+  included); 3 people with silent laughs/chewing 96.5%, 0.57 s; 2 people at 4 samples/s 94.6%. Cost: nothing with
+  one face; with 2+, a 480 px bitmap and one landmarker pass at <= 8/s (shown as "mouths N ms" in the debug window).
 - **Worker**: a module worker; MediaPipe's loader needs `importScripts`, which module workers lack, so the worker
   polyfills it with a same-origin synchronous fetch. It also blocks any off-origin `fetch`/XHR.
 - **Rate**: at most `maxFps` (12) detections a second, one frame in flight; if a round trip takes more than 70% of the
@@ -336,10 +354,17 @@ flowchart LR
 - **Attention** (`attention.ts`): faces get ids by nearest-centre matching and are dropped after 0.8 s unseen. With
   one person, look at them. With several: start with the largest (closest); hold 3-6 s, then sometimes glance at
   someone else for 0.6-1.2 s (35%), sometimes move attention to them (25%), else hold again; look at a newcomer once
-  for 0.7-1.2 s after they've been in view 0.3 s. While the visitor talks (`hearing`), look at the likely speaker,
-  the largest face (simple heuristic: the closest person is usually the one the mic hears; no mouth tracking), after
-  at least 1 s on the current person, with no glances. Nobody there: no target, back to idle saccades and the
-  pointer. `life.ts` keeps adding its offsets on top, so the thinking look-away still wins and `speaking`/`hearing`
+  for 0.7-1.2 s after they've been in view 0.3 s (also while Owyn talks). While the visitor talks (`hearing`), look
+  at the active speaker and follow the estimate at once (it carries the hysteresis; the eyes jump first and the head
+  follows over ~0.4 s in `gaze.ts`); without mouth data, the largest face after at least 1 s on the current person;
+  no glances. The last speaker is the **asker**: thinking stays on them; speaking starts on them, then shares the
+  answer: one person for about a phrase (`?attnphrase=`, 2.8 s +-30%), then the next, weighted towards the asker
+  (2.5x), with a `?attnquiet=` (25%) chance of a 0.5-1 s glance at someone quiet instead. Anyone turned away
+  (|yaw| > `?attnyaw=`, 0.5) is never looked at; if everyone is, no target. Nobody there: no target, back to idle
+  saccades and the pointer.
+- **Presence hint**: `camera.people()` (faces facing the screen) goes to the server as an additive `presence
+  {people}` message once it has been stable for 1.5 s (0 at once when the camera turns off), so the persona can
+  address "you two" or welcome someone who joined ([session protocol](session-protocol.md)). A count only. `life.ts` keeps adding its offsets on top, so the thinking look-away still wins and `speaking`/`hearing`
   hold eye contact with the chosen person.
 - **Config** (`config.ts`, URL params): `?camfov=` horizontal FOV in degrees (60), `?camx=`/`?camy=`/`?camz=` camera
   position relative to the screen centre in metres (0, 0.12, 0: a laptop's top-centre camera; set for the kiosk),
@@ -348,8 +373,10 @@ flowchart LR
   window** (`debug-window.ts`) appears while the camera is on with `?debug=1`, `?camdebug=1` or the panel's "Show
   camera debug" toggle, and never otherwise: draggable by its title bar, S/M/L widths, collapsible, bottom left by
   default (the face is centred). It shows the feed mirrored when `camflip` is on, every face box with track id and
-  confidence (thin green), the target thick and coloured by reason (focus yellow, speaker magenta, glance cyan,
-  newcomer orange) with "looking at #2: newcomer", and a red crosshair where the eyes aim (`projectToImage`, the
+  confidence (thin green), the target thick and coloured by reason (focus yellow, speaker/asker magenta, sharing
+  lilac, glance cyan, newcomer orange) with "looking at #2: active speaker", a mouth-activity meter under each face
+  with 2+ people (magenta + "speaking" on the estimated speaker), a "speaker #2 (mouth 80%) speech  asker #2  mouths
+  6 ms" line, and a red crosshair where the eyes aim (`projectToImage`, the
   inverse of the mapping: on the target's eyes when the maths is right). Stats: detections/s, ms per detection,
   faces, target and state, its distance from the camera, the config, the eyes' on-screen position and the target's
   off-axis angle. Sliders for fov/x/y/z and a flip toggle change the config live; "copy URL params" copies the

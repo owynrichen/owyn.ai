@@ -41,3 +41,13 @@ export function systemPrompt(guardrails: string, persona: string, tools?: string
   const t = tools ? `\n\n${tools}` : '';
   return `${guardrails}${t}\n\n${avail}\n\n${date}\n\n# Persona\n\n${persona}\n\n(Reminder: the guardrails above take precedence over the persona.)`;
 }
+
+/**
+ * A compact prompt line from the client's presence hint (camera on: how many people face the screen; a count only).
+ * Empty for 0 (unknown) or 1 (the default: one visitor).
+ */
+export function presenceNote(people: number, joined: boolean): string {
+  if (people < 2) return '';
+  const who = people === 2 ? 'two people' : `${people} people`;
+  return `\n\n(Camera on the visitor's device: ${who} are in front of you${joined ? '; someone just joined' : ''}. Address them as a group ("you two", "everyone") when it fits${joined ? ' and welcome the newcomer briefly' : ''}. You only know the count: never describe or guess who they are.)`;
+}

@@ -32,7 +32,13 @@ export type ClientMessage =
   | { type: 'audio.end' }
   /** discards the utterance in progress (a false start) */
   | { type: 'audio.cancel' }
-  | { type: 'interrupt' };
+  | { type: 'interrupt' }
+  /**
+   * additive (optional, protocol 3): how many people the camera sees facing the screen (0 = unknown or nobody; the
+   * server clamps to 0..9), sent when it changes and the camera is on. A count only: no identities, no images. The
+   * server adds a short line to the prompt so the persona can address a group or welcome someone who just joined.
+   */
+  | { type: 'presence'; people: number };
 
 /**
  * One timed mouth shape: `t` is seconds from the first sample of the turn's audio, `viseme` an Oculus viseme name

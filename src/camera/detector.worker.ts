@@ -1,13 +1,18 @@
 // Face detection off the main thread: MediaPipe BlazeFace (short range) on downscaled frames sent as ImageBitmaps.
 // Everything runs here, in the browser. The WASM and model are self-hosted (/camera/), and this worker refuses any
 // request that isn't same-origin, so nothing (frames, detections, usage stats) can leave the device from here.
-import { FaceDetector } from '@mediapipe/tasks-vision';
+// With several people in view the main thread asks for mouth movement on some frames (`mouths`): the Face Landmarker
+// (loaded on first use, up to 3 faces) runs on the same frame and only a centre and a mouth-openness number per face
+// come back (speaker.ts); no landmarks, no blendshapes, nothing that identifies anyone.
+import { FaceDetector, FaceLandmarker } from '@mediapipe/tasks-vision';
+import { mouthOpenness } from './speaker';
 
-export type WorkerIn = { type: 'init'; base: string } | { type: 'frame'; bitmap: ImageBitmap; ts: number };
+export type Mouth = { cx: number; cy: number; open: number };
+export type WorkerIn = { type: 'init'; base: string } | { type: 'frame'; bitmap: ImageBitmap; ts: number; mouths?: boolean };
 export type WorkerOut =
   | { type: 'ready' }
   | { type: 'error'; message: string }
-  | { type: 'faces'; ts: number; ms: number; faces: Array<{ x: number; y: number; w: number; h: number; score: number }> };
+  | { type: 'faces'; ts: number; ms: number; faces: Array<{ x: number; y: number; w: number; h: number; score: number }>; mouths?: Mouth[]; lmMs?: number };
 
 const scope = self as unknown as {
   importScripts: (...urls: string[]) => void;
@@ -40,10 +45,28 @@ scope.importScripts = (...urls: string[]) => {
 };
 
 let detector: FaceDetector | null = null;
+let base = '';
+let landmarker: FaceLandmarker | null = null;
+let landmarkerLoading: Promise<void> | null = null;
+let landmarkerFailed = false;
+
+function loadLandmarker() {
+  landmarkerLoading ??= FaceLandmarker.createFromOptions(
+    { wasmLoaderPath: `${base}wasm/vision_wasm_internal.js`, wasmBinaryPath: `${base}wasm/vision_wasm_internal.wasm` },
+    { baseOptions: { modelAssetPath: `${base}face_landmarker.task`, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 3, minFaceDetectionConfidence: 0.5 },
+  ).then(
+    (l) => void (landmarker = l),
+    (err) => {
+      landmarkerFailed = true;
+      scope.postMessage({ type: 'error', message: `landmarker: ${String((err as Error)?.message ?? err)}` });
+    },
+  );
+}
 
 scope.onmessage = async (e) => {
   const m = e.data;
   if (m.type === 'init') {
+    base = m.base;
     try {
       detector = await FaceDetector.createFromOptions(
         { wasmLoaderPath: `${m.base}wasm/vision_wasm_internal.js`, wasmBinaryPath: `${m.base}wasm/vision_wasm_internal.wasm` },
@@ -78,7 +101,28 @@ scope.onmessage = async (e) => {
           const yaw = re && le && nose && eyeDist > 1e-3 ? Math.max(-1, Math.min(1, (nose.x - (re.x + le.x) / 2) / eyeDist)) : undefined;
           return { x: b.originX / W, y: b.originY / H, w: b.width / W, h: b.height / H, score: d.categories[0]?.score ?? 0, ...(yaw === undefined ? {} : { yaw }) };
         });
-      scope.postMessage({ type: 'faces', ts: m.ts, ms: performance.now() - t0, faces });
+      const ms = performance.now() - t0;
+      let mouths: Mouth[] | undefined;
+      let lmMs: number | undefined;
+      if (m.mouths && faces.length > 1 && !landmarkerFailed) {
+        if (!landmarker) loadLandmarker();
+        else {
+          const t1 = performance.now();
+          const r = landmarker.detectForVideo(bitmap, m.ts);
+          mouths = r.faceLandmarks.map((pts) => {
+            let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+            for (const p of pts) {
+              x0 = Math.min(x0, p.x);
+              x1 = Math.max(x1, p.x);
+              y0 = Math.min(y0, p.y);
+              y1 = Math.max(y1, p.y);
+            }
+            return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, open: mouthOpenness(pts, W / H) };
+          });
+          lmMs = performance.now() - t1;
+        }
+      }
+      scope.postMessage({ type: 'faces', ts: m.ts, ms, faces, ...(mouths ? { mouths, lmMs } : {}) });
     } catch (err) {
       scope.postMessage({ type: 'error', message: String((err as Error)?.message ?? err) });
     } finally {

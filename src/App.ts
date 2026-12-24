@@ -530,9 +530,17 @@ export function initApp(root: HTMLElement) {
   const applyCameraConfig = () => {
     const p = store.params();
     const c = applyCalibration(cameraConfigFrom(p).config, loadCalibration(), p);
-    camera.setConfig({ hfovDeg: c.hfovDeg, offset: c.offset, flipX: c.flipX, faceWidthM: c.faceWidthM });
+    camera.setConfig({ hfovDeg: c.hfovDeg, offset: c.offset, flipX: c.flipX, faceWidthM: c.faceWidthM, mouthFps: c.mouthFps, speakerSwitchMs: c.speakerSwitchMs, phraseS: c.phraseS, quietGlance: c.quietGlance, maxYaw: c.maxYaw });
   };
-  for (const k of ['camfov', 'camx', 'camy', 'camz', 'camflip', 'camface']) store.on(k, applyCameraConfig);
+  for (const k of ['camfov', 'camx', 'camy', 'camz', 'camflip', 'camface', 'cammouth', 'spkswitch', 'attnphrase', 'attnquiet', 'attnyaw']) store.on(k, applyCameraConfig);
+  // presence hint for the server (src/camera people(); a count only): sent once it has been stable for 1.5 s
+  const presenceHint = { sent: 0, seen: 0, since: 0 };
+  const tickPresence = (t: number) => {
+    const n = camera.status === 'on' ? Math.min(9, camera.people()) : 0;
+    if (n !== presenceHint.seen) Object.assign(presenceHint, { seen: n, since: t });
+    if (!connected) presenceHint.sent = 0;
+    else if (n !== presenceHint.sent && (t - presenceHint.since >= 1.5 || n === 0) && session.send({ type: 'presence', people: n })) presenceHint.sent = n;
+  };
   let cameraLooking = false;
   // camera-lit environment (src/camera/env-light.ts): on while the camera is on (v2 shading, not the low tier)
   const envHost = avatar.envHost();
@@ -700,6 +708,7 @@ export function initApp(root: HTMLElement) {
       }
     }
     attract.tick(performance.now() / 1000);
+    tickPresence(performance.now() / 1000);
     if (camera.status === 'on') {
       if (performance.now() - eyesAt > 250) {
         eyesAt = performance.now();

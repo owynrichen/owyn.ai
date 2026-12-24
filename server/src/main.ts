@@ -10,7 +10,7 @@ import { extname, join, normalize } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
-import { loadGuardrails, loadPersona, loadToolsPrompt, systemPrompt } from './persona.ts';
+import { loadGuardrails, loadPersona, loadToolsPrompt, presenceNote, systemPrompt } from './persona.ts';
 import { createTools } from './tools/index.ts';
 import { createEngine, createSTT, createStreamingSTT } from './engines/index.ts';
 import { fixName } from './engines/name-fix.ts';
@@ -253,6 +253,9 @@ function runSession(ws: WebSocket, ip: string) {
     if (ws.readyState === ws.OPEN) ws.send(pcm, { binary: true });
   };
   let persona: string | null = null;
+  // presence hint (camera on, client side): people facing the screen, and whether someone joined since the last turn
+  let people = 0;
+  let joined = false;
   let verified = !turnstileOn;
   let starting = false;
   const history: ChatMessage[] = [];
@@ -457,6 +460,11 @@ function runSession(ws: WebSocket, ip: string) {
     } else if (msg.type === 'audio.mode') {
       // applies from the next utterance
       if (msg.mode === 'ptt' || msg.mode === 'handsfree') audioMode = msg.mode;
+    } else if (msg.type === 'presence') {
+      const n = Math.max(0, Math.min(9, Math.round(Number(msg.people)) || 0));
+      if (people > 0 && n > people) joined = true;
+      if (n < 2) joined = false;
+      people = n;
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'text.input') {
@@ -603,7 +611,8 @@ function runSession(ws: WebSocket, ip: string) {
     let sttMs = 0;
     const marks: Partial<Record<TurnMark, number>> = {};
     let text = '';
-    const persona_ = persona;
+    const persona_ = persona + presenceNote(people, joined);
+    joined = false;
     const toolsUsed: string[] = [];
     const check = (stage: 'input' | 'output', conversation: ChatMessage[]) =>
       moderator!
