@@ -117,6 +117,23 @@ colour doesn't matter. All of these are safe to view; no photo pixels are used. 
   sha256, as is the Selfie Multiclass segmenter (Hugging Face `litert-community`, Apache-2.0) for the hair metrics.
   No identity/face-recognition embeddings are used (InsightFace/ArcFace weights are non-commercial).
 
+## Orbit review shots
+
+`tools/likeness/orbit.mjs` takes client-rendered review shots with fixed lights and hides the UI. Start a local Vite
+server, then for example:
+
+```sh
+node tools/likeness/orbit.mjs --base http://localhost:6300 --out <share-review-dir> --head head --q clay=1 \
+  --views front:0:0,left:-45:0,right:45:0,below:20:-35,above:0:25 --zoom 2
+```
+
+Views are `name:yaw:pitch` in degrees; negative pitch views the head from below, positive from above. Each view
+waits for the client's eased reset, then fits the visible posed head and hair into the viewport. The review camera
+is separate from the live portrait framing. `--zoom` defaults to 1: smaller values leave more margin, while 2 is the
+closest full-head fit (values above 2 are capped). `--viewport` defaults to `900x900`; `--settle` is the initial
+load wait in milliseconds. Use `--q clay=1` or `--q clay=skin` for any image an agent will see; images stay on the
+share. The client can add small idle movements to the requested pose.
+
 ## Photo sets
 
 `data/art/likeness-photos.json` lists sets (folder relative to the share root + file names). The default set
@@ -201,4 +218,3 @@ Live head (head-owyn-a6), `--shading v2`, same GLB, only the client rendering ch
 worse: `edge.upperLip` 0.232 → 0.340, `region.mouth` 0.063 → 0.067, `hair.beardCoverageErr` 0.142 → 0.151, chin colour
 +3 %: the moustache and beard tips are now blended and fainter, which moves MediaPipe's lip edge; the mouth geometry is
 unchanged.
-

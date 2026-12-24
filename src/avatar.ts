@@ -14,6 +14,7 @@ import { setupEyes } from './eyes';
 import { SHELLS_BY_TIER } from './beard';
 import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
+import { measureNeck } from './orbit-frame';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 
@@ -340,11 +341,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pivot.rotation.set(0, 0, 0);
     scene.updateMatrixWorld(true);
     const headMesh = root.getObjectByName('head') ?? root;
+    // Keep the portrait framing unchanged, but derive the pivot from actual vertices. Cached geometry bounds
+    // include all morph-target extremes and can put the neck far below and behind the real head.
     const box = new THREE.Box3().setFromObject(headMesh);
-    const centre = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
+    const { neck } = measureNeck(headMesh);
     // neck pivot: low and slightly behind the centre of the head
-    const neck = new THREE.Vector3(centre.x, box.min.y + size.y * 0.1, centre.z - size.z * 0.1);
     holder.position.copy(neck).negate();
     pivot.position.copy(neck);
     scene.updateMatrixWorld(true);
@@ -353,6 +354,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     if (eyes.length === 2) {
       eyeMid.copy(eyes[0]!.node.getWorldPosition(new THREE.Vector3())).add(eyes[1]!.node.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
     } else {
+      const centre = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
       eyeMid.set(centre.x, centre.y + size.y * 0.1, box.max.z);
     }
     onResize();

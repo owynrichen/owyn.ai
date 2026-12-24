@@ -266,8 +266,10 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
   (`avatar.resetView`, menu `actions`) and Head model (see [Head models](#head-models-apimodels)). While orbit is on,
   pointer gaze pauses during a drag, a long-press doesn't open the panel (a press starts a drag; triple-tap, the
   corner and the ` key still do), a drag never counts as a tap, and the orbit keys (+ - 0 arrows) are ignored while
-  typing or while focus is in the Settings menu. `window.__owynView()` returns the orbit state and loaded head (for
-  checks).
+  typing or while focus is in the Settings menu. The neck pivot is measured from the actual posed head geometry,
+  not conservative morph-target bounds; normal portrait framing is unchanged. `window.__owynView()` returns the
+  orbit state and loaded head (for checks). Whole-head review screenshots use a separate fitted camera
+  ([likeness tests](../art/likeness-tests.md#orbit-review-shots)).
 - **Live vs reload**: live = voice/VAD timings and VAD kind, lead, lip-sync, filler thresholds (0 = off), camera
   FOV/position/mirror/face width (`CameraGaze.setConfig`), attract on/off and tuning, camera debug, scene editor,
   captions, volume, mic, motion, orbit, spin, head model. Everything else (quality, shading, clay, debug overlay,
