@@ -168,6 +168,17 @@ render 0.50 vs photo 0.70 (cards cross at random, a real beard flows), beard edg
 sheen vs the photo's band), brows `cv` 0.45 vs 0.15 (chunky dark/light cards). Re-runs of one GLB are identical;
 treat < 10 % moves between heads as noise until more runs exist.
 
+## Hair quality baseline (2026-12-24, owyn-9ah.42)
+
+head-owyn-a9 (sha 13fa74d6), `--shading v2`, run `202612240426-head-13fa74d6`: scalp CV 2/5/15 mm 0.22 / 0.21 /
+0.23 (target CV15 ≤ 0.15), coverage 0.93, largest scalp gap 24 mm² (target ≤ 15); highlights scalp p99/median 4.8,
+above-2× share 0.15, sparkle 3.6 specks/cm² (beard 3.6 / 0.05 / 6.0); sideburns mean coverage 0.48 / 0.53 with a
+full dip (1.0) and one gap on each side (the clay renders show the bare band between temple hair and beard in
+front of the ear); flicker orbit 4.1 L* (ratio 0.74), wind 0.52 L* (motion 0.11, ratio 0.83). Versus the photos:
+`hiEnergy` scalp 0.83, beard 0.55, moustache 0.26, brows 0.72 (`hiExcess` 0 except brows 0.07); hair colour ΔE
+scalp 12.1, beard 14.8, moustache 13.4. `hairqa.beard.cv*` is missing on a9: the front view's beard interior is
+under the 15 mm × 15 mm minimum after the envelope erosion (a thin, patchy beard), so read `gapMm2`/sideburns there.
+
 ## Shading runs (2026-12-22, owyn-9ah.20)
 
 Live head (head-owyn-a6), `--shading v1` vs `--shading v2`, 8 common photos: `color.globalDE` 12.15 → 11.51
