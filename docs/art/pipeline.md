@@ -238,3 +238,27 @@ Suite vs a9 (v2, 6 common photos, `202612240338` vs `202612240332`): shape bette
 (forehead/cheek/chin +8–24 %: the scan's de-lit colour differs from the photos' light), `eyeApertureErr` 0.062 → 0.095
 and `region.eyes` +37 % (the scan has no usable eyes; lids are template), `beardEdge` 0.57 → 0.84 (the sideburn
 band), moustache highlight/texture.
+
+## head-owyn-a10 and head-owyn-b3: mouth keys for lip-sync (2026-12-23)
+
+a10 = a9, b3 = b2 plus `tools/blender/mouth_keys.py` (owyn-vwb.11); the face at rest is unchanged. What the keys are and
+how to drive them: [lipsync-spec.md §1.3](../architecture/lipsync-spec.md).
+
+1. `head_mouthkeys_build` (empty Blender file; `ASSET`, `BUILD`, `BASE_SRC`): copies the base, runs `mouth_keys`, saves
+   `source/<ASSET>-base.blend`, then runs the normal build (`head_a9_build` or `head_b2_build`) on that base. Cards, beard
+   shells and the mouth bag are bound to the head after the keys exist, so they follow them. ~30 s per head.
+2. `mouth_keys` reads everything from the head itself (lip seam, corner width, incisor edge, how much each vertex follows
+   the jaw), so a new scan wrap needs no tuning. It also lowers the upper teeth to the lip line (7 mm) and narrows the
+   tongue to fit between the arches. `compute()` is plain numpy and runs without Blender; `measure()` returns gap,
+   protrusion, teeth shown and clearances per key and is part of the build's result.
+3. fix → optimise → check, then `tools/lipsync/shapes.ts` and `tools/lipsync/eval.ts --head`.
+
+Result: 78 head targets, a10 3.52 MB, b3 3.51 MB (+0.07 / -0.03 MB). Moustache to lip margin >= 1.3 mm in every key; b3 loses
+12 moustache cards against b2 that would touch the lip in the new shapes. Tongue to teeth >= -0.1 mm in every viseme.
+Teeth are still one smooth band per jaw and the tongue is untextured (owyn-9ah.57).
+
+Likeness suite (same client, `202612240546` a9 → `202612240529` a10, `202612240541` b2 → `202612240535` b3): `holePx` 0 in
+every open-mouth state. The closed face can't have regressed: positions, normals, UVs, skin texture, scalp hair and
+shell attributes of the raw GLBs are identical to a9 / b2 (only teeth, tongue and facial-hair cards differ). The suite still
+flags 21 and 19 metrics, but a9 against itself flags 19 too (nme 9 %, hairline 49 %): the solved camera poses vary between runs.
+`mouth.aa/O.innerLift` rises (b3 7 → 13 and 9 → 14, a10 O 0 → 3), most likely because upper teeth now show in the band it samples.

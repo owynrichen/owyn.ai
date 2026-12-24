@@ -35,6 +35,9 @@ mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mou
 mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight tongueOut`.split(/\s+/);
 const VISEMES = 'sil PP FF TH DD kk CH SS nn RR aa E I O U'.split(' ').map((v) => `viseme_${v}`);
 const REQUIRED = [...ARKIT, ...VISEMES];
+// tools/blender/mouth_keys.py NEW (a10 / b3 and later)
+const LIPSYNC = `lipRound lipSpread lipClosed lipSeal lipTuck lipFlare lipUpperUp lipLowerDown
+tongueTipUp tongueTipForward tongueBack`.split(/\s+/);
 // also drop an asset-id prefix on mesh data names (head-owyn-a2-head -> head): datablocks are prefixed in Blender
 const strip = (n) => n.replace(/\.\d{3}$/, '').replace(/^head-owyn-[a-z0-9]+-/, '');
 
@@ -66,6 +69,9 @@ if (cmd === 'fix') {
     if (m.getName() === 'head' && (names.length === 0 || missing.length)) ok = false;
   }
   if (!root.listMeshes().some((m) => m.getName() === 'head')) ok = false;
+  const headNames = root.listMeshes().find((m) => m.getName() === 'head')?.getExtras().targetNames ?? [];
+  const noLip = LIPSYNC.filter((n) => !headNames.includes(n));
+  console.log(noLip.length ? `note: no lip-sync channel keys: ${noLip.join(' ')}` : 'lip-sync channel keys: all present');
   console.log(ok ? 'OK: head has all 52 ARKit + 15 viseme targets' : 'FAIL');
   process.exit(ok ? 0 : 1);
 } else {

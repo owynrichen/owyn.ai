@@ -150,6 +150,20 @@ Starting mixes for deriving visemes from ARKit (weights 0–1, tune by eye):
 
 In Blender: zero all keys, set the mix with `key_blocks[name].value`, then `obj.shape_key_add(name="viseme_X", from_mix=True)`; do it per mesh (`head`, `teeth-lower`, `tongue`) with the same mix so they stay in sync.
 
+### Lip-sync channel keys (since a10 / b3)
+
+`tools/blender/mouth_keys.py` adds 11 keys and re-derives `viseme_*` (its `VIS` table replaces the starting mixes above):
+
+```
+lipRound lipSpread lipClosed lipSeal lipTuck lipFlare lipUpperUp lipLowerDown
+tongueTipUp tongueTipForward tongueBack
+```
+
+`lip*` move only the lips, `tongue*` only the tongue, `jawOpen` only what the jaw carries. Meaning, limits and mixes:
+`docs/architecture/lipsync-spec.md` §1.3. Every new head gets them by building through `head_mouthkeys_build.py`
+(`ASSET`, `BUILD`, `BASE_SRC`); it applies the keys to the base before the hair step, so cards, shells and the mouth
+bag follow. Check the result with `npx tsx tools/lipsync/shapes.ts <glb>` and `tools/lipsync/eval.ts --head <glb>`.
+
 ## 5. Web budget (mobile-first)
 
 - Triangles: `head` 12–20k, eyes 2 × ≤1k, teeth+tongue ≤4k, hair ≤10k (cards) — total ≤ 35k. Keep `head` ≤ ~12k vertices: morph data scales with vertices × 67 keys.

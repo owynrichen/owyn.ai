@@ -245,3 +245,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Pre-baked clips are timed offline from MFA**; live replies only correct word boundaries and snap onsets to the
   loudness envelope (no server-side aligner: latency and CPU for little gain).
 
+
+## 2026-12-23: mouth keys for lip-sync (owyn-vwb.11)
+
+- **Applied to the base mesh before the hair step**, not to a finished head: beard, moustache and mouth bag then follow
+  the new keys through the existing transfer, and any later head gets them with one build script.
+- **`viseme_*` keep their jaw share** so the current client works unchanged; jaw-free control is the new `lip*` and
+  `tongue*` keys next to a jaw-only `jawOpen`.
+- **`lipSeal` is a separate corrective**, not a redefined `mouthClose`: the client uses `mouthClose` on its own as an
+  expression, where ARKit's meaning (relative to an open jaw) would push the lips through each other.

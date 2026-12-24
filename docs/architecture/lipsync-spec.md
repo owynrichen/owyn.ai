@@ -15,7 +15,7 @@ this change: geometry only, no photos, no rendering), the timing measurement on 
 clay/preview heads is the first follow-up bead (owyn-vwb.10), because the same tool is needed for every later
 evaluation.
 
-### 1.1 Shape keys (head.glb; head-owyn-b2 gives the same numbers: the viseme keys come from the same template)
+### 1.1 Shape keys before owyn-vwb.11 (head.glb; head-owyn-b2 gives the same numbers: the viseme keys come from the same template)
 
 Lip-region motion per key, mm (`width` = corner span change, `protr` = forward motion of the lips, `upper`/`lower` =
 vertical motion of each lip, `teeth`/`tongue` = how far the lower teeth / tongue move with the key):
@@ -68,6 +68,77 @@ vertical motion of each lip, `teeth`/`tongue` = how far the lower teeth / tongue
 
 What already works: bilabials close fully (PP max 0.94, openness 0 at the closure), the mouth is shut in silence,
 output latency is compensated.
+
+### 1.3 Mouth keys since head-owyn-a10 / b3 (owyn-vwb.11)
+
+`tools/blender/mouth_keys.py` (run by `head_mouthkeys_build.py`) gives any head built from the template three separate
+channels. All 67 old names still exist; 11 are new (78 on `head`, `teeth-lower` and `tongue`). A head has them if
+`morphTargetDictionary` contains `lipRound`.
+
+| channel | keys | moves |
+|---|---|---|
+| jaw | `jawOpen` (redefined) | lower lip, chin, lower teeth, tongue; upper lip and nose stay still. 1 = 23 mm between the incisors, speech needs 0-0.55 |
+| lips | `lipRound` (O), `lipSpread` (E/I/S), `lipClosed` (P/B/M), `lipTuck` (F/V), `lipFlare` (CH/SH), `lipUpperUp`, `lipLowerDown`, `lipSeal`; `mouthPucker` (U/W) and `mouthFunnel` (redefined) | lips only: teeth and tongue exactly 0 |
+| tongue | `tongueTipUp` (T/D/N/L), `tongueTipForward` (TH), `tongueBack` (K/G) | tongue only: head exactly 0 |
+
+Rules for a blender that uses them:
+
+- **`lipSeal` = `jawOpen` / 0.4** (clamped) whenever `lipClosed` is on, scaled by the same weight: it cancels the jaw at
+  the lips, so p/b/m stay sealed with the jaw open up to 0.4. Alone it pushes the lips through each other.
+- `tongueTipForward` needs `jawOpen` >= 0.15 (the tip passes between the incisors); `tongueTipUp` touches the ridge at
+  `jawOpen` 0.05-0.15 and needs no more than about 0.3.
+- `mouthPucker` + `mouthFunnel` add up to a round O at 0.5/0.5. Don't stack `lipRound`, `lipFlare` and
+  `mouthPucker` beyond a total of about 1.2.
+- `viseme_*` are these mixes, **jaw included** (`VIS` in `mouth_keys.py`), so a client that only knows visemes gets
+  the better shapes. Use either the visemes or the channels for a sound, never both. `mouthClose` is unchanged (a light
+  press, not ARKit's jaw corrective: that is `lipSeal`).
+
+| viseme | mix |
+|---|---|
+| PP | lipClosed 1 |
+| FF | lipTuck 1, jawOpen .04 |
+| TH | tongueTipForward 1, jawOpen .17, lipUpperUp .3, lipLowerDown .2 |
+| DD | tongueTipUp 1, jawOpen .12, lipSpread .15, lipUpperUp .3, lipLowerDown .3 |
+| kk | tongueBack 1, jawOpen .2, lipSpread .15, lipUpperUp .3, lipLowerDown .2 |
+| CH | lipFlare 1, jawOpen .05, tongueTipUp .4 |
+| SS | lipSpread .5, jawOpen .03, lipUpperUp .45, lipLowerDown .55 |
+| nn | tongueTipUp 1, jawOpen .14, lipSpread .1, lipUpperUp .3, lipLowerDown .2 |
+| RR | lipRound .45, lipFlare .3, jawOpen .1, tongueBack .3 |
+| aa | jawOpen .55, lipUpperUp .5, lipLowerDown .35 |
+| E | jawOpen .28, lipSpread .5, lipUpperUp .5, lipLowerDown .3 |
+| I | jawOpen .12, lipSpread .9, lipUpperUp .45, lipLowerDown .45 |
+| O | jawOpen .25, lipRound 1 |
+| U | jawOpen .08, mouthPucker 1, lipSeal .08 |
+
+The upper teeth also moved: the template's incisor edge sat 7 mm above the lip line, so they never showed and F/V had
+nothing to touch. It now sits at the lip line, hidden at rest.
+
+Audit (`tools/lipsync/shapes.ts`, mm; `width` is now measured at the ends of the lip seam, so it differs from the table in
+1.1; `show` = upper / lower front teeth visible; `lip-U` = lower lip to upper incisors; `tongue-T` = tongue to teeth,
+negative = inside a tooth):
+
+| key | head | width | protr | gap | show | lip-U | tongue-T |
+|---|---|---|---|---|---|---|---|
+| viseme_O | a9 | -8.4 | -0.6 | 21.9 | 0 / 8.7 | 22.9 | 1.5 |
+| | a10 | -19.4 | +3.6 | 12.4 | 3.7 / 3.0 | 10.3 | 2.1 |
+| | b3 | -22.2 | +3.9 | 12.3 | 3.2 / 3.4 | 8.7 | 2.1 |
+| viseme_U | a9 | -11.3 | +3.6 | 10.9 | 0 / 5.5 | 15.8 | 1.5 |
+| | a10 | -15.9 | +5.7 | 2.3 | 0.5 / 0 | 8.2 | 2.5 |
+| viseme_CH | a9 | -7.6 | +1.3 | 14.6 | 0 / 7.4 | 16.5 | 1.5 |
+| | a10 | -15.7 | +4.1 | 7.0 | 3.2 / 3.0 | 7.4 | 4.9 |
+| viseme_FF | a9 | +0.7 | -1.1 | 3.0 | 0 / 0.8 | 10.5 | 1.5 |
+| | a10 | -0.4 | -1.1 | 1.6 | 1.5 / 0 | **1.5** | 2.7 |
+| viseme_TH | a9 | -0.4 | -2.4 | 8.9 | 0 / 2.0 | 15.2 | **-0.9** |
+| | a10 | -1.7 | -0.8 | 7.3 | 1.7 / 1.9 | 6.9 | 0.0 |
+| viseme_aa | a9 | -2.2 | -5.3 | 23.2 | 0 / 5.9 | 28.2 | 1.5 |
+| | a10 | -5.4 | -2.6 | 20.0 | 2.6 / 4.5 | 15.1 | 1.2 |
+
+Eval with the client unchanged (visemes only, all 31 clips): f/v lip to teeth 10.8 -> 2.4 mm (a10) / 2.1 (b3), rounded
+vowels' protrusion 1.6 -> 3.7 / 3.5 mm, jaw velocity violations 0.95 -> 0.41 per s, p/b/m closed 100 % as before.
+`eval.ts` still reports the rounded width as about 94-98 %: `landmarks.ts` picks skin beside the mouth corners, not the
+corners themselves.
+
+`tongueOut` still passes 2 mm into the lower teeth (it did before); it isn't used in speech.
 
 ## 2. State of the art (checked 2026-12-23)
 
