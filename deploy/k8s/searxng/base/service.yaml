@@ -1,0 +1,15 @@
+# ClusterIP only: no Ingress, no NodePort. Reached as http://searxng.searxng.svc:8080 from the owyn-ai namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: searxng
+  labels:
+    app.kubernetes.io/name: searxng
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: searxng
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

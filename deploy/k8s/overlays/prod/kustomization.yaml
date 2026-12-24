@@ -314,8 +314,7 @@ patches:
     - op: add
       path: /data/STT_NAME_FIX
       value: 'on'
-    # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search needs BRAVE_SEARCH_API_KEY in the Secret; until
-    # then only local_time, weather (Open-Meteo) and flights (adsb.lol) are offered
+    # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search uses the in-cluster SearXNG (below)
     - op: add
       path: /data/TOOLS
       value: 'on'
@@ -328,9 +327,17 @@ patches:
     - op: add
       path: /data/TOOL_DAILY_CAPS
       value: '{"web_search":100,"news":50,"fetch_page":200}'
+    # in-cluster SearXNG (deploy/k8s/searxng): free, no key; web_search, news and fetch_page are on. Brave/Tavily stay
+    # selectable (their keys in the Secret). Search calls cost nothing here, so they don't count as spend.
     - op: add
       path: /data/SEARCH_PROVIDER
-      value: brave
+      value: searxng
+    - op: add
+      path: /data/SEARXNG_URL
+      value: http://searxng.searxng.svc:8080
+    - op: add
+      path: /data/PRICE_OVERRIDES
+      value: '{"tool:web_search":{"perUnit":0},"tool:news":{"perUnit":0}}'
     - op: add
       path: /data/FLIGHTS_PROVIDER
       value: adsblol

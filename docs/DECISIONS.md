@@ -195,3 +195,16 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   heartbeats and answers reload/offline/closed; it restarts the browser unit (polkit, that unit only) when they
   stop. No CDP port, so nothing local can drive the browser. It also owns the start URL, the offline screen and
   opening hours, and sends ntfy alerts / dead-man pings. It sends its own User-Agent: Cloudflare 403s Python-urllib.
+
+## 2026-12-23: SearXNG as the free search backend (owyn-5v7.11)
+
+- **Self-hosted SearXNG, internal only**, replacing paid search in prod (`SEARCH_PROVIDER=searxng`); Brave and Tavily
+  stay selectable. ClusterIP only, NetworkPolicy admits only owyn-ai's pod, egress DNS + public 443/80.
+- **Limiter off, no Valkey**: one trusted client that rate-limits itself (1 req/s, 1,000/day, 10-min cache); the
+  limiter exists to protect public instances from bots. Turn it on (with Valkey) only if it is ever exposed.
+- **Engines** picked by testing from the home IP: DuckDuckGo, Bing, Brave, Mojeek, Wikipedia; news from DuckDuckGo,
+  Bing, Brave, Google News, Wikinews. Google web, Qwant and Startpage were blocked (CAPTCHA/denied/proof-of-work).
+- **Source names, not hostnames**: SearXNG has no publisher field; "msn.com" made the model read out a URL, so the
+  provider derives "MSN" / the title's " - NBC News" suffix.
+- **Free tools aren't paid**: `SearchProvider.paid` lets SearXNG run past the spend soft cap; prod prices its calls at 0
+  via `PRICE_OVERRIDES` (the Brave price stays the code default).

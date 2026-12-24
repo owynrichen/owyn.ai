@@ -5,6 +5,7 @@ import { fetchPageTool } from './fetch-page.ts';
 import { AdsbLol, flightsTool, OpenSky } from './flights.ts';
 import { ToolRegistry, type RegistryOptions, type Tool } from './registry.ts';
 import { BraveSearch, FixtureSearch, searchTools, TavilySearch, type SearchProvider } from './search.ts';
+import { SearxngSearch } from './searxng.ts';
 import { timeTools } from './time-weather.ts';
 
 /** calls per UTC day per tool; TOOL_DAILY_CAPS overrides. Paid search: 100 + 50 calls = at most $0.75/day at Brave's price */
@@ -21,8 +22,9 @@ export function createTools(o: Omit<RegistryOptions, 'maxPerTurn' | 'maxPerSessi
   const s = t.search;
   if (s.provider === 'brave' && s.braveKey) search = new BraveSearch({ apiKey: s.braveKey, country: s.country });
   else if (s.provider === 'tavily' && s.tavilyKey) search = new TavilySearch({ apiKey: s.tavilyKey });
+  else if (s.provider === 'searxng' && s.searxngUrl) search = new SearxngSearch({ baseUrl: s.searxngUrl, minIntervalMs: s.searxngMinIntervalMs, perDay: s.searxngPerDay, cacheTtlMs: s.searxngCacheTtlMs });
   else if (s.provider === 'fixture' && s.fixtureFile) search = new FixtureSearch(s.fixtureFile);
-  else notes.push(`search off (SEARCH_PROVIDER=${s.provider} needs its key)`);
+  else notes.push(`search off (SEARCH_PROVIDER=${s.provider} needs its key or URL)`);
   if (search) {
     tools.push(...searchTools(search, { count: s.count, maxResultChars: t.maxResultChars, perDay: { web_search: caps.web_search!, news: caps.news! } }));
     const offline = search instanceof FixtureSearch ? (url: string) => search.page(url) ?? '' : undefined;

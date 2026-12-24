@@ -1,0 +1,155 @@
+{
+ "_note": "Recorded from a local SearXNG (deploy/k8s/searxng settings) on 2026-12-23, trimmed to 6 results; the test adds an injection row.",
+ "web": {
+  "query": "tallest building in the world",
+  "results": [
+   {
+    "url": "https://en.wikipedia.org/wiki/List_of_tallest_buildings",
+    "title": "List of tallest buildings - Wikipedia",
+    "content": "Find out the current and historical rankings of the world's tallest buildings, as measured by different criteria. See the height, floors, images, and locations of 96 structures that reach 350 m or more.",
+    "publishedDate": null,
+    "engines": [
+     "bing",
+     "duckduckgo"
+    ],
+    "category": "general"
+   },
+   {
+    "url": "https://en.wikipedia.org/wiki/List_of_tallest_structures",
+    "title": "List of tallest structures - Wikipedia",
+    "content": "Tallest structures in the world as of 2026: 1. Burj Khalifa skyscraper 2. Merdeka Maybank Tower skyscraper 3. Tokyo Skytree 4. Shanghai Tower skyscraper 5. KRDK-TV mast The tallest structure in the world is the Burj Khalifa, a skyscraper at 828 m (2,717 ft). Listed are guyed masts (such as telecommunication masts), self-supporting towers (such as the CN Tower), skyscrapers (such as the Willis ...",
+    "publishedDate": null,
+    "engines": [
+     "bing",
+     "duckduckgo"
+    ],
+    "category": "general"
+   },
+   {
+    "url": "https://tallestbuildingintheworld.com/",
+    "title": "The world's 100 tallest buildings (2026) | Tallest Building in the World",
+    "content": "Burj Khalifa is the world's tallest completed building at 828 metres. Explore the top 100, compare heights, and see the sources behind every ranking.",
+    "publishedDate": null,
+    "engines": [
+     "bing",
+     "duckduckgo"
+    ],
+    "category": "general"
+   },
+   {
+    "url": "https://thetowerinfo.com/tallest-skyscrapers/",
+    "title": "20 Tallest Buildings in the World 2026 - The Tower Info",
+    "content": "Find out the rankings and details of the tallest skyscrapers in the world as of May 2024, including Burj Khalifa, Merdeka 118, Shanghai Tower, and more. See the standard height, total height, floor count, observation decks, and uses of each building.",
+    "publishedDate": null,
+    "engines": [
+     "bing",
+     "duckduckgo"
+    ],
+    "category": "general"
+   },
+   {
+    "url": "https://www.britannica.com/technology/tallest-buildings-in-the-world-2226971",
+    "title": "Tallest buildings in the world | List, Chart, Ranked, Comparison ...",
+    "content": "Tallest buildings in the world, the highest-standing buildings on the globe, as determined by the Council on Tall Buildings and Urban Habitat (CTBUH), an international nonprofit organization headquartered in Chicago. The CTBUH recognizes a tall building as having 14 or more stories and standing more than 50 meters (165 feet) tall.",
+    "publishedDate": null,
+    "engines": [
+     "bing",
+     "duckduckgo"
+    ],
+    "category": "general"
+   },
+   {
+    "url": "https://www.britannica.com/topic/Burj-Khalifa",
+    "title": "Burj Khalifa | Height, Architect, Top Floor, & Facts | Britannica",
+    "content": "Dec 11, 2026 \u00b7 Burj Khalifa, is a mixed-use skyscraper in Dubai, United Arab Emirates, that, at 2,717 feet (828 meters), is the world\u2019s \u2026Read more",
+    "publishedDate": null,
+    "engines": [
+     "bing",
+     "duckduckgo"
+    ],
+    "category": "general"
+   }
+  ],
+  "unresponsive_engines": [
+   [
+    "brave",
+    "too many requests"
+   ],
+   [
+    "mojeek",
+    "timeout"
+   ]
+  ]
+ },
+ "news": {
+  "query": "federal reserve",
+  "results": [
+   {
+    "url": "https://www.msn.com/en-us/money/economy/fed-s-preferred-gauge-shows-core-inflation-hit-3-year-high-in-november/ar-AA2kd3CD",
+    "title": "Fed's preferred gauge shows core inflation hit 3-year high in November",
+    "content": "The Federal Reserve's preferred measure of inflation reached a seasonally adjusted annual rate of 3.8% in November, high than ...",
+    "publishedDate": null,
+    "engines": [
+     "bing news"
+    ],
+    "category": "news"
+   },
+   {
+    "url": "https://www.msn.com/en-us/news/other/key-inflation-measure-hits-three-year-high/ar-AA2kbJn2",
+    "title": "Key Inflation Measure Hits Three-Year High",
+    "content": "Firm core prices will keep the Federal Reserve on course to raise rates again.",
+    "publishedDate": null,
+    "engines": [
+     "bing news"
+    ],
+    "category": "news"
+   },
+   {
+    "url": "https://www.msn.com/en-us/money/economy/fed-s-favored-inflation-measure-shows-prices-climbed-3-8-last-month-above-central-bank-s-target/ar-AA2kdNwA",
+    "title": "Fed's favored inflation measure shows prices climbed 3.8% last month, above central bank's target",
+    "content": "The Federal Reserve's favorite measure of inflation showed that price pressures remained uncomfortably high last month ...",
+    "publishedDate": null,
+    "engines": [
+     "bing news"
+    ],
+    "category": "news"
+   },
+   {
+    "url": "https://www.usnews.com/news/national-news/articles/2026-12-23/inflation-remains-elevated-economic-growth-strong",
+    "title": "Inflation Remains Elevated, Economic Growth Strong",
+    "content": "In some ways, the economy is a victim of its own success as higher spending by businesses on equipment and software is ...",
+    "publishedDate": null,
+    "engines": [
+     "bing news"
+    ],
+    "category": "news"
+   },
+   {
+    "url": "https://finance.yahoo.com/economy/policy/articles/feds-favored-inflation-gauge-remained-133451019.html",
+    "title": "Fed's favored inflation gauge remained elevated in November",
+    "content": "The Commerce Department reported that the personal consumption expenditures (PCE) index remained elevated in November as high ...",
+    "publishedDate": null,
+    "engines": [
+     "bing news"
+    ],
+    "category": "news"
+   },
+   {
+    "url": "https://www.wsj.com/livecoverage/stock-market-today-dow-sp-500-nasdaq-12-23-2026/card/NHsKXccwz80ESETBKe6n",
+    "title": "Treasury Yields Steady After Data Dump",
+    "content": "Investors were met with a flurry of economic data today. They\u2019ve responded with a collective yawn. Treasury yields, which ...",
+    "publishedDate": null,
+    "engines": [
+     "bing news"
+    ],
+    "category": "news"
+   }
+  ],
+  "unresponsive_engines": [
+   [
+    "brave.news",
+    "Suspended: too many requests"
+   ]
+  ]
+ }
+}

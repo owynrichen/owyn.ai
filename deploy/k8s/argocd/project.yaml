@@ -1,4 +1,4 @@
-# Scopes the owyn.ai Applications to this repo and the owyn-ai namespace; no cluster-scoped kinds but Namespace.
+# Scopes the owyn.ai Applications to this repo and the owyn-ai and searxng namespaces; no cluster-scoped kinds but Namespace.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -10,6 +10,8 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: owyn-ai
+    - server: https://kubernetes.default.svc
+      namespace: searxng
   clusterResourceWhitelist:
     - group: ''
       kind: Namespace

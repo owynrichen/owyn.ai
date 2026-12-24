@@ -1,0 +1,14 @@
+# SearXNG, internal-only search backend for owyn.ai (docs/architecture/deploy.md, "SearXNG"). The Secret
+# (searxng-secrets) comes from the overlay.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: searxng
+resources:
+  - namespace.yaml
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+configMapGenerator:
+  - name: searxng-settings
+    files:
+      - settings.yml

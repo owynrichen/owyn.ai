@@ -14,11 +14,29 @@ flowchart LR
   T -->|:3000 /, /api, /ws| P[owyn-ai pod<br/>namespace owyn-ai]
   P -->|HTTPS 443| EL[ElevenLabs TTS]
   P -->|HTTPS 443| WAI[Cloudflare Workers AI<br/>STT + LLM]
+  P -->|HTTP :8080<br/>ClusterIP, in-cluster| S[searxng pod<br/>namespace searxng]
+  S -->|HTTPS 443 / HTTP 80| SE[public search engines<br/>DuckDuckGo, Bing, Brave, Mojeek, Wikipedia]
 ```
 
 The NetworkPolicy (`deploy/k8s/components/home/networkpolicy.yaml`) denies everything else: ingress only from
-Traefik on 3000, egress only to kube-dns and public (non-private) addresses on 443. A future LAN LLM (the art PC)
-needs its own egress rule there.
+Traefik on 3000, egress only to kube-dns, the SearXNG pod on 8080 and public (non-private) addresses on 443. A future LAN LLM (the
+art PC) needs its own egress rule there.
+
+### SearXNG (`deploy/k8s/searxng`)
+
+The free search backend for `web_search`/`news` (`SEARCH_PROVIDER=searxng`, [tools.md](tools.md#searxng)). Its own
+namespace `searxng` (restricted Pod Security, Prune/Delete=false), Argo CD Application `searxng-prod` in the
+`owyn-ai` project (whose destinations include `searxng`). `base/`: Deployment (official `searxng/searxng` image,
+pinned by version and digest in `overlays/prod`; uid 977, read-only root, emptyDir cache and /tmp, probes on
+`/healthz`, 100m/128Mi requests, 500m/512Mi limits), ClusterIP Service `searxng:8080` (no Ingress), `settings.yml`
+as a generated ConfigMap (a change rolls the pod), and NetworkPolicies: default-deny, ingress only from owyn-ai's pod
+on 8080, egress only to kube-dns and public addresses on 443/80. `overlays/prod/secret.enc.yaml` (KSOPS) holds
+`SEARXNG_SECRET` (server.secret_key, random; regenerate with `openssl rand -hex 32` and `sops -e`). No limiter and no
+Valkey: the only client is owyn.ai, which rate-limits itself. Bump the image by editing tag and digest together.
+
+Check after a sync: `kubectl -n searxng get pods`, then from the app's pod
+`kubectl -n owyn-ai exec deploy/owyn-ai -- node -e "fetch('http://searxng.searxng.svc:8080/search?q=test&format=json').then(r=>r.json()).then(j=>console.log(j.results.length, j.unresponsive_engines))"`
+and `http://localhost:8080/stats` through `kubectl -n searxng port-forward svc/searxng 8080` for per-engine errors.
 
 ## Image
 
@@ -44,7 +62,8 @@ Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-e
 `Recreate` strategy, the 256 Mi `owyn-ai-data` PVC for the spend counters, Service, Ingress), `components/home`
 (Traefik, NetworkPolicy, and `monitoring.yaml`: ServiceMonitor, PrometheusRule and ntfy AlertmanagerConfig for the
 cluster's kube-prometheus-stack), `overlays/prod` (host, env, image tag, persona, secrets),
-`argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Application `owyn-ai-prod`; `root.yaml` is the app-of-apps,
+`searxng/` (the search backend, above), `argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Applications
+`owyn-ai-prod` and `searxng-prod`; `root.yaml` is the app-of-apps,
 applied once by hand). The repo is public, so Argo CD needs no repo credentials.
 
 Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs

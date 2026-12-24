@@ -1,6 +1,6 @@
 # App-of-apps root, applied once by hand together with its project (which must exist first):
 #   kubectl -n argocd apply -f deploy/k8s/argocd/project-root.yaml -f deploy/k8s/argocd/root.yaml
-# It syncs deploy/k8s/argocd (the owyn-ai projects and the owyn-ai-prod Application). Not listed in
+# It syncs deploy/k8s/argocd (the owyn-ai projects and the owyn-ai-prod and searxng-prod Applications). Not listed in
 # argocd/kustomization.yaml, so it doesn't manage itself; re-apply by hand after changing it. The public repo needs no
 # Argo CD repo credentials.
 apiVersion: argoproj.io/v1alpha1

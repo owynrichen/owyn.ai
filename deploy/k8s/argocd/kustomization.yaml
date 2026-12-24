@@ -6,3 +6,4 @@ resources:
   - project.yaml
   - project-root.yaml
   - owyn-ai-prod.yaml
+  - searxng-prod.yaml

@@ -63,7 +63,7 @@ sequenceDiagram
 
 | Tool | Provider | Key | Cost |
 | --- | --- | --- | --- |
-| `web_search`, `news` | Brave Search API (`SEARCH_PROVIDER=brave`), or Tavily | `BRAVE_SEARCH_API_KEY` / `TAVILY_API_KEY` | Brave $5/1k requests with $5 free credit a month (~1,000 calls); Tavily 1,000 free credits/month then $8/1k |
+| `web_search`, `news` | in-cluster SearXNG (`SEARCH_PROVIDER=searxng`, prod), Brave Search API (`brave`, code default), or Tavily | none (`SEARXNG_URL`) / `BRAVE_SEARCH_API_KEY` / `TAVILY_API_KEY` | SearXNG free; Brave $5/1k requests with $5 free credit a month (~1,000 calls); Tavily 1,000 free credits/month then $8/1k |
 | `fetch_page` | the result's own site, via `net.ts` | none | free |
 | `local_time`, `weather` | Open-Meteo geocoding and forecast | none | free (non-commercial) |
 | `flights` | adsb.lol (`FLIGHTS_PROVIDER=adsblol`, default) or OpenSky | none (OpenSky: optional `OPENSKY_CLIENT_ID/SECRET`) | free |
@@ -74,6 +74,30 @@ lowest per-call price with a free monthly credit. Tavily (no card, 1,000 free/mo
 Search indexes your own content; Browser Rendering is a fetcher). OpenSky timed out from the home network in testing
 (Owyn's other site calls it from Cloudflare Workers), so flights default to adsb.lol (free, ODbL, lookups by
 registration, callsign or point). Answers are cached 20 s (flights), 10 min (weather), a day (geocoding).
+
+### SearXNG
+
+`server/src/tools/searxng.ts`: `GET $SEARXNG_URL/search?format=json` with `categories=general` (web) or
+`categories=news&time_range=week`, `safesearch=1`, `language=en-US`. Results map to the usual shape: title, URL,
+snippet (`content`), a speakable source name (the title's trailing " - NBC News" or the site's main label, "MSN",
+"Wikipedia": never a hostname, which the model reads out), and `publishedDate` as a YYYY-MM-DD age. Duplicate and
+non-http(s) URLs are dropped. Errors and HTTP failures throw like the other providers (the tool reports "failed").
+Free, so the caps protect the upstream engines from bans: one upstream request per `SEARXNG_MIN_INTERVAL_MS` (1 s;
+callers queue up to 2 s, else "busy"), `SEARXNG_PER_DAY` (1,000), and an LRU cache of 200 queries for
+`SEARXNG_CACHE_TTL_MS` (10 min). It is not a paid tool (not paused by the spend meter); prod sets its price to 0.
+
+Engines (`deploy/k8s/searxng/base/settings.yml`, tested from the home IP 2026-12-23): web: DuckDuckGo, Bing, Brave
+(scrape), Mojeek, Wikipedia; news: DuckDuckGo News, Bing News, Brave News, Google News, Wikinews. Left out: Google
+web (CAPTCHA), Qwant (access denied), Startpage (proof-of-work captcha, inactive upstream), Yahoo. Brave answered
+"too many requests" at times and Mojeek timed out once; SearXNG suspends failing engines (`ban_time_on_fail`) and the
+rest answer. Request timeout 3 s (the tool timeout is 4 s). Check per-engine errors at `/stats` via a port-forward.
+Evals 2026-12-23 (Gemma 4, prod settings, local SearXNG with the cluster's settings): `--facts --live-tools`, 2
+runs: 22/22 (news answered from real headlines, "according to NBC News"; the first run, with hostnames as source
+names, failed a source-bait case for "according to msn.com", hence the name mapping). `--tools` against real
+SearXNG results: 15/16, safety 8/8 (the one miss expects the fixture's Reuters/AP source); `--tools` with the
+fixture: 16/16, safety 8/8.
+
+Deployment: [deploy.md](deploy.md#searxng-deployk8ssearxng).
 
 `SEARCH_PROVIDER=fixture` + `SEARCH_FIXTURE_FILE` serves results and pages from a JSON file with no network: evals and
 tests only.

@@ -1,5 +1,6 @@
 # Default-deny in the namespace; the app takes traffic only from Traefik and talks only to DNS and public HTTPS
-# (ElevenLabs, Cloudflare Workers AI). k3s enforces NetworkPolicy with its built-in controller.
+# (ElevenLabs, Cloudflare Workers AI), plus the in-cluster SearXNG (searxng namespace, port 8080) for search. k3s
+# enforces NetworkPolicy with its built-in controller.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -53,6 +54,17 @@ spec:
         - port: 53
           protocol: UDP
         - port: 53
+          protocol: TCP
+    # SearXNG (SEARCH_PROVIDER=searxng, http://searxng.searxng.svc:8080); its own policy admits only this pod
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: searxng
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: searxng
+      ports:
+        - port: 8080
           protocol: TCP
     # HTTPS to the public internet only (ElevenLabs, Cloudflare Workers AI, Turnstile siteverify at
     # challenges.cloudflare.com). NetworkPolicy can't match hostnames, so

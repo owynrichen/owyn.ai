@@ -202,13 +202,21 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   the socket's own `lookup`, so the address connected to is the one checked (no DNS rebinding). Redirects are
   followed by hand, at most 3, each re-checked and kept on the same site. 400 KB and 3.5 s caps, text/html and
   text/plain only, robots.txt honoured (agent `owynai-fetch`). Tools never run code or touch the filesystem.
-- **Egress.** The NetworkPolicy (`components/home/networkpolicy.yaml`) already allows only DNS and TCP 443 to
-  0.0.0.0/0 minus 10/8, 172.16/12, 192.168/16, 169.254/16 and 100.64/10: no private egress even if the app check
-  failed. Nothing changes for tools (all providers are public HTTPS).
+- **Egress.** The NetworkPolicy (`components/home/networkpolicy.yaml`) allows only DNS, TCP 443 to 0.0.0.0/0 minus
+  10/8, 172.16/12, 192.168/16, 169.254/16 and 100.64/10 (no private egress even if the app check failed), and the
+  SearXNG pod on 8080 by namespace and pod label.
+- **SearXNG (internal only).** A ClusterIP Service with no Ingress; its NetworkPolicy admits only owyn-ai's pod, and
+  its egress is DNS plus public 443/80 (no LAN). Limiter off (single trusted client), no image proxy, public-instance
+  features off, metrics only inside the cluster. Privacy: the upstream engines (DuckDuckGo, Bing, Brave, Mojeek,
+  Wikipedia/Wikinews, Google News) see the home cluster's public IP and the search query the model wrote, nothing
+  else: no visitor IP, session, audio or transcript, and SearXNG sets its own headers. A visitor who speaks something
+  personal could see it end up in a query, as with any provider. The provider caps upstream use (1 request/s, 1,000
+  a day, 10-minute cache) so the engines don't ban the home IP.
 - **Cost and budget burning.** 2 calls per turn, 8 per session, per-tool daily caps (search 100, news 50: at most
   $0.75/day at Brave's price), metered in the spend meter as `tool:<name>`; paid tools pause past the soft cap.
+  SearXNG is free: prod prices its calls at 0 (`PRICE_OVERRIDES`) and it is not paused by the spend meter.
   Turn rate limits apply as before. Speculative turns never call tools.
-- **Keys.** `BRAVE_SEARCH_API_KEY` (or `TAVILY_API_KEY`), optional `OPENSKY_CLIENT_ID`/`OPENSKY_CLIENT_SECRET`, in the
+- **Keys.** None with SearXNG (prod); `BRAVE_SEARCH_API_KEY` (or `TAVILY_API_KEY`), optional `OPENSKY_CLIENT_ID`/`OPENSKY_CLIENT_SECRET`, in the
   SOPS Secret only; absent = that tool is off.
 
 ## Configuration summary

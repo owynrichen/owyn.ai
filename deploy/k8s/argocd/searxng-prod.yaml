@@ -1,0 +1,30 @@
+# SearXNG (internal search backend for owyn.ai's tools). Same sync policy as owyn-ai-prod; the namespace carries
+# Prune=false/Delete=false. Image bumps are commits to deploy/k8s/searxng/overlays/prod.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: searxng-prod
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: owyn-ai
+  source:
+    repoURL: https://github.com/owynrichen/owyn.ai.git
+    targetRevision: main
+    path: deploy/k8s/searxng/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: searxng
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

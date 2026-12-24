@@ -1,0 +1,112 @@
+# SearXNG settings (docs/architecture/tools.md, "SearXNG"). Internal-only metasearch for owyn.ai's web_search and news
+# tools: the JSON API on a ClusterIP Service, no Ingress, no public instance features. Merged over the image's
+# defaults (use_default_settings); only the engines below are loaded. server.secret_key comes from the SEARXNG_SECRET
+# env var (the SOPS-encrypted searxng-secrets Secret), never from this file.
+use_default_settings:
+  engines:
+    keep_only:
+      - duckduckgo
+      - brave
+      - bing
+      - mojeek
+      - wikipedia
+      - duckduckgo news
+      - bing news
+      - brave.news
+      - google news
+      - wikinews
+
+general:
+  instance_name: owyn-ai-search
+  # Wikimedia asks API clients for a contact (sent in the User-Agent); the wikipedia engine refuses to load without one
+  contact_url: https://owyn.ai/
+  debug: false
+  # /stats and /stats/errors stay on (internal only, useful when an engine starts failing)
+  enable_metrics: true
+
+search:
+  # 0 off, 1 moderate, 2 strict
+  safe_search: 1
+  autocomplete: ''
+  default_lang: en-US
+  # html for the (unused) UI, json for owyn.ai; csv/rss off
+  formats:
+    - html
+    - json
+  ban_time_on_fail: 5
+  max_ban_time_on_fail: 120
+
+server:
+  port: 8080
+  bind_address: 0.0.0.0
+  base_url: http://searxng.searxng.svc:8080/
+  # internal only, one client (owyn.ai, which rate-limits itself): no limiter, so no Valkey. Turn this on (and add a
+  # Valkey) only if the instance is ever exposed.
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: GET
+  secret_key: set-from-SEARXNG_SECRET
+
+valkey:
+  url: false
+
+ui:
+  static_use_hash: true
+  query_in_title: false
+
+outgoing:
+  # owyn.ai's tool timeout is 4 s; engines that miss 3 s are dropped from that answer
+  request_timeout: 3.0
+  max_request_timeout: 3.5
+  pool_connections: 50
+  pool_maxsize: 10
+  enable_http2: true
+
+plugins:
+  searx.plugins.calculator.SXNGPlugin:
+    active: false
+  searx.plugins.hash_plugin.SXNGPlugin:
+    active: false
+  searx.plugins.self_info.SXNGPlugin:
+    active: false
+  searx.plugins.tracker_url_remover.SXNGPlugin:
+    active: true
+  searx.plugins.unit_converter.SXNGPlugin:
+    active: false
+  searx.plugins.ahmia_filter.SXNGPlugin:
+    active: false
+  searx.plugins.hostnames.SXNGPlugin:
+    active: false
+  searx.plugins.oa_doi_rewrite.SXNGPlugin:
+    active: false
+  searx.plugins.tor_check.SXNGPlugin:
+    active: false
+
+engines:
+  # general (web_search). Disabled-by-default engines switched on; startpage is left out (proof-of-work captcha
+  # upstream, marked inactive), and so are google and qwant (CAPTCHA / access denied
+  # from the home IP in testing, 2026-12-23) and yahoo (frequent blocks). Failing engines are suspended by SearXNG
+  # (ban_time_on_fail) rather than retried.
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: mojeek
+    disabled: false
+    inactive: false
+  - name: wikipedia
+    disabled: false
+  # news
+  - name: duckduckgo news
+    disabled: false
+  - name: bing news
+    disabled: false
+  - name: brave.news
+    disabled: false
+  - name: google news
+    disabled: false
+  - name: wikinews
+    disabled: false

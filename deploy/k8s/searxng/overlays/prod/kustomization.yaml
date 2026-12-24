@@ -1,0 +1,12 @@
+# SearXNG on Owyn's home cluster (Argo CD Application searxng-prod). Pins the image by version and digest; bump both
+# together (hub.docker.com/r/searxng/searxng/tags). The secret key comes from secret.enc.yaml via KSOPS.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+generators:
+  - secret-generator.yaml
+images:
+  - name: docker.io/searxng/searxng
+    newTag: 2026.12.22-3293be4ab
+    digest: sha256:127768789e7e84ea56423af4c2d8c0033907cfa9f77a94a2e7e2789c062e3b89

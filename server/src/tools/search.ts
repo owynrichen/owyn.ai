@@ -1,5 +1,5 @@
 // web_search and news: top results (title, snippet, source name, age) from a search provider, numbered so fetch_page
-// can open one by number. Providers: Brave Search API (default), Tavily, or `fixture` (a local JSON file: evals and
+// can open one by number. Providers: Brave Search API (default), Tavily, SearXNG (searxng.ts), or `fixture` (a local JSON file: evals and
 // tests only, no network). Each needs its key; without one the tools are off.
 import { readFileSync } from 'node:fs';
 import type { Tool, ToolContext, TurnState } from './registry.ts';
@@ -10,6 +10,8 @@ export type SearchMode = 'web' | 'news';
 
 export interface SearchProvider {
   readonly name: string;
+  /** false = free per call (SearXNG, fixture): not paused by the spend meter. Default: paid */
+  readonly paid?: boolean;
   search(query: string, mode: SearchMode, count: number, signal: AbortSignal): Promise<SearchHit[]>;
 }
 
@@ -102,7 +104,7 @@ function present(hits: SearchHit[], turn: TurnState, maxChars: number) {
 const QUERY = { type: 'string', minLength: 2, maxLength: 200, description: 'search query, in English' };
 
 export function searchTools(p: SearchProvider, o: { count: number; maxResultChars: number; perDay: { web_search: number; news: number } }): Tool[] {
-  const paid = !(p instanceof FixtureSearch);
+  const paid = p.paid ?? !(p instanceof FixtureSearch);
   return [
     {
       spec: {

@@ -176,11 +176,17 @@ export const config = {
     // calls per UTC day per tool, JSON merged over the defaults (server/src/tools/index.ts)
     perDay: JSON.parse(env('TOOL_DAILY_CAPS', '{}')) as Record<string, number>,
     search: {
-      // brave | tavily | fixture (evals only: SEARCH_FIXTURE_FILE, no network)
+      // brave | tavily | searxng (SEARXNG_URL, no key) | fixture (evals only: SEARCH_FIXTURE_FILE, no network)
       provider: env('SEARCH_PROVIDER', 'brave'),
       braveKey: env('BRAVE_SEARCH_API_KEY'),
       tavilyKey: env('TAVILY_API_KEY'),
       fixtureFile: env('SEARCH_FIXTURE_FILE'),
+      // SearXNG base URL (in the cluster: http://searxng.searxng.svc:8080). Free, so the caps protect the upstream
+      // engines from bans: one request per interval, a daily cap, and a cache for repeated queries
+      searxngUrl: env('SEARXNG_URL'),
+      searxngMinIntervalMs: Number(env('SEARXNG_MIN_INTERVAL_MS', '1000')),
+      searxngPerDay: Number(env('SEARXNG_PER_DAY', '1000')),
+      searxngCacheTtlMs: Number(env('SEARXNG_CACHE_TTL_MS', '600000')),
       country: env('SEARCH_COUNTRY', 'US'),
       count: Number(env('SEARCH_RESULTS', '4')),
     },
