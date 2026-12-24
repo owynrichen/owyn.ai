@@ -1063,5 +1063,1984 @@
     }
    ]
   }
+ ],
+ "greetings": [
+  {
+   "id": "greet-hi-there",
+   "text": "Oh, hi there!",
+   "file": "greet-hi-there.mp3",
+   "bytes": 3988,
+   "duration": 0.882,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.112,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.186,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.232,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 0.262,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.328,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.441,
+     "viseme": "viseme_TH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.512,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.615,
+     "viseme": "viseme_RR",
+     "weight": 0.8
+    },
+    {
+     "t": 0.673,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Oh",
+     "start": 0,
+     "end": 0.186,
+     "pause": true
+    },
+    {
+     "word": "hi",
+     "start": 0.232,
+     "end": 0.372
+    },
+    {
+     "word": "there",
+     "start": 0.441,
+     "end": 0.673,
+     "pause": true
+    }
+   ],
+   "hash": "cb9f61456c35",
+   "audience": "single"
+  },
+  {
+   "id": "greet-come-over",
+   "text": "Hey, come on over. I don't bite. I'm mostly pixels.",
+   "file": "greet-come-over.mp3",
+   "bytes": 11302,
+   "duration": 2.694,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_E",
+     "weight": 0.35
+    },
+    {
+     "t": 0.04,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.128,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.186,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.244,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.283,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.352,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.43,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.48,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.58,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.643,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.685,
+     "viseme": "viseme_FF",
+     "weight": 0.8
+    },
+    {
+     "t": 0.737,
+     "viseme": "viseme_RR",
+     "weight": 0.65
+    },
+    {
+     "t": 0.813,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.894,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.929,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.022,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.051,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 1.094,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 1.123,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.156,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.219,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 1.274,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.354,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.408,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.463,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.51,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.553,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.582,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 1.702,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 1.755,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 1.791,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 1.836,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.872,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.909,
+     "viseme": "viseme_I",
+     "weight": 0.65
+    },
+    {
+     "t": 2.02,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 2.069,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 2.156,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 2.206,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 2.266,
+     "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 2.353,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 2.402,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 2.462,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Hey",
+     "start": 0,
+     "end": 0.186,
+     "pause": true
+    },
+    {
+     "word": "come",
+     "start": 0.244,
+     "end": 0.395
+    },
+    {
+     "word": "on",
+     "start": 0.43,
+     "end": 0.511
+    },
+    {
+     "word": "over",
+     "start": 0.58,
+     "end": 0.813,
+     "pause": true
+    },
+    {
+     "word": "I",
+     "start": 0.894,
+     "end": 0.952
+    },
+    {
+     "word": "don't",
+     "start": 1.022,
+     "end": 1.185
+    },
+    {
+     "word": "bite",
+     "start": 1.219,
+     "end": 1.463,
+     "pause": true
+    },
+    {
+     "word": "I'm",
+     "start": 1.51,
+     "end": 1.614
+    },
+    {
+     "word": "mostly",
+     "start": 1.661,
+     "end": 1.974
+    },
+    {
+     "word": "pixels",
+     "start": 2.02,
+     "end": 2.462,
+     "pause": true
+    }
+   ],
+   "hash": "7d81f8a83ebc",
+   "audience": "any"
+  },
+  {
+   "id": "greet-want-to-chat",
+   "text": "Hi! Want to chat?",
+   "file": "greet-want-to-chat.mp3",
+   "bytes": 5346,
+   "duration": 1.207,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 0.067,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.215,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.313,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.418,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.454,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.517,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.556,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.632,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.72,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.791,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.916,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.987,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Hi",
+     "start": 0,
+     "end": 0.313,
+     "pause": true
+    },
+    {
+     "word": "Want",
+     "start": 0.418,
+     "end": 0.592
+    },
+    {
+     "word": "to",
+     "start": 0.615,
+     "end": 0.662
+    },
+    {
+     "word": "chat",
+     "start": 0.72,
+     "end": 0.987,
+     "pause": true
+    }
+   ],
+   "hash": "ab50391cb910",
+   "audience": "single"
+  },
+  {
+   "id": "greet-just-a-head",
+   "text": "Hey! Don't mind me, I'm just a head on a screen. Say hi?",
+   "file": "greet-just-a-head.mp3",
+   "bytes": 10884,
+   "duration": 2.601,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_E",
+     "weight": 0.35
+    },
+    {
+     "t": 0.032,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.104,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.151,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.197,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.224,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.264,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.291,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.321,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.372,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.401,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.44,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.466,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.496,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.569,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.596,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.639,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.685,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.738,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.773,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.859,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.892,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.95,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.989,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.068,
+     "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 1.138,
+     "viseme": "viseme_E",
+     "weight": 0.35
+    },
+    {
+     "t": 1.16,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.22,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.3,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.343,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.416,
+     "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 1.486,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 1.546,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 1.596,
+     "viseme": "viseme_RR",
+     "weight": 0.8
+    },
+    {
+     "t": 1.645,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 1.733,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.788,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.869,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 1.927,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.997,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 2.101,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 2.156,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 2.277,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 2.357,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Hey",
+     "start": 0,
+     "end": 0.151,
+     "pause": true
+    },
+    {
+     "word": "Don't",
+     "start": 0.197,
+     "end": 0.348
+    },
+    {
+     "word": "mind",
+     "start": 0.372,
+     "end": 0.522
+    },
+    {
+     "word": "me",
+     "start": 0.569,
+     "end": 0.639,
+     "pause": true
+    },
+    {
+     "word": "I'm",
+     "start": 0.685,
+     "end": 0.813
+    },
+    {
+     "word": "just",
+     "start": 0.859,
+     "end": 1.022
+    },
+    {
+     "word": "a",
+     "start": 1.068,
+     "end": 1.091
+    },
+    {
+     "word": "head",
+     "start": 1.138,
+     "end": 1.254
+    },
+    {
+     "word": "on",
+     "start": 1.3,
+     "end": 1.37
+    },
+    {
+     "word": "a",
+     "start": 1.416,
+     "end": 1.44
+    },
+    {
+     "word": "screen",
+     "start": 1.486,
+     "end": 1.788,
+     "pause": true
+    },
+    {
+     "word": "Say",
+     "start": 1.869,
+     "end": 2.043
+    },
+    {
+     "word": "hi",
+     "start": 2.101,
+     "end": 2.357,
+     "pause": true
+    }
+   ],
+   "hash": "9607fb07394d",
+   "audience": "any"
+  },
+  {
+   "id": "greet-you-two",
+   "text": "Hey, you two! Come say hi.",
+   "file": "greet-you-two.mp3",
+   "bytes": 7018,
+   "duration": 1.625,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_E",
+     "weight": 0.35
+    },
+    {
+     "t": 0.045,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.143,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.209,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.267,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.305,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.441,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.5,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.604,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.685,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.733,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.818,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.906,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.972,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.05,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.161,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 1.211,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.32,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.393,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Hey",
+     "start": 0,
+     "end": 0.209,
+     "pause": true
+    },
+    {
+     "word": "you",
+     "start": 0.267,
+     "end": 0.372
+    },
+    {
+     "word": "two",
+     "start": 0.441,
+     "end": 0.604,
+     "pause": true
+    },
+    {
+     "word": "Come",
+     "start": 0.685,
+     "end": 0.871
+    },
+    {
+     "word": "say",
+     "start": 0.906,
+     "end": 1.103
+    },
+    {
+     "word": "hi",
+     "start": 1.161,
+     "end": 1.393,
+     "pause": true
+    }
+   ],
+   "hash": "0aeea47dbb02",
+   "audience": "pair"
+  },
+  {
+   "id": "greet-everyone",
+   "text": "Oh, hi, everyone! Who wants to chat?",
+   "file": "greet-everyone.mp3",
+   "bytes": 7958,
+   "duration": 1.857,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.091,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.151,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.197,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 0.222,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.277,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.313,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.383,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.456,
+     "viseme": "viseme_FF",
+     "weight": 0.8
+    },
+    {
+     "t": 0.506,
+     "viseme": "viseme_RR",
+     "weight": 0.8
+    },
+    {
+     "t": 0.546,
+     "viseme": "viseme_I",
+     "weight": 0.65
+    },
+    {
+     "t": 0.619,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.66,
+     "viseme": "viseme_aa",
+     "weight": 0.85
+    },
+    {
+     "t": 0.733,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.778,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.824,
+     "viseme": "viseme_U",
+     "weight": 0.35
+    },
+    {
+     "t": 0.865,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 1.021,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 1.055,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.116,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.154,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.188,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 1.265,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.286,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 1.381,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 1.452,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.577,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.648,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Oh",
+     "start": 0,
+     "end": 0.151,
+     "pause": true
+    },
+    {
+     "word": "hi",
+     "start": 0.197,
+     "end": 0.313,
+     "pause": true
+    },
+    {
+     "word": "everyone",
+     "start": 0.383,
+     "end": 0.778,
+     "pause": true
+    },
+    {
+     "word": "Who",
+     "start": 0.824,
+     "end": 0.975
+    },
+    {
+     "word": "wants",
+     "start": 1.021,
+     "end": 1.23
+    },
+    {
+     "word": "to",
+     "start": 1.265,
+     "end": 1.323
+    },
+    {
+     "word": "chat",
+     "start": 1.381,
+     "end": 1.648,
+     "pause": true
+    }
+   ],
+   "hash": "8b93d803c729",
+   "audience": "group"
+  },
+  {
+   "id": "greet-morning",
+   "text": "Good morning! Want to chat?",
+   "file": "greet-morning.mp3",
+   "bytes": 5659,
+   "duration": 1.3,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.049,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.137,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.221,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.259,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.319,
+     "viseme": "viseme_RR",
+     "weight": 0.8
+    },
+    {
+     "t": 0.353,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.39,
+     "viseme": "viseme_I",
+     "weight": 0.45
+    },
+    {
+     "t": 0.45,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.488,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.557,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.583,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.63,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.659,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.725,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.801,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.872,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.997,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.068,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Good",
+     "start": 0,
+     "end": 0.186
+    },
+    {
+     "word": "morning",
+     "start": 0.221,
+     "end": 0.488,
+     "pause": true
+    },
+    {
+     "word": "Want",
+     "start": 0.557,
+     "end": 0.685
+    },
+    {
+     "word": "to",
+     "start": 0.708,
+     "end": 0.755
+    },
+    {
+     "word": "chat",
+     "start": 0.801,
+     "end": 1.068,
+     "pause": true
+    }
+   ],
+   "hash": "6892de5046ef",
+   "audience": "any",
+   "time": "morning"
+  },
+  {
+   "id": "greet-afternoon",
+   "text": "Good afternoon! Come say hi.",
+   "file": "greet-afternoon.mp3",
+   "bytes": 7018,
+   "duration": 1.625,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.052,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.145,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.232,
+     "viseme": "viseme_aa",
+     "weight": 0.85
+    },
+    {
+     "t": 0.304,
+     "viseme": "viseme_FF",
+     "weight": 0.8
+    },
+    {
+     "t": 0.353,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.394,
+     "viseme": "viseme_RR",
+     "weight": 0.65
+    },
+    {
+     "t": 0.465,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.51,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.582,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.627,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.673,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.715,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.789,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.871,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.921,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.982,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.091,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 1.153,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.291,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.382,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Good",
+     "start": 0,
+     "end": 0.197
+    },
+    {
+     "word": "afternoon",
+     "start": 0.232,
+     "end": 0.627,
+     "pause": true
+    },
+    {
+     "word": "Come",
+     "start": 0.673,
+     "end": 0.836
+    },
+    {
+     "word": "say",
+     "start": 0.871,
+     "end": 1.022
+    },
+    {
+     "word": "hi",
+     "start": 1.091,
+     "end": 1.382,
+     "pause": true
+    }
+   ],
+   "hash": "d6b9ecf6c9d8",
+   "audience": "any",
+   "time": "afternoon"
+  },
+  {
+   "id": "greet-evening",
+   "text": "Evening! Want to chat?",
+   "file": "greet-evening.mp3",
+   "bytes": 4928,
+   "duration": 1.115,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.088,
+     "viseme": "viseme_FF",
+     "weight": 0.8
+    },
+    {
+     "t": 0.149,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.204,
+     "viseme": "viseme_I",
+     "weight": 0.45
+    },
+    {
+     "t": 0.293,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.348,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.418,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.446,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.497,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.529,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.597,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.662,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.73,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.85,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.917,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Evening",
+     "start": 0,
+     "end": 0.348,
+     "pause": true
+    },
+    {
+     "word": "Want",
+     "start": 0.418,
+     "end": 0.557
+    },
+    {
+     "word": "to",
+     "start": 0.58,
+     "end": 0.627
+    },
+    {
+     "word": "chat",
+     "start": 0.662,
+     "end": 0.917,
+     "pause": true
+    }
+   ],
+   "hash": "0f53ea363a89",
+   "audience": "any",
+   "time": "evening"
+  },
+  {
+   "id": "nudge-no-pressure",
+   "text": "No pressure. Just talk whenever you're ready, I'm listening.",
+   "file": "nudge-no-pressure.mp3",
+   "bytes": 11302,
+   "duration": 2.693,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.047,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 0.109,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.232,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.29,
+     "viseme": "viseme_RR",
+     "weight": 0.8
+    },
+    {
+     "t": 0.349,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.452,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.523,
+     "viseme": "viseme_RR",
+     "weight": 0.65
+    },
+    {
+     "t": 0.627,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.708,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.75,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.824,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.875,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.007,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 1.106,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 1.207,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 1.239,
+     "viseme": "viseme_E",
+     "weight": 0.65
+    },
+    {
+     "t": 1.296,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.332,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.389,
+     "viseme": "viseme_FF",
+     "weight": 0.8
+    },
+    {
+     "t": 1.429,
+     "viseme": "viseme_RR",
+     "weight": 0.65
+    },
+    {
+     "t": 1.52,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.56,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 1.631,
+     "viseme": "viseme_RR",
+     "weight": 0.8
+    },
+    {
+     "t": 1.726,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.782,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.813,
+     "viseme": "viseme_I",
+     "weight": 0.65
+    },
+    {
+     "t": 1.869,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.927,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 1.97,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 1.999,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 2.078,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 2.117,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 2.187,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 2.235,
+     "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 2.304,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 2.348,
+     "viseme": "viseme_I",
+     "weight": 0.45
+    },
+    {
+     "t": 2.417,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 2.461,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "No",
+     "start": 0,
+     "end": 0.151
+    },
+    {
+     "word": "pressure",
+     "start": 0.232,
+     "end": 0.627,
+     "pause": true
+    },
+    {
+     "word": "Just",
+     "start": 0.708,
+     "end": 0.917
+    },
+    {
+     "word": "talk",
+     "start": 0.952,
+     "end": 1.161
+    },
+    {
+     "word": "whenever",
+     "start": 1.207,
+     "end": 1.486
+    },
+    {
+     "word": "you're",
+     "start": 1.52,
+     "end": 1.671
+    },
+    {
+     "word": "ready",
+     "start": 1.695,
+     "end": 1.869,
+     "pause": true
+    },
+    {
+     "word": "I'm",
+     "start": 1.927,
+     "end": 2.031
+    },
+    {
+     "word": "listening",
+     "start": 2.078,
+     "end": 2.461,
+     "pause": true
+    }
+   ],
+   "hash": "64263e2a9936",
+   "audience": "nudge"
+  },
+  {
+   "id": "nudge-ask-anything",
+   "text": "You can ask me anything. Well, almost anything.",
+   "file": "nudge-ask-anything.mp3",
+   "bytes": 9421,
+   "duration": 2.229,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.046,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.174,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.201,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.249,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.337,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.414,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.468,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.557,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.589,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.697,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.763,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.804,
+     "viseme": "viseme_I",
+     "weight": 0.65
+    },
+    {
+     "t": 0.869,
+     "viseme": "viseme_TH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.914,
+     "viseme": "viseme_I",
+     "weight": 0.85
+    },
+    {
+     "t": 0.98,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 1.021,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.068,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 1.105,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.17,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.207,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 1.265,
+     "viseme": "viseme_O",
+     "weight": 1
+    },
+    {
+     "t": 1.34,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.382,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 1.429,
+     "viseme": "viseme_O",
+     "weight": 0.85
+    },
+    {
+     "t": 1.49,
+     "viseme": "viseme_U",
+     "weight": 0.68
+    },
+    {
+     "t": 1.531,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 1.583,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 1.683,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 1.751,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.794,
+     "viseme": "viseme_I",
+     "weight": 0.65
+    },
+    {
+     "t": 1.862,
+     "viseme": "viseme_TH",
+     "weight": 0.8
+    },
+    {
+     "t": 1.909,
+     "viseme": "viseme_I",
+     "weight": 0.85
+    },
+    {
+     "t": 1.977,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 2.02,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "You",
+     "start": 0,
+     "end": 0.128
+    },
+    {
+     "word": "can",
+     "start": 0.174,
+     "end": 0.279
+    },
+    {
+     "word": "ask",
+     "start": 0.337,
+     "end": 0.511
+    },
+    {
+     "word": "me",
+     "start": 0.557,
+     "end": 0.639
+    },
+    {
+     "word": "anything",
+     "start": 0.697,
+     "end": 1.021,
+     "pause": true
+    },
+    {
+     "word": "Well",
+     "start": 1.068,
+     "end": 1.207,
+     "pause": true
+    },
+    {
+     "word": "almost",
+     "start": 1.265,
+     "end": 1.625
+    },
+    {
+     "word": "anything",
+     "start": 1.683,
+     "end": 2.02,
+     "pause": true
+    }
+   ],
+   "hash": "6b69b15bb5df",
+   "audience": "nudge"
+  }
  ]
 }

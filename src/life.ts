@@ -73,6 +73,15 @@ export class FaceLife {
   /** the thinking layer as it was when thinking ended, fading out (no snap on a resume or when the reply starts) */
   private thinkOut: { morphs: Record<string, number>; pitch: number; yaw: number; roll: number; y: number; k: number } | null = null;
   private thinkLeftAt = -10;
+  /** attract mode: nobody there, a slower "waiting" idle (0..1 eased) */
+  private waiting = false;
+  private waitK = 0;
+  private breathPhase = 0;
+  private nextSettle = 25;
+  private settleAt = -10;
+  private settleSide: 1 | -1 = 1;
+  /** attract mode: a greeting (or the nudge's) face, from `at` */
+  private gesture: { at: number; kind: 'greet' | 'nudge'; side: 1 | -1 } | null = null;
 
   constructor(private rand: () => number = Math.random) {}
 
@@ -94,6 +103,23 @@ export class FaceLife {
     }
     // people blink when their attention shifts
     if (this.blinkStart < 0 && this.rand() < 0.6) this.blinkStart = this.t;
+  }
+
+  /** Attract mode: nobody is there (slower breathing, glances around the room, now and then a settling shift). */
+  setWaiting(on: boolean) {
+    if (on === this.waiting) return;
+    this.waiting = on;
+    this.nextWander = this.t;
+    if (on) this.nextSettle = this.t + 12 + this.rand() * 20;
+  }
+
+  /** Attract mode: the face that goes with a greeting (smile, brow flash, tilt and nod) or the softer nudge. */
+  greet(kind: 'greet' | 'nudge' = 'greet') {
+    this.gesture = { at: this.t, kind, side: this.rand() < 0.5 ? -1 : 1 };
+    // eye contact for the greeting
+    this.wanderYaw = this.wanderPitch = 0;
+    this.nextWander = this.t + 2.2 + this.rand() * 0.8;
+    if (this.blinkStart < 0) this.blinkStart = this.t;
   }
 
   /** The thinking sub-phase (null outside thinking). */
@@ -203,6 +229,12 @@ export class FaceLife {
         this.wanderYaw = r() * 1.2 * DEG;
         this.wanderPitch = r() * 0.8 * DEG;
         this.nextWander = t + 0.6 + this.rand() * 1.2;
+      } else if (this.waiting && s === 'idle') {
+        // waiting: looks around the room, never a fixed stare at nobody
+        const look = this.rand() < 0.5;
+        this.wanderYaw = (look ? (this.rand() < 0.5 ? -1 : 1) * (10 + this.rand() * 14) : r() * 5) * DEG;
+        this.wanderPitch = (look ? -2 + this.rand() * 6 : r() * 2) * DEG;
+        this.nextWander = t + (look ? 1.4 + this.rand() * 1.8 : 1.5 + this.rand() * 3);
       } else {
         const glance = this.rand() < 0.2;
         this.wanderYaw = r() * (glance ? 12 : 3) * DEG;
@@ -217,16 +249,71 @@ export class FaceLife {
     // the listening lean eases in and out (an abrupt release would read as a jerk, or cancel the nod)
     this.lean += ((s === 'hearing' ? 1 : 0) - this.lean) * (1 - Math.exp(-(s === 'hearing' ? 2.5 : 1.5) * dt));
     const lean = this.lean;
-    const breath = Math.sin(t * 2 * Math.PI * 0.23); // ~14 breaths/min
+    // ~14 breaths/min, ~10 and a little deeper while waiting for someone (phase-continuous)
+    this.waitK += ((this.waiting && s === 'idle' ? 1 : 0) - this.waitK) * (1 - Math.exp(-0.8 * dt));
+    const wk = this.waitK;
+    this.breathPhase += dt * 2 * Math.PI * (0.23 - 0.07 * wk);
+    const breath = Math.sin(this.breathPhase) * (1 + 0.6 * wk);
     const amp = s === 'speaking' ? 1.6 : 1;
+    const extra = this.attractLayer(morphs, wk);
     return {
       morphs,
-      headYaw: noise(t * 0.5, 1) * 1.5 * DEG * amp + (think?.yaw ?? 0),
-      headPitch: noise(t * 0.5, 2) * 1 * DEG * amp + breath * 0.4 * DEG - speech * 2.5 * DEG - lean * 2 * DEG + (think?.pitch ?? 0),
-      headRoll: noise(t * 0.4, 3) * 1 * DEG + lean * 4 * DEG + (think?.roll ?? 0),
-      headY: breath * 0.0015 + (think?.y ?? 0),
+      headYaw: noise(t * 0.5, 1) * 1.5 * DEG * amp + (think?.yaw ?? 0) + this.wanderYaw * 0.35 * wk + extra.yaw,
+      headPitch: noise(t * 0.5, 2) * 1 * DEG * amp + breath * 0.4 * DEG - speech * 2.5 * DEG - lean * 2 * DEG + (think?.pitch ?? 0) + extra.pitch,
+      headRoll: noise(t * 0.4, 3) * 1 * DEG + lean * 4 * DEG + (think?.roll ?? 0) + extra.roll,
+      headY: breath * 0.0015 + (think?.y ?? 0) + extra.y,
       headZ: lean * 0.01,
     };
+  }
+
+  /** Attract mode on top of everything: the occasional settling shift while waiting, and the greeting face. */
+  private attractLayer(m: Record<string, number>, wk: number) {
+    const t = this.t;
+    let pitch = 0;
+    let yaw = 0;
+    let roll = 0;
+    let y = 0;
+    if (wk > 0.5 && t >= this.nextSettle) {
+      this.settleAt = t;
+      this.settleSide = this.rand() < 0.5 ? -1 : 1;
+      this.nextSettle = t + 18 + this.rand() * 25;
+    }
+    // a settling shift: a slow breath in, the head rises and rolls a little to one side, then eases back
+    const sp = (t - this.settleAt) / 2.6;
+    if (sp > 0 && sp < 1) {
+      const b = bump(sp) * wk;
+      y += b * 0.004;
+      pitch += b * 2 * DEG;
+      roll += b * 2.5 * DEG * this.settleSide;
+      yaw += b * 1.5 * DEG * this.settleSide;
+      m.jawOpen = (m.jawOpen ?? 0) + bump(sp * 1.6) * 0.06 * wk;
+      m.mouthShrugUpper = (m.mouthShrugUpper ?? 0) + bump(sp * 1.6) * 0.08 * wk;
+    }
+    const g = this.gesture;
+    if (g) {
+      const since = t - g.at;
+      const len = g.kind === 'greet' ? 2.6 : 2;
+      if (since > len) this.gesture = null;
+      else {
+        const k = g.kind === 'greet' ? 1 : 0.6;
+        // smile in fast, held, out slowly
+        const smile = ease(since / 0.25) * (1 - ease((since - len + 0.9) / 0.9)) * 0.45 * k;
+        m.mouthSmileLeft = (m.mouthSmileLeft ?? 0) + smile;
+        m.mouthSmileRight = (m.mouthSmileRight ?? 0) + smile;
+        m.cheekSquintLeft = (m.cheekSquintLeft ?? 0) + smile * 0.4;
+        m.cheekSquintRight = (m.cheekSquintRight ?? 0) + smile * 0.4;
+        // a brow flash (the universal "hello"), then a small nod and a tilt toward one side
+        const brow = bump(since / 0.7) * k;
+        m.browInnerUp = (m.browInnerUp ?? 0) + brow * 0.5;
+        m.browOuterUpLeft = (m.browOuterUpLeft ?? 0) + brow * 0.45;
+        m.browOuterUpRight = (m.browOuterUpRight ?? 0) + brow * 0.45;
+        m.eyeWideLeft = (m.eyeWideLeft ?? 0) + brow * 0.15;
+        m.eyeWideRight = (m.eyeWideRight ?? 0) + brow * 0.15;
+        pitch -= bump((since - 0.35) / 0.65) * 4 * DEG * k;
+        roll += bump(since / len) * 3.5 * DEG * g.side * k;
+      }
+    }
+    return { pitch, yaw, roll, y };
   }
 
   /** Up and to one side (people look away to think), big enough to read on a phone; small re-fixations on that side. */

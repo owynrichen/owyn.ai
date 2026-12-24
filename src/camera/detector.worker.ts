@@ -71,7 +71,12 @@ scope.onmessage = async (e) => {
         .filter((d) => d.boundingBox)
         .map((d) => {
           const b = d.boundingBox!;
-          return { x: b.originX / W, y: b.originY / H, w: b.width / W, h: b.height / H, score: d.categories[0]?.score ?? 0 };
+          // keypoints (normalised): right eye, left eye, nose tip, ...; the nose's offset from the eyes' midpoint, in
+          // eye distances, is a rough head yaw (0 = facing the camera) for attract mode's "facing the screen" check
+          const [re, le, nose] = d.keypoints ?? [];
+          const eyeDist = re && le ? Math.abs(le.x - re.x) : 0;
+          const yaw = re && le && nose && eyeDist > 1e-3 ? Math.max(-1, Math.min(1, (nose.x - (re.x + le.x) / 2) / eyeDist)) : undefined;
+          return { x: b.originX / W, y: b.originY / H, w: b.width / W, h: b.height / H, score: d.categories[0]?.score ?? 0, ...(yaw === undefined ? {} : { yaw }) };
         });
       scope.postMessage({ type: 'faces', ts: m.ts, ms: performance.now() - t0, faces });
     } catch (err) {

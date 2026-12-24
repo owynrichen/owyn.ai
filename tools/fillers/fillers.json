@@ -18,5 +18,19 @@
     { "id": "give-me-a-second", "text": "Give me a second to think about that.", "kind": "long" },
     { "id": "thats-a-good-one", "text": "Hmm, that's a good one. Let me think.", "kind": "long" },
     { "id": "how-to-put-it", "text": "Okay, how do I put this...", "kind": "long" }
+  ],
+  "_greetings": "Attract mode (src/attract): played when the camera sees someone walk up and stay. audience: single, pair (two people), group (3+), any, or nudge (the one gentle follow-up if nobody speaks). time (optional): morning, afternoon or evening only.",
+  "greetings": [
+    { "id": "greet-hi-there", "text": "Oh, hi there!", "audience": "single" },
+    { "id": "greet-come-over", "text": "Hey, come on over. I don't bite. I'm mostly pixels.", "audience": "any" },
+    { "id": "greet-want-to-chat", "text": "Hi! Want to chat?", "audience": "single" },
+    { "id": "greet-just-a-head", "text": "Hey! Don't mind me, I'm just a head on a screen. Say hi?", "audience": "any" },
+    { "id": "greet-you-two", "text": "Hey, you two! Come say hi.", "audience": "pair" },
+    { "id": "greet-everyone", "text": "Oh, hi, everyone! Who wants to chat?", "audience": "group" },
+    { "id": "greet-morning", "text": "Good morning! Want to chat?", "audience": "any", "time": "morning" },
+    { "id": "greet-afternoon", "text": "Good afternoon! Come say hi.", "audience": "any", "time": "afternoon" },
+    { "id": "greet-evening", "text": "Evening! Want to chat?", "audience": "any", "time": "evening" },
+    { "id": "nudge-no-pressure", "text": "No pressure. Just talk whenever you're ready, I'm listening.", "audience": "nudge" },
+    { "id": "nudge-ask-anything", "text": "You can ask me anything. Well, almost anything.", "audience": "nudge" }
   ]
 }

@@ -17,6 +17,7 @@ import { FillerScheduler, fetchFillers, fillerOptionsFrom, loadFillers } from '.
 import { clientConfig } from './guard/config';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn } from './guard';
+import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 
 export type Metrics = {
@@ -224,6 +225,7 @@ export function initApp(root: HTMLElement) {
       if (s === 'closed') toast(ui, 'Reconnecting...');
       if (s === 'ready') toast(ui, '');
       refresh();
+      if (s === 'ready') kioskStart();
     },
     onAudio(pcm) {
       if (discarding) return;
@@ -373,6 +375,7 @@ export function initApp(root: HTMLElement) {
         (err) => console.info('fillers unavailable:', err),
       );
     }
+    ensureGreetings();
     dispatch({ type: 'start' });
     ui.intro.classList.add('gone');
     setTimeout(() => ui.intro.remove(), 900);
@@ -508,6 +511,59 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
   if (camCfg.autoStart) void camera.autoStart();
 
+  // attract mode (src/attract): greets people who walk up; ?attract=1, or the panel toggle, with the camera on
+  const attractCfg = attractConfigFrom(params);
+  let greetBuffers = new Map<string, AudioBuffer>();
+  let greetsLoading = false;
+  const attract = new AttractController(attractCfg, {
+    cameraOn: () => camera.status === 'on',
+    tracks: () => camera.tracks(),
+    prefer: (id) => camera.preferTrack(id),
+    play(clip) {
+      const buf = greetBuffers.get(clip.id);
+      if (!buf || !player.context) return 0;
+      player.playFiller(buf, clip.visemes);
+      return buf.duration;
+    },
+    greetFace: (kind) => avatar.greet(kind),
+    setWaiting: (on) => avatar.setWaiting(on),
+    state: () => state,
+    busy: () => serverBusy || player.playing,
+    // kiosk only (the web never opens the mic by itself)
+    openMic: () => {
+      if (voice.mode !== 'handsfree') void setMode('handsfree');
+    },
+  });
+  function ensureGreetings() {
+    if (!attract.enabled || greetsLoading || !player.context) return;
+    greetsLoading = true;
+    loadGreetings(player.context).then(
+      (g) => {
+        attract.setClips(g.clips);
+        greetBuffers = g.buffers;
+      },
+      (err) => {
+        greetsLoading = false;
+        console.info('greetings unavailable:', err);
+      },
+    );
+  }
+  // the kiosk shell allows autoplay (docs/architecture/client.md, Attract mode): no first-run tap needed there
+  function kioskStart() {
+    if (!attractCfg.kiosk || metrics.started) return;
+    const probe = new AudioContext();
+    const allowed = probe.state === 'running';
+    void probe.close();
+    if (allowed) ui.startBtn.click();
+  }
+  ui.attractToggle.checked = attract.enabled;
+  ui.attractToggle.addEventListener('change', () => {
+    attract.enabled = ui.attractToggle.checked;
+    if (attract.enabled && !camera.active) void camera.start();
+    ensureGreetings();
+  });
+  if (debug) Object.assign(window, { __owynAttract: attract });
+
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
   let gazeTimer = 0;
   window.addEventListener('pointermove', (e) => {
@@ -546,6 +602,7 @@ export function initApp(root: HTMLElement) {
         lipPlot.draw();
       }
     }
+    attract.tick(performance.now() / 1000);
     if (camera.status === 'on') {
       if (performance.now() - eyesAt > 250) {
         eyesAt = performance.now();
@@ -583,6 +640,7 @@ export function initApp(root: HTMLElement) {
         `think ${avatar.thinkPhase() ?? '-'}`,
         `stt sent ${metrics.sttSeconds.toFixed(1)} s`,
         cameraDebug(),
+        attract.debugLine(performance.now() / 1000),
       ].join('\n');
     }
   });

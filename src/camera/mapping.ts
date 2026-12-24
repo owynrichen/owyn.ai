@@ -5,7 +5,7 @@ import type { Vec3 } from '../gaze';
 import type { CameraConfig } from './config';
 
 /** A detected face, normalised to the image (0..1, y down). */
-export type FaceBox = { x: number; y: number; w: number; h: number; score: number };
+export type FaceBox = { x: number; y: number; w: number; h: number; score: number; yaw?: number };
 
 const DEG = Math.PI / 180;
 

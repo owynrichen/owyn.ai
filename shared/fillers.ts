@@ -22,4 +22,8 @@ export type FillerClip = {
   hash: string;
 };
 
-export type FillerManifest = { clips: FillerClip[] };
+/** Attract-mode greetings (and the nudge) in the same manifest: who they suit and, optionally, the time of day. */
+export type GreetingAudience = 'single' | 'pair' | 'group' | 'any' | 'nudge';
+export type GreetingClip = Omit<FillerClip, 'kind' | 'early'> & { audience: GreetingAudience; time?: 'morning' | 'afternoon' | 'evening' };
+
+export type FillerManifest = { clips: FillerClip[]; greetings?: GreetingClip[] };

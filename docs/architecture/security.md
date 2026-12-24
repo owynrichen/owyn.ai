@@ -96,6 +96,12 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   `grep -c odml.pa.googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs` must print 0.
 - **Debug window**: `?debug=1`, `?camdebug=1` or the panel's explicit "Show camera debug" toggle draws the camera
   image in the page itself; it is not sent anywhere and never shows without one of those.
+- **Attract mode** (`src/attract/`, `?attract=1` or the panel's "Greet me when I walk up"): uses the same face boxes
+  only, for presence: a face is there, getting closer (box size), facing the screen (a rough yaw from the detector's
+  eye and nose keypoints), for how long. No identification and no re-identification: "already greeted" is the
+  throwaway track id plus a timer, held in memory and forgotten when the page closes. Nothing is sent, stored or
+  logged. On the public web it needs the visitor to turn the camera on and opt in, and it never opens the mic by
+  itself; only the kiosk (`?camera=1&attract=1`) opens the mic hands-free after a greeting.
 - **Calibration**: only the solved camera offset and face width (numbers, no image) are kept, in this browser's
   `localStorage`.
 - Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.

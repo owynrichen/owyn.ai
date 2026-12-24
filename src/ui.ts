@@ -70,6 +70,7 @@ export function renderShell(root: HTMLElement) {
       <label class="row"><span>Captions</span><input id="captions-toggle" type="checkbox" /></label>
       <label class="row"><span>Camera (look at me)</span><input id="camera-toggle" type="checkbox" /></label>
       <p id="camera-help" class="row" hidden></p>
+      <label class="row"><span>Greet me when I walk up (camera)</span><input id="attract-toggle" type="checkbox" /></label>
       <button id="calibrate-btn" class="row" type="button">Calibrate: look at Owyn's eyes and click</button>
       <label class="row"><span>Show camera debug</span><input id="camdebug-toggle" type="checkbox" /></label>
       <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
@@ -78,7 +79,8 @@ export function renderShell(root: HTMLElement) {
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
         It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
         are found on this device only and the camera image also lights Owyn's face there; no video or images leave
-        your browser.</p>
+        your browser. With "greet me when I walk up" on, the camera only notices that a face is there and getting
+        closer, so Owyn can say hi: nobody is identified and nothing is stored.</p>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
       </details>
@@ -109,6 +111,7 @@ export function renderShell(root: HTMLElement) {
     volume: $<HTMLInputElement>('volume'),
     cameraToggle: $<HTMLInputElement>('camera-toggle'),
     cameraHelp: $('camera-help'),
+    attractToggle: $<HTMLInputElement>('attract-toggle'),
     calibrateBtn: $<HTMLButtonElement>('calibrate-btn'),
     camdebugToggle: $<HTMLInputElement>('camdebug-toggle'),
     cameraDebugLink: $<HTMLButtonElement>('camera-debug-link'),

@@ -443,6 +443,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       state = s;
       life.setState(s);
     },
+    /** attract mode: nobody there (the waiting idle) */
+    setWaiting: (on: boolean) => life.setWaiting(on),
+    /** attract mode: the greeting / nudge face */
+    greet: (kind: 'greet' | 'nudge' = 'greet') => life.greet(kind),
     /** Looks at a world-space point (metres, the head's space: +z toward the viewer); null = the viewer. */
     lookAt(target: Vec3 | null) {
       gaze.lookAt(target ?? { x: camera.position.x, y: camera.position.y, z: camera.position.z });

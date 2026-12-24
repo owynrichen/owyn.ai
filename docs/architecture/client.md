@@ -16,6 +16,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
+| `attract/` | Attract mode: presence from face tracks, greeting clips, hand-off to conversation (pure state machines + `AttractController`). |
 | `state.ts` | Conversation state machine (pure). |
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
 | `vad.ts`, `voice.ts` | VAD state machine (energy, or neural with an energy pre-gate); utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
@@ -344,6 +345,52 @@ flowchart LR
 
 Privacy: frames, images, detections and the camera environment map never leave the browser (see
 [security.md](security.md#camera-srccamera-client-only)). The disclosure panel and the About text say so.
+
+## Attract mode (`src/attract/`)
+
+For the installation (and, opted in, the web with the camera on): when someone walks up, Owyn greets them and invites
+them to talk; when nobody is there he idles naturally.
+
+- **On**: `?attract=1`. With `?camera=1&attract=1` it is the **kiosk**: if the browser allows autoplay the first-run
+  tap is skipped, and after a greeting the mic opens hands-free. On the public web it runs only while the visitor has
+  the camera on and opted in (`?attract=1` or the panel's "Greet me when I walk up", which also turns the camera on),
+  and it never opens the mic by itself.
+- **Presence** (`presence.ts`, pure, from `CameraGaze.tracks()`): per track, time inside a distance band (face box
+  width 0.07-0.7 of the image) while facing the screen (`|yaw| <= 0.4`, a rough yaw from BlazeFace's eye and nose
+  keypoints, computed in the detector worker). **Approach** = 1.2 s of dwell, or 0.6 s while the face grows by 1.3x
+  (walking up). A face moving sideways faster than 0.35 image widths/s (a passer-by) restarts its dwell. **Group**:
+  others dwelling >= 0.5 s join the greeting ("hey, you two" for two, a group line for 3+); the closest is looked at.
+  **Cooldowns**: a greeted track never again within 180 s, no greeting within 90 s of the last, and anyone in view
+  during a greeting, a conversation or a cooldown counts as greeted. **Leave** = no faces for 4 s -> idle. States:
+  idle / approach / greeting / engaged / cooldown.
+- **Greeting** (`greetings.ts`): pre-baked clips in Owyn's voice (`greetings` in `tools/fillers/fillers.json`,
+  generated with `npm run fillers` into `public/fillers/` and the same `manifest.json`; ~85 KB for 11 clips, fetched
+  only when attract mode is on). Audience `single` / `pair` / `group` / `any` / `nudge`, optional time of day;
+  never one of the last three again. Played through the filler path (`player.playFiller`, with visemes, so it counts
+  as Owyn speaking for barge-in), with `avatar.greet()`: a smile, a brow flash, a small nod and tilt, eye contact on
+  the greeted track (`CameraGaze.preferTrack`).
+- **Hand-off**: after the clip, wait 10 s for speech (kiosk: mic opened hands-free); nothing -> one gentle nudge clip
+  (if someone is still there), another 10 s, then back to idle (cooldown). Speech or a typed question ends it
+  (engaged).
+- **Waiting idle** (`life.ts`, `avatar.setWaiting`): nobody in view -> slower, deeper breathing (~10/min), looks
+  around the room (10-24 degree glances, the head following a little) rather than staring straight out, and every
+  20-40 s a settling shift (a breath in, a small rise and roll). No idle muttering.
+- **Settings** (URL): `?attractdwell=` (s), `?attractcool=` (global cooldown, s), `?attracttrackcool=`,
+  `?attractleave=`, `?attractwait=` (hand-off wait, s), `?attractnudge=0`, `?attractminw=` / `?attractmaxw=` (band).
+- **Debug**: the `?debug=1` overlay has an `attract` line: state, hand-off phase and time left, `(waiting idle)`, the
+  per-track dwell timers, which track was greeted with which clip and when, the global cooldown left.
+  `scripts/check-attract.ts` runs a kiosk approach, a passer-by and the flag-off case headlessly with injected face
+  boxes.
+- **Kiosk browser flags** (the shell, bead owyn-jbm.9): Chromium needs
+  `--autoplay-policy=no-user-gesture-required` (greetings play and the page starts without a tap) and camera and mic
+  allowed for the origin without a prompt: `--use-fake-ui-for-media-stream` (auto-accepts the permission prompt;
+  fine on a dedicated kiosk) or, better, an enterprise policy `VideoCaptureAllowedUrls` / `AudioCaptureAllowedUrls`
+  = `["https://owyn.ai"]`; plus `--kiosk`, `--noerrdialogs`, `--disable-session-crashed-bubble`,
+  `--disable-features=Translate`, `--check-for-update-interval=31536000`. Without autoplay the first-run tap is
+  still shown and the first visitor's tap starts everything.
+
+Privacy: face presence only (box size, position, a rough yaw), no identification, nothing stored or sent
+([security.md](security.md#camera-srccamera-client-only)).
 
 ## Debug and privacy
 

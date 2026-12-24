@@ -93,6 +93,12 @@ export class AttentionPolicy {
     this.hold(now);
   }
 
+  /** Attract mode: look at this person now (the one being greeted) and hold. */
+  prefer(id: number, now: number) {
+    this.setFocus(id, now);
+    this.glance = null;
+  }
+
   pick(now: number, tracks: Track[], ctx: AttentionContext): Attention {
     if (!tracks.length) {
       this.focus = null;

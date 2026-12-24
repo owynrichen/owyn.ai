@@ -180,6 +180,16 @@ export class CameraGaze {
     return this.headTarget;
   }
 
+  /** Attract mode: the current face tracks (ids, boxes; nothing else). */
+  tracks() {
+    return this.tracker.tracks;
+  }
+
+  /** Attract mode: hold attention on track `id` (the person being greeted). */
+  preferTrack(id: number) {
+    if (this.tracker.tracks.some((t) => t.id === id)) this.policy.prefer(id, now());
+  }
+
   stats(): CameraStats {
     const p = this.current.target;
     return {
