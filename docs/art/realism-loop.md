@@ -366,7 +366,7 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | --- | --- | --- | --- |
 | 0 | Quality pass, comparison pass, checklist, this spec | owyn-9ah.61 | done |
 | 1 | Beard from real strands | owyn-9ah.62 | in progress |
-| 1 | b4 skin texture: photo detail over the scan's low band, colour from the photos | owyn-9ah.64 | - |
+| 1 | b5 skin texture: photo detail over the scan's low band, colour from the photos | owyn-9ah.64 | - |
 | 1 | **Owyn:** who may judge textured renders | owyn-9ah.65 | - |
 | 1 | **Owyn:** controlled photo set; close-ups | owyn-9ah.10, owyn-9ah.43 | - |
 | 2 | Rating page; **Owyn:** first session | owyn-9ah.66, owyn-9ah.67 | - |
@@ -379,7 +379,7 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | 4 | Publish gate | owyn-9ah.73 | .70, .71 |
 | 4 | Generic skin references | owyn-9ah.76 | - |
 
-b4 needs no new capture and fixes the most visible failures, so it goes first. The loop runner waits for b4: tuning
+b5 needs no new capture and fixes the most visible failures, so it goes first. The loop runner waits for b5: tuning
 knobs around a texture with the wrong colour and missing detail would only polish it.
 
 ## Sources (checked 2026-12-24)

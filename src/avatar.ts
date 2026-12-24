@@ -14,6 +14,7 @@ import { setupEyes } from './eyes';
 import { SHELLS_BY_TIER } from './beard';
 import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
+import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
@@ -288,6 +289,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const base = head.material as THREE.MeshStandardMaterial;
     const clay = opts.clay ? new THREE.Color(0xb9aea4) : undefined;
     const others: THREE.Mesh[] = [];
+    const oral: THREE.Mesh[] = [];
     model.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -295,8 +297,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // eyes only receive (a cornea sphere shadowing itself acnes)
       mesh.castShadow = !(opts.clay === true && /hair/i.test(mesh.name)) && !/^eye/i.test(mesh.name) && !mesh.userData.hairEdge && !mesh.userData.eyeBand;
       // the shadow map is too coarse for a mouth: the lips' shadow blacks out the front teeth, so they use the baked AO
-      mesh.receiveShadow = !isTeeth(mesh);
-      if (mesh !== head && mesh.geometry.getAttribute('aoBake')) others.push(mesh);
+      mesh.receiveShadow = !isTeeth(mesh) && !isOral(mesh);
+      if (opts.clay !== true && isOral(mesh)) {
+        oral.push(mesh);
+        followLips(mesh, head);
+      } else if (mesh !== head && mesh.geometry.getAttribute('aoBake')) others.push(mesh);
     });
     const eyeOcc = setupEyes(model);
     let aoPatched = false;
@@ -305,6 +310,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const old = head.material as THREE.Material;
       head.material = makeSkinMaterial(base, f, frame, detail, clay);
       if (old !== base) old.dispose();
+      for (const m of oral) {
+        const was = m.material as THREE.Material;
+        m.material = makeOralMaterial(m, f);
+        was.dispose();
+      }
       if (f.ao && !aoPatched) {
         aoPatched = true;
         const done = new Set<THREE.Material>();

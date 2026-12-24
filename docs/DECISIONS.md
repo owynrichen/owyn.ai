@@ -309,3 +309,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   (p/b/m, f/v). The overall audio lead isn't fitted either: it can't be told from the phone's own offset.
 - **`owyn` is the default profile, `generic` stays selectable** (`LIP_PROFILE`, `?lipProfile=`) until he has compared them.
 - **Only aggregates are committed**; per-frame measurements of his face stay in the local cache.
+
+## 2026-12-24: teeth, gums and tongue (owyn-9ah.57)
+
+- **Generated from the template's old parts, not modelled or bought**: it fits every wrap, rebuilds from a script and has
+  no licence or photo questions.
+- **No texture files**: vertex colours and one vertex attribute carry colour, thickness and gum/tooth position, and the
+  papillae tile is made at startup. It adds about 90 KB to a head.
+- **Swapped onto finished heads** (a11, b4) instead of rebuilding them, so nothing else can differ from a10 / b3.
+- **Light in the mouth follows the morph weights** rather than a finer shadow map: the shadow map can't resolve a lip slit
+  and blacked the teeth out before.

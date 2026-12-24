@@ -4,8 +4,8 @@ Last reviewed: 2026-12-24
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-**Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. a10, b1 and
-b3 await Owyn's review; b2 is in progress. The per-head sections below are a history, written when each was a
+**Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
+(= a10 + new teeth and tongue) and b4 (= b3 + the same) await Owyn's review; b2 is in progress. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -301,7 +301,7 @@ how to drive them: [lipsync-spec.md §1.3](../architecture/lipsync-spec.md).
 
 Result: 78 head targets, a10 3.52 MB, b3 3.51 MB (+0.07 / -0.03 MB). Moustache to lip margin >= 1.3 mm in every key; b3 loses
 12 moustache cards against b2 that would touch the lip in the new shapes. Tongue to teeth >= -0.1 mm in every viseme.
-Teeth are still one smooth band per jaw and the tongue is untextured (owyn-9ah.57).
+Teeth here are still one smooth band per jaw; a11 / b4 replace them.
 
 **2026-12-24 (owyn-vwb.20), both heads rebuilt under the same names** after Owyn's review: `lipTuck` now rolls the lower lip
 in until the upper incisors rest on it and lifts the upper lip 4.8 mm; `lipFlare` is a square flare instead of a narrow
@@ -314,3 +314,35 @@ every open-mouth state. The closed face can't have regressed: positions, normals
 shell attributes of the raw GLBs are identical to a9 / b2 (only teeth, tongue and facial-hair cards differ). The suite still
 flags 21 and 19 metrics, but a9 against itself flags 19 too (nme 9 %, hairline 49 %): the solved camera poses vary between runs.
 `mouth.aa/O.innerLift` rises (b3 7 → 13 and 9 → 14, a10 O 0 → 3), most likely because upper teeth now show in the band it samples.
+
+## head-owyn-a11 and head-owyn-b4: teeth, gums and tongue (2026-12-24)
+
+a11 = a10, b4 = b3 with new `teeth-upper`, `teeth-lower` and `tongue` (owyn-9ah.57). Skin, hair, eyes and all head keys are
+unchanged. Shading: [client.md](../architecture/client.md) "Teeth, gums and tongue".
+
+- `tools/blender/mouth_parts.py` builds them from the old parts' outline, so any wrap of the template works: 14 separate
+  crowns per jaw (sections lofted along the tooth, rounded incisal edges, cusps, a small fixed irregularity), scalloped
+  gums with papillae, and a tongue with a tip and central groove. `compute()` is plain numpy and runs without Blender.
+- The lower arch sits 1.9 mm behind the upper and overlaps it. `UPPER_LIFT` sets the upper edge against the lip in F/V:
+  0.35 mm for a11, 0.3 for b4. Higher and CH/SH shows too little tooth, lower and the edge sinks into the lip.
+- Keys: `teeth-lower`'s are rigid and transfer exactly; the tongue's are read off the old tongue's surface.
+- `head_mouthparts_build.py` (`SRC`, `ASSET`) swaps the parts on a finished head, in an empty Blender file.
+  `head_mouthkeys_build.py` now also runs `mouth_parts`, so new heads get them.
+
+Per head: upper 3,012 and lower 2,832 triangles with gums, tongue 1,200 (was 384 + 384 + 1,792); GLB 3.61 / 3.60 MB
+(+0.09).
+
+| | a10 | a11 | b3 | b4 |
+|---|---|---|---|---|
+| F/V incisors to lip, eval with the `owyn` profile (mm) | 0.60 | 0.70 | 0.56 | 0.65 |
+| F/V tucked and seen (%) | 90.9 | 90.9 | 90.9 | 90.9 |
+| CH/SH flared (%) | 95.2 | 95.2 | 95.2 | 95.2 |
+| tongue to teeth, worst viseme (mm) | 0.0 | 0.6 | -0.1 | 0.6 |
+
+The lower lip no longer cuts into the lower teeth in F/V (about 1 mm before). `tongueOut` still passes 1.7 mm into the
+lower teeth; speech doesn't use it. Likeness suite (same client,
+`--gpu`, `teeth-before-a10` → `teeth-a11`, `teeth-before-b3` → `teeth-b4`): `holePx` is unchanged in every open-mouth
+state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.*.innerLift` 0 to 0.1, face landmarks
+within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
+
+Before/after close-ups on clay skin: share `review/teeth-tongue/`.

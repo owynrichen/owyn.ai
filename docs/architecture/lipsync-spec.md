@@ -146,6 +146,8 @@ vowels' protrusion 1.6 -> 3.7 / 3.5 mm, jaw velocity violations 0.95 -> 0.41 per
 
 `tongueOut` still passes 2 mm into the lower teeth (it did before); it isn't used in speech.
 
+a11 / b4 have the same keys with new teeth and tongue; their numbers are in [pipeline.md](../art/pipeline.md).
+
 ## 2. State of the art (checked 2026-12-23)
 
 ### 2.1 Audio-driven, ARKit-52 output

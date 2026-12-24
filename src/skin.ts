@@ -165,6 +165,9 @@ function curvature(mesh: THREE.Mesh) {
   return { P, N, curv: Array.from({ length: n }, (_, i) => sum[root[i]!]! / Math.max(1, cnt[root[i]!]!)) };
 }
 
+/** the front of the mouth that is fully lit, and the depth over which light then falls to 1/e (m) */
+const MOUTH_LIT = 0.009, MOUTH_FADE = 0.026;
+
 export const isTeeth = (m: THREE.Mesh) => /^teeth/.test(m.name);
 /** lips parted all round, whichever keys the head has (tools/blender/mouth_keys.py, or ARKit's) */
 const openPose = (head: THREE.Mesh): Pose =>
@@ -174,8 +177,8 @@ const openPose = (head: THREE.Mesh): Pose =>
 
 /**
  * Bakes a `skinBake` vertex attribute (ao, curvature, thickness; 0..1) onto the head and an `aoBake` (ao) onto the
- * eyes, teeth and tongue, from the rest pose; the teeth with the mouth open, the only time they're seen (at rest the
- * lips cover them, which would bake them black). Roughly 30-80 ms on a phone for the 5k-vertex head.
+ * eyes, teeth and tongue, from the rest pose; the teeth and tongue with the mouth open, the only time they're seen (at
+ * rest the lips cover them, which would bake them black), and darker towards the throat. Roughly 30-80 ms on a phone for the 5k-vertex head.
  */
 export function bakeHead(root: THREE.Object3D) {
   const t0 = performance.now();
@@ -211,17 +214,22 @@ export function bakeHead(root: THREE.Object3D) {
   for (const m of mouth) mouthBox.expandByObject(m);
   const mouthGrid = mouth.some(isTeeth) ? voxelise([head, ...mouth].map((mesh) => ({ mesh, weight: 1 })), mouthBox.expandByScalar(0.025), open) : null;
 
+  const teethBox = new THREE.Box3();
+  for (const m of mouth.filter(isTeeth)) teethBox.expandByObject(m);
+
   const v = new THREE.Vector3(), n = new THREE.Vector3();
   for (const m of meshes) {
     if (m === head || isHair(m) || !m.geometry.getAttribute('normal')) continue;
     const pos = m.geometry.getAttribute('position'), nrm = m.geometry.getAttribute('normal');
     const nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
-    const teethGrid = isTeeth(m) ? mouthGrid : null;
+    const openGrid = mouth.includes(m) ? mouthGrid : null;
     const ao = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
-      vertexAt(m, i, v, teethGrid ? open : undefined);
+      vertexAt(m, i, v, openGrid ? open : undefined);
       n.fromBufferAttribute(nrm, i).applyMatrix3(nm).normalize();
-      ao[i] = occlusion(teethGrid ?? all, v, n, AO_DIST);
+      ao[i] = occlusion(openGrid ?? all, v, n, AO_DIST);
+      // the rays can't see how little light comes back from the throat
+      if (openGrid) ao[i]! *= Math.exp(-Math.max(0, teethBox.max.z - MOUTH_LIT - v.z) / MOUTH_FADE);
     }
     m.geometry.setAttribute('aoBake', new THREE.BufferAttribute(ao, 1));
   }

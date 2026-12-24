@@ -166,8 +166,8 @@ bag follow. Check the result with `npx tsx tools/lipsync/shapes.ts <glb>` and `t
 
 ## 5. Web budget (mobile-first)
 
-- Triangles: `head` 12–20k, eyes 2 × ≤1k, teeth+tongue ≤4k, hair ≤10k (cards) — total ≤ 35k. Keep `head` ≤ ~12k vertices: morph data scales with vertices × 67 keys.
-- Textures (webp after optimise): head base colour 2048², normal 2048², roughness (or ORM) 1024²; eyes 512²; teeth/tongue share one 512²; hair 1024² with alpha. Total decoded VRAM ≤ ~40 MB.
+- Triangles: `head` 12–20k, eyes 2 × ≤1k, teeth and gums ≤6k, tongue ≤1.5k (`mouth_parts.py`), hair ≤10k (cards) — total ≤ 35k. Keep `head` ≤ ~12k vertices: morph data scales with vertices × 67 keys.
+- Textures (webp after optimise): head base colour 2048², normal 2048², roughness (or ORM) 1024²; eyes 512²; teeth/tongue none (vertex colours + `_mouth`); hair 1024² with alpha. Total decoded VRAM ≤ ~40 MB.
 - GLB after `owyn-export`: target ≤ 6 MB, hard cap 10 MB. Morph targets are the big risk; sparse accessors + meshopt keep them small because most keys move only part of the face.
 - Separate meshes/materials: `head` (skin), `eye-L`/`eye-R` (cornea can be one mesh with the eye), `teeth-upper`/`teeth-lower`, `tongue`, `hair`. ≤ 8 draw calls.
 - Eyes: rotate the eye meshes (or an `eyes` bone) for gaze if the client does look-at; the `eyeLook*` keys then only move lids.

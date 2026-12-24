@@ -22,6 +22,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   owyn clips in `owyn.ai-assets/review/lipsync-fit/`, and the open questions in section 7.
 - `head-owyn-a10` (a9 + jaw, lip and tongue keys) and `head-owyn-b3` (b2 + the same), F/V and CH/SH
   reworked: owyn-vwb.21.
+- `head-owyn-a11` and `head-owyn-b4` (a10 / b3 + individual teeth, gums and a new tongue): owyn-9ah.78.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).
@@ -31,7 +32,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
 - Realism (`docs/art/realism-loop.md`): no head passes the checklist. Next: beard from real strands (owyn-9ah.62) and
-  the b4 skin texture (owyn-9ah.64).
+  the next b-head's skin texture (owyn-9ah.64).
 
 ## Waiting on Owyn
 

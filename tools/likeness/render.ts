@@ -9,7 +9,8 @@ import { setupEyes } from '../../src/eyes';
 import { SHELLS_BY_TIER } from '../../src/beard';
 import { isHairMaterial, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
-import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
+import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
+import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 
 const query = new URLSearchParams(location.search);
 const shading = query.get('shading') ?? 'v1';
@@ -106,10 +107,13 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
     m.castShadow = f.shadow && !/^eye/i.test(m.name) && !m.userData.hairEdge && !m.userData.eyeBand;
-    m.receiveShadow = f.shadow;
-    if (m !== head && m.geometry.getAttribute('aoBake') && !done.has(m.material as THREE.Material)) {
+    m.receiveShadow = f.shadow && !isTeeth(m) && !isOral(m);
+    if (isOral(m)) {
+      m.material = makeOralMaterial(m, f);
+      followLips(m, head);
+    } else if (m !== head && m.geometry.getAttribute('aoBake') && !done.has(m.material as THREE.Material)) {
       done.add(m.material as THREE.Material);
-      patchAo(m.material as THREE.Material);
+      patchAo(m.material as THREE.Material, isTeeth(m) ? 0.8 : 0.4);
     }
   });
   if (lighting) {

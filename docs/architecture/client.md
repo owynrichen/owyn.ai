@@ -550,9 +550,10 @@ flowchart LR
   voxelised into a 96³ grid (hair cards at 0.2 opacity), then per head vertex 24 cosine-weighted rays give ambient
   occlusion (6 cm reach), the normal difference along edges gives curvature, and a ray along −n through a head-only
   grid gives thickness. Eyes, teeth and tongue get AO too (`aoBake`), which darkens the mouth interior and eye
-  corners. Rest pose only; morphs move the geometry but not the bake. The exception is the teeth: they are baked with
-  the mouth open, on a finer grid of their own (closed lips would bake them black), and take no shadow map (the lips'
-  shadow blacked them out); 80 % of their AO applies to the direct light instead.
+  corners. Rest pose only; morphs move the geometry but not the bake. The exceptions are the teeth and tongue: they are
+  baked with the mouth open, on a finer grid of their own (closed lips would bake them black), get darker towards the
+  throat, and the teeth take no shadow map (the lips' shadow blacked them out); 80 % of their AO applies to the direct
+  light instead.
 - **Subsurface scattering** (`sss`): Penner's pre-integrated skin diffuse. A 64×32 LUT (N·L × curvature) is
   integrated at startup from d'Eon's six-Gaussian skin profile; the curvature row is per vertex. Shadowed key light
   keeps a little more red in the penumbra. The low tier falls back to per-channel wrap lighting.
@@ -591,6 +592,32 @@ are each within noise (< 0.3 ms). At 1280×800, v1 ≈ 1–1.8 ms and v2 high �
 Eyes and hair (same bench, `?clay=skin`, 390×844 @2x, two passes each): high 4.6 ms → 5.4 ms with everything on;
 the hair edge pass is nearly all of it (≈ 0.7 ms; eye occlusion, sclera edge and tearline are within noise). Mid
 ≈ 4.4 → 5.4 ms. Low (eye occlusion only) is within noise. +2 draw calls for the hair edges, +4 for the eye strips.
+
+### Teeth, gums and tongue (`src/oral.ts`, v2)
+
+Heads built with `tools/blender/mouth_parts.py` (a11, b4 and later) carry a `_mouth` vertex attribute and vertex colours
+on `teeth-upper`, `teeth-lower` and `tongue`; `makeOralMaterial` shades those. Older heads have no such attribute and keep
+their plain materials. Nothing is photo-derived.
+
+- **Enamel**: ivory from the vertex colours (yellower at the necks and canines, a little different per tooth), per-channel
+  wrap scattering, and a thickness-based edge: where the crown is thinner than about 3 mm near the biting edge it turns
+  greyer and bluer, as the dark mouth shows through. Slow normal waves keep the highlight from looking like glass.
+- **Gums and tongue**: red-weighted wrap scattering under a sharp saliva highlight. The gum's colour bleeds into the tooth
+  necks. The tongue has papillae and gums a faint stipple from a 128² tile (normal, height, sparse redder papillae)
+  generated at startup. It is sampled at the rest position, so it doesn't slide when the tongue moves.
+- **Light in the mouth**: the baked AO (above) and `oralLight`, a per-frame dimmer from the head's own morph weights
+  (`mouthLight`): 0.45 with the lips all but shut, 1 when open. F/V and CH/SH stay above 0.85, so their teeth read.
+- **Tiers**: mid is the same as high; low drops the tile, the waves and the second highlight. `ao`, `sss` and `detail`
+  (`skinoff`) apply here too. `?clay=1` shows them in clay, `?clay=skin` with their real materials.
+
+Close-ups: `npx tsx tools/mouth/shots.ts --head public/models/<id>.glb --out <file.png>` renders the client's avatar with
+clay skin, framed on the mouth, for a set of poses and angles (`--tier`, `--clay`, `--hair`, `--poses`, `--yaw`). It
+paints the mouth's walls dark, as the real skin texture does. Safe to view.
+
+Cost (headless Chrome on the dev Mac's GPU, uncapped, 390×844 @2x, mouth open, median of 3; ms per frame, a10 → a11 and
+b3 → b4): at portrait distance about +0.1-0.2 ms (high b3 8.2 → 8.4; mid 6.0 → 6.2 and 6.9 → 7.1; low 4.2 → 4.3 and
+4.5 → 4.5; a10's high passes were too noisy to compare). With the mouth filling the screen: high 4.8 → 5.4 and
+5.2 → 6.2, mid 4.2 → 4.9 and 4.5 → 5.5, low 2.7 → 3.2 and 3.0 → 3.6. No extra draw calls.
 
 ### Eyes (`src/eyes.ts`, v2)
 
