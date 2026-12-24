@@ -179,6 +179,11 @@ export const SETTINGS: readonly SettingDef[] = [
   look('greyJaw', 'Grey along the jaw', 'Strength of this pair of patches.', 0, 1, 0.05),
   look('greySides', 'Grey in the sideburns', 'Strength of this pair of patches.', 0, 1, 0.05),
   look('greyTemples', 'Grey at the temples', 'Strength of this pair of patches.', 0, 1, 0.05),
+  look('browLength', 'Brow length', '1 = as measured, about 7 mm in the middle of the brow.', 0.4, 1.6, 0.05),
+  look('browDensity', 'Brow thickness', 'Share of the hairs that show; above 1 the hairs get thicker.', 0.1, 1.6, 0.05),
+  look('browDark', 'Brow darkness', 'Pigment. 1 = measured, higher = darker.', 0.1, 4, 0.05),
+  look('lashLength', 'Lash length', '1 = about 8 mm on the upper lid, 4 mm on the lower.', 0.3, 1.5, 0.05),
+  look('lashDark', 'Lash darkness', 'Pigment. Higher = darker.', 0.1, 4, 0.05),
 
   // debug
   { key: 'debug', url: ['debug'], group: 'debug', type: 'bool', default: false, label: 'Debug overlay', help: 'State, FPS, VAD, latency, lip plot; also shows every setting.', apply: 'reload' },

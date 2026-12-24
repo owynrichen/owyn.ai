@@ -159,6 +159,20 @@ Result for Owyn, 9 photos and 68 video frames (2026-12-24). Before and after are
 - Limits: photos and videos disagree by up to 20 L* (light and beard length on the day), so lightness is a range, not a
   target. Beard length can't be measured from these; the default is an estimate.
 
+## Eyebrows and eyelashes
+
+- `brows.py` (in `tools/likeness`, in the likeness Python environment) measures brows as numbers only: cover, upper and
+  lower edge, hair direction, lightness and contrast along the brow, for photos and for a run's renders
+  (`work/*_render.png`). Usage is in its header. `src/brows.ts` holds the photo medians (12 brows).
+- `npx tsx tools/likeness/brow-check.ts public/models/<id>.glb` (geometry only): every key and combined blinks; fails when
+  brow hairs sink into or float off the skin, or lashes enter the eyeball or lie under the lid.
+- `npx tsx tools/likeness/brow-shots.ts --glb public/models/<id>.glb --out <file.png>`: close-ups on clay skin and eyes,
+  safe for an AI to view. `--poses`, `--views`, `--tier` and `--look browDensity:0.8` pick what is shown.
+
+Cards to strands (2026-12-24, runs `brows-before-*` / `brows-after-*`; a9, a11, b5; photos in brackets): brow lightness
+L* 31, 30, 31 → 43, 43, 44 (45); contrast 0.76-0.79 → 0.54-0.57 (0.56); `hair.real.brows.hiEnergy` 0.76 → 0.30-0.39.
+`edge.lids` rose (0.09, 0.05, 0.29 → 0.43, 0.21, 0.32; limit 0.3): the lashes now show, on top of the lid's painted shadow.
+
 ## Outputs and privacy
 
 - Share `review/likeness-tests/<run id>/`: `results.json` (per photo and aggregate, pose, raw edge values, GLB

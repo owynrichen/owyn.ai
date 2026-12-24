@@ -358,3 +358,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   the one place his photos and videos are measurably greyer.
 - The default beard is shorter and thinner although that puts it just under the realism checklist's 3 mm apparent height:
   Owyn's eye on his own beard wins over a limit set to catch painted-on beards.
+
+## 2026-12-24: brows and lashes are strands on every tier, placed by the old cards (owyn-9ah.81, .63)
+
+- The cards stay in the GLB as a map of where brows and lashes belong, so no head needs a rebuild. Even the low tier draws
+  strands: a few hundred hairs cost less than they gain, and cards beside strands look like stickers.
+- Brow density, direction and colour are medians measured on Owyn's photos, not a painted look; sliders move from there.
+- Lashes hang on the lid's front edge and a frame turned away from the eyeball, not on skin triangles: lid triangles roll
+  and fold in a blink, which threw the lashes in all directions.

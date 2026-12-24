@@ -238,4 +238,10 @@ function headStats() {
   return { texW: img?.width, texH: img?.height, texelPerMm: med(dens), shells: sg?.instanceCount ?? 0, beardLenMmMedian: L.length ? med(L) : 0, beardLenMmMax: L.length ? Math.max(...L) : 0 };
 }
 
-(window as unknown as { likeness: unknown }).likeness = { load, render, raycast, skinPoints, headStats, ready: true };
+/** The midpoint between the eyeballs, world space. */
+function eyes() {
+  const at = ['eye-L', 'eye-R'].map((n) => model!.getObjectByName(n)!.getWorldPosition(new THREE.Vector3()));
+  return at[0]!.add(at[1]!).multiplyScalar(0.5).toArray();
+}
+
+(window as unknown as { likeness: unknown }).likeness = { load, eyes, render, raycast, skinPoints, headStats, ready: true };

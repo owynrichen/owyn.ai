@@ -191,9 +191,9 @@ Presets: `short-neat` (current), `grown-3cm` (slight wave), `long-curly` (8-10 c
   trim by the lip margin and keep clearance with jawOpen and visemes).
 - **Sideburns**: a blend band where `flow = slerp(scalp_flow, beard_flow, t)` over 15 mm and `length`,
   `radius` and `density` interpolate; no gap, no density dip (Owyn: sideburns currently very patchy).
-- **Brows**: slightly thick: 8-12 mm hairs, ~150/cm² in the body, lift low, flow up-and-out medially then
-  out-and-down, a few longer strays; per Owyn "slightly thick".
-- **Lashes**: unchanged (cards in the edge pass); groom-driven shape later.
+- **Brows**: grown in the client (`src/brows.ts`), as measured on his photos: 5-7.5 mm hairs, 600 per brow, lift low, up
+  and out at the inner end, then sideways, then down at the tail ([client.md](../architecture/client.md), Hair).
+- **Lashes**: grown there too: curved clumps on the lid's front edge, longest over the outer third.
 - **Ears**: 30-60 short (3-6 mm), fine, light hairs on the tragus and in the concha, plus a few on the rim:
   cheap (a handful of cards or strands), and part of "no hair inside the ears".
 - **Neck and hairline**: vellus fringe strands (0.02 mm, 3-5 mm, light) along the hairline and nape: the soft edge.

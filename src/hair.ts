@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
+import { makeBrows } from './brows';
 import { beardAt, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook } from './hairlook';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
@@ -45,8 +46,8 @@ export const HAIR_MELANIN: Record<MelaninRegion, [number, number]> = {
   scalp: [0.17, 0.03],
   beard: [0.15, 0.06], // owyn-9ah.80: a little darker, as measured beside his cheek skin
   moustache: [0.02, 0.018],
-  brows: [0.18, 0.015],
-  lashes: [0.3, 0.0],
+  brows: [0.125, 0.014],
+  lashes: [0.28, 0.02],
   grey: [0.005, 0.0025],
 };
 /** Share of the melanin colour's saturation the scalp hair keeps (measured, owyn-9ah.80). */
@@ -276,13 +277,15 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   // the same beard as real strands (owyn-9ah.62); while they are drawn, the beard and moustache cards are not
   const facial = meshes.find((m) => m.name === 'facial-hair');
   let strands: ReturnType<typeof makeStrands> = null;
-  let cardsLeft = 0; // indices of the facial-hair cards that stay (brows, lashes) while strands are drawn
+  let brows: ReturnType<typeof makeBrows> | undefined;
+  // facial-hair triangles: brows and lashes first, so either part can be left out where strands replace it
+  const fineCards = facial?.geometry.index ? beardLast(facial.geometry) : 0;
   let applied = -1;
   let melanin0: Record<MelaninRegion, [number, number]> = HAIR_MELANIN;
   /** The hair look into uniforms and per-hair attributes; a few ms, only when it changed. */
   function applyLook() {
     applied = lookVersion;
-    const dark = { scalp: look.hairDark, beard: look.beardDark, moustache: look.beardDark, brows: 1, lashes: 1, grey: 1 };
+    const dark = { scalp: look.hairDark, beard: look.beardDark, moustache: look.beardDark, brows: look.browDark, lashes: look.lashDark, grey: 1 };
     MELANIN_REGIONS.forEach((r, i) => uniforms.hairMel.value[i]!.set(...melanin0[r]).multiplyScalar(dark[r]));
     uniforms.hairWarm.value.set(look.hairWarm, look.beardWarm);
     uniforms.hairTips.value.set(look.hairTips, look.beardTips);
@@ -290,10 +293,12 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     uniforms.hairGreyTone.value = look.greyTone;
     for (const c of cardLooks) c?.(look);
     strands?.setLook(look);
+    brows?.setLook(look);
     if (shells?.mesh.visible) shells.setLook(look);
   }
   /**
-   * Beard coat per quality tier: strands, or the fur shells where a tier has none; 'off' = cards only. Nothing is
+   * Beard coat per quality tier: strands, or the fur shells where a tier has none; brows and lashes are strands on every
+   * tier; 'off' = cards only. Nothing is
    * drawn until the first call; the strands are grown then, as many as the tier needs.
    */
   function setBeard(tier: 'high' | 'mid' | 'low' | 'off') {
@@ -301,12 +306,17 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     if (n && shells && (!strands || strands.count < 0.9 * n)) {
       strands?.dispose();
       strands = makeStrands(headMesh!, facial, uniforms, n, look);
-      if (strands && facial && !cardsLeft) cardsLeft = beardLast(facial.geometry);
     }
     if (!strands) n = 0;
     strands?.setCount(n);
     shells?.setCount(tier === 'off' || n ? 0 : SHELLS_BY_TIER[tier]);
-    facial?.geometry.setDrawRange(0, n ? cardsLeft : Infinity);
+    if (tier !== 'off' && brows === undefined) {
+      const at = eyeNodes.flatMap((e) => (e && headMesh?.isMesh ? [headMesh.worldToLocal(e.getWorldPosition(new THREE.Vector3()))] : []));
+      brows = headMesh && at.length === 2 ? makeBrows(headMesh, facial, at, uniforms) : null;
+    }
+    brows?.setTier(tier);
+    const from = brows && tier !== 'off' ? fineCards : 0;
+    facial?.geometry.setDrawRange(from, n ? fineCards - from : Infinity);
     applyLook();
   }
   /** Melanin knobs per region (dev tuning): [eumelanin, pheomelanin]; no effect on heads with painted colours. */
@@ -529,7 +539,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-8' : 'owyn-hair-8');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-9' : 'owyn-hair-9');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -572,11 +582,11 @@ varying float vHairLow;`,
   transformed += bend / wsum * (region * along * along * hairGain);
   // wind (owyn-9ah.46), fixed in the room (src/wind.ts): per-card weight (region) x along^2
   transformed += hairCardWind(hairWindFrame(modelMatrix, transformed, objectNormal), hairWindW.x * hairGain, along, hairWindW.y);
-  // lashes: atlas column 15, rows 0-1 (head_a4_hairtex.py), on cards around an eye (not brows higher up)
+  // lashes: atlas column 15, rows 0-1 (head_a4_hairtex.py; row 0 is at the top, uv.y near 1), on cards around an eye (not brows higher up)
   vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vec3 eye = distance(wp, hairEyes[0]) < distance(wp, hairEyes[1]) ? hairEyes[0] : hairEyes[1];
   vHairLow = smoothstep(0.002, -0.004, wp.y - eye.y); // lower lashes: finer and fainter
-  vHairLash = uv.x >= 0.9375 && uv.y < 0.5 ? (1.0 - smoothstep(0.03, 0.035, distance(wp, eye))) * (1.0 - smoothstep(0.016, 0.02, wp.y - eye.y)) : 0.0;
+  vHairLash = uv.x >= 0.9375 && uv.y >= 0.5 ? (1.0 - smoothstep(0.03, 0.035, distance(wp, eye))) * (1.0 - smoothstep(0.016, 0.02, wp.y - eye.y)) : 0.0;
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -610,11 +620,10 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
         `#if defined(USE_MAP) && defined(HAIR_MELANIN)
 {
   // neutral vertex colours (head-owyn-a8+): the colour is the region's melanin; the texel and vertex colour only
-  // neutral vertex colours (head-owyn-a8+): the colour is the region's melanin; the texel and vertex colour only
   // carry per-strand brightness and root darkening. The atlas's own grey strands (column 13, column 15 rows 2-3) are
   // beard hair like the rest: grey comes in patches (src/hairlook.ts), the same for neighbouring cards
   int col = int(vMapUv.x * 16.0);
-  int region = col < 10 ? 0 : col == 12 ? 2 : col < 14 ? 1 : col == 14 ? 3 : vMapUv.y < 0.5 ? 4 : 1;
+  int region = col < 10 ? 0 : col == 12 ? 2 : col < 14 ? 1 : col == 14 ? 3 : vMapUv.y >= 0.5 ? 4 : 1;
   vec3 tx = sampledDiffuseColor.rgb;
   float tl = dot(tx, vec3(0.2126, 0.7152, 0.0722));
   vec2 mel = hairMel[0];

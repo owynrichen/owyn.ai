@@ -149,6 +149,11 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?greyjaw=` | Grey along the jaw | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
 | `?greysides=` | Grey in the sideburns | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
 | `?greytemples=` | Grey at the temples | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
+| `?browlength=` | Brow length | number 0.4..1.6 (step 0.05) | `1` | live | advanced | 1 = as measured, about 7 mm in the middle of the brow. |
+| `?browdensity=` | Brow thickness | number 0.1..1.6 (step 0.05) | `1` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
+| `?browdark=` | Brow darkness | number 0.1..4 (step 0.05) | `1` | live | advanced | Pigment. 1 = measured, higher = darker. |
+| `?lashlength=` | Lash length | number 0.3..1.5 (step 0.05) | `1` | live | advanced | 1 = about 8 mm on the upper lid, 4 mm on the lower. |
+| `?lashdark=` | Lash darkness | number 0.1..4 (step 0.05) | `1` | live | advanced | Pigment. Higher = darker. |
 
 ## Debug
 

@@ -122,6 +122,9 @@ const EYE_FRAGMENT = /* glsl */ `
   float occ = 1.0;
   // upper lid and lash shadow: deep at the seam, gone ~0.35 rad (4 mm) down; the lower lid casts much less
   occ *= 1.0 - eyeOn.x * 0.5 * ( 1.0 - smoothstep( 0.0, min( 0.26, open * 0.5 ), du ) );
+  // faint streaks past it, where the light comes between the lashes
+  float lash = smoothstep( 0.3, 0.9, 0.5 + 0.5 * sin( az * 88.0 + 2.5 * sin( az * 21.0 ) ) );
+  occ *= 1.0 - eyeOn.x * 0.18 * lash * ( 1.0 - smoothstep( 0.08, min( 0.36, open * 0.7 ), du ) );
   occ *= 1.0 - eyeOn.x * 0.25 * ( 1.0 - smoothstep( 0.0, min( 0.1, open * 0.3 ), dl ) );
   // sclera toward the corners: darker and a little warmer (the lids' shadow and the caruncle's tint)
   float eyeHalf = 0.5 * ( eyeCorners.y - eyeCorners.x );
@@ -151,7 +154,7 @@ function patchEye(m: THREE.Material, uniforms: Record<string, THREE.IUniform>) {
       .replace('#include <common>', `#include <common>\n${EYE_PARS}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${EYE_FRAGMENT}`);
   };
-  m.customProgramCacheKey = () => prevKey() + '|eye-occ-1';
+  m.customProgramCacheKey = () => prevKey() + '|eye-occ-2';
   m.needsUpdate = true;
 }
 

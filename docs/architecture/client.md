@@ -28,6 +28,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
+| `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
@@ -661,7 +662,7 @@ cut the eyeball.
   it doesn't turn with the eyeballs' gaze rotation.
 - **Eyeball shading** (`eyeocc`, `eyeedge`; patched into the eye material, cloned per eye for its own uniforms; no
   extra draw): from the fragment's place in the opening, a soft shadow under the upper lid and lashes (−50 % at the
-  seam, gone ~0.26 rad down) and a lighter one above the lower lid; the catchlight and clearcoat are occluded too, so
+  seam, gone ~0.26 rad down), faint streaks a little further down where light comes between the lashes (−18 %), and a lighter one above the lower lid; the catchlight and clearcoat are occluded too, so
   there is no highlight in the lid's shadow. `eyeedge` darkens and warms the sclera toward the corners.
 - **Occlusion band** (`eyeocc`): a 4-row transparent strip per eye straddling the upper-lid seam (from 0.18 rad onto
   the eyeball, peak just inside the seam, fading over the lid), black with vertex alpha ≤ 0.4 (0.55 x 0.4 on the
@@ -702,10 +703,10 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   each region's fibre colour comes from `HAIR_MELANIN` in `src/hair.ts`, [eumelanin, pheomelanin] on Chiang et al.
   2016's absorption basis (σa = e (0.419, 0.697, 1.37) + p (0.187, 0.4, 1.05); colour = exp(−5.888 √σa), their
   inversion at roughness 0.3); the same absorption tints TT/TRT. Region from the atlas column: scalp (< 10), beard
-  (10–11, 13), moustache (12), brows (14), lashes (15, rows 0–1), grey only through the patches
+  (10–11, 13), moustache (12), brows (14), lashes (15, rows 0–1 = uv.y ≥ 0.5), grey only through the patches
   below (columns 13 and 15, rows 2–3, are beard). Vertex colour and texel carry only per-strand brightness and root darkening.
   Knobs: scalp [0.17, 0.03], beard [0.15, 0.06], moustache [0.02, 0.018] (denser than the beard, so lighter fibres
-  read the same colour; Owyn 2026-12-23), brows [0.18, 0.015], lashes [0.3, 0], grey [0.005, 0.0025];
+  read the same colour; Owyn 2026-12-23), brows [0.125, 0.014], lashes [0.28, 0.02], grey [0.005, 0.0025];
   `setMelanin(region, e, p)` on the hair handle for tuning. Older heads keep their painted vertex colours. The scalp under the hair is
   underpainted with the root colour in the skin texture (`head_a3_skin.py SCALP_HAIR_MIX`), so gaps read as hair.
   Three's `anisotropy` (one GGX lobe) and `sheen` were considered; neither gives the two shifted strand highlights.
@@ -725,7 +726,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     narrower, and are lifted back onto the skull's curve. Hair shadows and baked AO keep the modelled length.
   - *Colour*: darkness scales the melanin, warmth the saturation (fibres scatter light between them, so real hair is
     ashier than one fibre: the scalp keeps 58 % and the beard 55 % of the melanin colour's saturation at the default),
-    plus tip and strand-to-strand variation. Brows and lashes keep theirs.
+    plus tip and strand-to-strand variation. Brows and lashes have their own length, thickness and darkness.
   - *Grey* is a smooth mask of round patches in mirrored pairs (chin corners, moustache, jaw, sideburns, temples), so
     neighbouring hairs share it; "Grey speckle" mixes in per-hair scatter. The GLB's `_beardgrey` map and the atlas's
     own grey strands are ignored.
@@ -758,8 +759,24 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     deeper the coat, the skin's baked AO, melanin colours as below with per-strand brightness.
   - *Undercoat*: the skin under the hair gets one smooth blended tint that follows the density (`beard-undercoat`), so
     there is no dithered edge; it also replaces the scalp's shell undercoat at these tiers.
-  - The facial-hair mesh then draws only brows and lashes (`beardLast()` + draw range). `setBeard(tier)` on the hair
+  - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
+- **Brows and lashes** (`src/brows.ts`, every tier; owyn-9ah.81): strands too, in one extra instanced draw
+  (`brow-strands`) through the beard's `RootMorph` and shader. The GLB's brow and lash cards only say where they belong,
+  so every head with them works with no rebuild; the cards themselves are drawn only in clay (`?clay=1`) or if growing
+  fails.
+  - *Brows*: 1,200 hairs, rooted by the density, edges, direction and length measured on Owyn's photos
+    ([likeness-tests.md](../art/likeness-tests.md#eyebrows-and-eyelashes)), in a frame along the brow's own middle line:
+    inner hairs up and out, the body sideways, the tail down; the lower edge rises and the upper edge lies down so they
+    meet. Neighbours share a lean and tone; tips taper to a point and float up to 0.6 mm. The curve is laid on the skin
+    at its middle and tip and stored in the root triangle's basis, so it follows every key; where a raised brow stretches
+    the skin the hairs keep their length.
+  - *Lashes*: clumps of about 3 hairs (upper 5.8 mm at full length, longest over the outer third; lower 3.2 mm, about
+    40 % as many clumps), rooted on the lid's front edge: the line where the skin turns to face the other lid, which
+    stays on the edge through a blink (the cards' roots don't). Each clump has a frame (along the lid, away from the
+    eyeball's centre, up) recomputed from the morphed lid, so lashes swing down with a blink and can't enter the eye.
+  - *Tiers*: share of brow hairs drawn high 1, mid 0.75, low 0.4, thicker to make up for it; all ~180 lashes on each; 5 segments on high, else 3. No wind.
+  - Checks: `tools/likeness/brow-check.ts` (geometry, every key and combined blinks) and `brow-shots.ts` (clay close-ups).
 - **Beard shells** (`src/beard.ts`, the low tier since owyn-9ah.62; heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
   carries per-vertex `_beard` (density 0..1, also scales the length so the edges are stubble), `_beardgrey`
   (grey-patch share) and `_beardflow` (unit growth direction) on `head`. The client draws the head's beard triangles
@@ -779,7 +796,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   height, per-clump length and tone) and deeper root shading (0.42 → 1).
   Standard lighting, no depth sorting (discard, opaque). The shell mesh is flagged `hairEdge` (not baked, no
   shadows, hidden in clay). Beard cards remain only on the jaw-line silhouette; the moustache stays cards.
-- **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25): each hair mesh is drawn twice. The core pass is
+- **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25; brows and lashes only where their cards are drawn): each hair mesh is drawn twice. The core pass is
   the alpha-to-coverage pass above with its cutoff raised from 0.4 to 0.55 (brows 0.7; beard and moustache, atlas
   columns 10–13, keep the GLB's 0.4: the raised cutoff made them faint, owyn-9ah.36) and depth write; the edge pass
   (a child mesh sharing geometry and morph influences, `renderOrder` 3, no shadow) is alpha-blended with depth test

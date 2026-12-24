@@ -46,6 +46,12 @@ export interface HairLook {
   greyJaw: number;
   greySides: number;
   greyTemples: number;
+  /** brows and lashes: length factor, share of the grown hairs that show (above 1: thicker), pigment factor */
+  browLength: number;
+  browDensity: number;
+  browDark: number;
+  lashLength: number;
+  lashDark: number;
 }
 
 /** Owyn (docs/art/likeness-tests.md § Hair colour has the measurements). */
@@ -55,6 +61,7 @@ export const HAIR_LOOK: Readonly<HairLook> = {
   hairDark: 1, beardDark: 1, hairWarm: 1, beardWarm: 1, hairTips: 0.15, beardTips: 0.15, hairVary: 1, beardVary: 1.35,
   grey: 0.4, greyTone: 1, greySize: 1, greySpeckle: 0.25, greySpread: 25, greyHeight: -98,
   greyChin: 1, greyMoustache: 0, greyJaw: 0, greySides: 0, greyTemples: 0,
+  browLength: 1, browDensity: 1, browDark: 1, lashLength: 1, lashDark: 1,
 };
 
 export const smooth = (a: number, b: number, x: number) => {
