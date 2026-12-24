@@ -68,13 +68,18 @@ providers and `ELEVENLABS_VOICE_ID`. Optional knobs with code defaults (`server/
 (300), `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES` (comma-separated voice commands). The public-site guards (spend cap, limits, Turnstile site key, trusted proxy, moderation) are
 in the ConfigMap too and described in [security.md](security.md). How the engines use them: `docs/architecture/session-protocol.md`.
 
-Local run with the real services, without writing the secrets to disk (bash/zsh):
+Local run with the real services and exactly the prod settings, without writing the secrets to disk:
 
 ```bash
-set -a; eval "$(sops -d --extract '["stringData"]' --output-type dotenv deploy/k8s/overlays/prod/secret.enc.yaml)"
-# plus the non-secret LLM_*/ELEVENLABS_VOICE_ID values from overlays/prod/kustomization.yaml
-set +a; PORT=3100 npm run start      # then: npx tsx scripts/smoke-ws.ts ws://127.0.0.1:3100/ws
+npm run server:prod                  # port 3000 (watch mode); PORT=3100 npm run server:prod for another port
+npm run dev                          # Vite on :5173, proxies /api and /ws
 ```
+
+`scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only, and `scripts/prod-env.ts`
+rebuilds every non-secret value from the base ConfigMap plus the prod overlay's patches (STT, moderation, tools,
+latency knobs...), with local tweaks: the persona from the overlay file, no spend file, localhost origins, a higher
+hourly turn cap. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
+breaks speech-to-text.
 
 ## Persona
 

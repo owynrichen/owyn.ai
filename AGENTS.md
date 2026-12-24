@@ -24,7 +24,8 @@ Read before doing anything:
 ## Commands
 
 ```bash
-npm run server      # session server on :3000 (tsx watch)
+npm run server:prod # session server on :3000 with the prod settings + secrets in memory (sops)
+npm run server      # session server on :3000 with code defaults (no secrets: echo-level only)
 npm run dev         # Vite on :5173, proxies /api and /ws to :3000
 npm run typecheck
 npm run build

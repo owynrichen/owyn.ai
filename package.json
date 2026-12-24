@@ -14,7 +14,8 @@
     "art:paths": "node tools/art-share.mjs paths",
     "art:sync": "node tools/art-share.mjs sync",
     "test": "vitest run",
-    "art:likeness-test": "tsx tools/likeness/run.ts"
+    "art:likeness-test": "tsx tools/likeness/run.ts",
+    "server:prod": "bash scripts/server-prod.sh"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.21",
@@ -34,7 +35,8 @@
     "pngjs": "^7.0.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=26"
