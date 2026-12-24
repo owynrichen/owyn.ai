@@ -342,5 +342,91 @@
     "pause": true
    }
   ]
+ },
+ {
+  "id": "she-judge",
+  "text": "She sells sea shells. Judge Charles chose cheese, and she has very few shoes. Five?",
+  "file": "she-judge.mp3",
+  "words": [
+   {
+    "word": "She",
+    "start": 0,
+    "end": 0.151
+   },
+   {
+    "word": "sells",
+    "start": 0.17433333333333334,
+    "end": 0.488
+   },
+   {
+    "word": "sea",
+    "start": 0.5033333333333333,
+    "end": 0.708
+   },
+   {
+    "word": "shells",
+    "start": 0.7196666666666667,
+    "end": 1.08,
+    "pause": true
+   },
+   {
+    "word": "Judge",
+    "start": 1.1263333333333334,
+    "end": 1.382
+   },
+   {
+    "word": "Charles",
+    "start": 1.3933333333333333,
+    "end": 1.765
+   },
+   {
+    "word": "chose",
+    "start": 1.7843333333333333,
+    "end": 2.136
+   },
+   {
+    "word": "cheese",
+    "start": 2.147666666666667,
+    "end": 2.554,
+    "pause": true
+   },
+   {
+    "word": "and",
+    "start": 2.585,
+    "end": 2.693
+   },
+   {
+    "word": "she",
+    "start": 2.708666666666667,
+    "end": 2.844
+   },
+   {
+    "word": "has",
+    "start": 2.8633333333333333,
+    "end": 3.042
+   },
+   {
+    "word": "very",
+    "start": 3.065,
+    "end": 3.332
+   },
+   {
+    "word": "few",
+    "start": 3.3553333333333333,
+    "end": 3.576
+   },
+   {
+    "word": "shoes",
+    "start": 3.5913333333333335,
+    "end": 4.005,
+    "pause": true
+   },
+   {
+    "word": "Five",
+    "start": 4.051666666666667,
+    "end": 4.551,
+    "pause": true
+   }
+  ]
  }
 ]

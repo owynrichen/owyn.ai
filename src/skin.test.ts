@@ -31,6 +31,30 @@ describe('quality tiers', () => {
 });
 
 describe('bake', () => {
+  it('lights the teeth as seen in an open mouth, not as covered by the closed lips', () => {
+    const root = new THREE.Group();
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.004));
+    head.name = 'head';
+    head.position.z = 0.02;
+    // "opening" moves the slab up out of the way
+    const up = new Float32Array(head.geometry.getAttribute('position').count * 3).map((_, i) => (i % 3 === 1 ? 0.5 : 0));
+    head.geometry.morphAttributes.position = [new THREE.BufferAttribute(up, 3)];
+    head.morphTargetDictionary = { lipUpperUp: 0 };
+    const part = (name: string) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.01));
+      m.name = name;
+      return m;
+    };
+    const [teeth, other] = [part('teeth-upper'), part('other')];
+    root.add(head, teeth, other);
+    bakeHead(root);
+    const front = (m: THREE.Mesh) => {
+      const [n, ao] = [m.geometry.getAttribute('normal'), m.geometry.getAttribute('aoBake')];
+      return Math.max(...Array.from({ length: n.count }, (_, i) => (n.getZ(i) > 0.9 ? ao.getX(i) : 0)));
+    };
+    expect(front(teeth)).toBeGreaterThan(0.9);
+    expect(front(other)).toBeLessThan(0.6);
+  });
   it('occludes a vertex in a concave fold more than one in the open', () => {
     const root = new THREE.Group();
     // a "head" sphere and a slab right in front of its +z pole; a -z pole stays open

@@ -10,6 +10,8 @@ const FIGHTS = ['jawOpen', 'mouthPressLeft', 'mouthPressRight', 'mouthRollLower'
 const CORNERS = ['mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthDimpleLeft', 'mouthDimpleRight'];
 /** the jawOpen that lipSeal = 1 cancels at the lips (SEAL_JAW in tools/blender/mouth_keys.py) */
 export const SEAL_JAW = 0.4;
+/** the jawOpen lipTuck is shaped for: the upper teeth rest on the lip there (TUCK_JAW in tools/blender/mouth_keys.py) */
+export const TUCK_JAW = 0.1;
 /** jaw spring stiffness (rad/s, critically damped) and top speed (jawOpen per second: about 0.25 m/s at the chin) */
 const JAW_OMEGA = 100;
 const JAW_SPEED = 8;

@@ -24,14 +24,15 @@ import numpy as np
 NEW = ("lipRound lipSpread lipClosed lipSeal lipTuck lipFlare lipUpperUp lipLowerDown "
        "tongueTipUp tongueTipForward tongueBack").split()
 SEAL_JAW = 0.4                                             # jawOpen that lipSeal 1 cancels at the lips
+TUCK_JAW = 0.1                                             # jawOpen that lipTuck is made for (src/mouth.ts)
 VIS = {
     "viseme_sil": {},
     "viseme_PP": {"lipClosed": 1.0},
-    "viseme_FF": {"lipTuck": 1.0, "jawOpen": 0.04},
+    "viseme_FF": {"lipTuck": 1.0, "jawOpen": TUCK_JAW},
     "viseme_TH": {"tongueTipForward": 1.0, "jawOpen": 0.17, "lipUpperUp": 0.3, "lipLowerDown": 0.2},
     "viseme_DD": {"tongueTipUp": 1.0, "jawOpen": 0.12, "lipSpread": 0.15, "lipUpperUp": 0.3, "lipLowerDown": 0.3},
     "viseme_kk": {"tongueBack": 1.0, "jawOpen": 0.2, "lipSpread": 0.15, "lipUpperUp": 0.3, "lipLowerDown": 0.2},
-    "viseme_CH": {"lipFlare": 1.0, "jawOpen": 0.05, "tongueTipUp": 0.4},
+    "viseme_CH": {"lipFlare": 1.0, "jawOpen": 0.03, "tongueTipUp": 0.4},
     "viseme_SS": {"lipSpread": 0.5, "jawOpen": 0.03, "lipUpperUp": 0.45, "lipLowerDown": 0.55},
     "viseme_nn": {"tongueTipUp": 1.0, "jawOpen": 0.14, "lipSpread": 0.1, "lipUpperUp": 0.3, "lipLowerDown": 0.2},
     "viseme_RR": {"lipRound": 0.45, "lipFlare": 0.3, "jawOpen": 0.1, "tongueBack": 0.3},
@@ -42,7 +43,11 @@ VIS = {
     "viseme_U": {"jawOpen": 0.08, "mouthPucker": 1.0, "lipSeal": 0.08},
 }
 P0 = {"JAW_SLIDE": 0.005, "EDGE": -0.0003, "BACK_DROP": 0.75, "TONGUE_X": 0.84, "TONGUE_BACK": 0.003,
-      "TONGUE_DOWN": 0.002}
+      "TONGUE_DOWN": 0.002,
+      "TUCK_ROLL": 42, "TUCK_BEHIND": 0.0006, "TUCK_ABOVE": 0.0008, "TUCK_NEAR": 0.007, "TUCK_REACH": 0.024,
+      "TUCK_SHOW": 0.0048,
+      "FLARE_SQUARE": 3, "FLARE_REACH": 0.017, "FLARE_IN": 0.85, "FLARE_PK": 0.6, "FLARE_FWD": 0.0018,
+      "FLARE_UP": 0.0062, "FLARE_DOWN": 0.0002}
 
 
 def smooth(t):
@@ -130,7 +135,6 @@ def compute(M, params=None):
     zs = np.interp(X, bx, seam[:, 1])
     stom = float(np.interp(0, bx, seam[:, 1]))
     mid = np.abs(X) < 0.008
-    edge_y = float(Y[s_lo][np.abs(X[s_lo]) < 0.008].mean())   # wet line of the lower lip
     a = np.clip(np.abs(X) / xc, 0, 1.3)
     bow = np.clip(1 - a ** 2.4, 0, 1)                     # full in the middle, 0 at the corners
     fall = lambda d0, d1: 1 - smooth((dist - d0) / (d1 - d0))
@@ -166,7 +170,13 @@ def compute(M, params=None):
     sm = _relax(K["mouthSmileLeft"] + K["mouthSmileRight"], e, n, 1)
     H["lipRound"] = ax(pk, (0.8, 0.5, 0.4)) + np.c_[fn2[:, 0], 0.25 * fn2[:, 1], fn2[:, 2] * (0.7 * U + 0.35 * LO)]
     H["lipSpread"] = 0.75 * st + 0.2 * sm
-    H["lipFlare"] = ax(pk, (0.55, 0.3, 0.2)) + ax(fn2, (1, 0.45, 0.6))
+    # CH/SH: not a small O. The corners come in only a little and the lips turn out all along their width (a flat, nearly
+    # square opening), so that the closed teeth show between them.
+    square = np.clip(1 - np.clip(a, 0, 1) ** p["FLARE_SQUARE"], 0, 1)
+    out_ = fall(0.002, p["FLARE_REACH"]) * square
+    H["lipFlare"] = (ax(pk, (p["FLARE_IN"], p["FLARE_PK"], 0.1))
+                     + skin(U * out_, (0, -p["FLARE_FWD"], p["FLARE_UP"]))
+                     + skin(LO * out_, (0, -p["FLARE_FWD"], -p["FLARE_DOWN"])))
     # bilabial: both lips meet on the seam, slightly flattened and rolled in
     near = fall(0.003, 0.014)
     dz = np.clip(zs - Z, -0.012, 0.012)
@@ -178,15 +188,28 @@ def compute(M, params=None):
     lj, uj = [np.stack([np.interp(X, bx, q[:, c]) for c in range(3)], 1) for q in (lj, uj)]
     meet = uj + 0.28 * (lj - uj)
     H["lipSeal"] = SEAL_JAW * fall(0.004, 0.026)[:, None] * (U[:, None] * (meet - uj) + LO[:, None] * (meet - lj))
-    # F/V: the wet line of the lower lip comes back and up under the upper incisors; the upper lip clears them
-    yt = yf - 0.0009 - edge_y
-    tb = np.clip(1 - np.clip(np.abs(X) / (xc * 0.95), 0, 1) ** 3, 0, 1)
-    tuck = LO * tb
-    H["lipTuck"] = (skin(tuck * fall(0.004, 0.02), (0, yt, 0)) + skin(tuck * fall(0.006, 0.02), (0, 0, 0.0014))
-                    + skin(U * bow * fall(0.006, 0.022), (0, -0.0008, 0.0018)))
+    # F/V: the lower lip rolls in (its red turns up and back) until its wet line sits just behind and above the upper
+    # incisors' edge, which then rests on the lip; the upper lip lifts clear of the teeth. The shape is made for the
+    # jaw at TUCK_JAW (room for the lip between the incisors), so it already contains the lift that takes.
+    front_t = (TU[:, 1] < yf + 0.012)
+    arch = []
+    for x in bx:
+        near_x = np.where(front_t & (np.abs(TU[:, 0] - x) < 0.003))[0]
+        if len(near_x):
+            ze = TU[near_x, 2].min()
+            arch.append((x, TU[near_x[TU[near_x, 2] < ze + 0.001], 1].min(), ze))
+    arch = np.array(arch)
+    ce = [np.interp(X, arch[:, 0], arch[:, c]) for c in (1, 2)]  # the edge in front of each vertex: y, z
+    wet = np.array([np.average(Y[s_lo], weights=np.exp(-((X[s_lo] - x) / 0.003) ** 2)) for x in bx])
+    f0, h0 = np.interp(X, bx, wet) - Y, Z - zs               # in front of / above the wet line
+    c, q = np.cos(np.radians(p["TUCK_ROLL"])), np.sin(np.radians(p["TUCK_ROLL"]))
+    goal = np.c_[X, ce[0] + p["TUCK_BEHIND"] - (f0 * c - h0 * q), ce[1] + p["TUCK_ABOVE"] + h0 * c + f0 * q]
+    tb = np.clip(1 - np.clip(np.abs(X) / (xc * 0.95), 0, 1) ** 4, 0, 1)
+    H["lipTuck"] = ((LO * tb * fall(p["TUCK_NEAR"], p["TUCK_REACH"]))[:, None] * (goal - B - TUCK_JAW * jaw)
+                    + skin(U * np.clip(1 - a ** 2.2, 0, 1) * fall(0.007, 0.024), (0, -0.0006, p["TUCK_SHOW"])))
     H["lipUpperUp"] = skin(U * np.clip(1 - a ** 2, 0, 1) * fall(0.007, 0.024), (0, -0.0004, 0.0045))
     H["lipLowerDown"] = skin(LO * bow * fall(0.007, 0.024), (0, -0.0004, -0.005))
-    for k in ("lipClosed", "lipTuck", "lipUpperUp", "lipLowerDown"):
+    for k in ("lipClosed", "lipTuck", "lipFlare", "lipUpperUp", "lipLowerDown"):
         H[k] = _relax(H[k], e, n, 2 if k != "lipClosed" else 1)
 
     # ------------------------------------------------------------ tongue
@@ -236,7 +259,7 @@ def compute(M, params=None):
             kk[v] = sum((m * kk[k] for k, m in mix.items()), zero[q])
     info = {"mouth_half_width_mm": round(xc * 1000, 1), "stomion_z_mm": round(stom * 1000, 1),
             "upper_teeth_drop_mm": round(drop * 1000, 1), "seam_verts": int(len(seeds)),
-            "tuck_back_mm": round(yt * 1000, 1), "tongue_reach_mm": round(reach * 1000, 1)}
+            "tuck_back_mm": round(float(H["lipTuck"][s_lo, 1].max()) * 1000, 1), "tongue_reach_mm": round(reach * 1000, 1)}
     return out, info
 
 

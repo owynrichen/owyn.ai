@@ -3,7 +3,7 @@ import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
 import { beats, prosodyAt } from '../prosody';
 import { closureShift, DEFAULT_LIPSYNC, Envelope, lipChannels, lipSyncOptions, lipWeights, rigOf } from '../lipsync';
-import { MouthDriver, SEAL_JAW } from '../mouth';
+import { MouthDriver, SEAL_JAW, TUCK_JAW } from '../mouth';
 
 const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0, variation: 0 };
 const ch = (track: Viseme[], t: number, env?: Envelope) => lipChannels(track, t, NO_AHEAD, env);
@@ -79,6 +79,31 @@ describe('bilabial closure', () => {
     const env = envFrom((t) => (t > 0.27 && t < 0.31 ? 0.01 : 1), 0.6);
     expect(closureShift(env, 0.2, 0.26)).toBeCloseTo(0.06, 1);
     expect(lipWeights(track, 0.29, NO_AHEAD, env).viseme_PP).toBeGreaterThan(0.9);
+  });
+});
+
+describe('f/v and ch/sh', () => {
+  const p = (t: number, viseme: string, phoneme: string): Viseme => ({ t, viseme: `viseme_${viseme}`, weight: 1, phoneme });
+  const rig = { ...NO_AHEAD, rig: 'lipkeys' as const };
+  const quiet = envFrom((t) => (t > 0.2 && t < 0.4 ? 0.01 : 1), 0.8);
+  it('tucks at the jaw the key is made for, between open vowels and when quiet', () => {
+    const track = [p(0, 'aa', 'AA'), p(0.25, 'FF', 'V'), p(0.33, 'aa', 'AA'), p(0.6, 'sil', '')];
+    for (const env of [undefined, quiet]) {
+      const w = lipWeights(track, 0.29, rig, env);
+      expect(w.lipTuck).toBeGreaterThan(0.95);
+      expect(w.jawOpen).toBeCloseTo(TUCK_JAW, 2);
+    }
+  });
+  it('holds even a very short f/v long enough to be seen', () => {
+    const track = [p(0, 'aa', 'AA'), p(0.25, 'FF', 'V'), p(0.28, 'aa', 'AA'), p(0.6, 'sil', '')];
+    for (const t of [0.23, 0.265, 0.3]) expect(ch(track, t)!.lips.tuck).toBeGreaterThan(0.95);
+  });
+  it('flares ch/sh over closed teeth without rounding, through the silent start of the sound', () => {
+    const track = [p(0, 'aa', 'AA'), p(0.25, 'CH', 'CH'), p(0.37, 'aa', 'AA'), p(0.6, 'sil', '')];
+    const c = ch(track, 0.31, quiet)!;
+    expect(c.lips.flare).toBeGreaterThan(0.65);
+    expect(c.lips.round + c.lips.pucker).toBe(0);
+    expect(c.jaw).toBeLessThan(0.08);
   });
 });
 

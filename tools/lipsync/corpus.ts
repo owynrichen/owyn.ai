@@ -13,6 +13,7 @@ const SENTENCES: Array<[string, string]> = [
   ['five-fish', 'Five vivid fish flew over the very first wave. Think about this: three things, then the other thing.'],
   ['blue-shoes', 'Who knew you could choose blue shoes, or go home slowly through the snow?'],
   ['hi-owyn', "Hi, I'm Owyn. Really, I'd rather read a little longer, honestly. Oh, wow, that's great!"],
+  ['she-judge', 'She sells sea shells. Judge Charles chose cheese, and she has very few shoes. Five?'],
 ];
 export const CORPUS_DIR = 'tools/lipsync/corpus';
 export const CORPUS_JSON = `${CORPUS_DIR}/corpus.json`;

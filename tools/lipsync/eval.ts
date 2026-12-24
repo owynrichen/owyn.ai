@@ -9,13 +9,18 @@ import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } fro
 import { MouthDriver } from '../../src/mouth.ts';
 import { ALIGNMENTS, type Alignments } from './align.ts';
 import { decodeAll, loadClips, type Clip } from './audio.ts';
-import { loadLandmarks, type Pose } from './landmarks.ts';
+import { loadLandmarks, POSES, type Pose } from './landmarks.ts';
 
 export const FPS = 60;
 /** the face while speaking (src/life.ts EXPRESSIONS.speaking): speech layers on it */
 const EXPRESSION: Record<string, number> = { mouthSmileLeft: 0.1, mouthSmileRight: 0.1, browInnerUp: 0.05 };
 /** lip gap (mm over neutral) that reads as closed */
 export const CLOSED = 1;
+/** F/V as a viewer sees it: the upper incisors rest on the lower lip (mm), enough of them shows, for long enough (s) */
+const TUCKED = (p: Pose) => p.bite <= 1 && p.show >= 1.5;
+const TUCK_SEEN = 0.06;
+/** CH/SH/ZH/JH: lips out, a flat opening narrower than neutral, over teeth that are together and visible */
+const FLARED = (p: Pose) => p.protr >= 3 && p.square >= 0.75 && p.width >= 0.62 && p.width <= 0.9 && p.jaw <= 2 && p.show >= 1.5;
 
 export type Frame = { t: number; w: Record<string, number>; p: Pose };
 
@@ -78,7 +83,8 @@ function correlate(env: number[], y: number[]): { r: number; lag: number } {
 
 export type Tokens = {
   closure: Array<{ hit: number; err: number }>;
-  ff: Array<{ dist: number }>;
+  ff: Array<{ dist: number; bite: number; show: number; held: number }>;
+  ch: Array<{ ok: boolean; square: number; jaw: number }>;
   round: Array<{ width: number; protr: number }>;
   stress: { s: number[]; u: number[]; sj: number[]; uj: number[] };
   peaks: Record<string, number[]>;
@@ -86,7 +92,7 @@ export type Tokens = {
 
 export function measureClip(frames: Frame[], phones: Array<[string, number, number]>, env: number[]) {
   const win = (s: number, e: number, pad: number) => frames.filter((f) => f.t >= s - pad && f.t <= e + pad);
-  const tokens: Tokens = { closure: [], ff: [], round: [], stress: { s: [], u: [], sj: [], uj: [] }, peaks: {} };
+  const tokens: Tokens = { closure: [], ff: [], ch: [], round: [], stress: { s: [], u: [], sj: [], uj: [] }, peaks: {} };
   for (const [ph, s, e] of phones) {
     const p = ph.replace(/\d$/, '');
     const stress = ph.match(/\d$/)?.[0];
@@ -104,7 +110,15 @@ export function measureClip(frames: Frame[], phones: Array<[string, number, numb
       const run = runs.sort((a, b) => Math.abs((a[0] + a[1]) / 2 - c) - Math.abs((b[0] + b[1]) / 2 - c))[0];
       tokens.closure.push({ hit, err: run ? ((run[0] + run[1]) / 2 - c) * 1000 : NaN });
     }
-    if (p === 'F' || p === 'V') tokens.ff.push({ dist: min(win(s, e, 0.025).map((f) => f.p.teethDist)) });
+    const at = frames.reduce((a, b) => (Math.abs(b.t - c) < Math.abs(a.t - c) ? b : a));
+    if (p === 'F' || p === 'V') {
+      // the longest run of tucked frames
+      let run = 0;
+      let held = 0;
+      for (const f of win(s, e, 0.03)) held = Math.max(held, (run = TUCKED(f.p) ? run + 1 / FPS : 0));
+      tokens.ff.push({ dist: min(win(s, e, 0.025).map((f) => f.p.teethDist)), bite: at.p.bite, show: at.p.show, held });
+    }
+    if (p === 'CH' || p === 'SH' || p === 'ZH' || p === 'JH') tokens.ch.push({ ok: FLARED(at.p), square: at.p.square, jaw: at.p.jaw });
     if (p === 'OW' || p === 'UW' || p === 'UH' || p === 'AO' || p === 'W') {
       const w = win(s, e, 0.03);
       tokens.round.push({ width: min(w.map((f) => f.p.width)), protr: max(w.map((f) => f.p.protr)) });
@@ -145,6 +159,7 @@ export type Summary = Record<string, number>;
 export function summarise(rows: ReturnType<typeof measureClip>[]): Summary {
   const closure = rows.flatMap((r) => r.tokens.closure);
   const ff = rows.flatMap((r) => r.tokens.ff);
+  const ch = rows.flatMap((r) => r.tokens.ch);
   const round = rows.flatMap((r) => r.tokens.round);
   const st = (k: 's' | 'u' | 'sj' | 'uj') => rows.flatMap((r) => r.tokens.stress[k]);
   const peaks: Record<string, number[]> = {};
@@ -156,8 +171,13 @@ export function summarise(rows: ReturnType<typeof measureClip>[]): Summary {
     'closure p/b/m closed %': n(pct(closure.map((c) => !!c.hit)), 1),
     'closure centre |err| ms': n(mean(closure.map((c) => Math.abs(c.err)).filter(Number.isFinite)), 1),
     'closure centre within 25 ms %': n(pct(closure.map((c) => Math.abs(c.err) <= 25 && !!c.hit)), 1),
-    'f/v lip within 2 mm of teeth %': n(pct(ff.map((f) => f.dist <= 2)), 1),
-    'f/v lip-teeth mm': n(mean(ff.map((f) => f.dist))),
+    'f/v tucked, seen >= 60 ms %': n(pct(ff.map((f) => f.held >= TUCK_SEEN - 1e-6)), 1),
+    'f/v incisors to lip mm (mid-phone)': n(mean(ff.map((f) => f.bite))),
+    'f/v upper teeth shown mm': n(mean(ff.map((f) => f.show))),
+    'f/v any lip vertex within 2 mm % (old)': n(pct(ff.map((f) => f.dist <= 2)), 1),
+    'ch/sh/zh/jh flared %': n(pct(ch.map((c) => c.ok)), 1),
+    'ch/sh squareness': n(mean(ch.map((c) => c.square).filter(Number.isFinite))),
+    'ch/sh jaw mm': n(mean(ch.map((c) => c.jaw))),
     'rounded width % of neutral': n(mean(round.map((r) => r.width)) * 100, 1),
     'rounded protrusion mm': n(mean(round.map((r) => r.protr))),
     'aperture r': n(mean(rows.map((r) => r.open.r).filter(Number.isFinite))),
@@ -174,6 +194,7 @@ export function summarise(rows: ReturnType<typeof measureClip>[]): Summary {
     'lip asymmetry %': n(mean(rows.map((r) => r.asym).filter(Number.isFinite)) * 100, 1),
     'tokens p/b/m': closure.length,
     'tokens f/v': ff.length,
+    'tokens ch/sh/zh/jh': ch.length,
     'tokens rounded': round.length,
   };
 }
@@ -200,9 +221,8 @@ if (process.argv[1]?.endsWith('eval.ts')) {
     rows.push({ clip: c, m: measureClip(frames, align[c.id]!, envelopeRms(a.pcm, a.rate)) });
     if (!out) continue;
     const keys = [...new Set(frames.flatMap((f) => Object.keys(f.w)))].sort();
-    const poses = Object.keys(frames[0]!.p) as Array<keyof Pose>;
-    writeFileSync(`${out}/${c.id}.csv`, ['t', ...poses, ...keys].join(',') + '\n' +
-      frames.map((f) => [f.t.toFixed(3), ...poses.map((k) => f.p[k].toFixed(3)), ...keys.map((k) => (f.w[k] ?? 0).toFixed(3))].join(',')).join('\n') + '\n');
+    writeFileSync(`${out}/${c.id}.csv`, ['t', ...POSES, ...keys].join(',') + '\n' +
+      frames.map((f) => [f.t.toFixed(3), ...POSES.map((k) => f.p[k].toFixed(3)), ...keys.map((k) => (f.w[k] ?? 0).toFixed(3))].join(',')).join('\n') + '\n');
   }
   const summary = Object.fromEntries((['all', 'live', 'prebaked'] as const).map((set) => [set, summarise(rows.filter((r) => set === 'all' || r.clip.set === set).map((r) => r.m))]));
   console.log(`${headFile} (rig ${o.rig}): ${clips.length} clips; landmarks ${JSON.stringify(head.info)}`);

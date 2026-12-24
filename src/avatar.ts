@@ -13,7 +13,7 @@ import type { ConvState } from './state';
 import { setupEyes } from './eyes';
 import { SHELLS_BY_TIER } from './beard';
 import { setupLighting, studio, type ToneMap } from './lighting';
-import { bakeHead, DETAIL_URL, faceFrame, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
+import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { measureNeck } from './orbit-frame';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
@@ -294,7 +294,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // clay hair is opaque cards (no alpha test), so it would cast solid slabs
       // eyes only receive (a cornea sphere shadowing itself acnes)
       mesh.castShadow = !(opts.clay === true && /hair/i.test(mesh.name)) && !/^eye/i.test(mesh.name) && !mesh.userData.hairEdge && !mesh.userData.eyeBand;
-      mesh.receiveShadow = true;
+      // the shadow map is too coarse for a mouth: the lips' shadow blacks out the front teeth, so they use the baked AO
+      mesh.receiveShadow = !isTeeth(mesh);
       if (mesh !== head && mesh.geometry.getAttribute('aoBake')) others.push(mesh);
     });
     const eyeOcc = setupEyes(model);
@@ -311,7 +312,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           const mat = m.material as THREE.Material;
           if (done.has(mat)) continue;
           done.add(mat);
-          patchAo(mat);
+          patchAo(mat, isTeeth(m) ? 0.8 : 0.4);
         }
       }
       eyeOcc?.set(f);

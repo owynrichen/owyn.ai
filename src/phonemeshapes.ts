@@ -27,10 +27,12 @@ const free = { lipDom: 0.25, jawDom: 0.6 };
 const tip = (jaw: number): Shape => ({ jaw, lips: { spread: 0.15, upper: 0.25, lower: 0.25 }, tongue: { tip: 1 }, ...free });
 const velar: Shape = { jaw: 0.18, lips: { spread: 0.1, upper: 0.2, lower: 0.2 }, tongue: { back: 1 }, ...free };
 const bilabial: Shape = { jaw: 0.08, lips: { closed: 1 }, lipDom: 4, jawDom: 0.6 };
-const labiodental: Shape = { jaw: 0.06, lips: { tuck: 1 }, lipDom: 4, jawDom: 1 };
+// the jaw is TUCK_JAW (mouth.ts), which the rig enforces: any wider and the lip can't reach the teeth
+const labiodental: Shape = { jaw: 0.1, lips: { tuck: 1 }, lipDom: 4, jawDom: 2 };
 const dental: Shape = { jaw: 0.16, lips: { upper: 0.3, lower: 0.25 }, tongue: { forward: 1 }, lipDom: 0.5 };
 const sibilant: Shape = { jaw: 0.03, lips: { spread: 0.4, upper: 0.4, lower: 0.45 }, lipDom: 0.8 };
-const palatal: Shape = { jaw: 0.07, lips: { flare: 1, round: 0.3 }, tongue: { tip: 0.4 }, lipDom: 2 };
+// lips out and square over closed teeth: no rounding (a small O reads as "oh"), and the teeth stay together
+const palatal: Shape = { jaw: 0.03, lips: { flare: 1 }, tongue: { tip: 0.4 }, lipDom: 4, jawDom: 3 };
 
 export const SHAPES: Record<string, Shape> = {
   AA: { jaw: 0.55, lips: { upper: 0.4, lower: 0.35 } },

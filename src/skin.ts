@@ -36,21 +36,37 @@ const GRID = 96;
 
 type Grid = { occ: Float32Array; min: THREE.Vector3; cell: number };
 
+type Pose = Record<string, number>;
+
+const morphDelta = new THREE.Vector3();
+/** vertex `i` of a mesh in world space, with morph targets at `pose` */
+function vertexAt(mesh: THREE.Mesh, i: number, out: THREE.Vector3, pose?: Pose) {
+  out.fromBufferAttribute(mesh.geometry.getAttribute('position'), i);
+  for (const k in pose) {
+    const idx = mesh.morphTargetDictionary?.[k];
+    const target = idx === undefined ? undefined : mesh.geometry.morphAttributes.position?.[idx];
+    if (target) out.addScaledVector(morphDelta.fromBufferAttribute(target, i), pose[k]!);
+  }
+  return out.applyMatrix4(mesh.matrixWorld);
+}
+
 /** Voxelises triangles (world space) into an occupancy grid; `weight` < 1 for see-through geometry (hair cards). */
-function voxelise(meshes: Array<{ mesh: THREE.Mesh; weight: number }>, box: THREE.Box3): Grid {
+function voxelise(meshes: Array<{ mesh: THREE.Mesh; weight: number }>, box: THREE.Box3, pose?: Pose): Grid {
   const size = box.getSize(new THREE.Vector3());
   const cell = Math.max(size.x, size.y, size.z) / GRID;
   const occ = new Float32Array(GRID * GRID * GRID);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
+  const bounds = new THREE.Box3();
   for (const { mesh, weight } of meshes) {
     const pos = mesh.geometry.getAttribute('position');
     const idx = mesh.geometry.getIndex();
     const tri = idx ? idx.count / 3 : pos.count / 3;
     const at = (i: number) => (idx ? idx.getX(i) : i);
     for (let t = 0; t < tri; t++) {
-      a.fromBufferAttribute(pos, at(t * 3)).applyMatrix4(mesh.matrixWorld);
-      b.fromBufferAttribute(pos, at(t * 3 + 1)).applyMatrix4(mesh.matrixWorld);
-      c.fromBufferAttribute(pos, at(t * 3 + 2)).applyMatrix4(mesh.matrixWorld);
+      vertexAt(mesh, at(t * 3), a, pose);
+      vertexAt(mesh, at(t * 3 + 1), b, pose);
+      vertexAt(mesh, at(t * 3 + 2), c, pose);
+      if (!bounds.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c).intersectsBox(box)) continue;
       const steps = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / (cell * 0.5)));
       for (let i = 0; i <= steps; i++)
         for (let j = 0; j <= steps - i; j++) {
@@ -149,9 +165,17 @@ function curvature(mesh: THREE.Mesh) {
   return { P, N, curv: Array.from({ length: n }, (_, i) => sum[root[i]!]! / Math.max(1, cnt[root[i]!]!)) };
 }
 
+export const isTeeth = (m: THREE.Mesh) => /^teeth/.test(m.name);
+/** lips parted all round, whichever keys the head has (tools/blender/mouth_keys.py, or ARKit's) */
+const openPose = (head: THREE.Mesh): Pose =>
+  head.morphTargetDictionary && 'lipUpperUp' in head.morphTargetDictionary
+    ? { jawOpen: 0.3, lipUpperUp: 1, lipLowerDown: 1 }
+    : { jawOpen: 0.3, mouthUpperUpLeft: 0.7, mouthUpperUpRight: 0.7, mouthLowerDownLeft: 0.7, mouthLowerDownRight: 0.7 };
+
 /**
  * Bakes a `skinBake` vertex attribute (ao, curvature, thickness; 0..1) onto the head and an `aoBake` (ao) onto the
- * eyes, teeth and tongue, from the rest pose. Roughly 30-80 ms on a phone for the 5k-vertex head.
+ * eyes, teeth and tongue, from the rest pose; the teeth with the mouth open, the only time they're seen (at rest the
+ * lips cover them, which would bake them black). Roughly 30-80 ms on a phone for the 5k-vertex head.
  */
 export function bakeHead(root: THREE.Object3D) {
   const t0 = performance.now();
@@ -180,16 +204,24 @@ export function bakeHead(root: THREE.Object3D) {
   }
   head.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 3));
 
+  // the mouth has its own grid: about 1 mm cells, the whole head's are 3 mm
+  const mouth = meshes.filter((m) => isTeeth(m) || m.name === 'tongue');
+  const open = openPose(head);
+  const mouthBox = new THREE.Box3();
+  for (const m of mouth) mouthBox.expandByObject(m);
+  const mouthGrid = mouth.some(isTeeth) ? voxelise([head, ...mouth].map((mesh) => ({ mesh, weight: 1 })), mouthBox.expandByScalar(0.025), open) : null;
+
   const v = new THREE.Vector3(), n = new THREE.Vector3();
   for (const m of meshes) {
     if (m === head || isHair(m) || !m.geometry.getAttribute('normal')) continue;
     const pos = m.geometry.getAttribute('position'), nrm = m.geometry.getAttribute('normal');
     const nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+    const teethGrid = isTeeth(m) ? mouthGrid : null;
     const ao = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      vertexAt(m, i, v, teethGrid ? open : undefined);
       n.fromBufferAttribute(nrm, i).applyMatrix3(nm).normalize();
-      ao[i] = occlusion(all, v, n, AO_DIST);
+      ao[i] = occlusion(teethGrid ?? all, v, n, AO_DIST);
     }
     m.geometry.setAttribute('aoBake', new THREE.BufferAttribute(ao, 1));
   }
@@ -467,8 +499,11 @@ const SKIN_AO_FRAGMENT = /* glsl */ `
 #endif
 `;
 
-/** Baked AO (`aoBake` attribute) on eyes, teeth and tongue: darker mouth interior and eye corners. */
-export function patchAo(m: THREE.Material) {
+/**
+ * Baked AO (`aoBake` attribute) on eyes, teeth and tongue: darker mouth interior and eye corners. `direct`: how much of
+ * it the direct light gets too.
+ */
+export function patchAo(m: THREE.Material, direct = 0.4) {
   const prev = m.onBeforeCompile;
   const prevKey = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {
@@ -481,10 +516,10 @@ export function patchAo(m: THREE.Material) {
       `#include <aomap_fragment>
       reflectedLight.indirectDiffuse *= vAoBake;
       reflectedLight.indirectSpecular *= vAoBake * vAoBake;
-      reflectedLight.directDiffuse *= mix( 1.0, vAoBake, 0.4 );
+      reflectedLight.directDiffuse *= mix( 1.0, vAoBake, ${direct.toFixed(2)} );
       reflectedLight.directSpecular *= vAoBake;`,
     );
   };
-  m.customProgramCacheKey = () => prevKey() + '|ao-bake:' + m.type;
+  m.customProgramCacheKey = () => prevKey() + '|ao-bake:' + direct + m.type;
   m.needsUpdate = true;
 }

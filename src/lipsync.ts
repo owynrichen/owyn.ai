@@ -6,7 +6,7 @@
 // speech drops the jaw further, and the lips keep their shape when it is quiet. A rig turns the channels into the
 // head's morph targets.
 import type { Viseme } from '../shared/protocol';
-import { SEAL_JAW } from './mouth';
+import { SEAL_JAW, TUCK_JAW } from './mouth';
 import { shapeOf, type LipShape, type TongueShape } from './phonemeshapes';
 import { refinedOnset } from './timing';
 
@@ -188,6 +188,8 @@ function jitter(v: Viseme): number {
 
 /** how much of a vowel's jaw an unstressed (0), secondary (2) or stressed (1) syllable gets */
 const STRESS_JAW: Record<number, number> = { 0: 0.55, 1: 1.05, 2: 0.75 };
+/** F/V hold the tuck at least this long (s): shorter ones in quick speech would be gone before they're seen */
+const TUCK_HOLD = 0.08;
 /** rounding is prepared this much earlier than other shapes */
 const ROUND_AHEAD = 2.2;
 const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower'] as const;
@@ -228,6 +230,11 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
       start += shift - pad;
       end += shift + pad;
     }
+    if (shape?.lips?.tuck) {
+      const pad = Math.max(0, TUCK_HOLD - (end - start)) / 2;
+      start -= pad;
+      end += pad;
+    }
     const raw = dominance(tt, start, end, attack, release);
     const rounds = !!(shape?.lips?.round || shape?.lips?.pucker);
     const early = rounds ? dominance(tt, start, end, attack * ROUND_AHEAD, release) : raw;
@@ -267,20 +274,23 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
   for (const k of LIP_KEYS) lips[k] /= Math.max(1, k === 'round' || k === 'pucker' ? roundTotal : lipTotal);
 
   // the audio: louder speech drops the jaw further, silence keeps the mouth shut; the lips only need a voice, and
-  // shape more with effort (loudness and brightness). Closures are left alone: they're quiet by nature. The mouth may
-  // open ahead of the sound (anticipation) and closes only once the sound has stopped.
+  // shape more with effort (loudness and brightness). Closures are left alone, and the CH/SH flare nearly so: they're
+  // quiet by nature. The mouth may open ahead of the sound (anticipation) and closes only once the sound has stopped.
   let ja = o.jaw * o.gain;
   let li = o.lips * o.gain;
+  let flare = li;
   const e1 = env ? env.at(t) : null;
   const e2 = env ? env.at(tt) : null;
   if (o.envelope > 0 && (e1 !== null || e2 !== null)) {
     const e = Math.max(e1 ?? 0, e2 ?? 0);
     const gate = Math.min(1, e / 0.12);
     ja *= gate * (1 - o.envelope + o.envelope * Math.min(1.35, 0.25 + 1.2 * e));
+    // CH and JH start silent, with the lips already out
+    flare *= Math.max(gate, 0.85);
     li *= gate * (1 + 0.12 * Math.max(-1, Math.min(1, env!.brightness(t) + e - 0.6)));
   }
   jaw = Math.min(1, jaw * ja);
-  for (const k of LIP_KEYS) lips[k] = Math.min(1, lips[k] * li);
+  for (const k of LIP_KEYS) lips[k] = Math.min(1, lips[k] * (k === 'flare' ? flare : li));
   // rounding and spreading pull opposite ways; a shut or tucked mouth does nothing else
   lips.spread *= 1 - Math.min(1, lips.round + lips.pucker);
   const busy = Math.max(lips.closed, lips.tuck);
@@ -311,6 +321,8 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
   let jaw = c.jaw;
   if (o.rig === 'lipkeys') {
     jaw *= 1 - 0.55 * l.closed;
+    // the lip meets the teeth at one jaw height only, however open the vowels around it or quiet the sound
+    jaw += (TUCK_JAW - jaw) * l.tuck;
     add('lipRound', l.round);
     add('mouthPucker', l.pucker * 0.6);
     add('lipSpread', l.spread);
@@ -327,8 +339,8 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
   } else {
     // the lips ride on the jaw here, so it gives way to them
     jaw *= (1 - 0.85 * l.closed) * (1 - 0.7 * l.tuck);
-    add('mouthPucker', l.pucker * 0.6 + l.round * 0.35);
-    add('mouthFunnel', l.round * 0.45 + l.flare * 0.4 + l.pucker * 0.1);
+    add('mouthPucker', l.pucker * 0.6 + l.round * 0.35 + l.flare * 0.1);
+    add('mouthFunnel', l.round * 0.45 + l.flare * 0.53 + l.pucker * 0.1);
     pair('mouthStretch', l.spread * 0.55);
     pair('mouthSmile', l.spread * 0.15);
     pair('mouthUpperUp', l.upper * 0.5 + l.tuck * 0.35);
