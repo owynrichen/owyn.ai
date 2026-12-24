@@ -1,0 +1,176 @@
+/*
+ * The adjustable look of hair and beard (owyn-9ah.87 / .80; docs/architecture/client.md § Hair): length, density and
+ * colour as plain numbers, and the maths that turns them into per-hair values. No three.js here: the settings registry
+ * reads its defaults from HAIR_LOOK, src/hair.ts applies them to strands, shells and cards while the page runs.
+ *
+ * Places on the head are given on the head unrolled around its vertical axis, in mm: `u` around the head from the
+ * midline (+ = his left), `v` up from the eyes. tools/likeness/haircolor.py measures photos and videos in the same
+ * coordinates, so its numbers go straight into the defaults and GREY_PATCHES.
+ */
+
+export interface HairLook {
+  /** length factors: 1 = as the head was built (scalp cards; beard 8.5 mm at its fullest) */
+  hairLength: number;
+  beardLength: number;
+  beardMoustache: number;
+  beardChin: number;
+  beardCheeks: number;
+  beardNeck: number;
+  /** share of the grown hairs that show; above 1 the hairs get thicker instead */
+  beardDensity: number;
+  /** mm the beard's upper edge on the cheeks sits below the painted one */
+  beardCheekLine: number;
+  /** pigment factor: more = darker */
+  hairDark: number;
+  beardDark: number;
+  /** colour strength: 0 = ash (no hue), 1 = measured */
+  hairWarm: number;
+  beardWarm: number;
+  /** tips lighter (+) or darker (-) than the roots */
+  hairTips: number;
+  beardTips: number;
+  /** brightness differences from hair to hair (0 = none, 1 = as built) */
+  hairVary: number;
+  beardVary: number;
+  /** how grey the middle of a grey patch is (0..1) and how light that grey is (1 = measured) */
+  grey: number;
+  greyTone: number;
+  /** size of the patches (1 = measured) and how much neighbouring hairs differ inside one (0 = evenly grey) */
+  greySize: number;
+  greySpeckle: number;
+  /** where: the chin pair's distance from the midline and height (mm), then the strength of each patch */
+  greySpread: number;
+  greyHeight: number;
+  greyChin: number;
+  greyMoustache: number;
+  greyJaw: number;
+  greySides: number;
+  greyTemples: number;
+}
+
+/** Owyn (docs/art/likeness-tests.md § Hair colour has the measurements). */
+export const HAIR_LOOK: Readonly<HairLook> = {
+  hairLength: 1, beardLength: 0.85, beardMoustache: 1, beardChin: 1, beardCheeks: 1, beardNeck: 1,
+  beardDensity: 0.85, beardCheekLine: 14,
+  hairDark: 1, beardDark: 1, hairWarm: 1, beardWarm: 1, hairTips: 0.15, beardTips: 0.15, hairVary: 1, beardVary: 1.35,
+  grey: 0.4, greyTone: 1, greySize: 1, greySpeckle: 0.25, greySpread: 25, greyHeight: -98,
+  greyChin: 1, greyMoustache: 0, greyJaw: 0, greySides: 0, greyTemples: 0,
+};
+
+export const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const hash2 = (x: number, y: number) => {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+/** Smooth value noise, 0..1, one feature per unit. */
+export function noise2(x: number, y: number) {
+  const i = Math.floor(x), j = Math.floor(y);
+  const fx = smooth(0, 1, x - i), fy = smooth(0, 1, y - j);
+  return mix(mix(hash2(i, j), hash2(i + 1, j), fx), mix(hash2(i, j + 1), hash2(i + 1, j + 1), fx), fy);
+}
+
+// ---- places ------------------------------------------------------------------------------------------------------
+
+/** Values per place: u, v (mm), under the jaw 0..1, mm below the cheeks' painted beard edge (NO_EDGE elsewhere). */
+export const PLACE = 4;
+export const NO_EDGE = 99;
+const RADIUS = 0.075; // m, of the unrolled head
+const AXIS = 0.0577; // m from the eyeballs' centres back to the head's axis
+const LIDS = 0.0026; // m from the eyeballs' centres down to the lid corners, where the measurements start
+
+/** u, v (mm) of a point given in metres relative to the midpoint between the eyeballs. */
+export function unroll(x: number, y: number, z: number): [number, number] {
+  return [1000 * RADIUS * Math.atan2(x, z + AXIS), 1000 * (y + LIDS)];
+}
+
+/**
+ * Places of all head vertices. `pos` and `nrm`: head-local, `unit` metres per local unit, `eye` the eyes' midpoint
+ * (local), `beard` / `scalp` densities per vertex.
+ */
+export function placeVertices(pos: ArrayLike<number>, nrm: ArrayLike<number>, unit: number, eye: readonly number[], beard: ArrayLike<number>, scalp: ArrayLike<number>): Float32Array {
+  const n = beard.length, out = new Float32Array(PLACE * n);
+  // the painted upper edge of the beard per side, every 4 mm around the head, then smoothed: single vertices would
+  // leave tufts standing above a lowered edge
+  const BIN = 4, BINS = 30;
+  const top = [new Float32Array(BINS).fill(-200), new Float32Array(BINS).fill(-200)];
+  for (let i = 0; i < n; i++) {
+    const [u, v] = unroll((pos[3 * i]! - eye[0]!) * unit, (pos[3 * i + 1]! - eye[1]!) * unit, (pos[3 * i + 2]! - eye[2]!) * unit);
+    const down = -nrm[3 * i + 1]! / (Math.hypot(nrm[3 * i]!, nrm[3 * i + 1]!, nrm[3 * i + 2]!) || 1);
+    out.set([u, v, smooth(0.35, 0.7, down) * smooth(-80, -92, v), NO_EDGE], PLACE * i);
+    if (beard[i]! < 0.25 || scalp[i]! > 0) continue;
+    const t = top[u < 0 ? 0 : 1]!;
+    for (let b = Math.max(Math.ceil((Math.abs(u) - 5) / BIN), 0); b < BINS && b * BIN <= Math.abs(u) + 5; b++) t[b] = Math.max(t[b]!, Math.min(v, -42));
+  }
+  const edge = top.map((t) => t.map((_, b) => {
+    let sum = 0, w = 0;
+    for (let k = -3; k <= 3; k++) {
+      const x = t[b + k];
+      if (x === undefined || x <= -200) continue;
+      sum += x * (4 - Math.abs(k));
+      w += 4 - Math.abs(k);
+    }
+    return w ? sum / w : NO_EDGE;
+  }));
+  for (let i = 0; i < n; i++) {
+    const u = out[PLACE * i]!, a = Math.abs(u) / BIN, b = Math.floor(a);
+    const e0 = edge[u < 0 ? 0 : 1]![b], e1 = edge[u < 0 ? 0 : 1]![b + 1];
+    if (e0 === undefined || e1 === undefined || e0 === NO_EDGE || e1 === NO_EDGE) continue;
+    out[PLACE * i + 3] = Math.min(mix(e0, e1, a - b) - out[PLACE * i + 1]!, NO_EDGE);
+  }
+  return out;
+}
+
+/** What a hair at this place gets: how much of the grown density stays (0..1+) and its length factor. */
+export function beardAt(L: HairLook, u: number, v: number, neck: number, edge: number, moustache: boolean): { density: number; length: number } {
+  if (moustache) return { density: L.beardDensity, length: L.beardLength * L.beardMoustache };
+  const side = smooth(-46, -34, v);
+  const chin = (1 - side) * (1 - neck) * (1 - smooth(28, 42, Math.abs(u)));
+  const cheeks = 1 - side - chin - (1 - side) * neck;
+  let length = chin * L.beardChin + (1 - side) * neck * L.beardNeck + (side + cheeks) * L.beardCheeks;
+  let density = L.beardDensity;
+  if (L.beardCheekLine > 0 && edge < NO_EDGE) {
+    // thinning over 15-20 mm and shorter toward the edge, not a shaved line
+    // the edge drops across the cheek and stays put at the moustache's corners and the sideburns
+    const c = L.beardCheekLine * smooth(28, 50, Math.abs(u)) * (1 - smooth(76, 94, Math.abs(u)));
+    const m = mix(1, smooth(c - 14, c + 5, edge) ** 1.5, cheeks * Math.min(c / 2, 1));
+    density *= m;
+    length *= mix(0.5, 1, m);
+  }
+  return { density, length: L.beardLength * length };
+}
+
+// ---- grey --------------------------------------------------------------------------------------------------------
+
+type Patch = { w: 'greyChin' | 'greyMoustache' | 'greyJaw' | 'greySides' | 'greyTemples'; u: number; v: number; ru: number; rv: number };
+/** Where grey can grow, mirrored left and right (mm); the chin pair sits at greySpread / greyHeight. */
+export const GREY_PATCHES: readonly Patch[] = [
+  { w: 'greyChin', u: 0, v: 0, ru: 13, rv: 12 },
+  { w: 'greyMoustache', u: 18, v: -55, ru: 14, rv: 8 },
+  { w: 'greyJaw', u: 62, v: -88, ru: 22, rv: 13 },
+  { w: 'greySides', u: 86, v: -20, ru: 12, rv: 22 },
+  { w: 'greyTemples', u: 88, v: 20, ru: 18, rv: 20 },
+];
+
+/** Share of grey 0..1 at a place: a few smooth patches with uneven outlines, so neighbouring hairs agree. */
+export function greyAt(L: HairLook, u: number, v: number): number {
+  let m = 0;
+  for (const p of GREY_PATCHES) {
+    const w = L[p.w];
+    if (w <= 0) continue;
+    const pu = p.w === 'greyChin' ? L.greySpread : p.u, pv = p.w === 'greyChin' ? L.greyHeight : p.v;
+    const s = Math.max(L.greySize, 0.05);
+    const d = Math.hypot((Math.abs(u) - pu) / (p.ru * s), (v - pv) / (p.rv * s));
+    if (d > 1.8) continue;
+    // 8 mm noise bends the outline; the sides differ because u is signed
+    const n = noise2(u / 8 + 31.7, v / 8 + 5.3);
+    m = Math.max(m, w * (1 - smooth(0.35, 1.25, d + 0.7 * (n - 0.5))));
+  }
+  return Math.min(m * L.grey, 1);
+}
+
+/** The grey of one hair in a patch of grey `m`; `h` is that hair's own random number (0..1). */
+export const greyHair = (L: HairLook, m: number, h: number) => Math.min(Math.max(m * (1 + L.greySpeckle * (2 * h - 1) * 1.5), 0), 1);

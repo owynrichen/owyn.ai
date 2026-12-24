@@ -6,6 +6,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type { Lighting } from '../lighting';
 import type { CameraEnvControl } from '../camera';
+import type { Settings } from '../settings/store';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
 
 export type SceneDebugHost = {
@@ -16,6 +17,8 @@ export type SceneDebugHost = {
   version: 'v1' | 'v2';
   headBox: () => THREE.Box3;
   camEnv: CameraEnvControl | null;
+  /** the page's settings, for the hair and beard sliders */
+  settings?: Settings;
 };
 
 const TONE: Record<ToneMap, THREE.ToneMapping> = {

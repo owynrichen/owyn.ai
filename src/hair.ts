@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
-import { makeStrands, STRANDS_BY_TIER } from './strands';
+import { beardAt, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook } from './hairlook';
+import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
 /*
@@ -42,12 +43,14 @@ const MAX_LAG = 0.005; // m
  */
 export const HAIR_MELANIN: Record<MelaninRegion, [number, number]> = {
   scalp: [0.17, 0.03],
-  beard: [0.12, 0.05],
+  beard: [0.15, 0.06], // owyn-9ah.80: a little darker, as measured beside his cheek skin
   moustache: [0.02, 0.018],
   brows: [0.18, 0.015],
   lashes: [0.3, 0.0],
   grey: [0.005, 0.0025],
 };
+/** Share of the melanin colour's saturation the scalp hair keeps (measured, owyn-9ah.80). */
+const HAIR_ASH = 0.58;
 export const MELANIN_REGIONS = ['scalp', 'beard', 'moustache', 'brows', 'lashes', 'grey'] as const;
 export type MelaninRegion = (typeof MELANIN_REGIONS)[number];
 
@@ -100,6 +103,14 @@ export function setWind(w: Wind) {
   wind = { ...w };
 }
 
+let look: HairLook = { ...HAIR_LOOK };
+let lookVersion = 0;
+/** Length, density and colour of hair and beard (src/hairlook.ts), live: the head on screen picks it up next frame. */
+export function setHairLook(l: Partial<HairLook>) {
+  look = { ...look, ...l };
+  lookVersion++;
+}
+
 export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean } = {}) {
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
@@ -122,6 +133,10 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairFlowMix: { value: 0.25 }, // share of the card's own tangent in the shading tangent (the rest: flow field)
     hairSpecWidth: { value: 0.22 }, // rad, extra longitudinal lobe width for card hair
     hairMel: { value: MELANIN_REGIONS.map((r) => new THREE.Vector2(...HAIR_MELANIN[r])) },
+    hairWarm: { value: new THREE.Vector2(1, 1) }, // scalp, beard: colour strength
+    hairTips: { value: new THREE.Vector2() }, // tips lighter / darker than the roots
+    hairVary: { value: new THREE.Vector2(1, 1) }, // brightness differences between hairs
+    hairGreyTone: { value: 1 },
     hairEyes: { value: [new THREE.Vector3(1e3, 0, 0), new THREE.Vector3(1e3, 0, 0)] }, // world; lashes lie near them
     hairWind: { value: new THREE.Vector4() }, // xyz: wind displacement at a scalp tip (world, m); w: gustiness
     hairTime: { value: 0 }, // s, wrapped
@@ -147,6 +162,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
 
   for (const m of meshes) addFlow(m.geometry);
   for (const m of meshes) addWindWeights(m.geometry, b.min.y + 0.15 * s.y, b.min.y + 0.35 * s.y);
+  const headNode = root.getObjectByName('head') as THREE.Mesh | undefined;
+  const cardLooks = meshes.map((m) => addCardLook(m, headNode?.isMesh ? headNode : m, root));
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
   const melanin = meshes.every(neutralColours);
@@ -250,15 +267,31 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     const f = renderer.info.render.frame;
     if (f === frame) return;
     frame = f;
+    if (applied !== lookVersion) applyLook();
     update(scalp.matrixWorld);
   };
   // beard fur shells from the head mesh (heads with `_beard` attributes, a8b+)
-  const headMesh = root.getObjectByName('head') as THREE.Mesh | undefined;
+  const headMesh = headNode;
   const shells = headMesh?.isMesh ? makeBeardShells(headMesh, uniforms) : null;
   // the same beard as real strands (owyn-9ah.62); while they are drawn, the beard and moustache cards are not
   const facial = meshes.find((m) => m.name === 'facial-hair');
   let strands: ReturnType<typeof makeStrands> = null;
   let cardsLeft = 0; // indices of the facial-hair cards that stay (brows, lashes) while strands are drawn
+  let applied = -1;
+  let melanin0: Record<MelaninRegion, [number, number]> = HAIR_MELANIN;
+  /** The hair look into uniforms and per-hair attributes; a few ms, only when it changed. */
+  function applyLook() {
+    applied = lookVersion;
+    const dark = { scalp: look.hairDark, beard: look.beardDark, moustache: look.beardDark, brows: 1, lashes: 1, grey: 1 };
+    MELANIN_REGIONS.forEach((r, i) => uniforms.hairMel.value[i]!.set(...melanin0[r]).multiplyScalar(dark[r]));
+    uniforms.hairWarm.value.set(look.hairWarm, look.beardWarm);
+    uniforms.hairTips.value.set(look.hairTips, look.beardTips);
+    uniforms.hairVary.value.set(look.hairVary, look.beardVary);
+    uniforms.hairGreyTone.value = look.greyTone;
+    for (const c of cardLooks) c?.(look);
+    strands?.setLook(look);
+    if (shells?.mesh.visible) shells.setLook(look);
+  }
   /**
    * Beard coat per quality tier: strands, or the fur shells where a tier has none; 'off' = cards only. Nothing is
    * drawn until the first call; the strands are grown then, as many as the tier needs.
@@ -267,23 +300,97 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     let n: number = tier === 'off' ? 0 : STRANDS_BY_TIER[tier];
     if (n && shells && (!strands || strands.count < 0.9 * n)) {
       strands?.dispose();
-      strands = makeStrands(headMesh!, facial, uniforms, n);
+      strands = makeStrands(headMesh!, facial, uniforms, n, look);
       if (strands && facial && !cardsLeft) cardsLeft = beardLast(facial.geometry);
     }
     if (!strands) n = 0;
     strands?.setCount(n);
     shells?.setCount(tier === 'off' || n ? 0 : SHELLS_BY_TIER[tier]);
     facial?.geometry.setDrawRange(0, n ? cardsLeft : Infinity);
+    applyLook();
   }
   /** Melanin knobs per region (dev tuning): [eumelanin, pheomelanin]; no effect on heads with painted colours. */
   function setMelanin(region: MelaninRegion, eu: number, pheo: number) {
-    uniforms.hairMel.value[MELANIN_REGIONS.indexOf(region)]!.set(eu, pheo);
+    melanin0 = { ...melanin0, [region]: [eu, pheo] };
+    applyLook();
   }
   /** Fixes the wind clock (s) for deterministic renders (the likeness suite); null = real time. */
   function setTime(t: number | null) {
     fixedTime = t;
   }
   return { uniforms, update, setSoft, setBeard, setMelanin, setTime, melanin, shells: !!shells, edges };
+}
+
+/**
+ * Length and grey of the cards: `hairAxis` (from the card's root to the middle of the vertex's own row, so a card gets
+ * shorter without getting narrower) and `hairMod` (length factor, grey), rewritten by the returned function. Null for
+ * meshes without the atlas.
+ */
+function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D) {
+  const g = mesh.geometry;
+  const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), idx = g.index;
+  if (!pos || !uv || !idx || g.getAttribute('hairMod')) return null;
+  const n = pos.count;
+  const card = cardsOf(idx, n);
+  const along = (i: number) => 1 - (((4 * uv.getY(i)) % 1) + 1) % 1;
+  const rows = new Map<number, Map<number, number[]>>();
+  for (let i = 0; i < n; i++) {
+    const c = rows.get(card[i]!) ?? rows.set(card[i]!, new Map()).get(card[i]!)!;
+    const a = Math.round(along(i) * 200);
+    (c.get(a) ?? c.set(a, []).get(a)!).push(i);
+  }
+  mesh.updateWorldMatrix(true, false);
+  head.updateWorldMatrix(true, false);
+  const eye = head.localToWorld(new THREE.Vector3(...eyeMid(head, root)));
+  const axis = new Float32Array(3 * n);
+  const cards: Array<{ is: number[]; u: number; v: number; col: number; h: number }> = [];
+  const mean = (is: number[]) => is.reduce((v, i) => v.add(new THREE.Vector3().fromBufferAttribute(pos, i)), new THREE.Vector3()).divideScalar(is.length);
+  for (const [id, byRow] of rows) {
+    const first = byRow.get(Math.min(...byRow.keys()))!;
+    const r = mean(first);
+    for (const is of byRow.values()) {
+      const c = mean(is).sub(r);
+      for (const i of is) c.toArray(axis, 3 * i);
+    }
+    const p = r.applyMatrix4(mesh.matrixWorld).sub(eye);
+    const [u, v] = unroll(p.x, p.y, p.z);
+    cards.push({ is: [...byRow.values()].flat(), u, v, col: Math.floor(uv.getX(first[0]!) * 16), h: (((Math.sin(id * 78.233) * 43758.5453) % 1) + 1) % 1 });
+  }
+  const mod = new THREE.BufferAttribute(new Float32Array(2 * n), 2).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('hairAxis', new THREE.BufferAttribute(axis, 3));
+  g.setAttribute('hairMod', mod);
+  return (l: HairLook) => {
+    for (const { is, u, v, col, h } of cards) {
+      let len = 1, grey = 0;
+      // columns: scalp < 10, beard and grey beard 10-11 and 13, moustache 12, brows and lashes from 14 (left alone)
+      if (col < 10) len = l.hairLength;
+      else if (col < 14) {
+        const at = beardAt(l, u, v, 0, NO_EDGE, col === 12);
+        // the moustache was cleared against the lips at its own length
+        len = h < at.density ? (col === 12 ? Math.min(at.length, 1) : at.length) : 0;
+      }
+      if (col < 14) grey = greyHair(l, greyAt(l, u, v), h);
+      for (const i of is) mod.setXY(i, len, grey);
+    }
+    mod.needsUpdate = true;
+  };
+}
+
+/** The card (connected triangles) of each vertex, as the index of one of its vertices. */
+function cardsOf(idx: THREE.BufferAttribute, n: number): Int32Array {
+  const parent = new Int32Array(n).map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
+    return i;
+  };
+  for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t));
+    for (const k of [1, 2]) {
+      const r = find(idx.getX(t + k));
+      if (r !== a) parent[r] = a;
+    }
+  }
+  return parent.map((_, i) => find(i));
 }
 
 /** Reorders the facial-hair triangles to brows and lashes first; returns how many indices those take. */
@@ -310,30 +417,19 @@ function addWindWeights(g: THREE.BufferGeometry, lo: number, hi: number) {
   const idx = g.index;
   if (!uv || !idx || g.getAttribute('hairWindW')) return;
   const n = pos.count;
-  const parent = new Int32Array(n).map((_, i) => i);
-  const find = (i: number): number => {
-    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
-    return i;
-  };
-  for (let t = 0; t < idx.count; t += 3) {
-    const a = find(idx.getX(t));
-    for (const k of [1, 2]) {
-      const r = find(idx.getX(t + k));
-      if (r !== a) parent[r] = a;
-    }
-  }
+  const card = cardsOf(idx, n);
   // the root vertex of each card: smallest along-card coordinate
   const rootOf = new Map<number, number>();
   const along = (i: number) => 1 - (((4 * uv.getY(i)) % 1) + 1) % 1;
   for (let i = 0; i < n; i++) {
-    const c = find(i);
+    const c = card[i]!;
     const r = rootOf.get(c);
     if (r === undefined || along(i) < along(r)) rootOf.set(c, i);
   }
   const out = new Float32Array(2 * n);
   const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   for (let i = 0; i < n; i++) {
-    const c = find(i);
+    const c = card[i]!;
     const r = rootOf.get(c)!;
     const u = uv.getX(r);
     let w: number;
@@ -433,7 +529,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-7' : 'owyn-hair-7');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-8' : 'owyn-hair-8');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -446,6 +542,9 @@ uniform float hairGain;
 uniform vec3 hairEyes[2];
 attribute vec3 hairFlow;
 attribute vec2 hairWindW;
+attribute vec3 hairAxis;
+attribute vec2 hairMod; // length factor, grey
+varying float vHairGrey;
 ${WIND_GLSL}
 varying vec3 vHairFlow;
 varying float vHairLash;
@@ -455,6 +554,10 @@ varying float vHairLow;`,
         '#include <morphtarget_vertex>',
         `#include <morphtarget_vertex>
 {
+  // length: rows slide along the card; the scalp curves (~9 cm), so a shorter or longer card is lifted back onto it
+  transformed += hairAxis * (hairMod.x - 1.0);
+  if (uv.x < 0.625) transformed += objectNormal * dot(hairAxis, hairAxis) * hairMod.x * (1.0 - hairMod.x) * length(modelMatrix[0].xyz) / 0.18;
+  vHairGrey = hairMod.y;
   vHairFlow = normalize((modelViewMatrix * vec4(hairFlow, 0.0)).xyz);
   float along = 1.0 - fract(4.0 * uv.y);
   float region = uv.x < 0.3125 ? 0.6 : uv.x < 0.5 ? 1.0 : uv.x < 0.625 ? 1.4 : uv.x < 0.875 ? 0.12 : 0.0;
@@ -486,6 +589,11 @@ uniform float hairSoft;
 uniform float hairSpec;
 uniform float hairScatter;
 uniform vec2 hairMel[6]; // eumelanin, pheomelanin: scalp, beard, moustache, brows, lashes, grey
+uniform vec2 hairWarm;
+uniform vec2 hairTips;
+uniform vec2 hairVary;
+uniform float hairGreyTone;
+varying float vHairGrey;
 uniform float hairFlowMix;
 uniform float hairSpecWidth;
 varying vec3 vHairFlow;
@@ -502,21 +610,29 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
         `#if defined(USE_MAP) && defined(HAIR_MELANIN)
 {
   // neutral vertex colours (head-owyn-a8+): the colour is the region's melanin; the texel and vertex colour only
-  // carry per-strand brightness, root darkening and (atlas column 13, column 15 rows 2-3) the grey strands
+  // neutral vertex colours (head-owyn-a8+): the colour is the region's melanin; the texel and vertex colour only
+  // carry per-strand brightness and root darkening. The atlas's own grey strands (column 13, column 15 rows 2-3) are
+  // beard hair like the rest: grey comes in patches (src/hairlook.ts), the same for neighbouring cards
   int col = int(vMapUv.x * 16.0);
-  int region = col < 10 ? 0 : col == 12 ? 2 : col < 14 ? 1 : col == 14 ? 3 : vMapUv.y < 0.5 ? 4 : 5;
+  int region = col < 10 ? 0 : col == 12 ? 2 : col < 14 ? 1 : col == 14 ? 3 : vMapUv.y < 0.5 ? 4 : 1;
   vec3 tx = sampledDiffuseColor.rgb;
   float tl = dot(tx, vec3(0.2126, 0.7152, 0.0722));
-  bool greyTile = col == 13 || region == 5;
-  float g = region == 5 ? 1.0 : col == 13 ? smoothstep(0.25, 0.45, tl) : 0.0;
   vec2 mel = hairMel[0];
   for (int k = 1; k < 5; k++) if (k == region) mel = hairMel[k];
-  vec3 c = mix(hairMelaninColour(mel), hairMelaninColour(hairMel[5]), g);
+  vec3 c = hairMelaninColour(mel);
   float lumV = 1.0;
 #ifdef USE_COLOR
   lumV = dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722));
 #endif
-  diffuseColor.rgb = c * (greyTile ? 1.0 : clamp(tl / 0.85, 0.0, 1.2)) * lumV;
+  float shade = (col == 13 || (col == 15 && region == 1) ? 1.0 : clamp(tl / 0.85, 0.0, 1.2)) * lumV;
+  if (region < 3) {
+    // light scattered between fibres is less saturated than one fibre's colour; HAIR_ASH as measured on his head
+    c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, region == 0 ? ${HAIR_ASH} * hairWarm.x : hairWarm.y), 0.0);
+    c = mix(c, hairMelaninColour(hairMel[5]) * 0.8 * hairGreyTone, vHairGrey);
+    shade = pow(max(shade, 1e-3), region == 0 ? hairVary.x : hairVary.y);
+    shade *= max(1.0 + (region == 0 ? hairTips.x : hairTips.y) * (1.6 * (1.0 - fract(4.0 * vMapUv.y)) - 0.8), 0.05);
+  }
+  diffuseColor.rgb = c * shade;
 }
 #endif
 #ifdef USE_MAP

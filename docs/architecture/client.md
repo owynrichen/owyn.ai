@@ -28,6 +28,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
+| `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
 
 ## State machine
@@ -701,13 +702,33 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   each region's fibre colour comes from `HAIR_MELANIN` in `src/hair.ts`, [eumelanin, pheomelanin] on Chiang et al.
   2016's absorption basis (σa = e (0.419, 0.697, 1.37) + p (0.187, 0.4, 1.05); colour = exp(−5.888 √σa), their
   inversion at roughness 0.3); the same absorption tints TT/TRT. Region from the atlas column: scalp (< 10), beard
-  (10–11, 13), moustache (12), brows (14), lashes (15, rows 0–1), grey (15, rows 2–3, and the light strands in
-  column 13 by texel luminance). Vertex colour and texel carry only per-strand brightness and root darkening.
-  Knobs: scalp [0.17, 0.03], beard [0.12, 0.05] (0.03 in a8a; warmer for the shells), moustache [0.02, 0.018] (denser than the beard, so lighter fibres
+  (10–11, 13), moustache (12), brows (14), lashes (15, rows 0–1), grey only through the patches
+  below (columns 13 and 15, rows 2–3, are beard). Vertex colour and texel carry only per-strand brightness and root darkening.
+  Knobs: scalp [0.17, 0.03], beard [0.15, 0.06], moustache [0.02, 0.018] (denser than the beard, so lighter fibres
   read the same colour; Owyn 2026-12-23), brows [0.18, 0.015], lashes [0.3, 0], grey [0.005, 0.0025];
   `setMelanin(region, e, p)` on the hair handle for tuning. Older heads keep their painted vertex colours. The scalp under the hair is
   underpainted with the root colour in the skin texture (`head_a3_skin.py SCALP_HAIR_MIX`), so gaps read as hair.
   Three's `anisotropy` (one GGX lobe) and `sheen` were considered; neither gives the two shifted strand highlights.
+- **Length, density and colour** (`src/hairlook.ts`, settings group "Hair and beard", owyn-9ah.87/.80): `HAIR_LOOK`
+  holds the defaults, measured on Owyn's photos and videos
+  ([likeness-tests.md](../art/likeness-tests.md#hair-colour)). Ranges and URL parameters: [settings.md](settings.md).
+  `setHairLook()` takes changes live; the head on screen picks them up on its next frame, once however many changed
+  (dragging a slider costs at most one dropped frame on the dev Mac), and nothing is regrown or reloaded.
+  - *Places*: every hair knows where its root sits on the unrolled head (u = mm around it, + = his left; v = mm above
+    the eyes), so one description covers strands, cards and shells on every head.
+  - *Beard*: each strand has a length factor, a width factor (0 = hidden) and a grey share in a small dynamic attribute
+    (`sMod`). A strand's index is its density rank, so thinning removes the same hairs each time; above 1 the hairs get
+    thicker instead. Regions (moustache, chin, cheeks, neck) multiply the length. "Cheek line" lowers the painted upper
+    edge between the moustache's corners and the sideburns, thinning out across it. The moustache stops at 1.15x its
+    cleared length, less where the lip is close.
+  - *Head hair*: cards slide their rows along the card (`hairAxis`, `hairMod`), so they get shorter without getting
+    narrower, and are lifted back onto the skull's curve. Hair shadows and baked AO keep the modelled length.
+  - *Colour*: darkness scales the melanin, warmth the saturation (fibres scatter light between them, so real hair is
+    ashier than one fibre: the scalp keeps 58 % and the beard 55 % of the melanin colour's saturation at the default),
+    plus tip and strand-to-strand variation. Brows and lashes keep theirs.
+  - *Grey* is a smooth mask of round patches in mirrored pairs (chin corners, moustache, jaw, sideburns, temples), so
+    neighbouring hairs share it; "Grey speckle" mixes in per-hair scatter. The GLB's `_beardgrey` map and the atlas's
+    own grey strands are ignored.
 - **Alpha**: alpha-to-coverage with MSAA, no sorting (depth is written). Alpha is scaled by the mip level and
   sharpened (thin strands survive minification), and the atlas tiles are close to a card's on-screen aspect with 8x
   anisotropic filtering so the GPU doesn't drop to a blurry mip along the card. A2C also writes the fragment alpha
@@ -721,7 +742,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     spaced roots over the head's triangles by `_beard` density; length from `_beardlen` (8.5 mm × a density ramp without
     it), ±25 %; direction from `_beardflow` combed down (the painted flow parts on the chin); 2.8 mm tufts that share a
     lean, length and tone. The moustache takes its density, direction and trim line from the GLB's moustache cards,
-    which were cleared against the lips when the head was built. Grey hairs are picked one by one by `_beardgrey`.
+    which were cleared against the lips when the head was built.
     Heads without a sideburn band (before b1) get one bridged from the temple hair to the beard. Left bare: the inside
     of the mouth (the maps cover it), the ears, and lip skin that `jawOpen` drags into the opening.
     Sparse short hairs run 9 mm past the painted edge on the cheeks and neck (`BEARD_FEATHER`), clear of the mouth.
@@ -747,8 +768,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   influences, so the beard follows every key and costs no GLB bytes. Fragments: a hashed grid of ~0.25 mm cells on
   the skin (UV rescaled to metres): a cell holds a strand or not (97 % x density, full from density 0.6), with a
   length (50–100 %) and a round section (radius 0.56 cell, thinning 60 % toward the tip); the same cell in every shell
-  is the same strand, so the stacked shells draw slanted columns. Colour: beard, scalp or grey melanin (per strand, by
-  `_beardgrey`; scalp where the optional `_shellscalp` = 1), 25 % desaturated and x0.8 so the coat matches the
+  is the same strand, so the stacked shells draw slanted columns. Colour: beard, scalp or grey melanin (the patches above; scalp where the optional `_shellscalp` = 1), 25 % desaturated and x0.8 so the coat matches the
   cards, mildly darker toward the root (0.72 → 1; the a8b 0.5 → 1 read as speckle). head-owyn-a9+ also writes the
   scalp into these attributes (`_shellscalp` = 1, scalp growth direction): a short undercoat under the scalp cards so
   thinning hair reads continuous, not as bald patches between clumps.
@@ -839,6 +859,8 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
 - **Scene** (a stub the scenes work, owyn-wkk.2, extends): the background (the page's CSS gradient, a colour, a
   vertical gradient, or the environment with blur and intensity) and backdrop planes (colour, distance behind,
   size; they receive shadows).
+- **Hair and beard**: the settings group of that name as sliders. They are settings, saved with the others and not part
+  of a preset.
 - **Presets**: built-in `default`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall). Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" restores the rig as captured when the editor loaded.

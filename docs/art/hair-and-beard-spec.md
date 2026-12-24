@@ -268,6 +268,27 @@ Morphed roots come from a small CPU-filled texture: transform feedback isn't exp
 full morph texture in the vertex shader would cost 3 vertices × every active key per strand vertex. A groom from the
 scan (owyn-9ah.30) can later replace the growing step and keep the storage, shader and tiers.
 
+#### Adjustable length, density and colour (built, owyn-9ah.87, .80)
+
+Owyn on the strand beard: "a little thick compared to my real beard", and "mine isn't speckled grey, but more grey in
+spots". Both, and the colours, are now live settings with measured defaults: how it works in
+[client.md](../architecture/client.md), Hair; what was measured in [likeness-tests.md](likeness-tests.md#hair-colour).
+
+| Check (limit), a9 | before | new defaults |
+| --- | --- | --- |
+| strand coherence (≥ 0.45) | 0.66 | 0.62 |
+| contrast vs photos, log2 (≥ -0.4) | -0.32 | -0.33 |
+| apparent height, mm (≥ 3) | 3.6 | **2.8** (noise 0.26) |
+| edge specks per cm² (≤ 30) | 5 | 1 |
+| cheek edge width, mm (4-15) | **3.2** | **3.2** |
+| coverage error vs photos (≤ 0.15) | **0.21** | **0.23** |
+| LPIPS beard (≤ 0.563) | 0.48 | 0.44 |
+
+The apparent height ends just under its limit: the limit guards against a painted-on look and was met by a beard Owyn
+finds too thick. Strand-to-strand variation (1.35) is set so the contrast matches the photos again after thinning.
+Frame rate is unchanged within noise (dev Mac, 390x844@2
+high 115 → 129 fps, 1280x800 mid 272 → 279).
+
 ### Path C: WebGPU strands (high tier and installation)
 
 Feasibility (Dec 2026): WebGPU ships in Chrome/Edge (desktop and Android) and Safari 26 (iOS/iPadOS/macOS). Several
@@ -440,6 +461,8 @@ fun, also tests curl); (7) WebGPU strands vs cards on his iPhone; (8) installati
 ## Decisions in this spec
 
 - Beard: strands at high and mid, shells only at low (owyn-9ah.62; replaces "shells stay the core on all tiers").
+- Length, density and colour are client settings, not groom variants; grey is a smooth patch mask, never per-hair
+  chance (owyn-9ah.87, .80).
 - The groom is the single source of truth; cards, shell maps, guides and strands are all derived from it.
 - Curl is a function of length inside one groom, not separate grooms.
 - Dynamics go springs → vertex wind → simulated guides (worker, then GPU), with the same guide data at every step.

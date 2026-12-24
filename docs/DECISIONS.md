@@ -349,3 +349,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Unseen skin gets generated detail** with the statistics of his own cheek, rather than blurred fill next to sharp skin.
 - **Left-right averaging (80 %)** treats most asymmetry in the photo as light. A real difference in his skin tone would be lost;
   the controlled photo set (owyn-9ah.10) can bring it back.
+
+## 2026-12-24: hair and beard are adjustable, and grey comes in patches (owyn-9ah.87, .80)
+
+- Length, density and colour are per-strand factors rewritten when a setting changes, not a regrown beard or a new head
+  build: every head gets them, live, and the defaults live in one place (`src/hairlook.ts`). Grey is a smooth mask of
+  mirrored patches instead of the GLB's `_beardgrey` map, whose per-hair dice gave speckle; only the chin corners are on,
+  the one place his photos and videos are measurably greyer.
+- The default beard is shorter and thinner although that puts it just under the realism checklist's 3 mm apparent height:
+  Owyn's eye on his own beard wins over a limit set to catch painted-on beards.

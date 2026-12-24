@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { beardAt, greyAt, PLACE, placeVertices, type HairLook } from './hairlook';
+import { eyeMid } from './strands';
 import { WIND_GLSL } from './wind';
 
 /*
  * Beard fur shells (owyn-9ah.29, head-owyn-a8b+; docs/architecture/client.md § Hair). The head GLB carries per-vertex
- * `_beard` (density 0..1, also scales the length: stubble at the edges), `_beardgrey` (grey-patch share) and
- * `_beardflow` (unit growth direction, model space) on the `head` mesh (tools/blender/head_a4_hair.py SHELLS). The
+ * `_beard` (density 0..1, also scales the length: stubble at the edges) and `_beardflow` (unit growth direction, model space) on the `head` mesh (tools/blender/head_a4_hair.py SHELLS). The
  * shells are the head's own beard triangles drawn N times in one instanced draw, each instance pushed out along the
  * morphed normal and combed along the flow, so they follow every face key for free and cost no GLB bytes. A hashed
  * strand grid (~0.25 mm cells on the skin: present or not by density, a length, a round section thinning toward the
@@ -12,6 +13,7 @@ import { WIND_GLSL } from './wind';
  * b2+ (owyn-9ah.56): an optional `_beardlen` (m per vertex, tools/blender/head_a4_hair.py SHELL_LEN) sets the strand
  * length for a beard with volume (8 mm, tapered at the edges and lips); the shell count scales with the longest strand
  * so the layers stay ~0.4 mm apart, and the root occlusion deepens with the length. Without it: LEN x density ramp.
+ * Length, density and grey patches follow src/hairlook.ts through the `shellMod` attribute (setLook).
  */
 
 /** Shell count per quality tier (0 = off). */
@@ -66,6 +68,8 @@ export function makeBeardShells(head: THREE.Mesh, uniforms: Record<string, THREE
   const countScale = Math.min(Math.max(maxLen / LEN, 1), 2);
   // a9+: `_shellscalp` = 1 where the shells are the scalp undercoat (scalp melanin, scalp flow); older heads: beard only
   if (!g.getAttribute('_shellscalp')) sg.setAttribute('_shellscalp', new THREE.BufferAttribute(new Float32Array(pos.count), 1));
+  const mod = new THREE.BufferAttribute(new Float32Array(3 * pos.count).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
+  sg.setAttribute('shellMod', mod); // length, density, grey
   sg.morphAttributes = g.morphAttributes;
   sg.morphTargetsRelative = g.morphTargetsRelative;
   sg.setIndex(tris);
@@ -87,7 +91,7 @@ export function makeBeardShells(head: THREE.Mesh, uniforms: Record<string, THREE
         '#include <common>',
         `#include <common>
 attribute float _beard;
-attribute float _beardgrey;
+attribute vec3 shellMod;
 attribute vec3 _beardflow;
 attribute float _shellscalp;
 attribute float _beardlen;
@@ -98,7 +102,8 @@ ${WIND_GLSL}
 uniform float shellUnit;
 varying float vShellK;
 varying float vShellDens;
-varying float vShellGrey;`,
+varying float vShellGrey;
+varying float vShellKeep;`,
       )
       .replace(
         '#include <morphtarget_vertex>',
@@ -106,7 +111,7 @@ varying float vShellGrey;`,
 {
   float k = (float(gl_InstanceID) + 1.0) / shellN;
   // the scalp undercoat keeps its reviewed look (a9/b1: a short dense nap under the cards), i.e. the old local units
-  float len = _shellscalp > 0.5 ? _beardlen : _beardlen / shellUnit;
+  float len = (_shellscalp > 0.5 ? _beardlen : _beardlen / shellUnit) * shellMod.x;
   transformed += normalize(objectNormal) * (k * len * 0.75) + _beardflow * (k * k * len * 0.85);
   // wind (owyn-9ah.46): a faint sway of the outer shells (beard 0.1 of the scalp cards, scalp undercoat 0.4), along
   // the skin only and clamped to 0.3 of the shell's height, so the coat never lifts off or sinks into the skin
@@ -116,7 +121,8 @@ varying float vShellGrey;`,
     transformed += hairSkinWind(hairWindFrame(modelMatrix, transformed, objectNormal), wWeight * k * k, 0.3 * k * len * shellUnit);
   vShellK = k;
   vShellDens = _beard;
-  vShellGrey = _beardgrey;
+  vShellGrey = shellMod.z;
+  vShellKeep = shellMod.y;
   vShellScalp = _shellscalp;
 }`,
       );
@@ -128,6 +134,11 @@ uniform float shellUv;
 uniform float shellUnit;
 uniform float shellDeep;
 uniform vec2 hairMel[6];
+uniform vec2 hairWarm;
+uniform vec2 hairTips;
+uniform vec2 hairVary;
+uniform float hairGreyTone;
+varying float vShellKeep;
 varying float vShellK;
 varying float vShellDens;
 varying float vShellGrey;
@@ -163,22 +174,24 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
   float edge = fwidth(tuv.x) + fwidth(tuv.y);
   float top = (0.5 + 0.5 * hh.y) * mix(1.0, 0.35 + 0.65 * clh, deep);
   float a = (1.0 - smoothstep(r - edge, r + edge, length(fract(tuv) - cen)))
-    * step(hh.x, 0.97 * smoothstep(0.0, 0.6, vShellDens)) * step(vShellK, top);
+    * step(hh.x, 0.97 * smoothstep(0.0, 0.6, vShellDens) * vShellKeep) * step(vShellK, top);
   if (a < 0.5) discard;
   vec4 st = vec4(0.0, hh.z, 0.0, 0.0);
-  bool grey = fract(st.g * 37.0) < vShellGrey * 0.8;
-  vec3 c = shellMelanin(grey ? hairMel[5] : vShellScalp > 0.5 ? hairMel[0] : hairMel[1]) * (0.92 + 0.16 * fract(st.g * 13.0));
+  float scalp = step(0.5, vShellScalp);
+  vec3 c = shellMelanin(scalp > 0.5 ? hairMel[0] : hairMel[1]) * (1.0 + 0.16 * (fract(st.g * 13.0) - 0.5) * mix(hairVary.y, hairVary.x, scalp));
   // root occlusion inside the coat, mild: strong falloff read as bright tips speckled over dark roots
   // a touch less saturated and darker than the bare fibre colour: the cards' strand scattering desaturates theirs,
   // and the coat reads as one with the cards above it
-  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.75) * 0.8;
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, mix(0.6 * hairWarm.y, 0.55 * hairWarm.x, scalp)) * 0.8;
+  c = max(mix(c, shellMelanin(hairMel[5]) * 0.75 * hairGreyTone, vShellGrey), 0.0);
+  c *= max(1.0 + mix(hairTips.y, hairTips.x, scalp) * (1.6 * vShellK - 0.8), 0.05);
   // deeper coats (long shells) get more root occlusion: depth, not a flat film
   diffuseColor.rgb = c * mix(0.72 - 0.3 * deep, 1.0, vShellK) * mix(1.0, 0.75 + 0.45 * clh, deep);
   diffuseColor.a = 1.0;
 }`,
       );
   };
-  mat.customProgramCacheKey = () => 'owyn-beard-shells-8';
+  mat.customProgramCacheKey = () => 'owyn-beard-shells-9';
   const mesh = new THREE.Mesh(sg, mat);
   mesh.name = 'beard-shells';
   mesh.morphTargetInfluences = head.morphTargetInfluences;
@@ -189,8 +202,24 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
   mesh.renderOrder = 1;
   mesh.visible = false;
   head.add(mesh);
+  let place: Float32Array | null = null;
+  const scalp = g.getAttribute('_shellscalp');
   return {
     mesh,
+    /** Length, density and grey patches (src/hairlook.ts); the scalp's undercoat only takes the grey. */
+    setLook(l: HairLook) {
+      const isScalp = (i: number) => !!scalp && scalp.getX(i) > 0.5;
+      const all = Array.from({ length: pos.count }, (_, i) => i);
+      const xyz = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => all.flatMap((i) => [a.getX(i), a.getY(i), a.getZ(i)]);
+      place ??= placeVertices(xyz(pos), xyz(g.getAttribute('normal')), unit, eyeMid(head), all.map((i) => (isScalp(i) ? 0 : dens.getX(i))), all.map((i) => (isScalp(i) ? dens.getX(i) : 0)));
+      for (const i of all) {
+        if (dens.getX(i) <= 0) continue;
+        const [u, v, neck, edge] = [place[PLACE * i]!, place[PLACE * i + 1]!, place[PLACE * i + 2]!, place[PLACE * i + 3]!];
+        const at = isScalp(i) ? { density: 1, length: 1 } : beardAt(l, u, v, neck, edge, false);
+        mod.setXYZ(i, at.length, at.density, greyAt(l, u, v));
+      }
+      mod.needsUpdate = true;
+    },
     /** Number of shells (0 hides them). */
     setCount(n: number) {
       const m = Math.round(n * countScale);

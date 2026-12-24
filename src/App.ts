@@ -16,7 +16,8 @@ import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
 import { onRevealGesture, renderShell, setPanel, toast } from './ui';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
-import { getWind, setReducedMotion, setWind, WIND_PRESETS } from './hair';
+import { getWind, setHairLook, setReducedMotion, setWind, WIND_PRESETS } from './hair';
+import { HAIR_LOOK, type HairLook } from './hairlook';
 import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
@@ -170,6 +171,10 @@ export function initApp(root: HTMLElement) {
       if (v !== null && (store.str('wind') ?? 'off') === 'off') store.set('wind', 'custom');
       else applyWind();
     });
+  // Hair and beard: length, thickness and colour, live
+  const lookKeys = Object.keys(HAIR_LOOK) as Array<keyof HairLook>;
+  setHairLook(Object.fromEntries(lookKeys.map((k) => [k, store.num(k)!])));
+  for (const k of lookKeys) store.on(k, (v) => setHairLook({ [k]: Number(v) }));
   // View > Show wind (auto: with ?debug=1): fan, streamlines and readout (src/windviz.ts, created on first show)
   let windViz: import('./windviz').WindViz | null = null;
   const syncWindViz = async () => {
@@ -591,7 +596,7 @@ export function initApp(root: HTMLElement) {
   const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
   // scene debug editor (src/scenedebug/, lazy): ?scenedebug=1 or the ?debug=1 panel toggle; ?scene= / ?preset= apply
   // a preset without the editor (the kiosk)
-  const sceneHost = { ...avatar.sceneDebugHost(), camEnv };
+  const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
   const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
   const sceneDebugOn = () => store.bool('scenedebug') === true;

@@ -4,10 +4,11 @@
 // 0 = clear), and how far the lowest moustache hair stays above the upper lip's edge.
 // The lip seam is found by what jawOpen moves; heads before a10 / b3 have a jawOpen that also moves the upper lip, so
 // pass --lips with the head of the same geometry that has the lip-sync mouth keys (a9: a10, b2: b3).
-// Usage: npx tsx tools/likeness/beard-clearance.ts public/models/<id>.glb [--lips <glb>] [--count n]   (exits 1 above 1 mm)
+// Usage: npx tsx tools/likeness/beard-clearance.ts public/models/<id>.glb [--lips <glb>] [--count n] [--look beardLength:1.2,...]   (exits 1 above 1 mm)
 import * as THREE from 'three';
 import { loadMeshes, worldDelta, worldPos } from '../lipsync/geom.ts';
-import { growStrands, KIND, RootMorph, STRANDS_BY_TIER } from '../../src/strands.ts';
+import { HAIR_LOOK, type HairLook } from '../../src/hairlook.ts';
+import { applyLook, growStrands, KIND, RootMorph, STRANDS_BY_TIER } from '../../src/strands.ts';
 
 const file = process.argv[2] ?? 'public/models/head.glb';
 const ci = process.argv.indexOf('--count');
@@ -15,6 +16,10 @@ const meshes = await loadMeshes(file);
 const head = meshes.get('head')!;
 const set = growStrands(head, meshes.get('facial-hair'), ci > 0 ? Number(process.argv[ci + 1]) : STRANDS_BY_TIER.high);
 if (!set) throw new Error('no beard maps on this head');
+const lk = process.argv.indexOf('--look');
+const look: HairLook = { ...HAIR_LOOK, ...Object.fromEntries((lk > 0 ? process.argv[lk + 1]! : '').split(',').filter(Boolean).map((s) => s.split(':')).map(([k, v]) => [k, Number(v)])) };
+const mod = new Float32Array(3 * set.count);
+applyLook(set, look, set.count, mod);
 const morph = new RootMorph(head, set);
 const base = worldPos(head);
 const li = process.argv.indexOf('--lips');
@@ -69,10 +74,10 @@ for (const key of ['(rest)', ...names]) {
   };
   let inside = 0, hairs = 0, moustache = Infinity;
   for (let i = 0; i < set.count; i++) {
-    if (set.kind[i] === KIND.fringe) continue;
+    if (set.kind[i] === KIND.fringe || !mod[3 * i + 1]) continue;
     let deep = 0;
     for (const s of [0.25, 0.5, 0.75, 1]) {
-      morph.point(i, s, p).applyMatrix4(head.matrixWorld);
+      morph.point(i, s, p, mod[3 * i]).applyMatrix4(head.matrixWorld);
       const u = at(up, p.x), l = at(low, p.x);
       if (Number.isNaN(u) || Number.isNaN(l) || p.z < 0) continue;
       if (set.kind[i] === KIND.moustache) moustache = Math.min(moustache, p.y - u);

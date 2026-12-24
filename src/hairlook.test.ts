@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { beardAt, GREY_PATCHES, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll } from './hairlook';
+import { SETTINGS } from './settings/registry';
+
+describe('hair look', () => {
+  it('every value has a setting in the Hair and beard group, with the same default, inside its range', () => {
+    const defs = SETTINGS.filter((d) => d.group === 'hair');
+    expect(defs.map((d) => d.key).sort()).toEqual(Object.keys(HAIR_LOOK).sort());
+    for (const d of defs) {
+      if (d.type !== 'number') throw new Error(d.key);
+      expect(d.default).toBe(HAIR_LOOK[d.key as keyof typeof HAIR_LOOK]);
+      expect(d.default! >= d.min && d.default! <= d.max, d.key).toBe(true);
+      expect(d.apply).toBe('live');
+    }
+  });
+
+  it('greys in patches: at the chin corners, not in the middle or on the cheeks, and smoothly from hair to hair', () => {
+    const L = { ...HAIR_LOOK, grey: 1 };
+    for (const s of [-1, 1]) expect(greyAt(L, s * L.greySpread, L.greyHeight)).toBeGreaterThan(0.8);
+    expect(greyAt(L, 0, L.greyHeight)).toBeLessThan(0.1);
+    expect(greyAt(L, 60, -70)).toBe(0);
+    let step = 0;
+    for (let u = -50; u < 50; u += 0.5) step = Math.max(step, Math.abs(greyAt(L, u + 0.5, -95) - greyAt(L, u, -95)));
+    expect(step).toBeLessThan(0.12);
+    expect(greyAt({ ...L, grey: 0 }, L.greySpread, L.greyHeight)).toBe(0);
+  });
+
+  it('switches on each patch by its own weight', () => {
+    for (const p of GREY_PATCHES.slice(1)) {
+      expect(greyAt({ ...HAIR_LOOK, grey: 1 }, p.u, p.v)).toBe(0);
+      expect(greyAt({ ...HAIR_LOOK, grey: 1, [p.w]: 1 }, p.u, p.v), p.w).toBeGreaterThan(0.6);
+    }
+  });
+
+  it('speckle spreads the grey of single hairs around the patch', () => {
+    expect(greyHair({ ...HAIR_LOOK, greySpeckle: 0 }, 0.5, 0.9)).toBe(0.5);
+    expect(greyHair({ ...HAIR_LOOK, greySpeckle: 1 }, 0.5, 1)).toBe(1);
+    expect(greyHair({ ...HAIR_LOOK, greySpeckle: 1 }, 0, 1)).toBe(0);
+  });
+
+  it('lowers the cheek line without touching the chin, and scales regions on their own', () => {
+    const L = { ...HAIR_LOOK, beardLength: 1, beardDensity: 1, beardCheekLine: 10 };
+    expect(beardAt(L, 60, -70, 0, 1, false).density).toBeLessThan(0.1);
+    expect(beardAt(L, 60, -70, 0, 18, false).density).toBe(1);
+    expect(beardAt(L, 0, -90, 0, 1, false).density).toBeCloseTo(1);
+    expect(beardAt({ ...L, beardChin: 2 }, 0, -90, 0, NO_EDGE, false).length).toBeCloseTo(2);
+    expect(beardAt({ ...L, beardChin: 2 }, 60, -70, 0, NO_EDGE, false).length).toBeCloseTo(1);
+    expect(beardAt({ ...L, beardMoustache: 0.5 }, 0, -55, 0, NO_EDGE, true).length).toBe(0.5);
+  });
+
+  it('unrolls the head: front in the middle, his left positive, eyes near 0', () => {
+    expect(unroll(0, 0, 0)[0]).toBe(0);
+    expect(unroll(0.05, 0, 0)[0]).toBeGreaterThan(0);
+    expect(unroll(0, -0.1, 0)[1]).toBeCloseTo(-97.4);
+  });
+});

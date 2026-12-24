@@ -3,9 +3,10 @@
 // src/settings/menu.ts renders the Settings menu from it. docs/architecture/settings.md is generated from this file
 // (npx tsx scripts/settings-doc.ts).
 
+import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
 
-export type GroupId = 'voice' | 'view' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'debug' | 'kiosk';
+export type GroupId = 'voice' | 'view' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'hair' | 'debug' | 'kiosk';
 
 export const GROUPS: ReadonlyArray<{ id: GroupId; label: string }> = [
   { id: 'voice', label: 'Conversation and voice' },
@@ -14,6 +15,7 @@ export const GROUPS: ReadonlyArray<{ id: GroupId; label: string }> = [
   { id: 'fillers', label: 'Fillers' },
   { id: 'camera', label: 'Camera and greeting' },
   { id: 'appearance', label: 'Appearance' },
+  { id: 'hair', label: 'Hair and beard' },
   { id: 'debug', label: 'Debug' },
   { id: 'kiosk', label: 'Kiosk' },
 ];
@@ -52,6 +54,10 @@ const feature = (key: string, label: string): BoolDef => ({
 });
 const lip = (key: string, url: string, label: string, help: string, min: number, max: number, step: number, unit?: string): NumberDef => ({
   key, url: [url], group: 'lipsync', type: 'number', default: null, min, max, step, unit, label, help: `${help} Auto: the server's LIP_* value.`, apply: 'live', debugOnly: true,
+});
+
+const look = (key: keyof HairLook, label: string, help: string, min: number, max: number, step: number, unit?: string): NumberDef => ({
+  key, url: [key.toLowerCase()], group: 'hair', type: 'number', default: HAIR_LOOK[key], min, max, step, unit, label, help, apply: 'live',
 });
 
 export const SETTINGS: readonly SettingDef[] = [
@@ -144,6 +150,35 @@ export const SETTINGS: readonly SettingDef[] = [
   feature('eyeedge', 'eye edge'),
   feature('tear', 'tear line'),
   feature('hairsoft', 'soft hair'),
+
+  // hair and beard (src/hairlook.ts)
+  look('beardLength', 'Beard length', 'All of the beard and moustache. 1 = 8.5 mm at its fullest.', 0.2, 1.8, 0.05),
+  look('beardDensity', 'Beard thickness', 'Share of the hairs that show; above 1 the hairs get thicker.', 0.1, 1.5, 0.05),
+  look('beardCheekLine', 'Cheek line', 'How far the upper edge of the beard sits below the painted one.', 0, 25, 1, 'mm'),
+  look('beardMoustache', 'Moustache length', 'Times the beard length. It never grows past the line above the lip.', 0.3, 1.5, 0.05),
+  look('beardChin', 'Chin length', 'Times the beard length.', 0.3, 2, 0.05),
+  look('beardCheeks', 'Cheek and sideburn length', 'Times the beard length.', 0.3, 2, 0.05),
+  look('beardNeck', 'Neck length', 'Under the jaw, times the beard length.', 0.3, 2, 0.05),
+  look('hairLength', 'Hair length', 'Head hair and the fine hairs along the hairline. 1 = as modelled.', 0.5, 1.5, 0.05),
+  look('hairDark', 'Hair darkness', 'Pigment. 1 = measured, higher = darker.', 0.1, 4, 0.05),
+  look('hairWarm', 'Hair warmth', '0 = ash, 1 = measured, higher = more golden.', 0, 1.6, 0.05),
+  look('hairTips', 'Hair tips', 'Tips lighter (+) or darker (-) than the roots.', -0.8, 0.8, 0.05),
+  look('hairVary', 'Hair variation', 'Brightness differences from strand to strand.', 0, 2, 0.05),
+  look('beardDark', 'Beard darkness', 'Pigment. 1 = measured, higher = darker.', 0.1, 4, 0.05),
+  look('beardWarm', 'Beard warmth', '0 = ash, 1 = measured, higher = redder.', 0, 1.6, 0.05),
+  look('beardTips', 'Beard tips', 'Tips lighter (+) or darker (-) than the roots.', -0.8, 0.8, 0.05),
+  look('beardVary', 'Beard variation', 'Brightness differences from hair to hair.', 0, 2, 0.05),
+  look('grey', 'Grey', 'How grey the middle of a grey patch is. 0 = no grey anywhere.', 0, 1, 0.05),
+  look('greyTone', 'Grey lightness', '1 = light grey, higher = whiter.', 0.3, 1.6, 0.05),
+  look('greySize', 'Grey patch size', '1 = measured (about 25 mm across).', 0.3, 3, 0.05),
+  look('greySpeckle', 'Grey speckle', '0 = every hair in a patch equally grey, 1 = salt and pepper.', 0, 1, 0.05),
+  look('greySpread', 'Chin patches: distance apart', 'From the middle of the chin to each patch.', 0, 50, 1, 'mm'),
+  look('greyHeight', 'Chin patches: height', 'Below the eyes; the tip of the chin is near -100.', -115, -65, 1, 'mm'),
+  look('greyChin', 'Grey at the chin corners', 'Strength of this pair of patches.', 0, 1, 0.05),
+  look('greyMoustache', 'Grey in the moustache', 'Strength of this pair of patches.', 0, 1, 0.05),
+  look('greyJaw', 'Grey along the jaw', 'Strength of this pair of patches.', 0, 1, 0.05),
+  look('greySides', 'Grey in the sideburns', 'Strength of this pair of patches.', 0, 1, 0.05),
+  look('greyTemples', 'Grey at the temples', 'Strength of this pair of patches.', 0, 1, 0.05),
 
   // debug
   { key: 'debug', url: ['debug'], group: 'debug', type: 'bool', default: false, label: 'Debug overlay', help: 'State, FPS, VAD, latency, lip plot; also shows every setting.', apply: 'reload' },

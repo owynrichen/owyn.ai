@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
-import { isHairMaterial, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
+import { HAIR_LOOK } from '../../src/hairlook';
+import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
@@ -14,6 +15,9 @@ import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 const query = new URLSearchParams(location.search);
 const shading = query.get('shading') ?? 'v1';
 const off = (query.get('off') ?? '').split(',').filter(Boolean); // features to switch off, e.g. off=ao,sss
+
+// ?look=beardLength:1,grey:0: hair and beard settings (src/hairlook.ts) other than the defaults
+setHairLook(Object.fromEntries((query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':')).filter(([k]) => k! in HAIR_LOOK).map(([k, v]) => [k, Number(v)])));
 
 export interface View {
   w: number; // output (crop) size in px

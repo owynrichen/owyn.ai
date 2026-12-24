@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { BUILTIN_PRESETS, HDRIS, kelvinToHex, parsePreset, PresetError, serialisePreset, type LightSpec, type LightType, type Preset, type ToneMap, type Vec3 } from './preset';
+import { SETTINGS, type NumberDef } from '../settings/registry';
 import type { SceneRuntime } from './runtime';
 
 const GIZMO_R = 0.17; // metres from the head's centre
@@ -174,7 +175,7 @@ export class ScenePanel {
   }
 
   render() {
-    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection());
+    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.hairSection());
     this.renderLight();
     this.syncGizmos();
   }
@@ -373,6 +374,18 @@ export class ScenePanel {
       row(label('tone mapping', tone)),
       label('exposure', slider(0.1, 3, 0.01, this.rt.tone.exposure, (v) => this.rt.setTone({ ...this.rt.tone, exposure: v }))),
     );
+  }
+
+  /** the same settings as Settings > Hair and beard (saved with them, not in the preset) */
+  private hairSection() {
+    const store = this.rt.host.settings;
+    if (!store) return [];
+    const defs = SETTINGS.filter((d): d is NumberDef => d.group === 'hair' && d.type === 'number');
+    const reset = btn('reset hair and beard', () => {
+      store.resetGroup('hair');
+      this.render();
+    });
+    return [section('Hair and beard', ...defs.map((d) => label(d.label.toLowerCase(), slider(d.min, d.max, d.step, store.num(d.key) ?? 0, (v) => store.set(d.key, v)))), reset)];
   }
 
   private sceneSection() {

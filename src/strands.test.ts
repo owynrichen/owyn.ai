@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { growStrands, makeStrands, RootMorph } from './strands';
+import { HAIR_LOOK } from './hairlook';
+import { applyLook, growStrands, makeStrands, RootMorph } from './strands';
 
 /** A 10 x 10 cm patch facing +z in quantised-style local units, full beard on the left half, with a jaw-like morph. */
 function patch(scale = 0.16) {
@@ -57,12 +58,30 @@ describe('beard strands', () => {
     expect(m.point(7, 1).y - before.y).toBeCloseTo((-0.5 * 0.02) / 0.16, 4);
   });
 
+  it('takes length, density and grey without regrowing', () => {
+    const set = growStrands(patch(), undefined, 1000)!, mod = new Float32Array(3 * set.count);
+    const plain = { ...HAIR_LOOK, beardCheekLine: 0 };
+    const shown = (l: Parameters<typeof applyLook>[1]) => {
+      applyLook(set, l, set.count, mod);
+      return Array.from({ length: set.count }, (_, i) => mod[3 * i + 1]!).filter((w) => w > 0).length;
+    };
+    expect(shown({ ...plain, beardDensity: 0.3 }) / set.count).toBeCloseTo(0.3, 2);
+    expect(shown({ ...plain, beardDensity: 1.5 })).toBe(set.count);
+    expect(mod[1]).toBe(1.5);
+    applyLook(set, { ...plain, beardLength: 0.5 }, set.count, mod);
+    expect(mod[0]).toBeCloseTo(0.5);
+    applyLook(set, { ...plain, grey: 0 }, set.count, mod);
+    expect(Math.max(...mod.filter((_, i) => i % 3 === 2))).toBe(0);
+  });
+
   it('draws the count asked for and frees its texture with the head', () => {
     const head = patch();
-    const s = makeStrands(head, undefined, {}, 1000)!;
+    const s = makeStrands(head, undefined, {}, 1000, { ...HAIR_LOOK, beardDensity: 1, beardCheekLine: 0 })!;
     expect(s.mesh.visible).toBe(false);
     s.setCount(400);
     expect(s.mesh.geometry.instanceCount).toBe(400);
+    s.setLook({ ...HAIR_LOOK, beardDensity: 0.5, beardCheekLine: 0 });
+    expect(s.mesh.geometry.instanceCount).toBe(200);
     expect(s.mesh.visible && s.under.visible).toBe(true);
     s.setCount(0);
     expect(s.mesh.visible || s.under.visible).toBe(false);

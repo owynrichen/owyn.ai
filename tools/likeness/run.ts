@@ -2,7 +2,7 @@
 // score it against the photos. Usage (see docs/art/likeness-tests.md):
 //   npm run art:likeness-test [-- --glb public/models/head.glb] [--photos data/art/likeness-photos.json] [--set <name>]
 //                             [--run-id <id>] [--label <text>] [--no-history] [--size 768] [--hair-qa-only]
-//                             [--realism] [--gpu] [--no-temporal]
+//                             [--realism] [--gpu] [--no-temporal] [--look beardLength:1,grey:0]
 //   npm run art:likeness-test -- --compare <runA> <runB>
 //   npm run art:likeness-test -- --rescore <run>   realism metrics again from a --realism run's stored renders
 //   npm run art:likeness-test -- --setup [--realism]   create the Python env (~/.cache/owyn-ai) and fetch the model
@@ -199,7 +199,7 @@ async function main() {
   try {
     const page = await browser.newPage();
     page.on('pageerror', (e) => console.error('page:', e.message));
-    await page.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=${shading}&off=${opt('skin-off', '')}`);
+    await page.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=${shading}&off=${opt('skin-off', '')}&look=${opt('look', '')}`);
     await page.waitForFunction(() => (window as any).likeness?.ready, null, { timeout: 60000 });
     const info = await page.evaluate((u) => (window as any).likeness.load(u), '/__glb');
     const render = async (view: object, file: string) => {
@@ -319,7 +319,7 @@ async function main() {
     if (args.includes('--realism')) {
       const sitePage = await browser.newPage();
       sitePage.on('pageerror', (e) => console.error('site page:', e.message));
-      await sitePage.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=site`);
+      await sitePage.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=site&look=${opt('look', '')}`);
       await sitePage.waitForFunction(() => (window as any).likeness?.ready, null, { timeout: 60000 });
       await sitePage.evaluate((u) => (window as any).likeness.load(u), '/__glb');
       const site = async (view: object, file: string) => {
@@ -415,7 +415,7 @@ async function main() {
     const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole, ...hairQa, ...real }).map(([k, v]) => [k, r4(v)]));
     const result = {
       runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
-      photoSet: setName, shading, skinOff: opt('skin-off', ''), photos: rows.length, skipped, renderer: `three.js via src/head.ts, headless Chrome (${gpu ? 'GPU' : 'SwiftShader'})`,
+      photoSet: setName, shading, skinOff: opt('skin-off', ''), look: opt('look', ''), photos: rows.length, skipped, renderer: `three.js via src/head.ts, headless Chrome (${gpu ? 'GPU' : 'SwiftShader'})`,
       aggregate: agg, mouthPhoto: frontName, perPhoto,
     };
     writeJson(path.join(out, 'results.json'), result);

@@ -133,6 +133,32 @@ client's strands and, for every face key at full weight, reports how deep any ha
 how far the moustache stays above the upper lip. Fails above 1 mm. Heads whose `jawOpen` also moves the upper lip
 (before a10 / b3) need `--lips <the matching a10 / b3 GLB>` to locate the lip seam. Run it on every new head.
 
+`--look beardLength:1.2,beardChin:1.5` checks other hair and beard settings (names in `src/hairlook.ts`); `run.ts`
+takes the same option.
+
+### Hair colour
+
+`tools/likeness/haircolor.py` (owyn-9ah.80; usage in its header) measures the colour of hair and beard per region, and
+where they are grey, in photos, videos and our renders. Local only; it writes numbers, never an image (on the share:
+`review/hair-colour/`). Each image is unrolled onto the head by its landmarks and divided by the bare skin in the same
+image, so light and exposure largely drop out. `sat` = 1 - blue/red (falls with grey), `L*` relative to a common skin.
+
+Result for Owyn, 9 photos and 68 video frames (2026-12-24). Before and after are a9 renders:
+
+| Region | Owyn sat | Owyn L* | before | after |
+| --- | --- | --- | --- | --- |
+| scalp | 0.40-0.58 | 16-24 photos, 27-34 videos | 0.72-0.79, 20-27 | 0.60-0.65, 21-27 |
+| beard, cheeks and jaw | 0.53-0.61 | 25-44 | 0.64-0.65, 34-36 | 0.60-0.64, 30-34 |
+| beard, chin corners | 0.57-0.61 | 32-36 videos, 50-55 photos | 0.63-0.64, 36-37 | 0.60, 36 |
+| moustache | 0.59-0.65 | 33-37 videos, 46-49 photos | 0.62-0.63, 42 | 0.61, 41 |
+
+- Grey: the only place that is greyer than its surroundings in the photos and both videos is a pair of patches at the
+  lower corners of the chin, about 25 mm either side of the middle and 25 mm across, roughly 10-17 % grey. None was
+  found in the moustache, jaw, sideburns or temples.
+- His beard's upper edge on the cheek is about 8 mm lower than the one painted on the heads.
+- Limits: photos and videos disagree by up to 20 L* (light and beard length on the day), so lightness is a range, not a
+  target. Beard length can't be measured from these; the default is an estimate.
+
 ## Outputs and privacy
 
 - Share `review/likeness-tests/<run id>/`: `results.json` (per photo and aggregate, pose, raw edge values, GLB
