@@ -117,6 +117,8 @@ export function createMetrics() {
         STAGE_SECONDS,
       ),
     ),
+    toolCalls: registry.add(new Counter('owyn_tool_calls_total', 'Tool calls by tool and outcome (ok, error, timeout, invalid, unknown, capped, paused)')),
+    toolSeconds: registry.add(new Histogram('owyn_tool_seconds', 'Tool call duration (ok, error, timeout), by tool', STAGE_SECONDS)),
     sttSeconds: registry.add(new Histogram('owyn_stt_duration_seconds', 'Time from audio.end to the final transcript', SECONDS)),
   };
 }

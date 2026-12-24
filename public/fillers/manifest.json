@@ -1062,6 +1062,395 @@
      "pause": true
     }
    ]
+  },
+  {
+   "id": "look-it-up",
+   "text": "Let me look that up.",
+   "kind": "lookup",
+   "file": "look-it-up.mp3",
+   "bytes": 5346,
+   "duration": 1.207,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.043,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.12,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.209,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.236,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.325,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.374,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 0.462,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.569,
+     "viseme": "viseme_TH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.622,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.7,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.824,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.914,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.964,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Let",
+     "start": 0,
+     "end": 0.163
+    },
+    {
+     "word": "me",
+     "start": 0.209,
+     "end": 0.279
+    },
+    {
+     "word": "look",
+     "start": 0.325,
+     "end": 0.511
+    },
+    {
+     "word": "that",
+     "start": 0.569,
+     "end": 0.743
+    },
+    {
+     "word": "up",
+     "start": 0.824,
+     "end": 0.964,
+     "pause": true
+    }
+   ],
+   "hash": "faeba8f9fb8b"
+  },
+  {
+   "id": "lets-see",
+   "text": "Hang on, let me check.",
+   "kind": "lookup",
+   "file": "lets-see.mp3",
+   "bytes": 5346,
+   "duration": 1.207,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_aa",
+     "weight": 0.35
+    },
+    {
+     "t": 0.041,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.152,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.29,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.355,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.395,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.464,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.492,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.541,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.604,
+     "viseme": "viseme_PP",
+     "weight": 1
+    },
+    {
+     "t": 0.631,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 0.72,
+     "viseme": "viseme_CH",
+     "weight": 0.8
+    },
+    {
+     "t": 0.788,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.908,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.975,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "Hang",
+     "start": 0,
+     "end": 0.221
+    },
+    {
+     "word": "on",
+     "start": 0.29,
+     "end": 0.395,
+     "pause": true
+    },
+    {
+     "word": "let",
+     "start": 0.464,
+     "end": 0.569
+    },
+    {
+     "word": "me",
+     "start": 0.604,
+     "end": 0.673
+    },
+    {
+     "word": "check",
+     "start": 0.72,
+     "end": 0.975,
+     "pause": true
+    }
+   ],
+   "hash": "30a6c1a6f0e0"
+  },
+  {
+   "id": "quick-look",
+   "text": "One sec, I'll take a quick look.",
+   "kind": "lookup",
+   "file": "quick-look.mp3",
+   "bytes": 6600,
+   "duration": 1.532,
+   "visemes": [
+    {
+     "t": 0,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.054,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.149,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.244,
+     "viseme": "viseme_SS",
+     "weight": 0.8
+    },
+    {
+     "t": 0.294,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.366,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.406,
+     "viseme": "viseme_sil",
+     "weight": 0
+    },
+    {
+     "t": 0.453,
+     "viseme": "viseme_aa",
+     "weight": 1
+    },
+    {
+     "t": 0.502,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.535,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 0.604,
+     "viseme": "viseme_DD",
+     "weight": 0.8
+    },
+    {
+     "t": 0.638,
+     "viseme": "viseme_E",
+     "weight": 1
+    },
+    {
+     "t": 0.688,
+     "viseme": "viseme_I",
+     "weight": 0.8
+    },
+    {
+     "t": 0.721,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.789,
+     "viseme": "viseme_aa",
+     "weight": 0.45
+    },
+    {
+     "t": 0.882,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 0.921,
+     "viseme": "viseme_U",
+     "weight": 0.8
+    },
+    {
+     "t": 0.96,
+     "viseme": "viseme_I",
+     "weight": 1
+    },
+    {
+     "t": 1.029,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 1.126,
+     "viseme": "viseme_nn",
+     "weight": 0.8
+    },
+    {
+     "t": 1.178,
+     "viseme": "viseme_U",
+     "weight": 1
+    },
+    {
+     "t": 1.271,
+     "viseme": "viseme_kk",
+     "weight": 0.8
+    },
+    {
+     "t": 1.323,
+     "viseme": "viseme_sil",
+     "weight": 0
+    }
+   ],
+   "words": [
+    {
+     "word": "One",
+     "start": 0,
+     "end": 0.209
+    },
+    {
+     "word": "sec",
+     "start": 0.244,
+     "end": 0.406,
+     "pause": true
+    },
+    {
+     "word": "I'll",
+     "start": 0.453,
+     "end": 0.569
+    },
+    {
+     "word": "take",
+     "start": 0.604,
+     "end": 0.755
+    },
+    {
+     "word": "a",
+     "start": 0.789,
+     "end": 0.813
+    },
+    {
+     "word": "quick",
+     "start": 0.882,
+     "end": 1.068
+    },
+    {
+     "word": "look",
+     "start": 1.126,
+     "end": 1.323,
+     "pause": true
+    }
+   ],
+   "hash": "de324ddcddba"
   }
  ],
  "greetings": [

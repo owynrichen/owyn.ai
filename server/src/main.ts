@@ -8,7 +8,8 @@ import { extname, join, normalize } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
-import { loadGuardrails, loadPersona, systemPrompt } from './persona.ts';
+import { loadGuardrails, loadPersona, loadToolsPrompt, systemPrompt } from './persona.ts';
+import { createTools } from './tools/index.ts';
 import { createEngine, createSTT, createStreamingSTT } from './engines/index.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
@@ -107,6 +108,19 @@ function meter(kind: UsageKind, model: string, units: number) {
   metrics.spendUsd.inc({ kind, model }, usd);
 }
 
+// tools (server/src/tools): per-day caps read the spend meter's persisted per-tool call counts
+const { registry: tools, notes: toolNotes } = createTools({
+  usedToday: (tool) => spend.breakdown.units[`tool:${tool}`] ?? 0,
+  paidAllowed: () => spend.state === 'normal',
+  meter,
+  observe: (tool, outcome, seconds) => {
+    metrics.toolCalls.inc({ tool, outcome });
+    if (outcome === 'ok' || outcome === 'error' || outcome === 'timeout') metrics.toolSeconds.observe(seconds, { tool });
+  },
+  log: (msg) => console.warn(msg),
+});
+console.log(`tools: ${tools ? tools.names.join(', ') : 'none'}${toolNotes.length ? ` (${toolNotes.join('; ')})` : ''}`);
+
 metrics.registry.add(new Gauge('owyn_sessions_active', 'Open sessions', () => [[{}, limiter.activeSessions]]));
 metrics.registry.add(new Gauge('owyn_spend_today_usd', "Estimated spend so far today (UTC), persisted across restarts", () => [[{}, spend.spentUsd]]));
 metrics.registry.add(new Gauge('owyn_spend_budget_usd', 'Daily budget (hard cap)', () => [[{}, spend.budgetUsd], ]));
@@ -118,6 +132,7 @@ metrics.registry.add(
     [{ guard: 'moderation' }, moderator ? 1 : 0],
     [{ guard: 'trusted_proxy' }, config.trustedProxyCidrs.length ? 1 : 0],
     [{ guard: 'spend_persistence' }, config.spend.stateFile ? 1 : 0],
+    [{ guard: 'tools' }, tools ? 1 : 0],
   ]),
 );
 
@@ -219,6 +234,7 @@ function runSession(ws: WebSocket, ip: string) {
   let verified = !turnstileOn;
   let starting = false;
   const history: ChatMessage[] = [];
+  const toolSession = tools?.session();
   let turn: AbortController | null = null;
   // a speculative turn started on an eager end of turn (SPECULATIVE_LLM), not yet confirmed
   let speculation: AbortController | null = null;
@@ -397,8 +413,8 @@ function runSession(ws: WebSocket, ip: string) {
           }
           verified = true;
         }
-        const [g, p] = await Promise.all([loadGuardrails(), loadPersona()]);
-        persona = systemPrompt(g, p);
+        const [g, p, tp] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined)]);
+        persona = systemPrompt(g, p, tp);
         metrics.sessions.inc();
         send({
           type: 'session.ready',
@@ -547,7 +563,7 @@ function runSession(ws: WebSocket, ip: string) {
     let firstText = 0;
     // turn.slow (shared/protocol.ts): once per reason, only while live and before the first audio
     const slowSent = new Set<string>();
-    const slow = (reason: 'pending' | 'fallback') => {
+    const slow = (reason: 'pending' | 'fallback' | 'tool') => {
       if (!live || firstAudio || ctl.signal.aborted || slowSent.has(reason)) return;
       slowSent.add(reason);
       send({ type: 'turn.slow', reason });
@@ -560,6 +576,7 @@ function runSession(ws: WebSocket, ip: string) {
     const marks: Partial<Record<TurnMark, number>> = {};
     let text = '';
     const persona_ = persona;
+    const toolsUsed: string[] = [];
     const check = (stage: 'input' | 'output', conversation: ChatMessage[]) =>
       moderator!
         .check(conversation, (u) => {
@@ -586,12 +603,13 @@ function runSession(ws: WebSocket, ip: string) {
       set('llmFirstToken', d(marks.llm_start, marks.llm_first_token), models.llm);
       set('llmFirstChunk', d(marks.llm_start, marks.llm_first_chunk), models.llm);
       if (moderator) set('guard', d(marks.llm_first_chunk, marks.first_release), models.guard);
+      set('tool', d(marks.tool_start, marks.tool_end), toolsUsed.join('+'));
       set('ttsFirstAudio', d(marks.first_release, firstAudio ? started + firstAudio : undefined), models.tts);
       if (firstAudio) set('firstAudio', Math.round(firstAudio));
       return t;
     };
     const observeStages = (t: TurnTimings) => {
-      const names: Record<string, string> = { stt: 'stt', llmFirstToken: 'llm_first_token', llmFirstChunk: 'llm_first_chunk', guard: 'guard', ttsFirstAudio: 'tts_first_audio', firstAudio: 'first_audio' };
+      const names: Record<string, string> = { stt: 'stt', llmFirstToken: 'llm_first_token', llmFirstChunk: 'llm_first_chunk', guard: 'guard', tool: 'tool', ttsFirstAudio: 'tts_first_audio', firstAudio: 'first_audio' };
       for (const [k, stage] of Object.entries(names)) {
         const v = t[k as keyof typeof names & keyof TurnTimings] as number | undefined;
         if (v === undefined) continue;
@@ -644,6 +662,17 @@ function runSession(ws: WebSocket, ip: string) {
           voice: state === 'normal',
           refusal: REFUSAL,
           commit,
+          tools:
+            tools && toolSession
+              ? tools.forTurn(toolSession, {
+                  onStart: (tool) => {
+                    toolsUsed.push(tool);
+                    slow('tool');
+                    tsend({ type: 'tool.status', tool, state: 'start' });
+                  },
+                  onEnd: (tool, outcome, ms) => tsend({ type: 'tool.status', tool, state: outcome === 'ok' ? 'done' : 'error', ms }),
+                })
+              : undefined,
           ...(moderator
             ? {
                 inputCheck: check('input', [{ role: 'user', content: text }]),
@@ -667,7 +696,8 @@ function runSession(ws: WebSocket, ip: string) {
             if (reason !== 'mid_reply') slow('fallback');
             console.warn(`session ${sessionId.slice(0, 8)} llm ${model} ${reason}${reason === 'mid_reply' ? ': reply cut short' : ': falling back'}`);
           },
-          mark: (m) => (marks[m] ??= performance.now()),
+          // tool_end: the last tool round's end
+          mark: (m) => (m === 'tool_end' ? (marks[m] = performance.now()) : (marks[m] ??= performance.now())),
         },
       );
     }
@@ -707,7 +737,7 @@ function runSession(ws: WebSocket, ip: string) {
         if (firstAudio) metrics.firstAudioSeconds.observe(firstAudio / 1000);
         const t = timings();
         observeStages(t);
-        const stages = (['stt', 'llmFirstToken', 'llmFirstChunk', 'guard', 'ttsFirstAudio'] as const).filter((k) => t[k] !== undefined).map((k) => `${k} ${t[k]}`).join(', ');
+        const stages = (['stt', 'llmFirstToken', 'llmFirstChunk', 'guard', 'tool', 'ttsFirstAudio'] as const).filter((k) => t[k] !== undefined).map((k) => `${k} ${t[k]}`).join(', ');
         console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms [${stages}], spent today $${spend.spentUsd.toFixed(4)}`);
       });
   }

@@ -1,7 +1,8 @@
 // The filler manifest (public/fillers/manifest.json), written by tools/fillers/generate.ts and read by the client.
 import type { Viseme } from './protocol';
 
-export type FillerKind = 'breath' | 'short' | 'long';
+/** lookup: "let me look that up", only played when the server starts a tool call (turn.slow reason `tool`) */
+export type FillerKind = 'breath' | 'short' | 'long' | 'lookup';
 
 export type FillerClip = {
   id: string;

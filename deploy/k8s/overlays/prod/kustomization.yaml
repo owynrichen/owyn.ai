@@ -258,6 +258,26 @@ patches:
     - op: add
       path: /data/SPECULATIVE_LLM
       value: 'on'
+    # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search needs BRAVE_SEARCH_API_KEY in the Secret; until
+    # then only local_time, weather (Open-Meteo) and flights (adsb.lol) are offered
+    - op: add
+      path: /data/TOOLS
+      value: 'on'
+    - op: add
+      path: /data/TOOLS_MAX_PER_TURN
+      value: '2'
+    - op: add
+      path: /data/TOOLS_MAX_PER_SESSION
+      value: '8'
+    - op: add
+      path: /data/TOOL_DAILY_CAPS
+      value: '{"web_search":100,"news":50,"fetch_page":200}'
+    - op: add
+      path: /data/SEARCH_PROVIDER
+      value: brave
+    - op: add
+      path: /data/FLIGHTS_PROVIDER
+      value: adsblol
   target:
     kind: ConfigMap
     name: owyn-ai-env

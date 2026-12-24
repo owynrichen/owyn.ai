@@ -1,5 +1,5 @@
 {
-  "_doc": "Filler clips in Owyn's voice, played while a voice reply is being prepared (docs/architecture/client.md). Edit and regenerate: npm run fillers (tools/fillers/generate.ts). kind: short = plays from the filler threshold; long and breath = only past the considering threshold. early: noncommittal, may play before the transcript arrives. model is optional (default eleven_flash_v2_5; eleven_v3 understands [inhales]-style tags).",
+  "_doc": "Filler clips in Owyn's voice, played while a voice reply is being prepared (docs/architecture/client.md). Edit and regenerate: npm run fillers (tools/fillers/generate.ts). kind: short = plays from the filler threshold; long and breath = only past the considering threshold; lookup = only when the server starts a tool call (turn.slow reason tool). early: noncommittal, may play before the transcript arrives. model is optional (default eleven_flash_v2_5; eleven_v3 understands [inhales]-style tags).",
   "voiceId": "8OT1EcWoITI08lc3Hyhd",
   "model": "eleven_flash_v2_5",
   "format": "mp3_22050_32",
@@ -17,7 +17,10 @@
     { "id": "well", "early": true, "text": "Well...", "kind": "short" },
     { "id": "give-me-a-second", "text": "Give me a second to think about that.", "kind": "long" },
     { "id": "thats-a-good-one", "text": "Hmm, that's a good one. Let me think.", "kind": "long" },
-    { "id": "how-to-put-it", "text": "Okay, how do I put this...", "kind": "long" }
+    { "id": "how-to-put-it", "text": "Okay, how do I put this...", "kind": "long" },
+    { "id": "look-it-up", "text": "Let me look that up.", "kind": "lookup" },
+    { "id": "lets-see", "text": "Hang on, let me check.", "kind": "lookup" },
+    { "id": "quick-look", "text": "One sec, I'll take a quick look.", "kind": "lookup" }
   ],
   "_greetings": "Attract mode (src/attract): played when the camera sees someone walk up and stay. audience: single, pair (two people), group (3+), any, or nudge (the one gentle follow-up if nobody speaks). time (optional): morning, afternoon or evening only.",
   "greetings": [

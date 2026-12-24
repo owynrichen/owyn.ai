@@ -169,3 +169,18 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   same-origin files under `/scenes/`; everything is validated and clamped (no remote URLs, no unknown HDRIs).
 - Gizmos sit on a 17 cm sphere around the head rather than at the lights' real positions (≈ 2 m, out of frame).
 - HDRIs are 512×256 RGBE (≈ 400 KB each): enough for blurred reflections and a blurred background; Poly Haven CC0.
+## 2026-12-23: Tool calling (owyn-5v7.5, owyn-5v7.6)
+
+- **Native OpenAI tool calling** through the existing adapter: Gemma 4 and DeepSeek V4.1 flash on Workers AI both
+  stream `tool_calls` and accept `role: tool` results, so no router call or JSON-intent pattern. The adapter yields
+  '' while a tool call streams so the fallback's first-token timer knows the model is alive.
+- **Tools run only after commit and input moderation**: speculation may stream round 1 but never spends on a tool.
+- **fetch_page takes a result number, not a URL**: the model can't be talked into fetching anything else, which makes
+  SSRF and "go read this URL" attacks structurally impossible; the SSRF-safe fetcher is defence in depth.
+- **Brave Search** ($5/1k, $5 free credit a month, news on the same key) over Tavily ($8/1k, 1,000 free), Exa and
+  Kagi; Tavily kept as an alternative adapter. **adsb.lol** by default for flights: OpenSky timed out from the home
+  network; OpenSky stays selectable. **Open-Meteo** for time and weather (no key).
+- **Lookup fillers** (three pre-generated clips, kind `lookup`) on `turn.slow` reason `tool` instead of a per-turn
+  spoken announcement: no per-turn TTS spend.
+- Tool results are untrusted data (cleaned, capped, wrapped in a labelled JSON envelope); the spoken answer is
+  moderated as before.

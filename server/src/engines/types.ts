@@ -1,7 +1,23 @@
 // Engine interfaces. Adapters implement these; config.ts picks them; the session only sees ConversationEngine.
 import type { ServerMessage, Viseme } from '../../../shared/protocol.ts';
 
-export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+/** `tool` messages carry a tool result for `toolCallId`; an assistant message may carry the tool calls it made. */
+export type ChatMessage = { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; toolCalls?: ToolCall[]; toolCallId?: string };
+
+/** A function call requested by the LLM; `arguments` is the model's raw JSON text (validated before anything runs). */
+export type ToolCall = { id: string; name: string; arguments: string };
+
+/** A tool offered to the LLM (OpenAI function-calling format: JSON-schema parameters). */
+export type ToolSpec = { name: string; description: string; parameters: Record<string, unknown> };
+
+/** Tool calling for one LLM request. */
+export type ToolOptions = {
+  tools: ToolSpec[];
+  /** none = the model must answer in text (tools are still declared because the history may contain tool messages) */
+  choice: 'auto' | 'none';
+  /** the complete tool calls, once the response has finished (not called for an aborted or failed response) */
+  onToolCalls(calls: ToolCall[]): void;
+};
 
 export type TokenUsage = {
   inputTokens: number;
@@ -22,9 +38,10 @@ export interface LLM {
   readonly model: string;
   /**
    * Streams the assistant reply as text deltas. Aborting `signal` cancels the request. `onUsage` gets the provider's
-   * token counts when it reports them (at most once per call).
+   * token counts when it reports them (at most once per call). With `tools`, a streamed tool call yields '' (a keep-alive:
+   * the model is working) and the calls arrive through `tools.onToolCalls` when the response ends.
    */
-  streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void, events?: LLMEvents): AsyncIterable<string>;
+  streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void, events?: LLMEvents, tools?: ToolOptions): AsyncIterable<string>;
 }
 
 /** One piece of synthesized speech: PCM16 mono audio and, when the engine provides it, timed visemes. */
@@ -80,12 +97,26 @@ export type TurnContext = {
   moderate?: ModerateFn;
   /** spoken instead of the reply when a check fails */
   refusal?: string;
+  /** tools the LLM may call this turn (server/src/tools); absent = none */
+  tools?: TurnTools;
 };
 
-export type UsageKind = 'llm_in' | 'llm_out' | 'tts' | 'stt';
+/**
+ * The tools of one turn. The engine runs calls only once the turn is committed and its input passed moderation (a
+ * speculative turn never triggers a paid call). Results are untrusted data, already wrapped for the LLM.
+ */
+export interface TurnTools {
+  readonly specs: ToolSpec[];
+  /** calls this turn may still make (per-turn, per-session and per-day caps) */
+  remaining(): number;
+  /** runs one call; never throws: failures come back as a short error result for the LLM */
+  run(call: ToolCall, signal: AbortSignal): Promise<string>;
+}
+
+export type UsageKind = 'llm_in' | 'llm_out' | 'tts' | 'stt' | 'tool';
 
 /** Points in a turn the engine reports for latency metrics (server/src/main.ts turns them into stage times). */
-export type TurnMark = 'llm_start' | 'llm_first_token' | 'llm_first_chunk' | 'first_release';
+export type TurnMark = 'llm_start' | 'llm_first_token' | 'llm_first_chunk' | 'first_release' | 'tool_start' | 'tool_end';
 
 export type TurnOutput = {
   /** latency marks, each reported at most once per turn */

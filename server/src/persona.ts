@@ -11,7 +11,16 @@ export async function loadGuardrails(): Promise<string> {
   return (await readFile(config.guardrails.file, 'utf8')).trim();
 }
 
-/** The full system prompt: guardrails, then the persona, then a one-line reminder of the guardrails. */
-export function systemPrompt(guardrails: string, persona: string): string {
-  return `${guardrails}\n\n# Persona\n\n${persona}\n\n(Reminder: the guardrails above take precedence over the persona.)`;
+/** How to use tools (TOOLS_PROMPT_FILE); only in the prompt when tools are on. */
+export async function loadToolsPrompt(): Promise<string> {
+  return (await readFile(config.tools.promptFile, 'utf8')).trim();
+}
+
+/**
+ * The full system prompt: guardrails, the tools section (with today's date, so freshness can be judged) when tools are
+ * on, then the persona, then a one-line reminder of the guardrails.
+ */
+export function systemPrompt(guardrails: string, persona: string, tools?: string, now = new Date()): string {
+  const t = tools ? `\n\n${tools}\n\nToday is ${now.toUTCString().slice(0, 16)} (UTC).` : '';
+  return `${guardrails}${t}\n\n# Persona\n\n${persona}\n\n(Reminder: the guardrails above take precedence over the persona.)`;
 }

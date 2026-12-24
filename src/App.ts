@@ -259,7 +259,10 @@ export function initApp(root: HTMLElement) {
           break;
         case 'turn.slow':
           if (speechEndAt) metrics.turn.slow ||= performance.now();
-          if (fillers.active) fillers.slowHint();
+          if (fillers.active) {
+            if (m.reason === 'tool') fillers.lookupHint();
+            else fillers.slowHint();
+          }
           else if (voice.listening) slowEarly = true;
           break;
         case 'ui.command':

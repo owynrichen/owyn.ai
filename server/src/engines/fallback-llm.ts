@@ -1,7 +1,7 @@
 // Wraps a primary LLM with a fallback: if the primary has not produced a token within `firstTokenTimeoutMs`, or
 // fails before any text was yielded, it is aborted and the fallback gets the same messages. A failure after text was
 // yielded ends the reply where it stopped (nothing already shown or spoken can be retracted).
-import type { ChatMessage, LLM, LLMEvents, TokenUsage } from './types.ts';
+import type { ChatMessage, LLM, LLMEvents, TokenUsage, ToolOptions } from './types.ts';
 
 export type FallbackOptions = {
   /** 0 = no timeout (fall back only on errors) */
@@ -18,7 +18,7 @@ export class FallbackLLM implements LLM {
     return this.primary.model;
   }
 
-  async *streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void, ev?: LLMEvents): AsyncIterable<string> {
+  async *streamChat(messages: ChatMessage[], signal: AbortSignal, onUsage?: (u: TokenUsage) => void, ev?: LLMEvents, tools?: ToolOptions): AsyncIterable<string> {
     const attempts = this.fallback ? [this.primary, this.fallback] : [this.primary];
     for (let i = 0; i < attempts.length; i++) {
       const llm = attempts[i]!;
@@ -42,9 +42,10 @@ export class FallbackLLM implements LLM {
       };
       ev?.onAttempt?.(llm.model, i === 0 ? 'primary' : 'fallback');
       try {
-        for await (const delta of llm.streamChat(messages, ctl.signal, usage)) {
-          if (!yielded && timer) clearTimeout(timer);
-          yielded = true;
+        for await (const delta of llm.streamChat(messages, ctl.signal, usage, undefined, tools)) {
+          // '' = a tool call is streaming: the model is alive, but nothing was shown yet, so a failure still falls back
+          if (timer) clearTimeout(timer);
+          if (delta) yielded = true;
           yield delta;
         }
         return;

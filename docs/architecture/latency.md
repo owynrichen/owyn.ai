@@ -301,6 +301,22 @@ Recommended prod values (for the coordinator): `STT_MODE=stream`, `STT_EOT_THRES
 Running STT, LLM and TTS on owned hardware (installation, fallback) is covered in
 [local-engines](local-engines.md).
 
+## Tool turns (2026-12-23)
+
+A tool turn is two or three LLM requests plus the tool: round 1 to the tool call (~0.7–0.9 s on Gemma 4), the tool,
+round 2 to the answer's first token. Measured with text-only eval turns (`--tools`, local server, Workers AI):
+
+| | median first text | tool time |
+| --- | --- | --- |
+| no tool | 0.8–0.9 s | - |
+| one tool (Gemma 4) | ~2.0 s | weather ~1.0 s, local_time ~0.2 s, flights ~0.7 s, fixture search ~0 s |
+| one tool (DeepSeek primary) | ~2.0 s | median 0.5 s |
+| search + fetch_page | ~7.5 s (Gemma timed out once per round and fell back) | ~3.1 s incl. the middle LLM round |
+
+Real search adds Brave's ~0.3–0.8 s. First audio is first text plus TTS. The wait is covered by fillers: `turn.slow`
+(`tool`) as the call starts makes the client play a "let me look that up" clip at once. Knobs: `TOOL_TIMEOUT_MS`
+(4000), `FETCH_TIMEOUT_MS` (3500), `TOOLS_MAX_PER_TURN` (2).
+
 ## Tuning knobs
 
 All server env (the `owyn-ai-env` ConfigMap; prod values in `deploy/k8s/overlays/prod/kustomization.yaml`, "Latency

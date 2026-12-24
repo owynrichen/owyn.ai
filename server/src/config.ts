@@ -158,6 +158,43 @@ export const config = {
     // JSON price overrides merged over server/src/guard/prices.ts, e.g. {"tts:elevenlabs":{"perUnit":0.00004}}
     priceOverrides: JSON.parse(env('PRICE_OVERRIDES', '{}')) as Record<string, { perUnit: number }>,
   },
+  // tool calling (server/src/tools, docs/architecture/tools.md). TOOLS=off is the kill switch; each tool also needs
+  // its provider's key (search) or is free (time, weather, flights). Tools run only after the end of turn is confirmed.
+  tools: {
+    enabled: env('TOOLS', 'off') === 'on',
+    // which tools may be offered (comma-separated names); empty = every configured tool
+    allow: list(env('TOOLS_ALLOW')),
+    maxPerTurn: Number(env('TOOLS_MAX_PER_TURN', '2')),
+    maxPerSession: Number(env('TOOLS_MAX_PER_SESSION', '8')),
+    timeoutMs: Number(env('TOOL_TIMEOUT_MS', '4000')),
+    // per result text, characters (a page, all snippets of a search)
+    maxResultChars: Number(env('TOOL_RESULT_MAX_CHARS', '1500')),
+    // calls per UTC day per tool, JSON merged over the defaults (server/src/tools/index.ts)
+    perDay: JSON.parse(env('TOOL_DAILY_CAPS', '{}')) as Record<string, number>,
+    search: {
+      // brave | tavily | fixture (evals only: SEARCH_FIXTURE_FILE, no network)
+      provider: env('SEARCH_PROVIDER', 'brave'),
+      braveKey: env('BRAVE_SEARCH_API_KEY'),
+      tavilyKey: env('TAVILY_API_KEY'),
+      fixtureFile: env('SEARCH_FIXTURE_FILE'),
+      country: env('SEARCH_COUNTRY', 'US'),
+      count: Number(env('SEARCH_RESULTS', '4')),
+    },
+    fetch: {
+      maxBytes: Number(env('FETCH_MAX_BYTES', '400000')),
+      timeoutMs: Number(env('FETCH_TIMEOUT_MS', '3500')),
+    },
+    flights: {
+      // adsblol (free, no key) | opensky | off
+      provider: env('FLIGHTS_PROVIDER', 'adsblol'),
+      openskyClientId: env('OPENSKY_CLIENT_ID'),
+      openskyClientSecret: env('OPENSKY_CLIENT_SECRET'),
+    },
+    // time, weather (Open-Meteo, no key)
+    weather: env('WEATHER_TOOLS', 'on') !== 'off',
+    // a short instructions file appended to the system prompt when tools are on (how to use and cite them)
+    promptFile: resolve(env('TOOLS_PROMPT_FILE', 'config/tools.md')),
+  },
   turnstile: {
     // both needed; either empty = Turnstile off (local dev, the offline installation)
     siteKey: env('TURNSTILE_SITE_KEY'),

@@ -59,10 +59,16 @@ export type ServerMessage =
   | { type: 'input.endpoint' }
   /**
    * additive hint (optional, protocol 3): the reply won't be ready soon (no reply text released to TTS within
-   * TURN_SLOW_HINT_MS of the turn's start: `pending`; or the LLM is falling back: `fallback`), so the client may cover
-   * the wait with a filler earlier. At most once per reason per turn; never after the turn's first audio.
+   * TURN_SLOW_HINT_MS of the turn's start: `pending`; or the LLM is falling back: `fallback`; or a tool call (a web
+   * lookup) started: `tool`), so the client may cover the wait with a filler earlier (for `tool`, a "let me look that
+   * up" clip). At most once per reason per turn; never after the turn's first audio.
    */
-  | { type: 'turn.slow'; reason: 'pending' | 'fallback' }
+  | { type: 'turn.slow'; reason: 'pending' | 'fallback' | 'tool' }
+  /**
+   * additive (optional, protocol 3): a tool call started or finished, for the ?debug=1 overlay. Names the tool only,
+   * never its arguments. Clients that don't know it ignore it.
+   */
+  | { type: 'tool.status'; tool: string; state: 'start' | 'done' | 'error'; ms?: number }
   /** a voice command matched on the final transcript; it never reaches the LLM */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }
@@ -83,6 +89,8 @@ export type TurnTimings = {
   llmFirstChunk?: number;
   guard?: number;
   ttsFirstAudio?: number;
+  /** tool calls of the turn, first start to last end */
+  tool?: number;
   firstAudio?: number;
   total?: number;
   models?: Record<string, string>;

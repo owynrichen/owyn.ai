@@ -103,6 +103,24 @@ describe('FillerScheduler', () => {
     expect(fillerOptionsFrom(null)?.shortAfterMs).toBe(DEFAULT_FILLER_OPTIONS.shortAfterMs);
   });
 
+  it('plays a lookup clip only on a tool hint, never as an ordinary filler', () => {
+    const lookup = clip('look', 'lookup', 1);
+    const s = new FillerScheduler([...CLIPS, lookup], OPTS, seq(0));
+    s.begin(0, { voice: true, service: 'normal' });
+    s.transcript('what is the news?');
+    const plain: string[] = [];
+    for (let t = 0; t < 6000; t += 50) {
+      const c = s.tick(t);
+      if (c) plain.push(c.kind);
+    }
+    expect(plain).not.toContain('lookup');
+    const s2 = new FillerScheduler([...CLIPS, lookup], OPTS, seq(0));
+    s2.begin(0, { voice: true, service: 'normal' });
+    s2.transcript('what is the news?');
+    s2.lookupHint();
+    expect(s2.tick(10)?.id).toBe('look');
+  });
+
   it('ships a small manifest with both kinds and valid visemes', () => {
     const clips = manifest.clips as FillerClip[];
     expect(clips.filter((c) => c.kind === 'short').length).toBeGreaterThanOrEqual(6);

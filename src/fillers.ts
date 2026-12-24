@@ -46,6 +46,7 @@ export class FillerScheduler {
   private recent: string[] = [];
   private busyUntil = 0;
   private slow = false;
+  private lookup = false;
 
   constructor(
     private clips: FillerClip[],
@@ -64,6 +65,7 @@ export class FillerScheduler {
   begin(endOfSpeech: number, opts: { voice: boolean; service: ServiceState; speechSeconds?: number }) {
     this.start = endOfSpeech;
     this.slow = false;
+    this.lookup = false;
     this.eligible = false;
     this.early = (opts.speechSeconds ?? 0) >= this.o.earlySpeechSeconds;
     this.played = [];
@@ -83,6 +85,12 @@ export class FillerScheduler {
     this.slow = true;
   }
 
+  /** turn.slow reason `tool`: the server is looking something up; a `lookup` clip plays next, if there is one. */
+  lookupHint() {
+    this.lookup = true;
+    this.slow = true;
+  }
+
   /** ui.command, first real audio, turn.end, interrupt, error, disconnect. */
   cancel() {
     this.done = true;
@@ -94,13 +102,19 @@ export class FillerScheduler {
 
   /** The clip to start now, if any (never while the previous one plays, so fillers don't stack). */
   tick(now: number): FillerClip | null {
-    if (this.done || !(this.eligible || this.early) || now < this.busyUntil || this.played.length >= this.o.maxPerTurn) return null;
+    if (this.done || !(this.eligible || this.early) || now < this.busyUntil) return null;
     const waited = now - this.start;
     let pool: FillerClip[];
-    if (waited >= this.o.longAfterMs && !this.played.some((c) => c.kind !== 'short')) pool = this.clips.filter((c) => c.kind !== 'short');
+    const lookups = this.clips.filter((c) => c.kind === 'lookup');
+    if (this.lookup && lookups.length && !this.played.some((c) => c.kind === 'lookup')) {
+      // a lookup clip may be one more than maxPerTurn: it says why the wait is long
+      pool = lookups;
+    } else if (this.played.length >= this.o.maxPerTurn) return null;
+    else if (waited >= this.o.longAfterMs && !this.played.some((c) => c.kind !== 'short')) pool = this.clips.filter((c) => c.kind === 'long' || c.kind === 'breath');
     else if (waited >= (this.slow ? Math.min(this.o.shortHintMs, this.o.shortAfterMs) : this.o.shortAfterMs) && !this.played.length) pool = this.clips.filter((c) => c.kind === 'short');
     else return null;
     if (!this.eligible) pool = pool.filter((c) => c.early);
+    if (!pool.length) return null;
     const fresh = pool.filter((c) => !this.recent.includes(c.id));
     const from = fresh.length ? fresh : pool.filter((c) => c.id !== this.recent.at(-1));
     if (!from.length) return null;

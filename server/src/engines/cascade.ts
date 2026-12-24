@@ -1,9 +1,12 @@
 // CascadeEngine: LLM text streams to the client and is cut into sentences; each sentence goes to TTS as soon as it's
 // complete (the next one is prefetched while the current one plays out), and audio + visemes are re-based onto one
 // clock per turn: seconds from the turn's first audio sample.
-import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, TTS, TurnContext, TurnOutput } from './types.ts';
+import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, ToolCall, ToolOptions, TTS, TurnContext, TurnOutput } from './types.ts';
 import { SentenceChunker, type ChunkerOptions } from './chunker.ts';
 import { PCM16_MIME } from '../../../shared/protocol.ts';
+
+/** LLM requests that may end in tool calls; the next one must answer in text */
+const MAX_TOOL_ROUNDS = 2;
 
 export type CascadeOptions = {
   maxReplyChars: number;
@@ -68,7 +71,7 @@ export class CascadeEngine implements ConversationEngine {
     const usage = out.usage ?? (() => {});
     const marked = new Set<string>();
     const mark = (m: Parameters<NonNullable<TurnOutput['mark']>>[0]) => {
-      if (marked.has(m)) return;
+      if (marked.has(m) && m !== 'tool_end') return;
       marked.add(m);
       out.mark?.(m);
     };
@@ -132,15 +135,7 @@ export class CascadeEngine implements ConversationEngine {
     const producer = (async () => {
       const chunker = new SentenceChunker(this.o.chunker);
       let reply = '';
-      // per model: a fallback may answer after the primary was abandoned
-      const reported = new Set<string>();
       let current = this.llm.model;
-      const onUsage = (u: { inputTokens: number; outputTokens: number; model?: string }) => {
-        const model = u.model ?? this.llm.model;
-        reported.add(model);
-        usage('llm_in', model, u.inputTokens);
-        usage('llm_out', model, u.outputTokens);
-      };
       const events = {
         onAttempt: (model: string, role: 'primary' | 'fallback') => {
           current = model;
@@ -148,25 +143,72 @@ export class CascadeEngine implements ConversationEngine {
         },
         onFailure: (model: string, reason: 'timeout' | 'error' | 'mid_reply') => out.llmFailure?.(model, reason),
       };
+      const tools = ctx.tools;
+      let convo = messages;
       mark('llm_start');
       try {
-        for await (let delta of this.llm.streamChat(messages, llmAbort.signal, onUsage, events)) {
-          if (reply.length + delta.length > this.o.maxReplyChars) {
-            delta = delta.slice(0, this.o.maxReplyChars - reply.length);
-            llmAbort.abort();
+        // one LLM request per round; a round that ends in tool calls runs them and asks again with the results
+        for (let round = 0; ; round++) {
+          // per model and round: a fallback may answer after the primary was abandoned
+          const reported = new Set<string>();
+          const onUsage = (u: { inputTokens: number; outputTokens: number; model?: string }) => {
+            const model = u.model ?? this.llm.model;
+            reported.add(model);
+            usage('llm_in', model, u.inputTokens);
+            usage('llm_out', model, u.outputTokens);
+          };
+          let calls: ToolCall[] = [];
+          const offer = !!tools && tools.specs.length > 0;
+          const toolOpts: ToolOptions | undefined = offer
+            ? { tools: tools!.specs, choice: tools!.remaining() > 0 && round < MAX_TOOL_ROUNDS ? 'auto' : 'none', onToolCalls: (c) => (calls = c) }
+            : undefined;
+          let roundText = '';
+          try {
+            for await (let delta of this.llm.streamChat(convo, llmAbort.signal, onUsage, events, toolOpts)) {
+              if (reply.length + delta.length > this.o.maxReplyChars) {
+                delta = delta.slice(0, this.o.maxReplyChars - reply.length);
+                llmAbort.abort();
+              }
+              reply += delta;
+              roundText += delta;
+              if (delta) mark('llm_first_token');
+              const done = chunker.push(delta);
+              if (done.length) mark('llm_first_chunk');
+              if (gated) done.forEach(release);
+              else {
+                if (done.length) mark('first_release');
+                if (delta) out.send({ type: 'reply.text.delta', text: delta });
+                sentences.push(...done);
+                notify();
+              }
+              if (llmAbort.signal.aborted) break;
+            }
+          } finally {
+            if (!reported.has(current)) {
+              // aborted early or no usage support: estimate (~4 chars per token)
+              usage('llm_in', current, Math.ceil(convo.reduce((n, m) => n + m.content.length, 0) / 4));
+              usage('llm_out', current, Math.ceil(roundText.length / 4));
+            }
           }
-          reply += delta;
-          if (delta) mark('llm_first_token');
-          const done = chunker.push(delta);
-          if (done.length) mark('llm_first_chunk');
-          if (gated) done.forEach(release);
-          else {
-            if (done.length) mark('first_release');
-            if (delta) out.send({ type: 'reply.text.delta', text: delta });
-            sentences.push(...done);
-            notify();
+          if (!tools || !calls.length || llmAbort.signal.aborted) break;
+          // tools run only for a committed turn whose input passed moderation: never on speculation
+          if (!(await committed)) break;
+          const checked = await ctx.inputCheck;
+          if ((checked && !checked.ok) || moderated || llmAbort.signal.aborted) break;
+          // anything said before the call ("let me check") is released as is
+          const said = chunker.flush();
+          if (gated) said.forEach(release);
+          else sentences.push(...said);
+          mark('tool_start');
+          const results: ChatMessage[] = [];
+          for (const call of calls) {
+            const content = tools.remaining() > 0 ? await tools.run(call, llmAbort.signal) : JSON.stringify({ error: 'not run: the tool budget for this turn is used up; answer without it' });
+            results.push({ role: 'tool', toolCallId: call.id, content });
+            if (llmAbort.signal.aborted) break;
           }
+          mark('tool_end');
           if (llmAbort.signal.aborted) break;
+          convo = [...convo, { role: 'assistant', content: roundText, toolCalls: calls }, ...results];
         }
       } catch (err) {
         if (!llmAbort.signal.aborted) throw err;
@@ -176,11 +218,6 @@ export class CascadeEngine implements ConversationEngine {
         if (rest.length && !gated) mark('first_release');
         if (gated) rest.forEach(release);
         else sentences.push(...rest);
-        if (!reported.has(current)) {
-          // aborted early or no usage support: estimate (~4 chars per token)
-          usage('llm_in', current, Math.ceil(messages.reduce((n, m) => n + m.content.length, 0) / 4));
-          usage('llm_out', current, Math.ceil(reply.length / 4));
-        }
         await gate.catch(() => {});
         llmDone = true;
         notify();
