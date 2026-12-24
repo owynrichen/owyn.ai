@@ -15,7 +15,7 @@ import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
 import { onRevealGesture, renderShell, setPanel, toast } from './ui';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
-import { setReducedMotion, setWind, WIND_PRESETS } from './hair';
+import { getWind, setReducedMotion, setWind, WIND_PRESETS } from './hair';
 import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
@@ -151,7 +151,26 @@ export function initApp(root: HTMLElement) {
     setWind({ strength: store.num('windstrength') ?? p.strength, dir: store.num('winddir') ?? p.dir, gust: store.num('windgust') ?? p.gust });
   };
   applyWind();
-  for (const k of ['wind', 'windstrength', 'winddir', 'windgust']) store.on(k, applyWind);
+  store.on('wind', applyWind);
+  // a wind slider moved while Off switches to Custom, so it visibly does something (Off stays Off on reset/auto)
+  for (const k of ['windstrength', 'winddir', 'windgust'])
+    store.on(k, (v) => {
+      if (v !== null && (store.str('wind') ?? 'off') === 'off') store.set('wind', 'custom');
+      else applyWind();
+    });
+  // View > Show wind (auto: with ?debug=1): fan, streamlines and readout (src/windviz.ts, created on first show)
+  let windViz: import('./windviz').WindViz | null = null;
+  const syncWindViz = async () => {
+    const on = store.bool('windviz') ?? store.bool('debug') === true;
+    if (on && !windViz) {
+      const m = await import('./windviz');
+      windViz ??= m.createWindViz(avatar.addOverlay, () => avatar.debugEyes(), document.body);
+      Object.assign(window, { __owynWind: windViz });
+    }
+    windViz?.setVisible(on);
+  };
+  void syncWindViz();
+  store.on('windviz', () => void syncWindViz());
 
   const metrics: Metrics = { state: 'intro', started: false, lastTranscriptMs: 0, lastFirstAudioMs: 0, lastFirstSampleMs: 0, lastEndpointMs: 0, lastTimings: null, lastFillerMs: 0, lastFiller: '', sttSeconds: 0, turn: emptyTrace() };
   window.__owyn = metrics;
@@ -611,6 +630,7 @@ export function initApp(root: HTMLElement) {
     else camera.stop();
   });
   syncCamDebug();
+  if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
   if (camCfg.autoStart) void camera.autoStart();
 
@@ -694,6 +714,7 @@ export function initApp(root: HTMLElement) {
   let camDrawAt = 0;
   let eyesAt = 0;
   avatar.onFrame(() => {
+    windViz?.update();
     if (state === 'thinking' && fillersOn()) {
       const clip = fillers.tick(performance.now());
       const buf = clip && fillerBuffers.get(clip.id);
@@ -770,6 +791,10 @@ export function initApp(root: HTMLElement) {
       camfov: cam.hfovDeg, camx: cam.offset.x, camy: cam.offset.y, camz: cam.offset.z, camface: cam.faceWidthM, camscale: cam.scale, camfps: cam.maxFps,
       attractdwell: attract.presence.o.dwellS, attractcool: attract.presence.o.globalCooldownS, attracttrackcool: attract.presence.o.trackCooldownS, attractleave: attract.presence.o.leaveS, attractminw: attract.presence.o.minW, attractmaxw: attract.presence.o.maxW, attractwait: attract.handoff.o.waitS,
     };
+    if (k === 'windstrength' || k === 'winddir' || k === 'windgust') {
+      const w = getWind();
+      return { windstrength: w.strength, winddir: w.dir, windgust: w.gust }[k];
+    }
     return k in lipKey ? lip[lipKey[k]!] : m[k];
   }
   function cameraDebug() {

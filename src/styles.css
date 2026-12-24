@@ -82,6 +82,11 @@ html.kiosk * {
 .set-num output { font-size: 11px; color: var(--muted); }
 .set-num .set-auto { padding: 2px 8px; font-size: 11px; }
 .set-num .set-auto[hidden] { display: none; }
+.set-num .set-compass { padding: 2px; line-height: 0; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 50%; cursor: crosshair; }
+.windviz-hud { position: fixed; right: 12px; bottom: 64px; z-index: 30; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: #bfe6ff; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
+.windviz-hud[hidden] { display: none; }
+.windviz-bar { width: 140px; height: 5px; background: rgba(255, 255, 255, 0.15); border-radius: 3px; overflow: hidden; }
+.windviz-bar i { display: block; height: 100%; background: #8fd8ff; }
 .badge { margin-left: 6px; font-size: 10px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .badge.url { color: #fc6; border-color: #fc6; }
 .badge[hidden] { display: none; }

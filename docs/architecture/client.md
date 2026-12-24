@@ -676,6 +676,18 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   undercoat 0.4) × shell height², clamped to 0.3 of the shell's height, so the coat never lifts off. Off with reduced
   motion (`hairGain` 0). Cost: ~12 ALU ops and 4 `sin` per hair vertex (no textures, no state, no CPU work beyond a
   vec4 uniform), the same on every tier. The likeness suite drives it with a fixed clock (`setTime`).
+- **Wind controls and visual cue** (owyn-9ah.58): Wind, Wind strength, Wind from (slider plus a top-view compass
+  dial: the viewer at the bottom, click to aim) and Gustiness are public in View, sliders showing `auto (0.7)` from
+  the preset in effect. Moving a wind slider while Wind is Off switches it to **Custom** (base 0.5 / 0° / 0.4, the
+  sliders override it), so the slider visibly does something; resetting a slider to auto never turns the wind on.
+  **Show wind** (`windviz`, public, auto = on with `?debug=1`) lazily loads `src/windviz.ts`: a ring fan with five
+  spinning blades 45 cm upwind of the head (with wind from the viewer's side it sits halfway to the lens and shrinks to
+  frame the face), 48 short streamlines flowing from it past the head, and a corner readout (compass, strength,
+  direction, gustiness, and a bar for the live gust factor). The CPU copy of `hairWindField` (`windField`, unit-tested
+  against the GLSL text) drives the blade speed and each streamline's speed, length and brightness, on the same clock
+  (`windTime`) as the shader; the HUD gust is the field at the head's origin. Everything is world-fixed like the wind,
+  so it stays put while the head orbits. One `LineSegments` draw (additive, no depth write, ~260 vertices rebuilt per
+  frame); hidden = not drawn and not updated, and the module is never fetched unless shown.
 
 ### Scene debug editor (`src/scenedebug/`)
 
@@ -768,6 +780,9 @@ types, bad colours, duplicate ids and unknown HDRIs):
   latency; screenshots are clay at 1280x800, 390x844 and 844x390.
 - `src/settings/settings.test.ts`: registry consistency, URL parsing and validation, precedence, persistence and
   migration, debug-only gating, effective params and share-URL round trip, and that settings.md is current.
+- `npx tsx scripts/check-wind.ts http://127.0.0.1:<port> [--shot prefix]` (running server, built client): no wind
+  visual by default; with `?debug=1&wind=fan&clay=1` the fan and streamlines are in the scene, the HUD reads the fan
+  preset, blades and lines move between frames; a slider moved while Off switches Wind to Custom. Clay only.
 - `npx tsx scripts/check-settings.ts http://127.0.0.1:<port> [--shot out.png]` (Chrome; no server needed): the menu
   shows only public settings to visitors, Advanced reveals the rest, changes persist across a reload, a URL param
   overrides a saved value (badge), Reset all clears storage, `?debug=1` shows everything. Always `?clay=1`.

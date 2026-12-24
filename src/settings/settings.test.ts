@@ -26,6 +26,17 @@ describe('settings registry', () => {
     }
   });
 
+  it('wind controls are public, in View right under Wind, with a compass and a Custom preset', () => {
+    const keys = SETTINGS.map((d) => d.key);
+    const i = keys.indexOf('wind');
+    expect(keys.slice(i, i + 5)).toEqual(['wind', 'windstrength', 'winddir', 'windgust', 'windviz']);
+    for (const k of keys.slice(i, i + 5)) expect([SETTING[k]!.public, SETTING[k]!.group, SETTING[k]!.apply]).toEqual([true, 'view', 'live']);
+    expect(SETTING.winddir!.type === 'number' && SETTING.winddir!.widget).toBe('compass');
+    expect(parseValue(SETTING.wind!, 'custom')).toBe('custom');
+    expect(parseValue(SETTING.windviz!, '1')).toBe(true);
+    expect(parseValue(SETTING.windviz!, '')).toBe(true);
+  });
+
   it('parses and validates URL values', () => {
     expect(parseValue(SETTING.debug!, '')).toBe(true);
     expect(parseValue(SETTING.camflip!, '0')).toBe(false);

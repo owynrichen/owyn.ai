@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
-import { WIND_GLSL } from './wind';
+import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
 /*
  * Hair shading and secondary motion for the strand-card hair in head GLBs (head-owyn-a4+, tools/blender/head_a4_*.py).
@@ -88,10 +88,13 @@ export const WIND_PRESETS = {
   off: { strength: 0, dir: 0, gust: 0 },
   breeze: { strength: 0.3, dir: 35, gust: 0.7 }, // subtle idle breeze
   fan: { strength: 0.7, dir: 0, gust: 0.1 }, // debug: a steady breeze from the front
+  custom: { strength: 0.5, dir: 0, gust: 0.4 }, // the base under the View sliders (set when one is moved while Off)
 } as const satisfies Record<string, Wind>;
 const WIND_MAX = 0.008; // m of tip displacement at strength 1 (short hair)
 let wind: Wind = { ...WIND_PRESETS.off };
 /** The wind settings (live); strength 0 = off. */
+/** The wind in effect (for the debug visual, src/windviz.ts). */
+export const getWind = (): Wind => ({ ...wind });
 export function setWind(w: Wind) {
   wind = { ...w };
 }
@@ -213,9 +216,9 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     }
     uniforms.hairGain.value = 1;
     // wind: world direction (horizontal, toward where it blows) into mesh space through the inverse world matrix
-    uniforms.hairTime.value = fixedTime ?? now % 600;
-    const a = (wind.dir * Math.PI) / 180;
-    d.set(-Math.sin(a), 0, -Math.cos(a)).multiplyScalar(WIND_MAX * Math.min(Math.max(wind.strength, 0), 1.5));
+    uniforms.hairTime.value = fixedTime ?? windTime(now * 1000);
+    const wd = windDirWorld(wind.dir);
+    d.set(wd.x, wd.y, wd.z).multiplyScalar(WIND_MAX * Math.min(Math.max(wind.strength, 0), 1.5));
     d.applyMatrix3(n3.setFromMatrix4(inv.copy(world).invert()));
     uniforms.hairWind.value.set(d.x, d.y, d.z, Math.min(Math.max(wind.gust, 0), 1));
     if (dt > 0.25) for (const sp of springs) sp.init = false; // tab was hidden: don't fling the hair

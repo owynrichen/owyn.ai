@@ -1,6 +1,7 @@
 // The Settings menu inside the hidden panel, rendered from the registry: grouped sections with toggles, sliders and
 // selects, help text, "on reload" badges, per-group and global reset, and "copy URL with these settings".
-import { GROUPS, SETTINGS, type GroupId, type SettingDef, type SettingValue } from './registry';
+import { compassSvg } from '../compass';
+import { GROUPS, SETTINGS, type GroupId, type NumberDef, type SettingDef, type SettingValue } from './registry';
 import type { Settings } from './store';
 
 export type MenuOptions = {
@@ -101,7 +102,7 @@ export class SettingsMenu {
     else if (d.type === 'enum')
       control = `<select ${aria}>${d.default === null ? '<option value="">Auto</option>' : ''}${d.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}</select>`;
     else if (d.type === 'number')
-      control = `<span class="set-num"><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" ${aria} /><output for="${id}"></output>${d.default === null ? `<button type="button" class="set-auto" data-auto="${d.key}" aria-label="${esc(d.label)}: back to auto">auto</button>` : ''}</span>`;
+      control = `<span class="set-num"><input type="range" min="${d.min}" max="${d.max}" step="${d.step}" ${aria} /><output for="${id}"></output>${d.widget === 'compass' ? `<button type="button" class="set-compass" data-compass="${d.key}" aria-label="${esc(d.label)}: click to aim"></button>` : ''}${d.default === null ? `<button type="button" class="set-auto" data-auto="${d.key}" aria-label="${esc(d.label)}: back to auto">auto</button>` : ''}</span>`;
     else if (d.choices) control = `<select ${aria}><option value="${esc(String(this.s.get(d.key) ?? ''))}">${esc(String(this.s.get(d.key) ?? ''))}</option></select>`;
     else control = `<input type="text" spellcheck="false" autocomplete="off" ${aria} placeholder="auto" />`;
     return `<div class="set-row" data-row="${d.key}"><div class="set-text">${label}${desc}</div>${control}</div>`;
@@ -114,6 +115,16 @@ export class SettingsMenu {
       el.addEventListener(ev, () => this.s.set(d.key, this.read(d, el)));
     }
     for (const a of Object.values(this.o.actions ?? {}).flat()) this.el.querySelector(`[data-action="${a.id}"]`)?.addEventListener('click', () => a.run());
+    this.el.querySelectorAll<HTMLButtonElement>('[data-compass]').forEach((b) =>
+      b.addEventListener('click', (e) => {
+        const r = b.getBoundingClientRect();
+        const dx = e.clientX - (r.left + r.width / 2);
+        const dy = e.clientY - (r.top + r.height / 2);
+        if (Math.hypot(dx, dy) < 3) return;
+        const d = SETTINGS.find((x) => x.key === b.dataset.compass)! as NumberDef;
+        this.s.set(d.key, Math.round((Math.atan2(dx, dy) * 180) / Math.PI / d.step) * d.step);
+      }),
+    );
     this.el.querySelectorAll<HTMLButtonElement>('[data-auto]').forEach((b) => b.addEventListener('click', () => this.s.reset(b.dataset.auto!)));
     this.el.querySelectorAll<HTMLButtonElement>('[data-reset]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -172,6 +183,8 @@ export class SettingsMenu {
         const out = el.parentElement!.querySelector('output')!;
         out.textContent = v === null ? `auto${this.o.current?.(d.key) !== undefined ? ` (${fmt(d, this.o.current(d.key)!)})` : ''}` : fmt(d, v);
         el.setAttribute('aria-valuetext', out.textContent);
+        const dial = el.parentElement!.querySelector<HTMLButtonElement>('.set-compass');
+        if (dial) dial.innerHTML = compassSvg(Number(cur));
         const auto = el.parentElement!.querySelector<HTMLButtonElement>('.set-auto');
         if (auto) auto.hidden = v === null;
       } else {
