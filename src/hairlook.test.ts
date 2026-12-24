@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { beardAt, GREY_PATCHES, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll } from './hairlook';
 import { SETTINGS } from './settings/registry';
 
+// Owyn's tuned defaults move; the shape tests use the measured baseline with every region at 1 and only the chin grey.
+const BASE = { ...HAIR_LOOK, beardMoustache: 1, beardChin: 1, beardCheeks: 1, beardNeck: 1, greySpread: 25, greyHeight: -98, greyChin: 1, greyMoustache: 0, greyJaw: 0, greySides: 0, greyTemples: 0 };
+
 describe('hair look', () => {
   it('every value has a setting in the Hair and beard group, with the same default, inside its range', () => {
     const defs = SETTINGS.filter((d) => d.group === 'hair');
@@ -15,7 +18,7 @@ describe('hair look', () => {
   });
 
   it('greys in patches: at the chin corners, not in the middle or on the cheeks, and smoothly from hair to hair', () => {
-    const L = { ...HAIR_LOOK, grey: 1 };
+    const L = { ...BASE, grey: 1 };
     for (const s of [-1, 1]) expect(greyAt(L, s * L.greySpread, L.greyHeight)).toBeGreaterThan(0.8);
     expect(greyAt(L, 0, L.greyHeight)).toBeLessThan(0.1);
     expect(greyAt(L, 60, -70)).toBe(0);
@@ -27,8 +30,8 @@ describe('hair look', () => {
 
   it('switches on each patch by its own weight', () => {
     for (const p of GREY_PATCHES.slice(1)) {
-      expect(greyAt({ ...HAIR_LOOK, grey: 1 }, p.u, p.v)).toBe(0);
-      expect(greyAt({ ...HAIR_LOOK, grey: 1, [p.w]: 1 }, p.u, p.v), p.w).toBeGreaterThan(0.6);
+      expect(greyAt({ ...BASE, grey: 1 }, p.u, p.v)).toBe(0);
+      expect(greyAt({ ...BASE, grey: 1, [p.w]: 1 }, p.u, p.v), p.w).toBeGreaterThan(0.6);
     }
   });
 
@@ -39,7 +42,7 @@ describe('hair look', () => {
   });
 
   it('lowers the cheek line without touching the chin, and scales regions on their own', () => {
-    const L = { ...HAIR_LOOK, beardLength: 1, beardDensity: 1, beardCheekLine: 10 };
+    const L = { ...BASE, beardLength: 1, beardDensity: 1, beardCheekLine: 10 };
     expect(beardAt(L, 60, -70, 0, 1, false).density).toBeLessThan(0.1);
     expect(beardAt(L, 60, -70, 0, 18, false).density).toBe(1);
     expect(beardAt(L, 0, -90, 0, 1, false).density).toBeCloseTo(1);

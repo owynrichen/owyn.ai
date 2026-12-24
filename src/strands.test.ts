@@ -60,7 +60,7 @@ describe('beard strands', () => {
 
   it('takes length, density and grey without regrowing', () => {
     const set = growStrands(patch(), undefined, 1000)!, mod = new Float32Array(3 * set.count);
-    const plain = { ...HAIR_LOOK, beardCheekLine: 0 };
+    const plain = { ...HAIR_LOOK, beardCheekLine: 0, beardMoustache: 1, beardChin: 1, beardCheeks: 1, beardNeck: 1 };
     const shown = (l: Parameters<typeof applyLook>[1]) => {
       applyLook(set, l, set.count, mod);
       return Array.from({ length: set.count }, (_, i) => mod[3 * i + 1]!).filter((w) => w > 0).length;

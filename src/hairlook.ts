@@ -54,14 +54,14 @@ export interface HairLook {
   lashDark: number;
 }
 
-/** Owyn (docs/art/likeness-tests.md § Hair colour has the measurements). */
+/** Owyn's own slider values (2026-12-24); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
-  hairLength: 1, beardLength: 0.85, beardMoustache: 1, beardChin: 1, beardCheeks: 1, beardNeck: 1,
-  beardDensity: 0.85, beardCheekLine: 14,
-  hairDark: 1, beardDark: 1, hairWarm: 1, beardWarm: 1, hairTips: 0.15, beardTips: 0.15, hairVary: 1, beardVary: 1.35,
-  grey: 0.4, greyTone: 1, greySize: 1, greySpeckle: 0.25, greySpread: 25, greyHeight: -98,
-  greyChin: 1, greyMoustache: 0, greyJaw: 0, greySides: 0, greyTemples: 0,
-  browLength: 1, browDensity: 1, browDark: 1, lashLength: 1, lashDark: 1,
+  hairLength: 0.9, beardLength: 0.6, beardMoustache: 0.55, beardChin: 1.15, beardCheeks: 0.7, beardNeck: 0.45,
+  beardDensity: 0.55, beardCheekLine: 9,
+  hairDark: 2.2, beardDark: 0.75, hairWarm: 1.25, beardWarm: 0.9, hairTips: -0.2, beardTips: 0.15, hairVary: 1.35, beardVary: 1.4,
+  grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
+  greyChin: 0.95, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
+  browLength: 0.85, browDensity: 1.2, browDark: 1.75, lashLength: 1.05, lashDark: 3.1,
 };
 
 export const smooth = (a: number, b: number, x: number) => {

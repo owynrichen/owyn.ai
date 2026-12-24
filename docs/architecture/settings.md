@@ -122,38 +122,38 @@ See [client.md, Settings](client.md#settings-srcsettings).
 
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `?beardlength=` | Beard length | number 0.2..1.8 (step 0.05) | `0.85` | live | advanced | All of the beard and moustache. 1 = 8.5 mm at its fullest. |
-| `?bearddensity=` | Beard thickness | number 0.1..1.5 (step 0.05) | `0.85` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
-| `?beardcheekline=` | Cheek line | number 0..25 (step 1, mm) | `14` | live | advanced | How far the upper edge of the beard sits below the painted one. |
-| `?beardmoustache=` | Moustache length | number 0.3..1.5 (step 0.05) | `1` | live | advanced | Times the beard length. It never grows past the line above the lip. |
-| `?beardchin=` | Chin length | number 0.3..2 (step 0.05) | `1` | live | advanced | Times the beard length. |
-| `?beardcheeks=` | Cheek and sideburn length | number 0.3..2 (step 0.05) | `1` | live | advanced | Times the beard length. |
-| `?beardneck=` | Neck length | number 0.3..2 (step 0.05) | `1` | live | advanced | Under the jaw, times the beard length. |
-| `?hairlength=` | Hair length | number 0.5..1.5 (step 0.05) | `1` | live | advanced | Head hair and the fine hairs along the hairline. 1 = as modelled. |
-| `?hairdark=` | Hair darkness | number 0.1..4 (step 0.05) | `1` | live | advanced | Pigment. 1 = measured, higher = darker. |
-| `?hairwarm=` | Hair warmth | number 0..1.6 (step 0.05) | `1` | live | advanced | 0 = ash, 1 = measured, higher = more golden. |
-| `?hairtips=` | Hair tips | number -0.8..0.8 (step 0.05) | `0.15` | live | advanced | Tips lighter (+) or darker (-) than the roots. |
-| `?hairvary=` | Hair variation | number 0..2 (step 0.05) | `1` | live | advanced | Brightness differences from strand to strand. |
-| `?bearddark=` | Beard darkness | number 0.1..4 (step 0.05) | `1` | live | advanced | Pigment. 1 = measured, higher = darker. |
-| `?beardwarm=` | Beard warmth | number 0..1.6 (step 0.05) | `1` | live | advanced | 0 = ash, 1 = measured, higher = redder. |
+| `?beardlength=` | Beard length | number 0.2..1.8 (step 0.05) | `0.6` | live | advanced | All of the beard and moustache. 1 = 8.5 mm at its fullest. |
+| `?bearddensity=` | Beard thickness | number 0.1..1.5 (step 0.05) | `0.55` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
+| `?beardcheekline=` | Cheek line | number 0..25 (step 1, mm) | `9` | live | advanced | How far the upper edge of the beard sits below the painted one. |
+| `?beardmoustache=` | Moustache length | number 0.3..1.5 (step 0.05) | `0.55` | live | advanced | Times the beard length. It never grows past the line above the lip. |
+| `?beardchin=` | Chin length | number 0.3..2 (step 0.05) | `1.15` | live | advanced | Times the beard length. |
+| `?beardcheeks=` | Cheek and sideburn length | number 0.3..2 (step 0.05) | `0.7` | live | advanced | Times the beard length. |
+| `?beardneck=` | Neck length | number 0.3..2 (step 0.05) | `0.45` | live | advanced | Under the jaw, times the beard length. |
+| `?hairlength=` | Hair length | number 0.5..1.5 (step 0.05) | `0.9` | live | advanced | Head hair and the fine hairs along the hairline. 1 = as modelled. |
+| `?hairdark=` | Hair darkness | number 0.1..4 (step 0.05) | `2.2` | live | advanced | Pigment. 1 = measured, higher = darker. |
+| `?hairwarm=` | Hair warmth | number 0..1.6 (step 0.05) | `1.25` | live | advanced | 0 = ash, 1 = measured, higher = more golden. |
+| `?hairtips=` | Hair tips | number -0.8..0.8 (step 0.05) | `-0.2` | live | advanced | Tips lighter (+) or darker (-) than the roots. |
+| `?hairvary=` | Hair variation | number 0..2 (step 0.05) | `1.35` | live | advanced | Brightness differences from strand to strand. |
+| `?bearddark=` | Beard darkness | number 0.1..4 (step 0.05) | `0.75` | live | advanced | Pigment. 1 = measured, higher = darker. |
+| `?beardwarm=` | Beard warmth | number 0..1.6 (step 0.05) | `0.9` | live | advanced | 0 = ash, 1 = measured, higher = redder. |
 | `?beardtips=` | Beard tips | number -0.8..0.8 (step 0.05) | `0.15` | live | advanced | Tips lighter (+) or darker (-) than the roots. |
-| `?beardvary=` | Beard variation | number 0..2 (step 0.05) | `1.35` | live | advanced | Brightness differences from hair to hair. |
-| `?grey=` | Grey | number 0..1 (step 0.05) | `0.4` | live | advanced | How grey the middle of a grey patch is. 0 = no grey anywhere. |
-| `?greytone=` | Grey lightness | number 0.3..1.6 (step 0.05) | `1` | live | advanced | 1 = light grey, higher = whiter. |
-| `?greysize=` | Grey patch size | number 0.3..3 (step 0.05) | `1` | live | advanced | 1 = measured (about 25 mm across). |
-| `?greyspeckle=` | Grey speckle | number 0..1 (step 0.05) | `0.25` | live | advanced | 0 = every hair in a patch equally grey, 1 = salt and pepper. |
-| `?greyspread=` | Chin patches: distance apart | number 0..50 (step 1, mm) | `25` | live | advanced | From the middle of the chin to each patch. |
-| `?greyheight=` | Chin patches: height | number -115..-65 (step 1, mm) | `-98` | live | advanced | Below the eyes; the tip of the chin is near -100. |
-| `?greychin=` | Grey at the chin corners | number 0..1 (step 0.05) | `1` | live | advanced | Strength of this pair of patches. |
-| `?greymoustache=` | Grey in the moustache | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
-| `?greyjaw=` | Grey along the jaw | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
-| `?greysides=` | Grey in the sideburns | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
-| `?greytemples=` | Grey at the temples | number 0..1 (step 0.05) | `0` | live | advanced | Strength of this pair of patches. |
-| `?browlength=` | Brow length | number 0.4..1.6 (step 0.05) | `1` | live | advanced | 1 = as measured, about 7 mm in the middle of the brow. |
-| `?browdensity=` | Brow thickness | number 0.1..1.6 (step 0.05) | `1` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
-| `?browdark=` | Brow darkness | number 0.1..4 (step 0.05) | `1` | live | advanced | Pigment. 1 = measured, higher = darker. |
-| `?lashlength=` | Lash length | number 0.3..1.5 (step 0.05) | `1` | live | advanced | 1 = about 8 mm on the upper lid, 4 mm on the lower. |
-| `?lashdark=` | Lash darkness | number 0.1..4 (step 0.05) | `1` | live | advanced | Pigment. Higher = darker. |
+| `?beardvary=` | Beard variation | number 0..2 (step 0.05) | `1.4` | live | advanced | Brightness differences from hair to hair. |
+| `?grey=` | Grey | number 0..1 (step 0.05) | `0.75` | live | advanced | How grey the middle of a grey patch is. 0 = no grey anywhere. |
+| `?greytone=` | Grey lightness | number 0.3..1.6 (step 0.05) | `0.3` | live | advanced | 1 = light grey, higher = whiter. |
+| `?greysize=` | Grey patch size | number 0.3..3 (step 0.05) | `1.45` | live | advanced | 1 = measured (about 25 mm across). |
+| `?greyspeckle=` | Grey speckle | number 0..1 (step 0.05) | `0.2` | live | advanced | 0 = every hair in a patch equally grey, 1 = salt and pepper. |
+| `?greyspread=` | Chin patches: distance apart | number 0..50 (step 1, mm) | `19` | live | advanced | From the middle of the chin to each patch. |
+| `?greyheight=` | Chin patches: height | number -115..-65 (step 1, mm) | `-96` | live | advanced | Below the eyes; the tip of the chin is near -100. |
+| `?greychin=` | Grey at the chin corners | number 0..1 (step 0.05) | `0.95` | live | advanced | Strength of this pair of patches. |
+| `?greymoustache=` | Grey in the moustache | number 0..1 (step 0.05) | `0.35` | live | advanced | Strength of this pair of patches. |
+| `?greyjaw=` | Grey along the jaw | number 0..1 (step 0.05) | `0.25` | live | advanced | Strength of this pair of patches. |
+| `?greysides=` | Grey in the sideburns | number 0..1 (step 0.05) | `0.25` | live | advanced | Strength of this pair of patches. |
+| `?greytemples=` | Grey at the temples | number 0..1 (step 0.05) | `0.35` | live | advanced | Strength of this pair of patches. |
+| `?browlength=` | Brow length | number 0.4..1.6 (step 0.05) | `0.85` | live | advanced | 1 = as measured, about 7 mm in the middle of the brow. |
+| `?browdensity=` | Brow thickness | number 0.1..1.6 (step 0.05) | `1.2` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
+| `?browdark=` | Brow darkness | number 0.1..4 (step 0.05) | `1.75` | live | advanced | Pigment. 1 = measured, higher = darker. |
+| `?lashlength=` | Lash length | number 0.3..1.5 (step 0.05) | `1.05` | live | advanced | 1 = about 8 mm on the upper lid, 4 mm on the lower. |
+| `?lashdark=` | Lash darkness | number 0.1..4 (step 0.05) | `3.1` | live | advanced | Pigment. Higher = darker. |
 
 ## Debug
 
