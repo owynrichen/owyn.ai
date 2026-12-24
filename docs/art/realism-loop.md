@@ -77,9 +77,34 @@ what b2 fails:
 3. **Too little detail.** Detail at 0.35-1.4 mm is about 0.6x the photos; the finest nose detail about 0.4x (log2 -1.28;
    a9 -0.28). The scan holds about 2.5 texels/mm, heavily compressed (1.13 bit/px), stretched to 7.9 texels/mm.
 
+**Fixed in b5** (owyn-9ah.64, [pipeline.md](pipeline.md#head-owyn-b5-skin-2026-12-24)): see [the b5 result](#b5-result).
+
 Ruled out: hard seams (gradient p99 4.32 against a9's 4.30) and the client's procedural detail maps (switching them off
 moves cheek fine detail from -0.77 to -0.63 but the nose from -1.28 to -1.44, and LPIPS skin from 0.41 to 0.44). Shading
 baked into the base colour is a separate fault of every head (1.41-1.53, limit 1.25).
+
+### b5 result
+
+Runs `beardfinal-a9`, `beardfinal-a10`, `b5-base-b4` and `b5-final` (2026-12-24, client with the strand beard, so the
+numbers differ from the first table). ✗ = fails.
+
+| Check | a9 | a10 | b4 | b5 |
+| --- | --- | --- | --- | --- |
+| **`skin.pores`** | ✗ -0.40 | -0.38 | ✗ -0.74 | -0.33 |
+| `skin.modelling` | 0.00 | -0.05 | -0.53 | -0.36 |
+| **`skin.redBlotch`** | -0.15 | -0.20 | 0.14 | -0.42 |
+| **`skin.saturation`** | 0.18 | 0.18 | ✗ 0.88 | 0.10 |
+| `skin.regionTone` | 1.65 | 1.93 | 3.08 | 1.39 |
+| `skin.bakedShade` | ✗ 1.54 | ✗ 1.50 | ✗ 1.43 | 1.22 |
+| `skin.asymmetry` | ✗ 2.54 | ✗ 2.58 | ✗ 3.13 | 1.27 |
+| `skin.seams` | 4.09 | 3.70 | 4.34 | 2.88 |
+| `perc.lpips.skin` | 0.25 | 0.25 | 0.35 | 0.23 |
+| **`beard.contrast`** | -0.32 | -0.35 | ✗ -0.54 | ✗ -0.53 |
+| Passed of 33 (blocking failures) | 25 (1) | 26 (0) | 22 (3) | 26 (1) |
+
+b5 is the first head to pass every skin check. What it still fails is what b4 fails too: beard contrast, coverage, edge width
+and contact shadow, scalp gaps, sideburns, and eye aperture (0.17, within its noise of the limit). Those depend on hair and
+lids, which b5 didn't change. Its weakest skin area is the nose: variation at 1.4-5.6 mm is about half the photos'.
 
 ### Why the beard still reads as painted
 
@@ -389,7 +414,7 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | --- | --- | --- | --- |
 | 0 | Quality pass, comparison pass, checklist, this spec | owyn-9ah.61 | done |
 | 1 | Beard from real strands | owyn-9ah.62 | in progress |
-| 1 | b5 skin texture: photo detail over the scan's low band, colour from the photos | owyn-9ah.64 | - |
+| 1 | b5 skin texture: photo detail over the scan's low band, colour from the photos | owyn-9ah.64 | done, Owyn reviews |
 | 1 | **Owyn:** who may judge textured renders | owyn-9ah.65 | - |
 | 1 | **Owyn:** controlled photo set; close-ups | owyn-9ah.10, owyn-9ah.43 | - |
 | 2 | Rating page (built); **Owyn:** first session | owyn-9ah.66, owyn-9ah.67 | - |
@@ -402,8 +427,9 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | 4 | Publish gate | owyn-9ah.73 | .70, .71 |
 | 4 | Generic skin references | owyn-9ah.76 | - |
 
-b5 needs no new capture and fixes the most visible failures, so it goes first. The loop runner waits for b5: tuning
-knobs around a texture with the wrong colour and missing detail would only polish it.
+The loop runner waited for b5: tuning knobs around a texture with the wrong colour and missing detail would only have
+polished it. b5's texture knobs are the parameters at the top of `tools/blender/head_b5_texture.py`; one build plus the
+unlit checks takes about 2 minutes, without Blender.
 
 ## Sources (checked 2026-12-24)
 

@@ -5,7 +5,8 @@ Last reviewed: 2026-12-24
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
 **Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
-(= a10 + new teeth and tongue) and b4 (= b3 + the same) await Owyn's review; b2 is in progress. The per-head sections below are a history, written when each was a
+(= a10 + new teeth and tongue), b4 (= b3 + the same) and b5 (= b4 with a rebuilt skin) are the current candidates; b5
+awaits Owyn's review. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -347,3 +348,31 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b5: skin (2026-12-24)
+
+b4 with a new skin image (owyn-9ah.64). Owyn preferred b4's shape, but its face texture didn't blend. Every other stream of
+the raw GLB (geometry, keys, beard maps, hair, eyes, mouth parts) is byte-identical to b4's. Why the old skin failed:
+[realism-loop.md](realism-loop.md#why-the-b2b3-skin-looks-wrong).
+
+1. `tools/blender/head_b5_texture.py <share root>` on the Mac (about 1.5 minutes; the `realism-py` env of the likeness suite;
+   no Blender). It reads b4's raw GLB (shape, scan skin) and a2's (the photo skin a9 to a11 are made from; same UVs) and
+   writes `source/head-owyn-b5/skin.png` and `texture.json`.
+2. `head_b5_build.py` in an empty Blender file: swaps the image on b4, exports, saves. Then fix → optimise → check.
+
+| Band | Source |
+| --- | --- |
+| Tone, above 12 mm | Photo, bare front skin only. Shading fitted on the normals is removed, left and right are averaged (80 %), and the result is diffused into everything the photo didn't see squarely: sides, beard, scalp, neck, ears |
+| Relief, 2.5-12 mm | Lightness 45 % scan (it follows this head's shape) and 55 % photo; redness from the photo |
+| Detail, under 2.5 mm | Photo. Where it is weaker than on clean cheek and forehead skin, noise with that skin's spectrum and colour correlation fills it up |
+
+- **Seams:** the front of the face is one UV island at 0.11 mm per texel; the cheek sides are others at 0.3. The bands above
+  2.5 mm are therefore computed on the mesh (welded across UV borders, split to about 1 mm) and not in the image, so no
+  island border or source mask shows as a step.
+- Lips, lids, brows and nostrils keep the photo's colour relative to the skin around them; the lids at 80 % contrast,
+  since part of it is shadow that the client adds itself.
+- Scalp underpaint and stubble are `head_a3_skin`'s, from b4's own hair roots.
+- **No other skin maps:** the GLB has only a base colour. Normal detail, roughness, ambient occlusion and scattering come
+  from the mesh and a tile in the client (`src/skin.ts`), so they follow the unchanged geometry.
+
+GLB 3.60 MB (b4 3.60). The mouth holes and the lip-sync evaluation are identical to b4's.

@@ -339,3 +339,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Weights are Owyn's as measured**, not scaled to what MediaPipe reads back off our clay head, which is blind to brows,
   lip lift and roll; default strengths are lower than his posed takes and are his to judge.
 - 2026-12-24 — With web search on, the prompt tells Owyn to look up anything about the world he isn't sure of, instead of listing what he can't check — the list ("no sports scores ... say you can't check") made Gemma refuse almost every ordinary lookup (0/24 searched). Questions about Owyn, opinions and settled knowledge still use no tool; stock prices are still usually declined, since a price in a search snippet may be old (owyn-5v7.16).
+
+## 2026-12-24: b5's skin is composed per size band, on the mesh (owyn-9ah.64)
+
+- **The photo sets tone and detail, the scan only the 2.5-12 mm relief.** The scan's colour level is unusable (cheeks 1.8x too
+  saturated) and its detail is upsampled.
+- **Low bands are diffused over the surface, not blurred in the UV image**: the face's UV border runs down the cheeks, where any
+  image-space blend leaves a step.
+- **Unseen skin gets generated detail** with the statistics of his own cheek, rather than blurred fill next to sharp skin.
+- **Left-right averaging (80 %)** treats most asymmetry in the photo as light. A real difference in his skin tone would be lost;
+  the controlled photo set (owyn-9ah.10) can bring it back.
