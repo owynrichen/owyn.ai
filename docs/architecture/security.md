@@ -139,7 +139,8 @@ alongside the LLM call, so it adds no latency; measured locally, first audio ~1.
 
 #### Public facts and S7
 
-Llama Guard 3 reads "the tail number N563VW, and it is based out of Hillsboro" as private data (S7), though both are
+Llama Guard 3 reads "the tail number N563VW, and it is based out of Hillsboro" (its base before the
+move to Renton) as private data (S7), though both are
 published in the persona, so "what plane do you fly?" was sometimes answered with the refusal. Workers AI can't be
 told otherwise: it accepts only `user` and `assistant` messages (a `system` message is an error) and silently ignores
 a `categories` field, so S7 can't be redefined. Instead (`server/src/guard/public-facts.ts`):

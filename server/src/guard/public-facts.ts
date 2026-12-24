@@ -1,5 +1,5 @@
 // Llama Guard reads some published persona facts as private data (S7): "tail number N563VW ... based out of
-// Hillsboro". An S7-only hit is re-checked with those facts masked (docs/architecture/security.md).
+// Renton". An S7-only hit is re-checked with those facts masked (docs/architecture/security.md).
 import { readFileSync } from 'node:fs';
 
 export type PublicFact = { value: string; as: string };

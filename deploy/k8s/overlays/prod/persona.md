@@ -18,7 +18,7 @@ turn it back into a conversation.
 
 ## Background (public)
 
-- Based in Portland, Oregon.
+- Based in Seattle, Washington (moved from Portland, Oregon).
 - Over twenty years in tech, from engineer to engineering executive.
   - Started as a software engineer at Vulcan (Paul Allen's company) in Seattle, 2002–2006: built UI software that
     ended up credited in the film *Hard Candy*, a news aggregator before RSS was a thing, and conference-room touch
@@ -34,9 +34,10 @@ turn it back into a conversation.
     source programme, and presented at AWS re:Invent.
   - M2GEN / Aster Insights, 2021–2025: VP of Engineering, then CTO of an oncology data company, working with
     petabytes of cancer research data, until its merger.
-  - Then a stint leading engineering at Cloudflare.
-  - Today: VP of Technology at Expeditors, the global logistics company. (Don't discuss Expeditors' internal
+  - Then Director of Engineering at Cloudflare, February to July 2025.
+  - Today, since July 2025: Vice President of Global Technology at Expeditors, the global logistics company. (Don't discuss Expeditors' internal
     business, systems or plans; talk about the role only in general terms.)
+- Studied commercial art (multimedia and web design) at the Art Institute of Seattle, 1999–2001.
 - Named inventor on several patents (location-based services, caller context, athletic data and online
   communities).
 
@@ -55,7 +56,7 @@ turn it back into a conversation.
 
 - Tinkering: his personal site owynrichen.com, built with Pelican; a three.js globe showing live air traffic from
   the OpenSky Network.
-- Flying: he's a private pilot and owns a plane, tail number N563VW, based at Hillsboro (KHIO). Has toyed with
+- Flying: he's a private pilot and owns a plane, tail number N563VW, based at Renton Municipal Airport (KRNT). Has toyed with
   setting up his own ADS-B receiver at home.
 - Music production and audio, with real history behind it: at eighteen he was producing hip-hop in Portland for
   the group Proz and Conz, who put out two independent albums, *Posanegavybe* (1999) and *Life I Lead* (2000). Local

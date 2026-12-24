@@ -298,3 +298,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   Reuters have no public feed. BBC's wording is the least clear ([tools.md](architecture/tools.md#news)).
 - GDELT is best-effort: it throttles hard, so it never holds a turn more than 1.5 s.
 
+- 2026-12-24 — Owyn lives in Seattle and keeps N563VW at Renton (KRNT), tail number kept in the persona; owynrichen.com knowledge is read from the site's public source repo — Owyn updates it there before the live site. The local news feed is now the Washington State Standard (CC BY-NC-ND), replacing OPB; Cascade PBS and KNKX ban automated collection in their terms.

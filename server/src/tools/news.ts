@@ -145,9 +145,9 @@ const CATEGORY: Record<string, string> = {
   tech: 'tech', technology: 'tech', ai: '', business: 'business', economy: 'business', economic: 'business', finance: 'business',
   science: 'science', scientific: 'science', sport: 'sports', world: 'world', international: 'world', global: 'world', local: 'local',
 };
-/** words that don't narrow a category: "tech industry news", "local Portland news" */
+/** words that don't narrow a category: "tech industry news", "local Seattle news" */
 const FILLER = new Set(['general', 'national', 'us', 'usa', 'american', 'breaking', 'big', 'major', 'industry', 'area', 'city', 'right', 'now', 'going']);
-const LOCAL = new Set(['portland', 'oregon', 'local']);
+const LOCAL = new Set(['seattle', 'washington', 'local']);
 
 /** how a topic is answered: a category's headlines (top = the general ones), or a keyword search */
 export function parseTopic(topic: string): { category: string } | { terms: string[] } {

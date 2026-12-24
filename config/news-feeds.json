@@ -14,6 +14,6 @@
     { "source": "BBC News", "category": "science", "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml" },
     { "source": "NPR", "category": "sports", "url": "https://feeds.npr.org/1055/rss.xml" },
     { "source": "BBC Sport", "category": "sports", "url": "https://feeds.bbci.co.uk/sport/rss.xml" },
-    { "source": "OPB", "category": "local", "url": "https://www.opb.org/arc/outboundfeeds/rss/?outputType=xml" }
+    { "source": "Washington State Standard", "category": "local", "url": "https://washingtonstatestandard.com/feed/" }
   ]
 }

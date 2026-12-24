@@ -1,6 +1,6 @@
 // Refreshes Owyn's public knowledge corpus (data/knowledge/*.md) and its embedding index (data/knowledge/index.json).
 // Public sources only, each cited by URL with the fetch date in front-matter; robots.txt is checked before every
-// fetch. No private or Instagram content. docs/architecture/knowledge.md describes the design.
+// fetch. owynrichen.com pages are read from the site's public source repo (it can be ahead of the live site). No private or Instagram content. docs/architecture/knowledge.md describes the design.
 //   npx tsx tools/knowledge/fetch.ts            # fetch the sources, then rebuild the index
 //   npx tsx tools/knowledge/fetch.ts --fetch    # sources only (no Cloudflare credentials needed)
 //   npx tsx tools/knowledge/fetch.ts --index    # rebuild the index from the existing .md files
@@ -18,6 +18,8 @@ const today = new Date().toISOString().slice(0, 10);
 type Source = {
   id: string;
   url: string;
+  /** a Markdown file in the owynrichen.com repo: fetched from there (only if published) instead of `url` */
+  repoPath?: string;
   title: string;
   kind: 'own-writing' | 'talk' | 'music' | 'code';
   /** keep only the text between these markers (third-party pages: the part about Owyn or his group) */
@@ -31,13 +33,21 @@ type Source = {
   note?: string;
 };
 
-const SITE = 'https://owynrichen.com';
+const SITE_REPO = 'owynrichen/owynrichen.com';
+const sitePage = (id: string, repoPath: string, title: string, extra: Partial<Source> = {}): Source => ({
+  id,
+  url: `https://github.com/${SITE_REPO}/blob/main/${repoPath}`,
+  repoPath,
+  title,
+  kind: 'own-writing',
+  ...extra,
+});
 const SOURCES: Source[] = [
-  { id: 'resume', url: `${SITE}/pages/resume.html`, title: 'Resume (owynrichen.com)', kind: 'own-writing' },
-  { id: 'leadership-musings', url: `${SITE}/leadership-musings-jan-2025.html`, title: 'Leadership Musings (Jan 2025)', kind: 'own-writing' },
-  { id: 'planes-around-the-world', url: `${SITE}/planes-around-the-world.html`, title: 'Planes Around the World', kind: 'own-writing' },
-  { id: 'deepfaking-voice', url: `${SITE}/deepfaking-voice.html`, title: 'Deepfaking My Voice', kind: 'own-writing', drop: /\bmom\b|\bmother\b/i },
-  { id: 'musings-is-an-excuse', url: `${SITE}/owyns-musings-is-an-excuse.html`, title: "Owyn's Musings is an Excuse", kind: 'own-writing' },
+  sitePage('resume', 'content/pages/resume.md', 'Resume (owynrichen.com)'),
+  sitePage('leadership-musings', 'content/leadership.md', 'Leadership Musings (Jan 2025)'),
+  sitePage('planes-around-the-world', 'content/planes_around_the_earth.md', 'Planes Around the World'),
+  sitePage('deepfaking-voice', 'content/deepfaking_my_voice.md', 'Deepfaking My Voice', { drop: /\bmom\b|\bmother\b/i }),
+  sitePage('musings-is-an-excuse', 'content/post.md', "Owyn's Musings is an Excuse"),
   {
     id: 'google-io-2008-listing',
     url: 'http://gearsblog.blogspot.com/2008/05/new-gears-and-ajax-sessions-posted-for.html',
@@ -138,6 +148,32 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+/** A Pelican Markdown page: header and embedded HTML removed, code blocks kept. Throws unless it is published. */
+function pelicanToText(md: string): string {
+  const [header = '', ...rest] = md.replace(/\r/g, '').split('\n\n');
+  if (!/^Status:\s*published\s*$/im.test(header)) throw new Error('not published');
+  return rest
+    .join('\n\n')
+    // diagram sources and the table-of-contents marker are not writing
+    .replace(/~~~[\s\S]*?~~~|^\[TOC\]$/gm, '')
+    .split(/(```[\s\S]*?```)/)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : decode(
+            part
+              .replace(/<!--[\s\S]*?-->/g, '')
+              .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, '')
+              .replace(/<\/?[a-z][^>]*>/gi, '')
+              .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+              .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'),
+          ).replace(/^[ \t]+$/gm, ''),
+    )
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function excerpt(text: string, s: Source): string {
   let t = text;
   if (s.start) {
@@ -166,20 +202,25 @@ async function fetchSources() {
   await mkdir(DIR, { recursive: true });
   for (const s of SOURCES) {
     if (s.manual) continue;
-    if (!(await allowed(s.url))) {
+    const url = s.repoPath ? `https://raw.githubusercontent.com/${SITE_REPO}/main/${s.repoPath}` : s.url;
+    if (!(await allowed(url))) {
       console.warn(`skip ${s.id}: disallowed by robots.txt`);
       continue;
     }
-    const r = await fetch(s.url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow' });
+    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow' });
     if (!r.ok) {
       console.warn(`skip ${s.id}: HTTP ${r.status}`);
       continue;
     }
     const raw = await r.text();
-    const text = /<pre\b/i.test(raw) && s.url.includes('/ocr/') ? decode(raw.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i)?.[1] ?? '').replace(/-\n/g, '').replace(/\n/g, ' ') : htmlToText(raw);
     let body: string;
     try {
-      body = excerpt(text, s);
+      const text = s.repoPath
+        ? pelicanToText(raw)
+        : /<pre\b/i.test(raw) && s.url.includes('/ocr/')
+          ? decode(raw.match(/<pre\b[^>]*>([\s\S]*?)<\/pre>/i)?.[1] ?? '').replace(/-\n/g, '').replace(/\n/g, ' ')
+          : htmlToText(raw);
+      body = s.repoPath ? text : excerpt(text, s);
       if (s.drop) body = body.split('\n').filter((l) => !s.drop!.test(l)).join('\n');
     } catch (err) {
       // the page changed: keep the previous copy and say so
@@ -206,6 +247,7 @@ async function fetchGithub() {
         .replace(/```[\s\S]*?```/g, '')
         .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
         .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/<(https?:[^>]+)>/g, '$1')
         .replace(/<[^>]+>/g, '')
         .replace(/\n{3,}/g, '\n\n')
         .trim();

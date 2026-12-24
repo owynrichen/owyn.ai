@@ -1,12 +1,9 @@
 ---
 title: "Deepfaking My Voice"
-source: "https://owynrichen.com/deepfaking-voice.html"
+source: "https://github.com/owynrichen/owynrichen.com/blob/main/content/deepfaking_my_voice.md"
 fetched: "2026-12-24"
 kind: "own-writing"
 ---
-
-##
-Deepfaking My Voice
 
 # Deepfaking My Voice
 
@@ -19,57 +16,34 @@ Additionally, I thought it'd be fun to attempt to run the inference API locally 
 of Cloudflare's ZeroTrust networking capabilities vs. finding some cloud GPU to host these open source models.
 
 The TLDR; is, for my open-source attempts: the results aren't that good with the few different paths I took.
-That being said, it still was interesting to examine the patterns of each and what is missing. My attempt
+That being said, it still was interesting to examine the patterns of each and what is missing.  My attempt
 with the ElevenLabs API was extremely surprising and impressive, it got the closest I've heard.
 
 ## Table of Contents
 
-- Deepfaking My Voice
-
-- Table of Contents
-
-- Open Source Models Demo
-
-- Voice Cloning Process
-
-- One-Shot Training Audio
-
-- Bark Voice Cloning
-
-- OpenVoice Voice Cloning
-
-- ElevenLabs Voice Cloning
-
-- Turning The Open Source Models into an API
-
-- System Architecture
-
-- TODOs
-
-- Other SDKs/APIs to Try
-
-- It's Too Slow
-
 # Open Source Models Demo
 
-Here's a demo of the outcome, it's poor at best in both Open Source model cases (Bark and OpenVoice). The
-ElevenLabs API integration case sounds really close! To enable deploying this on my little
+Here's a demo of the outcome, it's poor at best in both Open Source model cases (Bark and OpenVoice).  The
+ElevenLabs API integration case sounds really close!  To enable deploying this on my little
 homelab server (that doesn't have a CUDA-compatible GPU), I've disabled the Bark and OpenVoice
 voices.
 
-Prompt: Voice cloning is pretty neat. Many of these don't sound like me but the Eleven Labs one is pretty good!
+    Prompt: 
+    Voice cloning is pretty neat.  Many of these don't sound like me but the Eleven Labs one is pretty good!
 
-Speaker: Owyn (ElevenLabs)
-Owyn (Bark)
-Owyn (OpenVoice)
-Bark Speaker 0
-Bark Speaker 1
+    Speaker: 
+
+        Owyn (ElevenLabs)
+        Owyn (Bark)
+        Owyn (OpenVoice)
+        Bark Speaker 0
+        Bark Speaker 1
 
 sync
 
 # Voice Cloning Process
 
-I'd say that I did more 'tinkering' than approaching this via the scientific method. That being said,
+I'd say that I did more 'tinkering' than approaching this via the scientific method.  That being said,
 after not having immediate luck getting something to sound like me (sadly), I attempted to setup a common
 audio source for apples-to-apples one-shot training.
 
@@ -140,14 +114,14 @@ little API. I run the API locally on my Desktop with my 3-generation-old GPU, an
 The API is a little FastAPI python app, and the source code is owyn-voice-api.
 
 Ultimately it is really simple, it preloads both the Bark and OpenVoice models on startup, and runs
-inference-on-demand depending on the /speak_as/{voice_name} parameter. OpenVoice only has 1 voice_name
-right now owyn-reference3, so the rest expect a npz file trained based on the Bark fine-tuning process.
+inference-on-demand depending on the ```/speak_as/{voice_name}``` parameter. OpenVoice only has 1 voice_name
+right now ```owyn-reference3```, so the rest expect a npz file trained based on the Bark fine-tuning process.
 
 There is a little cache that keeps previously generated prompt/voice_name wav file combos around.
 
 ## System Architecture
 
-The API is a pretty simple system. It uses FastAPI to scaffold up a RESTful API and
+The API is a pretty simple system.  It uses FastAPI to scaffold up a RESTful API and
 leverages the models under the covers. It stores the generated audio as a WAV on the
 desktop, and serves the file back to the call.
 
@@ -157,43 +131,6 @@ expose the API while keeping the rest of the system isolated.
 Here's a link to how that works: Cloudflare Zero Trust Tunnel, and below is a mermaid
 diagram that outlines a bit more detail about the system as a whole.
 
----
-title: Voice API + Cloudflare Tunnels Architecture
-config: theme: neutral
-look: handDrawn
-architecture: iconSize: 40
-fontSize: 12
----
-architecture-beta
-group user(hugeicons:user-group)[User]
-group edge(logos:cloudflare-icon)[Cloudflare Edge]
-group local(server)[Local Machine]
-group elevenlabs(server)[ElevenLabs dot io]
-
-service user_request1(hugeicons:location-user-01)[User Request 1] in user
-service user_request2(hugeicons:location-user-01)[User Request 2] in user
-
-service page(logos:cloudflare-icon)[Demo app] in edge
-service edge_server(logos:cloudflare-icon)[Edge Server] in edge
-
-service fast_api(logos:fastapi)[Inference API] in local
-service bark(logos:pytorch-icon)[Bark Model] in local
-service openvoice(logos:pytorch-icon)[OpenVoice Model] in local
-service audio_cache(disk)[Audio Cache] in local
-service cloudflared(logos:cloudflare-icon)[CloudflareD Tunnel] in local
-
-service eleventts(server) in elevenlabs
-junction junctionTop in local
-
-user_request1:R L:page
-user_request2:R --> L:edge_server
-edge_server:R L:fast_api
-fast_api:R L:audio_cache
-fast_api:T --> B:junctionTop
-junctionTop:L --> R:bark
-junctionTop:R --> L:openvoice
-fast_api:B --> T:eleventts
-
 # TODOs
 
 Given the results are sub-par right now, there are a lot of TODOs here. The first step is to try other
@@ -201,7 +138,6 @@ TTS models to see if fine-tuning is better with those. Additionally, I can captu
 more samples with ground-truth transcriptions to go beyond one-shot learning.
 
 ## Other SDKs/APIs to Try
-
 https://github.com/KoljaB/RealtimeTTS?tab=readme-ov-file#cuda-installation
 https://github.com/KoljaB/RealtimeSTT
 https://github.com/metavoiceio/metavoice-src

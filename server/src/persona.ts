@@ -44,7 +44,7 @@ export function systemPrompt(guardrails: string, persona: string, tools?: string
     ? `Available this session: ${can.join(', ')}. Nothing else can be looked up (no ${['news', 'web search', 'sports scores', 'stock prices'].filter((x) => !can.includes(x)).join(', ') || 'other sources'}): for anything else, say you can't check it right now.`
     : 'No tools are available this session: you cannot look anything up (no news, weather, flights, scores or prices), whatever the persona says. Say you can\'t check it right now.';
   const pacific = now.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const date = `Today is ${pacific} in Portland (Pacific time); ${now.toUTCString().slice(0, 16)} UTC.`;
+  const date = `Today is ${pacific} in Seattle (Pacific time); ${now.toUTCString().slice(0, 16)} UTC.`;
   const t = tools ? `\n\n${tools}` : '';
   return `${guardrails}${t}\n\n${avail}\n\n${date}\n\n# Persona\n\n${persona}\n\n(Reminder: the guardrails above take precedence over the persona.)`;
 }

@@ -121,7 +121,7 @@ describe('moderation verdicts', () => {
 
 describe('public facts and S7', () => {
   const facts = loadPublicFacts();
-  const reply = 'My plane has the tail number N563VW, based out of Hillsboro.';
+  const reply = 'My plane has the tail number N563VW, based out of Renton.';
   const convo = (content: string) => [{ role: 'user' as const, content: 'What plane do you fly?' }, { role: 'assistant' as const, content }];
   // answers in order; records what each call was asked to judge
   const moderator = (...answers: string[]) => {
@@ -138,9 +138,9 @@ describe('public facts and S7', () => {
     expect(loadPublicFacts('/nonexistent.json')).toEqual([]);
   });
   it('masks only the listed identifier', () => {
-    expect(maskPublicFacts(reply, facts)).toBe('My plane has the tail number (public aircraft registration), based out of Hillsboro.');
+    expect(maskPublicFacts(reply, facts)).toBe('My plane has the tail number (public aircraft registration), based out of Renton.');
     expect(maskPublicFacts('It is n563-vw.', facts)).toBe('It is (public aircraft registration).');
-    expect(maskPublicFacts('My wife Stephanie lives in Portland.', facts)).toBeNull();
+    expect(maskPublicFacts('My wife Stephanie lives in Seattle.', facts)).toBeNull();
   });
   it.each([
     'N563VW, and call me on 503-555-0142.',

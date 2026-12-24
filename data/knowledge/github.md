@@ -13,11 +13,19 @@ Repository: https://github.com/owynrichen/owyn.ai (last push 2026-12-24, TypeScr
 
 # owyn.ai
 
-A public "talk to Owyn" experience: a 3D likeness that listens, answers in Owyn's voice, and lip-syncs. Web first, art installation later.
+A public "talk to Owyn" site, and later an art installation: a 3D likeness of Owyn Richen that listens, answers in his
+cloned voice and lip-syncs. **It is an AI likeness, not Owyn.** It can be wrong and makes no commitments for him; an
+"AI likeness" label saying so is always on screen.
 
-- Plan & architecture: `docs/PLAN.md`
-- Current status / next steps: `docs/STATUS.md`
-- Decision log: `docs/DECISIONS.md`
+Live at https://owyn.ai.
+
+## Features
+
+**Conversation**
+- Hands-free voice after one tap, with barge-in (talk over it) and push-to-talk; typed input in the hidden panel.
+- Streaming speech-to-text with server-side end of turn (Deepgram Flux on Workers AI, batch fallback).
+- LLM with a fallback model when the primary is slow or fails; a replaceable Markdown persona.
+- Speech in Owyn's ElevenLabs voi
 
 ## wiz-war
 
@@ -63,7 +71,7 @@ This repository contains scripts and templates to convert checklist source Markd
 
 ## owynrichen.com
 
-Repository: https://github.com/owynrichen/owynrichen.com (last push 2025-03-22, JavaScript)
+Repository: https://github.com/owynrichen/owynrichen.com (last push 2026-12-24, JavaScript)
 Description: Test repo for owynrichen.com
 
 # owynrichen.com

@@ -5,7 +5,7 @@ import { cleanUntrusted } from './untrusted.ts';
 
 export type Place = { name: string; country?: string; region?: string; latitude: number; longitude: number; timezone: string };
 
-const PLACE = { type: 'string', minLength: 2, maxLength: 80, description: 'city or place name, e.g. "Portland, Oregon" or "Tokyo"' };
+const PLACE = { type: 'string', minLength: 2, maxLength: 80, description: 'city or place name, e.g. "Seattle, Washington" or "Tokyo"' };
 
 const cache = new Map<string, { at: number; v: unknown }>();
 async function cached<T>(key: string, ttlMs: number, f: () => Promise<T>): Promise<T> {
@@ -18,7 +18,7 @@ async function cached<T>(key: string, ttlMs: number, f: () => Promise<T>): Promi
 }
 
 export async function geocode(query: string, signal: AbortSignal, fetchImpl: typeof fetch = fetch): Promise<Place | null> {
-  // "Portland, Oregon": search the city, prefer a result whose region/country matches the rest
+  // "Seattle, Washington": search the city, prefer a result whose region/country matches the rest
   const [name, ...rest] = query.split(',').map((s) => s.trim());
   const qualifier = rest.join(' ').toLowerCase();
   return cached(`geo:${query.toLowerCase()}`, 86_400_000, async () => {

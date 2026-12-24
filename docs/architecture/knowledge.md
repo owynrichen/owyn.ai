@@ -1,6 +1,6 @@
 # Knowledge: retrieval over Owyn's public writing
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-24
 
 Bead `owyn-5v7.7`. Richer, accurate persona answers grounded in Owyn's own public writing and work, with no invented
 details. Code: `server/src/knowledge/`, `server/src/tools/recall.ts`, `tools/knowledge/fetch.ts`; data:
@@ -13,7 +13,7 @@ pages keep only the excerpt about Owyn or his group, with a note saying what the
 
 | File | Source | Kind |
 | --- | --- | --- |
-| `resume.md` | owynrichen.com/pages/resume.html | own writing |
+| `resume.md` | owynrichen.com resume (from the site repo) | own writing |
 | `leadership-musings.md`, `planes-around-the-world.md`, `deepfaking-voice.md`, `musings-is-an-excuse.md` | every post on owynrichen.com | own writing |
 | `google-io-2008-listing.md`, `google-io-2008-launch.md` | Google's Gears API blog: the session listing and the launch-day post | talk |
 | `discogs-posanegavybe.md` | Discogs release 3298781 | music |
@@ -21,9 +21,13 @@ pages keep only the excerpt about Owyn or his group, with a note saying what the
 | `portland-observer-2018.md` | Portland Observer, 2018-12-26, p. 15 (UO Historic Oregon Newspapers OCR): the paragraph about Proz and Conz | music |
 | `github.md` | his non-fork public GitHub repos: description and README opening | code |
 
-11 documents, ~50 KB of text, 95 chunks. The persona itself is not duplicated (it is always in the system prompt).
+11 documents, ~49 KB of text, 94 chunks. The persona itself is not duplicated (it is always in the system prompt).
 Left out on purpose: Instagram and anything private, LinkedIn (login wall), and family mentions (the voice post's
 "Owyn's Mom" demo line is dropped; the persona keeps family private).
+
+The owynrichen.com pages are read from the Markdown in its public source repo
+(`github.com/owynrichen/owynrichen.com`, `main`), which can be ahead of the live site, and cite the file there. Only
+pages marked `Status: published` are taken.
 
 `npx tsx tools/knowledge/fetch.ts` refreshes it: checks each origin's robots.txt (`User-agent: *`), fetches with an
 identifying User-Agent, extracts the main text, keeps a page's previous copy if its markers moved, then rebuilds the

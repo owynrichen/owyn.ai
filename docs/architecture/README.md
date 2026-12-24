@@ -24,7 +24,7 @@ date.
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy | 2026-12-24 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-24 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-24 |
-| [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-23 |
+| [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-24 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-24 |
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, questions for Owyn, expression library | 2026-12-24 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |

@@ -76,7 +76,7 @@ describe('news feeds', () => {
   it('reads topics', () => {
     expect(parseTopic("today's news")).toEqual({ category: 'top' });
     expect(parseTopic('tech industry news')).toEqual({ category: 'tech' });
-    expect(parseTopic('Portland local news')).toEqual({ category: 'local' });
+    expect(parseTopic('Seattle local news')).toEqual({ category: 'local' });
     expect(parseTopic('what happened with NASA yesterday')).toEqual({ terms: ['nasa'] });
     expect(similar('Senate passes budget deal', 'US Senate passes a budget deal late')).toBe(true);
     expect(similar('Senate passes budget deal', 'Comet visible tonight')).toBe(false);
