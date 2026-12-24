@@ -279,3 +279,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Teeth are lit as in an open mouth** (AO baked open, no shadow map). A slightly bright tooth in a thin slit is a smaller
   error than black teeth in every sound.
 - 2026-12-24 — Keep the N563VW tail number in the persona and knowledge. Owyn's call after the FAA-registry note: the registry is public anyway; masking it in moderation (public-facts) stays.
+
+## 2026-12-24: realism checklist (owyn-9ah.61)
+
+- **Limits come from photo-against-photo scores** where possible: a render only has to be as close to a photo of Owyn as
+  his other photos are. Geometry limits are engineering targets until Owyn's ratings calibrate them.
+- **Noise is measured between twin heads** (same closed face), because repeats of one GLB are identical.
+- **b4 texture before the loop runner**: swapping a9's skin onto b2 fixes b2's skin failures, so the fault is structural
+  and not a knob to tune.
+- Proposed, Owyn decides (owyn-9ah.65): only a local model on owned hardware judges textured renders.

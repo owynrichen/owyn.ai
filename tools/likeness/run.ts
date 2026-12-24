@@ -2,8 +2,10 @@
 // score it against the photos. Usage (see docs/art/likeness-tests.md):
 //   npm run art:likeness-test [-- --glb public/models/head.glb] [--photos data/art/likeness-photos.json] [--set <name>]
 //                             [--run-id <id>] [--label <text>] [--no-history] [--size 768] [--hair-qa-only]
+//                             [--realism] [--gpu] [--no-temporal]
 //   npm run art:likeness-test -- --compare <runA> <runB>
-//   npm run art:likeness-test -- --setup       create the Python env (~/.cache/owyn-ai) and fetch the model
+//   npm run art:likeness-test -- --rescore <run>   realism metrics again from a --realism run's stored renders
+//   npm run art:likeness-test -- --setup [--realism]   create the Python env (~/.cache/owyn-ai) and fetch the model
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,6 +17,7 @@ import {
   ssimMasked, type Img, type Pt,
 } from './metrics';
 import { hairQuality } from './hairqa-run';
+import { realismRenders } from './realism-run';
 import { makeSheet } from './sheet';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -27,6 +30,8 @@ const TASK_SHA = '64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9
 const SEG = process.env.OWYN_HAIR_SEGMENTER ?? path.join(CACHE, 'selfie_multiclass_256x256.tflite');
 const SEG_URL = 'https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass/resolve/main/selfie_multiclass_256x256.tflite';
 const SEG_SHA = 'c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0';
+// realism metrics (--realism): torch, LPIPS (BSD-2), DISTS (MIT) in their own env, so the base suite stays small
+const REAL_PY = process.env.OWYN_REALISM_PYTHON ?? path.join(CACHE, 'realism-py/bin/python');
 const HISTORY = path.join(ROOT, 'data/art/likeness-history.jsonl');
 const MOUTH_STATES: Record<string, Record<string, number>> = {
   closed: {}, jawOpen50: { jawOpen: 0.5 }, aa: { viseme_aa: 1 }, O: { viseme_O: 1 },
@@ -53,6 +58,11 @@ async function setup() {
     const venv = path.join(CACHE, 'likeness-py');
     sh('uv', ['venv', '-q', '--python', '3.12', venv]);
     sh('uv', ['pip', 'install', '-q', '--python', path.join(venv, 'bin/python'), '-r', path.join(import.meta.dirname, 'requirements.txt')]);
+  }
+  if (!fs.existsSync(REAL_PY) && args.includes('--realism')) {
+    const venv = path.join(CACHE, 'realism-py');
+    sh('uv', ['venv', '-q', '--python', '3.12', venv]);
+    sh('uv', ['pip', 'install', '-q', '--python', path.join(venv, 'bin/python'), '-r', path.join(import.meta.dirname, 'requirements-realism.txt')]);
   }
   if (!fs.existsSync(TASK)) {
     const buf = Buffer.from(await (await fetch(TASK_URL)).arrayBuffer());
@@ -111,11 +121,29 @@ function printDeltas(runA: string, runB: string, a: Record<string, number>, b: R
   if (reg.length) process.exitCode = 1;
 }
 
+/** Re-runs realism.py on a run's stored renders (after a metric changed) and updates its results.json. */
+function rescore(id: string) {
+  const out = path.join(sharePaths().review!, 'likeness-tests', id);
+  const file = path.join(out, 'results.json');
+  const res = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const real = realismMetrics(path.join(out, 'work/realism-in.json'), out);
+  for (const k of Object.keys(res.aggregate)) if (k.startsWith('real.')) delete res.aggregate[k];
+  Object.assign(res.aggregate, real);
+  writeJson(file, res);
+}
+
+function realismMetrics(input: string, out: string): Record<string, number> {
+  sh(REAL_PY, [path.join(import.meta.dirname, 'realism.py'), input, path.join(out, 'realism.json'), path.join(CACHE, 'realism-photos.json')]);
+  return JSON.parse(fs.readFileSync(path.join(out, 'realism.json'), 'utf8')).metrics;
+}
+
 async function main() {
   if (args.includes('--setup')) return void (await setup());
   const ci = args.indexOf('--compare');
   if (ci >= 0) return printCompare(args[ci + 1]!, args[ci + 2]!);
-  if (!fs.existsSync(PY) || !fs.existsSync(TASK)) await setup();
+  const ri = args.indexOf('--rescore');
+  if (ri >= 0) return rescore(args[ri + 1]!);
+  if (!fs.existsSync(PY) || !fs.existsSync(TASK) || (args.includes('--realism') && !fs.existsSync(REAL_PY))) await setup();
 
   const glb = path.resolve(opt('glb', path.join(ROOT, 'public/models/head.glb'))!);
   const size = Number(opt('size', '768'));
@@ -160,7 +188,14 @@ async function main() {
   });
   await server.listen();
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  // SwiftShader (default) renders the same on every machine; --gpu is much faster, for loops on one machine
+  const gpu = args.includes('--gpu');
+  const browser = await chromium.launch({
+    executablePath: findChrome(),
+    args: gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+  const t0 = Date.now();
+  const lap = (what: string) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${what}`);
   try {
     const page = await browser.newPage();
     page.on('pageerror', (e) => console.error('page:', e.message));
@@ -218,12 +253,14 @@ async function main() {
       await render({ ...mouthView(mc, yaw, pitch), w: 768, h: 768, fullW: 768, fullH: 768, fy: (768 * 0.4) / 0.09, clayHair: true }, path.join(work, `clayhair-${nm}.png`));
     }
     // hair quality (owyn-9ah.42): coverage uniformity, highlights, sparkle, sideburns, flicker; renders only
-    const hairQa = await hairQuality({ render, readPng, camView, model3d, work });
+    const hairQa = await hairQuality({ render, readPng, camView, model3d, work, frames: args.includes('--no-temporal') ? 0 : undefined });
     if (args.includes('--hair-qa-only')) {
       writeJson(path.join(out, 'hairqa.json'), { runId, glb: path.basename(glb), glbSha256: hash, hairQa });
       console.log(Object.entries(hairQa).map(([k, v]) => `${k.padEnd(34)} ${v}`).join('\n'));
       return;
     }
+
+    lap('hair quality done');
 
     // 4. pose per photo (PnP on rigid landmarks), render textured + clay at that camera
     writeJson(path.join(work, 'pnp-in.json'), { model: model3d, photos });
@@ -275,6 +312,32 @@ async function main() {
     }
     sh(PY, [mp, 'detect', writeJson(path.join(work, 'render-list.json'), rlist), path.join(work, 'render-lm.json'), TASK]);
     const renderLm: Record<string, Pt[] | null> = JSON.parse(fs.readFileSync(path.join(work, 'render-lm.json'), 'utf8'));
+
+    lap('suite renders done');
+    // realism (owyn-9ah.61): texture, colour, beard and perceptual statistics against the photos (realism.py)
+    let real: Record<string, number> = {};
+    if (args.includes('--realism')) {
+      const sitePage = await browser.newPage();
+      sitePage.on('pageerror', (e) => console.error('site page:', e.message));
+      await sitePage.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=site`);
+      await sitePage.waitForFunction(() => (window as any).likeness?.ready, null, { timeout: 60000 });
+      await sitePage.evaluate((u) => (window as any).likeness.load(u), '/__glb');
+      const site = async (view: object, file: string) => {
+        const url: string = await sitePage.evaluate((v) => (window as any).likeness.render(v), view);
+        fs.writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64'));
+      };
+      const man = await realismRenders({
+        render, site, skinPoints: (v, p) => page.evaluate(([a, b]) => (window as any).likeness.skinPoints(a, b), [v, p] as const), model3d, photos, poses, work,
+      });
+      lap('realism renders done');
+      const head = await page.evaluate(() => (window as any).likeness.headStats());
+      const input = writeJson(path.join(work, 'realism-in.json'), {
+        ...man, head, photoDir: path.join(share.root!, set.dir), photoFiles: set.photos,
+        renderLm: Object.fromEntries(Object.keys(photos).map((n) => [n, renderLm[path.join(work, `${n}_render.png`)] ?? null])),
+      });
+      real = realismMetrics(input, out);
+      lap('realism metrics done');
+    }
 
     // hair numbers (hairline vs head top, beard patch coverage) on photo crops and renders: tools/likeness/hair.py
     let hair: Record<string, HairNumbers | null> = {};
@@ -349,10 +412,10 @@ async function main() {
         fs.writeFileSync(path.join(out, 'sheets', `open-${state}.png`), makeSheet(photo, img, clay, rLm, [], pLm));
       }
     }
-    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole, ...hairQa }).map(([k, v]) => [k, r4(v)]));
+    const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole, ...hairQa, ...real }).map(([k, v]) => [k, r4(v)]));
     const result = {
       runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
-      photoSet: setName, shading, skinOff: opt('skin-off', ''), photos: rows.length, skipped, renderer: 'three.js via src/head.ts, headless Chrome (SwiftShader)',
+      photoSet: setName, shading, skinOff: opt('skin-off', ''), photos: rows.length, skipped, renderer: `three.js via src/head.ts, headless Chrome (${gpu ? 'GPU' : 'SwiftShader'})`,
       aggregate: agg, mouthPhoto: frontName, perPhoto,
     };
     writeJson(path.join(out, 'results.json'), result);

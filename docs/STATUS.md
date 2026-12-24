@@ -26,6 +26,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
+- Realism (`docs/art/realism-loop.md`): no head passes the checklist. Next: beard from real strands (owyn-9ah.62) and
+  the b4 skin texture (owyn-9ah.64).
 
 ## Waiting on Owyn
 
@@ -35,6 +37,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   owyn-cfg.6, owyn-cfg.11).
 - A 30-60 s front-on speaking video for lip-sync ground truth (owyn-vwb.17).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
+- Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
 - Reviews: the heads and corpus above.
 - Later: a voice reference recording and the local inference hardware choice (owyn-jbm.4, .8).
 

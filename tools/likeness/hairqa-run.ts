@@ -108,6 +108,7 @@ export async function hairQuality(opts: {
 
   // temporal stability: a slow orbit (0.5° a frame) and a wind sequence (fan, 30 fps) at 30° yaw
   const n = opts.frames ?? 12;
+  if (n < 2) return out; // --no-temporal
   const seq = async (name: string, view: (i: number) => object, bald: (i: number) => object | null) => {
     const Ls: Float32Array[] = [], Ms: Uint8Array[] = [];
     let ref: Img | null = null;

@@ -34,6 +34,9 @@ export interface View {
   bald?: boolean; // every hair pass hidden (cards, edge pass, beard shells): the reference for the hair-quality masks
   wind?: Wind; // hair wind (src/hair.ts); default off
   time?: number; // s on the wind clock (deterministic sequences)
+  /** measurement passes on the head skin alone, everything else hidden (realism.py): 'albedo' = unlit base colour
+   * (photo-/scan-derived: metrics only, never view), 'normal' = view-space normals */
+  pass?: 'albedo' | 'normal';
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -52,6 +55,8 @@ if (!lighting) {
   camera.add(key.target);
 }
 const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8b0a8, roughness: 0.7 });
+const normalMat = new THREE.MeshNormalMaterial();
+const albedoMat = new THREE.MeshBasicMaterial();
 
 let model: THREE.Object3D | null = null;
 let morphs: MorphMap = new Map();
@@ -144,6 +149,14 @@ function setView(v: View) {
     mesh.material = v.clay || (v.clayHair && !hairMesh) ? clayMat : mat;
     mesh.visible = !(v.hideHair && isHairMaterial(Array.isArray(mat) ? mat[0] : mat)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand))
       && !(v.bald && (isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge));
+    if (v.pass) {
+      mesh.visible = mesh.name === 'head';
+      if (mesh.visible) {
+        albedoMat.map = (mat as THREE.MeshStandardMaterial).map;
+        albedoMat.toneMapped = false;
+        mesh.material = v.pass === 'albedo' ? albedoMat : normalMat;
+      }
+    }
     if (mesh.name === 'head' && !Array.isArray(mesh.material)) {
       const m = mesh.material;
       if (!sides.has(m)) sides.set(m, m.side);
@@ -175,4 +188,46 @@ function raycast(v: View, pts: number[][]) {
   });
 }
 
-(window as unknown as { likeness: unknown }).likeness = { load, render, raycast, ready: true };
+/** Head-skin points and unit normals [x, y, z, nx, ny, nz] under view pixels (null where the ray misses the head). */
+function skinPoints(v: View, pts: number[][]) {
+  setView(v);
+  const head = model?.getObjectByName('head');
+  if (!head) return pts.map(() => null);
+  const rc = new THREE.Raycaster();
+  return pts.map(([u, w]) => {
+    rc.setFromCamera(new THREE.Vector2((u! / v.w) * 2 - 1, -((w! / v.h) * 2 - 1)), camera);
+    const hit = rc.intersectObject(head, false)[0];
+    return hit ? [...hit.point.toArray(), ...hit.face!.normal.clone().transformDirection(head.matrixWorld).toArray()] : null;
+  });
+}
+
+/** Resolution and beard-shell numbers of the loaded head (no pixels): texture size, median texels per mm on the
+ * front of the face, shell count, and the strand length of the beard in mm (area-unweighted over beard vertices). */
+function headStats() {
+  const head = model?.getObjectByName('head') as THREE.Mesh | undefined;
+  if (!head) return null;
+  const g = head.geometry;
+  const pos = g.getAttribute('position'), nrm = g.getAttribute('normal'), uv = g.getAttribute('uv'), idx = g.index!;
+  const map = (original.get(head) as THREE.MeshStandardMaterial).map;
+  const img = map?.image as { width: number; height: number } | undefined;
+  const P = [0, 1, 2].map(() => new THREE.Vector3());
+  const dens: number[] = [];
+  for (let t = 0; t < idx.count; t += 3) {
+    const i = [0, 1, 2].map((k) => idx.getX(t + k));
+    if (nrm.getZ(i[0]!) < 0.6 * Math.hypot(nrm.getX(i[0]!), nrm.getY(i[0]!), nrm.getZ(i[0]!))) continue;
+    i.forEach((k, j) => P[j]!.fromBufferAttribute(pos, k).applyMatrix4(head.matrixWorld));
+    const area = P[1]!.sub(P[0]!).cross(P[2]!.sub(P[0]!)).length() / 2;
+    const [a, b, c] = i.map((k) => [uv.getX(k), uv.getY(k)]) as [number[], number[], number[]];
+    const uvA = Math.abs((b[0]! - a[0]!) * (c[1]! - a[1]!) - (c[0]! - a[0]!) * (b[1]! - a[1]!)) / 2;
+    if (area > 1e-10 && img) dens.push(Math.sqrt((uvA * img.width * img.height) / area) / 1000);
+  }
+  const med = (v: number[]) => v.sort((x, y) => x - y)[Math.floor(v.length / 2)] ?? null;
+  const shells = head.children.find((o) => o.name === 'beard-shells') as THREE.Mesh | undefined;
+  const sg = shells?.geometry as THREE.InstancedBufferGeometry | undefined;
+  const len = sg?.getAttribute('_beardlen'), dn = sg?.getAttribute('_beard'), sc = sg?.getAttribute('_shellscalp');
+  const L: number[] = [];
+  if (len && dn && sc) for (let i = 0; i < len.count; i++) if (dn.getX(i) > 0.5 && sc.getX(i) < 0.5) L.push(len.getX(i) * 1000);
+  return { texW: img?.width, texH: img?.height, texelPerMm: med(dens), shells: sg?.instanceCount ?? 0, beardLenMmMedian: L.length ? med(L) : 0, beardLenMmMax: L.length ? Math.max(...L) : 0 };
+}
+
+(window as unknown as { likeness: unknown }).likeness = { load, render, raycast, skinPoints, headStats, ready: true };

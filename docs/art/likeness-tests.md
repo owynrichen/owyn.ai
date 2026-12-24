@@ -18,7 +18,9 @@ Options: `--shading v1|v2|site` (default v1: the GLB's own materials; v2: the cl
 `src/skin.ts` under the same neutral lights; site: v2 plus the site's lights and tone mapping, which model the face
 from one side and so are not comparable with the photos' light), `--skin-off ao,sss,...` (v2 feature switches),
 `--photos <json>` and `--set <name>` (photo sets, default `data/art/likeness-photos.json`), `--run-id`,
-`--label`, `--size` (crop px, default 768), `--no-history` (trial runs). Env: `OWYN_LIKENESS_PYTHON`,
+`--label`, `--size` (crop px, default 768), `--no-history` (trial runs), `--realism` ([below](#realism-real)), `--gpu`
+(real GPU instead of SwiftShader; don't compare across the two), `--no-temporal` (skip the flicker sequences),
+`--rescore <run>` (realism metrics again on a run's existing renders). Env: `OWYN_LIKENESS_PYTHON`,
 `OWYN_FACE_LANDMARKER`, `OWYN_CHROME` (Chrome/Chromium binary), `OWYN_LIKENESS_PORT` (Vite, default 5297).
 
 ## How it works
@@ -97,6 +99,29 @@ colour doesn't matter. All of these are safe to view; no photo pixels are used. 
 | `hairqa.<r>.sparkle` | Isolated highlight specks per cm² of hair: connected hair pixels ≥ 12 L* above their 1.5 mm neighbourhood and above the hair's 80th percentile, ≤ 1 mm² each (a highlight band is not sparkle). |
 | `hairqa.sideburn<L\|R>.mean`, `.dip`, `.gaps` | Coverage along the near side of each 3/4 view (±30°), on the face oval from the temple to the jaw (landmarks 162-127-234-93-132-58 / 389-356-454-323-361-288) moved 4 mm toward the ear, in 3 mm discs every 0.5 mm: mean (higher is better), dip = 1 − min / median of the 2 mm-smoothed profile (spec: ≤ 0.25), gaps = runs below half the median longer than 2 mm. |
 | `hairqa.<orbit\|wind>.flicker`, `.motion`, `.ratio` | Temporal stability over 12 frames: `orbit` turns the camera 26 → 31.5° in 0.5° steps; `wind` holds 30° with the fan (strength 1, gust 0.7) at 30 fps on a fixed wind clock. L* split into a 1.5 mm box low-pass and the high-pass rest; `flicker` is the mean frame-to-frame \|Δ high-pass\| over pixels that are hair in both frames (L*), `motion` the same for the low-pass (coherent movement), `ratio` = flicker / (flicker + motion) (1 = all shimmer). Absolute, for comparing heads under the same sequences; in the orbit, genuine parallax also adds to flicker. |
+
+### Realism (`real.*`)
+
+Added by `--realism` (owyn-9ah.61): `realism-run.ts` renders, `realism.py` measures, `checklist.ts` gives pass or fail.
+Limits, findings and the plan are in [realism-loop.md](realism-loop.md).
+
+```sh
+npm run art:likeness-test -- --glb <head.glb> --label <id> --shading v2 --realism --gpu --no-temporal
+npx tsx tools/likeness/checklist.ts <run> [<run> ...]     # --json for machine-readable rows
+~/.cache/owyn-ai/realism-py/bin/python tools/likeness/realism_test.py   # self-test on synthetic images
+```
+
+| Key | Meaning |
+| --- | --- |
+| `real.tex.<region>.<L\|a>.<band>` | Texture strength of lightness or redness per size band (`fine` 0.35-0.7, `pore` 0.7-1.4, `mid` 1.4-2.8, `blotch` 2.8-5.6 mm), log2 of render over photo. Bands a photo can't resolve are left out. |
+| `real.tone.<region>`, `real.hist.<region>` | Region colour minus cheek colour, render minus photo; distance between the colour histograms after matching exposure and white balance on the cheeks. |
+| `real.perc.<lpips\|dists>.<area>` | Perceptual distance after warping onto the photo's landmarks. Judged against photo-against-photo scores. |
+| `real.albedo.*` | The base colour alone: leftover shading, left-right difference, steepest gradients. |
+| `real.beard.*` | Strand coherence, contrast, apparent height from parallax in a 6° turn, outline roughness, edge width, specks and teeth, contact shadow. |
+| `real.eyes.*` | Lid edge hardness against the photos. |
+
+It has its own Python env, `~/.cache/owyn-ai/realism-py` (`tools/likeness/requirements-realism.txt`: PyTorch, LPIPS BSD-2,
+DISTS MIT), created on first use or with `--setup --realism`. Textured renders stay in the run's `work/` on the share.
 
 `--compare` uses only photos that have scores in both runs, marks a metric `better`/`worse` when it moves ≥ 3 %
 (and ≥ 0.001), and `REGRESSION` when it gets ≥ 6 % worse.
