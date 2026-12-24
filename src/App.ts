@@ -418,7 +418,7 @@ export function initApp(root: HTMLElement) {
     if (!fillersOn()) fillers.cancel();
     else if (metrics.started) ensureFillers();
   }
-  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipRefine', 'lipProsody', 'lipLatency'];
+  const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLips', 'lipAsym', 'lipVary', 'lipRefine', 'lipProsody', 'lipLatency'];
   for (const k of VOICE_KEYS) store.on(k, applyVoice);
   void clientConfig().then(({ voice: t = {} }) => {
     serverVoice = t;
@@ -727,6 +727,7 @@ export function initApp(root: HTMLElement) {
     }
     // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
     voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
+    player.lip.rig = avatar.rig();
     avatar.setVisemes(player.weights(), player.lip.smoothMs);
     avatar.setProsody(player.prosody());
     if (lipPlot) {
@@ -785,7 +786,7 @@ export function initApp(root: HTMLElement) {
     const o = voice.vad.o;
     const cam = camera.debugView().cfg;
     const lip = player.lip as unknown as Record<string, number>;
-    const lipKey: Record<string, string> = { lipAhead: 'anticipationMs', lipAttack: 'attackMs', lipRelease: 'releaseMs', lipJaw: 'jaw', lipEnv: 'envelope', lipGain: 'gain', lipSmooth: 'smoothMs', lipRefine: 'refineMs', lipProsody: 'prosody', lipLatency: 'latencyMs' };
+    const lipKey: Record<string, string> = { lipAhead: 'anticipationMs', lipAttack: 'attackMs', lipRelease: 'releaseMs', lipJaw: 'jaw', lipEnv: 'envelope', lipGain: 'gain', lipSmooth: 'smoothMs', lipLips: 'lips', lipAsym: 'asymmetry', lipVary: 'variation', lipRefine: 'refineMs', lipProsody: 'prosody', lipLatency: 'latencyMs' };
     const m: Record<string, number | undefined> = {
       hangover: o.hangoverMs, extend: o.extendMs, pause: voice.pauseMs, vadprob: o.prob, bargeprob: o.bargeProb, bargems: o.bargeMs, lead: Math.round(player.lead * 1000),
       fillers: fillers.o.shortAfterMs, fillerHint: fillers.o.shortHintMs, fillerLong: fillers.o.longAfterMs,

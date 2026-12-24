@@ -255,6 +255,6 @@ export class SpeechPlayer {
     for (const v of this.level) sum += v * v;
     const rms = Math.sqrt(sum / this.level.length);
     const open = Math.min(1, Math.max(0, (rms - 0.01) * 8));
-    return { viseme_aa: open, viseme_O: open * 0.3 };
+    return { jawOpen: open * 0.45, mouthFunnel: open * 0.15 };
   }
 }

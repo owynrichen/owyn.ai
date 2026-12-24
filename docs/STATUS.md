@@ -33,6 +33,10 @@ _Last updated: 2026-12-22._ Tasks live in beads: run `bd ready`. This page is a 
   2.5 s without a first token (both pass the guardrail eval 60/60).
   Every knob is ConfigMap env. Local engines spec: `docs/architecture/local-engines.md`.
 
+- **Lip-sync tier A: built, not promoted** (2026-12-23). Jaw/lip/tongue channels, stress, emphasis brows and nods,
+  forced-alignment timing, eval tooling; metrics in `docs/architecture/lipsync-spec.md` 4.2. The full effect (F/V,
+  tongue) needs a head with the owyn-vwb.11 keys.
+
 ## Next (see beads for detail)
 - Attract mode (owyn-cfg.9) landed: try `?camera=1&attract=1&debug=1` on a laptop (step away, come back); kiosk browser flags for owyn-jbm.9 are in docs/architecture/client.md (Attract mode).
 - Kiosk shell (owyn-jbm.9) is in `kiosk/` (cage + Chromium + watchdog agent; docs/architecture/kiosk.md): needs a promote (for the `?kiosk=1` heartbeat) and a try on real hardware.

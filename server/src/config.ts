@@ -109,6 +109,9 @@ export const config = {
         ['lipRefineMs', 'LIP_REFINE_MS'],
         ['lipProsody', 'LIP_PROSODY'],
         ['lipJaw', 'LIP_JAW'],
+        ['lipLips', 'LIP_LIPS'],
+        ['lipAsymmetry', 'LIP_ASYMMETRY'],
+        ['lipVariation', 'LIP_VARIATION'],
         ['lipEnvelope', 'LIP_ENVELOPE'],
         ['lipGain', 'LIP_GAIN'],
       ] as const

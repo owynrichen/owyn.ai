@@ -1,12 +1,15 @@
-// ?debug=1 lip-sync plot: the last few seconds of the mouth weights applied to the head (top visemes, jawOpen) and
+// ?debug=1 lip-sync plot: the last few seconds of the mouth weights applied to the head (by channel) and
 // the audio loudness envelope on the same audible clock, plus the audio latency the player compensates for.
 import type { VisemeWeights } from './lipsync';
 
 const SECONDS = 3;
+// one colour per channel, either rig: closure, tuck, jaw, rounding, spread, tongue
 const COLORS: Record<string, string> = {
-  viseme_PP: '#ff4d4d', viseme_FF: '#ff9f40', viseme_aa: '#4dd2ff', viseme_O: '#4d79ff', viseme_U: '#b84dff',
-  viseme_E: '#4dff88', viseme_I: '#c8ff4d', jawOpen: '#ffffff',
+  viseme_PP: '#ff4d4d', lipClosed: '#ff4d4d', mouthRollLower: '#ff9f40', lipTuck: '#ff9f40', jawOpen: '#ffffff',
+  mouthPucker: '#b84dff', mouthFunnel: '#4d79ff', lipRound: '#4d79ff', mouthStretchLeft: '#4dff88', lipSpread: '#4dff88',
+  tongueOut: '#ff7ad9', tongueTipUp: '#ff7ad9',
 };
+const LEGEND: Array<[string, string]> = [['PP', '#ff4d4d'], ['FV', '#ff9f40'], ['jaw', '#ffffff'], ['pucker', '#b84dff'], ['round', '#4d79ff'], ['spread', '#4dff88'], ['tongue', '#ff7ad9']];
 
 export class LipPlot {
   readonly canvas = document.createElement('canvas');
@@ -64,10 +67,10 @@ export class LipPlot {
     c.fillText(this.label, 8, 24);
     c.font = '16px monospace';
     let lx = 8;
-    for (const [k, col] of Object.entries(COLORS)) {
+    for (const [k, col] of LEGEND) {
       c.fillStyle = col;
-      c.fillText(k.replace('viseme_', ''), lx, H - 12 + 0);
-      lx += 60;
+      c.fillText(k, lx, H - 12);
+      lx += 80;
     }
     c.fillStyle = 'rgba(200,200,200,0.8)';
     c.fillText('env', lx, H - 12);

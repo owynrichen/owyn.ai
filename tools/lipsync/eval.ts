@@ -5,7 +5,7 @@
 //   --out: also writes metrics.json and one CSV of per-frame weights and measurements per clip
 //   --clips a,b: only these
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { DEFAULT_LIPSYNC, Envelope, lipWeights, type LipSyncOptions } from '../../src/lipsync.ts';
+import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
 import { MouthDriver } from '../../src/mouth.ts';
 import { ALIGNMENTS, type Alignments } from './align.ts';
 import { decodeAll, loadClips, type Clip } from './audio.ts';
@@ -19,7 +19,7 @@ export const CLOSED = 1;
 
 export type Frame = { t: number; w: Record<string, number>; p: Pose };
 
-export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSyncOptions, visemeKeys: boolean, pose: (w: Record<string, number>) => Pose): Frame[] {
+export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSyncOptions, pose: (w: Record<string, number>) => Pose): Frame[] {
   const env = new Envelope(rate);
   env.add(pcm);
   const driver = new MouthDriver();
@@ -28,7 +28,7 @@ export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSync
     driver.setTarget(lipWeights(clip.track, t, { ...o, aligned: clip.set === 'prebaked' }, env), o.smoothMs);
     driver.step(1 / FPS);
     const w: Record<string, number> = { ...EXPRESSION };
-    driver.combine(w, visemeKeys);
+    driver.combine(w);
     frames.push({ t, w, p: pose(w) });
   }
   return frames;
@@ -190,12 +190,13 @@ if (process.argv[1]?.endsWith('eval.ts')) {
   const audio = await decodeAll(clips);
   const head = await loadLandmarks(headFile);
   const { loadMeshes } = await import('./geom.ts');
-  const visemeKeys = !!(await loadMeshes(headFile)).get('head')!.morphTargetDictionary!.viseme_aa;
+  const keys = (await loadMeshes(headFile)).get('head')!.morphTargetDictionary!;
+  o.rig = rigOf((k) => k in keys);
   const rows: Array<{ clip: Clip; m: ReturnType<typeof measureClip> }> = [];
   if (out) mkdirSync(out, { recursive: true });
   for (const c of clips) {
     const a = audio.get(c.id)!;
-    const frames = simulate(c, a.pcm, a.rate, o, visemeKeys, head.pose);
+    const frames = simulate(c, a.pcm, a.rate, o, head.pose);
     rows.push({ clip: c, m: measureClip(frames, align[c.id]!, envelopeRms(a.pcm, a.rate)) });
     if (!out) continue;
     const keys = [...new Set(frames.flatMap((f) => Object.keys(f.w)))].sort();
@@ -204,7 +205,7 @@ if (process.argv[1]?.endsWith('eval.ts')) {
       frames.map((f) => [f.t.toFixed(3), ...poses.map((k) => f.p[k].toFixed(3)), ...keys.map((k) => (f.w[k] ?? 0).toFixed(3))].join(',')).join('\n') + '\n');
   }
   const summary = Object.fromEntries((['all', 'live', 'prebaked'] as const).map((set) => [set, summarise(rows.filter((r) => set === 'all' || r.clip.set === set).map((r) => r.m))]));
-  console.log(`${headFile}: ${clips.length} clips; landmarks ${JSON.stringify(head.info)}`);
+  console.log(`${headFile} (rig ${o.rig}): ${clips.length} clips; landmarks ${JSON.stringify(head.info)}`);
   console.table(Object.fromEntries(Object.keys(summary.all!).map((k) => [k, { all: summary.all![k], live: summary.live![k], prebaked: summary.prebaked![k] }])));
   if (out) {
     const clipRows = rows.map((r) => ({ clip: r.clip.id, lag: r.m.open.lag, r: +r.m.open.r.toFixed(2) }));

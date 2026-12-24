@@ -165,7 +165,8 @@ sequenceDiagram
   past 220), speaks them in order with one sentence of prefetch, and shifts each sentence's visemes by the audio
   already sent (`samples / sampleRate`), adding `viseme_sil` at each sentence end.
 - `visemes.ts` + `phonemes.ts`: phoneme-based visemes. The aligned characters are cut into words (`VisemeStream`
-  waits for a word's last character, since ElevenLabs may split a word across stream lines); each word becomes
+  waits for a word's last character, since ElevenLabs may split a word across stream lines). A word starts two thirds
+  of the way back into the space before it, which is where forced alignment hears it. Each word becomes
   ARPAbet phonemes from CMUdict (`cmu-pronouncing-dictionary`, ISC; the dictionary is BSD-2), with numbers spelled
   out, contractions handled and letter-to-sound rules for unknown words; the phonemes are spread over the word's
   aligned span by typical relative durations and mapped to the Oculus 15 (diphthongs split in two, `HH` takes the
@@ -189,10 +190,10 @@ Details in [client.md](client.md).
 - `player.ts`: `SpeechPlayer` schedules PCM with an 80 ms lead (`PLAYER_LEAD_MS`), drops frames from an interrupted
   turn, keeps a loudness envelope of the received PCM, and returns mouth weights per frame on the *audible* clock
   (`currentTime - outputLatency - baseLatency - LIP_LATENCY_MS`) through `lipsync.ts` (coarticulation, anticipation,
-  bilabial closure, envelope; [client.md](client.md#lip-sync)); a turn without visemes falls back to the
+  bilabial closure, envelope; phonemes and channels, [client.md](client.md#lip-sync)); a turn without visemes falls back to the
   `AnalyserNode` RMS.
-- `avatar.ts`: `setVisemes(weights, smoothMs)` smooths the weights and drives morph targets with the same names; a
-  head without `viseme_*` keys gets an ARKit approximation (`visemesToArkit`); no GLB = the placeholder mouth.
+- `avatar.ts`: `setVisemes(weights, smoothMs)` drives morph targets by name through `mouth.ts`; the weights are
+  already for the head's keys (`lipsync.ts` picks the rig); no GLB = the placeholder mouth.
 - `mic.ts` + `mic-worklet.js`: getUserMedia (echo cancellation, noise suppression, AGC) -> AudioWorklet -> 16 kHz
   PCM16 20 ms frames. `vad.ts` + `voice.ts`: utterances, pre-roll, caps, push-to-talk, barge-in.
 - `fillers.ts`: pre-baked filler clips ("hmm", "good question") cover slow replies. They are chosen by the client from

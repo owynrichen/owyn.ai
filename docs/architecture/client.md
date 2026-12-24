@@ -123,33 +123,52 @@ restart playback.
 
 ## Lip-sync
 
-The server sends one viseme per phoneme (session-protocol.md, `visemes.ts`); `src/lipsync.ts` turns that track into
-mouth weights every frame, the same way for replies and fillers and for any head:
+The server sends one item per phoneme with its stress (session-protocol.md, `visemes.ts`). `src/lipsync.ts` turns
+that track into mouth weights every frame, the same way for replies and fillers.
 
+```mermaid
+flowchart LR
+  T[timed phonemes] --> R[onset refinement<br/>timing.ts]
+  R --> C[three channels: jaw, lips, tongue<br/>phonemeshapes.ts + coarticulation]
+  A[audio loudness and brightness] --> C
+  C --> G{head's keys}
+  G -->|lip and tongue keys| K[lipkeys rig]
+  G -->|ARKit mouth keys| M[arkit rig]
+  K --> D[MouthDriver<br/>jaw spring, expression layering]
+  M --> D
+```
+
+- **Per-phoneme table** (`src/phonemeshapes.ts`): for each ARPAbet phoneme a jaw value, a lip shape (round, pucker,
+  spread, flare, upper, lower, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
+  and lips). Tongue consonants barely touch the lips, so the vowels around them shape the mouth through them.
+- **Coarticulation**: each item is a segment with a dominance curve rising `LIP_ATTACK_MS` (50) before it and falling
+  `LIP_RELEASE_MS` (65) after it; overlapping segments blend (Cohen-Massaro). Rounding starts about twice as early
+  (anticipatory rounding). The tongue is independent of the lips.
+- **Stress**: a stressed vowel drops the jaw fully, secondary stress and function words about 3/4, unstressed about half
+  (schwa less).
+- **Bilabials and F/V**: p/b/m shut the lips (the jaw gives way; rounding is flattened) and, in live replies, the
+  closure moves onto the audio's quietest point within ±80 ms. f/v tuck the lower lip.
+- **Audio** (JA/LI): loudness scales the jaw (`LIP_ENVELOPE`, 0.85) and gates the mouth shut in silence; the lips keep
+  their shape when speech is quiet and shape a little more with loud or bright speech.
 - **Clock**: the player samples at the audible time, `ctx.currentTime - outputLatency - baseLatency` (plus
-  `LIP_LATENCY_MS` for outputs that under-report, e.g. Bluetooth), not the render time; the mouth used to run early
-  by the output latency.
-- **Coarticulation**: each viseme is a segment (until the next item) with a dominance curve rising `LIP_ATTACK_MS`
-  (60) before it and falling `LIP_RELEASE_MS` (90) after it; overlapping segments blend by dominance
-  (Cohen-Massaro). Tongue consonants (DD, kk, nn, SS, RR) and silence dominate weakly, so vowels shape the mouth
-  through them; PP/FF dominate 4x.
-- **Anticipation**: the mouth leads the audio by `LIP_ANTICIPATION_MS` (10).
+  `LIP_LATENCY_MS` for outputs that under-report, e.g. Bluetooth).
+- **Anticipation**: the mouth leads the audio by `LIP_ANTICIPATION_MS` (5).
 - **Onset refinement** (`src/timing.ts`, live replies only): each vowel, stop and fricative onset moves up to
   `LIP_REFINE_MS` (60) onto the matching rise or fall of the loudness envelope. Pre-baked clips are not touched: their
   tracks come from a forced alignment (below).
-- **Bilabials**: inside a p/b/m the lips are fully shut (viseme_PP to 1, jaw and other shapes suppressed), and the
-  closure is moved onto the audio's quietest point within ±80 ms (ElevenLabs' character times are often 30-60 ms off).
-- **Loudness**: the envelope (RMS at 100 Hz of the PCM as it arrives, or of the decoded filler) scales the opening by
-  `LIP_ENVELOPE` (0.6) and gates it to closed in silence; the mouth opens ahead of the sound and closes only after it.
-- **Jaw**: `jawOpen` is added separately at `LIP_JAW` (0.25) of the per-viseme jaw table, on top of the viseme keys
-  (which already move the jaw on our heads); a head without `viseme_*` keys gets an ARKit mapping instead.
-- **Smoothing**: a time-based low-pass of `LIP_SMOOTH_MS` (18) in `avatar.ts` against frame jitter (was 0.35 per
-  frame, ~40 ms of lag that kept short closures from ever closing). While the lips move, life/thinking mouth
-  expressions (smile, pressed or rolled lips, pout, life's jawOpen) are scaled down.
+- **Rigs**: a head with `lipClosed`, `lipTuck` and `lipRound` (`tools/blender/mouth_keys.py`) is driven with its
+  lips-only, jaw and tongue keys, including `lipSeal`, the corrective that holds the lips together over an open jaw.
+  Other heads use their ARKit mouth keys (plus `viseme_PP` for closure); they have no real F/V tuck or tongue.
+- **Asymmetry and variation**: one corner leads a little (`LIP_ASYMMETRY`, 0.15) and each sound differs by up to
+  `LIP_VARIATION` (10 %), deterministically.
+- **MouthDriver** (`src/mouth.ts`): the jaw is a critically damped spring with a top speed; lips and tongue are
+  low-passed (`LIP_SMOOTH_MS`, 18). Speech layers on the face's expression: a smile's corners stay (less while the
+  lips round or shut); shapes that fight articulation (pressed or rolled lips, pouts, life's jawOpen) give way.
 
-All knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=1`, URL params `?lipAhead=`,
-`?lipAttack=`, `?lipRelease=`, `?lipJaw=`, `?lipEnv=`, `?lipGain=` (1.25: coarticulation averages vowels down), `?lipSmooth=`, `?lipLatency=`. `?debug=1` also draws a live
-plot (bottom left) of the applied mouth weights and the envelope, with the reported output/base latency.
+Knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=1` or Advanced, the Lip-sync settings:
+`?lipAhead=`, `?lipAttack=`, `?lipRelease=`, `?lipJaw=`, `?lipLips=`, `?lipEnv=`, `?lipGain=`, `?lipSmooth=`,
+`?lipAsym=`, `?lipVary=`, `?lipRefine=`, `?lipProsody=`, `?lipLatency=`. `?debug=1` also draws a live plot (bottom
+left) of the applied weights by channel and the loudness envelope.
 
 **Emphasis** (`src/prosody.ts`): stressed vowels of content words (`stress` 1) get a brow pulse, at most one per
 0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. It follows the same clock as the mouth

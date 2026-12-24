@@ -152,8 +152,12 @@ export type VoiceTuning = {
   lipRefineMs?: number;
   /** strength of brow pulses and nods on stressed syllables (1 = default, 0 = off) */
   lipProsody?: number;
-  /** extra jawOpen on top of the viseme keys, and how much loudness scales the opening (0..1) */
+  /** jaw and lip activation (1 = normal), left/right imbalance and per-sound variation (0 = none) */
   lipJaw?: number;
+  lipLips?: number;
+  lipAsymmetry?: number;
+  lipVariation?: number;
+  /** how much loudness scales the jaw (0..1) */
   lipEnvelope?: number;
   /** opening gain on the blended shapes (1 = none) */
   lipGain?: number;

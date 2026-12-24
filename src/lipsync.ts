@@ -1,12 +1,19 @@
-// Viseme track -> mouth weights with coarticulation, for any head. Each timed viseme becomes a segment (until the next
-// item) with a dominance curve that rises `attackMs` before it and falls `releaseMs` after it; overlapping segments
-// blend by dominance (Cohen-Massaro style), so short consonants shade the vowels around them instead of popping.
-// Bilabials (PP) dominate strongly and suppress the jaw and the other shapes, so the lips really meet on p/b/m.
-// The audio's loudness envelope (when known) scales how far the mouth opens and keeps it shut in silence.
+// Timed phonemes -> mouth weights, for any head. Three channels with their own coarticulation (phonemeshapes.ts says
+// what each sound wants): the jaw, the lips and the tongue. Each timed item becomes a segment (until the next) with a
+// dominance curve that rises before it and falls after it; overlapping segments blend by dominance (Cohen-Massaro), so
+// short consonants shade the vowels around them. Rounding starts early (anticipatory), bilabials shut the lips whatever
+// surrounds them, the tongue is free while the lips are busy. As in JALI, the audio scales jaw and lips separately: loud
+// speech drops the jaw further, and the lips keep their shape when it is quiet. A rig turns the channels into the
+// head's morph targets.
 import type { Viseme } from '../shared/protocol';
+import { shapeOf, type LipShape, type TongueShape } from './phonemeshapes';
 import { refinedOnset } from './timing';
 
 export type VisemeWeights = Record<string, number>;
+
+/** `lipkeys`: the head has separate lip and tongue keys (tools/blender/mouth_keys.py); `arkit`: the ARKit mouth keys. */
+export type Rig = 'arkit' | 'lipkeys';
+export const rigOf = (has: (key: string) => boolean): Rig => (has('lipClosed') && has('lipTuck') && has('lipRound') ? 'lipkeys' : 'arkit');
 
 export type LipSyncOptions = {
   /** mouth leads the audio by this much (speech motor anticipation; also hides display latency) */
@@ -14,54 +21,56 @@ export type LipSyncOptions = {
   /** dominance rise before / fall after a segment */
   attackMs: number;
   releaseMs: number;
-  /** extra dominance of bilabials (PP) and labiodentals (FF) over their neighbours */
-  closureDominance: number;
-  /** jawOpen added on top of the viseme shapes (0 = viseme keys only; they usually include the jaw already) */
+  /** jaw activation (JALI's JA): scales how far the jaw opens */
   jaw: number;
-  /** how much the loudness envelope scales opening: 0 = ignore audio, 1 = fully envelope-driven */
+  /** lip activation (LI): scales the lip shapes */
+  lips: number;
+  /** how much the loudness envelope scales the jaw: 0 = ignore audio, 1 = fully envelope-driven */
   envelope: number;
-  /** overall opening gain on the blended shapes (coarticulation averages vowels down; this restores their size) */
+  /** overall gain on both */
   gain: number;
   /** per-frame smoothing time constant in the avatar (anti-jitter) */
   smoothMs: number;
+  /** left/right imbalance of the lips (0 = perfectly symmetric) */
+  asymmetry: number;
+  /** how much the same sound differs from one time to the next */
+  variation: number;
   /** how far a phoneme onset may move to meet the audio (src/timing.ts); 0 = the track's timing as is */
   refineMs: number;
-  /** the track was forced-aligned offline (pre-baked clips): no onset or closure snapping */
-  aligned?: boolean;
   /** strength of the brow pulses and nods on stressed syllables (src/prosody.ts); 0 = off */
   prosody: number;
   /** extra audio output latency to assume beyond what the AudioContext reports (Bluetooth may need ~150) */
   latencyMs: number;
+  /** the track was forced-aligned offline (pre-baked clips): no onset or closure snapping */
+  aligned?: boolean;
+  /** which keys the head has */
+  rig?: Rig;
 };
 
 export const DEFAULT_LIPSYNC: LipSyncOptions = {
-  anticipationMs: 10,
-  attackMs: 60,
-  releaseMs: 90,
-  closureDominance: 4,
-  jaw: 0.25,
-  envelope: 0.6,
-  gain: 1.25,
+  anticipationMs: 5,
+  attackMs: 50,
+  releaseMs: 65,
+  jaw: 1,
+  lips: 1,
+  envelope: 0.85,
+  gain: 1,
   smoothMs: 18,
+  asymmetry: 0.15,
+  variation: 0.1,
   refineMs: 60,
   prosody: 1,
   latencyMs: 0,
 };
 
-/** how far each viseme opens the jaw (ARKit jawOpen) */
-export const JAW: Record<string, number> = {
-  viseme_aa: 0.7, viseme_O: 0.5, viseme_E: 0.35, viseme_I: 0.25, viseme_U: 0.25, viseme_RR: 0.2, viseme_CH: 0.2,
-  viseme_DD: 0.15, viseme_kk: 0.2, viseme_nn: 0.1, viseme_SS: 0.08, viseme_TH: 0.12, viseme_FF: 0.05, viseme_PP: 0,
-};
-
-const CLOSURE = new Set(['viseme_PP', 'viseme_FF']);
-// tongue consonants barely show on the lips: the surrounding vowels shape the mouth through them
-const WEAK = new Set(['viseme_DD', 'viseme_kk', 'viseme_nn', 'viseme_SS', 'viseme_RR']);
-
 /** Loudness envelope of a clip or turn: RMS per `rate` Hz frame, appended as audio arrives. */
 export class Envelope {
   readonly rate = 100;
   values: number[] = [];
+  /** per frame: the share of high frequencies (RMS of the sample differences over RMS), a voice-effort cue */
+  tilts: number[] = [];
+  private tiltSum = 0;
+  private voiced = 0;
   private carry: number[] = [];
   private peak = 0.08;
   constructor(public sampleRate: number) {}
@@ -73,9 +82,19 @@ export class Envelope {
       acc.push(samples[i]!);
       if (acc.length === per) {
         let s = 0;
-        for (const v of acc) s += v * v;
+        let d = 0;
+        for (let k = 0; k < acc.length; k++) {
+          s += acc[k]! * acc[k]!;
+          if (k) d += (acc[k]! - acc[k - 1]!) ** 2;
+        }
         const rms = Math.sqrt(s / per);
+        const tilt = s > 0 ? Math.sqrt(d / s) : 0;
         this.values.push(rms);
+        this.tilts.push(tilt);
+        if (rms > 0.02) {
+          this.tiltSum += tilt;
+          this.voiced++;
+        }
         if (rms > this.peak) this.peak = rms;
         acc = [];
       }
@@ -92,6 +111,13 @@ export class Envelope {
     const v = this.values[i]! + (this.values[i + 1]! - this.values[i]!) * (x - i);
     // gate the noise floor, then a gentle curve so mid-loud speech already opens well
     return Math.min(1, Math.max(0, (v - 0.008) / (this.peak * 0.7)) ** 0.6);
+  }
+
+  /** brightness at t relative to the voice's own average, -1..1 (0 where unknown) */
+  brightness(t: number): number {
+    const v = this.tilts[Math.floor(t * this.rate)];
+    const mean = this.tiltSum / this.voiced;
+    return v === undefined || !this.voiced ? 0 : Math.max(-1, Math.min(1, v / mean - 1));
   }
 }
 
@@ -153,13 +179,23 @@ function onset(track: Viseme[], i: number, env: Envelope | null | undefined, o: 
   return t;
 }
 
-/**
- * Mouth weights at `t` seconds of the track's audible clock: viseme_* blended by dominance plus `jawOpen`. `env` is
- * the loudness envelope of the same audio (optional).
- */
-export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): VisemeWeights {
-  const w: VisemeWeights = {};
-  if (!track.length) return w;
+/** a stable pseudo-random number in -1..1 for a track item */
+function jitter(v: Viseme): number {
+  const x = Math.sin(v.t * 913.7 + v.viseme.length * 31.1 + (v.phoneme?.charCodeAt(0) ?? 0)) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
+/** how much of a vowel's jaw an unstressed (0), secondary (2) or stressed (1) syllable gets */
+const STRESS_JAW: Record<number, number> = { 0: 0.55, 1: 1.05, 2: 0.75 };
+/** rounding is prepared this much earlier than other shapes */
+const ROUND_AHEAD = 2.2;
+const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower'] as const;
+
+export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required<TongueShape> };
+
+/** The three channels at `t` seconds of the track's audible clock, or null when the mouth is at rest. */
+export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): Channels | null {
+  if (!track.length) return null;
   const tt = t + o.anticipationMs / 1000;
   const attack = Math.max(0.005, o.attackMs / 1000);
   const release = Math.max(0.005, o.releaseMs / 1000);
@@ -171,16 +207,20 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
     if (track[mid]!.t < tt - 1.6 * release - 0.5) lo = mid + 1;
     else hi = mid;
   }
-  let total = 0;
-  let closure = 0;
+  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, closed: 0, tuck: 0 };
+  const tongue: Required<TongueShape> = { tip: 0, forward: 0, back: 0 };
   let jaw = 0;
+  let jawTotal = 0;
+  let lipTotal = 0;
+  let roundTotal = 0;
   for (let i = Math.max(0, lo - 1); i < track.length; i++) {
     const v = track[i]!;
-    if (v.t > tt + 1.6 * attack) break;
+    if (v.t > tt + 1.6 * attack * ROUND_AHEAD + 0.1) break;
     // a segment ends at the next item (a trailing one ends after a short hold)
     let start = onset(track, i, env, o);
     let end = track[i + 1] ? onset(track, i + 1, env, o) : v.t + 0.1;
-    if (v.viseme === 'viseme_PP' && env && o.envelope > 0 && !o.aligned) {
+    const shape = shapeOf(v);
+    if (shape?.lips?.closed && env && o.envelope > 0 && !o.aligned) {
       // centre the closure on the audio's dip, at least 50 ms long
       const shift = closureShift(env, start, end);
       const pad = Math.max(0, 0.05 - (end - start)) / 2;
@@ -188,59 +228,150 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
       end += shift + pad;
     }
     const raw = dominance(tt, start, end, attack, release);
-    if (!raw) continue;
-    // closures dominate their neighbours; silence pulls the mouth closed but more weakly (and has no shape)
-    const d = raw * (CLOSURE.has(v.viseme) ? o.closureDominance : v.viseme === 'viseme_sil' || WEAK.has(v.viseme) ? 0.5 : 1);
-    total += d;
-    if (v.viseme === 'viseme_sil' || v.weight <= 0) continue;
-    w[v.viseme] = (w[v.viseme] ?? 0) + d * v.weight;
-    jaw += d * v.weight * (JAW[v.viseme] ?? 0);
-    // inside a bilabial the lips are shut, whatever surrounds it; its attack/release shape the approach
-    if (v.viseme === 'viseme_PP') closure = Math.max(closure, raw * v.weight);
+    const rounds = !!(shape?.lips?.round || shape?.lips?.pucker);
+    const early = rounds ? dominance(tt, start, end, attack * ROUND_AHEAD, release) : raw;
+    if (!raw && !early) continue;
+    if (!shape) {
+      // silence pulls the mouth closed, weakly
+      jawTotal += raw * 0.5;
+      lipTotal += raw * 0.5;
+      roundTotal += raw * 0.5;
+      continue;
+    }
+    const vary = 1 + o.variation * jitter(v);
+    const vowel = v.stress !== undefined;
+    // HH carries the next vowel's shape lightly; unstressed syllables round and spread a little less too
+    const size = v.phoneme === 'HH' ? 0.5 : vowel ? 0.6 + 0.4 * v.weight : 1;
+    const jawValue = shape.jaw * vary * (vowel ? (STRESS_JAW[v.stress!] ?? 1) * (v.stress === 0 && v.phoneme === 'AH' ? 0.8 : 1) : size);
+    const dj = raw * (shape.jawDom ?? 1);
+    jaw += dj * jawValue;
+    jawTotal += dj;
+    const dl = raw * (shape.lipDom ?? 1);
+    lipTotal += dl;
+    const dr = early * (shape.lipDom ?? 1);
+    roundTotal += rounds ? dr : dl;
+    const l = shape.lips;
+    if (l) {
+      for (const k of LIP_KEYS) if (l[k]) lips[k] += (k === 'round' || k === 'pucker' ? dr : dl) * l[k]! * size * vary;
+      // closures are all or nothing: the lips meet, whatever surrounds them
+      if (l.closed) lips.closed = Math.max(lips.closed, raw);
+      if (l.tuck) lips.tuck = Math.max(lips.tuck, raw);
+    }
+    const g = shape.tongue;
+    if (g) for (const k of Object.keys(g) as Array<keyof TongueShape>) tongue[k] = Math.max(tongue[k], raw * g[k]! * Math.min(1, vary));
   }
-  if (total <= 0) return {};
-  // normalise only when shapes overlap (a lone segment ramps in and out on its own curve)
-  const norm = Math.max(1, total);
-  for (const k of Object.keys(w)) w[k]! /= norm;
-  jaw /= norm;
-  // lips closed: nothing else may open the mouth
-  if (closure > 0) {
-    for (const k of Object.keys(w)) if (k !== 'viseme_PP') w[k]! *= 1 - closure;
-    jaw *= 1 - closure;
-    w.viseme_PP = Math.max(w.viseme_PP ?? 0, closure);
-  }
-  // loudness: louder audio opens wider, silence stays closed (bilabials are left alone: they're quiet by nature).
-  // The mouth may open ahead of the sound (anticipation) and closes only once the sound has stopped.
-  const e1 = o.envelope > 0 && env ? env.at(t) : null;
-  const e2 = o.envelope > 0 && env ? env.at(tt) : null;
-  if (e1 !== null || e2 !== null) {
+  if (jawTotal <= 0 && lipTotal <= 0 && roundTotal <= 0) return null;
+  // normalise only when segments overlap (a lone segment ramps in and out on its own curve)
+  jaw /= Math.max(1, jawTotal);
+  for (const k of LIP_KEYS) lips[k] /= Math.max(1, k === 'round' || k === 'pucker' ? roundTotal : lipTotal);
+
+  // the audio: louder speech drops the jaw further, silence keeps the mouth shut; the lips only need a voice, and
+  // shape more with effort (loudness and brightness). Closures are left alone: they're quiet by nature. The mouth may
+  // open ahead of the sound (anticipation) and closes only once the sound has stopped.
+  let ja = o.jaw * o.gain;
+  let li = o.lips * o.gain;
+  const e1 = env ? env.at(t) : null;
+  const e2 = env ? env.at(tt) : null;
+  if (o.envelope > 0 && (e1 !== null || e2 !== null)) {
     const e = Math.max(e1 ?? 0, e2 ?? 0);
     const gate = Math.min(1, e / 0.12);
-    const k = gate * (1 - o.envelope + o.envelope * Math.min(1.2, 0.3 + e));
-    for (const key of Object.keys(w)) if (key !== 'viseme_PP' && key !== 'viseme_FF') w[key]! *= k;
-    jaw *= k;
+    ja *= gate * (1 - o.envelope + o.envelope * Math.min(1.35, 0.25 + 1.2 * e));
+    li *= gate * (1 + 0.12 * Math.max(-1, Math.min(1, env!.brightness(t) + e - 0.6)));
   }
-  if (o.gain !== 1) {
-    for (const key of Object.keys(w)) if (key !== 'viseme_PP') w[key] = Math.min(1, w[key]! * o.gain);
-    jaw *= o.gain;
+  jaw = Math.min(1, jaw * ja);
+  for (const k of LIP_KEYS) lips[k] = Math.min(1, lips[k] * li);
+  // rounding and spreading pull opposite ways; a shut or tucked mouth does nothing else
+  lips.spread *= 1 - Math.min(1, lips.round + lips.pucker);
+  const busy = Math.max(lips.closed, lips.tuck);
+  // pursed lips part a little: a closure between rounded vowels flattens them
+  const unround = (1 - 0.95 * lips.closed) * (1 - 0.6 * lips.tuck);
+  lips.upper *= 1 - busy;
+  lips.lower *= 1 - busy;
+  lips.spread *= 1 - busy;
+  lips.round *= unround;
+  lips.pucker *= unround;
+  lips.flare *= 1 - busy;
+  lips.tuck *= 1 - lips.closed;
+  return { jaw, lips, tongue };
+}
+
+/** A head's morph weights for the channels. */
+export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): VisemeWeights {
+  const w: VisemeWeights = {};
+  const add = (k: string, v: number) => {
+    if (v > 0.002) w[k] = Math.min(1, (w[k] ?? 0) + v);
+  };
+  // a face is never quite even: the left side works a little harder
+  const pair = (k: string, v: number) => {
+    add(`${k}Left`, v * (1 + o.asymmetry));
+    add(`${k}Right`, v * (1 - o.asymmetry));
+  };
+  const l = c.lips;
+  let jaw = c.jaw;
+  if (o.rig === 'lipkeys') {
+    jaw *= 1 - 0.55 * l.closed;
+    add('lipRound', l.round);
+    add('mouthPucker', l.pucker * 0.6);
+    add('lipSpread', l.spread);
+    add('lipFlare', l.flare);
+    add('lipUpperUp', l.upper);
+    add('lipLowerDown', l.lower);
+    add('lipClosed', l.closed * 1.15);
+    // the corrective that keeps the lips together over an open jaw
+    add('lipSeal', l.closed * jaw);
+    add('lipTuck', l.tuck);
+    add('tongueTipUp', c.tongue.tip);
+    add('tongueTipForward', c.tongue.forward);
+    add('tongueBack', c.tongue.back);
+  } else {
+    // the lips ride on the jaw here, so it gives way to them
+    jaw *= (1 - 0.85 * l.closed) * (1 - 0.7 * l.tuck);
+    add('mouthPucker', l.pucker * 0.6 + l.round * 0.35);
+    add('mouthFunnel', l.round * 0.45 + l.flare * 0.4 + l.pucker * 0.1);
+    pair('mouthStretch', l.spread * 0.55);
+    pair('mouthSmile', l.spread * 0.15);
+    pair('mouthUpperUp', l.upper * 0.5 + l.tuck * 0.35);
+    pair('mouthLowerDown', l.lower * 0.5);
+    add('mouthShrugUpper', l.flare * 0.2);
+    add('viseme_PP', l.closed);
+    add('mouthRollLower', l.tuck * 0.9);
+    pair('mouthPress', l.tuck * 0.45);
+    add('tongueOut', c.tongue.forward * 0.22);
   }
-  if (o.jaw > 0 && jaw > 0) w.jawOpen = Math.min(1, jaw * o.jaw / 0.7);
-  for (const k of Object.keys(w)) if (w[k]! < 0.002) delete w[k];
+  add('jawOpen', jaw);
+  // one side leads: its corner and upper lip pull a touch more, and the jaw drifts that way
+  const open = Math.min(1, jaw * 2.5) * o.asymmetry * (1 - l.closed);
+  add('mouthDimpleLeft', open * 1.5);
+  add('mouthSmileLeft', open * 0.7);
+  add('mouthUpperUpLeft', open);
+  add('jawLeft', open * 0.3);
   return w;
 }
 
 /**
+ * Mouth weights at `t` seconds of the track's audible clock, for the head's rig. `env` is the loudness envelope of the
+ * same audio (optional).
+ */
+export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): VisemeWeights {
+  const c = lipChannels(track, t, o, env);
+  return c ? rigWeights(c, o) : {};
+}
+
+/**
  * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipAhead= ?lipAttack= ?lipRelease=
- * ?lipJaw= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
- * ?lipLatency= (ms, or 0..1 for jaw/env).
+ * ?lipJaw= ?lipLips= ?lipAsym= ?lipVary= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
+ * ?lipLatency= (ms, or a factor).
  */
 export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URLSearchParams | null): LipSyncOptions {
   const o = { ...DEFAULT_LIPSYNC };
-  const map: Array<[Exclude<keyof LipSyncOptions, 'aligned'>, string, string]> = [
+  const map: Array<[Exclude<keyof LipSyncOptions, 'aligned' | 'rig'>, string, string]> = [
     ['anticipationMs', 'lipAnticipationMs', 'lipAhead'],
     ['attackMs', 'lipAttackMs', 'lipAttack'],
     ['releaseMs', 'lipReleaseMs', 'lipRelease'],
     ['jaw', 'lipJaw', 'lipJaw'],
+    ['lips', 'lipLips', 'lipLips'],
+    ['asymmetry', 'lipAsymmetry', 'lipAsym'],
+    ['variation', 'lipVariation', 'lipVary'],
     ['envelope', 'lipEnvelope', 'lipEnv'],
     ['gain', 'lipGain', 'lipGain'],
     ['smoothMs', 'lipSmoothMs', 'lipSmooth'],
@@ -254,36 +385,4 @@ export function lipSyncOptions(cfg: Partial<Record<string, number>>, params: URL
     if (v != null && Number.isFinite(v)) o[k] = v;
   }
   return o;
-}
-
-/**
- * For heads without Oculus viseme keys: approximate each viseme with ARKit blendshapes. Used by the avatar only when
- * the loaded head lacks `viseme_aa`.
- */
-export const VISEME_TO_ARKIT: Record<string, Record<string, number>> = {
-  viseme_PP: { mouthClose: 0.6, mouthPressLeft: 0.4, mouthPressRight: 0.4, mouthRollLower: 0.2 },
-  viseme_FF: { mouthRollLower: 0.6, mouthUpperUpLeft: 0.2, mouthUpperUpRight: 0.2, jawOpen: 0.05 },
-  viseme_TH: { jawOpen: 0.15, tongueOut: 0.3 },
-  viseme_DD: { jawOpen: 0.15, mouthShrugUpper: 0.1 },
-  viseme_kk: { jawOpen: 0.2, mouthStretchLeft: 0.15, mouthStretchRight: 0.15 },
-  viseme_CH: { jawOpen: 0.15, mouthFunnel: 0.5, mouthShrugUpper: 0.2 },
-  viseme_SS: { jawOpen: 0.05, mouthStretchLeft: 0.3, mouthStretchRight: 0.3 },
-  viseme_nn: { jawOpen: 0.1, mouthShrugUpper: 0.1 },
-  viseme_RR: { jawOpen: 0.15, mouthFunnel: 0.3, mouthPucker: 0.2 },
-  viseme_aa: { jawOpen: 0.6, mouthLowerDownLeft: 0.2, mouthLowerDownRight: 0.2 },
-  viseme_E: { jawOpen: 0.35, mouthStretchLeft: 0.3, mouthStretchRight: 0.3 },
-  viseme_I: { jawOpen: 0.2, mouthSmileLeft: 0.3, mouthSmileRight: 0.3 },
-  viseme_O: { jawOpen: 0.45, mouthFunnel: 0.6 },
-  viseme_U: { jawOpen: 0.15, mouthPucker: 0.8 },
-};
-
-/** Expands viseme_* weights into ARKit ones (other keys pass through). */
-export function visemesToArkit(w: VisemeWeights): VisemeWeights {
-  const out: VisemeWeights = {};
-  for (const [k, v] of Object.entries(w)) {
-    const m = VISEME_TO_ARKIT[k];
-    if (!m) out[k] = Math.max(out[k] ?? 0, v);
-    else for (const [a, x] of Object.entries(m)) out[a] = (out[a] ?? 0) + x * v;
-  }
-  return out;
 }

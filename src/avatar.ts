@@ -4,7 +4,7 @@
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
-import type { VisemeWeights } from './lipsync';
+import { rigOf, type Rig, type VisemeWeights } from './lipsync';
 import { MouthDriver } from './mouth';
 import { NO_PROSODY, type Prosody } from './prosody';
 import { Gaze, type Vec3 } from './gaze';
@@ -389,8 +389,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   window.addEventListener('resize', onResize);
 
   /**
-   * Drives the mouth: viseme_* weights (0..1) plus an optional jawOpen (src/lipsync.ts). Missing names count as 0.
-   * `smoothMs`: anti-jitter time constant. Heads without Oculus viseme keys get an ARKit approximation.
+   * Drives the mouth: morph weights (0..1) for this head's rig (src/lipsync.ts). Missing names count as 0.
+   * `smoothMs`: anti-jitter time constant.
    */
   function setVisemes(weights: VisemeWeights, smoothMs?: number) {
     driver.setTarget(weights, smoothMs);
@@ -412,7 +412,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
     const all: Record<string, number> = { ...lf.morphs };
     for (const [k, v] of Object.entries(gp.morphs)) all[k] = (all[k] ?? 0) + v;
-    const mouthW = driver.combine(all, !morphs || morphs.has('viseme_aa'));
+    const mouthW = driver.combine(all);
     for (const k of Object.keys(mouthApplied)) delete mouthApplied[k];
     for (const [k, v] of Object.entries(mouthW)) if (v > 0.002) mouthApplied[k] = v;
 
@@ -435,7 +435,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
     } else {
       mouth.scale.y = 0.6 + speech * 4;
-      mouth.scale.x = 1 - (mouthCurrent.viseme_U ?? 0) * 0.4 - (mouthCurrent.viseme_O ?? 0) * 0.3 + (mouthCurrent.viseme_E ?? 0) * 0.2;
+      mouth.scale.x = 1 - (mouthCurrent.mouthPucker ?? 0) * 0.4 - (mouthCurrent.mouthFunnel ?? 0) * 0.3 + (mouthCurrent.mouthStretchLeft ?? 0) * 0.2;
       const blink = all.eyeBlinkLeft ?? 0;
       pEyeL.scale.y = pEyeR.scale.y = 1 - blink * 0.9;
     }
@@ -493,6 +493,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     canvas: renderer.domElement,
     ready,
     setVisemes,
+    /** which lip-sync keys the head shown has */
+    rig: (): Rig => rigOf((k) => !!morphs?.has(k)),
     /** brow and nod emphasis for this frame (src/prosody.ts) */
     setProsody(p: Prosody) {
       prosody = p;

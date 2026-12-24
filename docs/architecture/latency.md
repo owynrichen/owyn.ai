@@ -400,10 +400,12 @@ tuning knobs"). Client knobs reach the browser through `GET /api/config` (`voice
 | `VAD_START_MS` | 80 | | Silero: speech needed to start (energy: 120 ms) |
 | `VAD_BARGE_PROB`, `VAD_BARGE_MS` | 0.85, 200 | | barge-in while Owyn talks: probability (and RMS over the strict energy bar) held this long |
 | `PLAYER_LEAD_MS` | 80 | 80 | client buffer before the first reply sample |
-| `LIP_ANTICIPATION_MS`, `LIP_ATTACK_MS`, `LIP_RELEASE_MS`, `LIP_SMOOTH_MS`, `LIP_LATENCY_MS` | 10, 60, 90, 18, 0 | | lip-sync timing ([client.md](client.md#lip-sync)) |
+| `LIP_ANTICIPATION_MS`, `LIP_ATTACK_MS`, `LIP_RELEASE_MS`, `LIP_SMOOTH_MS`, `LIP_LATENCY_MS` | 5, 50, 65, 18, 0 | | lip-sync timing ([client.md](client.md#lip-sync)) |
 | `LIP_REFINE_MS` | 60 | | how far a phoneme onset may move to meet the audio (live replies) |
 | `LIP_PROSODY` | 1 | | brow pulses and nods on stressed syllables (0 = off) |
-| `LIP_JAW`, `LIP_ENVELOPE`, `LIP_GAIN` | 0.25, 0.6, 1.25 | | extra jawOpen; how much loudness scales the mouth; opening gain |
+| `LIP_JAW`, `LIP_LIPS`, `LIP_GAIN` | 1, 1, 1 | | jaw activation, lip activation, gain on both |
+| `LIP_ENVELOPE` | 0.85 | | how much loudness scales the jaw |
+| `LIP_ASYMMETRY`, `LIP_VARIATION` | 0.15, 0.1 | | left/right imbalance; difference between repetitions of a sound |
 | `FILLER_SHORT_AFTER_MS`, `FILLER_SHORT_HINT_MS`, `FILLER_LONG_AFTER_MS` | 1800, 750, 2500 | 1800, 750, 2500 | filler thresholds from the true end of speech (the VAD's last speech frame); `HINT` applies once `turn.slow` arrived |
 | `TURN_SLOW_HINT_MS` | 450 | 450 | server: send `turn.slow` when no reply text reached TTS this long after the turn started (0 = only on LLM fallback); raise it (~700) to play the early filler on fewer turns |
 | `VAD_PAUSE_MS` | 160 | | client: silence before the provisional "heard" reaction (`?pause=`) |

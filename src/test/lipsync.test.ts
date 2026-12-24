@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
 import { beats, prosodyAt } from '../prosody';
-import { closureShift, DEFAULT_LIPSYNC, Envelope, lipSyncOptions, lipWeights, visemesToArkit } from '../lipsync';
+import { closureShift, DEFAULT_LIPSYNC, Envelope, lipChannels, lipSyncOptions, lipWeights, rigOf } from '../lipsync';
+import { MouthDriver } from '../mouth';
 
-const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0 };
+const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0, variation: 0 };
+const ch = (track: Viseme[], t: number, env?: Envelope) => lipChannels(track, t, NO_AHEAD, env);
 const v = (t: number, viseme: string, weight = 1): Viseme => ({ t, viseme: `viseme_${viseme}`, weight });
 
 /** envelope from a loudness function of time (0..1) */
@@ -16,17 +18,19 @@ function envFrom(f: (t: number) => number, dur: number): Envelope {
   return e;
 }
 
-describe('lipWeights coarticulation', () => {
+describe('coarticulation', () => {
   const track = [v(0, 'aa'), v(0.2, 'DD', 0.8), v(0.26, 'aa'), v(0.5, 'sil', 0)];
-  it('reaches a vowel fully in its middle and closes in silence', () => {
-    expect(lipWeights(track, 0.1, NO_AHEAD).viseme_aa).toBeGreaterThan(0.85);
+  it('reaches a vowel in its middle and rests in silence', () => {
+    expect(ch(track, 0.1)!.jaw).toBeGreaterThan(0.45);
     expect(lipWeights(track, 0.8, NO_AHEAD)).toEqual({});
   });
   it('blends a short consonant with the vowels around it instead of popping', () => {
-    const w = lipWeights(track, 0.23, NO_AHEAD);
-    expect(w.viseme_DD).toBeGreaterThan(0.2);
-    expect(w.viseme_DD).toBeLessThan(0.8);
-    expect(w.viseme_aa).toBeGreaterThan(0.2);
+    const c = ch(track, 0.23)!;
+    expect(c.tongue.tip).toBeGreaterThan(0.8);
+    // the lips are still the vowel's
+    expect(c.lips.lower).toBeGreaterThan(0.25);
+    expect(c.jaw).toBeGreaterThan(0.2);
+    expect(c.jaw).toBeLessThan(ch(track, 0.1)!.jaw);
   });
   it('is continuous (no jumps between frames)', () => {
     let prev = lipWeights(track, 0, NO_AHEAD);
@@ -37,29 +41,44 @@ describe('lipWeights coarticulation', () => {
     }
   });
   it('anticipates: the shape arrives anticipationMs early', () => {
-    const t2 = [v(0, 'sil', 0), v(0.3, 'O'), v(0.6, 'sil', 0)];
+    const t2 = [v(0, 'sil', 0), v(0.3, 'aa'), v(0.6, 'sil', 0)];
     const half = (o: typeof DEFAULT_LIPSYNC) => {
-      for (let t = 0; t < 0.6; t += 0.001) if ((lipWeights(t2, t, o).viseme_O ?? 0) >= 0.5) return t;
+      for (let t = 0; t < 0.6; t += 0.001) if ((lipChannels(t2, t, o)?.jaw ?? 0) >= 0.25) return t;
       return NaN;
     };
-    expect(half(NO_AHEAD) - half({ ...DEFAULT_LIPSYNC, anticipationMs: 60 })).toBeCloseTo(0.06, 2);
+    expect(half(NO_AHEAD) - half({ ...NO_AHEAD, anticipationMs: 60 })).toBeCloseTo(0.06, 2);
+  });
+  it('rounds ahead of a rounded vowel, before the jaw gets there', () => {
+    const t2 = [v(0, 'DD'), v(0.3, 'U'), v(0.45, 'sil', 0)];
+    expect(ch(t2, 0.2)!.lips.pucker).toBeGreaterThan(0.2);
+  });
+  it('opens unstressed and reduced syllables less than stressed ones', () => {
+    const said = (stress: number, weight: number) => ch([{ t: 0, viseme: 'viseme_aa', weight, phoneme: 'AA', stress }, v(0.3, 'sil', 0)], 0.15)!.jaw;
+    expect(said(1, 1) / said(0, 0.45)).toBeGreaterThan(1.4);
+    expect(said(2, 1)).toBeLessThan(said(1, 1));
   });
 });
 
 describe('bilabial closure', () => {
   const track = [v(0, 'aa'), v(0.2, 'PP'), v(0.26, 'aa'), v(0.5, 'sil', 0)];
-  it('closes the lips fully mid-closure and suppresses the jaw and open shapes, even when short', () => {
+  it('closes the lips fully mid-closure and gives way with the jaw, even when short', () => {
     const w = lipWeights(track, 0.23, NO_AHEAD);
     expect(w.viseme_PP).toBeGreaterThan(0.9);
-    expect(w.viseme_aa ?? 0).toBeLessThan(0.1);
-    expect(w.jawOpen ?? 0).toBeLessThan(0.05);
+    expect(w.mouthLowerDownLeft ?? 0).toBeLessThan(0.05);
+    expect(w.jawOpen ?? 0).toBeLessThan(0.08);
+  });
+  it('seals over the jaw on a head with lip keys', () => {
+    const w = lipWeights(track, 0.23, { ...NO_AHEAD, rig: 'lipkeys' });
+    expect(w.lipClosed).toBeGreaterThan(0.9);
+    expect(w.lipSeal).toBeCloseTo(w.jawOpen!, 1);
+    expect(rigOf((k) => ['lipClosed', 'lipTuck', 'lipRound'].includes(k))).toBe('lipkeys');
+    expect(rigOf((k) => k === 'jawOpen')).toBe('arkit');
   });
   it('moves the closure onto the audio dip when the alignment is off', () => {
     // loud vowels with a quiet gap at 0.27-0.31 (the real closure), 50 ms after the aligned PP
     const env = envFrom((t) => (t > 0.27 && t < 0.31 ? 0.01 : 1), 0.6);
     expect(closureShift(env, 0.2, 0.26)).toBeCloseTo(0.06, 1);
-    const w = lipWeights(track, 0.29, NO_AHEAD, env);
-    expect(w.viseme_PP).toBeGreaterThan(0.9);
+    expect(lipWeights(track, 0.29, NO_AHEAD, env).viseme_PP).toBeGreaterThan(0.9);
   });
 });
 
@@ -67,8 +86,14 @@ describe('envelope', () => {
   it('keeps the mouth shut where the audio is silent, whatever the track says', () => {
     const env = envFrom((t) => (t < 0.3 ? 1 : 0), 1);
     const track = [v(0, 'aa'), v(0.9, 'sil', 0)];
-    expect(lipWeights(track, 0.15, NO_AHEAD, env).viseme_aa).toBeGreaterThan(0.6);
-    expect(lipWeights(track, 0.6, NO_AHEAD, env).viseme_aa ?? 0).toBeLessThan(0.05);
+    expect(ch(track, 0.15, env)!.jaw).toBeGreaterThan(0.45);
+    expect(ch(track, 0.6, env)?.jaw ?? 0).toBeLessThan(0.05);
+  });
+  it('scales the jaw with loudness but keeps the lip shape', () => {
+    const track = [v(0, 'O'), v(0.9, 'sil', 0)];
+    const at = (level: number) => ch(track, 0.5, envFrom((t) => (t < 0.1 ? 1 : level), 1))!;
+    expect(at(0.3).jaw).toBeLessThan(at(1).jaw * 0.85);
+    expect(at(0.3).lips.round).toBeGreaterThan(at(1).lips.round * 0.8);
   });
 });
 
@@ -84,32 +109,51 @@ describe('offline timeline of a known sentence', () => {
   ];
   const track = wordsToVisemes(words);
   const frames = Array.from({ length: 34 }, (_, i) => i * 0.05).map((t) => {
-    const w = lipWeights(track, t, NO_AHEAD);
-    const top = Object.entries(w).filter(([k]) => k !== 'jawOpen').sort((a, b) => b[1] - a[1])[0];
-    return `${t.toFixed(2)} ${top ? `${top[0].slice(7)} ${top[1].toFixed(2)}` : '-'}`;
+    const c = ch(track, t);
+    if (!c) return `${t.toFixed(2)} -`;
+    const top = Object.entries(c.lips).sort((a, b) => b[1] - a[1])[0]!;
+    return `${t.toFixed(2)} jaw ${c.jaw.toFixed(2)} ${top[0]} ${top[1].toFixed(2)}`;
   });
   it('renders a stable timeline', () => {
     expect(track.map((x) => x.viseme.slice(7)).join(' ')).toBe('PP E I PP I U I CH U DD DD O kk aa PP aa U DD I DD sil');
     expect(frames).toMatchSnapshot();
   });
-  it('closes the lips for each bilabial (m, b, b) and opens for the vowels', () => {
+  it('closes the lips for each bilabial (m, b, b)', () => {
     for (const x of track.filter((y) => y.viseme === 'viseme_PP')) {
       const end = track[track.indexOf(x) + 1]!.t;
-      expect(lipWeights(track, (x.t + end) / 2, NO_AHEAD).viseme_PP).toBeGreaterThan(0.85);
+      expect(ch(track, (x.t + end) / 2)!.lips.closed).toBeGreaterThan(0.85);
     }
   });
 });
 
-describe('heads and knobs', () => {
-  it('maps visemes onto ARKit shapes for heads without viseme keys', () => {
-    const w = visemesToArkit({ viseme_aa: 1, viseme_PP: 0.5, jawOpen: 0.1 });
-    expect(w.jawOpen).toBeCloseTo(0.6);
-    expect(w.mouthClose).toBeCloseTo(0.3);
+describe('mouth driver', () => {
+  it('keeps a smile through speech and drops what fights the lips', () => {
+    const d = new MouthDriver();
+    d.setTarget({ jawOpen: 0.5 }, 18);
+    for (let i = 0; i < 30; i++) d.step(1 / 60);
+    expect(d.current.jawOpen).toBeCloseTo(0.5, 2);
+    const all: Record<string, number> = { mouthSmileLeft: 0.3, mouthPressLeft: 0.3 };
+    d.combine(all);
+    expect(all.mouthSmileLeft).toBeCloseTo(0.3);
+    expect(all.mouthPressLeft).toBeLessThan(0.05);
   });
+  it('limits how fast the jaw moves', () => {
+    const d = new MouthDriver();
+    d.setTarget({ jawOpen: 1 }, 18);
+    let prev = 0;
+    for (let i = 0; i < 30; i++) {
+      d.step(1 / 60);
+      expect(d.current.jawOpen! - prev).toBeLessThanOrEqual(8 / 60 + 1e-6);
+      prev = d.current.jawOpen!;
+    }
+  });
+});
+
+describe('knobs', () => {
   it('reads knobs from the server config, URL params winning', () => {
-    const o = lipSyncOptions({ lipAnticipationMs: 70, lipJaw: 0.1 }, new URLSearchParams('lipAhead=20&lipEnv=0'));
+    const o = lipSyncOptions({ lipAnticipationMs: 70, lipJaw: 0.8 }, new URLSearchParams('lipAhead=20&lipEnv=0'));
     expect(o.anticipationMs).toBe(20);
-    expect(o.jaw).toBe(0.1);
+    expect(o.jaw).toBe(0.8);
     expect(o.envelope).toBe(0);
     expect(o.releaseMs).toBe(DEFAULT_LIPSYNC.releaseMs);
   });

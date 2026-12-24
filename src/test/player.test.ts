@@ -141,7 +141,7 @@ describe('SpeechPlayer audible clock', () => {
     const d = player.debugInfo();
     expect(d.source).toBe('reply');
     expect(d.t).toBeCloseTo(0.2, 6);
-    expect(player.weights().viseme_aa ?? 0).toBeGreaterThan(0);
+    expect(player.weights().jawOpen ?? 0).toBeGreaterThan(0);
   });
 });
 

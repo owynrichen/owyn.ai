@@ -1,7 +1,7 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Status: research and spec (bead owyn-vwb.9, 2026-12-23). Nothing here changes the shipping lip-sync yet; the steps are
-filed as beads under owyn-vwb (listed at the end). Current pipeline: [session-protocol.md](session-protocol.md)
+Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
+pipeline before it). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
 (`visemes.ts`, `phonemes.ts`) and [client.md](client.md#lip-sync) (`src/lipsync.ts`, `src/avatar.ts`).
 
 Owyn (2026-12-23): "more realistic mouth movements and phoneme mapping, it doesn't look good right now and needs to
@@ -196,45 +196,42 @@ measured against tier A on the same clips, then C if B wins on the metrics.
 
 ### 4.2 Results
 
-Head `head.glb` (a9). "live" is the honest measure of a reply; prebaked clips can be timed from the same alignment the
-eval uses. "f/v" needs a lower-lip tuck key (bead owyn-vwb.11).
+"live" is the honest measure of a reply; prebaked clips are timed from the same alignment the eval uses, so their
+closure and lag numbers are optimistic. The baseline was re-run with the final landmark code (mouth corners).
 
-| metric | target | baseline all | baseline live |
-|---|---|---|---|
-| p/b/m closed | >= 95 % | 88.9 | 83.3 |
-| closure centre abs error, ms | < 25 | 34.2 | 35.5 |
-| f/v lip within 2 mm of the teeth | >= 90 % | 0 (10.8 mm) | 0 (10.6 mm) |
-| rounded vowels: width % of neutral | <= 85 | 94.4 | 94.0 |
-| rounded vowels: protrusion, mm | >= 3 | 1.74 | 2.59 |
-| opening vs loudness r | >= 0.8 | 0.70 | 0.58 |
-| lag abs, ms (clips within 20 ms) | <= 20 | 29.5 (54 %) | 18.8 (75 %) |
-| stressed/unstressed jaw | >= 1.4 | 1.40 | 1.19 |
-| jaw velocity violations /s (> 0.3 m/s) | 0 | 0.80 | 0.42 |
-| jaw jerk rms, m/s^3 | below baseline | 341 | 277 |
-| same-phoneme peak spread, % (includes context) | > 0 | 50 | 50 |
-| lip asymmetry, % | 5-15 | 0.6 | 0.8 |
-
-**Timing (owyn-vwb.15).** Three causes of late or early mouths, found against the forced alignment:
-ElevenLabs gives the space before a word its own time although the word is already being spoken (onsets were 44 ms
-late; a word now starts two thirds of the way back into that space); decoded MP3 clips have their priming already
-removed, so the player's extra 25 ms skip made fillers late (removed); and the 40 ms anticipation was compensating for
-both (now 10). Onsets are then refined on the loudness envelope (live) or taken from MFA (pre-baked).
+**Timing (owyn-vwb.15).** Three causes of early or late mouths, found against the forced alignment: ElevenLabs gives
+the space before a word its own time although the word is already being spoken (onsets were 44 ms late; a word now
+starts two thirds of the way back into that space); decoded MP3 clips have their priming already removed, so the
+player's extra 25 ms skip made fillers late (removed); and the 40 ms anticipation was compensating for both. Onsets are
+then refined on the loudness envelope (live) or taken from MFA (pre-baked).
 
 | live phoneme onset error vs alignment | before | word boundaries | + refinement |
 |---|---|---|---|
 | mean abs, ms (bias) | 47.8 (+44) | 21.5 (-1) | 19.5 (-4) |
 
-| metric | baseline all / live | after timing all / live |
-|---|---|---|
-| p/b/m closed, % | 88.9 / 83.3 | 100 / 100 |
-| closure centre abs error, ms | 34.2 / 35.5 | 16.1 / 26.0 |
-| opening lag abs, ms | 29.5 / 18.8 | 16.6 / 7.5 |
-| clips with lag within 20 ms, % | 54 / 75 | 86 / 100 |
-| opening r | 0.70 / 0.58 | 0.72 / 0.58 |
-| stressed/unstressed jaw | 1.40 / 1.19 | 1.58 / 1.25 |
+**Tier A (owyn-vwb.10, .12-.15).** `head.glb` is a9 (ARKit mouth keys); a10 has the separate lip and tongue keys of
+owyn-vwb.11. Each cell is all / live.
 
-The remaining prebaked clips outside 20 ms are very short ones ("hmm", "so") where the lag of a near-flat mouth curve
-is not meaningful.
+| metric | target | baseline, a9 | after timing, a9 | tier A, a9 | tier A, a10 |
+|---|---|---|---|---|---|
+| p/b/m closed, % | >= 95 | 88.9 / 83.3 | 100 / 100 | 100 / 100 | 95.6 / 100 |
+| closure centre abs error, ms | < 25 | 34.2 / 35.5 | 16.1 / 26.0 | 16.9 / 27.6 | 19.3 / 27.1 |
+| f/v lip within 2 mm of the teeth, % | >= 90 | 0 / 0 | 0 / 0 | 0 / 0 | 88.9 / 100 |
+| rounded vowels: width, % of neutral | <= 85 | 77.5 / 74.6 | | 77.9 / 76.9 | 67.1 / 64.8 |
+| rounded vowels: protrusion, mm | >= 3 | 1.7 / 2.6 | | 4.2 / 4.6 | 4.3 / 4.8 |
+| opening vs loudness r | >= 0.8 | 0.70 / 0.58 | 0.72 / 0.58 | 0.78 / 0.65 | 0.78 / 0.68 |
+| jaw vs loudness r | | 0.71 / 0.58 | | 0.79 / 0.69 | 0.84 / 0.74 |
+| lag abs, ms | <= 20 | 29.5 / 18.8 | 16.6 / 7.5 | 13.9 / 6.3 | 13.9 / 6.3 |
+| clips within 20 ms, % | 100 | 54 / 75 | 86 / 100 | 93 / 100 | 93 / 100 |
+| stressed/unstressed jaw | >= 1.4 | 1.40 / 1.19 | 1.58 / 1.25 | 2.07 / 1.62 | 2.10 / 1.66 |
+| jaw velocity violations /s | 0 | 0.80 / 0.42 | | 0 / 0 | 0 / 0 |
+| jaw jerk rms, m/s^3 | below baseline | 341 / 277 | | 160 / 136 | 162 / 145 |
+| same-phoneme peak spread, % (includes context) | > 0 | 50 / 50 | | 36 / 43 | 41 / 37 |
+| lip asymmetry, % | 5-15 | 0.6 / 0.8 | | 2.4 / 3.7 | 2.1 / 2.6 |
+
+Not met: opening r on live sentences (0.65-0.68; loud closed sounds such as sibilants and nasals are loud with a shut
+mouth, so 0.8 may not be reachable there), asymmetry (kept below the target: more reads as a smirk; `lipAsym`), live
+closure centre (27 ms, from ElevenLabs word timings).
 
 ## 5. Owyn's reference recording (ground truth)
 

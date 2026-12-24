@@ -44,7 +44,10 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?lipAhead=` | Anticipation | number 0..300 (step 5, ms) | auto | live | advanced, debug-only | How early the mouth moves before the sound. Auto: the server's LIP_* value. |
 | `?lipAttack=` | Attack | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to reach a viseme. Auto: the server's LIP_* value. |
 | `?lipRelease=` | Release | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to leave a viseme. Auto: the server's LIP_* value. |
-| `?lipJaw=` | Jaw | number 0..1 (step 0.01) | auto | live | advanced, debug-only | How much the jaw follows. Auto: the server's LIP_* value. |
+| `?lipJaw=` | Jaw | number 0..2 (step 0.05) | auto | live | advanced, debug-only | How far the jaw opens (1 = normal). Auto: the server's LIP_* value. |
+| `?lipLips=` | Lips | number 0..2 (step 0.05) | auto | live | advanced, debug-only | How strongly the lips shape (1 = normal). Auto: the server's LIP_* value. |
+| `?lipAsym=` | Asymmetry | number 0..0.3 (step 0.01) | auto | live | advanced, debug-only | Left/right imbalance of the lips (0 = symmetric). Auto: the server's LIP_* value. |
+| `?lipVary=` | Variation | number 0..0.3 (step 0.01) | auto | live | advanced, debug-only | How much the same sound differs each time. Auto: the server's LIP_* value. |
 | `?lipEnv=` | Loudness envelope | number 0..1 (step 0.01) | auto | live | advanced, debug-only | How much loudness opens the mouth. Auto: the server's LIP_* value. |
 | `?lipGain=` | Gain | number 0..3 (step 0.05) | auto | live | advanced, debug-only | Overall mouth opening. Auto: the server's LIP_* value. |
 | `?lipSmooth=` | Smoothing | number 0..200 (step 5, ms) | auto | live | advanced, debug-only | Morph smoothing. Auto: the server's LIP_* value. |

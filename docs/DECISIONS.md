@@ -232,3 +232,16 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **No running summary for long sessions**: history is already capped at six exchanges; a summary would add an LLM
   call. No cross-visitor memory.
 - Bandcamp is transcribed by hand (it serves scripts a bot check; not worked around).
+
+## 2026-12-23: lip-sync tier A (owyn-vwb.10, .12-.15)
+
+- **Own per-phoneme table with jaw, lips and tongue channels** (`src/phonemeshapes.ts`), not the 15 viseme keys: jaw
+  and lips scale separately and the same table drives ARKit-only heads and heads with lip/tongue keys (feature-detected).
+  The viseme names stay on the wire for compatibility.
+- **Judge by geometry, not by eye**: `tools/lipsync/eval.ts` measures lip landmarks against a Montreal Forced
+  Aligner reference (MIT; models CC BY 4.0, installed locally, not a dependency).
+- **Function words never carry stress on the wire** (their primary stress is sent as 2), so the client needs no word
+  list to place emphasis.
+- **Pre-baked clips are timed offline from MFA**; live replies only correct word boundaries and snap onsets to the
+  loudness envelope (no server-side aligner: latency and CPU for little gain).
+

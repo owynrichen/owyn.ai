@@ -49,9 +49,10 @@ export async function loadLandmarks(file: string) {
   const aa = worldDelta(head, 'viseme_aa') ?? jaw;
   const mag = (d: Float32Array, i: number) => Math.hypot(d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!);
   const lips = all.filter((i) => mag(aa, i) > 0.001 && P(i, 2) > front - 0.02 && Math.abs(P(i, 1) - seam) < 0.012);
-  const xs = lips.map((i) => P(i, 0));
-  const [xMin, xMax] = [Math.min(...xs), Math.max(...xs)];
-  const corners = lips.filter((i) => P(i, 0) < xMin + 0.004 || P(i, 0) > xMax - 0.004);
+  // the mouth corners: at the seam's height, the vertices a pucker pulls inward the most, on each side
+  const pucker = worldDelta(head, 'mouthPucker')!;
+  const inward = (i: number) => -Math.sign(P(i, 0)) * pucker[i * 3]!;
+  const corners = [1, -1].flatMap((side) => lips.filter((i) => P(i, 0) * side > 0 && Math.abs(P(i, 1) - seam) < 0.004).sort((a, b) => inward(b) - inward(a)).slice(0, 4));
 
   const teeth = meshes.get('teeth-upper');
   const tp = teeth ? worldPos(teeth) : new Float32Array();
