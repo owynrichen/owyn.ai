@@ -1,0 +1,346 @@
+[
+ {
+  "id": "peter-piper",
+  "text": "Peter Piper picked a peck of pickled peppers, and Bob made maple muffins.",
+  "file": "peter-piper.mp3",
+  "words": [
+   {
+    "word": "Peter",
+    "start": 0,
+    "end": 0.279
+   },
+   {
+    "word": "Piper",
+    "start": 0.337,
+    "end": 0.639
+   },
+   {
+    "word": "picked",
+    "start": 0.708,
+    "end": 0.929
+   },
+   {
+    "word": "a",
+    "start": 0.964,
+    "end": 0.987
+   },
+   {
+    "word": "peck",
+    "start": 1.068,
+    "end": 1.277
+   },
+   {
+    "word": "of",
+    "start": 1.335,
+    "end": 1.393
+   },
+   {
+    "word": "pickled",
+    "start": 1.463,
+    "end": 1.788
+   },
+   {
+    "word": "peppers",
+    "start": 1.835,
+    "end": 2.276,
+    "pause": true
+   },
+   {
+    "word": "and",
+    "start": 2.345,
+    "end": 2.45
+   },
+   {
+    "word": "Bob",
+    "start": 2.52,
+    "end": 2.821
+   },
+   {
+    "word": "made",
+    "start": 2.903,
+    "end": 3.123
+   },
+   {
+    "word": "maple",
+    "start": 3.181,
+    "end": 3.472
+   },
+   {
+    "word": "muffins",
+    "start": 3.518,
+    "end": 4.017,
+    "pause": true
+   }
+  ]
+ },
+ {
+  "id": "five-fish",
+  "text": "Five vivid fish flew over the very first wave. Think about this: three things, then the other thing.",
+  "file": "five-fish.mp3",
+  "words": [
+   {
+    "word": "Five",
+    "start": 0,
+    "end": 0.36
+   },
+   {
+    "word": "vivid",
+    "start": 0.418,
+    "end": 0.743
+   },
+   {
+    "word": "fish",
+    "start": 0.813,
+    "end": 1.102
+   },
+   {
+    "word": "flew",
+    "start": 1.149,
+    "end": 1.393
+   },
+   {
+    "word": "over",
+    "start": 1.486,
+    "end": 1.66
+   },
+   {
+    "word": "the",
+    "start": 1.706,
+    "end": 1.776
+   },
+   {
+    "word": "very",
+    "start": 1.822,
+    "end": 2.008
+   },
+   {
+    "word": "first",
+    "start": 2.066,
+    "end": 2.322
+   },
+   {
+    "word": "wave",
+    "start": 2.391,
+    "end": 2.739,
+    "pause": true
+   },
+   {
+    "word": "Think",
+    "start": 2.786,
+    "end": 2.948
+   },
+   {
+    "word": "about",
+    "start": 2.983,
+    "end": 3.181
+   },
+   {
+    "word": "this",
+    "start": 3.216,
+    "end": 3.366,
+    "pause": true
+   },
+   {
+    "word": "three",
+    "start": 3.424,
+    "end": 3.645
+   },
+   {
+    "word": "things",
+    "start": 3.692,
+    "end": 3.993,
+    "pause": true
+   },
+   {
+    "word": "then",
+    "start": 4.04,
+    "end": 4.202
+   },
+   {
+    "word": "the",
+    "start": 4.249,
+    "end": 4.318
+   },
+   {
+    "word": "other",
+    "start": 4.388,
+    "end": 4.585
+   },
+   {
+    "word": "thing",
+    "start": 4.644,
+    "end": 4.934,
+    "pause": true
+   }
+  ]
+ },
+ {
+  "id": "blue-shoes",
+  "text": "Who knew you could choose blue shoes, or go home slowly through the snow?",
+  "file": "blue-shoes.mp3",
+  "words": [
+   {
+    "word": "Who",
+    "start": 0,
+    "end": 0.174
+   },
+   {
+    "word": "knew",
+    "start": 0.209,
+    "end": 0.337
+   },
+   {
+    "word": "you",
+    "start": 0.383,
+    "end": 0.453
+   },
+   {
+    "word": "could",
+    "start": 0.499,
+    "end": 0.627
+   },
+   {
+    "word": "choose",
+    "start": 0.662,
+    "end": 0.929
+   },
+   {
+    "word": "blue",
+    "start": 0.964,
+    "end": 1.196
+   },
+   {
+    "word": "shoes",
+    "start": 1.231,
+    "end": 1.614,
+    "pause": true
+   },
+   {
+    "word": "or",
+    "start": 1.672,
+    "end": 1.741
+   },
+   {
+    "word": "go",
+    "start": 1.811,
+    "end": 1.927
+   },
+   {
+    "word": "home",
+    "start": 1.997,
+    "end": 2.183
+   },
+   {
+    "word": "slowly",
+    "start": 2.229,
+    "end": 2.624
+   },
+   {
+    "word": "through",
+    "start": 2.67,
+    "end": 2.879
+   },
+   {
+    "word": "the",
+    "start": 2.914,
+    "end": 2.984
+   },
+   {
+    "word": "snow",
+    "start": 3.03,
+    "end": 3.367,
+    "pause": true
+   }
+  ]
+ },
+ {
+  "id": "hi-owyn",
+  "text": "Hi, I'm Owyn. Really, I'd rather read a little longer, honestly. Oh, wow, that's great!",
+  "file": "hi-owyn.mp3",
+  "words": [
+   {
+    "word": "Hi",
+    "start": 0,
+    "end": 0.267,
+    "pause": true
+   },
+   {
+    "word": "I'm",
+    "start": 0.325,
+    "end": 0.43
+   },
+   {
+    "word": "Owyn",
+    "start": 0.522,
+    "end": 0.813,
+    "pause": true
+   },
+   {
+    "word": "Really",
+    "start": 0.894,
+    "end": 1.115,
+    "pause": true
+   },
+   {
+    "word": "I'd",
+    "start": 1.185,
+    "end": 1.277
+   },
+   {
+    "word": "rather",
+    "start": 1.312,
+    "end": 1.533
+   },
+   {
+    "word": "read",
+    "start": 1.591,
+    "end": 1.753
+   },
+   {
+    "word": "a",
+    "start": 1.8,
+    "end": 1.823
+   },
+   {
+    "word": "little",
+    "start": 1.858,
+    "end": 2.067
+   },
+   {
+    "word": "longer",
+    "start": 2.102,
+    "end": 2.427,
+    "pause": true
+   },
+   {
+    "word": "honestly",
+    "start": 2.485,
+    "end": 2.856,
+    "pause": true
+   },
+   {
+    "word": "Oh",
+    "start": 2.926,
+    "end": 3.065,
+    "pause": true
+   },
+   {
+    "word": "wow",
+    "start": 3.123,
+    "end": 3.321,
+    "pause": true
+   },
+   {
+    "word": "that's",
+    "start": 3.367,
+    "end": 3.553
+   },
+   {
+    "word": "great",
+    "start": 3.611,
+    "end": 3.936,
+    "pause": true
+   }
+  ]
+ }
+]

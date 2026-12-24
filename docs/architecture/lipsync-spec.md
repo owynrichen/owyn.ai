@@ -182,6 +182,38 @@ Extend `tools/lipsync/measure.ts` and add a rendered frame-strip tool (headless 
 | vs Owyn (with his video) | per-blendshape RMSE and correlation, per-phoneme mean pose distance, against MediaPipe curves of his real face on the same script (audio of his recording fed through our pipeline) | lower RMSE than tier A on the 10 mouth keys that matter most (jawOpen, mouthClose, Funnel, Pucker, Lower/UpperDown/Up, Stretch, RollLower) |
 | subjective | Owyn A/B blind on 10 clips | prefers the new version |
 
+### 4.1 Tools (owyn-vwb.10)
+
+- `npx tsx tools/lipsync/eval.ts [--head <glb>] [--out <dir>]`: drives a head as the client does (`src/lipsync.ts` ->
+  `src/mouth.ts`, 60 fps) and measures the lips on its geometry (no rendering). With `--out`: `metrics.json` and a
+  per-frame CSV (measurements and weights) per clip.
+- `npx tsx tools/lipsync/strips.ts <dir> [--clips peter-piper] [--yaw 0,40]`: clay-only 60 fps PNG frames and contact
+  sheets from those CSVs.
+- Clips: 4 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
+  timings, as for a reply) and the 27 filler and greeting clips (**prebaked**).
+- Ground truth: Montreal Forced Aligner phone timings (`tools/lipsync/align.ts`, `alignments.json`). Closed = lip gap
+  within 1 mm of neutral.
+
+### 4.2 Results
+
+Head `head.glb` (a9). "live" is the honest measure of a reply; prebaked clips can be timed from the same alignment the
+eval uses. "f/v" needs a lower-lip tuck key (bead owyn-vwb.11).
+
+| metric | target | baseline all | baseline live |
+|---|---|---|---|
+| p/b/m closed | >= 95 % | 88.9 | 83.3 |
+| closure centre abs error, ms | < 25 | 34.2 | 35.5 |
+| f/v lip within 2 mm of the teeth | >= 90 % | 0 (10.8 mm) | 0 (10.6 mm) |
+| rounded vowels: width % of neutral | <= 85 | 94.4 | 94.0 |
+| rounded vowels: protrusion, mm | >= 3 | 1.74 | 2.59 |
+| opening vs loudness r | >= 0.8 | 0.70 | 0.58 |
+| lag abs, ms (clips within 20 ms) | <= 20 | 29.5 (54 %) | 18.8 (75 %) |
+| stressed/unstressed jaw | >= 1.4 | 1.40 | 1.19 |
+| jaw velocity violations /s (> 0.3 m/s) | 0 | 0.80 | 0.42 |
+| jaw jerk rms, m/s^3 | below baseline | 341 | 277 |
+| same-phoneme peak spread, % (includes context) | > 0 | 50 | 50 |
+| lip asymmetry, % | 5-15 | 0.6 | 0.8 |
+
 ## 5. Owyn's reference recording (ground truth)
 
 A 30-60 s front-on video of Owyn speaking: phone on a tripod at eye level, ~60 cm, face filling a third of the frame,

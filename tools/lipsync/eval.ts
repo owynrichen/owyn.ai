@@ -1,0 +1,213 @@
+// The lip-sync eval (docs/architecture/lipsync-spec.md section 4): drives a head exactly as the client does (track ->
+// src/lipsync.ts -> src/mouth.ts, 60 fps on the audio clock) and measures the lips on the head's geometry against the
+// audio and its forced alignment (tools/lipsync/align.ts). No rendering, no photos.
+// Usage: npx tsx tools/lipsync/eval.ts [--head public/models/head.glb] [--out <dir>] [--opts '{"gain":1}']
+//   --out: also writes metrics.json and one CSV of per-frame weights and measurements per clip
+//   --clips a,b: only these
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { DEFAULT_LIPSYNC, Envelope, lipWeights, type LipSyncOptions } from '../../src/lipsync.ts';
+import { MouthDriver } from '../../src/mouth.ts';
+import { ALIGNMENTS, type Alignments } from './align.ts';
+import { decodeAll, loadClips, MP3_DELAY, type Clip } from './audio.ts';
+import { loadLandmarks, type Pose } from './landmarks.ts';
+
+export const FPS = 60;
+/** the face while speaking (src/life.ts EXPRESSIONS.speaking): speech layers on it */
+const EXPRESSION: Record<string, number> = { mouthSmileLeft: 0.1, mouthSmileRight: 0.1, browInnerUp: 0.05 };
+/** lip gap (mm over neutral) that reads as closed */
+export const CLOSED = 1;
+
+export type Frame = { t: number; w: Record<string, number>; p: Pose };
+
+export function simulate(clip: Clip, pcm: Float32Array, rate: number, o: LipSyncOptions, visemeKeys: boolean, pose: (w: Record<string, number>) => Pose): Frame[] {
+  const env = new Envelope(rate);
+  env.add(pcm.subarray(Math.round(MP3_DELAY * rate)));
+  const driver = new MouthDriver();
+  const frames: Frame[] = [];
+  for (let t = -0.1; t < pcm.length / rate + 0.3; t += 1 / FPS) {
+    driver.setTarget(lipWeights(clip.track, t - MP3_DELAY, o, env), o.smoothMs);
+    driver.step(1 / FPS);
+    const w: Record<string, number> = { ...EXPRESSION };
+    driver.combine(w, visemeKeys);
+    frames.push({ t, w, p: pose(w) });
+  }
+  return frames;
+}
+
+const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+const sd = (a: number[]) => Math.sqrt(mean(a.map((x) => (x - mean(a)) ** 2)));
+const max = (a: number[]) => a.reduce((x, y) => Math.max(x, y), -Infinity);
+const min = (a: number[]) => a.reduce((x, y) => Math.min(x, y), Infinity);
+
+function envelopeRms(pcm: Float32Array, rate: number): number[] {
+  const out: number[] = [];
+  for (let t = -0.1; t < pcm.length / rate + 0.3; t += 1 / FPS) {
+    const a = Math.max(0, Math.round((t - 0.015) * rate));
+    const b = Math.min(pcm.length, Math.round((t + 0.015) * rate));
+    let s = 0;
+    for (let i = a; i < b; i++) s += pcm[i]! ** 2;
+    out.push(b > a ? Math.sqrt(s / (b - a)) : 0);
+  }
+  return out;
+}
+
+/** best correlation of `y` (the mouth) with the loudness over lags of +-200 ms; positive lag = mouth late */
+function correlate(env: number[], y: number[]): { r: number; lag: number } {
+  let best = { r: NaN, lag: NaN };
+  for (let ms = -200; ms <= 200; ms += 5) {
+    const k = (ms / 1000) * FPS;
+    const ys = env.map((_, i) => {
+      const x = Math.max(0, Math.min(y.length - 1, i + k));
+      const j = Math.floor(x);
+      return y[j]! + (y[Math.min(y.length - 1, j + 1)]! - y[j]!) * (x - j);
+    });
+    const [mx, my] = [mean(env), mean(ys)];
+    let sxy = 0, sxx = 0, syy = 0;
+    env.forEach((x, i) => {
+      sxy += (x - mx) * (ys[i]! - my);
+      sxx += (x - mx) ** 2;
+      syy += (ys[i]! - my) ** 2;
+    });
+    // a mouth that never moves (a hummed "hmm") has no lag to measure
+    if (syy / env.length < 0.05) continue;
+    const r = sxy / Math.sqrt(sxx * syy || 1);
+    if (!(best.r >= r)) best = { r, lag: ms };
+  }
+  return best;
+}
+
+export type Tokens = {
+  closure: Array<{ hit: number; err: number }>;
+  ff: Array<{ dist: number }>;
+  round: Array<{ width: number; protr: number }>;
+  stress: { s: number[]; u: number[]; sj: number[]; uj: number[] };
+  peaks: Record<string, number[]>;
+};
+
+export function measureClip(frames: Frame[], phones: Array<[string, number, number]>, env: number[]) {
+  const win = (s: number, e: number, pad: number) => frames.filter((f) => f.t >= s - pad && f.t <= e + pad);
+  const tokens: Tokens = { closure: [], ff: [], round: [], stress: { s: [], u: [], sj: [], uj: [] }, peaks: {} };
+  for (const [ph, s, e] of phones) {
+    const p = ph.replace(/\d$/, '');
+    const stress = ph.match(/\d$/)?.[0];
+    const c = (s + e) / 2;
+    if (p === 'P' || p === 'B' || p === 'M') {
+      const hit = win(s, e, 0.025).some((f) => f.p.gap <= CLOSED) ? 1 : 0;
+      // the closed run nearest the closure's centre, within +-80 ms of the phone
+      const w = win(s, e, 0.08);
+      const runs: Array<[number, number]> = [];
+      w.forEach((f, i) => {
+        if (f.p.gap > CLOSED) return;
+        if (i && w[i - 1]!.p.gap <= CLOSED) runs.at(-1)![1] = f.t;
+        else runs.push([f.t, f.t]);
+      });
+      const run = runs.sort((a, b) => Math.abs((a[0] + a[1]) / 2 - c) - Math.abs((b[0] + b[1]) / 2 - c))[0];
+      tokens.closure.push({ hit, err: run ? ((run[0] + run[1]) / 2 - c) * 1000 : NaN });
+    }
+    if (p === 'F' || p === 'V') tokens.ff.push({ dist: min(win(s, e, 0.025).map((f) => f.p.teethDist)) });
+    if (p === 'OW' || p === 'UW' || p === 'UH' || p === 'AO' || p === 'W') {
+      const w = win(s, e, 0.03);
+      tokens.round.push({ width: min(w.map((f) => f.p.width)), protr: max(w.map((f) => f.p.protr)) });
+    }
+    const w = win(s, e, 0);
+    if (!w.length || p === 'sil' || p === 'sp' || p === 'spn' || p === '') continue;
+    const peak = max(w.map((f) => f.p.aperture));
+    (tokens.peaks[p] ??= []).push(peak);
+    if (stress !== undefined) {
+      const jaw = max(w.map((f) => f.p.jaw));
+      (stress === '1' ? tokens.stress.s : tokens.stress.u).push(peak);
+      (stress === '1' ? tokens.stress.sj : tokens.stress.uj).push(jaw);
+    }
+  }
+  const ap = frames.map((f) => f.p.aperture);
+  const jaw = frames.map((f) => f.p.jaw);
+  const vel = jaw.slice(1).map((v, i) => (v - jaw[i]!) * FPS);
+  const acc = vel.slice(1).map((v, i) => (v - vel[i]!) * FPS);
+  const jerk = acc.slice(1).map((v, i) => (v - acc[i]!) * FPS);
+  const peakE = max(env);
+  const silent = frames.filter((_, i) => env[i]! < peakE * 0.03).map((f) => f.p.aperture);
+  const open = correlate(env, ap);
+  const jawC = correlate(env, jaw);
+  return {
+    tokens,
+    open,
+    jawC,
+    violations: vel.filter((v) => Math.abs(v) > 300).length,
+    seconds: frames.length / FPS,
+    jerk: Math.sqrt(mean(jerk.map((x) => x * x))) / 1000,
+    silent: mean(silent) / Math.max(1e-6, max(ap)),
+    asym: mean(frames.map((f) => f.p.asym).filter(Number.isFinite)),
+  };
+}
+
+export type Summary = Record<string, number>;
+
+export function summarise(rows: ReturnType<typeof measureClip>[]): Summary {
+  const closure = rows.flatMap((r) => r.tokens.closure);
+  const ff = rows.flatMap((r) => r.tokens.ff);
+  const round = rows.flatMap((r) => r.tokens.round);
+  const st = (k: 's' | 'u' | 'sj' | 'uj') => rows.flatMap((r) => r.tokens.stress[k]);
+  const peaks: Record<string, number[]> = {};
+  for (const r of rows) for (const [p, v] of Object.entries(r.tokens.peaks)) (peaks[p] ??= []).push(...v);
+  const lags = rows.map((r) => r.open.lag).filter(Number.isFinite);
+  const pct = (a: boolean[]) => mean(a.map(Number)) * 100;
+  const n = (x: number, d = 2) => +x.toFixed(d);
+  return {
+    'closure p/b/m closed %': n(pct(closure.map((c) => !!c.hit)), 1),
+    'closure centre |err| ms': n(mean(closure.map((c) => Math.abs(c.err)).filter(Number.isFinite)), 1),
+    'closure centre within 25 ms %': n(pct(closure.map((c) => Math.abs(c.err) <= 25 && !!c.hit)), 1),
+    'f/v lip within 2 mm of teeth %': n(pct(ff.map((f) => f.dist <= 2)), 1),
+    'f/v lip-teeth mm': n(mean(ff.map((f) => f.dist))),
+    'rounded width % of neutral': n(mean(round.map((r) => r.width)) * 100, 1),
+    'rounded protrusion mm': n(mean(round.map((r) => r.protr))),
+    'aperture r': n(mean(rows.map((r) => r.open.r).filter(Number.isFinite))),
+    'aperture lag ms (mean)': n(mean(lags), 1),
+    'aperture |lag| ms': n(mean(lags.map(Math.abs)), 1),
+    'clips with |lag| <= 20 ms %': n(pct(lags.map((l) => Math.abs(l) <= 20)), 0),
+    'jaw r': n(mean(rows.map((r) => r.jawC.r).filter(Number.isFinite))),
+    'stressed/unstressed aperture': n(mean(st('s')) / mean(st('u'))),
+    'stressed/unstressed jaw': n(mean(st('sj')) / mean(st('uj'))),
+    'jaw velocity violations /s': n(rows.reduce((a, r) => a + r.violations, 0) / rows.reduce((a, r) => a + r.seconds, 0)),
+    'jaw jerk rms m/s3': n(mean(rows.map((r) => r.jerk)), 1),
+    'silent aperture % of peak': n(mean(rows.map((r) => r.silent).filter(Number.isFinite)) * 100, 1),
+    'same-phoneme peak spread %': n(mean(Object.values(peaks).filter((v) => v.length >= 4 && mean(v) > 1).map((v) => sd(v) / mean(v))) * 100, 1),
+    'lip asymmetry %': n(mean(rows.map((r) => r.asym).filter(Number.isFinite)) * 100, 1),
+    'tokens p/b/m': closure.length,
+    'tokens f/v': ff.length,
+    'tokens rounded': round.length,
+  };
+}
+
+if (process.argv[1]?.endsWith('eval.ts')) {
+  const args = process.argv.slice(2);
+  const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
+  const headFile = opt('--head') ?? 'public/models/head.glb';
+  const out = opt('--out');
+  const o: LipSyncOptions = { ...DEFAULT_LIPSYNC, ...(opt('--opts') ? JSON.parse(opt('--opts')!) : {}) };
+  const only = opt('--clips')?.split(',');
+  const align: Alignments = JSON.parse(readFileSync(ALIGNMENTS, 'utf8'));
+  const clips = loadClips().filter((c) => align[c.id] && (!only || only.includes(c.id)));
+  const audio = await decodeAll(clips);
+  const head = await loadLandmarks(headFile);
+  const { loadMeshes } = await import('./geom.ts');
+  const visemeKeys = !!(await loadMeshes(headFile)).get('head')!.morphTargetDictionary!.viseme_aa;
+  const rows: Array<{ clip: Clip; m: ReturnType<typeof measureClip> }> = [];
+  if (out) mkdirSync(out, { recursive: true });
+  for (const c of clips) {
+    const a = audio.get(c.id)!;
+    const frames = simulate(c, a.pcm, a.rate, o, visemeKeys, head.pose);
+    rows.push({ clip: c, m: measureClip(frames, align[c.id]!, envelopeRms(a.pcm, a.rate)) });
+    if (!out) continue;
+    const keys = [...new Set(frames.flatMap((f) => Object.keys(f.w)))].sort();
+    const poses = Object.keys(frames[0]!.p) as Array<keyof Pose>;
+    writeFileSync(`${out}/${c.id}.csv`, ['t', ...poses, ...keys].join(',') + '\n' +
+      frames.map((f) => [f.t.toFixed(3), ...poses.map((k) => f.p[k].toFixed(3)), ...keys.map((k) => (f.w[k] ?? 0).toFixed(3))].join(',')).join('\n') + '\n');
+  }
+  const summary = Object.fromEntries((['all', 'live', 'prebaked'] as const).map((set) => [set, summarise(rows.filter((r) => set === 'all' || r.clip.set === set).map((r) => r.m))]));
+  console.log(`${headFile}: ${clips.length} clips; landmarks ${JSON.stringify(head.info)}`);
+  console.table(Object.fromEntries(Object.keys(summary.all!).map((k) => [k, { all: summary.all![k], live: summary.live![k], prebaked: summary.prebaked![k] }])));
+  if (out) {
+    const clipRows = rows.map((r) => ({ clip: r.clip.id, lag: r.m.open.lag, r: +r.m.open.r.toFixed(2) }));
+    writeFileSync(`${out}/metrics.json`, JSON.stringify({ head: headFile, summary, clips: clipRows }, null, 1) + '\n');
+  }
+}

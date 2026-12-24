@@ -1,0 +1,49 @@
+// Clay-only mouth close-up of a head GLB for tools/lipsync/strips.ts (never photo textures).
+import * as THREE from 'three';
+import { parseHeadGlb, type MorphMap } from '../../src/head';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x202020);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404040, 1.2));
+const key = new THREE.DirectionalLight(0xffffff, 1.8);
+key.position.set(0.5, 0.6, 1);
+scene.add(key);
+const camera = new THREE.PerspectiveCamera(18, innerWidth / innerHeight, 0.01, 10);
+let morphs: MorphMap = new Map();
+const meshes: THREE.Mesh[] = [];
+
+/** `yaw`: degrees the camera turns round the mouth (35 shows protrusion and the F/V tuck) */
+async function load(url: string, yaw: number) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`GLB HTTP ${res.status}`);
+  const parsed = await parseHeadGlb(await res.arrayBuffer(), '/');
+  morphs = parsed.morphs;
+  scene.add(parsed.scene);
+  const clay = new THREE.MeshStandardMaterial({ color: 0xb9aea4, roughness: 0.55 });
+  const teeth = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.35 });
+  const tongue = new THREE.MeshStandardMaterial({ color: 0x9a5a58, roughness: 0.5 });
+  parsed.scene.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    meshes.push(mesh);
+    if (/hair/i.test(mesh.name)) mesh.visible = false;
+    mesh.material = /teeth/.test(mesh.name) ? teeth : mesh.name === 'tongue' ? tongue : clay;
+  });
+  parsed.scene.updateMatrixWorld(true);
+  const up = parsed.scene.getObjectByName('teeth-upper')!;
+  const box = new THREE.Box3().setFromObject(up);
+  const look = new THREE.Vector3(0, box.min.y - 0.006, box.max.z);
+  const a = (yaw * Math.PI) / 180;
+  camera.position.set(Math.sin(a) * 0.34, look.y, look.z + Math.cos(a) * 0.34);
+  camera.lookAt(look);
+}
+
+function render(w: Record<string, number>) {
+  for (const mesh of meshes) mesh.morphTargetInfluences?.fill(0);
+  for (const [k, v] of Object.entries(w)) for (const [mesh, i] of morphs.get(k) ?? []) mesh.morphTargetInfluences![i] = Math.max(0, Math.min(1, v));
+  renderer.render(scene, camera);
+}
+Object.assign(window, { lip: { load, render } });
