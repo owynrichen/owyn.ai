@@ -33,12 +33,15 @@ export type Reading = {
 
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]!;
 
-export function loadReading(): Reading {
-  const j = JSON.parse(readFileSync(`${CACHE}/script.json`, 'utf8')) as { tiers: Record<'phones' | 'words', { entries: Array<[number, number, string]> }> };
+export type Speech = Pick<Reading, 'phones' | 'track' | 'env' | 'seconds'> & { words: Array<{ word: string; start: number; end: number }> };
+
+/** a recording of him as the client would hear it: MFA's alignment (JSON) and the 16 kHz mono WAV it was made from */
+export function loadSpeech(alignment: string, wav: string): Speech {
+  const j = JSON.parse(readFileSync(alignment, 'utf8')) as { tiers: Record<'phones' | 'words', { entries: Array<[number, number, string]> }> };
   const phones = j.tiers.phones.entries.map(([s, e, p]): [string, number, number] => [p, s, e]);
   const words = j.tiers.words.entries.filter((w) => w[2]).map(([start, end, word]) => ({ word, start, end }));
   const track = phonesToVisemes(phones.map(([phoneme, start, end]) => ({ phoneme, start, end })), words);
-  const b = readFileSync(`${CACHE}/script.wav`);
+  const b = readFileSync(wav);
   const data = b.indexOf('data') + 8;
   const pcm = new Float32Array((b.length - data) >> 1);
   for (let i = 0; i < pcm.length; i++) pcm[i] = b.readInt16LE(data + i * 2) / 32768;
@@ -48,6 +51,11 @@ export function loadReading(): Reading {
   const loud = [...probe.values].sort((x, y) => x - y)[Math.floor(probe.values.length * 0.99)]!;
   const env = new Envelope(16000);
   env.add(pcm.map((x) => (x * 0.2) / loud));
+  return { phones, words, track, env, seconds: pcm.length / 16000 };
+}
+
+export function loadReading(): Reading {
+  const { phones, words, track, env, seconds } = loadSpeech(`${CACHE}/script.json`, `${CACHE}/script.wav`);
   const rows = (JSON.parse(readFileSync(`${CACHE}/reading.json`, 'utf8')) as Array<Row | null>).filter((r) => r !== null);
   const f = rows.map(featuresOf);
   const smooth = f.map((_, i) => f[0]!.map((_, k) => {
@@ -65,7 +73,7 @@ export function loadReading(): Reading {
   }
   const rest = rows.flatMap((r, i) => (words.some((w) => r.t > w.start - 0.35 && r.t < w.end + 0.35) ? [] : [smooth[i]!]));
   const neutral = FEATURES.map((_, k) => median(rest.map((x) => x[k]!)));
-  return { phones, track, env, seconds: pcm.length / 16000, rows, his: smooth.map((x) => x.map((v, k) => v - neutral[k]!)), neutral, line };
+  return { phones, track, env, seconds, rows, his: smooth.map((x) => x.map((v, k) => v - neutral[k]!)), neutral, line };
 }
 
 /** the driven weights at his frames' times */

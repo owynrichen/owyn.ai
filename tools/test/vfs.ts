@@ -23,7 +23,7 @@ export function fsMock(real: typeof fs) {
     ...real,
     existsSync: (p: fs.PathLike) => (vfs.files.has(String(p)) ? get(p) !== null : real.existsSync(p)),
     readFileSync: (p: fs.PathLike, enc?: BufferEncoding) => {
-      if (!vfs.files.has(String(p))) return real.readFileSync(p, enc);
+      if (!vfs.files.has(String(p))) return real.readFileSync(p, enc!);
       const data = get(p);
       if (!data) throw missing(p);
       return enc ? data.toString(enc) : data;

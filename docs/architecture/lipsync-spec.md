@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -345,6 +345,8 @@ measured against tier A on the same clips, then C if B wins on the metrics.
   `blend.ts` checks in-between shapes; `flowvideo.ts` makes before/after clay videos with sound and curves.
 - `npx tsx tools/lipsync/pulls.ts`: keys as pull point, direction, distance and width; `compare` checks a bake (1.5).
   `eval.ts`, `exprs.ts` and `poses.ts` take `--pulls <json>` to try changes without baking.
+- `npm run overlay`: the head over Owyn's own videos, a player for him and the gaps in mm (5.3). `eval.ts` prints its last
+  recorded averages when they were measured on the same head file and profile.
 - Clips: 5 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
   timings, as for a reply) and the 27 filler and greeting clips (**prebaked**).
 - Ground truth: Montreal Forced Aligner phone timings (`tools/lipsync/align.ts`, `alignments.json`). Closed = lip gap
@@ -613,6 +615,89 @@ of the upper teeth he shows was not measured.
 
 Lines held out of the fit are predicted with r 0.65 for the opening and 0.61 for the width (0.69 and 0.64 when fitted).
 The model of how MediaPipe reads our head was redone on b5 (held-out R² 0.93-0.99 for the distances).
+
+### 5.3 The head over his video (owyn-vwb.30)
+
+`npm run overlay -- [--clips reading,expressions] [--heads b10,b9] [--record]` (`tools/overlay/run.ts`) makes the head do what he
+does in a video, at his pose and in his timing, and puts it over his picture. It writes a page for him and numbers for agents.
+
+**Privacy.** The page, its videos and the per-frame data show his face: they stay in `review/video-overlay/` on the share, and working
+files in `~/.cache/owyn-ai/overlay`. Agents read the printed numbers, never the pictures. MediaPipe runs locally, on his frames and on clay
+renders, not on textured ones. To look at the player itself, use a clip that isn't of him: `--config <clips.json> --clay`.
+
+```mermaid
+flowchart LR
+  V[His video] --> M[MediaPipe: landmarks, blendshapes]
+  C[Clay head] --> L[The same landmarks, found on our head]
+  M --> S[Solve: lens, pose per frame]
+  L --> S
+  A[His audio, MFA phones] --> D[Drive: our lip-sync, or his curves]
+  M --> D
+  S --> R[Render at his pose]
+  D --> R
+  R -->|clay| G[Gaps in mm, worst moments]
+  R -->|skin, see-through| P[Player on the share]
+  G --> P
+  P -->|notes JSON| B[Bead]
+  G -->|averages only| E[eval.ts]
+```
+
+**Pose.** Our head's landmarks are found on clay renders and cast onto its surface, then corrected at the angle and size he is seen at.
+Forehead, nose, eye corners and temples (the parts expressions hardly move) give the pose in each frame (PnP), smoothed lightly. His face
+is not shaped exactly like our head, so each point first moves to where it sits on *his* face; otherwise that difference would tilt the
+pose. One lens per clip: of those his own movement allows, the one our head fits best. If the result looks shifted, `--nudge x,y,scale` moves it.
+
+**Two ways of driving it** (head pose, gaze and blinks are his in both):
+
+- `lips`: the live path. MFA phones and his audio through `src/lipsync.ts` with the `owyn` profile, and in the expressions video
+  our recipe for each expression (`src/expressions.json`) at full strength where he performs it.
+- `curves`: his MediaPipe blendshapes over his rest, on our keys. What this gets wrong is the keys' fault, or MediaPipe's.
+
+**Gaps.** Both faces' landmarks are laid on the head at the same pose and compared as movement from each one's own rest, in mm:
+mouth corners, width, lip gap, both lips, chin, cheeks, smile lines, brows, lids. Rest is the same quiet moments for both. The depth
+of each point is our head's, so movement toward the camera is not seen, and turned frames are less exact.
+
+**Player** (`index.html`, opened from disk): side by side, overlay with opacity, wipe, difference, edges; landmarks of both; zoom on mouth
+or eyes; frame steps, slow motion, looping; words, sounds and a gap curve on the timeline; the worst moments as links. Notes keep the time,
+word, sound and gaps. He downloads them, and `npm run overlay:import [-- <file>]` files the new ones in a bead (without a file: every
+`overlay-notes*.json` in Downloads). Beads are published with the repository, which the page says next to the box.
+
+**Accuracy.** The head follows him to 0.8 mm (median) in the reading and 1.0 in the expressions. Because the heads' shapes differ, its
+landmarks sit 2.4 and 2.2 mm from his (5 px of 1080). In the finished video the whole head is 1 to 1.5 px to one side.
+
+As a check, 28 s of b10's own clay reading went back in as if it were his video. It should match itself; what is left is the method's error:
+
+| | rmse, mm | range found | r |
+|---|---|---|---|
+| corner out / up | 0.7 / 0.6 | 91 % / 93 % | 0.91 / 0.78 |
+| lip gap | 1.7 | 100 % | 0.88 |
+| upper / lower lip | 0.8 / 1.7 | 105 % / 110 % | 0.87 / 0.85 |
+| chin | 1.5 | 81 % | 0.76 |
+| brows | 0.6 / 0.5 | - (they hardly move there) | - |
+
+- One word can be off by 2 to 3 mm at the chin and lower lip; trust the averages and the large gaps.
+- The lens is poorly determined (1526 px found, 988 used), which hardly changes the movement. It does tilt the *resting* comparison: up to
+  5 mm up or down, under 0.5 mm sideways. So only its widths mean something: our resting mouth is 3 to 5 mm wider than his.
+- Rest is each face's own quiet moments. Measured from our neutral face instead, the lips seemed 3 mm too open everywhere.
+- One misread frame in the expressions (26.8 s) is left out of the numbers; in the page the head jumps there.
+
+**Results** (2026-12-25, `tools/lipsync/owyn-video.json`; mm from rest). At the strongest moment of each smile, corner out / up, and lip gap:
+
+| | Owyn | b9 | b10 |
+|---|---|---|---|
+| warm | 5.1 / 7.8, -0.5 | 2.8 / 5.4, -0.5 | 2.4 / 2.0, -0.9 |
+| polite | 2.4 / 4.5, -0.7 | 1.0 / 2.9, -0.8 | 1.4 / 1.4, -1.1 |
+| amused | 7.2 / 9.1, 6.1 | 5.6 / 8.7, -0.8 | 2.3 / 2.4, -1.2 |
+| grin | 6.9 / 7.3, 10.8 | 4.5 / 6.9, 1.5 | 0.3 / 1.3, 3.8 |
+| proud | 7.5 / 7.8, 7.8 | 4.6 / 7.0, -0.4 | 2.4 / 2.2, -0.8 |
+
+- **Smile:** over the whole video b10's corners rise 37 % as far as his, b9's 83 %. His own curves on b10 give the same (36 %), so it is the
+  keys and not the recipes. This agrees with 1.5, which measured it another way.
+- **Open smiles stay shut** on both heads: his lips part 6 to 11 mm in amused, grin and proud, ours at most 4.
+- **Speech**, alike on b9 and b10: the corners move up and down half as much as his (52 %). On rounded vowels ("oh", "home", "who") his corners
+  drop 3 to 4.5 mm and ours 0 to 1. The upper lip moves too much (139 %), most of all on "judge" (4.7 mm, his -0.1).
+- **Brows** barely move in our speech (22 to 28 % of his), and overshoot in the encouraging listener (inner 7.6 mm, his 4.9).
+- **Timing:** no lag beyond one frame in the reading's lip measures.
 
 ## 6. Steps (beads under owyn-vwb)
 

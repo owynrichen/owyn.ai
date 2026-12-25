@@ -18,6 +18,8 @@
     "test:browser": "vitest run -c e2e/vitest.config.ts",
     "art:likeness-test": "tsx tools/likeness/run.ts",
     "review:index": "tsx tools/review/index.ts",
+    "overlay": "tsx tools/overlay/run.ts",
+    "overlay:import": "tsx tools/overlay/import.ts",
     "rating:sheet": "tsx tools/rating/sheet.ts",
     "rating:import": "tsx tools/rating/import.ts",
     "server:prod": "bash scripts/server-prod.sh",

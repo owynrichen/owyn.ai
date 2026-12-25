@@ -27,7 +27,7 @@ date.
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-24 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-24 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-24 |
-| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, questions for Owyn, expression library | 2026-12-24 |
+| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-25 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-23 |
 
@@ -35,7 +35,7 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-24 |
+| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-25 |
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-24 |
 | [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, and the spec for the improvement loop | 2026-12-24 |
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |

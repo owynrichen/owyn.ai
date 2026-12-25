@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-24._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2026-12-25._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -39,6 +39,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   this skin; b10 does.
 - `head-owyn-b10` (b9 + Owyn's own face pulls, on b8's skin; owyn-vwb.32): review owyn-8yo; clay before/after in
   `owyn.ai-assets/review/head-owyn-b10/`.
+- His head over his own videos, with notes and gaps in mm (owyn-vwb.30, `docs/architecture/lipsync-spec.md` 5.3): review owyn-vwb.33 in
+  `owyn.ai-assets/review/video-overlay/`. The gaps to fix are owyn-vwb.34.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).

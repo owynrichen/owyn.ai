@@ -84,6 +84,8 @@ environment.
 ```bash
 npm run typecheck
 npm run review:index   # one page of everything waiting for Owyn's review, written to the art share (review/index.html)
+npm run overlay         # a head over Owyn's own videos: page for him on the art share, gaps in mm (docs/architecture/lipsync-spec.md 5.3)
+npm run overlay:import  # his notes from that page into a bead
 npm run rating:sheet -- --runs b4,a11   # blind A/B sheet of two or more heads for Owyn, on the art share
 npm run rating:import  # store his answers (numbers only) and score the heads
 npm test              # vitest: client, server, tools and docs checks

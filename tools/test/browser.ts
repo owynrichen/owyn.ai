@@ -76,6 +76,7 @@ export const playwright = {
 };
 
 export const vite = {
+  build: async () => [{ output: [{ code: '/* bundled */' }] }],
   createServer: async (o: { server: { port: number } }) => ({
     listen: async () => void (fake.served = o.server.port),
     resolvedUrls: { local: [`http://localhost:${o.server.port}/`] },

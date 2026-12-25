@@ -49,6 +49,7 @@ vi.mock('../../src/skin', () => ({
     h.calls.push(`skin ao=${f.ao} shadow=${f.shadow}`);
     return m;
   },
+  setWrinkles: (_m: unknown, w: object) => h.calls.push(`wrinkles ${JSON.stringify(w)}`),
   patchAo: (_m: unknown, k: number) => h.calls.push(`ao ${k}`),
   TIER_FEATURES: { high: { ao: true, sss: true, hairsoft: true, shadow: true } },
 }));
@@ -88,7 +89,7 @@ vi.mock('../../src/head', () => ({
   },
 }));
 
-type Likeness = Record<'load' | 'render' | 'raycast' | 'skinPoints' | 'headStats' | 'eyes' | 'vertices' | 'nearestVertices' | 'drawStats', (...a: any[]) => any> & { ready: boolean };
+type Likeness = Record<'load' | 'render' | 'eyeballs' | 'raycast' | 'skinPoints' | 'headStats' | 'eyes' | 'vertices' | 'nearestVertices' | 'drawStats', (...a: any[]) => any> & { ready: boolean };
 
 async function page(search: string): Promise<Likeness> {
   vi.resetModules();
@@ -154,6 +155,30 @@ describe('likeness render page (plain)', () => {
     L.render({ ...view, pass: 'normal', background: 0xff00ff });
     expect(meshes().head!.material).toBeInstanceOf(THREE.MeshNormalMaterial);
     expect((h.scene.background as THREE.Color).getHex()).toBe(0xff00ff);
+  });
+
+  it('draws the head see-through, looking his way, or in clay a face detector can read (the video overlay)', async () => {
+    expect((await L.load('/head')).keys).toEqual(['jawOpen']);
+    L.render({ ...view, transparent: true, gaze: { yaw: 0.2, pitch: 0.1 }, wrinkles: true, morphs: { jawOpen: 1 } });
+    expect(h.scene.background).toBeNull();
+    expect(h.calls).toContain('wrinkles {"jawOpen":1}');
+    let m = meshes();
+    const look = new THREE.Vector3(0, 0, 1).applyQuaternion(m['eye-L']!.quaternion);
+    expect(look.x).toBeGreaterThan(0);
+    expect(look.y).toBeGreaterThan(0);
+    const eye = m['eye-L']!.material;
+    L.render({ ...view, clayHair: true, clayMouth: true });
+    m = meshes();
+    expect(h.scene.background).not.toBeNull();
+    expect(m['eye-L']!.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0); // straight ahead again
+    expect(m['eye-L']!.material).toBe(eye);
+    expect(new Set(['head', 'teeth', 'tongue', 'hair'].map((n) => m[n]!.material)).size).toBe(4);
+    m['eye-L']!.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.01, 0, 0, 0.01, 0, 0], 3));
+    m['eye-R']!.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.01, 0, 0, 0.01, 0, 0], 3));
+    const [left, right] = L.eyeballs();
+    expect(left.c[0]).toBeCloseTo(0.03);
+    expect(left.r).toBeCloseTo(0.01);
+    expect(right.c[0]).toBeCloseTo(-0.03);
   });
 
   it('casts pixels onto the model and measures the head', async () => {

@@ -1,6 +1,6 @@
 # Likeness art pipeline
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
@@ -27,6 +27,13 @@ Skills (`.opencode/skills/`), in order:
 2. `owyn-likeness`: photo prep, options and tradeoffs, recommended spike path, shape-key names, budgets.
 3. `owyn-export`: Blender export, `gltf-transform optimize` flags that keep morph targets, sync, verify.
 4. `owyn-art-review`: likeness/uncanny checks, shape-key sweep, budgets, recording Owyn's approval.
+
+## Against his video
+
+`npm run overlay -- --heads <id>` puts a head over Owyn's reading and expressions videos, at his pose and in his timing, and measures how
+their movement differs in mm. Run it for a head whose mouth, smile or brow keys changed, with `--record` so
+`tools/lipsync/eval.ts` can show the averages. Agents read the numbers only; the page (`review/video-overlay/index.html` on the share) shows
+his face and is for him. Method, limits and results: [lipsync-spec 5.3](../architecture/lipsync-spec.md#53-the-head-over-his-video-owyn-vwb30).
 
 ## Track A (head-owyn-a, built 2026-12-21)
 

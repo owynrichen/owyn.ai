@@ -472,3 +472,15 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   does block it.
 - **Prod is deployed by digest**, so what runs is what was scanned.
 - **`three` updates stay manual**: a Dependabot bump moved the head's realism numbers.
+
+## 2026-12-25: the head over Owyn's video (owyn-vwb.30)
+
+- **Measure clay, show skin.** Agents and MediaPipe get clay renders and numbers; the textured composite is drawn only for Owyn's page on
+  the share.
+- **The pose is solved on his own face shape.** Fitting our head's points directly let shape differences tilt and shift the head, and
+  bent the estimated lens.
+- **Movement from rest, not position.** The faces differ by a few mm at rest; comparing positions would bury the movement. Rest is the same quiet
+  moments for both faces: a neutral head is shut tighter than a mouth between phrases.
+- **One video with all layers side by side as tiles, drawn on a canvas.** Layers can't drift apart, and it plays from disk without a server
+  or a video format with transparency.
+- **The repository gets averages only** (`tools/lipsync/owyn-video.json`), tied to the head file's hash so `eval.ts` can't show stale ones.
