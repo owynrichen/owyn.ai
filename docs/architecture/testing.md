@@ -1,0 +1,18 @@
+# Testing and coverage
+
+Last reviewed: 2026-12-24
+
+`npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
+`src/test/` and `server/test/`.
+
+## Coverage
+
+`npm run test:coverage` runs the same tests with V8 coverage (`@vitest/coverage-v8`) and writes `coverage/` (gitignored;
+open `coverage/index.html`). Counted: `src`, `server/src`, `shared`, `tools` and `scripts`, including files no test
+imports. Settings are in `vitest.config.ts`.
+
+The CI `check` job runs it, fails below the floor, adds a table by area to the job summary
+(`scripts/coverage-summary.ts`) and uploads the report as the `coverage` artifact.
+
+The floor (`thresholds`) only goes up: when coverage rises, raise it to just under the new figure in the same commit.
+The target is 90% lines, statements and functions, and 85% branches.

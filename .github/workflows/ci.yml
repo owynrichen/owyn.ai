@@ -1,6 +1,6 @@
 name: CI
 
-# check: typecheck + unit tests + build on every PR and push. realism: the committed head in clay against stored numbers
+# check: typecheck + unit tests with coverage + build on every PR and push. realism: the committed head in clay against stored numbers
 # (docs/art/realism-loop.md "CI smoke"). image: on pushes to main, once both pass, publish ghcr.io/owynrichen/owyn.ai
 # (:<short sha> and :main). Deploying is a separate, deliberate step: promote.yml (docs/architecture/deploy.md).
 on:
@@ -27,7 +27,17 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run -s typecheck
-      - run: npm test
+      # npm test plus coverage; fails below the floor in vitest.config.ts
+      - run: npm run test:coverage
+      - name: coverage summary
+        if: always()
+        run: if [ -f coverage/coverage-summary.json ]; then npx tsx scripts/coverage-summary.ts | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage
+          path: coverage
+          retention-days: 14
       - run: npm run -s build
 
   realism:

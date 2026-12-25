@@ -87,6 +87,7 @@ npm run review:index   # one page of everything waiting for Owyn's review, writt
 npm run rating:sheet -- --runs b4,a11   # blind A/B sheet of two or more heads for Owyn, on the art share
 npm run rating:import  # store his answers (numbers only) and score the heads
 npm test              # vitest: client, server, tools and docs checks
+npm run test:coverage # the same with a coverage report and floor (docs/architecture/testing.md)
 npm run realism:smoke # the CI realism check: the committed head in clay vs data/art/realism-baseline.json
 npm run realism:baseline # refresh that baseline after an intended change
 npm run build         # production client in dist/
