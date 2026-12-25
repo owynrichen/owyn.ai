@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 import { beadOf, clock, parseNotes, type Note } from './notes';
 
 const calls = vi.hoisted(() => [] as string[][]);

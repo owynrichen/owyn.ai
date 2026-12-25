@@ -1,6 +1,6 @@
 import { PNG } from 'pngjs';
 import { describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 const h = vi.hoisted(() => ({ files: new Map<string, Buffer>(), removed: [] as string[], args: [] as string[] }));
 vi.mock('node:fs', async (original) => {

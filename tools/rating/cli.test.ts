@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 const h = vi.hoisted(() => ({ calls: [] as string[][], share: '' }));
 vi.mock('node:child_process', () => ({

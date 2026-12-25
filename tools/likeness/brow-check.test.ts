@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 /** brow hairs: height of their tip above the skin (mm); lashes: distance from the eye centre (mm) at root and along */
 const h = vi.hoisted(() => ({ set: null as null | { kind: number[]; p2: number[] }, hairs: [] as Array<(s: number) => number[]> }));

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 const h = vi.hoisted(() => ({ views: [] as any[], mw: null as any, urls: [] as string[], closed: 0 }));
 vi.mock('vite', () => ({

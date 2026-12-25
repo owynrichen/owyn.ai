@@ -1,6 +1,6 @@
 # Testing and coverage
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
@@ -13,8 +13,8 @@ so no secret or network is used.
 the server's last-resort error handlers, so an error that would crash it fails the run. `VITEST_FUZZ_SEED` and
 `VITEST_FUZZ_FRAMES` try other seeds and longer runs.
 
-The `tools/` and `scripts/` commands do their work on import, so their tests run them with `tools/test/script.ts`
-(`runScript`: sets argv, catches `process.exit`) and mock the browser, child processes, network and any write into the
+The `tools/` and `scripts/` commands do their work on import, so their tests run them with `tools/test/run.ts`
+(`runScript` captures output and exit, while `run` propagates errors; both set argv and reset modules) and mock the browser, child processes, network and any write into the
 repo.
 
 The 3D, camera and scene-editor suites run real three.js in Node on a synthetic head (`src/test/synth-head.ts`; no

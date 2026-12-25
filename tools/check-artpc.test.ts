@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from './test/script';
+import { runScript } from './test/run';
 
 const h = vi.hoisted(() => ({
   mount: '', art: '', socket: 'connect' as string, mounts: false, route: 'interface: en0', warp: 'Status update: Connected' as string | null,

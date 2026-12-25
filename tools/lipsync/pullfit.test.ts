@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { HeadPulls } from '../../src/facepulls';
 import { synthHead } from '../../src/test/synth-head';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 import { calibrate, cornersOf, descend, line, matchHead, matchVideo, readAs, SMILES, TARGET } from './pullfit';
 
 const head = () => synthHead({ hair: false, beard: false });

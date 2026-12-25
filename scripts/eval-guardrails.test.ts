@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../tools/test/script';
+import { runScript } from '../tools/test/run';
 
 type Reply = { text?: string; tools?: string[]; failed?: string[]; mood?: string; silent?: boolean; error?: { code: string; message: string }; fail?: string; audio?: number };
 

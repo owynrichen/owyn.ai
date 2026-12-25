@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vfs from '../test/vfs.ts';
 import { fake, resetBrowser } from '../test/browser.ts';
-import { runScript } from '../test/script.ts';
+import { runScript } from '../test/run.ts';
 import { readingInVfs } from '../lipsync/test/reading.ts';
 import { CACHE, PYTHON } from '../lipsync/response.ts';
 import { TAKES } from '../lipsync/takes.ts';
