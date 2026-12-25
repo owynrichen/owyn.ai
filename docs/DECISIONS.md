@@ -426,3 +426,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   same reason.
 - **The target is Owyn's own video**, not a textbook smile: his corners move at 48-67 degrees from the front, steeper than the usual 20-35.
 - **Lip contact wins over the edit:** the lips keep their gap and the seal follows a changed jaw, so tuning a smile can't break speech.
+
+## 2026-12-24: hair springs in metres; beard polish kept to the beard (owyn-9ah.77, .85)
+
+- Springs are world metres with a 6 cm reach and 0.3 of the physical lag. The old values were in mesh units, so only
+  hair within ~2 cm of six points moved, by at most ~0.65 mm.
+- Anti-shimmer and the softer edge apply only to beard strands and the cheek, jaw and neck undercoat. Brows, lashes,
+  moustache and hairline are drawn as Owyn reviewed them. Owyn's look defaults are unchanged.
+- The contact-shadow check (1 L*) isn't reached: the metric counts anything darker than ~3 L* as hair, so only a wide
+  halo would pass it. We kept a local shadow.
