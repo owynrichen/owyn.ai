@@ -2,6 +2,7 @@
 // Usage: npx tsx tools/lipsync/exprs.ts read <head.glb>[,<head.glb>] <outDir>
 //     MediaPipe's reading of clay renders of each expression at full measured strength, against Owyn's recipes
 //     (<outDir>/mediapipe.json; needs the python env of tools/lipsync/reference.py).
+//     --pulls <json>: with these changes to the keys (Face pulls); renders to expr-<head>-pulls.
 //     --hair: keep the (synthetic) hair, so MediaPipe has brows to read; the plain clay head gives it none.
 //   npx tsx tools/lipsync/exprs.ts shots <http://dev-server> <head,head> <outDir>
 //     In the client with ?clay=skin (dev server, heads in public/models): one strip per expression (rest, rising,
@@ -14,6 +15,7 @@ import { EXPRESSIONS_LIBRARY } from '../../src/expressions.ts';
 import { faceRig, smileOf } from '../../src/facerig.ts';
 import { findChrome } from './audio.ts';
 import { renderFaces } from './face.ts';
+import { readPulls } from './geom.ts';
 import { CACHE, PYTHON, type Row } from './response.ts';
 
 /** as the client applies them: cheeks with the smile, correctives (a head without those keys ignores them) */
@@ -28,12 +30,13 @@ const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'read') {
   const [heads, out] = args as [string, string];
   const hair = args.includes('--hair');
+  const pulls = args.includes('--pulls') ? args[args.indexOf('--pulls') + 1]! : null;
   mkdirSync(out, { recursive: true });
   const report: Record<string, unknown> = {};
   for (const head of heads.split(',')) {
     const id = basename(head, '.glb');
-    const dir = `${CACHE}/expr-${id}${hair ? '-hair' : ''}`;
-    await renderFaces(head, [{}, ...EXPRESSIONS_LIBRARY.map((e) => rigged(e.weights))], dir, 8574, hair);
+    const dir = `${CACHE}/expr-${id}${pulls ? '-pulls' : ''}${hair ? '-hair' : ''}`;
+    await renderFaces(head, [{}, ...EXPRESSIONS_LIBRARY.map((e) => rigged(e.weights))], dir, 8574, hair, pulls ? readPulls(pulls) : {});
     execFileSync(PYTHON, ['tools/lipsync/reference.py', dir, `${dir}.json`], { stdio: ['ignore', 'inherit', 'ignore'] });
     const rows = JSON.parse(readFileSync(`${dir}.json`, 'utf8')) as Row[];
     const rest = rows[0]!.bs;

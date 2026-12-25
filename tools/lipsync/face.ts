@@ -2,9 +2,10 @@
 // can measure our mouth the way it measured his (tools/lipsync/reference.py). Clay only: no photo textures.
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'vite';
+import type { Pulls } from '../../src/facepulls.ts';
 import { findChrome } from './audio.ts';
 
-export async function renderFaces(headFile: string, weights: Array<Record<string, number>>, dir: string, port = Number(process.env.LIP_PORT ?? 8573), hair = false) {
+export async function renderFaces(headFile: string, weights: Array<Record<string, number>>, dir: string, port = Number(process.env.LIP_PORT ?? 8573), hair = false, pulls: Pulls = {}) {
   const tmp = 'tools/lipsync/_render.glb';
   copyFileSync(headFile, tmp);
   rmSync(dir, { recursive: true, force: true });
@@ -17,7 +18,7 @@ export async function renderFaces(headFile: string, weights: Array<Record<string
     const page = await browser.newPage({ viewport: { width: 640, height: 640 } });
     await page.goto(`${server.resolvedUrls!.local[0]}tools/lipsync/render.html`);
     await page.waitForFunction(() => 'lip' in window);
-    await page.evaluate(([url, h]) => (window as never as { lip: { load(u: string, y: number, h: boolean, f: boolean): Promise<void> } }).lip.load(url, 0, h, true), [`/${tmp}`, hair] as const);
+    await page.evaluate(([url, h, p]) => (window as never as { lip: { load(u: string, y: number, h: boolean, f: boolean, p: Pulls): Promise<void> } }).lip.load(url, 0, h, true, p), [`/${tmp}`, hair, pulls] as const);
     for (const [i, w] of weights.entries()) {
       const url = await page.evaluate((x) => {
         (window as never as { lip: { render(w: Record<string, number>): void } }).lip.render(x);

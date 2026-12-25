@@ -1,6 +1,7 @@
 // Clay-only mouth close-up of a head GLB for tools/lipsync/strips.ts (never photo textures).
 import * as THREE from 'three';
 import { VIEW_DROP } from './view';
+import { HeadPulls, type Pulls } from '../../src/facepulls';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -21,10 +22,10 @@ label.style.cssText = 'position:fixed;left:4px;top:2px;font:13px sans-serif;colo
 document.body.appendChild(label);
 
 /** The camera looks down on the mouth as the client's does. `yaw`: degrees the camera turns round the mouth (35 shows protrusion and the F/V tuck); `hair`: keep the beard; `face`: the whole face from the front, framed as in Owyn's reference video, for MediaPipe (tools/lipsync/face.ts) */
-async function load(url: string, yaw: number, hair = false, face = false) {
+async function load(url: string, yaw: number, hair = false, face = false, pulls: Pulls = {}) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GLB HTTP ${res.status}`);
-  const parsed = await parseHeadGlb(await res.arrayBuffer(), '/');
+  const parsed = await parseHeadGlb(await res.arrayBuffer(), '/', (s) => HeadPulls.of(s)?.set(pulls));
   morphs = parsed.morphs;
   scene.add(parsed.scene);
   const clay = new THREE.MeshStandardMaterial({ color: 0xb9aea4, roughness: 0.55 });

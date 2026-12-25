@@ -416,3 +416,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   there are lost until the controlled photo set (owyn-9ah.10).
 - **The checklist now looks at the eyes and mouth**, and those checks block publishing. b5 had passed every skin check because
   the old ones only sampled cheeks, forehead, nose and under-eye. a9, the live head, fails them too.
+
+## 2026-12-24: face pulls edit shape keys, and the smile fix is a new head (owyn-vwb.31)
+
+- **No face bones were added.** Owyn asked to adjust "the bones that pull the smile". The heads only have shape keys, so the editor shows
+  each key as a bone (point, direction, distance, width) and re-weights its own movement. Real bones would need new skinning, and
+  every lip-sync key redone.
+- **The fix is baked into `head-owyn-b9`**, not shipped as a client default, so it can't apply twice. Saved changes are per head for the
+  same reason.
+- **The target is Owyn's own video**, not a textbook smile: his corners move at 48-67 degrees from the front, steeper than the usual 20-35.
+- **Lip contact wins over the edit:** the lips keep their gap and the seal follows a changed jaw, so tuning a smile can't break speech.

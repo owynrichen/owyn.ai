@@ -31,8 +31,9 @@ export type Pose = {
 /** the measurements in the order the CSVs have them (between the time and the weights) */
 export const POSES: Array<keyof Pose> = ['gap', 'aperture', 'width', 'protr', 'teethDist', 'bite', 'show', 'square', 'jaw', 'asym'];
 
-export async function loadLandmarks(file: string) {
+export async function loadLandmarks(file: string, pulls?: string) {
   const meshes = await loadMeshes(file);
+  const changed = pulls ? await loadMeshes(file, pulls) : meshes; // the points are picked on the head as it came
   const head = meshes.get('head')!;
   const base = worldPos(head);
   const jaw = worldDelta(head, 'jawOpen')!;
@@ -93,7 +94,7 @@ export async function loadLandmarks(file: string) {
   const deltaOf = (mesh: THREE.Mesh, key: string) => {
     const id = `${mesh.name}/${key}`;
     let d = deltas.get(id);
-    if (d === undefined) deltas.set(id, (d = worldDelta(mesh, key)));
+    if (d === undefined) deltas.set(id, (d = worldDelta(changed.get(mesh.name), key)));
     return d;
   };
   /** posed positions of `verts` of a mesh */

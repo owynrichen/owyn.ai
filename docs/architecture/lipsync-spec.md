@@ -170,6 +170,39 @@ mm at weight 1, measured on the front skin of the brow, lid and cheek (b7; a12 i
 `corrWorry` (= `browInnerUp` x mean `browDown`) and `corrSmileSquint*` (= `cheekSquint` x `eyeSquint`) repair the two
 pairs that don't add up: brows raised and drawn together, and the lower lid pushed twice. `src/facerig.ts` sets them.
 
+### 1.5 The smile's direction, since head-owyn-b9 (owyn-vwb.31)
+
+Owyn on b7: the smile pulls too high, "like a clown". Height was not the problem, the missing outward pull was. `mouthSmile*`
+pulled from a narrow spot 6 mm inside the corner, and mostly up. b9 is b7 with that turned, moved out, widened and strengthened,
+and `cheekSquint*` and `mouthPress*` (which lifted the same area) turned 15 degrees outward.
+
+`npx tsx tools/lipsync/pulls.ts <head.glb>`, left side, weight 1, mm at 60 mm between the eyes:
+
+| `mouthSmileLeft` | b7 | b9 |
+|---|---|---|
+| Corner: out / up / back | 3.0 / 6.5 / 3.4 | 6.0 / 6.9 / 5.7 |
+| Corner's angle, from the front | 65° | 49° |
+| Corner's angle, along the face | 55° | 40° |
+| Centre of the pull, from the midline | 21.8 | 25.1 |
+| Width (sigma) | 5.5 | 7.7 |
+| Furthest-moved point | 12.7 | 15.9 |
+
+Against his own video (`tools/lipsync/smile.py`, MediaPipe on both, clay renders of the head), mouth corner, out / up mm and angle:
+
+| | Owyn | b7 | b9 |
+|---|---|---|---|
+| warm | 5.7 / 10.2, 61° | 2.3 / 8.1, 74° | 5.6 / 7.1, 52° |
+| polite | 3.4 / 6.9, 64° | 1.1 / 5.2, 78° | 2.5 / 4.2, 59° |
+| amused | 8.5 / 11.3, 53° | 3.5 / 10.2, 71° | 6.2 / 8.5, 54° |
+| grin | 8.1 / 8.8, 48° | 4.3 / 10.8, 68° | 5.7 / 8.2, 55° |
+| proud | 8.7 / 10.8, 51° | 4.0 / 10.5, 69° | 6.6 / 8.0, 50° |
+| agree | 4.0 / 9.1, 67° | 1.0 / 5.9, 80° | 4.2 / 5.2, 51° |
+
+Still different: b9's corners rise less than his (by 0.6 to 3.9 mm), "agree" goes 16° too far outward, and the lower lid rises up to 1.8 mm where his
+rises up to 1.1. Lip-sync is unchanged: P/B/M closed 100 %, F/V 95.5 %, CH/SH 95.2 % on both heads, and
+also with extreme pulls on the jaw and smile (`eval.ts --pulls <json>`). Rounded width 78.5 to 78.8 %; the rest is within noise.
+To change pulls by hand: [Face pulls](client.md#face-pulls).
+
 ## 2. State of the art (checked 2026-12-23)
 
 ### 2.1 Audio-driven, ARKit-52 output
@@ -294,6 +327,8 @@ measured against tier A on the same clips, then C if B wins on the metrics.
   `--hair` keeps the beard. The camera looks down on the mouth by 11 degrees, as the client's does (`tools/lipsync/view.ts`).
 - `npx tsx tools/lipsync/flow.ts [--render <head>]`: how the mouth moves, against Owyn's video (4.3; needs the private data).
   `blend.ts` checks in-between shapes; `flowvideo.ts` makes before/after clay videos with sound and curves.
+- `npx tsx tools/lipsync/pulls.ts`: keys as pull point, direction, distance and width; `compare` checks a bake (1.5).
+  `eval.ts`, `exprs.ts` and `poses.ts` take `--pulls <json>` to try changes without baking.
 - Clips: 5 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
   timings, as for a reply) and the 27 filler and greeting clips (**prebaked**).
 - Ground truth: Montreal Forced Aligner phone timings (`tools/lipsync/align.ts`, `alignments.json`). Closed = lip gap

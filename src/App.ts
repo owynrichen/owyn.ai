@@ -603,7 +603,7 @@ export function initApp(root: HTMLElement) {
   const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
   // scene debug editor (src/scenedebug/, lazy): ?scenedebug=1 or the ?debug=1 panel toggle; ?scene= / ?preset= apply
   // a preset without the editor (the kiosk)
-  const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store, expressions: avatar.expressions };
+  const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store, expressions: avatar.expressions, facePulls: avatar.facePulls, setPose: avatar.setPose };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
   const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
   const sceneDebugOn = () => store.bool('scenedebug') === true;

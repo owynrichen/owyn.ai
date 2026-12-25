@@ -44,13 +44,14 @@ export const FACE_KEYS = ['browInnerUp', 'corrWorry', 'cheekPuff', 'mouthShrugLo
  * Normals for the face keys. The GLB has none (morph targets carry positions only), so a raised cheek or a furrowed brow
  * moved but kept its resting light. Deltas from the mesh at weight 1, welded across UV seams; the other keys get zeros
  * (three.js wants one per target), so the mouth looks as before. Heads without the correctives are left alone.
+ * `only`: do these keys again, after their shape changed (src/facepulls.ts).
  */
-export function addFaceNormals(head: THREE.Mesh): boolean {
+export function addFaceNormals(head: THREE.Mesh, only?: string[]): boolean {
   const g = head.geometry;
   const pos = g.getAttribute('position'), rest = g.getAttribute('normal'), idx = g.index;
   const targets = g.morphAttributes.position;
   const dict = head.morphTargetDictionary;
-  if (!targets || !dict || !idx || !rest || g.morphAttributes.normal || !('corrWorry' in dict)) return false;
+  if (!targets || !dict || !idx || !rest || !!g.morphAttributes.normal !== !!only || !('corrWorry' in dict)) return false;
   const n = pos.count;
   const seen = new Map<string, number>();
   const root = Int32Array.from({ length: n }, (_, i) => {
@@ -77,7 +78,7 @@ export function addFaceNormals(head: THREE.Mesh): boolean {
   const flat = new Float32Array(3 * n);
   add(base, Array.from({ length: tris.length / 3 }, (_, i) => i), 1, flat);
   const none = new THREE.BufferAttribute(new Float32Array(3 * n), 3);
-  g.morphAttributes.normal = targets.map(() => none);
+  const normals = (g.morphAttributes.normal ??= targets.map(() => none));
   const a = new THREE.Vector3(), b = new THREE.Vector3(), r = new THREE.Vector3(), turn = new THREE.Quaternion();
   /** how the normals turn with all of `keys` at weight 1 */
   const turned = (keys: number[]) => {
@@ -114,6 +115,7 @@ export function addFaceNormals(head: THREE.Mesh): boolean {
   };
   for (const key of FACE_KEYS) {
     if (key.endsWith('Right')) continue; // with its left
+    if (only && !only.includes(key) && !only.includes(key.replace(/Left$/, 'Right'))) continue;
     const [k, k2] = [dict[key], dict[key.replace(/Left$/, 'Right')]];
     if (k === undefined || k2 === undefined) continue;
     const own = turned([k]);
@@ -125,9 +127,9 @@ export function addFaceNormals(head: THREE.Mesh): boolean {
         own[i]! += rest2;
         other[i]! += rest2;
       }
-      g.morphAttributes.normal[k2] = new THREE.BufferAttribute(other, 3);
+      normals[k2] = new THREE.BufferAttribute(other, 3);
     }
-    g.morphAttributes.normal[k] = new THREE.BufferAttribute(own, 3);
+    normals[k] = new THREE.BufferAttribute(own, 3);
   }
   return true;
 }

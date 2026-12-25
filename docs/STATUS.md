@@ -33,6 +33,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   owyn-9ah.91.
 - `head-owyn-b7` and `head-owyn-a12` (b6 / a11 + upper-face rig, wrinkles, retuned expressions; owyn-vwb.25; review owyn-jle): clay
   before/after in `owyn.ai-assets/review/expressions-rig/`. Automatic expressions stay opt-in until he approves.
+- `head-owyn-b9` (b7 + a smile that pulls outward, owyn-vwb.31) and the scene editor's Face pulls: review owyn-7av; clay before/after in
+  `owyn.ai-assets/review/face-pulls/`.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).

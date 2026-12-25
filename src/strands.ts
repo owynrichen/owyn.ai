@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beardAt, greyAt, greyHair, PLACE, placeVertices, smooth, type HairLook } from './hairlook';
 import { WIND_GLSL } from './wind';
+import { MORPHS_CHANGED } from './facepulls';
 
 /*
  * Beard strands (owyn-9ah.62; docs/architecture/client.md § Hair, docs/art/hair-and-beard-spec.md § Path B2): the
@@ -473,7 +474,7 @@ export class RootMorph {
   private rest: Float32Array;
   private nrm: Float32Array;
   private faceRest: Float32Array;
-  private deltas: Array<{ v: Uint16Array; d: Float32Array } | null>;
+  private deltas!: Array<{ v: Uint16Array; d: Float32Array } | null>;
   private last: Float32Array;
   private pos: Float32Array;
 
@@ -488,6 +489,16 @@ export class RootMorph {
       v.fromBufferAttribute(p, i).toArray(this.rest, 3 * k);
       v.fromBufferAttribute(nr, i).normalize().toArray(this.nrm, 3 * k);
     });
+    this.readDeltas(g);
+    this.pos = new Float32Array(this.rest);
+    this.faceRest = this.faceNormals(this.rest);
+    this.last = new Float32Array(this.deltas.length).fill(NaN);
+    this.update(new Array(this.deltas.length).fill(0));
+  }
+
+  /** Takes the root vertices' share of the head's morph targets (again after src/facepulls.ts changed them). */
+  readDeltas(g: THREE.BufferGeometry) {
+    const { set } = this;
     this.deltas = (g.morphAttributes.position ?? []).map((a) => {
       const vs: number[] = [], ds: number[] = [];
       set.verts.forEach((i, k) => {
@@ -499,10 +510,7 @@ export class RootMorph {
       });
       return vs.length ? { v: Uint16Array.from(vs), d: Float32Array.from(ds) } : null;
     });
-    this.pos = new Float32Array(this.rest);
-    this.faceRest = this.faceNormals(this.rest);
-    this.last = new Float32Array(this.deltas.length).fill(NaN);
-    this.update(new Array(this.deltas.length).fill(0));
+    this.last?.fill(NaN);
   }
 
   private faceNormals(p: Float32Array) {
@@ -593,6 +601,7 @@ const MELANIN_GLSL = 'vec3 strandMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x 
 /** The instanced draw of a set of strands as a hidden child of `head`; `mod` holds length, width (0 = hidden) and grey per strand. */
 export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<string, THREE.IUniform>, name: string) {
   const morph = new RootMorph(head, set);
+  head.geometry.addEventListener(MORPHS_CHANGED as 'dispose', () => morph.readDeltas(head.geometry));
   const tex = new THREE.DataTexture(morph.data as Float32Array<ArrayBuffer>, TEX_W, morph.rows, THREE.RGBAFormat, THREE.FloatType);
   tex.needsUpdate = true;
 

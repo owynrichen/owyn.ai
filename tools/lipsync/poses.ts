@@ -1,8 +1,9 @@
 // Clay sheet of single keys or mixes in the client (?clay=skin: the hair and eye textures are synthetic; never photo
 // textures), one row per head, framed on the face. Weights go through src/facerig.ts as in use.
 // Usage: npx tsx tools/lipsync/poses.ts <http://dev-server> <head,head> <out.png> "browInnerUp" "browInnerUp=.6 browDownLeft=.6" ...
-//   a pose may also be an expression's id at a strength, as in "warm*0.7"; --yaw <deg>, --query <extra url query>, --zoom <n>
-import { mkdirSync, writeFileSync } from 'node:fs';
+//   a pose may also be an expression's id at a strength, as in "warm*0.7"; --yaw <deg>, --query <extra url query>, --zoom <n>,
+//   --pulls <json>: one more row, the last head with these changes to its keys (Face pulls)
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PNG } from 'pngjs';
 import { findExpression } from '../../src/expressions.ts';
@@ -14,6 +15,7 @@ const opt = (k: string, d: string) => {
   return i < 0 ? d : argv.splice(i, 2)[1]!;
 };
 const [yaw, query, zoom] = [Number(opt('--yaw', '0')), opt('--query', ''), Number(opt('--zoom', '1'))];
+const pulls = opt('--pulls', '');
 const [url, heads, out, ...specs] = argv as [string, string, string, ...string[]];
 
 function poseOf(spec: string): Record<string, number> {
@@ -33,8 +35,12 @@ const { chromium } = await import('playwright-core');
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=metal', '--enable-gpu'] });
 const rows: PNG[][] = [];
 try {
-  for (const head of heads.split(',')) {
-    const page = await browser.newPage({ viewport: { width: W, height: H } });
+  const list = heads.split(',').map((head) => ({ head, changed: false }));
+  if (pulls) list.push({ head: list.at(-1)!.head, changed: true });
+  for (const { head, changed } of list) {
+    const context = await browser.newContext({ viewport: { width: W, height: H } });
+    if (changed) await context.addInitScript((s) => localStorage.setItem('owyn:facepulls', s), JSON.stringify({ v: 1, heads: { [head]: JSON.parse(readFileSync(pulls, 'utf8')).pulls } }));
+    const page = await context.newPage();
     const logged: string[] = [];
     page.on('console', (m) => logged.push(m.text()));
     page.on('pageerror', (e) => logged.push(String(e)));
@@ -51,13 +57,13 @@ try {
         const win = window as never as { __owynPose(w: Record<string, number>, view?: { yaw: number; zoom: number }): void };
         win.__owynPose(w, { yaw: y, zoom: z });
         document.getElementById('pose-label')!.textContent = t;
-      }, [poseOf(spec), `${spec || 'rest'} · ${head}`, yaw, zoom] as const);
+      }, [poseOf(spec), `${spec || 'rest'} · ${head}${changed ? ' + pulls' : ''}`, yaw, zoom] as const);
       await page.waitForTimeout(150);
       row.push(PNG.sync.read(await page.screenshot()));
     }
     rows.push(row);
     for (const l of logged) if (/error|warn/i.test(l) && !/api\/|WebSocket|404|500|502/.test(l)) console.log(l.slice(0, 300));
-    await page.close();
+    await context.close();
   }
 } finally {
   await browser.close();

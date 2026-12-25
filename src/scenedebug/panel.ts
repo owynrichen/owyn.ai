@@ -8,6 +8,7 @@ import { BUILTIN_PRESETS, HDRIS, kelvinToHex, parsePreset, PresetError, serialis
 import { SETTINGS, type NumberDef } from '../settings/registry';
 import type { SceneRuntime } from './runtime';
 import { expressionSection } from './expressions-panel';
+import { PullsPanel } from './pulls-panel';
 
 const GIZMO_R = 0.17; // metres from the head's centre
 
@@ -22,9 +23,12 @@ export class ScenePanel {
   private body: HTMLDivElement;
   private visible = true;
   private dragging = false;
+  private pulls: PullsPanel | null = null;
 
   constructor(private rt: SceneRuntime) {
     const { scene, camera, renderer } = rt.host;
+    // first: a grabbed face pull keeps the pointer from the lights and the orbit
+    if (rt.host.facePulls) this.pulls = new PullsPanel(rt.host, (msg, err) => this.say(msg, err), () => this.syncGizmos());
     this.gizmos.name = 'scenedebug-gizmos';
     scene.add(this.gizmos);
     this.tc = new TransformControls(camera, renderer.domElement);
@@ -54,9 +58,8 @@ export class ScenePanel {
   setVisible(on: boolean) {
     this.visible = on;
     this.root.hidden = !on;
-    this.gizmos.visible = on;
-    if (!on) this.tc.detach();
-    else this.syncGizmos();
+    this.pulls?.setVisible(on);
+    this.syncGizmos();
   }
 
   private say(msg: string, err = false) {
@@ -68,7 +71,7 @@ export class ScenePanel {
 
   private onPointerDown = (ev: PointerEvent) => {
     const canvas = this.rt.host.renderer.domElement;
-    if (!this.visible || ev.target !== canvas) return;
+    if (!this.gizmos.visible || ev.target !== canvas) return;
     const r = canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, 1 - ((ev.clientY - r.top) / r.height) * 2);
     this.ray.setFromCamera(ndc, this.rt.host.camera);
@@ -127,7 +130,8 @@ export class ScenePanel {
       g.removeFromParent();
     }
     const sel = this.selected && this.gizmoFor(this.selected);
-    if (sel && this.visible) this.tc.attach(sel);
+    this.gizmos.visible = this.visible && !this.pulls?.open; // out of the way of the face's handles
+    if (sel && this.gizmos.visible) this.tc.attach(sel);
     else this.tc.detach();
   }
 
@@ -167,7 +171,7 @@ export class ScenePanel {
   }
 
   render() {
-    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.hairSection(), ...this.expressionSection());
+    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.hairSection(), ...this.expressionSection(), ...(this.pulls ? [this.pulls.section] : []));
     this.renderLight();
     this.syncGizmos();
   }
@@ -442,6 +446,7 @@ function styleTag() {
 .scenedebug-panel .sd-item{display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:4px}.scenedebug-panel .sd-item span{flex:1;cursor:pointer}
 .scenedebug-panel .sd-item.sel{background:#33405a}.scenedebug-panel .sd-small{opacity:.65;font-size:11px;margin:2px 0}
 .scenedebug-panel .sd-expr{border-top:1px solid #2a2a2e;padding:3px 0}.scenedebug-panel .sd-expr details{border:0;padding:0}.scenedebug-panel .sd-expr summary{font-weight:400;opacity:.7}
+.scenedebug-panel .sd-key{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
 .scenedebug-panel .sd-status{min-height:1em;opacity:.8}.scenedebug-panel .sd-status.err{color:#f88}`,
   );
 }

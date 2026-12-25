@@ -10,12 +10,13 @@ export type MorphMap = Map<string, Array<[THREE.Mesh, number]>>;
 
 /**
  * Parses a head GLB the way the client shows it (meshopt, webp, morph targets). Shared by the avatar and the
- * likeness test renderer (tools/likeness/) so tests see what visitors see.
+ * likeness test renderer (tools/likeness/) so tests see what visitors see. `edit` may change the shape keys first.
  */
-export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/') {
+export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/', edit?: (scene: THREE.Group) => void) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.parseAsync(data, resourcePath);
   const morphs: MorphMap = new Map();
+  edit?.(gltf.scene);
   gltf.scene.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;

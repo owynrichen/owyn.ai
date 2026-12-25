@@ -5,6 +5,7 @@
 //   --out: also writes metrics.json and one CSV of per-frame weights and measurements per clip
 //   --expr <id|all>[:gain]: hold that expression (src/expressions.json) through every clip, at gain x its measured
 //     weights; `all` runs each one in turn and prints the metrics side by side
+//   --pulls <json>: with these changes to its keys (the scene editor's Face pulls)
 //   --clips a,b: only these; --profile owyn|owyn-1|generic: whose way of speaking (src/lipprofile.ts, default owyn)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
@@ -214,7 +215,7 @@ if (process.argv[1]?.endsWith('eval.ts')) {
   const align: Alignments = JSON.parse(readFileSync(ALIGNMENTS, 'utf8'));
   const clips = loadClips().filter((c) => align[c.id] && (!only || only.includes(c.id)));
   const audio = await decodeAll(clips);
-  const head = await loadLandmarks(headFile);
+  const head = await loadLandmarks(headFile, opt('--pulls'));
   const { loadMeshes } = await import('./geom.ts');
   const keys = (await loadMeshes(headFile)).get('head')!.morphTargetDictionary!;
   o.rig = rigOf((k) => k in keys);

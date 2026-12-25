@@ -170,6 +170,9 @@ bag follow. Check the result with `npx tsx tools/lipsync/shapes.ts <glb>` and `t
 `corrSmileSquintRight` (the client sets these; never put them in a recipe). Ranges: `docs/architecture/lipsync-spec.md` §1.4.
 Run it last, on a finished head, with `head_b7_build.py` (`SRC`, `ASSET`). Look at the result with `tools/lipsync/poses.ts`.
 
+To move where or how a key pulls (Owyn's own edits from the scene editor's Face pulls), bake his JSON with
+`tools/blender/face_pulls.py`: `docs/art/pipeline.md`, "head-owyn-b9". Don't resculpt the key by hand.
+
 ## 5. Web budget (mobile-first)
 
 - Triangles: `head` 12–20k, eyes 2 × ≤1k, teeth and gums ≤6k, tongue ≤1.5k (`mouth_parts.py`), hair ≤10k (cards) — total ≤ 35k. Keep `head` ≤ ~12k vertices: morph data scales with vertices × 67 keys.

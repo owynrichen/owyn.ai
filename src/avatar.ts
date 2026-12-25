@@ -9,6 +9,7 @@ import { faceRig, smileOf } from './facerig';
 import { MouthDriver } from './mouth';
 import { NO_PROSODY, type Prosody } from './prosody';
 import { ExpressionDirector } from './expressions';
+import { HeadPulls, PullStore } from './facepulls';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
@@ -207,6 +208,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let model: THREE.Object3D = placeholder;
   let detailLoaded: THREE.Texture | null = null;
   let headUrlNow = '';
+  // shape keys changed by hand (the scene editor's Face pulls), saved per head on this device
+  const pullStore = new PullStore();
+  let pulls: HeadPulls | null = null;
+  let headChanged: () => void = () => {};
   let loadSeq = 0;
   let detailTex: Promise<THREE.Texture | null> | null = null;
   const ready = Promise.resolve(opts.headUrl ?? DEFAULT_HEAD_URL)
@@ -225,7 +230,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const res = await fetch(url);
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
     if (version === 'v2') detailTex ??= loadDetail();
-    const [{ scene: next, morphs: map, hair }, detail] = await Promise.all([res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/')), detailTex]);
+    const saved = pullStore.get(modelOf(url));
+    let edited: HeadPulls | null = null;
+    const edit = (s: THREE.Object3D) => {
+      if (Object.keys(saved).length) (edited = HeadPulls.of(s))?.set(saved);
+    };
+    const [{ scene: next, morphs: map, hair }, detail] = await Promise.all([res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/', edit)), detailTex]);
     if (seq !== loadSeq) {
       disposeModel(next);
       return; // a newer head was asked for meanwhile
@@ -255,6 +265,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     bindEyes(next);
     frameHead(next);
     headUrlNow = url;
+    pulls = edited;
+    headChanged();
     console.info(`${url} loaded: ${map.size} morph targets`);
   }
 
@@ -571,6 +583,17 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     envHost() {
       return version === 'v1' ? null : { renderer, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill };
     },
+    /** the Face pulls panel (src/scenedebug/): the shown head's keys as pulls, made on first use (null: no head) */
+    facePulls: {
+      store: pullStore,
+      name: () => modelOf(headUrlNow),
+      current: () => (morphs ? (pulls ??= HeadPulls.of(model)) : null),
+      /** shows what the store has for this head */
+      refresh: () => pulls?.set(pullStore.get(modelOf(headUrlNow)), true),
+      onHead(fn: () => void) {
+        headChanged = fn;
+      },
+    },
     /** the scene debug editor's handles (src/scenedebug/, debug only) */
     sceneDebugHost() {
       return { renderer, scene, camera, lighting, version, studio, headBox: () => headBox };
@@ -641,5 +664,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     },
   };
 }
+
+const modelOf = (url: string) => url.replace(/^.*\/|\.glb$/g, '');
 
 export type Avatar = ReturnType<typeof createAvatar>;

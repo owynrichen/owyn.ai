@@ -6,7 +6,7 @@ How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/
 
 **Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig) are the current candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig) and b9 (= b7 + a smile that pulls outward) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -348,6 +348,22 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b9: the smile pulls outward (2026-12-24)
+
+b7 with six changed keys (`mouthSmile*`, `cheekSquint*`, `mouthPress*`; owyn-vwb.31). Why, and the numbers:
+[lipsync-spec 1.5](../architecture/lipsync-spec.md#15-the-smiles-direction-since-head-owyn-b9-owyn-vwb31). Everything else is b7's. The
+same steps bake any change Owyn makes in [Face pulls](../architecture/client.md#face-pulls):
+
+1. Save the copied JSON as `tools/blender/pulls/<new head>.json`; copy it and `tools/blender/face_pulls.py` to the share's `scripts/`.
+2. In an **empty** Blender file: `g = {"SHARE": ..., "SRC": "head-owyn-b7", "ASSET": "head-owyn-b9", "PULLS": "<path or JSON>"}`, then exec
+   `face_pulls.py`. `SRC` must be the head the JSON was made on. Load an empty file afterwards.
+3. Fix → optimise → `art-glb.mjs check`.
+4. `npx tsx tools/lipsync/pulls.ts compare <SRC.glb> <json> <ASSET.glb>`: the bake must match what the client showed (b9: within
+   0.05 mm, unchanged keys 0.000), then `npx tsx tools/lipsync/eval.ts --head <ASSET.glb>`.
+
+The maths exists twice (`src/facepulls.ts`, `face_pulls.py`): change both together. b9 has b7's skin; for a newer skin (b8), run step 2 on
+that head with the same JSON, as its keys are b7's.
 
 ## head-owyn-b7 and a12: upper-face rig (2026-12-24)
 

@@ -19,6 +19,9 @@ export type SceneDebugHost = {
   camEnv: CameraEnvControl | null;
   /** for the Expressions panel */
   expressions?: import('../expressions').ExpressionDirector;
+  /** for the Face pulls section */
+  facePulls?: import('../avatar').Avatar['facePulls'];
+  setPose?: import('../avatar').Avatar['setPose'];
   /** the page's settings, for the hair and beard sliders */
   settings?: Settings;
 };

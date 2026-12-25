@@ -17,6 +17,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
 | `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
+| `facepulls.ts` | Shape keys shown and changed as if they were face bones: where, which way, how far, how wide ([Face pulls](#face-pulls)). |
 | `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
@@ -268,6 +269,40 @@ To make tuned values the default, write them into `expressions.json` (a changed 
 under `measured`). Reduced motion keeps the head still and slows onsets; the manual controls still work.
 
 `tools/lipsync/poses.ts` makes clay sheets of single keys or mixes across heads; `tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
+
+### Face pulls
+
+The head has no face bones: every movement is a shape key. The scene editor's **Face pulls** section
+(`src/scenedebug/pulls-panel.ts`) draws 24 of those keys the way bones would look, for the head that is shown: a ball
+where the key pulls (the centre of its movement), an arrow for direction and distance at full weight, and a thicker part of the
+arrow for what is on right now. Orange = smile and cheeks, blue = brows, purple = eyes and nose, red = lips and jaw.
+
+1. Open `?scenedebug=1&debug=1&head=<name>` (add `&clay=skin` for clay) and unfold **Face pulls**. The light handles hide meanwhile.
+2. Drag a ball to move where it pulls, an arrow tip for direction and strength, or use the sliders: up/down, out/in,
+   direction, strength, width. "Both sides" mirrors the change. "Hold it at" shows the selected key alone.
+3. Play an expression or let it speak: everything uses the changed keys. "Heat" colours the skin by mm moved (red = 10),
+   for the selected key or live.
+4. **Copy face pulls** gives JSON, **Import pulls** reads it (a bad paste changes nothing). Changes are saved on the device
+   per head (localStorage `owyn:facepulls`, version 1) and apply without the editor too, so "reset all pulls" before comparing heads.
+
+```json
+{"v":1,"head":"head-owyn-b7","pulls":{"mouthSmileLeft":{"out":5,"turn":-18,"reach":1.2,"strength":1.25}}}
+```
+
+`up`/`out` are mm at 60 mm between the eyes, `turn` degrees in the face's surface (+ = more upward), `strength` and
+`reach` factors. To make a change permanent, bake it into a new head with `tools/blender/face_pulls.py`
+([pipeline](../art/pipeline.md#head-owyn-b9-the-smile-pulls-outward-2026-12-24)). A bake starts from the changes' own head: the baked
+head needs none, and the same JSON on top of it would apply twice.
+
+How `src/facepulls.ts` changes a key: it re-weights the key's own per-vertex movement towards the new point and width,
+turns it about the smoothed surface normal and scales it, so nothing moves that the key didn't move. The rest follows:
+
+- Keys that don't part the lips (all but `jawOpen`, `mouthUpperUp*`, `mouthLowerDown*`) keep the gap between the lips as it was.
+- When `jawOpen` changes, `lipSeal`, `lipTuck` and `lipFlare` take the difference back at the lips, so P/B/M, F/V and
+  CH/SH still work. Those three have no handles.
+- Skin stays out of the eyeballs; beard, brows and hair cards follow; normals are rebuilt for the keys that have them.
+
+A change takes about 40 ms (Mac, headless Chrome), at most once per frame while dragging. Without changes the head's data is untouched.
 
 ## Voice input
 
@@ -1013,6 +1048,10 @@ types, bad colours, duplicate ids and unknown HDRIs):
 - `src/scenedebug/preset.test.ts`: scene presets: every built-in round-trips, defaults, clamping and normalisation,
   rejection of malformed input (bad JSON, format, version, types, colours, ids, duplicates, unknown HDRIs, too many
   lights), `?scene=`/`?preset=` parsing (same-origin `/scenes/` only) and colour temperature.
+- `src/test/facepulls.test.ts`: face pulls on a synthetic face: nothing changes at the defaults, turn, move, strength and
+  width, hair follows, lip contact, the lips' seal over a changed jaw, saving per head, rejection of bad JSON.
+- `npx tsx scripts/check-pulls.ts http://127.0.0.1:<port> [head] [--shot <prefix>]`: opens the section on clay, drags a ball and a
+  tip, holds, copies, reloads, resets and imports. Needs a head in `public/models`.
 - `npx tsx scripts/check-scenedebug.ts http://127.0.0.1:<port> [--shot <prefix>]`: the editor chunk isn't fetched
   without a flag; `?scenedebug=1&clay=1` shows the panel with the rig's lights, loading `gallery` adds the spot,
   backdrop and HDRI, reset restores the rig, a bad import is reported; `?scene=dramatic`, an inline `?preset=` (light
