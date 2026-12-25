@@ -65,6 +65,7 @@ export function renderShell(root: HTMLElement) {
         closer, so Owyn can say hi: nobody is identified and nothing is stored.</p>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
+        <p>Lighting environments from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</p>
       </details>
       <div id="log" class="log"></div>
     </aside>

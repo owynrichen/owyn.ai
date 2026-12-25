@@ -358,7 +358,8 @@ export class ScenePanel {
     };
     src.addEventListener('change', () => {
       const v = src.value;
-      void setEnv(v.startsWith('hdri:') ? { source: 'hdri', hdri: v.slice(5) } : { source: v as 'studio' | 'camera', hdri: undefined }).then(() => this.render());
+      const id = v.slice(5);
+      void setEnv(v.startsWith('hdri:') ? { source: 'hdri', hdri: id, rotation: HDRIS[id]!.rotation, intensity: HDRIS[id]!.intensity } : { source: v as 'studio' | 'camera', hdri: undefined }).then(() => this.render());
     });
     const tone = h('select', {}, ...(['neutral', 'agx', 'aces', 'none'] as ToneMap[]).map((t) => h('option', { value: t, textContent: t, selected: this.rt.tone.operator === t })));
     tone.addEventListener('change', () => this.rt.setTone({ ...this.rt.tone, operator: tone.value as ToneMap }));

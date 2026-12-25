@@ -3,6 +3,7 @@
 // src/settings/menu.ts renders the Settings menu from it. docs/architecture/settings.md is generated from this file
 // (npx tsx scripts/settings-doc.ts).
 
+import hdris from '../../config/hdris.json';
 import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
 
@@ -210,6 +211,11 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },
   { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (e.g. window, gallery, dramatic).', apply: 'reload' },
   { key: 'preset', url: ['preset'], group: 'debug', type: 'string', default: null, maxLength: 20000, label: 'Preset (JSON or /scenes/ path)', help: 'Wins over the scene preset.', apply: 'reload' },
+
+  { key: 'env', url: ['env'], group: 'debug', type: 'enum', default: null, options: [{ value: 'studio', label: 'Procedural studio' }, ...Object.entries(hdris).map(([value, e]) => ({ value, label: e.label }))], label: 'Environment', help: 'What lights and reflects on the face (HDRIs from Poly Haven). Auto: the studio, or the scene preset\'s.', apply: 'reload' },
+  { key: 'envbg', url: ['envbg'], group: 'debug', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Environment as background: blur', help: 'Shows the environment behind the head with this blur. Auto: the page background.', apply: 'reload' },
+  { key: 'envrot', url: ['envrot'], group: 'debug', type: 'number', default: null, min: -180, max: 180, step: 5, unit: '°', label: 'Environment rotation', help: 'Turns the environment about the head.', apply: 'reload' },
+  { key: 'envint', url: ['envint'], group: 'debug', type: 'number', default: null, min: 0, max: 3, step: 0.05, label: 'Environment intensity', help: 'How strongly the environment lights the face. Auto: the environment\'s own default.', apply: 'reload' },
 
   // kiosk
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },

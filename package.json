@@ -11,6 +11,7 @@
     "typecheck": "tsc",
     "fillers": "tsx tools/fillers/generate.ts",
     "art:check-pc": "node tools/check-artpc.mjs",
+    "hdri:fetch": "tsx tools/hdri/fetch.ts",
     "art:paths": "node tools/art-share.mjs paths",
     "art:sync": "node tools/art-share.mjs sync",
     "test": "vitest run",

@@ -1030,12 +1030,30 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
   a tier change resets the key's shadow and map size.
 - **Environment**: the procedural studio (default), the camera-lit env (if the camera is on; the editor sets
   `CameraEnvControl.wanted` and hands its base env via `CameraEnvLight.setBase`, and `rebaseColours()` after the key
-  or fill colour changes so the camera tint starts from the edited colour), or one of five HDRIs; rotation and
+  or fill colour changes so the camera tint starts from the edited colour), or one of the HDRIs below (picking one sets its default rotation and intensity); rotation and
   intensity. Tone mapping operator and exposure.
-- **HDRIs** (`public/scenes/hdri/`, Poly Haven, CC0, credits in `NOTICE`): `studio_small_09`, `lebombo` (living
-  room), `kloofendal_overcast`, `hotel_room` (warm interior), `museum_of_ethnography` (gallery). 512×256 RLE RGBE,
-  370-425 KB each, made from the 1k originals by `node tools/scenedebug/hdr-downscale.mjs in.hdr out.hdr 512`.
-  Fetched only when picked.
+- **HDRIs** (`public/scenes/hdri/`, Poly Haven, CC0; credited in `NOTICE` there and in the page's About panel).
+  The curated list is `config/hdris.json` (Poly Haven asset, label, web width, default `intensity` / `rotation`); it
+  fills the editor's list and the `env` setting. `npm run hdri:fetch` (`tools/hdri/fetch.ts`, `-- <id>` for one)
+  downloads the 1k `.hdr` originals to the NAS share (`owyn.ai-assets/hdri/`, checked by MD5) and writes the web
+  versions: box-filtered RLE RGBE, which three's `HDRLoader` reads and `PMREMGenerator` prefilters in the browser. It
+  sends a User-Agent naming the app, as the [API terms](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md)
+  ask. Budget: 2 MB a file, 12 MB in all (the tool and a test enforce it).
+
+  | `env` | What | Size |
+  | --- | --- | --- |
+  | `studio_small_09`, `soft` | neutral photo studios (soft is low contrast) | 512×256, ~0.4 MB |
+  | `study` | warm wooden lounge | 1024×512, 1.6 MB |
+  | `music` | wooden studio with gear (Poly Haven has no recording studio); dark | 1024×512, 1.6 MB |
+  | `hangar` | hangar with a small plane | 1024×512, 1.7 MB |
+  | `airfield` | disused airfield, clear day | 1024×512, 1.4 MB |
+  | `golden` | golden hour | 1024×512, 1.5 MB |
+  | `kloofendal_overcast` | overcast outdoor | 512×256, ~0.4 MB |
+  | `lebombo`, `hotel_room`, `museum_of_ethnography` | living room, warm interior, gallery | 512×256, ~0.4 MB |
+
+  They are committed rather than fetched at build, so builds and CI need no third-party service and the files are the
+  ones reviewed; the browser fetches one only when it is picked. KTX2/UASTC HDR was left out: it needs an encoder and
+  a transcoder this build doesn't have, and RGBE is small enough.
 - **Scene** (a stub the scenes work, owyn-wkk.2, extends): the background (the page's CSS gradient, a colour, a
   vertical gradient, or the environment with blur and intensity) and backdrop planes (colour, distance behind,
   size; they receive shadows).
@@ -1047,6 +1065,8 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
 `?scene=<built-in name>` applies a built-in preset; `?preset=<URL-encoded JSON>` applies an inline preset;
+`?env=<name>` (`studio` or an HDRI), `?envrot=`, `?envint=` and `?envbg=<blur 0-1>` (the environment as
+background) are applied on top of whatever preset is in effect (settings in the Debug group);
 `?preset=<name>` or `?preset=/scenes/<path>.json` fetches a same-origin file under `/scenes/` (anything else is
 refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the default rig.
 

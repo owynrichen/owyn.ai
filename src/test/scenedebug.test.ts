@@ -72,6 +72,23 @@ const camEnvStub = () => {
   return { wanted: false, debugLine: () => 'camenv off', light: { setBase, rebaseColours, setStrength, opts: { strength: 0.75 }, stats: () => ({ on: true }) } };
 };
 
+describe('?env=', () => {
+  it('is applied over the preset when the editor starts', async () => {
+    const w = world();
+    const api = await startSceneDebug(w.host, Promise.resolve(), new URLSearchParams('scene=dramatic&env=hangar&envbg=0.2'), false);
+    expect(api.runtime.env).toMatchObject({ source: 'hdri', hdri: 'hangar' });
+    expect(api.runtime.background).toMatchObject({ type: 'env', blur: 0.2 });
+    expect(api.runtime.name).toBe('dramatic');
+  });
+
+  it('warns and carries on when the HDRI cannot be loaded', async () => {
+    const w = world();
+    const api = await startSceneDebug(w.host, Promise.resolve(), new URLSearchParams('env=hotel_room'), false);
+    expect(console.warn).toHaveBeenCalledWith('environment not applied:', expect.any(Error));
+    expect(api.runtime.env.source).toBe('studio');
+  });
+});
+
 describe('scene runtime', () => {
   function runtime(extra: Partial<SceneDebugHost> = {}) {
     const w = world(extra);

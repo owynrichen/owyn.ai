@@ -169,6 +169,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   same-origin files under `/scenes/`; everything is validated and clamped (no remote URLs, no unknown HDRIs).
 - Gizmos sit on a 17 cm sphere around the head rather than at the lights' real positions (≈ 2 m, out of frame).
 - HDRIs are 512×256 RGBE (≈ 400 KB each): enough for blurred reflections and a blurred background; Poly Haven CC0.
+  (Extended 2026-12-25, owyn-wkk.7, below.)
 ## 2026-12-23: Tool calling (owyn-5v7.5, owyn-5v7.6)
 
 - **Native OpenAI tool calling** through the existing adapter: Gemma 4 and DeepSeek V4.1 flash on Workers AI both
@@ -530,3 +531,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 
 - 2026-12-25 — Restore the default hair length to 1.5, the original cards without long strands (owyn-9ah.108) — Owyn found the inexpensive thicker long strands looked too thick. Long hair remains available above 1.5; thinner strands are later work (owyn-9ah.109).
 - 2026-12-25 — torch stays at 2.2.2 in the local realism env and its Dependabot alerts are dismissed (owyn-clh.10) — no newer Intel macOS build exists, the env is not shipped or run in CI, and it loads only the libraries' own weights.
+
+- 2026-12-25 — HDRI set from Poly Haven (owyn-wkk.7): web files are committed (hermetic builds, no third-party call at
+  build or run time) and originals stay on the share; RGBE `.hdr`, not KTX2/UASTC HDR (no encoder or transcoder in the
+  build). Places that may be shown as backgrounds are 1024×512 (≈ 1.5 MB), lighting-only ones 512×256.

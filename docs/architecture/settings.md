@@ -183,6 +183,10 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |
 | `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (e.g. window, gallery, dramatic). |
 | `?preset=` | Preset (JSON or /scenes/ path) | string | auto | reload | advanced | Wins over the scene preset. |
+| `?env=` | Environment | `studio` / `studio_small_09` / `soft` / `study` / `music` / `hangar` / `airfield` / `golden` / `kloofendal_overcast` / `lebombo` / `hotel_room` / `museum_of_ethnography` | auto | reload | advanced | What lights and reflects on the face (HDRIs from Poly Haven). Auto: the studio, or the scene preset's. |
+| `?envbg=` | Environment as background: blur | number 0..1 (step 0.05) | auto | reload | advanced | Shows the environment behind the head with this blur. Auto: the page background. |
+| `?envrot=` | Environment rotation | number -180..180 (step 5, °) | auto | reload | advanced | Turns the environment about the head. |
+| `?envint=` | Environment intensity | number 0..3 (step 0.05) | auto | reload | advanced | How strongly the environment lights the face. Auto: the environment's own default. |
 
 ## Kiosk
 

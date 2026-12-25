@@ -12,5 +12,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "server/src", "shared", "tools/likeness", "tools/review", "tools/rating", "tools/overlay", "tools/realism", "e2e"]
+  "include": ["src", "server/src", "shared", "tools/likeness", "tools/hdri", "tools/review", "tools/rating", "tools/overlay", "tools/realism", "e2e"]
 }

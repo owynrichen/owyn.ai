@@ -1,9 +1,15 @@
-HDRIs for the scene debug editor (src/scenedebug/). All from Poly Haven (https://polyhaven.com), licensed CC0 1.0
-(public domain): no attribution required, credited here anyway. Downscaled from the 1k .hdr originals to 512x256
-RGBE (RLE) with tools/scenedebug/hdr-downscale.mjs.
+HDRIs for the lighting environments (src/scenedebug/). All from Poly Haven (https://polyhaven.com), licensed
+CC0 1.0 (public domain): no attribution required, credited here anyway. Written by `npm run hdri:fetch` from
+config/hdris.json (box-filtered from the .hdr originals to RGBE, RLE).
 
-studio_small_09.hdr        Studio Small 09            https://polyhaven.com/a/studio_small_09        Sergej Majboroda
-lebombo.hdr                Lebombo (living room)      https://polyhaven.com/a/lebombo                Greg Zaal
-kloofendal_overcast.hdr    Kloofendal Overcast        https://polyhaven.com/a/kloofendal_overcast    Greg Zaal
-hotel_room.hdr             Hotel Room (warm interior) https://polyhaven.com/a/hotel_room             Greg Zaal
-museum_of_ethnography.hdr  Museum of Ethnography      https://polyhaven.com/a/museum_of_ethnography  Oliksiy Yakovlyev
+studio_small_09.hdr          https://polyhaven.com/a/studio_small_09         Sergej Majboroda
+soft.hdr                     https://polyhaven.com/a/studio_small_08         Sergej Majboroda
+study.hdr                    https://polyhaven.com/a/wooden_lounge           Greg Zaal
+music.hdr                    https://polyhaven.com/a/wooden_studio_01        Alexander Scholten
+hangar.hdr                   https://polyhaven.com/a/small_hangar_02         Sergej Majboroda
+airfield.hdr                 https://polyhaven.com/a/derelict_airfield_01    Alexander Scholten
+golden.hdr                   https://polyhaven.com/a/kiara_8_sunset          Greg Zaal
+kloofendal_overcast.hdr      https://polyhaven.com/a/kloofendal_overcast     Greg Zaal
+lebombo.hdr                  https://polyhaven.com/a/lebombo                 Greg Zaal
+hotel_room.hdr               https://polyhaven.com/a/hotel_room              Greg Zaal
+museum_of_ethnography.hdr    https://polyhaven.com/a/museum_of_ethnography   Oliksiy Yakovlyev
