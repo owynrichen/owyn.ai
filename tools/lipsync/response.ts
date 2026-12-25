@@ -10,10 +10,10 @@ import { renderFaces } from './face.ts';
 export const CACHE = `${homedir()}/.cache/owyn-ai/fit`;
 export const PYTHON = `${homedir()}/.cache/owyn-ai/likeness-py/bin/python`;
 /** a head's lip channels, as the driver applies them */
-export const KEYS = ['jawOpen', 'lipRound', 'mouthPucker', 'lipSpread', 'lipFlare', 'lipUpperUp', 'lipLowerDown', 'lipClosed', 'lipTuck'] as const;
-export const FEATURES = ['gap', 'width', 'outer', 'up', 'chin', 'jawOpen', 'mouthPucker', 'mouthRollLower', 'mouthRollUpper', 'mouthPressLeft', 'mouthSmileLeft', 'mouthFunnel'] as const;
+export const KEYS = ['jawOpen', 'lipRound', 'mouthPucker', 'lipSpread', 'lipFlare', 'lipUpperUp', 'lipLowerDown', 'lipClosed', 'lipTuck', 'lipDrop', 'lipArch', 'lipCover'] as const;
+export const FEATURES = ['gap', 'width', 'outer', 'up', 'chin', 'jawOpen', 'mouthPucker', 'mouthRollLower', 'mouthRollUpper', 'mouthPressLeft', 'mouthSmileLeft', 'mouthFunnel', 'corner', 'upper', 'lower'] as const;
 export type Feature = (typeof FEATURES)[number];
-export type Row = { t: number; bs: Record<string, number>; rot: number[]; pos: number[]; cornerL: number[]; cornerR: number[]; browL: number; browR: number; browIn: number } & Record<'gap' | 'width' | 'outer' | 'up' | 'chin', number>;
+export type Row = { t: number; bs: Record<string, number>; rot: number[]; pos: number[]; cornerL: number[]; cornerR: number[]; browL: number; browR: number; browIn: number } & Record<'gap' | 'width' | 'outer' | 'up' | 'chin' | 'corner' | 'upper' | 'lower', number>;
 export const featuresOf = (r: Row) => FEATURES.map((f) => (f in r ? (r as never as Record<string, number>)[f]! : r.bs[f]!));
 
 export function measureFaces(head: string, weights: Array<Record<string, number>>, name: string): Promise<Array<Row | null>> {
@@ -24,10 +24,10 @@ export function measureFaces(head: string, weights: Array<Record<string, number>
 }
 
 // lengths over which the readings change: the jaw matters most near shut
-const SCALE = [0.25, 1, 1, 1.4, 1, 1.2, 1.2, 0.8, 0.8];
+const SCALE = [0.25, 1, 1, 1.4, 1, 1.2, 1.2, 0.8, 0.8, 1.2, 1.2, 1.2];
 const kernel = (a: ArrayLike<number>, b: ArrayLike<number>) => {
-  let d = 0;
-  for (let i = 0; i < SCALE.length; i++) d += ((a[i]! - b[i]!) / SCALE[i]!) ** 2;
+  let d = 0; // a model made before a key existed doesn't know it
+  for (let i = 0; i < a.length; i++) d += ((a[i]! - b[i]!) / SCALE[i]!) ** 2;
   return 1 / (1 + d / 2); // rational quadratic: smooth, with long tails
 };
 export const vectorOf = (w: Record<string, number>) => KEYS.map((k) => Math.min(1, w[k] ?? 0));
@@ -85,6 +85,9 @@ if (process.argv[2] === 'sample') {
     w.jawOpen = 0.6 * rnd() ** 1.6;
     // a few lip actions at a time, as in speech
     for (const k of KEYS.slice(1)) if (rnd() < 0.35) w[k] = rnd() * (k === 'mouthPucker' ? 0.6 : 1);
+    // the arch goes with rounding, never with shut lips
+    if (w.lipArch && !w.lipRound) w.lipRound = rnd();
+    if (w.lipClosed) delete w.lipArch;
     if (w.lipClosed) w.lipSeal = Math.min(1, w.lipClosed * w.jawOpen / 0.4);
     return w;
   });

@@ -44,7 +44,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `?expressions=` | Automatic expressions | bool | off | live | advanced | Enable automatic expression-library reactions. Off until the upper-face rig is ready; debug expression controls still work. |
-| `?lipProfile=` | Way of speaking | `owyn` / `owyn-1` / `generic` | auto | live | advanced, debug-only | Whose mouth: fitted to how Owyn's own moves, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn. |
+| `?lipProfile=` | Way of speaking | `owyn` / `owyn-2` / `owyn-1` / `generic` | auto | live | advanced, debug-only | Whose mouth: fitted to how Owyn's own moves, the same without the lip arch and drop, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn. |
 | `?lipAhead=` | Anticipation | number 0..300 (step 5, ms) | auto | live | advanced, debug-only | How early the mouth moves before the sound. Auto: the server's LIP_* value. |
 | `?lipAttack=` | Attack | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to reach a viseme. Auto: the server's LIP_* value. |
 | `?lipRelease=` | Release | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to leave a viseme. Auto: the server's LIP_* value. |

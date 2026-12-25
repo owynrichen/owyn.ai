@@ -59,7 +59,7 @@ def main(src, out):
         q = q @ (u @ np.diag([1, 1, np.sign(np.linalg.det(u @ vt))]) @ vt)
         rows.append(dict(
             t=round(t, 4), gap=d(13, 14) / io, width=d(61, 291) / io, outer=d(0, 17) / io, up=d(2, 13) / io, chin=d(2, 152) / io,
-            cornerL=q[291, :2].tolist(), cornerR=q[61, :2].tolist(), browL=float(-q[334, 1]), browR=float(-q[105, 1]), browIn=float(-(q[107, 1] + q[336, 1]) / 2),
+            cornerL=q[291, :2].tolist(), cornerR=q[61, :2].tolist(), corner=float(-(q[291, 1] + q[61, 1]) / 2), upper=float(-q[0, 1]), lower=float(-q[17, 1]), browL=float(-q[334, 1]), browR=float(-q[105, 1]), browIn=float(-(q[107, 1] + q[336, 1]) / 2),
             rot=euler(r.facial_transformation_matrixes[0]), pos=[float(x) for x in np.array(r.facial_transformation_matrixes[0])[:3, 3]],
             bs={c.category_name: round(c.score, 4) for c in r.face_blendshapes[0] if c.category_name != '_neutral'}))
     json.dump(rows, open(out, 'w'))

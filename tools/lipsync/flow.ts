@@ -1,7 +1,7 @@
 // How the mouth moves over time, ours against Owyn's (docs/architecture/lipsync-spec.md 4.3): his reading of the script
 // through our client on the same audio and alignment, read as MediaPipe would read our head (response.ts), then the same
 // temporal measurements on both curves: speed, smoothness, stillness, strokes, spectrum, lead and shape.
-// Usage: npx tsx tools/lipsync/flow.ts [--profiles owyn,generic] [--model response-b5] [--opts '{"smoothMs":18}'] [--json <file>]
+// Usage: npx tsx tools/lipsync/flow.ts [--profiles owyn,generic] [--model response-b11] [--opts '{"smoothMs":18}'] [--json <file>]
 //   --render <head.glb>: measure clay renders of the whole reading instead of using the model (minutes)
 // Inputs are private (fit.ts); only the aggregates printed here may leave the machine.
 import { writeFileSync } from 'node:fs';
@@ -216,7 +216,7 @@ if (process.argv[1]?.endsWith('flow.ts')) {
   const args = process.argv.slice(2);
   const opt = (k: string, d: string) => (args.includes(k) ? args[args.indexOf(k) + 1]! : d);
   const r = loadReading();
-  const m = loadResponse(opt('--model', 'response-b5'));
+  const m = loadResponse(opt('--model', 'response-b11'));
   const extra = JSON.parse(opt('--opts', '{}')) as Partial<LipSyncOptions>;
   const table: Record<string, Record<string, Flow>> = {};
   const curves: Record<string, number[][]> = { his: r.his };

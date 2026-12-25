@@ -50,6 +50,9 @@ export function row(t: number, s = { gap: 0, width: 0, pucker: 0 }, bs: Record<s
     outer: 0.3 + s.gap,
     up: 0.2 - s.gap / 4,
     chin: 1 + s.gap,
+    corner: -1.8 - s.pucker / 10,
+    upper: -1.7 - s.pucker / 15,
+    lower: -2.2 - s.gap,
   };
 }
 
@@ -65,8 +68,9 @@ function wav(seconds: number, loud: (t: number) => boolean) {
 export function response() {
   const x = KEYS.map((_, i) => KEYS.map((__, j) => (i === j ? 0.6 : 0)));
   const effect: Record<string, Partial<Record<(typeof FEATURES)[number], number>>> = {
-    jawOpen: { gap: 0.5, chin: 0.4, jawOpen: 0.5 }, lipRound: { width: -0.2 }, mouthPucker: { mouthPucker: 0.8, width: -0.2 },
+    jawOpen: { gap: 0.5, chin: 0.4, jawOpen: 0.5, lower: -0.5 }, lipRound: { width: -0.2 }, mouthPucker: { mouthPucker: 0.8, width: -0.2 },
     lipSpread: { width: 0.15 }, lipUpperUp: { up: 0.1 }, lipLowerDown: { outer: 0.1 }, lipClosed: { gap: -0.2 },
+    lipDrop: { corner: -0.15, upper: -0.1 }, lipCover: { lower: 0.1, gap: -0.1 },
   };
   const alpha = KEYS.map((k) => FEATURES.map((f) => effect[k]?.[f] ?? 0));
   const mean = FEATURES.map((f) => (f === 'width' ? 1 : 0.1));
@@ -84,7 +88,7 @@ export function readingInVfs() {
   });
   // MediaPipe finds no face in some frames
   vfs.put(`${CACHE}/reading.json`, [null, ...rows]);
-  vfs.put(`${CACHE}/response-b5.json`, response());
+  vfs.put(`${CACHE}/response-b11.json`, response());
   vfs.put(`${CACHE}/response.json`, response());
   return { phones, seconds, rows };
 }
