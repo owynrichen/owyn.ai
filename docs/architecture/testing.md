@@ -42,7 +42,8 @@ Excluded, and nothing else (add a reason here and in `vitest.config.ts` for any 
 | `*.test.*`, `test/` folders, `*.d.ts` | Tests, their helpers and type declarations |
 | `scripts/check-*.ts`, `scripts/smoke-*.ts` | Verification harnesses run by hand against real Chrome, a running server or live providers. They are test code; mocking the thing they check would prove nothing |
 
-Python (Blender) scripts aren't counted: V8 measures only JavaScript and TypeScript. The browser smoke tests don't add
+Python scripts aren't counted: V8 measures only JavaScript and TypeScript. The realism suite's have self-tests on synthetic images, run by
+hand on the Mac: `tools/likeness/realism_test.py` and `tools/realism/texture.py --self-test`. The browser smoke tests don't add
 to the figures. Shader code is checked for what it injects, not for what it draws.
 
 ## Browser smoke tests

@@ -8,10 +8,10 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { makePairs, page, selectViews, TOPICS, viewsOf, type Run, type Session, type Topic } from './lib.ts';
+import { headKey, makePairs, page, selectViews, TOPICS, viewsOf, type Run, type Session, type Topic } from './lib.ts';
 import { readJson, reviewDir, root } from './share.ts';
 
-type Results = { date: string; glb: string; glbSha256: string; shading?: string; skinOff?: string; renderer: string };
+type Results = { date: string; glb: string; glbSha256: string; shading?: string; skinOff?: string; look?: string; renderer: string };
 
 const { values: o } = parseArgs({
   options: {
@@ -60,9 +60,9 @@ function resolve(name: string): string {
 const ids = names.map(resolve);
 const runs: Run[] = ids.map((id) => {
   const r = results(id)!;
-  return { id, head: r.glb.replace(/\.glb$/, ''), glbSha256: r.glbSha256, shading: r.shading ?? 'v1', renderer: r.renderer.includes('GPU') ? 'GPU' : 'SwiftShader' };
+  return { id, head: r.glb.replace(/\.glb$/, ''), glbSha256: r.glbSha256, shading: r.shading ?? 'v1', renderer: r.renderer.includes('GPU') ? 'GPU' : 'SwiftShader', ...(r.look ? { look: r.look } : {}) };
 });
-if (new Set(runs.map((r) => r.glbSha256)).size < runs.length) fail('two of these runs are the same GLB');
+if (new Set(runs.map(headKey)).size < runs.length) fail('two of these runs show the same head');
 if (!o['allow-mixed'] && new Set(runs.map((r) => `${r.shading} ${r.renderer}`)).size > 1)
   fail(`runs differ in shading or renderer, so are not comparable (--allow-mixed overrides): ${runs.map((r) => `${r.id} ${r.shading} ${r.renderer}`).join('; ')}`);
 

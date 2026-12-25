@@ -502,3 +502,16 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-25 — Image signatures are verified in `promote.yml` (and weekly), not by an admission controller in the cluster; the Grafana dashboard has its own Argo CD project limited to ConfigMaps in `default`, rather than widening the app's project (owyn-clh.8.13, owyn-clh.9).
 
 - 2026-12-25: realism baseline refreshed for Owyn's hair values. `beard.edgeJagMm` 2.74 -> 3.43 follows beard density alone (0.45: 3.4; 0.55: 1.85; 0.75: 0.59; cheek line and length have no effect), so it is the sparser beard he chose, not the edge treatment. Long hair just past the card limit draws 15 % of the strands (render +1 call, +25k triangles, not +1.1 million).
+
+## 2026-12-25: a repeatable realism suite, its nightly job, the loop and the publish gate (owyn-9ah.71, .72, .73)
+
+- **Pose comes from bald clay, not from what the head looks like.** Hair, beard and skin used to move the landmarks, so a change of
+  beard shading "regressed" the eyelids. Outliers are weighted down instead of dropping fixed landmarks, because which ones miss
+  depends on the head.
+- **Noise is measured between runs that should be equal, and kept in a data file**, not typed into the checklist.
+- **Photos are converted from Display P3.** Every saturation verdict from before 2026-12-25 was about 0.26 (log2) too high.
+- **The nightly runs on the Mac, from its own clone, without push rights.** The art PC's card is shared with wiz-war, launchd can't read
+  `~/Documents`, and an unattended job shouldn't write to a public repo. An agent commits the history with `--report`.
+- **The loop doesn't start Blender builds and doesn't touch values Owyn set himself** unless named. It proposes; he decides.
+- **A third of the photos never steers the loop.** With nine photos that is little evidence, but it catches a texture fitted to one picture.
+- **An override can skip checks, never the approval or the budgets**, and it is stored with the head in `data/art/live-head.json`.

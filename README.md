@@ -93,6 +93,9 @@ npm run test:coverage # the same with a coverage report and floor (docs/architec
 npm run test:browser  # headless Chrome smoke tests of the client against a mock server
 npm run realism:smoke # the CI realism check: the committed head in clay vs data/art/realism-baseline.json
 npm run realism:baseline # refresh that baseline after an intended change
+npm run realism:full  # the full realism suite against Owyn's photos (Mac with the share)
+npm run realism:loop  # tune a head's skin and shading by numbers, then stop for Owyn
+npm run head:publish  # the only way to replace public/models/head.glb
 npm run build         # production client in dist/
 ```
 
@@ -147,7 +150,7 @@ Privacy rules:
 | [docs/architecture/local-engines.md](docs/architecture/local-engines.md) | Options for running STT, LLM and TTS locally |
 | [docs/art/pipeline.md](docs/art/pipeline.md) | Photos and scan to web head |
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
-| [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, findings, and the improvement-loop spec |
+| [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, nightly job, improvement loop and publish gate |
 | [docs/art/hair-and-beard-spec.md](docs/art/hair-and-beard-spec.md) | Hair and beard grooming, rendering, motion |
 | [docs/art/hair-tech.md](docs/art/hair-tech.md) | First-round hair research (superseded for planning) |
 | [docs/art/humanoit-evaluation.md](docs/art/humanoit-evaluation.md) | Evaluation of an external character tool |

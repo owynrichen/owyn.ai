@@ -15,5 +15,5 @@ if (!existsSync(dir)) {
   process.exit(1);
 }
 const { items, other } = collect(dir, JSON.parse(run('bd', ['list', '--all', '--limit', '0', '--json'])) as Bead[]);
-writeFileSync(join(dir, 'index.html'), render({ items, other }));
+writeFileSync(join(dir, 'index.html'), render({ items, other }, new Date(), existsSync(join(dir, 'realism/index.html'))));
 console.log(`✓ ${join(dir, 'index.html')}: ${items.filter((i) => !i.done).length} pending, ${items.filter((i) => i.done).length} done`);

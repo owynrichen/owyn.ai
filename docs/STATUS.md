@@ -8,7 +8,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - Voice and typed conversation, session protocol 3: Flux streaming STT with a Nova-3 fallback, Gemma 4 with a DeepSeek
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
-- Head `head-owyn-a9` as `/models/head.glb`, lip-sync tier A, camera look-at with multi-person attention, attract mode,
+- <!-- live-head -->Live head: `head-owyn-a9` (sha256 `13fa74d6192a`, since 2026-12-23), as `public/models/head.glb`.<!-- /live-head -->
+- Lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
   (`docs/architecture/tools.md`, "News").
@@ -52,8 +53,9 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
-- Realism (`docs/art/realism-loop.md`): b8 passes every skin check, now including whether the eyes and mouth have his detail; `beard.height` is its last blocking
-  failure (owyn-9ah.94).
+- Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac once installed, a loop tunes knobs and stops for Owyn, and
+  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b8 and b10 fail three blocking checks: beard height, and
+  two around the eyes that sit at their limits.
 
 ## Waiting on Owyn
 

@@ -176,6 +176,7 @@ article{border:1px solid #333;border-radius:8px;padding:0 16px 12px;margin:16px 
 .questions li{margin:4px 0} .description{white-space:pre-wrap;color:#aaa} .reason{color:#9c9}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+iframe{width:100%;height:420px;border:1px solid #333;border-radius:8px}
 figure{margin:0;min-width:0} img,video{display:block;width:100%;background:#000} .grid img,.grid video{height:300px;object-fit:contain}
 figcaption{color:#888;font-size:12px;overflow-wrap:anywhere} summary{cursor:pointer;margin:8px 0}
 #box{position:fixed;inset:0;background:#000e;overflow:auto;display:flex} #box[hidden]{display:none}
@@ -201,7 +202,8 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') show(at - 1);
 });`;
 
-export function render({ items, other }: ReturnType<typeof collect>, generated = new Date()): string {
+/** `realism`: show the realism job's own page (tools/realism/report.ts), which is rewritten without this one */
+export function render({ items, other }: ReturnType<typeof collect>, generated = new Date(), realism = false): string {
   const pending = items.filter((i) => !i.done);
   const done = items.filter((i) => i.done);
   return `<!doctype html>
@@ -211,6 +213,7 @@ export function render({ items, other }: ReturnType<typeof collect>, generated =
 <p class="muted">Generated ${generated.toISOString().slice(0, 16).replace('T', ' ')} UTC by <code>npm run review:index</code></p>
 <ul>${pending.map((i) => `<li><a href="#${esc(i.bead?.id ?? i.folders[0]!.name)}">${esc(i.title)}</a></li>`).join('')}</ul>
 ${pending.map(itemHtml).join('\n')}
+${realism ? '<details open><summary>Realism suite (updated by the nightly job)</summary><iframe src="realism/index.html" title="Realism suite"></iframe></details>' : ''}
 <details><summary>Done (${done.length})</summary>${done.map(itemHtml).join('\n')}</details>
 <details><summary>Other folders, no review asked (${other.length})</summary>${other.map((f) => `<details><summary>${esc(f.name)}</summary><section>${folderHtml(f)}</section></details>`).join('\n')}</details>
 <div id="box" hidden><img alt=""><p></p></div>
