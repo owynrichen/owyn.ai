@@ -201,6 +201,22 @@ Against his own video (`tools/lipsync/smile.py`, MediaPipe on both, clay renders
 Still different: b9's corners rise less than his (by 0.6 to 3.9 mm), "agree" goes 16° too far outward, and the lower lid rises up to 1.8 mm where his
 rises up to 1.1. Lip-sync is unchanged: P/B/M closed 100 %, F/V 95.5 %, CH/SH 95.2 % on both heads, and
 also with extreme pulls on the jaw and smile (`eval.ts --pulls <json>`). Rounded width 78.5 to 78.8 %; the rest is within noise.
+
+**head-owyn-b10** has Owyn's own changes on top of b9 (owyn-vwb.32). At weight 1 the left corner moves 5.2 out / 2.3 up / 5.1 back:
+23° from the front, 17° along the face. In the expressions, against the same video:
+
+| | Owyn | b9 | b10 |
+|---|---|---|---|
+| warm | 5.7 / 10.2, 61° | 5.6 / 7.1, 52° | 4.7 / 3.7, 38° |
+| polite | 3.4 / 6.9, 64° | 2.5 / 4.2, 59° | 2.7 / 2.8, 46° |
+| amused | 8.5 / 11.3, 53° | 6.2 / 8.5, 54° | 3.5 / 2.4, 35° |
+| grin | 8.1 / 8.8, 48° | 5.7 / 8.2, 55° | 1.5 / 1.4, 43° |
+| proud | 8.7 / 10.8, 51° | 6.6 / 8.0, 50° | 3.8 / 2.6, 35° |
+| agree | 4.0 / 9.1, 67° | 4.2 / 5.2, 51° | 2.7 / 2.7, 45° |
+
+So b10 is further from the video than b9 in every one of these, most of all where `mouthUpperUp*` joins in (amused, grin, proud).
+It is what he tuned by eye; whether it holds in the expressions is a question in his review. Lip-sync is as b9's.
+
 To change pulls by hand: [Face pulls](client.md#face-pulls).
 
 ## 2. State of the art (checked 2026-12-23)

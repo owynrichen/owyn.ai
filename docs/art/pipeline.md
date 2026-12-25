@@ -6,7 +6,7 @@ How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/
 
 **Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) and b9 (= b7 + a smile that pulls outward) are the current candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) and b10 (= b9 + Owyn's own face pulls, on b8's skin) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -349,6 +349,17 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
+## head-owyn-b10: Owyn's face pulls on b8's skin (2026-12-24)
+
+b9 with the changes Owyn made in Face pulls (`mouthSmile*`, `mouthPress*`, `mouthUpperUp*`; owyn-vwb.32,
+`tools/blender/pulls/head-owyn-b10.json`) and b8's skin image. Built with the b9 steps below, plus `"SKIN": "head-owyn-b8"`:
+`SRC` head-owyn-b9 (the head he tuned), `ASSET` head-owyn-b10.
+
+- The bake is within 0.057 mm of what the editor showed. Every other stream of the raw GLB is identical to b9's, the skin to b8's.
+- Lip-sync evaluation: P/B/M 100 %, F/V 95.5 %, CH/SH 95.2 %, as b9. Mouth holes: 0 px.
+- The smile is flatter and smaller than b9's: [lipsync-spec 1.5](../architecture/lipsync-spec.md#15-the-smiles-direction-since-head-owyn-b9-owyn-vwb31).
+- GLB 3.80 MB, sha256 `0f58d5469d9a`.
+
 ## head-owyn-b9: the smile pulls outward (2026-12-24)
 
 b7 with six changed keys (`mouthSmile*`, `cheekSquint*`, `mouthPress*`; owyn-vwb.31). Why, and the numbers:
@@ -362,8 +373,8 @@ same steps bake any change Owyn makes in [Face pulls](../architecture/client.md#
 4. `npx tsx tools/lipsync/pulls.ts compare <SRC.glb> <json> <ASSET.glb>`: the bake must match what the client showed (b9: within
    0.05 mm, unchanged keys 0.000), then `npx tsx tools/lipsync/eval.ts --head <ASSET.glb>`.
 
-The maths exists twice (`src/facepulls.ts`, `face_pulls.py`): change both together. b9 has b7's skin; for a newer skin (b8), run step 2 on
-that head with the same JSON, as its keys are b7's.
+The maths exists twice (`src/facepulls.ts`, `face_pulls.py`): change both together. b9 has b7's skin. To take a newer skin
+from another head, add `"SKIN": "<head>"` in step 2.
 
 ## head-owyn-b7 and a12: upper-face rig (2026-12-24)
 

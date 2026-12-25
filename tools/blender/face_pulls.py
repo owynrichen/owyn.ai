@@ -2,6 +2,7 @@
 
 g = {"SHARE": ..., "SRC": "head-owyn-b8", "ASSET": "head-owyn-b9", "PULLS": "<the pasted JSON, or a path to it>"}
 exec(open(f"{SHARE}/scripts/face_pulls.py").read(), g)
+Optional "SKIN": "head-owyn-b8": take the skin image from that head's source/<SKIN>.blend instead of SRC's.
 Run in an empty Blender file. Changes the pulled keys on the head (with lipSeal, lipTuck and lipFlare when the jaw changed),
 changes the hair cards' copies with them, exports and saves source/<ASSET>.blend; load an empty file afterwards (the skin image is
 Owyn's face). Everything else is SRC's. Then on the Mac: art-glb.mjs fix -> gltf-transform optimize -> check (owyn-export),
@@ -129,7 +130,7 @@ def remap(key, F, d, h, e):
     return out, gain
 
 
-def _run(SHARE, SRC, ASSET, PULLS):
+def _run(SHARE, SRC, ASSET, PULLS, SKIN=None):
     import bpy
     text = PULLS if PULLS.lstrip().startswith("{") else open(PULLS).read()
     file = json.loads(text)
@@ -205,6 +206,17 @@ def _run(SHARE, SRC, ASSET, PULLS):
         kb[k].data.foreach_set("co", (base + back(d)).ravel())
         kb[k].value = 0.0
     head.data["face_pulls"] = text
+    if SKIN:
+        with bpy.data.libraries.load(f"{SHARE}/source/{SKIN}.blend", link=False) as (src, dst):
+            dst.images = [i for i in src.images if i == f"{SKIN}-skin"]
+        img, = dst.images
+        node = [n for n in head.active_material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image][0]
+        old = node.image
+        assert img.packed_file and tuple(img.size) == tuple(old.size)
+        node.image = img
+        bpy.data.images.remove(old)
+        img.name = f"{ASSET}-skin"
+        info["skin"] = SKIN
     head.data.update()
     x = {"SHARE": SHARE, "ASSET": ASSET, "SAVE": globals().get("SAVE", True), "ATTRS": True, "PREVIEW_GLB": False}
     exec(open(f"{SHARE}/scripts/head_a3_export.py").read(), x)
@@ -212,4 +224,4 @@ def _run(SHARE, SRC, ASSET, PULLS):
 
 
 if "ASSET" in globals():
-    result = _run(globals().get("SHARE", "Y:/owyn.ai-assets"), globals()["SRC"], globals()["ASSET"], globals()["PULLS"])
+    result = _run(globals().get("SHARE", "Y:/owyn.ai-assets"), globals()["SRC"], globals()["ASSET"], globals()["PULLS"], globals().get("SKIN"))

@@ -36,7 +36,9 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - `head-owyn-b9` (b7 + a smile that pulls outward, owyn-vwb.31) and the scene editor's Face pulls: review owyn-7av; clay before/after in
   `owyn.ai-assets/review/face-pulls/`.
 - `head-owyn-b8` (b7 with his own skin detail around the eyes and mouth; owyn-9ah.94): review owyn-9ah.98. b9 doesn't have
-  this skin yet (owyn-9ah.102).
+  this skin; b10 does.
+- `head-owyn-b10` (b9 + Owyn's own face pulls, on b8's skin; owyn-vwb.32): review owyn-8yo; clay before/after in
+  `owyn.ai-assets/review/head-owyn-b10/`.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).

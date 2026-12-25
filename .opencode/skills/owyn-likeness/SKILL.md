@@ -171,7 +171,7 @@ bag follow. Check the result with `npx tsx tools/lipsync/shapes.ts <glb>` and `t
 Run it last, on a finished head, with `head_b7_build.py` (`SRC`, `ASSET`). Look at the result with `tools/lipsync/poses.ts`.
 
 To move where or how a key pulls (Owyn's own edits from the scene editor's Face pulls), bake his JSON with
-`tools/blender/face_pulls.py`: `docs/art/pipeline.md`, "head-owyn-b9". Don't resculpt the key by hand.
+`tools/blender/face_pulls.py`: `docs/art/pipeline.md`, "head-owyn-b9" (add `SKIN` to take the skin from another head). Don't resculpt the key by hand.
 
 ## 5. Web budget (mobile-first)
 
