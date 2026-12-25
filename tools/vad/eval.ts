@@ -206,8 +206,11 @@ function scenes(): Scene[] {
   return out;
 }
 
+// a plain loop: Int16Array.from with a mapper is ~20x slower, and every config of a sweep converts every scene
 function toPcm16(x: Float32Array) {
-  return Int16Array.from(x, (v) => Math.round(Math.max(-1, Math.min(1, v)) * 32767));
+  const out = new Int16Array(x.length);
+  for (let i = 0; i < x.length; i++) out[i] = Math.round(Math.max(-1, Math.min(1, x[i]!)) * 32767);
+  return out;
 }
 
 /** Replays precomputed window probabilities in step with the frames fed (as the worker would, with no lag). */
