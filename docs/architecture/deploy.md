@@ -50,7 +50,8 @@ CI (`.github/workflows/ci.yml`): `check` (typecheck + unit tests with [coverage]
 stored numbers, [CI smoke](../art/realism-loop.md#ci-smoke)) and `browser` ([browser smoke tests](testing.md#browser-smoke-tests))
 run on PRs and pushes; on pushes to `main`, once all pass, `image` pushes
 `ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`, after a Trivy
-scan of the built image passes. `security.yml` scans for secrets and vulnerable packages
+scan of the built image passes, then signs the pushed digest with cosign
+([security.md](security.md#supply-chain-githubworkflows)). `security.yml` scans for secrets and vulnerable packages
 ([security.md](security.md#supply-chain-githubworkflows)). The
 package must be public so the cluster pulls it without `imagePullSecrets`.
 
@@ -58,7 +59,8 @@ package must be public so the cluster pulls it without `imagePullSecrets`.
 
 1. Push to `main` -> CI publishes the image.
 2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). It runs `kustomize edit set image`
-   with the tag and its digest in `deploy/k8s/overlays/prod` and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
+   with the tag and its digest in `deploy/k8s/overlays/prod`, after verifying that CI signed that digest (images built
+   before signing was added can't be promoted; roll back to one by reverting its deploy commit), and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
    gets a branch ruleset, switch to a deploy key that can bypass it (as wiz-war does).
 3. Argo CD (`owyn-ai-prod`, auto-sync with prune + self-heal) rolls the Deployment. Rollback = revert the deploy
    commit.

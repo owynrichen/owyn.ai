@@ -411,7 +411,14 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   the images prod runs. It reports; it doesn't block `image`.
 - **`ci.yml`** scans the built image with Trivy before publishing it (fixable high and critical fail the build).
 - **Dependabot** opens weekly update PRs. `@mediapipe/tasks-vision` and `three` are bumped by hand.
-- **`promote`** writes the tag with its digest, so what runs is exactly what was scanned.
+- **Signatures.** `ci.yml` signs the pushed digest with cosign, keyless: the certificate names this repo's `ci.yml` on
+  `main` (GitHub's OIDC token), and no signing key is stored anywhere. The signature is also recorded in the public
+  Rekor log.
+- **`promote`** verifies that signature (`scripts/verify-image.sh`) and writes the tag with its digest, so what runs is
+  exactly what CI scanned and signed. The weekly `security.yml` run verifies the digest the prod overlay pins.
+- **No admission check in the cluster.** Verifying signatures at admission needs a controller (Sigstore
+  policy-controller or Kyverno) on a small shared cluster, and it would not stop someone who can push to `main` (they
+  can change the policy too). Revisit if anything besides `promote` starts choosing images.
 - **Argo CD** may only create the kinds the overlays use, in the two namespaces (`deploy/k8s/argocd/project.yaml`): no
   RBAC, Jobs or cluster-wide objects besides Namespace.
 

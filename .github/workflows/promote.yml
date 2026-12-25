@@ -53,6 +53,12 @@ jobs:
           if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then echo "no digest for $TAG"; exit 1; fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
+      - run: scripts/install-scanner.sh cosign
+      - name: Verify the image's signature (signed by CI on main)
+        env:
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: scripts/verify-image.sh "ghcr.io/owynrichen/owyn.ai@$DIGEST"
+
       - name: Install kustomize
         run: |
           mkdir -p "$HOME/bin"

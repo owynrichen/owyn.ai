@@ -58,6 +58,9 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/install-scanner.sh trivy
+      - run: scripts/install-scanner.sh cosign
+      - name: verify the signature of the deployed owyn.ai image
+        run: scripts/verify-image.sh "ghcr.io/owynrichen/owyn.ai@$(sed -n 's/^- digest: //p' deploy/k8s/overlays/prod/kustomization.yaml)"
       - name: scan what the prod overlays pin (fixable high and critical)
         run: |
           status=0
