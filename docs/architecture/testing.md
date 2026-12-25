@@ -13,6 +13,11 @@ The `tools/` and `scripts/` commands do their work on import, so their tests run
 (`runScript`: sets argv, catches `process.exit`) and mock the browser, child processes, network and any write into the
 repo.
 
+The 3D, camera and scene-editor suites run real three.js in Node on a synthetic head (`src/test/synth-head.ts`; no
+photos or scan). Only what needs a GPU or browser is stood in for (`src/test/fake-webgl.ts`: renderer, PMREM, canvas
+context; loaders, `Worker`, MediaPipe). Shaders are checked by running `onBeforeCompile` on three's own shader
+source; what they draw is left to `tools/realism` and the browser.
+
 ## Coverage
 
 `npm run test:coverage` runs the same tests with V8 coverage (`@vitest/coverage-v8`) and writes `coverage/` (gitignored;

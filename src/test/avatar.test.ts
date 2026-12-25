@@ -1,0 +1,382 @@
+// @vitest-environment jsdom
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createAvatar, type Avatar, type AvatarOptions } from '../avatar';
+import { PULLS_KEY, PULLS_VERSION } from '../facepulls';
+import { FakeRenderer } from './fake-webgl';
+import { synthHead } from './synth-head';
+
+const gltf = vi.hoisted(() => ({ make: null as unknown as (data: ArrayBuffer) => Promise<unknown> }));
+vi.mock('three', async (load) => {
+  const actual = await load<typeof THREE>();
+  const fake = await import('./fake-webgl');
+  return { ...actual, WebGLRenderer: fake.FakeRenderer, PMREMGenerator: fake.FakePMREM };
+});
+vi.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({
+  GLTFLoader: class {
+    setMeshoptDecoder() {
+      return this;
+    }
+    async parseAsync(data: ArrayBuffer) {
+      return { scene: await gltf.make(data) };
+    }
+  },
+}));
+
+let now = 0;
+let container: HTMLElement;
+let renderer: FakeRenderer;
+let served: string[] = [];
+let resize: () => void = () => {};
+let coarse = false;
+
+beforeEach(() => {
+  now = 1000;
+  served = [];
+  coarse = false;
+  localStorage.clear();
+  gltf.make = async () => synthHead({ beard: false }); // strands are grown in strands.test.ts
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.spyOn(console, 'info').mockImplementation(() => {});
+  vi.spyOn(Math, 'random').mockReturnValue(0.2);
+  vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => new THREE.Texture());
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse') && coarse }));
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(fn: () => void) {
+      resize = fn;
+    }
+    observe() {}
+  });
+  vi.stubGlobal('fetch', async (url: string) => {
+    served.push(url);
+    if (url.includes('missing')) return new Response('nope', { status: 404 });
+    if (url.includes('spa')) return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+    return new Response(new ArrayBuffer(8));
+  });
+  container = document.body.appendChild(document.createElement('div'));
+  Object.defineProperty(container, 'clientWidth', { value: 800, configurable: true });
+  Object.defineProperty(container, 'clientHeight', { value: 600, configurable: true });
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function make(opts: AvatarOptions = {}) {
+  const a = createAvatar(container, { tier: 'low', ...opts });
+  renderer = FakeRenderer.last;
+  renderer.domElement.setPointerCapture = () => {};
+  Object.defineProperty(renderer.domElement, 'clientWidth', { value: 800 });
+  await a.ready;
+  return a;
+}
+/** runs `n` animation frames of `ms` */
+function frames(n: number, ms = 1000 / 60) {
+  for (let i = 0; i < n; i++) {
+    now += ms;
+    renderer.loop!();
+  }
+}
+const scene = (a: Avatar) => a.sceneDebugHost().scene;
+const head = (a: Avatar) => scene(a).getObjectByName('head') as THREE.Mesh;
+const weight = (a: Avatar, key: string) => head(a).morphTargetInfluences![head(a).morphTargetDictionary![key]!]!;
+
+// the skin bake runs for real, slow under coverage
+describe('avatar', { timeout: 30000 }, () => {
+  it('loads the head, frames it and draws each frame', async () => {
+    const a = await make({ tier: 'auto' });
+    expect(served).toEqual(['/models/head.glb']);
+    expect(container.querySelector('canvas.avatar-canvas')).toBe(a.canvas);
+    expect(renderer.size).toEqual([800, 600]);
+    const host = a.sceneDebugHost();
+    expect(host.camera.aspect).toBeCloseTo(800 / 600);
+    expect(host.camera.position.z).toBeGreaterThan(host.headBox().max.z);
+    frames(3);
+    expect(renderer.renders.at(-1)!.scene).toBe(host.scene);
+    expect(a.stats()).toMatchObject({ head: 'glb', drawCalls: 3, triangles: 99, pixelRatio: 1 });
+    expect(a.stats().morphs).toBeGreaterThan(10);
+    expect(a.stats().shading).toMatch(/^v2 high \(auto\)/);
+    expect(a.rig()).toBeTruthy();
+    const onFrame = vi.fn();
+    a.onFrame(onFrame);
+    frames(1);
+    expect(onFrame).toHaveBeenCalledWith(expect.closeTo(1 / 60, 4));
+  });
+
+  it('keeps a placeholder head when the GLB is missing or the server answers with a page, and still animates it', async () => {
+    for (const url of ['/models/missing.glb', '/models/spa.glb']) {
+      const a = createAvatar(container, { headUrl: Promise.resolve(url) });
+      renderer = FakeRenderer.last;
+      expect(await a.ready).toBe(false);
+      expect(a.stats()).toMatchObject({ head: 'placeholder', morphs: 0 });
+      a.setVisemes({ jawOpen: 1, mouthPucker: 0.5 });
+      frames(20);
+      const mouth = scene(a).getObjectByName('eye-L')!.parent!.children[1]!;
+      expect(mouth.scale.y).toBeGreaterThan(1);
+      expect(a.mouthDebug().jawOpen).toBeGreaterThan(0.5);
+      expect(a.facePulls.current()).toBeNull();
+      expect(a.eyesInPage()).toHaveProperty('x');
+    }
+  });
+
+  it('puts speech and expression weights on the head, and takes them off again', async () => {
+    const a = await make();
+    a.setVisemes({ jawOpen: 0.8, lipClosed: 0 }, 20);
+    frames(30);
+    expect(weight(a, 'jawOpen')).toBeGreaterThan(0.3);
+    expect(a.mouthDebug().jawOpen).toBeGreaterThan(0.3);
+    a.setVisemes({});
+    frames(120);
+    expect(weight(a, 'jawOpen')).toBeLessThan(0.1);
+    expect(a.mouthDebug()).toEqual({});
+  });
+
+  it('holds exactly a debug pose, with the head and eyes still, until it is cleared', async () => {
+    const a = await make();
+    a.setPose({ jawOpen: 0.7, browInnerUp: 2 }, { yaw: 30, zoom: 2 });
+    a.setState('speaking');
+    frames(10);
+    expect(weight(a, 'jawOpen')).toBeCloseTo(0.7);
+    expect(weight(a, 'browInnerUp')).toBe(1);
+    expect(weight(a, 'eyeBlinkLeft')).toBe(0);
+    const pivot = head(a).parent!.parent!.parent!;
+    expect(pivot.rotation.y).toBeCloseTo(THREE.MathUtils.degToRad(30));
+    expect(pivot.rotation.z).toBe(0);
+    expect(a.viewDebug().zoom).toBe(2);
+    expect(scene(a).getObjectByName('eye-L')!.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0);
+    a.setPose(null);
+    a.setPose({ jawOpen: 0.1 });
+    frames(1);
+    expect(weight(a, 'browInnerUp')).toBeLessThan(0.1);
+  });
+
+  it('turns the eyes to a look-at target and back to the viewer', async () => {
+    const a = await make();
+    const eye = () => new THREE.Euler().setFromQuaternion(scene(a).getObjectByName('eye-L')!.quaternion, 'YXZ').y;
+    a.lookAt(a.screenToWorld(1, 0));
+    frames(60);
+    const right = eye();
+    a.lookAt(a.screenToWorld(-1, 0));
+    frames(60);
+    expect(right).toBeGreaterThan(eye() + 0.05);
+    a.lookAt(null);
+    frames(60);
+    expect(Math.abs(eye())).toBeLessThan(0.1);
+    expect(a.screenToWorld(0, 0).z).toBeCloseTo(a.debugEyes().lens.z);
+    expect(a.debugEyes().eyes).toHaveLength(2);
+    const at = a.eyesInPage();
+    expect(at).toEqual({ x: 0, y: 0 }); // jsdom canvases have no size
+    a.expressions.fire('smile');
+    a.greet('nudge');
+    a.greet();
+    a.setWaiting(true);
+    a.setProsody({ brow: 1, nod: 1 } as never);
+    a.setState('thinking');
+    frames(30);
+    expect(a.thinkPhase()).not.toBe('none');
+  });
+
+  describe('orbit', () => {
+    const pointer = (type: string, x: number, y: number) => renderer.domElement.dispatchEvent(Object.assign(new Event(type), { clientX: x, clientY: y, pointerId: 1 }));
+    const key = (k: string, extra: KeyboardEventInit = {}, target: EventTarget = window) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...extra }));
+
+    it('drags, zooms and turns by keys, then eases back to the front when turned off', async () => {
+      const a = await make();
+      a.setOrbit(true);
+      a.setOrbit(true);
+      expect(renderer.domElement.style.cursor).toBe('grab');
+      pointer('pointermove', 5, 5);
+      expect(a.viewDebug().yaw).toBe(0);
+      pointer('pointerdown', 100, 100);
+      expect(a.dragging()).toBe(true);
+      pointer('pointermove', 260, 1100);
+      expect(a.viewDebug().yaw).toBeCloseTo((160 * Math.PI * 1.5) / 800);
+      expect(a.viewDebug().pitch).toBeCloseTo(Math.PI / 3);
+      pointer('pointerup', 0, 0);
+      expect(a.dragging()).toBe(false);
+      const wheel = new WheelEvent('wheel', { deltaY: 500, cancelable: true });
+      renderer.domElement.dispatchEvent(wheel);
+      expect(wheel.defaultPrevented).toBe(true);
+      expect(a.viewDebug().zoom).toBeCloseTo(Math.exp(0.5));
+      key('0');
+      renderer.domElement.dispatchEvent(new Event('dblclick'));
+      frames(200);
+      expect(a.viewDebug()).toMatchObject({ yaw: 0, pitch: 0, zoom: 1 });
+      key('+');
+      key('=');
+      key('-');
+      expect(a.viewDebug().zoom).toBeCloseTo(0.81 * 1.1);
+      key('ArrowRight');
+      key('ArrowRight');
+      key('ArrowLeft');
+      key('q');
+      expect(a.viewDebug().yaw).toBeCloseTo(Math.PI / 12);
+      a.setOrbit(false);
+      expect(a.viewDebug().orbit).toBe(false);
+      expect(renderer.domElement.style.cursor).toBe('');
+      key('ArrowRight');
+      frames(200);
+      expect(a.viewDebug()).toMatchObject({ yaw: 0, zoom: 1 });
+    });
+
+    it('leaves keys to text fields and pointers to the scene editor', async () => {
+      const a = await make();
+      a.setOrbit(true);
+      const field = document.body.appendChild(document.createElement('input'));
+      key('ArrowRight', {}, field);
+      field.focus();
+      key('ArrowRight');
+      field.blur();
+      key('ArrowRight', { ctrlKey: true });
+      expect(a.viewDebug().yaw).toBe(0);
+      renderer.domElement.dataset.noOrbit = '1';
+      pointer('pointerdown', 0, 0);
+      expect(a.dragging()).toBe(false);
+    });
+
+    it('spins on its own, and stopping the spin keeps the ease the short way round', async () => {
+      const a = await make();
+      a.setSpin(360);
+      frames(30, 100);
+      expect(a.viewDebug().spin).toBeCloseTo(360);
+      expect(a.viewDebug().yaw).toBeGreaterThan(Math.PI * 2);
+      a.resetView();
+      frames(100);
+      a.resetView();
+      a.setSpin(0);
+      expect(Math.abs(a.viewDebug().yaw)).toBeLessThanOrEqual(Math.PI);
+      frames(200);
+      expect(a.viewDebug().yaw).toBe(0);
+      a.setSpin(Number.NaN);
+      expect(a.viewDebug().spin).toBe(0);
+    });
+  });
+
+  it('refits when the container changes size', async () => {
+    const a = await make();
+    const camera = a.sceneDebugHost().camera;
+    const wide = camera.position.z;
+    Object.defineProperty(container, 'clientWidth', { value: 300 });
+    resize();
+    expect(camera.aspect).toBeCloseTo(0.5);
+    expect(camera.position.z).toBeGreaterThan(wide);
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  it('grows the beard strands for the tier and keeps them off clay', async () => {
+    gltf.make = async () => synthHead();
+    const a = await make({ tier: 'mid' });
+    const strands = () => scene(a).getObjectByName('beard-strands') as THREE.Mesh<THREE.InstancedBufferGeometry> | undefined;
+    expect(strands()!.visible).toBe(true);
+    const b = await make({ tier: 'mid', clay: true });
+    expect(scene(b).getObjectByName('beard-strands')).toBeUndefined();
+  });
+
+  it('steps the quality tier down while the frame rate stays low, once per window', async () => {
+    const a = await make({ tier: 'auto' });
+    frames(10, 100);
+    frames(400, 100); // 10 fps for 40 s
+    expect(a.tier()).toBe('low');
+    expect(renderer.pixelRatio).toBeLessThanOrEqual(1.25);
+    expect(a.stats().shading).toContain('v2 low (auto)');
+    expect(a.stats().shading).toContain('-sss');
+  });
+
+  it('never steps down on a fast machine, a hidden tab or a fixed tier', async () => {
+    const fast = await make({ tier: 'auto' });
+    frames(500);
+    expect(fast.tier()).toBe('high');
+    const hidden = await make({ tier: 'auto' });
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    frames(100, 100);
+    expect(hidden.tier()).toBe('high');
+    const fixed = await make({ tier: 'mid', features: { shadow: false } });
+    frames(100, 100);
+    expect(fixed.tier()).toBe('mid');
+    expect(renderer.shadowMap.enabled).toBe(false);
+    coarse = true;
+    const phone = await make({ tier: 'auto' });
+    expect(phone.tier()).toBe('mid');
+    expect(renderer.pixelRatio).toBeLessThanOrEqual(1.5);
+  });
+
+  it('loads another head live, disposing the old one, and ignores a head that was overtaken', async () => {
+    const a = await make();
+    const old = head(a);
+    const gone = vi.fn();
+    old.geometry.addEventListener('dispose', gone);
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const made: THREE.Group[] = [];
+    gltf.make = async () => {
+      const root = synthHead({ hair: false, beard: false });
+      made.push(root);
+      if (made.length === 1) await slow;
+      return root;
+    };
+    const first = a.loadHead('/models/head-a.glb');
+    await new Promise((r) => setTimeout(r, 5));
+    const second = a.loadHead('/models/head-b.glb');
+    await second;
+    const overtaken = vi.fn();
+    (made[0]!.getObjectByName('head') as THREE.Mesh).geometry.addEventListener('dispose', overtaken);
+    release();
+    await first;
+    expect(overtaken).toHaveBeenCalled();
+    expect(gone).toHaveBeenCalled();
+    expect(a.viewDebug().head).toBe('/models/head-b.glb');
+    expect(a.facePulls.name()).toBe('head-b');
+    await expect(a.loadHead('/models/missing.glb')).rejects.toThrow('HTTP 404');
+    await expect(a.loadHead('/models/spa.glb')).rejects.toThrow('no GLB');
+    expect(a.viewDebug().head).toBe('/models/head-b.glb');
+  });
+
+  it('applies saved face pulls to the head it loads and offers them for editing', async () => {
+    localStorage.setItem(PULLS_KEY, JSON.stringify({ v: PULLS_VERSION, heads: { 'head-x': { jawOpen: { strength: 0.5 } } } }));
+    const a = await make();
+    const changed = vi.fn();
+    a.facePulls.onHead(changed);
+    const before = synthHead();
+    await a.loadHead('/models/head-x.glb');
+    expect(changed).toHaveBeenCalled();
+    const delta = (m: THREE.Mesh) => m.geometry.morphAttributes.position![0]!.array as Float32Array;
+    const max = (d: Float32Array) => d.reduce((x, v) => Math.max(x, Math.abs(v)), 0);
+    expect(max(delta(head(a)))).toBeLessThan(max(delta(before.getObjectByName('head') as THREE.Mesh)) * 0.8);
+    expect(a.facePulls.current()).toBe(a.facePulls.current());
+    a.facePulls.refresh();
+  });
+
+  it('swaps in clay for screenshots, keeping eyes distinct or keeping procedural ones', async () => {
+    const all = await make({ clay: true });
+    const mat = (a: Avatar, n: string) => (scene(a).getObjectByName(n) as THREE.Mesh).material as THREE.MeshPhysicalMaterial;
+    expect(mat(all, 'head').map).toBeNull();
+    expect(mat(all, 'eye-L').color.getHex()).not.toBe(mat(all, 'teeth-upper').color.getHex());
+    expect((scene(all).getObjectByName('hair-edge') as THREE.Mesh).visible).toBe(false);
+    frames(2);
+    const skin = await make({ clay: 'skin' });
+    expect(mat(skin, 'head').map).toBeNull();
+    expect((scene(skin).getObjectByName('hair') as THREE.Mesh).material).not.toBe(mat(skin, 'head'));
+  });
+
+  it('keeps the plain materials and lighting with v1 shading', async () => {
+    const a = await make({ skin: 'v1', tone: 'aces' });
+    expect(a.envHost()).toBeNull();
+    expect(a.stats().shading).toBe('v1');
+    expect((head(a).material as THREE.Material).type).toBe('MeshStandardMaterial');
+    expect(renderer.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+    expect(THREE.TextureLoader.prototype.loadAsync).not.toHaveBeenCalled();
+    const b = await make();
+    expect(b.envHost()).toMatchObject({ key: expect.anything(), baseEnv: expect.anything() });
+    const marker = new THREE.Object3D();
+    b.addOverlay(marker);
+    expect(marker.parent).toBe(scene(b));
+  });
+
+  it('shades without the detail tile when it fails to load', async () => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockRejectedValue(new Error('gone'));
+    const a = await make();
+    expect((head(a).material as THREE.MeshPhysicalMaterial).defines).not.toHaveProperty('SKIN_DETAIL');
+    expect((head(a).material as THREE.MeshPhysicalMaterial).defines).toHaveProperty('SKIN_WRAP');
+  });
+});
