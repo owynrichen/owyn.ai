@@ -49,6 +49,19 @@ describe('wind visual', () => {
     expect(near.viz.probe().blade[2]).toBeGreaterThan(0.08);
   });
 
+  it('keeps the fan clear of the head for side and near-side winds', () => {
+    for (const dir of [89, 90, 91, 269, 270, 271]) {
+      const { viz } = make();
+      setWind({ strength: 1, dir, gust: 0 });
+      viz.setVisible(true);
+      const position = (viz.object as THREE.LineSegments).geometry.getAttribute('position');
+      // Average opposite ring vertices to recover the fan centre, independent of blade rotation.
+      const x = (position.getX(0) + position.getX(32)) / 2;
+      const z = (position.getZ(0) + position.getZ(32)) / 2;
+      expect(Math.hypot(x, z - 0.08)).toBeGreaterThanOrEqual(0.149);
+    }
+  });
+
   it('barely glows and only turns slowly with no wind', () => {
     const { viz } = make();
     viz.setVisible(true);

@@ -990,7 +990,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   sliders override it), so the slider visibly does something; resetting a slider to auto never turns the wind on.
   **Show wind** (`windviz`, public, auto = on with `?debug=1`) lazily loads `src/windviz.ts`: a ring fan with five
   spinning blades 45 cm upwind of the head (with wind from the viewer's side it sits halfway to the lens and shrinks to
-  frame the face), 48 short streamlines flowing from it past the head, and a corner readout (compass, strength,
+  frame the face, but stays at least 15 cm upwind so near-side winds don't put it inside the head), 48 short streamlines flowing from it past the head, and a corner readout (compass, strength,
   direction, gustiness, and a bar for the live gust factor). The CPU copy of `hairWindField` (`windField`, unit-tested
   against the GLSL text) drives the blade speed and each streamline's speed, length and brightness, on the same clock
   (`windTime`) as the shader; the HUD gust is the field where the fan aims, just below the eyes of the head at rest.
