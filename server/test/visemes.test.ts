@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { letterToSound, wordPhonemes } from '../src/engines/phonemes.ts';
-import { alignmentToVisemes, VISEMES, VisemeStream, wordsFromAlignment, wordsToVisemes } from '../src/engines/visemes.ts';
+import { alignmentToVisemes, phonesToVisemes, VISEMES, VisemeStream, wordsFromAlignment, wordsToVisemes } from '../src/engines/visemes.ts';
 
 const strip = (ps: string[]) => ps.map((p) => p.replace(/\d$/, ''));
 
@@ -77,5 +77,20 @@ describe('alignmentToVisemes / VisemeStream', () => {
       const dedupe = (xs: typeof got) => xs.filter((x, i) => !(i && xs[i - 1]!.viseme === x.viseme && xs[i - 1]!.weight === x.weight));
       expect(dedupe(got)).toEqual(whole);
     }
+  });
+});
+
+describe('phonesToVisemes (forced alignment)', () => {
+  const phone = (phoneme: string, start: number, end: number) => ({ phoneme, start, end });
+
+  it('maps aligned phones, closing the mouth at pauses and ignoring silence labels', () => {
+    const v = phonesToVisemes([phone('M', 0, 0.1), phone('AA1', 0.1, 0.3), phone('sil', 0.3, 0.8), phone('P', 0.8, 0.9)]);
+    expect(v.map((x) => x.viseme.slice(7))).toEqual(['PP', 'aa', 'sil', 'PP', 'sil']);
+    expect(v[2]!.t).toBe(0.3);
+  });
+
+  it('spreads a word the aligner did not know over its span', () => {
+    const v = phonesToVisemes([phone('spn', 0, 0.4)], [{ word: 'mop', start: 0, end: 0.4 }]);
+    expect(v.map((x) => x.viseme.slice(7))).toEqual(['PP', 'aa', 'PP', 'sil']);
   });
 });

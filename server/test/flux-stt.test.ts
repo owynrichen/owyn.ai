@@ -72,4 +72,76 @@ describe('WorkersAIFluxSTT', () => {
     await tick();
     expect(forced).toBe(false);
   });
+
+  it('reports Flux errors, an HTTP refusal and an early close once, with what was heard', async () => {
+    const { stt, conn } = await fake(() => {});
+    const events: SttTurnEvent[] = [];
+    stt.open(16000, (e) => events.push(e));
+    const ws = await conn;
+    ws.send('junk');
+    msg(ws, 'Update', 'so far');
+    ws.send(JSON.stringify({ type: 'Error', description: 'bad audio' }));
+    ws.close();
+    await tick();
+    expect(events).toEqual([{ type: 'error', transcript: 'so far', error: 'bad audio' }]);
+  });
+
+  it('reports a close before the end of turn, and a refused handshake', async () => {
+    const { stt, conn } = await fake(() => {});
+    const events: SttTurnEvent[] = [];
+    stt.open(16000, (e) => events.push(e));
+    (await conn).close();
+    await tick();
+    expect(events).toMatchObject([{ type: 'error', error: 'flux closed before end of turn' }]);
+    wss!.options.verifyClient = (_info: unknown, done: (ok: boolean, code: number) => void) => done(false, 401);
+    events.length = 0;
+    stt.open(16000, (e) => events.push(e));
+    await tick();
+    expect(events).toMatchObject([{ type: 'error', error: expect.stringContaining('401') }]);
+  });
+
+  it('queues audio and the forced end until the socket opens', async () => {
+    const { stt, conn } = await fake((ws) => msg(ws, 'EndOfTurn', 'quick one'));
+    const events: SttTurnEvent[] = [];
+    const s = stt.open(16000, (e) => events.push(e));
+    expect(s.connected).toBe(false);
+    s.push(Buffer.alloc(640));
+    s.forceEnd();
+    await conn;
+    await tick();
+    expect(events).toEqual([{ type: 'end', transcript: 'quick one', forced: true }]);
+  });
+
+  it('push-to-talk: released after Flux already ended the turn, with nothing said since', async () => {
+    const { stt, conn } = await fake(() => {});
+    const events: SttTurnEvent[] = [];
+    const s = stt.open(16000, (e) => events.push(e), { hold: true });
+    const ws = await conn;
+    msg(ws, 'EndOfTurn', 'all of it');
+    await tick();
+    s.forceEnd();
+    s.push(Buffer.alloc(2));
+    expect(events).toEqual([{ type: 'end', transcript: 'all of it', forced: true }]);
+  });
+
+  it('close() ends the stream without events', async () => {
+    const { stt, conn } = await fake(() => {});
+    const events: SttTurnEvent[] = [];
+    const s = stt.open(16000, (e) => events.push(e));
+    const ws = await conn;
+    const got = new Promise((r) => ws.on('message', (d) => r(String(d))));
+    await tick();
+    expect(s.connected).toBe(true);
+    s.close();
+    s.close();
+    s.forceEnd();
+    expect(await got).toBe(JSON.stringify({ type: 'CloseStream' }));
+    expect(events).toEqual([]);
+  });
+
+  it('puts the thresholds and keyterms in the URL', () => {
+    const url = new URL(new WorkersAIFluxSTT({ accountId: 'acc', apiKey: 'k', model: '@cf/deepgram/flux', eotThreshold: 0.7, eagerEotThreshold: 0.5, eotTimeoutMs: 3000, keyterms: ['Owyn'] }).url(16000));
+    expect(url.host).toBe('api.cloudflare.com');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ encoding: 'linear16', sample_rate: '16000', eot_threshold: '0.7', eager_eot_threshold: '0.5', eot_timeout_ms: '3000', keyterm: 'Owyn' });
+  });
 });
