@@ -217,6 +217,20 @@ also with extreme pulls on the jaw and smile (`eval.ts --pulls <json>`). Rounded
 So b10 is further from the video than b9 in every one of these, most of all where `mouthUpperUp*` joins in (amused, grin, proud).
 It is what he tuned by eye; whether it holds in the expressions is a question in his review. Lip-sync is as b9's.
 
+**Video match** (a [Face pulls preset](client.md#face-pulls), fitted by `tools/lipsync/pullfit.ts`, not baked) on b10,
+and the midpoint between it and his own values, read the same way:
+
+| mouth corner out / up, mm | Owyn | b10 | Midpoint | Video match |
+|---|---|---|---|---|
+| warm | 5.7 / 10.2 | 4.7 / 3.7 | 7.4 / 5.9 | 7.6 / 9.9 |
+| polite | 3.4 / 6.9 | 2.7 / 2.8 | 2.2 / 2.7 | 3.3 / 5.3 |
+| amused | 8.5 / 11.3 | 3.5 / 2.4 | 6.1 / 5.1 | 7.9 / 9.9 |
+| grin | 8.1 / 8.8 | 1.5 / 1.4 | 5.2 / 5.1 | 8.5 / 9.1 |
+| proud | 8.7 / 10.8 | 3.8 / 2.6 | 7.4 / 5.6 | 9.0 / 9.4 |
+| agree | 4.0 / 9.1 | 2.7 / 2.7 | 5.2 / 4.4 | 6.7 / 9.0 |
+
+Video match goes too far outward on warm and agree (1.9 and 2.7 mm). The open smiles still don't part the lips.
+
 To change pulls by hand: [Face pulls](client.md#face-pulls).
 
 ## 2. State of the art (checked 2026-12-23)
