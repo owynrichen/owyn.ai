@@ -114,6 +114,40 @@ describe('knowledge fetch', () => {
     expect(doc('portland-observer-2018')).toBeDefined();
   });
 
+  it('continues past page and README network errors, keeping the old page and rebuilding the index', async () => {
+    delete routes['/content/pages/resume.md'];
+    disk.set('data/knowledge/resume.md', 'previous resume');
+    routes['/content/planes_around_the_earth.md'] = page('Later page.');
+    const fetchSource = globalThis.fetch;
+    vi.stubEnv('CF_ACCOUNT_ID', 'acc');
+    vi.stubEnv('CF_API_TOKEN', 'tok');
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.includes('/tool/HEAD/README.md')) throw new Error('offline');
+      if (url.includes('/accounts/acc/ai/run/')) {
+        const n = JSON.parse(String(init?.body)).text.length;
+        return new Response(JSON.stringify({ result: { data: Array.from({ length: n }, () => [1, 2]) } }));
+      }
+      return fetchSource(url, init);
+    }));
+    const { out } = captureConsole();
+    await load([]);
+    expect(doc('resume')).toBe('previous resume');
+    expect(doc('planes-around-the-world')).toContain('Later page.');
+    expect(doc('github')).toContain('## bare');
+    expect(disk.get('data/knowledge/index.json')).toBeDefined();
+    expect(out()).toContain('skip resume: fetch failed');
+    expect(out()).toContain('skip tool README: fetch failed');
+  });
+
+  it('keeps the previous GitHub corpus if the repository listing fails', async () => {
+    delete routes['https://api.github.com/users/owynrichen/repos'];
+    disk.set('data/knowledge/github.md', 'previous github');
+    const { out } = captureConsole();
+    await load(['--fetch']);
+    expect(doc('github')).toBe('previous github');
+    expect(out()).toContain('skip github: fetch failed');
+  });
+
   it('embeds every chunk in batches and writes the index', async () => {
     disk.set('data/knowledge/a.md', `---\ntitle: "A"\nsource: "s"\n---\n\n${Array.from({ length: 30 }, (_, i) => `## H${i}\n\n${'word '.repeat(130)}`).join('\n\n')}`);
     disk.set('data/knowledge/index.json', 'old');
