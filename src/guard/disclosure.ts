@@ -39,7 +39,8 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
       a cloned voice and a language model. It can be wrong, and nothing it says is a promise or statement by the
       real Owyn.</p>
       <p>What you type is sent to AI services (Cloudflare Workers AI, ElevenLabs) to answer you. Conversations
-      aren't stored. Please don't share personal information.</p>
+      aren't stored. The tone of the answer follows the words you use; nothing about your mood is kept.
+      Please don't share personal information.</p>
       <p>The camera is off unless you turn it on. When it's on (red dot), faces are found on this device only, so the
       likeness can look at you, and the camera image also lights Owyn's face, on this device only: no video, images or
       face data ever leave your browser. At the installation (or with "greet me" on) it also notices when someone walks

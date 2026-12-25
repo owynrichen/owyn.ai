@@ -18,6 +18,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 ## In review (built, not live)
 
+- Tone that follows the visitor's mood (owyn-5v7.9, `docs/architecture/session-protocol.md` "Visitor mood and tone"):
+  `config/tone.md` wording and the voice changes want Owyn's ear; `TONE=off` turns it off.
 - Lip-sync fitted to Owyn's own reading (owyn-vwb.18, `docs/architecture/lipsync-spec.md` 5.1): generic against
   owyn clips in `owyn.ai-assets/review/lipsync-fit/`, and the open questions in section 7.
 - Mouth flow (owyn-vwb.27, `docs/architecture/lipsync-spec.md` 4.3): before/after clay clips with his curves in

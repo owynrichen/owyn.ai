@@ -217,6 +217,7 @@ baseline state faces, thinking motion, attract gestures, blinks or speech prosod
 | the visitor has talked for 3.5 s | sometimes (35 %): encouraging listener (brows) |
 | a sentence of the reply matches a cue (`CUES` in `expressions.ts`: thanks and hellos, jokes, "hmm, it depends", "yeah", "not quite", "back in the day", "digital twin", "proud", "amazing", "wow", sad news) | that expression, 75 % of the time, placed at about when the sentence is said (15 characters a second from `audio.start`) |
 | the visitor's words are sad (`SAD`) | concerned while thinking; no smiles cued in that answer |
+| the server's `mood` message ([session protocol](session-protocol.md#visitor-mood-and-tone)), through `ExpressionDirector.visitorMood` | sad or distressed: as for sad words; hostile: no smiles cued; upbeat: a warm smile as the reply starts |
 | idle for 25-55 s | a small polite smile or interest (not with reduced motion) |
 
 So he never reacts to every sentence: at most two cues a reply, 9 s between expressions, never the same one twice in a

@@ -8,6 +8,13 @@ export const PROTOCOL_VERSION = 3;
 /** Server audio for a turn: raw signed 16-bit little-endian mono PCM at `sampleRate`. */
 export const PCM16_MIME = 'audio/pcm;encoding=s16le;channels=1';
 
+/**
+ * How the visitor sounded this turn, judged from their words only (server/src/mood.ts). A hint for tone, expression
+ * and voice; not a diagnosis, never stored.
+ */
+export const MOODS = ['upbeat', 'neutral', 'curious', 'frustrated', 'sad', 'distressed', 'hostile'] as const;
+export type Mood = (typeof MOODS)[number];
+
 /** Limits the server enforces; the client uses them for its UI. */
 export const MAX_INPUT_CHARS = 500;
 
@@ -88,6 +95,11 @@ export type ServerMessage =
    * never its arguments. Clients that don't know it ignore it.
    */
   | { type: 'tool.status'; tool: string; state: 'start' | 'done' | 'error'; ms?: number }
+  /**
+   * additive (optional, protocol 3): the visitor's mood this turn, so the client can pick an expression. Sent after
+   * the input (voice: after `transcript.final`) and again if a second reading changes it. Older clients ignore it.
+   */
+  | { type: 'mood'; mood: Mood }
   /** a voice command matched on the final transcript; it never reaches the LLM */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }

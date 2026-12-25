@@ -5,7 +5,7 @@
 // it is cleared; with sync_alignment each audio message carries `alignment` {chars, charStartTimesMs,
 // charDurationsMs}, mapped to visemes on the stream's clock (seconds from its first sample).
 import WebSocket from 'ws';
-import type { SpeechChunk, SpeechStream, TTS } from './types.ts';
+import type { SpeechChunk, SpeechStream, TTS, VoiceSettings } from './types.ts';
 import { ndjson } from './sse.ts';
 import { VisemeStream } from './visemes.ts';
 
@@ -46,13 +46,13 @@ export class ElevenLabsTTS implements TTS {
     return this.o.modelId;
   }
 
-  async *speak(text: string, signal: AbortSignal, previousText?: string): AsyncIterable<SpeechChunk> {
+  async *speak(text: string, signal: AbortSignal, previousText?: string, settings?: VoiceSettings): AsyncIterable<SpeechChunk> {
     const url = `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(this.o.voiceId)}/stream/with-timestamps?output_format=pcm_${this.sampleRate}`;
     const res = await fetch(url, {
       method: 'POST',
       signal,
       headers: { 'content-type': 'application/json', 'xi-api-key': this.o.apiKey },
-      body: JSON.stringify({ text, model_id: this.o.modelId, ...(previousText ? { previous_text: previousText } : {}) }),
+      body: JSON.stringify({ text, model_id: this.o.modelId, ...(previousText ? { previous_text: previousText } : {}), ...(settings ? { voice_settings: settings } : {}) }),
     });
     if (!res.ok || !res.body) {
       throw new Error(`TTS HTTP ${res.status}: ${(await res.text().catch(() => '')).slice(0, 300)}`);
@@ -78,6 +78,21 @@ export class ElevenLabsTTS implements TTS {
     }
     const tail = mapper.end();
     if (tail.length) yield { audio: Buffer.alloc(0), visemes: tail };
+  }
+
+  private saved: Promise<VoiceSettings | null> | null = null;
+
+  voiceSettings(): Promise<VoiceSettings | null> {
+    return (this.saved ??= fetch(`https://api.elevenlabs.io/v1/voices/${encodeURIComponent(this.o.voiceId)}/settings`, {
+      headers: { 'xi-api-key': this.o.apiKey },
+      signal: AbortSignal.timeout(5000),
+    })
+      .then(async (res) => (res.ok ? ((await res.json()) as VoiceSettings) : null))
+      .catch(() => null)
+      .then((s) => {
+        if (!s) this.saved = null; // try again next time
+        return s;
+      }));
   }
 
   private pooled: { ws: WebSocket; at: number } | null = null;
@@ -111,7 +126,7 @@ export class ElevenLabsTTS implements TTS {
     return this.connect();
   }
 
-  openStream(signal: AbortSignal): SpeechStream {
+  openStream(signal: AbortSignal, settings?: VoiceSettings): SpeechStream {
     const ws = this.take();
     const sr = this.sampleRate;
     const chunks: SpeechChunk[] = [];
@@ -126,6 +141,7 @@ export class ElevenLabsTTS implements TTS {
     };
     sendJson({
       text: ' ',
+      ...(settings ? { voice_settings: settings } : {}),
       ...(this.o.chunkSchedule?.length ? { generation_config: { chunk_length_schedule: this.o.chunkSchedule } } : {}),
     });
     const flushOpen = () => {

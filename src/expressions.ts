@@ -3,6 +3,7 @@
 // decides when: the thinking face, the visitor talking, the reply's words and now and then while idle. Never on every
 // sentence. The mouth keys give way to lip-sync in src/mouth.ts. Pure: the avatar and the eval drive it the same way.
 import library from './expressions.json';
+import type { Mood } from '../shared/protocol';
 
 export type Expression = {
   id: string;
@@ -160,6 +161,7 @@ export class ExpressionDirector {
   private listened = false;
   private considered = false;
   private sad = false;
+  private mood: Mood = 'neutral';
   private reply = '';
   private read = 0;
   private cues = 0;
@@ -203,6 +205,7 @@ export class ExpressionDirector {
     this.read = this.cues = 0;
     this.speakStart = -1;
     this.sad = false;
+    this.mood = 'neutral';
     this.considered = false;
   }
 
@@ -214,6 +217,15 @@ export class ExpressionDirector {
 
   visitorSaid(text: string) {
     this.sad = SAD.test(text);
+  }
+
+  /**
+   * The server's reading of the visitor's mood this turn (protocol `mood`), on top of visitorSaid: sad or distressed
+   * looks concerned and keeps the smiles away, hostile keeps them away, upbeat starts the reply warm.
+   */
+  visitorMood(mood: Mood) {
+    this.mood = mood;
+    if (mood === 'sad' || mood === 'distressed') this.sad = true;
   }
 
   replyDelta(text: string) {
@@ -242,7 +254,10 @@ export class ExpressionDirector {
       this.since = t;
       this.listened = false;
       if (state === 'hearing' && was !== 'thinking') this.newTurn();
-      if (state === 'speaking') this.speakStart = t;
+      if (state === 'speaking') {
+        this.speakStart = t;
+        if (this.automatic && !this.forced && this.mood === 'upbeat' && this.free('warm')) this.play('warm', 0.8);
+      }
       this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
     }
     const f = this.forced;
@@ -290,7 +305,7 @@ export class ExpressionDirector {
     for (let m = sentence.exec(this.reply); m; m = sentence.exec(this.reply)) {
       this.read = sentence.lastIndex;
       const cue = cueFor(m[0]);
-      if (!cue || (this.sad && cue.smile) || this.cues >= CUES_PER_TURN) continue;
+      if (!cue || ((this.sad || this.mood === 'hostile') && cue.smile) || this.cues >= CUES_PER_TURN) continue;
       const delay = Math.max(0, this.speakStart + m.index / CHARS_PER_S - this.t);
       if (!this.free(cue.id, delay) || this.rand() >= CHANCE) continue;
       this.cues++;

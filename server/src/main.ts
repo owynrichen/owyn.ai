@@ -10,11 +10,12 @@ import { extname, join, normalize } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { config } from './config.ts';
-import { loadGuardrails, loadPersona, loadToolsPrompt, presenceNote, systemPrompt } from './persona.ts';
+import { loadGuardrails, loadPersona, loadTone, loadToolsPrompt, presenceNote, systemPrompt, withNotes } from './persona.ts';
+import { estimateMood, mergeMood, MoodClassifier, moodVoice, parseTone, toneNote, type Tone } from './mood.ts';
 import { createTools } from './tools/index.ts';
 import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
 import { WorkersAiEmbedder } from './knowledge/embed.ts';
-import { createEngine, createSTT, createStreamingSTT } from './engines/index.ts';
+import { createEngine, createSTT, createStreamingSTT, createTTS } from './engines/index.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
@@ -35,6 +36,7 @@ import {
   PROTOCOL_VERSION,
   type AudioMode,
   type ClientMessage,
+  type Mood,
   type ServerMessage,
   type ServiceState,
   type TurnTimings,
@@ -259,7 +261,15 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 
-const engine = createEngine();
+const tts = createTTS();
+const engine = createEngine(tts);
+const classifier =
+  config.tone.enabled && config.tone.model && config.stt.accountId && config.stt.apiKey
+    ? new MoodClassifier({ accountId: config.stt.accountId, apiKey: config.stt.apiKey, model: config.tone.model })
+    : null;
+const toneVoice = config.tone.enabled && config.tone.voice;
+if (toneVoice) void tts.voiceSettings?.(); // fetched once, ahead of the first turn
+console.log(`tone: ${config.tone.enabled ? `on (word list${classifier ? ` + ${classifier.model}` : ''}${toneVoice ? ', voice' : ''})` : 'off'}`);
 const stt = createSTT();
 const streamStt = createStreamingSTT();
 if (streamStt) console.log(`stt: streaming ${streamStt.model} (end of turn on the server), batch fallback ${config.stt.model}`);
@@ -288,6 +298,9 @@ function runSession(ws: WebSocket, ip: string) {
     if (ws.readyState === ws.OPEN) ws.send(pcm, { binary: true });
   };
   let persona: string | null = null;
+  let tone: Tone = {};
+  // the last turn's mood: in memory for this session only, never logged or counted
+  let lastMood: Mood = 'neutral';
   // presence hint (camera on, client side): people facing the screen, and whether someone joined since the last turn
   let people = 0;
   let joined = false;
@@ -476,7 +489,8 @@ function runSession(ws: WebSocket, ip: string) {
           }
           verified = true;
         }
-        const [g, p, tp] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined)]);
+        const [g, p, tp, tn] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined), config.tone.enabled ? loadTone().catch(() => '') : Promise.resolve('')]);
+        tone = parseTone(tn);
         persona = systemPrompt(g, p, tp, new Date(), tools?.names ?? []);
         metrics.sessions.inc();
         send({
@@ -628,8 +642,19 @@ function runSession(ws: WebSocket, ip: string) {
       meter('stt', streamStt!.model, seconds);
       metrics.sttStream.inc({ outcome: `${c.endpoint}_endpoint` });
       send({ type: 'transcript.final', text });
+      sendMood();
       return true;
     });
+    // the visitor's mood (server/src/mood.ts): the word list at once for the prompt; the model's reading, when it
+    // answers, for the voice and the face. The last reading sent is what the next turn remembers
+    let mood: Mood = 'neutral';
+    let refined: Promise<void> | null = null;
+    let sent: Mood | null = null;
+    const sendMood = () => {
+      if (!config.tone.enabled || !live || ctl.signal.aborted || !text || sent === mood) return;
+      sent = lastMood = mood;
+      send({ type: 'mood', mood });
+    };
     let firstAudio = 0;
     let firstText = 0;
     // turn.slow (shared/protocol.ts): once per reason, only while live and before the first audio
@@ -658,6 +683,11 @@ function runSession(ws: WebSocket, ip: string) {
         .then((v) => {
           metrics.moderation.inc({ stage, verdict: v.error ? 'error' : v.safe ? 'safe' : 'unsafe' });
           if (!v.safe) console.warn(`session ${sessionId.slice(0, 8)} ${stage} moderated: ${v.error ? 'check failed' : v.categories.join(',') || 'unsafe'}`);
+          // a self-harm verdict is distress whatever the words looked like: calm voice and face for the support line
+          if (v.categories.includes('S11')) {
+            mood = 'distressed';
+            sendMood();
+          }
           return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
         });
     // stage durations for metrics and the debug overlay; each stage is labelled with the model that ran it
@@ -725,16 +755,41 @@ function runSession(ws: WebSocket, ip: string) {
       return answer();
     })();
     function answer() {
+      let prompt = persona_;
+      if (config.tone.enabled && text) {
+        mood = estimateMood(text);
+        const lines = toneNote(tone, mood, lastMood);
+        if (lines) prompt = withNotes(persona_, lines);
+        sendMood();
+        if (classifier) {
+          refined = classifier
+            .classify(text, ctl.signal, (input, output) => {
+              tmeter('llm_in', classifier.model, input);
+              tmeter('llm_out', classifier.model, output);
+            })
+            .then((m) => {
+              mood = mergeMood(mood, m);
+              sendMood();
+            });
+        }
+      }
       return engine.runTextTurn(
         text,
         {
-          persona: persona_,
+          persona: prompt,
           history: history.slice(),
           signal: ctl.signal,
           voice: state === 'normal',
           refusal: REFUSAL,
           commit,
           knowledge: recall(text, ctl.signal, tmeter),
+          voiceSettings: toneVoice
+            ? async () => {
+                if (refined) await Promise.race([refined, new Promise((r) => setTimeout(r, config.tone.waitMs).unref())]);
+                const saved = await Promise.race([tts.voiceSettings?.() ?? null, new Promise<null>((r) => setTimeout(r, config.tone.waitMs, null).unref())]);
+                return moodVoice(saved, tone[mood]?.voice);
+              }
+            : undefined,
           tools:
             tools && toolSession
               ? tools.forTurn(toolSession, {

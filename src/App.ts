@@ -350,6 +350,9 @@ export function initApp(root: HTMLElement) {
           if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
           ui.caption.querySelector('.you')?.append(m.text);
           break;
+        case 'mood':
+          avatar.expressions.visitorMood(m.mood);
+          break;
         case 'input.endpoint':
           endpointAt = performance.now();
           voice.endpoint();

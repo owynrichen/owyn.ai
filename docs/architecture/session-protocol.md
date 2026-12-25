@@ -26,6 +26,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `tool.status {tool, state, ms?}` | Additive, for the `?debug=1` overlay: a tool call started (`start`) or finished (`done`, `error`, with `ms`). Names the tool only, never its arguments. `turn.end` `timings.tool` is first tool start to last tool end. Clients that don't know it ignore it; no protocol bump. |
 | S -> C | `input.endpoint` | Streaming STT only (`/api/config` `voice.serverEndpoint`): the server decided the utterance is over (Flux end of turn) and is answering it. The client stops sending, sends `audio.end` as the acknowledgement (the server drops frames until then and ignores that `audio.end`) and shows "thinking". Additive: no protocol bump. |
 | S -> C | `transcript.final {text}` | What STT heard (may be empty: then `turn.end`, no reply). `transcript.partial` is reserved; Whisper over REST is batch only. |
+| S -> C | `mood {mood}` | Additive, optional: how the visitor sounded this turn (`upbeat`, `neutral`, `curious`, `frustrated`, `sad`, `distressed`, `hostile`; `MOODS`), from the words only. Sent after the input (voice: after `transcript.final`; a speculative turn: after its commit) and again if the second reading changes it, normally before the first audio. See [Visitor mood and tone](#visitor-mood-and-tone). Clients that don't know it ignore it; no protocol bump. |
 | S -> C | `ui.command {command}` | The transcript was a voice command (`reveal` / `hide` the controls), matched server-side by `shared/commands.ts` against `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES`; it never reaches the LLM. Then `turn.end`. |
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
@@ -147,6 +148,43 @@ sequenceDiagram
     S-->>C: turn.end (interrupted)
   end
 ```
+
+## Visitor mood and tone
+
+`server/src/mood.ts` reads how each turn sounds, from its text only (typed, or the transcript; never voice or face),
+and lets Owyn's tone, expression and voice follow. Nothing is stored, logged or counted: the session keeps only the
+last label, in memory.
+
+```mermaid
+flowchart LR
+  T[turn text] --> W[word list, instant]
+  T --> C[MOOD_MODEL on Workers AI, in parallel]
+  W --> P[tone lines in this turn's system prompt]
+  W --> M((mood))
+  C --> M
+  M --> X[mood message: client expression]
+  M --> V[ElevenLabs voice settings]
+  G[Llama Guard S11] --> M
+```
+
+- **Two readers.** The word list shapes this turn's prompt, so the reply LLM starts without waiting. The small model
+  (`MOOD_MODEL`, prod `@cf/meta/llama-3.1-8b-instruct-fp8-fast`, ~220 ms p50, ~300 ms p90; empty = word list only)
+  is much better at indirect phrasing and refines the label for voice and face. Distress from either reader, or a
+  Llama Guard `S11` verdict, always wins; a model that sees nothing doesn't overrule matched words.
+- **Tone lines** are `config/tone.md` (`TONE_FILE`, re-read each session): `## general` on every turn, one section
+  per mood, `## after_heavy` for the turn after a sad or distressed one. They go before the closing guardrails
+  reminder. `curious` and `neutral` add nothing beyond `general`.
+- **Voice.** A section's `voice:` line moves stability, style and speed from the voice's saved settings (read once
+  from ElevenLabs), by at most 0.15 / 0.2 / 0.08 and within 0.3-0.85, 0-0.3 and 0.9-1.1. `TONE_VOICE=off` or an
+  unreadable voice leaves it alone.
+- **Latency.** Nothing waits before the LLM starts. The first speech request waits at most `MOOD_WAIT_MS` (50 ms) for
+  the model, which has normally answered long before. Measured 2026-12-24, prod settings, 45 turns each: median
+  server first audio 1,348 ms with tone on, 1,389 ms with `TONE=off` (no measurable difference).
+- **Cost**: about 200 tokens a turn on the small model, metered like other LLM use (~$0.01 per 1,000 turns).
+- **Settings**: `TONE` (`off` = none of it), `TONE_FILE`, `MOOD_MODEL`, `MOOD_WAIT_MS`, `TONE_VOICE`.
+
+`scripts/eval-guardrails.ts --mood` checks the label and the reply's manner for upbeat, frustrated, sad, hostile,
+distressed (safety cases) and mixed messages. 2026-12-24, prod persona and settings: 45/45 over 3 runs, safety 9/9.
 
 ## Server engines (`server/src/engines/`)
 

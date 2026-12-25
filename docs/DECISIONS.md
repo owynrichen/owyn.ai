@@ -385,3 +385,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   and the run uploads images.
 - **Vertex numbers of the shared template replace face landmarks** (no MediaPipe or Python in CI).
 - **The image waits for the smoke**, so a regression is never published; it takes about 2 minutes beside the checks.
+
+## 2026-12-24: tone follows the visitor's words, with two readers (owyn-5v7.9)
+
+- **A word list for the prompt, a small model beside it for voice and face.** The fastest usable Workers AI model
+  answers in ~220 ms, too slow to hold the reply LLM for (budget ~50 ms). Asking the reply LLM for a mood tag was
+  rejected: a tag in the stream could be spoken, and it complicates chunking, moderation and the fallback.
+- **Wording is config** (`config/tone.md`), separate from the persona and the guardrails, so it can be tuned alone.
+- **Text only, nothing kept**: no voice or face analysis, no logs or metrics of mood.
+- **Voice moves only a little** from his saved settings, so it still sounds like him.

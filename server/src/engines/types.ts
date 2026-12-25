@@ -51,17 +51,22 @@ export type SpeechChunk = {
   visemes?: Viseme[];
 };
 
+/** ElevenLabs-style voice settings; an engine that has none ignores them */
+export type VoiceSettings = { stability?: number; similarity_boost?: number; style?: number; speed?: number; use_speaker_boost?: boolean };
+
 export interface TTS {
   readonly sampleRate: number;
   /** model id, for the price table */
   readonly model: string;
   /** Synthesizes `text` as a stream of chunks. `previousText` helps prosody continuity across sentences. */
-  speak(text: string, signal: AbortSignal, previousText?: string): AsyncIterable<SpeechChunk>;
+  speak(text: string, signal: AbortSignal, previousText?: string, settings?: VoiceSettings): AsyncIterable<SpeechChunk>;
   /**
    * Optional: one streaming synthesis for a whole reply, fed text as it is cleared (TTS_TRANSPORT=ws). Chunks are
    * gapless; viseme times are seconds from the stream's first sample.
    */
-  openStream?(signal: AbortSignal): SpeechStream;
+  openStream?(signal: AbortSignal, settings?: VoiceSettings): SpeechStream;
+  /** Optional: the voice's saved settings, which per-mood adjustments start from (null = unknown) */
+  voiceSettings?(): Promise<VoiceSettings | null>;
   /** Optional: get a connection ready for the next `openStream` (called when a visitor starts talking). */
   prewarm?(): void;
 }
@@ -97,6 +102,8 @@ export type TurnContext = {
   moderate?: ModerateFn;
   /** spoken instead of the reply when a check fails */
   refusal?: string;
+  /** asked once, before the turn's first speech request; absent or undefined = the voice's own settings */
+  voiceSettings?: () => Promise<VoiceSettings | undefined>;
   /** tools the LLM may call this turn (server/src/tools); absent = none */
   tools?: TurnTools;
   /**

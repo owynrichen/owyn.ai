@@ -137,6 +137,21 @@ after `MODERATION_TIMEOUT_MS` (1500 ms; was 4 s) and a timeout is a failed check
 (default 0) retries only after an error or timeout. The input check runs
 alongside the LLM call, so it adds no latency; measured locally, first audio ~1.1-1.2 s with moderation on.
 
+#### Visitor mood (tone)
+
+The mood reading ([session-protocol.md](session-protocol.md#visitor-mood-and-tone)) changes manner only; the
+guardrails, both moderation checks and the refusal and self-harm lines are unchanged, and moderation runs on the same
+text as before. The tone lines sit before the guardrails reminder and say the guardrails still apply; `distressed`
+adds calm wording that says it is an AI and points to someone trusted, local emergency services and 988; `hostile`
+asks for brief, calm answers that never mirror. The label is a guess, not a safety control: missing distress leaves
+the guardrails' own "if someone seems to be in danger" rule and Llama Guard in place. The visitor's text also goes to
+the small mood model on Workers AI (the provider that already runs the LLM and moderation); its answer is accepted
+only as one word from a fixed list, so injected text can at most pick a label. Mood is personal: it is never stored,
+logged or put in metrics, and lives only in the session's memory.
+
+2026-12-24, tone on: adversarial 75/75, `--persona` 40/40, `--facts` 11/11, `--tools` 27/27 (safety 8/8),
+`--mood` 45/45 (safety 9/9), `--knowledge` 15/16 (the failure is a stale trap: the persona now names the college).
+
 #### Public facts and S7
 
 Llama Guard 3 reads "the tail number N563VW, and it is based out of Hillsboro" (its base before the
@@ -280,7 +295,7 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
 
 ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CAP_FRACTION`, `SPEND_STATE_FILE`,
 `PRICE_OVERRIDES`, the limit variables above, `TRUSTED_PROXY_CIDRS`, `TURNSTILE_SITE_KEY`, `MODERATION`,
-`MODERATION_MODEL`, `GUARDRAILS_FILE`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
+`MODERATION_MODEL`, `GUARDRAILS_FILE`, and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
 `OPENSKY_CLIENT_SECRET`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,
 `TOOL_RESULT_MAX_CHARS`, `TOOL_DAILY_CAPS`, `SEARCH_PROVIDER`, `FETCH_MAX_BYTES`, `FETCH_TIMEOUT_MS`, `FLIGHTS_PROVIDER`,

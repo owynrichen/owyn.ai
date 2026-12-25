@@ -242,6 +242,17 @@ export const config = {
     siteKey: env('TURNSTILE_SITE_KEY'),
     secret: env('TURNSTILE_SECRET'),
   },
+  // sentiment-adaptive tone (server/src/mood.ts, docs/architecture/server.md). TONE=off turns all of it off
+  tone: {
+    enabled: env('TONE', 'on') !== 'off',
+    file: resolve(env('TONE_FILE', 'config/tone.md')),
+    // a small Workers AI model that runs beside the reply LLM to refine the word list's label; empty = word list only
+    model: env('MOOD_MODEL'),
+    // the most the first speech request waits for that model, ms
+    waitMs: Number(env('MOOD_WAIT_MS', '50')),
+    // per-mood ElevenLabs stability/style/speed; 'off' = always the voice's saved settings
+    voice: env('TONE_VOICE', 'on') !== 'off',
+  },
   guardrails: {
     // non-persona safety rules prepended to every system prompt; mounted like the persona
     file: resolve(env('GUARDRAILS_FILE', 'config/guardrails.md')),

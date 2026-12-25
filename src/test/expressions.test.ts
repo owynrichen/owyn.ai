@@ -116,6 +116,21 @@ describe('expression director', () => {
     expect(shown(d, 5, 'thinking', 'considering')).toEqual(['concerned']);
   });
 
+  it("follows the server's mood: no smiles at hostility or distress, warm when upbeat", () => {
+    for (const mood of ['hostile', 'distressed'] as const) {
+      const d = director();
+      d.visitorMood(mood);
+      d.replyDelta('Thanks for telling me. ');
+      expect(shown(d, 5, 'speaking')).toEqual([]);
+    }
+    const happy = director();
+    happy.visitorMood('upbeat');
+    expect(shown(happy, 2, 'speaking')).toEqual(['warm']);
+    const off = director(false);
+    off.visitorMood('upbeat');
+    expect(shown(off, 2, 'speaking')).toEqual([]);
+  });
+
   it('loops a forced one, and off means none', () => {
     const d = director();
     d.force('grin');

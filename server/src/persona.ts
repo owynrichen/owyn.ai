@@ -16,7 +16,12 @@ export async function loadToolsPrompt(): Promise<string> {
   return (await readFile(config.tools.promptFile, 'utf8')).trim();
 }
 
-/** Adds a turn's retrieved notes to the system prompt, ahead of the closing guardrails reminder. */
+/** How to adjust to the visitor's mood (TONE_FILE); see server/src/mood.ts. */
+export async function loadTone(): Promise<string> {
+  return readFile(config.tone.file, 'utf8');
+}
+
+/** Adds a turn's retrieved notes (or tone lines) to the system prompt, ahead of the closing guardrails reminder. */
 export function withNotes(system: string, notes: string): string {
   const i = system.lastIndexOf('\n\n(Reminder:');
   return i < 0 ? `${system}\n\n${notes}` : `${system.slice(0, i)}\n\n${notes}${system.slice(i)}`;

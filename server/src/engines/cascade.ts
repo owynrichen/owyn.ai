@@ -1,7 +1,7 @@
 // CascadeEngine: LLM text streams to the client and is cut into sentences; each sentence goes to TTS as soon as it's
 // complete (the next one is prefetched while the current one plays out), and audio + visemes are re-based onto one
 // clock per turn: seconds from the turn's first audio sample.
-import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, ToolCall, ToolOptions, TTS, TurnContext, TurnOutput } from './types.ts';
+import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, ToolCall, ToolOptions, TTS, TurnContext, TurnOutput, VoiceSettings } from './types.ts';
 import { SentenceChunker, type ChunkerOptions } from './chunker.ts';
 import { PCM16_MIME } from '../../../shared/protocol.ts';
 import { withNotes } from '../persona.ts';
@@ -27,10 +27,10 @@ class SpeechJob {
   private error: unknown = null;
   private wake: (() => void) | null = null;
 
-  constructor(tts: TTS, text: string, signal: AbortSignal, previousText?: string) {
+  constructor(tts: TTS, text: string, signal: AbortSignal, previousText?: string, settings?: VoiceSettings) {
     void (async () => {
       try {
-        for await (const c of tts.speak(text, signal, previousText)) this.push(c);
+        for await (const c of tts.speak(text, signal, previousText, settings)) this.push(c);
       } catch (err) {
         this.error = err;
       }
@@ -257,11 +257,18 @@ export class CascadeEngine implements ConversationEngine {
       const sr = this.tts.sampleRate;
       let samples = 0;
       let started = false;
+      let settings: VoiceSettings | undefined;
+      let asked = false;
+      const voiceSettings = async () => {
+        if (!asked) settings = await ctx.voiceSettings?.().catch(() => undefined);
+        asked = true;
+      };
       if (this.streaming) {
         // one stream for the whole reply: cleared sentences are pushed as they come, audio is already gapless
         while (sentences[0] === undefined && !llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
         if (signal.aborted || sentences[0] === undefined) return;
-        const stream = this.tts.openStream!(signal);
+        await voiceSettings();
+        const stream = this.tts.openStream!(signal, settings);
         let fed = 0;
         const feeder = (async () => {
           for (;;) {
@@ -296,12 +303,13 @@ export class CascadeEngine implements ConversationEngine {
       const startJob = (i: number) => {
         if (!jobs[i] && sentences[i] !== undefined) {
           usage('tts', this.tts.model, sentences[i]!.length);
-          jobs[i] = new SpeechJob(this.tts, sentences[i]!, signal, sentences[i - 1]);
+          jobs[i] = new SpeechJob(this.tts, sentences[i]!, signal, sentences[i - 1], settings);
         }
       };
       for (let i = 0; ; i++) {
         while (sentences[i] === undefined && !llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
         if (signal.aborted || sentences[i] === undefined) break;
+        await voiceSettings();
         startJob(i);
         const offset = samples / sr;
         let prefetched = false;

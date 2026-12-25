@@ -107,3 +107,26 @@ describe('CascadeEngine with a TTS stream (TTS_TRANSPORT=ws)', () => {
     expect(sent.filter((m) => m.type === 'audio.start')).toHaveLength(1);
   });
 });
+
+describe('CascadeEngine voice settings', () => {
+  it('asks once per turn and passes them to every speech request', async () => {
+    const got: unknown[] = [];
+    let asks = 0;
+    const speaker: TTS = {
+      sampleRate: 24000,
+      model: 'fake-tts',
+      async *speak(_text, _signal, _previous, settings): AsyncIterable<SpeechChunk> {
+        got.push(settings);
+        yield { audio: Buffer.alloc(4) };
+      },
+    };
+    await new CascadeEngine(llm, speaker, { maxReplyChars: 600 }).runTextTurn(
+      'hi',
+      { persona: 'p', history: [], signal: new AbortController().signal, voiceSettings: async () => (asks++, { stability: 0.6 }) },
+      { send: () => {}, sendAudio: () => {} },
+    );
+    expect(asks).toBe(1);
+    expect(got.length).toBeGreaterThan(0);
+    for (const s of got) expect(s).toEqual({ stability: 0.6 });
+  });
+});
