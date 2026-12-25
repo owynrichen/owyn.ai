@@ -3,6 +3,7 @@
 // src/facepulls.ts. See docs/architecture/client.md "Face pulls".
 import * as THREE from 'three';
 import { LIMITS, NO_PULL, PULL_GROUPS, type Handle, type HeadPulls, type Pull } from '../facepulls';
+import { PresetStore, UNSAVED, type Preset } from '../pullpresets';
 import { btn, h, label, row, section, slider, type El } from './dom';
 import type { SceneDebugHost } from './runtime';
 
@@ -34,6 +35,7 @@ export class PullsPanel {
   private hold = 0;
   private drag: { key: string; what: 'ball' | 'tip'; plane: THREE.Plane; from: THREE.Vector3; start: Pull; h: Handle } | null = null;
   private queued = false;
+  private presets = new PresetStore();
 
   constructor(private host: SceneDebugHost, private say: (msg: string, err?: boolean) => void, private onOpen: (on: boolean) => void = () => {}) {
     this.root.name = 'face-pulls';
@@ -280,7 +282,18 @@ diffuseColor.a = 0.7 * smoothstep(0.1, 1.0, vHeat);`,
       for (const b of this.bones) this.placeBone(b);
       if (this.heat === 'key') this.paint();
       this.numbers();
+      this.presetState();
     });
+  }
+
+  private presetState() {
+    const { store, name } = this.host.facePulls!;
+    const on = this.presets.match(name(), store.get(name()));
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-preset]')) {
+      const is = b.dataset.preset === on?.id;
+      b.classList.toggle('sd-on', is);
+      b.setAttribute('aria-pressed', String(is));
+    }
   }
 
   private select(key: string) {
@@ -296,6 +309,71 @@ diffuseColor.a = 0.7 * smoothstep(0.1, 1.0, vHeat);`,
     this.hold = w;
     const other = this.both && otherSide(this.selected);
     this.host.setPose?.(w ? { [this.selected]: w, ...(other && { [other]: w }) } : null);
+  }
+
+  // ---- presets ----
+
+  /** Puts a preset on the face. What was there and is saved nowhere is kept as "unsaved changes". */
+  private use(p: Preset) {
+    const { store, name } = this.host.facePulls!;
+    const head = name(), now = store.get(head);
+    if (!this.presets.match(head, now)) this.presets.save(head, UNSAVED, now);
+    store.replace(head, structuredClone(p.pulls));
+    this.refresh();
+    this.draw();
+    this.say(`${p.name}: on`);
+  }
+
+  private presetRows(): El[] {
+    const { store, name } = this.host.facePulls!;
+    const head = name(), now = store.get(head);
+    const on = this.presets.match(head, now);
+    const field = h('input', { type: 'text', placeholder: 'preset name', value: on && !on.builtin ? on.name : '' });
+    const area = h('textarea', { rows: 2, placeholder: 'paste presets here, then Import presets' });
+    const attempt = (fn: () => string) => {
+      try {
+        const msg = fn();
+        this.draw();
+        this.say(msg);
+      } catch (err) {
+        this.say(err instanceof Error ? err.message : String(err), true);
+      }
+    };
+    const own = () => {
+      if (!on || on.builtin) throw new Error('choose a saved preset first');
+      return on.name;
+    };
+    const buttons = this.presets.list(head).map((p) => {
+      const b = btn(p.name, () => this.use(p));
+      b.dataset.preset = p.id;
+      b.setAttribute('aria-pressed', String(p.id === on?.id));
+      if (p.id === on?.id) b.classList.add('sd-on');
+      return b;
+    });
+    return [
+      h('div', { className: 'sd-small', textContent: `Presets for ${head}: ${on ? `"${on.name}" is on` : 'changed, not saved'}` }),
+      h('div', { className: 'sd-row sd-presets' }, ...buttons),
+      row(field),
+      row(
+        btn('save current as', () => attempt(() => `saved as "${this.presets.save(head, field.value, store.get(head)).name}"`)),
+        btn('rename', () => attempt(() => {
+          this.presets.rename(head, own(), field.value);
+          return 'renamed';
+        })),
+        btn('delete', () => attempt(() => {
+          this.presets.delete(head, own());
+          return 'deleted (the face keeps it until another is chosen)';
+        })),
+      ),
+      row(
+        btn('Export presets', () => {
+          area.value = this.presets.export(head);
+          navigator.clipboard.writeText(area.value).then(() => this.say('presets copied'), () => this.say('clipboard blocked: the JSON is in the box'));
+        }),
+        btn('Import presets', () => attempt(() => `${this.presets.import(head, area.value)} preset(s) imported`)),
+      ),
+      area,
+    ];
   }
 
   // ---- panel ----
@@ -334,6 +412,7 @@ diffuseColor.a = 0.7 * smoothstep(0.1, 1.0, vHeat);`,
     const dot = h('span', { className: 'sd-key' });
     dot.style.background = `#${colourOf(this.selected).toString(16).padStart(6, '0')}`;
     const kids: El[] = [
+      ...this.presetRows(),
       h('div', { className: 'sd-small', textContent: 'Drag a ball to move where it pulls, an arrow tip for direction and strength. The thick part of an arrow is what is on now.' }),
       row(label('show', choose({ all: 'all', moving: 'moving now', selected: 'selected' }, this.show, (v) => (this.show = v))), label('heat', choose({ off: 'off', key: 'selected key', live: 'live' }, this.heat, (v) => this.setHeat(v)))),
       row(dot, list, h('label', {}, both, ' both sides')),

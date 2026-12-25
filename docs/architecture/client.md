@@ -18,6 +18,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
 | `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
 | `facepulls.ts` | Shape keys shown and changed as if they were face bones: where, which way, how far, how wide ([Face pulls](#face-pulls)). |
+| `pullpresets.ts`, `pullpresets.json` | Named sets of face pulls per head: built-in and saved ([Face pulls](#face-pulls)). |
 | `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
@@ -302,6 +303,22 @@ turns it about the smoothed surface normal and scales it, so nothing moves that 
 - When `jawOpen` changes, `lipSeal`, `lipTuck` and `lipFlare` take the difference back at the lips, so P/B/M, F/V and
   CH/SH still work. Those three have no handles.
 - Skin stays out of the eyeballs; beard, brows and hair cards follow; normals are rebuilt for the keys that have them.
+
+**Presets** (top of the section, `src/pullpresets.ts`) switch between whole sets at once, per head. Built-in
+(`src/pullpresets.json`), for head-owyn-b10 and b9:
+
+| preset | b10 (his values baked in) | b9 |
+|---|---|---|
+| Owyn | no extra pulls | his pulls of 2026-12-24 |
+| b9 default | fitted back to b9's keys (mouthSmile 0.34, mouthUpperUp 0.29, mouthPress 0.02 mm rms) | no extra pulls |
+| Video match | fitted to the mouth corners in his video | the same, from b9 |
+| Midpoint | halfway between Owyn and Video match, value by value | the same |
+
+**Video match** and **b9 default** are fitted by `npx tsx tools/lipsync/pullfit.ts <b10.glb> <b9.glb> --write` (geometry
+only). "save current as", rename, delete and export/import (JSON) keep your own sets in localStorage `owyn:pullpresets`
+(version 1); built-in names are taken. Choosing a preset while the face has unsaved changes keeps them as "unsaved
+changes". A preset replaces this device's pulls for the head (the same `owyn:facepulls` store), so "Copy face pulls"
+copies what is on.
 
 A change takes about 40 ms (Mac, headless Chrome), at most once per frame while dragging. Without changes the head's data is untouched.
 
@@ -1082,6 +1099,7 @@ types, bad colours, duplicate ids and unknown HDRIs):
   lights), `?scene=`/`?preset=` parsing (same-origin `/scenes/` only) and colour temperature.
 - `src/test/facepulls.test.ts`: face pulls on a synthetic face: nothing changes at the defaults, turn, move, strength and
   width, hair follows, lip contact, the lips' seal over a changed jaw, saving per head, rejection of bad JSON.
+- `src/test/pullpresets.test.ts`: the built-in presets, midpoint, saving, renaming, deleting, export and import per head.
 - `npx tsx scripts/check-pulls.ts http://127.0.0.1:<port> [head] [--shot <prefix>]`: opens the section on clay, drags a ball and a
   tip, holds, copies, reloads, resets and imports. Needs a head in `public/models`.
 - `npx tsx scripts/check-scenedebug.ts http://127.0.0.1:<port> [--shot <prefix>]`: the editor chunk isn't fetched

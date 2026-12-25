@@ -1,0 +1,124 @@
+{
+ "head-owyn-b9": {
+  "owyn": {
+   "mouthSmileLeft": {
+    "up": -1.3,
+    "out": 9.6,
+    "turn": -26,
+    "strength": 1.05,
+    "reach": 1.54
+   },
+   "mouthSmileRight": {
+    "up": -1.3,
+    "out": 9.6,
+    "turn": -26,
+    "strength": 1.05,
+    "reach": 1.54
+   },
+   "mouthPressLeft": {
+    "turn": -30
+   },
+   "mouthPressRight": {
+    "turn": -30
+   },
+   "mouthUpperUpLeft": {
+    "out": -12.1,
+    "strength": 1.24,
+    "reach": 1.24
+   },
+   "mouthUpperUpRight": {
+    "out": -12.1,
+    "strength": 1.24,
+    "reach": 1.24
+   }
+  },
+  "video": {
+   "mouthSmileLeft": {
+    "up": -3.39,
+    "out": -3.88,
+    "strength": 1.35,
+    "reach": 1.01,
+    "turn": -0.5
+   },
+   "mouthSmileRight": {
+    "up": -3.39,
+    "out": -3.88,
+    "strength": 1.35,
+    "reach": 1.01,
+    "turn": -0.5
+   },
+   "mouthUpperUpLeft": {
+    "out": -6.13,
+    "strength": 0.84,
+    "reach": 0.75
+   },
+   "mouthUpperUpRight": {
+    "out": -6.13,
+    "strength": 0.84,
+    "reach": 0.75
+   }
+  }
+ },
+ "head-owyn-b10": {
+  "video": {
+   "mouthSmileLeft": {
+    "up": -0.64,
+    "out": -7.63,
+    "turn": 28,
+    "strength": 1.41,
+    "reach": 0.65
+   },
+   "mouthSmileRight": {
+    "up": -0.64,
+    "out": -7.63,
+    "turn": 28,
+    "strength": 1.41,
+    "reach": 0.65
+   },
+   "mouthUpperUpLeft": {
+    "out": -2.5,
+    "strength": 0.9,
+    "reach": 0.82
+   },
+   "mouthUpperUpRight": {
+    "out": -2.5,
+    "strength": 0.9,
+    "reach": 0.82
+   }
+  },
+  "b9": {
+   "mouthSmileLeft": {
+    "up": -1.88,
+    "out": -5,
+    "turn": 26,
+    "reach": 0.56,
+    "strength": 0.96
+   },
+   "mouthSmileRight": {
+    "up": -1.88,
+    "out": -5,
+    "turn": 26,
+    "reach": 0.56,
+    "strength": 0.96
+   },
+   "mouthUpperUpLeft": {
+    "up": -0.85,
+    "out": 9.5,
+    "strength": 0.77,
+    "reach": 1.18
+   },
+   "mouthUpperUpRight": {
+    "up": -0.85,
+    "out": 9.5,
+    "strength": 0.77,
+    "reach": 1.18
+   },
+   "mouthPressLeft": {
+    "turn": 30
+   },
+   "mouthPressRight": {
+    "turn": 30
+   }
+  }
+ }
+}

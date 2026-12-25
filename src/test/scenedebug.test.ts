@@ -758,7 +758,7 @@ describe('face pulls section', () => {
     set(p.control('strength'), '0.5');
     button('Copy face pulls', p.el).click();
     await tick();
-    const area = () => p.el.querySelector('textarea')!;
+    const area = () => p.el.querySelector<HTMLTextAreaElement>('textarea[placeholder^="paste face pulls"]')!;
     const saved = area().value;
     expect(p.say).toHaveBeenLastCalledWith('face pulls copied');
     writeText.mockRejectedValueOnce(new Error('no'));
@@ -777,6 +777,57 @@ describe('face pulls section', () => {
     button('Import pulls', p.el).click();
     expect(p.say).toHaveBeenLastCalledWith(expect.stringMatching(/^not imported/), true);
     expect(new PullStore(localStorage).get('synth')).toEqual(p.store.get('synth')); // saved on this device
+  });
+
+  it('switches, saves, renames, deletes and moves presets', async () => {
+    const p = await open();
+    p.toggle(true);
+    const writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    const name = () => p.el.querySelector<HTMLInputElement>('input[type=text]')!;
+    const area = () => p.el.querySelector<HTMLTextAreaElement>('textarea[placeholder^="paste presets"]')!;
+    const preset = (id: string) => p.el.querySelector<HTMLButtonElement>(`[data-preset="${id}"]`)!;
+    expect(preset('plain').getAttribute('aria-pressed')).toBe('true');
+    set(p.control('strength'), '0.5');
+    raf();
+    expect(p.el.textContent).toContain('pulls from');
+    expect(preset('plain').getAttribute('aria-pressed')).toBe('false');
+    button('save current as', p.el).click();
+    expect(p.say).toHaveBeenLastCalledWith(expect.stringMatching(/needs a name/), true);
+    name().value = 'mine';
+    button('save current as', p.el).click();
+    expect(preset('user:mine').getAttribute('aria-pressed')).toBe('true');
+    preset('plain').click();
+    expect(p.store.get('synth')).toEqual({});
+    preset('user:mine').click();
+    expect(p.store.get('synth').mouthSmileLeft!.strength).toBe(0.5);
+    // changes saved nowhere are kept when another preset is chosen
+    set(p.control('strength'), '1.5');
+    preset('plain').click();
+    expect(preset('user:unsaved changes')).toBeTruthy();
+    preset('user:mine').click();
+    name().value = 'other';
+    button('rename', p.el).click();
+    expect(preset('user:other')).toBeTruthy();
+    button('Export presets', p.el).click();
+    await tick();
+    expect(p.say).toHaveBeenLastCalledWith('presets copied');
+    const saved = area().value;
+    writeText.mockRejectedValueOnce(new Error('no'));
+    button('Export presets', p.el).click();
+    await tick();
+    expect(p.say).toHaveBeenLastCalledWith('clipboard blocked: the JSON is in the box');
+    button('delete', p.el).click();
+    expect(preset('user:other')).toBeNull();
+    preset('plain').click();
+    button('delete', p.el).click();
+    expect(p.say).toHaveBeenLastCalledWith('choose a saved preset first', true);
+    area().value = saved;
+    button('Import presets', p.el).click();
+    expect(preset('user:other')).toBeTruthy();
+    area().value = 'junk';
+    button('Import presets', p.el).click();
+    expect(p.say).toHaveBeenLastCalledWith(expect.any(String), true);
   });
 
   it('rebuilds for a new head, says so when there is none, and hides with the editor', async () => {

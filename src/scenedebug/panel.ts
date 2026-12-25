@@ -444,6 +444,7 @@ function styleTag() {
 .scenedebug-panel button,.scenedebug-panel select,.scenedebug-panel textarea{background:#2a2a2e;color:#ddd;border:1px solid #444;border-radius:4px;font:inherit;padding:2px 6px}
 .scenedebug-panel button.on{background:#6a4a10}.scenedebug-panel textarea{width:100%;box-sizing:border-box}
 .scenedebug-panel .sd-item{display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:4px}.scenedebug-panel .sd-item span{flex:1;cursor:pointer}
+.scenedebug-panel .sd-presets button.sd-on{background:#3b6ea8}
 .scenedebug-panel .sd-item.sel{background:#33405a}.scenedebug-panel .sd-small{opacity:.65;font-size:11px;margin:2px 0}
 .scenedebug-panel .sd-expr{border-top:1px solid #2a2a2e;padding:3px 0}.scenedebug-panel .sd-expr details{border:0;padding:0}.scenedebug-panel .sd-expr summary{font-weight:400;opacity:.7}
 .scenedebug-panel .sd-key{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
