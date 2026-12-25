@@ -844,9 +844,15 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     Alpha-to-coverage was tried and dropped: GPUs dither it in a fixed screen pattern, so overlapping hairs never add
     up to full cover and the jaw showed through as a checkerboard.
   - *Shading*: per-strand tangent Marschner-lite (wrapped multiple scattering, weak R and TRT lobes), roots darker the
-    deeper the coat, the skin's baked AO, melanin colours as below with per-strand brightness.
-  - *Undercoat*: the skin under the hair gets one smooth blended tint that follows the density (`beard-undercoat`), so
-    there is no dithered edge; it also replaces the scalp's shell undercoat at these tiers.
+    deeper the coat, the skin's baked AO, melanin colours as below with per-strand brightness. Against shimmer
+    (owyn-9ah.85), a hair thinner than a pixel (`vStrandFine`, its true width in pixels) carries less of its own
+    brightness, gets wider, weaker highlight lobes and a flat round-fibre normal; the across coordinate is clamped,
+    since MSAA pixel centres can fall outside the ribbon.
+  - *Undercoat*: the skin under the hair gets one smooth blended tint that follows the density (`beard-undercoat`); it
+    also replaces the scalp's shell undercoat at these tiers. At the beard's border it fades out and breaks into
+    ~1.5 mm blotches (value noise in head space, faded out where a pixel can't show it), so the edge isn't the mesh's
+    contour. It also darkens the skin up to 8 mm past the hair by up to 7 % (contact shadow, `contactNeighbours`), the
+    lips and mouth excepted.
   - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
 - **Brows and lashes** (`src/brows.ts`, every tier; owyn-9ah.81): strands too, in one extra instanced draw

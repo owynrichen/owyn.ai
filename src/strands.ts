@@ -28,6 +28,8 @@ const FRINGE_WIDTH = 0.0001; // m: hairline hairs are finer
 const BEARD_FEATHER = 0.009; // m past the beard's edge that still gets a few hairs
 const FRINGE_BAND = 0.013; // m of scalp behind the hairline that gets fringe strands
 const CLUMP = 0.0028; // m, tufts of a few hairs
+const CONTACT_REACH = 0.008; // m the contact shadow reaches past the hair
+const CONTACT = 0.07; // share of the light it takes where hair is right beside the skin
 const TEX_W = 128; // texels per row of the root texture (position, normal pairs)
 
 export const KIND = { beard: 0, moustache: 1, fringe: 2, brow: 3, lash: 4 } as const; // brow, lash: src/brows.ts
@@ -651,7 +653,7 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => 'owyn-strands-4';
+  mat.customProgramCacheKey = () => 'owyn-strands-5';
 
   const mesh = new THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>(geos.high, mat);
   mesh.name = name;
@@ -760,15 +762,16 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   const g = head.geometry;
   const u = new THREE.BufferGeometry();
   for (const k of ['position', 'normal']) u.setAttribute(k, g.getAttribute(k));
-  const coat = new THREE.BufferAttribute(new Float32Array(2 * set.coat.length), 2).setUsage(THREE.DynamicDrawUsage);
-  u.setAttribute('coat', coat); // opacity, grey
+  const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
+  u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
+  const near = contactNeighbours(head, set.coat);
   u.setAttribute('coatScalp', new THREE.BufferAttribute(set.coatScalp, 1));
   u.morphAttributes = g.morphAttributes;
   u.morphTargetsRelative = g.morphTargetsRelative;
   const tris: number[] = [], idx = g.index!;
   for (let t = 0; t < idx.count; t += 3) {
     const v = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
-    if (v.some((i) => set.coat[i]! > 0)) tris.push(...v);
+    if (v.some((i) => set.coat[i]! > 0 || near[i])) tris.push(...v);
   }
   u.setIndex(tris);
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false });
@@ -778,19 +781,27 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 coat;\nattribute float coatScalp;\nvarying vec3 vCoat;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec3(coat.x, coatScalp, coat.y);');
+      .replace('#include <common>', '#include <common>\nattribute vec3 coat;\nattribute float coatScalp;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec4(coat.x, coatScalp, coat.y, coat.z);\nvCoatAt = position * length(modelMatrix[0].xyz);');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform vec2 hairWarm;\nvarying vec3 vCoat;\n${MELANIN_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
       .replace('#include <alphatest_fragment>', `{
   float d = clamp(vCoat.x * (1.0 + 0.4 * vCoat.y), 0.0, 1.0);
   diffuseColor.rgb = mix(strandMelanin(hairMel[1]) * 0.5, strandMelanin(hairMel[0]) * 0.42, vCoat.y);
   diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, mix(0.55 * hairWarm.y, 0.58 * hairWarm.x, vCoat.y)), 0.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, strandMelanin(hairMel[5]) * 0.3 * hairGreyTone, vCoat.z);
-  diffuseColor.a = smoothstep(0.0, 1.0, d) * mix(0.62, 0.95, vCoat.y);
+  // thin at the beard's edge, where the strands alone carry the coat (a soft edge, not a tint with a border)
+  // the border follows hairs, not the mesh: ~1.5 mm blotches break it up, fading out where a pixel can't show them
+  vec3 q = vCoatAt / 0.0015;
+  float grain = (coatNoise(q) - 0.5) * (1.0 - smoothstep(0.4, 1.2, length(fwidth(q))));
+  float a = smoothstep(mix(0.15, 0.0, vCoat.y), 1.0, d * (1.0 + 1.6 * grain * (1.0 - vCoat.y) * (1.0 - smoothstep(0.35, 0.6, d)))) * mix(0.66, 0.95, vCoat.y);
+  // and the shade the hair throws just past itself (contact shadow): black, faint
+  float s = ${CONTACT.toFixed(3)} * clamp(vCoat.w, 0.0, 1.0) * (1.0 - vCoat.y);
+  diffuseColor.a = 1.0 - (1.0 - a) * (1.0 - s);
+  diffuseColor.rgb *= a * (1.0 - s) / max(diffuseColor.a, 1e-4);
 }`);
   };
-  mat.customProgramCacheKey = () => 'owyn-undercoat-5';
+  mat.customProgramCacheKey = () => 'owyn-undercoat-6';
   const mesh = new THREE.Mesh(u, mat);
   mesh.name = 'beard-undercoat';
   mesh.morphTargetInfluences = head.morphTargetInfluences;
@@ -805,16 +816,62 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   head.add(mesh);
   /** less shade under a thinner beard, none above a lowered cheek edge */
   function setLook(l: HairLook) {
+    const d = new Float32Array(set.coat.length);
     for (let i = 0; i < set.coat.length; i++) {
       const [pu, pv, neck, edge] = [set.coatPlace[PLACE * i]!, set.coatPlace[PLACE * i + 1]!, set.coatPlace[PLACE * i + 2]!, set.coatPlace[PLACE * i + 3]!];
       if (set.coat[i]! <= 0) continue;
       const k = set.coatScalp[i] ? 1 : Math.min(beardAt(l, pu, pv, neck, edge, false).density, 1.2);
-      coat.setXY(i, set.coat[i]! * k, greyAt(l, pu, pv));
+      d[i] = set.coat[i]! * k;
+      coat.setXY(i, d[i]!, greyAt(l, pu, pv));
     }
+    near.forEach((list, i) => {
+      let s = 0;
+      for (const [j, w] of list ?? []) s = Math.max(s, w * smooth(0, 0.35, d[j]!));
+      coat.setZ(i, s);
+    });
     coat.needsUpdate = true;
   }
   return { mesh, setLook };
 }
+
+/**
+ * For each head vertex off the lips, the coated vertices within CONTACT_REACH and how close they are (0..1): where the
+ * hair's contact shadow falls, on the skin under its edge and just past it.
+ */
+function contactNeighbours(head: THREE.Mesh, coat: Float32Array) {
+  const p = head.geometry.getAttribute('position');
+  const unit = (Math.abs(head.scale.x) + Math.abs(head.scale.y) + Math.abs(head.scale.z)) / 3 || 1;
+  const reach = CONTACT_REACH / unit;
+  const out: Array<Array<[number, number]> | undefined> = new Array(coat.length);
+  const cell = (i: number) => [Math.floor(p.getX(i) / reach), Math.floor(p.getY(i) / reach), Math.floor(p.getZ(i) / reach)] as const;
+  const grid = new Map<string, number[]>();
+  coat.forEach((d, i) => {
+    if (d <= 0) return;
+    const k = cell(i).join();
+    (grid.get(k) ?? grid.set(k, []).get(k)!).push(i);
+  });
+  for (let i = 0; i < coat.length; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (Math.abs(x) * unit < 0.032 && coat[i]! <= 0) continue; // the lips and the mouth stay clean
+    const [a, b, c] = cell(i);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const j of grid.get(`${a + dx},${b + dy},${c + dz}`) ?? []) {
+        const e = Math.hypot(p.getX(j) - x, p.getY(j) - y, p.getZ(j) - z) / reach;
+        if (e < 1) (out[i] ??= []).push([j, 1 - e * e]);
+      }
+    }
+  }
+  return out;
+}
+
+const COAT_NOISE_GLSL = `
+float coatHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float coatNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(coatHash(i), coatHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(coatHash(i + vec3(0.0, 1.0, 0.0)), coatHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(coatHash(i + vec3(0.0, 0.0, 1.0)), coatHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(coatHash(i + vec3(0.0, 1.0, 1.0)), coatHash(i + 1.0), f.x), f.y), f.z);
+}`;
 
 const STRAND_VERTEX_PARS = /* glsl */ `
 uniform highp sampler2D strandTex;
@@ -836,6 +893,7 @@ varying float vStrandAcross;
 varying float vStrandS;
 flat varying float vStrandGrey;
 flat varying float vStrandKind;
+varying float vStrandFine; // the hair's true width in pixels, at most 1
 vec3 strandTexel(float i, int k) {
   int j = int(i) * 2 + k;
   return texelFetch(strandTex, ivec2(j % ${TEX_W}, j / ${TEX_W}), 0).xyz;
@@ -867,7 +925,9 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   side = sl > 1e-3 ? side / sl : vec3(1.0, 0.0, 0.0);
   float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * strandViewH); // m per pixel here
   // even width, tapering over the last part (brows and lashes: all the way to a point); not under ~half a pixel, where MSAA would break the hair into dots
-  float w = sMod.y <= 0.0 ? 0.0 : max(sLook.x * sMod.y * strandWide * (sLook.z > 2.5 ? 1.0 - 0.85 * smoothstep(0.15, 1.0, strandS) : 1.0 - 0.7 * smoothstep(0.4, 1.0, strandS)), 0.5 * px);
+  float trueW = sLook.x * sMod.y * strandWide * (sLook.z > 2.5 ? 1.0 - 0.85 * smoothstep(0.15, 1.0, strandS) : 1.0 - 0.7 * smoothstep(0.4, 1.0, strandS));
+  float w = sMod.y <= 0.0 ? 0.0 : max(trueW, 0.5 * px);
+  vStrandFine = sLook.z > 2.5 ? 1.0 : clamp(sLook.x * sMod.y * strandWide / px, 0.0, 1.0);
   mvPosition.xyz += side * (position.x * 0.5 * w);
   vStrandT = T;
   vStrandAcross = position.x;
@@ -895,6 +955,7 @@ varying float vStrandAcross;
 varying float vStrandS;
 flat varying float vStrandGrey;
 flat varying float vStrandKind;
+varying float vStrandFine;
 vec3 strandTn, strandSkinN;
 ${MELANIN_GLSL}
 `;
@@ -909,8 +970,9 @@ const STRAND_COLOUR = /* glsl */ `
   float warm = scalp ? 0.58 * hairWarm.x : vStrandKind > 2.5 ? 0.55 : 0.55 * hairWarm.y;
   c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, warm) * vec3(1.04, 0.98, 1.0), 0.0);
   c = mix(c, strandMelanin(hairMel[5]) * 0.75 * hairGreyTone, vStrandGrey);
-  float shade = pow(vStrandShade, (scalp ? hairVary.x : vStrandKind > 2.5 ? 1.0 : hairVary.y) * (1.0 - 0.5 * vStrandGrey));
-  float tip = 1.0 + (scalp ? hairTips.x : vStrandKind > 2.5 ? 0.15 : hairTips.y) * (1.6 * vStrandS - 0.8);
+  // a hair thinner than a pixel stands for itself and its neighbours: less of its own tone, or it sparkles
+  float shade = pow(vStrandShade, (scalp ? hairVary.x : vStrandKind > 2.5 ? 1.0 : hairVary.y) * (1.0 - 0.5 * vStrandGrey) * mix(0.4, 1.0, vStrandFine));
+  float tip = 1.0 + (scalp ? hairTips.x : vStrandKind > 2.5 ? 0.15 : hairTips.y) * (1.6 * clamp(vStrandS, 0.0, 1.0) - 0.8);
   diffuseColor.rgb = min(c * shade * max(tip, 0.05), 0.95);
   diffuseColor.a = 1.0;
 }
@@ -924,7 +986,8 @@ strandSkinN = normalize(vNormal);
 vec3 strandV = normalize(vViewPosition);
 vec3 strandFace = normalize(strandV - strandTn * dot(strandV, strandTn) + 1e-5);
 vec3 strandSide = cross(strandTn, strandFace);
-vec3 strandFibre = normalize(strandFace + strandSide * vStrandAcross * 0.8);
+// across is extrapolated past the ribbon's sides where a pixel's centre misses it: clamped, and none for sub-pixel hairs
+vec3 strandFibre = normalize(strandFace + strandSide * clamp(vStrandAcross, -1.0, 1.0) * 0.8 * vStrandFine);
 vec3 normal = normalize(mix(strandSkinN, strandFibre, 0.35));
 vec3 nonPerturbedNormal = normal;
 `;
@@ -944,8 +1007,10 @@ void RE_Direct_Strand( const in IncidentLight directLight, const in vec3 geometr
   float cosPhi = dot(Lp, Vp) * inversesqrt(dot(Lp, Lp) * dot(Vp, Vp) + 1e-4);
   float half2 = sqrt(saturate(0.5 + 0.5 * cosPhi));
   float gate = smoothstep(-0.2, 0.3, dot(strandSkinN, L)) * vStrandAo * vStrandAo * hairSpec;
-  float R = strandG(0.26, sinL + sinV + 0.08) * 0.25 * half2 * 0.14;
-  vec3 TRT = pow(albedo + 1e-3, vec3(0.8)) * (strandG(0.4, sinL + sinV - 0.14) * exp(6.0 * cosPhi - 6.0) * 0.09);
+  // specular anti-aliasing: lobes widen as the hair gets thinner than a pixel
+  float wide = 0.35 * (1.0 - vStrandFine);
+  float R = strandG(0.26 + wide, sinL + sinV + 0.08) * 0.25 * half2 * 0.14;
+  vec3 TRT = pow(albedo + 1e-3, vec3(0.8)) * (strandG(0.4 + wide, sinL + sinV - 0.14) * exp(mix(2.0, 6.0, vStrandFine) * (cosPhi - 1.0)) * mix(0.04, 0.09, vStrandFine));
   reflectedLight.directSpecular += directLight.color * (R + TRT) * gate;
 }
 `;
