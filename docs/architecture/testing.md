@@ -5,6 +5,9 @@ Last reviewed: 2026-12-25
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
 
+`npm run typecheck` uses TypeScript 7 with the browser DOM types; `HTMLElement.hidden` can also be `"until-found"`,
+so panel toggles convert it to a boolean while retaining its truthiness.
+
 `server/test/main-*.test.ts` run the real `server/src/main.ts` in-process on a free port with a `ws` client, through
 `server/test/harness/main-server.ts`: the environment is emptied, the engine adapters are fakes and `fetch` is stubbed,
 so no secret or network is used.

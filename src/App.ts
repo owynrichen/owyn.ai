@@ -564,14 +564,14 @@ export function initApp(root: HTMLElement) {
 
   // reveal: gesture on the face, the corner hotspot, the ` key; hide: the close button or Escape
   onRevealGesture(ui.stage, () => setPanel(ui, true), () => store.bool('orbit') === true);
-  ui.hotspot.addEventListener('click', () => setPanel(ui, ui.panel.hidden));
+  ui.hotspot.addEventListener('click', () => setPanel(ui, Boolean(ui.panel.hidden)));
   ui.panelClose.addEventListener('click', () => setPanel(ui, false));
   const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !ui.panel.hidden) setPanel(ui, false);
     else if (e.key === '`' && !typing(e.target)) {
       e.preventDefault();
-      setPanel(ui, ui.panel.hidden);
+      setPanel(ui, Boolean(ui.panel.hidden));
     } else if (e.code === 'Space' && mode() === 'ptt' && !typing(e.target) && !e.repeat) {
       e.preventDefault();
       ptt(true);

@@ -66,6 +66,9 @@ describe('disclosure', () => {
     expect(panel.hidden).toBe(false);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     expect(panel.hidden).toBe(true);
+    vi.spyOn(panel, 'hidden', 'get').mockReturnValueOnce('until-found');
+    btn.click();
+    expect(panel.hidden).toBe(false);
 
     const status = root.querySelector('.status')!;
     guard.onGuardMessage({ type: 'service.status', state: 'text_only' });

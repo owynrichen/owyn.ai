@@ -782,6 +782,13 @@ describe('panel, settings menu and keys', () => {
     expect($('panel').hidden).toBe(true);
     key('`', {}, $('user-input'));
     expect($('panel').hidden).toBe(true);
+    vi.spyOn($('panel'), 'hidden', 'get').mockReturnValueOnce('until-found');
+    $('hotspot').click();
+    expect($('panel').hidden).toBe(false);
+    $('panel-close').click();
+    vi.spyOn($('panel'), 'hidden', 'get').mockReturnValueOnce('until-found');
+    key('`');
+    expect($('panel').hidden).toBe(false);
   });
 
   it('reveals on a triple tap on the face', async () => {

@@ -58,7 +58,7 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
   };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    set(panel.hidden);
+    set(Boolean(panel.hidden));
   });
   document.addEventListener('click', (e) => {
     if (!root.contains(e.target as Node)) set(false);
