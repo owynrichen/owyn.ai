@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsMenu, type MenuOptions } from './menu';
 import { Settings, settings } from './store';
 
+// each case renders the whole menu; jsdom plus coverage is slow on a busy machine
+vi.setConfig({ testTimeout: 30_000 });
+
 const mem = () => {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
@@ -134,12 +137,12 @@ describe('settings menu', () => {
     const copy = vi.fn(async () => {});
     make('?captions=1', { copy });
     q<HTMLButtonElement>('[data-act="copy"]').click();
-    await vi.waitFor(() => expect(status()).toBe('URL copied.'));
+    await vi.waitFor(() => expect(status()).toBe('URL copied.'), { timeout: 10_000 });
     expect(copy).toHaveBeenCalledWith(`${location.origin}/?captions=1`);
     expect(q('#set-url').value).toBe(`${location.origin}/?captions=1`);
     copy.mockRejectedValueOnce(new Error('denied'));
     q<HTMLButtonElement>('[data-act="copy"]').click();
-    await vi.waitFor(() => expect(status()).toContain('Copy the URL'));
+    await vi.waitFor(() => expect(status()).toContain('Copy the URL'), { timeout: 10_000 });
   });
 
   it('uses the clipboard by default', async () => {
@@ -147,13 +150,13 @@ describe('settings menu', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     make();
     q<HTMLButtonElement>('[data-act="copy"]').click();
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled(), { timeout: 10_000 });
     vi.unstubAllGlobals();
   });
 
   it('fills a choices setting at runtime, escaping names and keeping an unlisted value', async () => {
     const { s } = make('?head=mine', { choices: async () => [{ value: 'a', label: '<A & "B">' }] });
-    await vi.waitFor(() => expect(ctl('head').textContent).toContain('<A & "B">'));
+    await vi.waitFor(() => expect(ctl('head').textContent).toContain('<A & "B">'), { timeout: 10_000 });
     expect(ctl('head').value).toBe('mine');
     s.set('head', 'a');
     expect(ctl('head').value).toBe('a');

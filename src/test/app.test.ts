@@ -7,6 +7,10 @@ import type { ServerMessage } from '../../shared/protocol';
 import type { SessionEvents } from '../session';
 import { traceLine, vadKindFrom } from '../App';
 
+// jsdom plus coverage instrumentation is slow on a busy machine
+vi.setConfig({ testTimeout: 30_000 });
+const WAIT = { timeout: 10_000 };
+
 const h = vi.hoisted(() => ({
   avatar: null as any,
   player: null as any,
@@ -296,7 +300,7 @@ async function begin(query = '') {
 async function fillersLoaded() {
   const { FillerScheduler } = await import('../fillers');
   const set = vi.spyOn(FillerScheduler.prototype, 'setClips');
-  return () => vi.waitFor(() => expect(set).toHaveBeenCalled());
+  return () => vi.waitFor(() => expect(set).toHaveBeenCalled(), WAIT);
 }
 const LOUD = () => new Int16Array(320).fill(8000);
 const QUIET = () => new Int16Array(320);
@@ -414,7 +418,7 @@ describe('startup', () => {
 
   it('shows the wind overlay with the debug overlay, and hides it on request', async () => {
     const { store } = await start('?debug=1');
-    await vi.waitFor(() => expect(h.windViz).not.toBeNull());
+    await vi.waitFor(() => expect(h.windViz).not.toBeNull(), WAIT);
     expect(h.windViz.setVisible).toHaveBeenLastCalledWith(true);
     expect((window as any).__owynWind).toBe(h.windViz);
     await frame();
@@ -427,10 +431,10 @@ describe('startup', () => {
   it('opens the scene editor from the URL or the setting', async () => {
     const { startSceneDebug } = await import('../scenedebug');
     const { store } = await start('?debug=1&scene=window');
-    await vi.waitFor(() => expect(startSceneDebug).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(startSceneDebug).toHaveBeenCalledTimes(1), WAIT);
     expect(vi.mocked(startSceneDebug).mock.calls[0]![3]).toBe(false);
     store.set('scenedebug', true);
-    await vi.waitFor(() => expect(h.sceneDebug.setPanel).toHaveBeenCalledWith(true));
+    await vi.waitFor(() => expect(h.sceneDebug.setPanel).toHaveBeenCalledWith(true), WAIT);
   });
 });
 
@@ -658,7 +662,7 @@ describe('a voice turn', () => {
   it('carries on without fillers when they cannot be fetched', async () => {
     manifestOk = false;
     await begin('?vad=energy');
-    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('fillers unavailable:', expect.anything()));
+    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('fillers unavailable:', expect.anything()), WAIT);
     utterance();
     await frame(3000);
     expect(h.player.playFiller).not.toHaveBeenCalled();
@@ -812,7 +816,7 @@ describe('panel, settings menu and keys', () => {
     expect(h.avatar.resetView).toHaveBeenCalled();
     host.querySelector<HTMLButtonElement>('[data-action^="expr-"]')!.click();
     expect(h.avatar.expressions.fire).toHaveBeenCalled();
-    await vi.waitFor(() => expect(host.textContent).toContain('other (2.0 MB)'));
+    await vi.waitFor(() => expect(host.textContent).toContain('other (2.0 MB)'), WAIT);
     // every "auto" slider shows what is in effect
     const out = (k: string) => host.querySelector(`[data-key="${k}"]`)!.parentElement!.querySelector('output')!.textContent;
     expect(out('hangover')).toBe('auto (500 ms)');
@@ -826,7 +830,7 @@ describe('panel, settings menu and keys', () => {
   it('falls back to the default head in the menu when the server lists none', async () => {
     models = null;
     await start('?debug=1');
-    await vi.waitFor(() => expect($('settings-host').querySelector('select[data-key="head"]')!.textContent).toBe('head'));
+    await vi.waitFor(() => expect($('settings-host').querySelector('select[data-key="head"]')!.textContent).toBe('head'), WAIT);
     models = [{ name: 'other', bytes: 2_000_000 }];
   });
 });
@@ -936,12 +940,13 @@ describe('attract mode', () => {
     await begin('?mic=off&camera=0');
     const toggle = $<HTMLInputElement>('attract-toggle');
     expect(toggle.checked).toBe(false);
+    const { AttractController } = await import('../attract');
+    const clips = vi.spyOn(AttractController.prototype, 'setClips');
     change(toggle, true);
     expect(h.camera.start).toHaveBeenCalled();
-    await vi.waitFor(async () => {
-      await walkUp();
-      expect(h.player.playFiller).toHaveBeenCalled();
-    });
+    await vi.waitFor(() => expect(clips).toHaveBeenCalled(), WAIT);
+    await walkUp();
+    expect(h.player.playFiller).toHaveBeenCalled();
     expect(h.avatar.greet).toHaveBeenCalledWith('greet');
     expect(h.camera.preferTrack).toHaveBeenCalledWith(7);
   });
@@ -957,7 +962,7 @@ describe('attract mode', () => {
     await tick();
     await walkUp();
     for (let i = 0; i < 10; i++) await frame(200);
-    await vi.waitFor(() => expect(store.str('mode')).toBe('handsfree'));
+    await vi.waitFor(() => expect(store.str('mode')).toBe('handsfree'), WAIT);
     expect((window as any).__owynAttract).toBeDefined();
     expect($('debug').textContent).toContain('attract');
     store.set('attractdwell', 3);
@@ -975,7 +980,7 @@ describe('attract mode', () => {
   it('stays quiet when the greetings cannot be loaded', async () => {
     manifestOk = false;
     await begin('?attract=1&mic=off');
-    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('greetings unavailable:', expect.anything()));
+    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('greetings unavailable:', expect.anything()), WAIT);
     h.camera.become('on');
     await walkUp();
     expect(h.player.playFiller).not.toHaveBeenCalled();
