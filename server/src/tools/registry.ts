@@ -109,7 +109,10 @@ export class ToolRegistry {
 }
 
 function raceAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
-  if (signal.aborted) return Promise.reject(new Error('aborted'));
+  if (signal.aborted) {
+    p.catch(() => {}); // the call fails too, with nobody waiting for it
+    return Promise.reject(new Error('aborted'));
+  }
   return new Promise((resolve, reject) => {
     const onAbort = () => reject(new Error('aborted'));
     signal.addEventListener('abort', onAbort, { once: true });

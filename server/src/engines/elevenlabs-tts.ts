@@ -163,13 +163,14 @@ export class ElevenLabsTTS implements TTS {
       if (ws.readyState === WebSocket.OPEN) ws.close();
       else ws.terminate();
     };
-    ws.on('message', (data) => {
+    const onMessage = (data: WebSocket.RawData) => {
       let m: WsMessage;
       try {
         m = JSON.parse(String(data));
       } catch {
         return;
       }
+      if (!m || typeof m !== 'object') return;
       if (m.error || (m.message && !m.audio)) return finish(new Error(`TTS WS: ${String(m.error ?? m.message).slice(0, 300)}`));
       if (m.audio) {
         const offset = samples / sr;
@@ -198,6 +199,14 @@ export class ElevenLabsTTS implements TTS {
         notify();
       }
       if (m.isFinal) finish();
+    };
+    ws.on('message', (data) => {
+      try {
+        onMessage(data);
+      } catch (err) {
+        // an odd answer (e.g. a malformed alignment) fails this reply, not the process
+        finish(err instanceof Error ? err : new Error('TTS WS: bad message'));
+      }
     });
     ws.on('unexpected-response', (_req, res) => {
       res.resume();

@@ -40,14 +40,14 @@ describe('session.start and message validation', () => {
     expect(s.fakes.llmCalls).toHaveLength(0);
   });
 
-  it('answers unparseable JSON with bad_json and ignores unknown or odd messages', async () => {
+  it('answers anything but a JSON object with bad_json and ignores unknown or odd messages', async () => {
     s = await startServer();
     const c = await s.session();
-    for (const bad of ['{', 'hello', '', '{"type":"text.input",}']) {
+    for (const bad of ['{', 'hello', '', '{"type":"text.input",}', 'null', 'true', '"text.input"', '5', '[]', '[{"type":"interrupt"}]']) {
       c.raw(bad);
       expect((await c.next('error')).code).toBe('bad_json');
     }
-    for (const odd of ['{}', '"text.input"', '5', '[]', '{"type":"nope"}', '{"type":"audio.mode","mode":"x"}', '{"type":"presence","people":"many"}']) c.raw(odd);
+    for (const odd of ['{}', '{"type":"nope"}', '{"type":"audio.mode","mode":"x"}', '{"type":"presence","people":"many"}']) c.raw(odd);
     expect((await c.turn('still here?')).some((m) => m.type === 'error')).toBe(false);
   });
 
@@ -83,12 +83,6 @@ describe('session.start and message validation', () => {
     c.send({ type: 'text.input', text: 'hi' });
     expect((await c.next('error')).code).toBe('bad_request');
   });
-
-  // owyn-irp: each of these currently kills the process
-  it.todo('survives a JSON null or non-object frame (owyn-irp)');
-  it.todo('survives text.input / presence fields that cannot be converted (owyn-irp)');
-  it.todo('survives a frame over maxPayload or with invalid UTF-8 (owyn-irp)');
-  it.todo('survives GET /% (owyn-irp)');
 });
 
 describe('text turns', () => {

@@ -94,6 +94,9 @@ export function createMetrics() {
     sessions: registry.add(new Counter('owyn_sessions_total', 'Sessions started (session.ready sent)')),
     turns: registry.add(new Counter('owyn_turns_total', 'Turns by outcome (complete, interrupted, error, moderated)')),
     rejections: registry.add(new Counter('owyn_rejections_total', 'Requests refused, by reason')),
+    containedErrors: registry.add(
+      new Counter('owyn_contained_errors_total', 'Unexpected errors caught without ending the process, by scope (uncaught and rejection got past every handler); each is a bug'),
+    ),
     sttStream: registry.add(
       new Counter('owyn_stt_stream_total', 'Streaming STT utterances by outcome (server_endpoint, client_endpoint, fallback, error)'),
     ),

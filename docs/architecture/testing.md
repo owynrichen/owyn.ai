@@ -9,6 +9,10 @@ Last reviewed: 2026-12-24
 `server/test/harness/main-server.ts`: the environment is emptied, the engine adapters are fakes and `fetch` is stubbed,
 so no secret or network is used.
 
+`main-crash.test.ts` sends that server hostile frames and requests, then fuzzes it from a fixed seed. The harness leaves out
+the server's last-resort error handlers, so an error that would crash it fails the run. `VITEST_FUZZ_SEED` and
+`VITEST_FUZZ_FRAMES` try other seeds and longer runs.
+
 The `tools/` and `scripts/` commands do their work on import, so their tests run them with `tools/test/script.ts`
 (`runScript`: sets argv, catches `process.exit`) and mock the browser, child processes, network and any write into the
 repo.

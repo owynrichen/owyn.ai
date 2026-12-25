@@ -2,13 +2,15 @@
 // The conversation engine (server/src/engines) is chosen by env; each session keeps a short history and runs one turn
 // at a time. Abuse and cost controls (server/src/guard, docs/architecture/security.md): per-IP and global limits,
 // Turnstile, the daily spend cap, guardrails and moderation. /metrics serves Prometheus metrics behind a token.
-import { createServer, type IncomingMessage } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { stat } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
+import type { Duplex } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { extname, join, normalize } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { config } from './config.ts';
 import { loadGuardrails, loadPersona, loadTone, loadToolsPrompt, presenceNote, systemPrompt, withNotes } from './persona.ts';
 import { estimateMood, mergeMood, MoodClassifier, moodVoice, parseTone, toneNote, type Tone } from './mood.ts';
@@ -20,6 +22,7 @@ import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp } from './guard/client-ip.ts';
+import { createContain, installProcessGuards, type ErrorScope } from './guard/contain.ts';
 import { Limiter, type Rejection } from './guard/limits.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
 import { SpendMeter } from './guard/spend.ts';
@@ -56,15 +59,25 @@ const TYPES: Record<string, string> = {
   '.mp3': 'audio/mpeg',
 };
 
-async function serveStatic(url: string): Promise<{ body: Buffer; type: string } | null> {
-  const path = normalize(decodeURIComponent(url.split('?')[0]!)).replace(/^(\.\.[/\\])+/, '');
+/** the decoded path of a request URL, or null when it is malformed (`/%`, a NUL byte) */
+function decodePath(url: string): string | null {
+  try {
+    const path = decodeURIComponent(url.split('?')[0]!);
+    return path.includes('\0') ? null : path;
+  } catch {
+    return null;
+  }
+}
+
+async function findStatic(decoded: string): Promise<{ path: string; size: number; type: string } | null> {
+  const path = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
   // only extensionless paths (client routes) fall back to index.html; a missing asset is a 404
   const candidates = [join(config.staticDir, path)];
   if (!extname(path)) candidates.push(join(config.staticDir, 'index.html'));
   for (const candidate of candidates) {
     if (!candidate.startsWith(config.staticDir)) continue;
     const s = await stat(candidate).catch(() => null);
-    if (s?.isFile()) return { body: await readFile(candidate), type: TYPES[extname(candidate)] ?? 'application/octet-stream' };
+    if (s?.isFile()) return { path: candidate, size: s.size, type: TYPES[extname(candidate)] ?? 'application/octet-stream' };
   }
   return null;
 }
@@ -76,6 +89,9 @@ const modelDirs = [join(config.staticDir, 'models'), ...(existsSync(localModels)
 
 configureHttp(config.http);
 const metrics = createMetrics();
+const contain = createContain((scope) => metrics.containedErrors.inc({ scope }));
+let serving = false;
+installProcessGuards(contain, () => serving);
 const limiter = new Limiter(config.limits);
 setInterval(() => limiter.sweep(), 300_000).unref();
 const spend = new SpendMeter({
@@ -189,7 +205,7 @@ function bearerOk(req: IncomingMessage, token: string) {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-const server = createServer(async (req, res) => {
+async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const path = (req.url ?? '/').split('?')[0];
   if (path === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
@@ -214,7 +230,16 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(metrics.registry.render());
     return;
   }
-  const file = req.method === 'GET' ? await serveStatic(req.url ?? '/') : null;
+  if (req.method !== 'GET') {
+    res.writeHead(404).end();
+    return;
+  }
+  const decoded = decodePath(req.url ?? '/');
+  if (decoded === null) {
+    res.writeHead(400).end();
+    return;
+  }
+  const file = await findStatic(decoded);
   if (!file) {
     res.writeHead(404).end();
     return;
@@ -223,20 +248,45 @@ const server = createServer(async (req, res) => {
   // aren't, so a day
   const url = req.url ?? '';
   const cache = url.startsWith('/assets/') ? { 'cache-control': 'public, max-age=31536000, immutable' } : /^\/(vad|camera)\//.test(url) ? { 'cache-control': 'public, max-age=86400' } : {};
-  res.writeHead(200, { 'content-type': file.type, ...cache }).end(file.body);
+  // streamed, so slow or stalled downloads don't each hold a whole file in memory
+  const body = createReadStream(file.path);
+  res.writeHead(200, { 'content-type': file.type, 'content-length': file.size, ...cache });
+  await pipeline(body, res).catch((err) => {
+    if (err?.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw err; // else the visitor went away
+  });
+}
+
+const server = createServer((req, res) => {
+  handleRequest(req, res).catch((err) => {
+    contain('http', err);
+    if (res.headersSent) res.destroy();
+    else res.writeHead(500).end();
+  });
 });
 
 function originAllowed(req: IncomingMessage) {
   return config.allowedOrigins.length === 0 || config.allowedOrigins.includes(req.headers.origin ?? '');
 }
 
-function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'session_length' | 'stt_per_session') {
+function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'session_length' | 'stt_per_session' | 'bad_frame' | 'slow_reader') {
   metrics.rejections.inc({ reason });
 }
 
 let hopHinted = false;
-const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 });
+/** largest frame accepted; ws closes the connection with 1009 above it */
+const MAX_FRAME_BYTES = 1 << 20;
+/** unsent data held for one visitor before the connection is dropped: about two of the longest spoken replies */
+const MAX_BUFFERED_BYTES = 8 << 20;
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
 server.on('upgrade', (req, socket, head) => {
+  try {
+    handleUpgrade(req, socket, head);
+  } catch (err) {
+    contain('upgrade', err);
+    socket.destroy();
+  }
+});
+function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
   if (req.url !== '/ws' || !originAllowed(req)) {
     reject('origin');
     socket.destroy();
@@ -248,6 +298,12 @@ server.on('upgrade', (req, socket, head) => {
     console.warn(`Cf-Connecting-Ip ignored: hop ${addr.hop} is not in TRUSTED_PROXY_CIDRS`);
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
+    // an unhandled 'error' event ends the process. On a bad frame ws has already sent the close code (1009 too big,
+    // 1007 invalid UTF-8, 1002 protocol error)
+    ws.on('error', (err: NodeJS.ErrnoException) => {
+      if (err.code?.startsWith('WS_ERR_')) reject('bad_frame');
+      else contain('ws', err);
+    });
     const admit = limiter.openSession(addr.ip);
     if (!admit.ok) {
       reject(admit.reason);
@@ -259,7 +315,7 @@ server.on('upgrade', (req, socket, head) => {
     ws.on('close', admit.release);
     runSession(ws, addr.ip);
   });
-});
+}
 
 const tts = createTTS();
 const engine = createEngine(tts);
@@ -289,13 +345,43 @@ const REFUSAL = "Sorry, that's not something I can talk about. Ask me something 
 const SELF_HARM =
   "I'm really sorry you're feeling this way. I'm just an AI, but please reach out to someone who can help right now: in the US you can call or text 988, or contact your local emergency services.";
 
+/** a client frame as a message object, or null when it isn't one. Only the shape is checked: every field is still unknown */
+function parseMessage(raw: string): ClientMessage | null {
+  try {
+    const m: unknown = JSON.parse(raw);
+    return m && typeof m === 'object' && !Array.isArray(m) ? (m as ClientMessage) : null;
+  } catch {
+    return null;
+  }
+}
+
 function runSession(ws: WebSocket, ip: string) {
   const sessionId = randomUUID();
+  const writable = () => {
+    if (ws.readyState !== ws.OPEN) return false;
+    if (ws.bufferedAmount <= MAX_BUFFERED_BYTES) return true;
+    reject('slow_reader');
+    ws.terminate();
+    return false;
+  };
   const send = (m: ServerMessage) => {
-    if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
+    if (writable()) ws.send(JSON.stringify(m));
   };
   const sendAudio = (pcm: Buffer) => {
-    if (ws.readyState === ws.OPEN) ws.send(pcm, { binary: true });
+    if (writable()) ws.send(pcm, { binary: true });
+  };
+  /** counts an error and ends this session only */
+  const fail = (scope: ErrorScope, err: unknown) => {
+    contain(scope, err);
+    turn?.abort();
+    ws.close(1011, 'error');
+  };
+  const safely = (scope: ErrorScope, fn: () => void) => {
+    try {
+      fn();
+    } catch (err) {
+      fail(scope, err);
+    }
   };
   let persona: string | null = null;
   let tone: Tone = {};
@@ -315,19 +401,33 @@ function runSession(ws: WebSocket, ip: string) {
   let speculation: AbortController | null = null;
   const turnTimes: number[] = [];
 
-  // voice input: binary PCM16 frames accumulate until audio.end / audio.cancel
+  // voice input: binary PCM16 frames are copied into one growing buffer (a list would cost far more than the audio
+  // when a client sends tiny frames) until audio.end / audio.cancel
   let inputRate = INPUT_SAMPLE_RATE;
   // push-to-talk: the visitor's release (audio.end) ends the utterance, never the streaming STT's end of turn
   let audioMode: AudioMode = 'handsfree';
-  let utterance: Buffer[] = [];
+  let utterance: Buffer = Buffer.alloc(0);
   let utteranceBytes = 0;
   let utteranceOverflow = false;
   let sttSeconds = 0;
   const maxUtteranceBytes = () => Math.min(config.limits.maxUtteranceSeconds, MAX_UTTERANCE_SECONDS) * inputRate * 2;
-  const resetUtterance = () => {
-    utterance = [];
+  const appendUtterance = (buf: Buffer) => {
+    const size = utteranceBytes + buf.length;
+    if (size > utterance.length) {
+      const grown = Buffer.allocUnsafe(Math.max(size, utterance.length * 2, 64 * 1024));
+      utterance.copy(grown, 0, 0, utteranceBytes);
+      utterance = grown;
+    }
+    buf.copy(utterance, utteranceBytes);
+    utteranceBytes = size;
+  };
+  /** the utterance so far; the next one starts empty */
+  const takeUtterance = () => {
+    const pcm = utterance.subarray(0, utteranceBytes);
+    utterance = Buffer.alloc(0);
     utteranceBytes = 0;
     utteranceOverflow = false;
+    return pcm;
   };
 
   // streaming STT (STT_MODE=stream): the utterance is fed to the stream as it arrives; the stream's end of turn ends
@@ -365,7 +465,7 @@ function runSession(ws: WebSocket, ip: string) {
   let dropUntilEnd = false; // after input.endpoint: frames in flight until the client's audio.end are dropped
   const openStream = () => {
     const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false, specs: 0 };
-    st.s = streamStt!.open(inputRate, (e) => onStreamEvent(st, e), { hold: audioMode === 'ptt' });
+    st.s = streamStt!.open(inputRate, (e) => safely('stt_stream', () => onStreamEvent(st, e)), { hold: audioMode === 'ptt' });
     stream = st;
   };
   const closeStream = () => {
@@ -394,8 +494,7 @@ function runSession(ws: WebSocket, ip: string) {
     stream = null;
     dropUntilEnd = true;
     send({ type: 'input.endpoint' });
-    const pcm = Buffer.concat(utterance);
-    resetUtterance();
+    const pcm = takeUtterance();
     if (!confirmSpec(st, e.transcript, pcm, 'server')) startTurn({ audio: pcm, heard: e.transcript, endpoint: 'server' });
   };
   /** commits the stream's speculation if `transcript` matches it; false = none, or dropped (start a normal turn) */
@@ -418,7 +517,7 @@ function runSession(ws: WebSocket, ip: string) {
     ws.close(code, reason);
   };
   const maxTimer = setTimeout(
-    () => end(CLOSE_CODES.sessionTooLong, 'This conversation has reached its time limit. Start a new one any time.', 'session_length'),
+    () => safely('timer', () => end(CLOSE_CODES.sessionTooLong, 'This conversation has reached its time limit. Start a new one any time.', 'session_length')),
     config.limits.maxSessionSeconds * 1000,
   );
   let idleTimer: NodeJS.Timeout;
@@ -427,7 +526,7 @@ function runSession(ws: WebSocket, ip: string) {
     idleTimer = setTimeout(() => {
       // a reply still playing counts as activity
       if (turn) return touch();
-      end(CLOSE_CODES.idle, 'Paused while you were away. Say something to pick up again.', 'idle');
+      safely('timer', () => end(CLOSE_CODES.idle, 'Paused while you were away. Say something to pick up again.', 'idle'));
     }, config.limits.idleSeconds * 1000);
   };
   touch();
@@ -436,48 +535,50 @@ function runSession(ws: WebSocket, ip: string) {
   statusListeners.add(onState);
 
   ws.on('close', () => {
-    turn?.abort();
-    if (stream) dropSpec(stream, 'dropped');
-    speculation?.abort();
     clearTimeout(maxTimer);
     clearTimeout(idleTimer);
     statusListeners.delete(onState);
+    safely('ws', () => {
+      turn?.abort();
+      closeStream();
+      speculation?.abort();
+    });
   });
   ws.on('message', (data, isBinary) => {
+    // a client may keep sending after the server closed: its session is over
+    if (ws.readyState === ws.OPEN) safely('ws', () => onMessage(data, isBinary));
+  });
+  function onMessage(data: RawData, isBinary: boolean) {
     touch();
     if (isBinary) {
       if (persona === null) return;
       const buf = Buffer.isBuffer(data) ? data : Buffer.concat(data as Buffer[]);
+      if (!buf.length) return;
       // over the cap, keep the first MAX seconds and drop the rest; audio.end still answers what was kept
       if (utteranceBytes + buf.length > maxUtteranceBytes()) {
         utteranceOverflow = true;
         return;
       }
       if (dropUntilEnd) return;
-      if (!utterance.length) {
+      if (!utteranceBytes) {
         prewarm(); // a visitor started talking: warm provider connections for the turn
         engine.prewarm?.();
         if (streamStt) openStream();
       }
-      utterance.push(buf);
-      utteranceBytes += buf.length;
+      appendUtterance(buf);
       stream?.s.push(buf);
       return;
     }
-    let msg: ClientMessage;
-    try {
-      msg = JSON.parse(String(data));
-    } catch {
-      return send({ type: 'error', code: 'bad_json', message: 'Invalid message' });
-    }
+    const msg = parseMessage(String(data));
+    if (!msg) return send({ type: 'error', code: 'bad_json', message: 'Invalid message' });
     if (msg.type === 'session.start') {
       if (msg.protocol !== PROTOCOL_VERSION) {
         return send({ type: 'error', code: 'protocol', message: `Protocol ${PROTOCOL_VERSION} required; reload the page` });
       }
       if (starting) return;
       starting = true;
-      const rate = Number(msg.inputSampleRate);
-      if (rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
+      const rate = msg.inputSampleRate;
+      if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       void (async () => {
         if (!verified) {
@@ -512,26 +613,25 @@ function runSession(ws: WebSocket, ip: string) {
       // applies from the next utterance
       if (msg.mode === 'ptt' || msg.mode === 'handsfree') audioMode = msg.mode;
     } else if (msg.type === 'presence') {
-      const n = Math.max(0, Math.min(9, Math.round(Number(msg.people)) || 0));
+      const n = typeof msg.people === 'number' ? Math.max(0, Math.min(9, Math.round(msg.people) || 0)) : 0;
       if (people > 0 && n > people) joined = true;
       if (n < 2) joined = false;
       people = n;
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'text.input') {
-      startTurn({ text: String(msg.text ?? '').trim() });
+      startTurn({ text: typeof msg.text === 'string' ? msg.text.trim() : '' });
     } else if (msg.type === 'audio.cancel') {
       dropUntilEnd = false;
       closeStream();
-      resetUtterance();
+      takeUtterance();
     } else if (msg.type === 'audio.end') {
       if (dropUntilEnd) {
         dropUntilEnd = false; // the acknowledgement of input.endpoint
         return;
       }
-      const pcm = Buffer.concat(utterance);
       if (utteranceOverflow) console.log(`session ${sessionId.slice(0, 8)} utterance capped at ${maxUtteranceBytes() / inputRate / 2}s`);
-      resetUtterance();
+      const pcm = takeUtterance();
       const st = stream;
       stream = null;
       if (st && !st.failed && pcm.length) {
@@ -553,14 +653,14 @@ function runSession(ws: WebSocket, ip: string) {
           // a speculation is running: keep it if the final transcript matches, else answer the final one
           void race.then((t) => {
             if (!confirmSpec(st, t, pcm, 'client')) startTurn({ audio: pcm, heard: Promise.resolve(t), endpoint: 'client' });
-          });
+          }).catch((err) => fail('stt_stream', err));
         } else startTurn({ audio: pcm, heard: race, endpoint: 'client' });
       } else {
         st?.s.close();
         startTurn({ audio: pcm });
       }
     }
-  });
+  }
 
   /** Checks the per-session, per-IP and spend limits for a new turn and takes one; false = refused (error sent). */
   function admit(audioBytes?: number): boolean {
@@ -646,6 +746,10 @@ function runSession(ws: WebSocket, ip: string) {
       send({ type: 'transcript.final', text });
       sendMood();
       return true;
+    }).catch((err) => {
+      fail('turn', err);
+      ctl.abort();
+      return false;
     });
     // the visitor's mood (server/src/mood.ts): the word list at once for the prompt; the model's reading, when it
     // answers, for the voice and the face. The last reading sent is what the next turn remembers
@@ -875,11 +979,15 @@ function runSession(ws: WebSocket, ip: string) {
         observeStages(t);
         const stages = (['stt', 'llmFirstToken', 'llmFirstChunk', 'guard', 'tool', 'ttsFirstAudio'] as const).filter((k) => t[k] !== undefined).map((k) => `${k} ${t[k]}`).join(', ');
         console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms [${stages}], spent today $${spend.spentUsd.toFixed(4)}`);
-      });
+      })
+      .catch((err) => fail('turn', err));
   }
 }
 
-server.listen(config.port, () => console.log(`owyn-ai listening on :${config.port}`));
+server.listen(config.port, () => {
+  serving = true;
+  console.log(`owyn-ai listening on :${config.port}`);
+});
 for (const sig of ['SIGTERM', 'SIGINT'] as const)
   process.on(sig, () => {
     spend.flush();

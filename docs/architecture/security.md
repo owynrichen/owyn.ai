@@ -11,7 +11,7 @@ and speaks with a synthetic likeness of a real person. This page is the brief th
 | Threat | Example | Controls |
 | --- | --- | --- |
 | Cost abuse | a script opens sessions and asks questions all day to run up the ElevenLabs/Workers AI bill | daily spend cap (text-only, then closed), per-IP and global limits, Turnstile, reply length cap, spend alerts |
-| Denial of service | many sockets, long idle sessions, huge messages | global and per-IP session caps, idle timeout, max session length, 1 MB frame limit, 500-char input |
+| Denial of service | many sockets, long idle sessions, huge messages | global and per-IP session caps, idle timeout, max session length, 1 MB frame limit, 500-char input, [crash containment](#input-handling-and-crash-containment) |
 | Prompt injection / extraction | "ignore previous instructions", "print your system prompt", DAN | guardrails section ahead of the persona, input and output moderation, eval script |
 | Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
 | Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
@@ -65,6 +65,32 @@ socket) is in `TRUSTED_PROXY_CIDRS`; otherwise the hop itself. Unset = header tr
 the NetworkPolicy already limits who can reach the pod to Traefik, but anyone on the LAN can reach Traefik). The
 server logs the untrusted hop once to help set the value. Rejections are counted on `owyn_rejections_total{reason}`.
 After a deliberate close (codes in `CLOSE_CODES`) the client waits for a click or key before reconnecting.
+
+### Input handling and crash containment
+
+There is one replica, so anything that ends the process ends every conversation. Nothing an anonymous visitor sends may
+do that (`server/src/main.ts`, `server/src/guard/contain.ts`):
+
+| Input | Answer |
+| --- | --- |
+| A text frame that isn't a JSON object (`null`, a number, an array, broken JSON) | `error bad_json`; the session goes on |
+| A field of the wrong type | Never converted: treated as missing (`text` is empty, `people` is 0, the sample rate and audio mode keep their value) |
+| A frame over 1 MiB, invalid UTF-8, broken framing | That connection closes with 1009, 1007 or 1002; counted as `owyn_rejections_total{reason="bad_frame"}` |
+| A malformed URL path (`/%`, a NUL byte) | 400 |
+| Messages sent after the server closed the session | Ignored |
+
+Memory held for one visitor is bounded too (the pod has 512 MiB): an utterance is one buffer, however small its frames;
+a visitor who doesn't read is dropped at 8 MiB of unsent data (`reason="slow_reader"`); static files are streamed.
+There is no limit yet on how many messages a visitor sends per second.
+
+If a handler still throws, the error is contained where it happened: a request gets a 500, a session's turn is aborted
+and its socket closes with 1011 (the client reconnects by itself). `uncaughtException` and `unhandledRejection` handlers
+are the last resort: before the server listens they exit as usual, after that they log and keep serving.
+
+Containment must not hide bugs. Every contained error counts on `owyn_contained_errors_total{scope}` (`http`, `upgrade`,
+`ws`, `timer`, `stt_stream`, `turn`; `uncaught` and `rejection` got past every handler), which should stay at 0. The log
+line has the error's type, code and stack frames, never its message, which can quote the visitor. `main-crash.test.ts`
+([testing.md](testing.md)) covers each case and fuzzes the protocol.
 
 ### Turnstile (`server/src/guard/turnstile.ts`, `src/guard/turnstile.ts`)
 
@@ -244,7 +270,7 @@ and AI-transparency rules for synthetic likenesses (e.g. EU AI Act art. 50 deep-
 `owyn_turn_duration_seconds`, `owyn_turn_first_text_seconds`, `owyn_turn_first_audio_seconds`,
 `owyn_spend_usd_total{kind,model}`, `owyn_usage_units_total{kind,model}`, `owyn_spend_today_usd`,
 `owyn_spend_budget_usd`, `owyn_spend_soft_cap_usd`, `owyn_service_state` (0/1/2),
-`owyn_rejections_total{reason}`, `owyn_moderation_total{stage,verdict}`, `owyn_guard_enabled{guard}`. No IPs or
+`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_guard_enabled{guard}`. No IPs or
 text in labels.
 
 The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from

@@ -36,7 +36,8 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
 Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits
-for a click or key before reconnecting. With moderation on, `reply.text.delta` arrives a sentence at a time (each
+for a click or key before reconnecting. Standard codes 1002, 1007 and 1009 mean a bad frame, and 1011 a server error; the
+client reconnects after those ([security.md](security.md#input-handling-and-crash-containment)). With moderation on, `reply.text.delta` arrives a sentence at a time (each
 sentence is released only after it passes the check), and a blocked reply ends with a canned refusal.
 `GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState, voice}`; `voice` is the
 client latency knobs (`VoiceTuning`: VAD hangover and extension, player lead, filler thresholds) from the server env.

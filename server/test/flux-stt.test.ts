@@ -139,6 +139,17 @@ describe('WorkersAIFluxSTT', () => {
     expect(events).toEqual([]);
   });
 
+  it('ignores messages that are not objects or have odd fields', async () => {
+    const { stt, conn } = await fake(() => {});
+    const events: SttTurnEvent[] = [];
+    stt.open(16000, (e) => events.push(e));
+    const ws = await conn;
+    for (const m of ['null', '5', 'junk', '{"event":"Update","transcript":5}']) ws.send(m);
+    msg(ws, 'EndOfTurn', 'hi');
+    await tick();
+    expect(events).toEqual([{ type: 'end', transcript: 'hi', forced: false }]);
+  });
+
   it('puts the thresholds and keyterms in the URL', () => {
     const url = new URL(new WorkersAIFluxSTT({ accountId: 'acc', apiKey: 'k', model: '@cf/deepgram/flux', eotThreshold: 0.7, eagerEotThreshold: 0.5, eotTimeoutMs: 3000, keyterms: ['Owyn'] }).url(16000));
     expect(url.host).toBe('api.cloudflare.com');

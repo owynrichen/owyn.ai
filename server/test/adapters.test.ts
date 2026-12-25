@@ -203,6 +203,7 @@ describe('ElevenLabsTTS over a WebSocket', () => {
       { text: '' },
     ]);
     say(ws, 'junk');
+    say(ws, 'null');
     say(ws, audio(48001, 0));
     say(ws, audio(1, 1000)); // already on the stream's clock
     say(ws, audio(48000, 0)); // relative to its own audio
@@ -228,6 +229,7 @@ describe('ElevenLabsTTS over a WebSocket', () => {
   it.each<[string, (ws: any) => void, string]>([
     ['an error message', (ws) => say(ws, { error: 'quota' }), 'TTS WS: quota'],
     ['a message without audio', (ws) => say(ws, { message: 'bad voice' }), 'TTS WS: bad voice'],
+    ['a malformed alignment', (ws) => say(ws, { audio: 'AAAA', alignment: { chars: ['a'] } }), 'Cannot read properties'],
     ['an HTTP refusal', (ws) => ws.emit('unexpected-response', {}, { statusCode: 401, resume() {} }), 'TTS WS HTTP 401'],
     ['a socket error', (ws) => ws.emit('error', new Error('reset')), 'reset'],
     ['an early close', (ws) => ws.emit('close', 1011, Buffer.from('oops')), 'TTS WS closed 1011 oops'],

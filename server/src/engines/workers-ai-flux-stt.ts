@@ -74,8 +74,9 @@ export class WorkersAIFluxSTT implements StreamingSTT {
       } catch {
         return;
       }
-      if (m.type === 'Error') return emit({ type: 'error', transcript: join(last), error: m.description ?? 'flux error' });
-      const t = (m.transcript ?? '').trim();
+      if (!m || typeof m !== 'object') return;
+      if (m.type === 'Error') return emit({ type: 'error', transcript: join(last), error: String(m.description ?? 'flux error') });
+      const t = typeof m.transcript === 'string' ? m.transcript.trim() : '';
       if (t) last = t;
       if (m.event === 'StartOfTurn' || t) inTurn = true;
       if (m.event === 'EndOfTurn') {

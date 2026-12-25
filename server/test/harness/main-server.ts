@@ -2,7 +2,7 @@
 // engine adapters are replaced, `fetch` is stubbed (moderation, Turnstile) and throws for anything unexpected, and the
 // ambient environment is emptied first so no real setting or secret can reach the server.
 import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 import { expect, vi } from 'vitest';
@@ -180,9 +180,13 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
   });
 
   const signals: Record<string, () => void> = {};
+  // main.ts's last-resort handlers are kept out of the test process: an error that escapes every other handler then
+  // fails the test run as an unhandled error instead of being hidden
+  const guards: Record<string, (err: unknown) => void> = {};
   const on = process.on.bind(process);
   const onSpy = vi.spyOn(process, 'on').mockImplementation((event, fn) => {
     if (event === 'SIGTERM' || event === 'SIGINT') signals[event] = fn as () => void;
+    else if (event === 'uncaughtException' || event === 'unhandledRejection') guards[event as string] = fn;
     else on(event, fn);
     return process;
   });
@@ -191,7 +195,13 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
   vi.resetModules();
   vi.doMock('node:http', async () => {
     const http = await vi.importActual<typeof import('node:http')>('node:http');
-    const createServer = ((...a: Parameters<typeof http.createServer>) => (server = http.createServer(...a))) as typeof http.createServer;
+    const createServer = ((...a: Parameters<typeof http.createServer>) => {
+      server = http.createServer(...a);
+      // loopback only: on macOS another process may bind 127.0.0.1 on a wildcard listener's port and get its requests
+      const listen = server.listen.bind(server) as (port: number, host: string, cb: () => void) => Server;
+      server.listen = ((port: number, cb: () => void) => listen(port, '127.0.0.1', cb)) as Server['listen'];
+      return server;
+    }) as typeof http.createServer;
     return { ...http, createServer, default: { ...http, createServer } };
   });
   vi.doMock('../../src/engines/index.ts', async () => {
@@ -210,6 +220,11 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
   await import('../../src/main.ts');
   onSpy.mockRestore();
   if (!server.listening) await new Promise((r) => server.once('listening', r));
+  const sockets = new Set<Socket>();
+  server.on('connection', (sock) => {
+    sockets.add(sock);
+    sock.on('close', () => sockets.delete(sock));
+  });
   const port = (server.address() as AddressInfo).port;
   const http = `http://127.0.0.1:${port}`;
   const clients: Client[] = [];
@@ -219,6 +234,7 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
     server,
     logs,
     signals,
+    guards,
     port,
     http,
     async connect(headers: Record<string, string> = {}, path = '/ws') {
@@ -238,7 +254,8 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
     },
     async stop() {
       for (const c of clients) c.ws.terminate();
-      server.closeAllConnections();
+      // macOS loopback now and then loses a client's abrupt close, so don't rely on the server noticing it
+      for (const sock of sockets) sock.destroy();
       if (server.listening) await new Promise((r) => server.close(r));
       vi.unstubAllGlobals();
       vi.restoreAllMocks();
@@ -252,7 +269,7 @@ export type TestServer = Awaited<ReturnType<typeof startServer>>;
 
 export async function until(cond: () => unknown, timeoutMs = 2000) {
   const deadline = Date.now() + timeoutMs;
-  while (!cond()) {
+  while (!(await cond())) {
     if (Date.now() > deadline) throw new Error('condition not met');
     await new Promise((r) => setTimeout(r, 5));
   }

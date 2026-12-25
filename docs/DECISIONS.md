@@ -450,3 +450,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   little room; 90 (branches 85) is the hard minimum. It only goes up.
 - **Only tests and the `check-*` / `smoke-*` verification harnesses are excluded** ([testing](architecture/testing.md#coverage)).
 - **Browser smoke tests use a mock session server** and the committed head in clay: no providers, secrets or photo textures.
+
+## 2026-12-24: an unexpected error closes one connection, never the process (owyn-irp)
+
+- **One frame or request could crash the server**, so every handler now contains its own errors and closes only that visitor's
+  connection.
+- **After startup the process survives even uncaught errors**, against Node's usual advice to exit. With one replica, exiting gives
+  any visitor who finds a bug a repeatable outage (Kubernetes backs off up to 5 minutes between restarts). Shared state is small
+  counters, so carrying on is the lower risk. Errors before the server listens still exit.
+- **Contained errors are counted, not hidden** (`owyn_contained_errors_total`), and logged without their message, which can quote
+  a visitor. Tests run without the last-resort handlers, so an escaped error fails them.
