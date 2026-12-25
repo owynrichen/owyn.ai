@@ -1,0 +1,22 @@
+# Weekly update PRs; CI and the security workflow check them. Actions stay pinned by SHA (Dependabot updates the SHA and
+# the version comment). @mediapipe/tasks-vision is held back on purpose: docs/architecture/security.md, "Camera".
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: '@mediapipe/tasks-vision'
+    groups:
+      npm:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ['*']
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }

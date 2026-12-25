@@ -21,6 +21,7 @@
     "rating:sheet": "tsx tools/rating/sheet.ts",
     "rating:import": "tsx tools/rating/import.ts",
     "server:prod": "bash scripts/server-prod.sh",
+    "redact": "tsx scripts/redact.ts",
     "realism:smoke": "tsx tools/realism/smoke.ts",
     "realism:baseline": "tsx tools/realism/smoke.ts --update"
   },

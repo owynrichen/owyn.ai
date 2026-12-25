@@ -2,9 +2,9 @@
 # owyn.ai: the Vite client (dist/) served by the Node session server (server/src, run with tsx).
 # Build: docker build -t owyn-ai .
 # Run:   docker run -p 3000:3000 --read-only --tmpfs /tmp --env-file .env owyn-ai
-# Deploy: docs/architecture/deploy.md. Consider pinning the base by digest (as wiz-war does) once Dependabot is set up.
+# Deploy: docs/architecture/deploy.md. The base is pinned by digest; Dependabot bumps it.
 
-FROM node:26-bookworm-slim AS build
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -18,7 +18,7 @@ COPY public public
 RUN npm run build \
   && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM node:26-bookworm-slim
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 ENV NODE_ENV=production \
     PORT=3000 \
     STATIC_DIR=/app/dist \

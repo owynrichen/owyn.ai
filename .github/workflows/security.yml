@@ -1,0 +1,73 @@
+name: security
+
+# Secrets in the git history (gitleaks) and known vulnerabilities in shipped dependencies, on every PR and push. Weekly,
+# also the image prod runs, so an advisory published after a deploy is noticed (docs/architecture/security.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 15 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: secret scan (full history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: scripts/install-scanner.sh gitleaks
+      - run: gitleaks git --redact=100 --no-banner --verbose .
+
+  dependencies:
+    name: dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '26'
+      - name: shipped dependencies (fails on high)
+        run: npm audit --omit=dev --audit-level=high
+      - name: registry signatures
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm audit signatures
+      - name: build and test tools (report only)
+        run: npm audit || true
+
+  deployed:
+    name: deployed images
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: scripts/install-scanner.sh trivy
+      - name: scan what the prod overlays pin (fixable high and critical)
+        run: |
+          status=0
+          for dir in deploy/k8s/overlays/prod deploy/k8s/searxng/overlays/prod; do
+            image="$(python3 -c '
+          import sys, yaml
+          i = yaml.safe_load(open(sys.argv[1]))["images"][0]
+          print(i["name"] + ("@" + i["digest"] if i.get("digest") else ":" + i["newTag"]))' "$dir/kustomization.yaml")"
+            echo "::group::$image"
+            trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --skip-version-check "$image" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
