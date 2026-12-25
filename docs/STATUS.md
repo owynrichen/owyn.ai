@@ -69,6 +69,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
+- "What do you see?" (owyn-5v7.1): ten decisions in `docs/architecture/vision-spec.md`, section 15. Nothing is built.
 - Reviews: the heads and corpus above.
 - Later: a voice reference recording and the local inference hardware choice (owyn-jbm.4, .8).
 
