@@ -25,35 +25,160 @@ const decode = (s: string) =>
     return n > 31 && n < 0x110000 ? String.fromCodePoint(n) : ' ';
   });
 
-/** element content as plain text: CDATA unwrapped, entities decoded, markup (also escaped markup) removed */
-const plain = (raw: string) =>
-  decode(decode(raw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')).replace(/<[^>]{0,2000}>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const element = (block: string, ...names: string[]) => {
-  for (const n of names) {
-    const m = new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`, 'i').exec(block);
-    if (m) return m[1]!;
+/** markup removed, in one pass: a `<` with no `>` after it stays */
+function stripTags(s: string): string {
+  let out = '';
+  let at = 0;
+  for (let lt = s.indexOf('<'); lt >= 0; lt = s.indexOf('<', at)) {
+    const gt = s.indexOf('>', lt + 1);
+    if (gt < 0) break;
+    out += `${s.slice(at, lt)} `;
+    at = gt + 1;
   }
-  return '';
-};
+  return out + s.slice(at);
+}
+
+/** element content as plain text: entities decoded, markup (also escaped markup) removed */
+const plain = (raw: string) => decode(stripTags(decode(raw))).replace(/\s+/g, ' ').trim();
+
+/** caps on what a feed can make us hold: characters per field, and of one tag's attributes */
+const FIELD_CHARS = 20_000;
+const ATTRIBUTE_CHARS = 4_000;
+const TITLE_CHARS = 300;
+
+/** by preference within each group */
+const DATES = ['pubdate', 'published', 'dc:date', 'updated'];
+const SUMMARIES = ['description', 'summary', 'content:encoded', 'content'];
+const FIELDS = new Set(['title', 'link', ...DATES, ...SUMMARIES]);
+
+/** every match consumes its name, so this stays linear */
+const ATTRIBUTE = /([^\s=/"'<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/g;
+
+function attributes(tag: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of tag.slice(0, ATTRIBUTE_CHARS).matchAll(ATTRIBUTE)) out.set(m[1]!.toLowerCase(), m[2] ?? m[3] ?? '');
+  return out;
+}
+
+/** the `>` that ends the tag opened before `from`, skipping quoted attribute values; -1 if it never ends */
+function tagEnd(xml: string, from: number): number {
+  let quote = '';
+  let last = '';
+  for (let i = from; i < xml.length; i++) {
+    const c = xml[i]!;
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '>') return i;
+    // a quote opens a value only after `=`, so a stray apostrophe can't swallow the document
+    else if ((c === '"' || c === "'") && last === '=') quote = c;
+    if (c > ' ') last = c;
+  }
+  return -1;
+}
+
+type Entry = { fields: Map<string, string>; href?: string };
+
+/**
+ * The <item>/<entry> elements of a feed. One forward pass over the text, no backtracking: a feed is untrusted input and
+ * the server is one thread. No DTD is read and only the predefined and numeric entities are decoded.
+ */
+function* entries(xml: string): Generator<Entry> {
+  const name = /(\/?)([A-Za-z_][\w.:-]*)/y;
+  let entry: (Entry & { tag: string }) | undefined;
+  /** the field being read, and how many elements of the same name are open inside it */
+  let field = '';
+  let depth = 0;
+  let text = '';
+  const add = (s: string) => {
+    if (field && text.length < FIELD_CHARS) text += s.slice(0, FIELD_CHARS - text.length);
+  };
+  const keep = () => {
+    if (field && !entry!.fields.has(field)) entry!.fields.set(field, text);
+    field = '';
+  };
+  for (let at = 0; at < xml.length; ) {
+    const lt = xml.indexOf('<', at);
+    if (field) add(xml.slice(at, lt < 0 ? undefined : lt));
+    if (lt < 0) break;
+    const skip = xml.startsWith('<!--', lt) ? ['<!--', '-->'] : xml.startsWith('<![CDATA[', lt) ? ['<![CDATA[', ']]>'] : undefined;
+    if (skip) {
+      const end = xml.indexOf(skip[1]!, lt + skip[0]!.length);
+      if (end < 0) break;
+      if (skip[0] === '<![CDATA[') add(xml.slice(lt + skip[0].length, end));
+      at = end + 3;
+      continue;
+    }
+    name.lastIndex = lt + 1;
+    const m = name.exec(xml);
+    if (!m && !/[!?/]/.test(xml[lt + 1] ?? '')) {
+      add('<');
+      at = lt + 1;
+      continue;
+    }
+    const gt = tagEnd(xml, lt + 1);
+    if (gt < 0) break;
+    at = gt + 1;
+    if (!m) continue;
+    const closing = !!m[1];
+    const tag = m[2]!.toLowerCase();
+    const empty = xml[gt - 1] === '/';
+    if (!entry) {
+      if (!closing && !empty && (tag === 'item' || tag === 'entry')) entry = { tag, fields: new Map() };
+      continue;
+    }
+    if (closing && tag === entry.tag) {
+      keep();
+      yield entry;
+      entry = undefined;
+      continue;
+    }
+    if (!closing && tag === 'link' && entry.href === undefined) {
+      const a = attributes(xml.slice(lt + 1 + m[0].length, gt));
+      if (a.get('href') && (a.get('rel') ?? 'alternate') === 'alternate') entry.href = a.get('href');
+    }
+    if (field) {
+      if (tag === field && !empty) depth += closing ? -1 : 1;
+      if (!depth) keep();
+      else add(' ');
+    } else if (!closing && !empty && FIELDS.has(tag)) {
+      field = tag;
+      depth = 1;
+      text = '';
+    }
+  }
+}
 
 /** RSS 2.0, RSS 1.0 (RDF) and Atom items; entries without a title or an https link are skipped */
 export function parseFeed(xml: string, feed: Feed, max = 60): NewsItem[] {
   const out: NewsItem[] = [];
-  for (const m of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
-    const block = m[2]!;
-    const title = plain(element(block, 'title'));
-    const href = /<link\b(?![^>]*rel=["'](?!alternate)[^"']*["'])[^>]*\bhref=["']([^"']+)["']/i.exec(block)?.[1];
-    const url = plain(element(block, 'link') || (href ?? ''));
+  for (const { fields, href } of entries(xml)) {
+    const first = (names: string[]) => names.map((n) => fields.get(n)).find((v) => v !== undefined) ?? '';
+    const title = plain(first(['title'])).slice(0, TITLE_CHARS);
+    const url = plain(first(['link']) || (href ?? ''));
     if (!title || !url.startsWith('https://')) continue;
-    const time = Date.parse(plain(element(block, 'pubDate', 'published', 'dc:date', 'updated')));
-    const summary = plain(element(block, 'description', 'summary', 'content:encoded', 'content')).slice(0, 600);
+    const time = Date.parse(plain(first(DATES)));
+    const summary = plain(first(SUMMARIES)).slice(0, 600);
     out.push({ title, url, summary, source: feed.source, category: feed.category, rank: out.length, ...(Number.isFinite(time) ? { time } : {}) });
     if (out.length >= max) break;
   }
   return out;
+}
+
+/** the body as text, abandoned as soon as it passes maxBytes */
+async function readCapped(res: Response, maxBytes: number): Promise<string> {
+  const decoder = new TextDecoder();
+  let size = 0;
+  let body = '';
+  const reader = res.body?.getReader();
+  for (let r = await reader?.read(); r && !r.done; r = await reader!.read()) {
+    size += r.value.byteLength;
+    if (size > maxBytes) {
+      void reader!.cancel().catch(() => {});
+      throw new Error('feed too large');
+    }
+    body += decoder.decode(r.value, { stream: true });
+  }
+  return body + decoder.decode();
 }
 
 type FeedState = { at: number; items: NewsItem[]; etag?: string; modified?: string; pending?: Promise<void> };
@@ -103,9 +228,7 @@ export class FeedReader {
       });
       if (res.status !== 304) {
         if (!res.ok || (res.url && !res.url.startsWith('https://'))) throw new Error(`HTTP ${res.status}`);
-        const body = await res.text();
-        if (body.length > (this.o.maxBytes ?? 2_000_000)) throw new Error('feed too large');
-        s.items = parseFeed(body, feed);
+        s.items = parseFeed(await readCapped(res, this.o.maxBytes ?? 2_000_000), feed);
         s.etag = res.headers.get('etag') ?? undefined;
         s.modified = res.headers.get('last-modified') ?? undefined;
       }
@@ -266,7 +389,7 @@ export class GdeltNews {
       for (const a of json.articles ?? []) {
         if (!a.title || !a.url?.startsWith('https://')) continue;
         // GDELT tokenises titles: "Timbers sign striker , sources say"
-        const title = a.title.replace(/\s+([,.:;!?%])/g, '$1').replace(/\s+/g, ' ').trim();
+        const title = a.title.slice(0, TITLE_CHARS).replace(/\s+/g, ' ').replace(/ ([,.:;!?%])/g, '$1').trim();
         if (hits.some((h) => similar(h.title, title))) continue;
         const d = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(a.seendate ?? '');
         const time = d ? Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!, +d[4]!, +d[5]!, +d[6]!) : NaN;

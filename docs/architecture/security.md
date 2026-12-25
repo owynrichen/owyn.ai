@@ -367,7 +367,8 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   the server is one thread, so a page built to make a regex slow would stop every conversation. robots.txt is read
   within 1.5 s and 64 KB, and its rules are capped (`ROBOTS_LIMITS`: 1,000 rules, 500 characters and 10 wildcards a
   pattern), erring towards not reading: an oversized `Disallow` is cut short, an oversized `Allow` ignored, and a file
-  with more rules blocks the site.
+  with more rules blocks the site. RSS and Atom feeds are read
+  by a single-pass reader too (`news.ts`), from a body capped while it streams.
 - **News feeds and GDELT** ([tools.md](tools.md#news)) are untrusted text like any result: titles, summaries and
   outlet names go through the same cleaner and envelope. Feed URLs are ours (`config/news-feeds.json`, https only), not
   visitor or model input; article links are only opened by `fetch_page`, with all its checks. GDELT receives the topic

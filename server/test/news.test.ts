@@ -41,6 +41,46 @@ describe('news feeds', () => {
     expect(parseFeed(atom, f)[0]).toMatchObject({ url: 'https://s.example/a', time: Date.parse('2026-12-24T10:00:00Z') });
   });
 
+  it('reads CDATA, comments, namespaces and nested markup the way a feed means them', () => {
+    const f = { source: 'S', category: 'top', url: 'https://s.example' };
+    const xml = rss(
+      '<!-- <item><title>hidden</title></item> --><item rdf:about="x>y"><title>A <![CDATA[</item> & <b>B</b>]]></title><link> https://s.example/1?a=1&amp;b=2 </link><content:encoded><div><p>Body</p></div></content:encoded><dc:date>2026-12-24T10:00:00Z</dc:date></item>',
+      '<ENTRY><title type="html">C\'s <content>x</content></title><link rel=\'enclosure\' href="https://s.example/e"/><link href="https://s.example/2?q=a>b"/><summary>2 < 3</summary></ENTRY>',
+    );
+    expect(parseFeed(xml, f)).toMatchObject([
+      { title: 'A & B', url: 'https://s.example/1?a=1&b=2', summary: 'Body', time: Date.parse('2026-12-24T10:00:00Z') },
+      { title: "C's x", url: 'https://s.example/2?q=a>b', summary: '2 < 3' },
+    ]);
+  });
+
+  it('stays fast on pathological feeds', () => {
+    const f = { source: 'S', category: 'top', url: 'https://s.example' };
+    const fill = (s: string, head = '') => head + s.repeat(Math.ceil(200_000 / s.length));
+    const open = '<item><title>';
+    const inputs = [
+      fill('<'), fill('<item>'), fill(open), fill('<!--'), fill('<![CDATA['), fill('<!DOCTYPE x ['), fill('<a b="'),
+      fill('a', '<item><link '), fill('a ', '<item><link '), fill(' ', '<item><link x'), fill('&', open), fill('<', `${open}<![CDATA[`),
+      fill('&lt;', open), fill('<title>', open), fill('<item><title>t</title></item>'),
+    ];
+    const start = performance.now();
+    for (const xml of inputs) for (const end of ['', '">]]>-->']) expect(parseFeed(xml + end, f).length).toBeLessThanOrEqual(60);
+    // generous for coverage instrumentation; backtracking takes minutes
+    expect(performance.now() - start).toBeLessThan(4_000);
+  }, 20_000);
+
+  it('caps titles and the number of items, and stops reading an oversized feed', async () => {
+    const f = { source: 'S', category: 'top', url: 'https://s.example' };
+    expect(parseFeed(rss(item('x'.repeat(50_000))), f)[0]!.title).toHaveLength(300);
+    expect(parseFeed(rss(...Array.from({ length: 80 }, (_, i) => item(`n${i}`))), f)).toHaveLength(60);
+    let pulled = 0;
+    let cancelled = false;
+    const endless = new ReadableStream({ pull: (c) => (pulled++, c.enqueue(new Uint8Array(1000))), cancel: () => void (cancelled = true) });
+    const r = new FeedReader([f], { maxBytes: 10_000 }, (async () => new Response(endless)) as typeof fetch, () => NOW);
+    expect(await r.items()).toEqual([]);
+    expect(cancelled).toBe(true);
+    expect(pulled).toBeLessThan(20);
+  });
+
   it('has a feed list with https feeds only', () => {
     const list = loadFeeds('config/news-feeds.json');
     expect(list.length).toBeGreaterThan(5);

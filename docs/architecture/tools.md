@@ -1,6 +1,6 @@
 # Tools (tool calling)
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 Owyn can look things up: web search, news, one page from those results, local time, weather and live flights. Code:
 `server/src/tools/`, wired through the LLM adapter (`server/src/engines/openai-llm.ts`, `fallback-llm.ts`) and the
@@ -101,7 +101,9 @@ with the same story), how old it is with the Pacific date, and the feed's summar
 - **Feeds** (`config/news-feeds.json`, `NEWS_FEEDS_FILE`; baked into the image, mount another to change): cached
   `NEWS_CACHE_TTL_MS` (12 min), then a conditional GET (ETag / Last-Modified); a copy up to 3 h old answers while it
   refreshes, so turns don't wait. Loaded at start-up. 2.5 s per fetch, 2 MB per feed, a failed feed is retried after
-  a minute. User agent `OwynAI-News/1.0 (+https://owyn.ai; non-commercial personal site)`.
+  a minute. The body is streamed and dropped as soon as it passes the size limit, and `parseFeed` reads it in one forward
+  pass (no backtracking regexes, no DTD or custom entities, capped fields and items), since a publisher's feed is
+  untrusted input to a single-threaded server. User agent `OwynAI-News/1.0 (+https://owyn.ai; non-commercial personal site)`.
 - **GDELT DOC 2.0** (topic searches only): `sourcelang:` `GDELT_SOURCE_LANG` (english), `sourcecountry:`
   `GDELT_SOURCE_COUNTRY` (any), last 3 days, cached 15 min. It asks for at most one request per 5 s and is often slow
   or answers 429, so a turn waits 1.5 s at most (a late answer fills the cache), one request per 5.5 s, 60 s back-off
