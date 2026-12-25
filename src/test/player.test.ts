@@ -202,3 +202,106 @@ describe('SpeechPlayer filler hand-off', () => {
     expect(player.fillerPlaying).toBe(false);
   });
 });
+
+describe('SpeechPlayer edges', () => {
+  const track: Viseme[] = [{ t: 0, viseme: 'viseme_aa', weight: 1, stress: 1 }, { t: 1, viseme: 'sil', weight: 0 }];
+
+  it('is silent before unlock()', () => {
+    const p = new SpeechPlayer();
+    p.setVolume(0.5);
+    p.addAudio(pcm(10));
+    p.playFiller(fillerBuf(1), []);
+    p.stop();
+    expect(p.context).toBeNull();
+    expect(p.playing).toBe(false);
+    expect(p.fillerPlaying).toBe(false);
+    expect(p.weights()).toEqual({});
+    expect(p.prosody()).toEqual({ brow: 0, nod: 0 });
+    expect(p.debugInfo()).toEqual({ t: 0, env: null, outputLatencyMs: 0, baseLatencyMs: 0, source: 'none' });
+    p.setVolume(0.3);
+    p.unlock();
+    expect(FakeCtx.last.gains[0]!.value).toBe(0.3);
+  });
+
+  it('clamps the volume and reuses the context on a second unlock', () => {
+    player.unlock();
+    expect(FakeCtx.last).toBe(ctx);
+    player.setVolume(2);
+    expect(ctx.gains[0]!.value).toBe(1);
+    player.setVolume(-1);
+    expect(ctx.gains[0]!.value).toBe(0);
+  });
+
+  it('sorts late visemes and ignores them, and empty audio, outside a turn', () => {
+    player.addVisemes(track);
+    player.begin(24000);
+    player.addVisemes([]);
+    player.addAudio(new ArrayBuffer(1));
+    expect(ctx.started).toHaveLength(0);
+    player.addVisemes([track[1]!]);
+    player.addVisemes([track[0]!]);
+    player.addAudio(pcm(1500));
+    ctx.currentTime += 0.3;
+    expect(player.weights().jawOpen).toBeGreaterThan(0);
+    expect(player.prosody().brow).toBeGreaterThan(0);
+  });
+
+  it('opens the jaw from loudness when there are no visemes', () => {
+    player.begin(24000);
+    player.addAudio(pcm(500));
+    ctx.currentTime += 0.2;
+    expect(player.weights()).toEqual({ jawOpen: 0, mouthFunnel: 0 });
+    (player as unknown as { analyser: { getFloatTimeDomainData(a: Float32Array): void } }).analyser.getFloatTimeDomainData = (a) => a.fill(0.5);
+    expect(player.weights()).toEqual({ jawOpen: 0.45, mouthFunnel: 0.15 });
+  });
+
+  it('drives the mouth, brows and debug view from a filler', () => {
+    player.playFiller(fillerBuf(1), track);
+    ctx.currentTime += 0.3;
+    expect(player.weights().jawOpen).toBeGreaterThan(0);
+    expect(player.prosody().brow).toBeGreaterThan(0);
+    expect(player.debugInfo()).toMatchObject({ source: 'filler', outputLatencyMs: 40, baseLatencyMs: 10 });
+    ctx.currentTime += 5;
+    expect(player.weights()).toEqual({});
+    expect(player.prosody()).toEqual({ brow: 0, nod: 0 });
+    player.lip = { ...player.lip, prosody: 0 };
+    expect(player.prosody()).toEqual({ brow: 0, nod: 0 });
+  });
+
+  it('forgets a chunk and a filler once they have ended, and tolerates sources that cannot stop', () => {
+    const made: any[] = [];
+    const create = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => {
+      const s = create();
+      made.push(s);
+      return s;
+    };
+    player.begin(24000);
+    player.addAudio(pcm(50));
+    player.playFiller(fillerBuf(1), []);
+    made[0].onended();
+    made[1].onended();
+    expect(player.fillerPlaying).toBe(false);
+    made[0].onended();
+    player.addAudio(pcm(50));
+    player.playFiller(fillerBuf(1), []);
+    const first = made.at(-1);
+    player.playFiller(fillerBuf(1), []);
+    first.onended(); // a replaced filler ending late doesn't forget the current one
+    expect(player.fillerPlaying).toBe(true);
+    for (const s of made)
+      s.stop = () => {
+        throw new Error('InvalidStateError');
+      };
+    player.begin(24000);
+    player.addAudio(pcm(50)); // the hand-off cuts the filler even though stop() throws
+    expect(() => player.stop()).not.toThrow();
+    expect(player.playing).toBe(false);
+  });
+
+  it('copes with a browser that reports no latency', () => {
+    ctx.outputLatency = 0;
+    ctx.baseLatency = 0;
+    expect(player.debugInfo()).toMatchObject({ outputLatencyMs: 0, baseLatencyMs: 0 });
+  });
+});
