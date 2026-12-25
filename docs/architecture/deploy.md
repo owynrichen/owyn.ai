@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -10,7 +10,7 @@ The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`
 ```mermaid
 flowchart LR
   B[Browser] -->|HTTPS + WSS| CF[Cloudflare edge<br/>TLS ends here]
-  CF -->|tunnel| CFD[cloudflared LXC]
+  CF -->|tunnel| CFD[cloudflared host]
   CFD -->|HTTP node IP:80<br/>Host: owyn.ai| T[Traefik<br/>kube-system, web entrypoint]
   T -->|:3000 /, /api, /ws| P[owyn-ai pod<br/>namespace owyn-ai]
   P -->|HTTPS 443| EL[ElevenLabs TTS]
@@ -131,7 +131,7 @@ Done for owyn.ai; kept for rebuilding the deployment from scratch.
 6. Run the **promote** workflow (empty tag).
 7. `kubectl -n argocd apply -f deploy/k8s/argocd/project-root.yaml -f deploy/k8s/argocd/root.yaml` (the root
    Application lives in the `owyn-ai-root` project, so that project must exist first; after this, the root app manages it).
-8. cloudflared LXC: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
+8. cloudflared host: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
    the DNS record for `owyn.ai` (CNAME to the tunnel, proxied).
 9. Check: `kubectl -n owyn-ai get pods`, then `https://owyn.ai/api/health`.
 

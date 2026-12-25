@@ -15,7 +15,7 @@ Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (f
   → npm run art:sync → public/models/<id>.glb → review → Owyn approves → commit
 ```
 
-- **Machines**: Blender 5.x (blendermcp) and ComfyUI run on the Windows art PC (RTX 2070 8 GB, shared with wiz-war: one GPU job at a time). Files move through the NAS share `owyn.ai-assets/`. Addresses in `tools/artpc.mjs`, folders in `data/art/share.json`.
+- **Machines**: Blender 5.x (blendermcp) and ComfyUI run on the Windows art PC (RTX 2070 8 GB, shared with wiz-war: one GPU job at a time). Files move through the NAS share `owyn.ai-assets/`. Addresses are private: `tools/artpc.mjs` reads them from `~/.config/owyn-ai/artpc.json` (all checkouts), `tools/artpc.local.json` or `OWYN_*` variables; folders in `data/art/share.json`.
 - **Commands**: `npm run art:check-pc` (art PC, ComfyUI queue, Blender port, share), `npm run art:paths` (both sides' paths), `npm run art:sync [-- models] [--dry-run]` (optimised `.glb` → `public/models/`).
 - **Owyn's reviews**: each step that needs him adds a bead labelled `review` and `review/<folder>/review.json` on the share, then runs `npm run review:index`, which writes `review/index.html` (all pending items on one page, opened from disk; format in the `owyn-art-review` skill). It reads file names, manifests and beads, never the media; the page stays on the share.
 - **Privacy**: photos and derived files stay on the share; the web `.glb` is committed only after Owyn approves it.

@@ -6,11 +6,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runScript } from './test/run';
 
 const h = vi.hoisted(() => ({
-  mount: '', art: '', socket: 'connect' as string, mounts: false, route: 'interface: en0', warp: 'Status update: Connected' as string | null,
+  mount: '', art: '', shareUrl: 'smb://nas.test/s', socket: 'connect' as string, mounts: false, route: 'interface: en0', warp: 'Status update: Connected' as string | null,
   exec: [] as string[], http: {} as Record<string, unknown>, readBack: null as string | null, writeFails: false,
 }));
 vi.mock('./artpc.mjs', () => ({
-  BLENDER_HOST: 'blender.test', BLENDER_PORT: 9876, COMFY_URL: 'http://comfy.test:8188', SHARE_URL: 'smb://nas.test/s',
+  BLENDER_HOST: 'blender.test', BLENDER_PORT: 9876, COMFY_URL: 'http://comfy.test:8188',
+  get SHARE_URL() { return h.shareUrl; },
   get SHARE_ART() { return h.art; },
   get SHARE_MOUNT() { return h.mount; },
 }));
@@ -60,7 +61,7 @@ afterAll(() => {
 });
 beforeEach(() => {
   Object.assign(h, {
-    mount: tmp, art: path.join(tmp, 'art'), socket: 'connect', mounts: false, route: 'interface: utun4', warp: 'Status update: Connected', readBack: null, writeFails: false,
+    mount: tmp, art: path.join(tmp, 'art'), shareUrl: 'smb://nas.test/s', socket: 'connect', mounts: false, route: 'interface: utun4', warp: 'Status update: Connected', readBack: null, writeFails: false,
     http: { '/system_stats': { system: { comfyui_version: '1.0' }, devices: [{ name: 'RTX' }] }, '/queue': { queue_running: [], queue_pending: [] } },
   });
   h.exec.length = 0;
@@ -90,6 +91,12 @@ describe('art PC check', () => {
     const r = await run();
     expect(r.out).toContain('ComfyUI ?');
     expect(r.out).toContain('busy: 1 running, 2 pending');
+  });
+
+  it('says how to configure the addresses when none are set', async () => {
+    h.shareUrl = 'smb://nas.invalid/s';
+    h.socket = 'error';
+    expect((await run()).out).toContain('No address configured');
   });
 
   it('fails with hints when nothing is reachable and routes bypass WARP', async () => {
