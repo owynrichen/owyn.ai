@@ -35,7 +35,7 @@ describe('pull fitting', () => {
     const back = matchHead(h, h);
     expect(back.pulls).toEqual({});
     expect(back.rms.mouthSmile).toBe(0);
-  });
+  }, 30_000); // matching repeatedly evaluates the synthetic head's morph geometry
 
   it('writes the presets', async () => {
     const before = readFileSync(TARGET, 'utf8');
@@ -45,5 +45,5 @@ describe('pull fitting', () => {
     expect(run.out).toContain('video match');
     expect(vi.mocked(fs.writeFileSync)).toHaveBeenCalledWith(TARGET, expect.stringContaining('head-owyn-b10'));
     expect(readFileSync(TARGET, 'utf8')).toBe(before);
-  });
+  }, 30_000); // iterative fitting over the synthetic head, twice
 });

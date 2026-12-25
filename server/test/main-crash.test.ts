@@ -2,6 +2,7 @@
 // process without its last-resort handlers (harness/main-server.ts), so anything that would crash it fails the run.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { connect as tcp } from 'node:net';
+import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -83,13 +84,24 @@ describe('hostile WebSocket frames', () => {
   });
 
   it('answers nothing more on a session it has ended', async () => {
-    s = await startServer({ ...env, IDLE_SECONDS: '0.1' });
-    const c = await s.session();
-    c.ws.pause(); // never sees the server's close, so never answers it
-    await new Promise((r) => setTimeout(r, 200));
-    c.send({ type: 'text.input', text: 'hi' });
-    await new Promise((r) => setTimeout(r, 100));
-    expect(s.fakes.llmCalls).toHaveLength(0);
+    s = await startServer({ ...env, IDLE_SECONDS: '30' });
+    let socket!: Socket;
+    s.server.once('connection', (sock) => (socket = sock));
+    // Fake only timeouts, leaving socket I/O and immediates real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const c = await s.session();
+      c.ws.pause(); // never sees the server's close, so never answers it
+      vi.advanceTimersByTime(30_000);
+      const received = new Promise<void>((resolve) => socket.once('data', () => resolve()));
+      c.send({ type: 'text.input', text: 'hi' });
+      await received; // the server's WebSocket handler has received the frame
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(s.fakes.llmCalls).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="idle"} 1');
   });
 });
 

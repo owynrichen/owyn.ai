@@ -237,27 +237,45 @@ describe('session lifetime', () => {
   it('does not count a reply in progress as idle', async () => {
     const fakes = createFakes();
     const h = held();
-    fakes.reply = h.reply;
-    s = await startServer({ IDLE_SECONDS: '0.15' }, fakes);
-    const c = await s.session();
-    c.send({ type: 'text.input', text: 'hi' });
-    await new Promise((r) => setTimeout(r, 350));
-    expect(c.ws.readyState).toBe(c.ws.OPEN);
-    h.release();
-    expect((await c.next('turn.end')).reason).toBe('complete');
-    expect((await c.closed).code).toBe(CLOSE_CODES.idle);
+    let started!: () => void;
+    const replyStarted = new Promise<void>((resolve) => (started = resolve));
+    fakes.reply = (messages, signal) => (started(), h.reply(messages, signal));
+    s = await startServer({ IDLE_SECONDS: '30' }, fakes);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const c = await s.session();
+      c.send({ type: 'text.input', text: 'hi' });
+      await replyStarted;
+      vi.advanceTimersByTime(60_000);
+      expect(c.ws.readyState).toBe(c.ws.OPEN);
+      h.release();
+      expect((await c.next('turn.end')).reason).toBe('complete');
+      vi.advanceTimersByTime(30_000);
+      expect((await c.closed).code).toBe(CLOSE_CODES.idle);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ends a session at its time limit, aborting the reply', async () => {
     const fakes = createFakes();
     let signal!: AbortSignal;
-    fakes.reply = (m, sig) => ((signal = sig), held().reply(m, sig));
-    s = await startServer({ MAX_SESSION_SECONDS: '0.2' }, fakes);
-    const c = await s.session();
-    c.send({ type: 'text.input', text: 'hi' });
-    expect((await c.next('error')).code).toBe('session_ended');
-    expect(await c.closed).toEqual({ code: CLOSE_CODES.sessionTooLong, reason: 'session_length' });
-    expect(signal.aborted).toBe(true);
+    let started!: () => void;
+    const replyStarted = new Promise<void>((resolve) => (started = resolve));
+    fakes.reply = (m, sig) => ((signal = sig), started(), held().reply(m, sig));
+    s = await startServer({ MAX_SESSION_SECONDS: '60' }, fakes);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const c = await s.session();
+      c.send({ type: 'text.input', text: 'hi' });
+      await replyStarted;
+      vi.advanceTimersByTime(60_000);
+      expect((await c.next('error')).code).toBe('session_ended');
+      expect(await c.closed).toEqual({ code: CLOSE_CODES.sessionTooLong, reason: 'session_length' });
+      expect(signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('aborts the reply when the visitor disconnects', async () => {

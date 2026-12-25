@@ -62,10 +62,11 @@ describe('news feeds', () => {
       fill('a', '<item><link '), fill('a ', '<item><link '), fill(' ', '<item><link x'), fill('&', open), fill('<', `${open}<![CDATA[`),
       fill('&lt;', open), fill('<title>', open), fill('<item><title>t</title></item>'),
     ];
-    const start = performance.now();
+    const start = process.threadCpuUsage();
     for (const xml of inputs) for (const end of ['', '">]]>-->']) expect(parseFeed(xml + end, f).length).toBeLessThanOrEqual(60);
-    // generous for coverage instrumentation; backtracking takes minutes
-    expect(performance.now() - start).toBeLessThan(4_000);
+    // Measure this worker's CPU, not time spent descheduled under load. Backtracking takes minutes.
+    const cpu = process.threadCpuUsage(start);
+    expect((cpu.user + cpu.system) / 1000).toBeLessThan(4_000);
   }, 20_000);
 
   it('caps titles and the number of items, and stops reading an oversized feed', async () => {

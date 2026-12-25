@@ -17,6 +17,12 @@ The `tools/` and `scripts/` commands do their work on import, so their tests run
 (`runScript` captures output and exit, while `run` propagates errors; both set argv and reset modules) and mock the browser, child processes, network and any write into the
 repo.
 
+Session timeout tests advance fake timers while keeping socket I/O real, and synchronize on replies or received frames.
+The feed, page and robots parser pathological-input checks measure worker CPU rather than elapsed wall time, with a separate wall timeout.
+The overlay, long-hair and pull-fitting tests use explicit 30-second limits for their multi-frame or iterative work under
+coverage. The VAD evaluation allows 240 seconds for its full six-scene settings sweep; other tests retain the default
+timeout unless they already have a specific limit.
+
 The 3D, camera and scene-editor suites run real three.js in Node on a synthetic head (`src/test/synth-head.ts`; no
 photos or scan). Only what needs a GPU or browser is stood in for (`src/test/fake-webgl.ts`: renderer, PMREM, canvas
 context; loaders, `Worker`, MediaPipe). Shaders are checked by running `onBeforeCompile` on three's own shader

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CASES, main } from './longhair';
 
 // the renders: grey background, a square head, and hair (when not bald) as a wider band of stripes over it
-const picture = (v: { bald?: boolean; background?: number }) => {
+const makePicture = (v: { bald?: boolean; background?: number }) => {
   const p = new PNG({ width: 40, height: 40 });
   for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) {
     const head = x >= 12 && x < 28 && y >= 10 && y < 30;
@@ -16,6 +16,9 @@ const picture = (v: { bald?: boolean; background?: number }) => {
   }
   return PNG.sync.write(p);
 };
+// The same three synthetic images are used for every case and yaw; encode each only once.
+const pictures = [makePicture({}), makePicture({ bald: true }), makePicture({ bald: true, background: 1 })];
+const picture = (v: { bald?: boolean; background?: number }) => pictures[v.bald ? (v.background ? 2 : 1) : 0]!;
 
 vi.mock('./glb', () => ({ stripPhotoTextures: (b: Buffer) => b }));
 vi.mock('./smoke', () => ({
@@ -54,5 +57,5 @@ describe('long hair check', () => {
     log.mockRestore();
     err.mockRestore();
     fs.rmSync(out, { recursive: true });
-  });
+  }, 30_000); // 40 cases plus a second error-path pass, all measuring decoded images
 });
