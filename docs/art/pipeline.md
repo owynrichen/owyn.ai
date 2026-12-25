@@ -363,6 +363,10 @@ b6 and a11 with rebuilt brow, lid, cheek and nose keys plus three correctives (o
 Geometry at rest, textures and mouth keys are `SRC`'s, so a newer skin only needs steps 2-3 again. Strengths are `P0` at the top
 of `face_keys.py`; pass `FACE_KEYS` to override. Lids clear the eyeball in every tested mix (at least 0.25 mm on b7, 0.07 on a12).
 
+b7 was rebuilt this way on the final b6 (owyn-9ah.93); the first build had an early b6 skin. Its skin image is now byte-identical to
+b6's, every other stream to the first b7's, and the lip-sync evaluation and mouth holes (0 px) are unchanged. GLB 3.79 MB, sha256
+`c11219ce043e`.
+
 ## head-owyn-b5: skin (2026-12-24)
 
 b4 with a new skin image (owyn-9ah.64). Owyn preferred b4's shape, but its face texture didn't blend. Every other stream of
