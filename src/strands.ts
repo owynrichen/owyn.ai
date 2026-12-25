@@ -765,7 +765,9 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
   u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
   const near = contactNeighbours(head, set.coat);
-  u.setAttribute('coatScalp', new THREE.BufferAttribute(set.coatScalp, 1));
+  // bare skin beside the scalp's coat counts as scalp, so the hairline keeps its undercoat and gets no beard edge
+  const onScalp = set.coatScalp.map((s, i) => (set.coat[i]! > 0 ? s : set.coatScalp[near[i]?.reduce((a, b) => (b[1] > a[1] ? b : a))[0] ?? i]!));
+  u.setAttribute('coatScalp', new THREE.BufferAttribute(onScalp, 1));
   u.morphAttributes = g.morphAttributes;
   u.morphTargetsRelative = g.morphTargetsRelative;
   const tris: number[] = [], idx = g.index!;
