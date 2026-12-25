@@ -27,8 +27,19 @@ imports. Settings are in `vitest.config.ts`.
 The CI `check` job runs it, fails below the floor, adds a table by area to the job summary
 (`scripts/coverage-summary.ts`) and uploads the report as the `coverage` artifact.
 
-The floor (`thresholds`) only goes up: when coverage rises, raise it to just under the new figure in the same commit.
-The target is 90% lines, statements and functions, and 85% branches.
+The floor (`thresholds`) is 96% lines, 95% statements and functions, and 88% branches, a few points under the figures
+when it was set (99 / 98 / 98 / 91). It only goes up; 90% (85% branches) is the target it must never drop below. New
+code comes with tests.
+
+Excluded, and nothing else (add a reason here and in `vitest.config.ts` for any new one):
+
+| Excluded | Why |
+| --- | --- |
+| `*.test.*`, `test/` folders, `*.d.ts` | Tests, their helpers and type declarations |
+| `scripts/check-*.ts`, `scripts/smoke-*.ts` | Verification harnesses run by hand against real Chrome, a running server or live providers. They are test code; mocking the thing they check would prove nothing |
+
+Python (Blender) scripts aren't counted: V8 measures only JavaScript and TypeScript. The browser smoke tests don't add
+to the figures. Shader code is checked for what it injects, not for what it draws.
 
 ## Browser smoke tests
 

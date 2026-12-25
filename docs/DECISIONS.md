@@ -443,3 +443,10 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **One session's photos build the skin, the other front photos judge it.** Blending all of them would leave nothing independent to
   check the likeness with.
 - **Detail is judged against his photos, not against his cheek**, and "too smooth" blocks publishing as well as "too rough".
+
+## 2026-12-24: test coverage floor and exclusions (owyn-j89)
+
+- **Floor 96 lines, 95 statements and functions, 88 branches**, a few points under the measured figures so parallel work has a
+  little room; 90 (branches 85) is the hard minimum. It only goes up.
+- **Only tests and the `check-*` / `smoke-*` verification harnesses are excluded** ([testing](architecture/testing.md#coverage)).
+- **Browser smoke tests use a mock session server** and the committed head in clay: no providers, secrets or photo textures.

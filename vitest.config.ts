@@ -6,10 +6,14 @@ export default mergeConfig(viteConfig, defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,js}', 'server/src/**/*.ts', 'shared/**/*.ts', 'tools/**/*.{ts,mjs}', 'scripts/**/*.ts'],
-      exclude: ['**/*.test.{ts,mjs}', '**/test/**', '**/*.d.ts'],
+      exclude: [
+        '**/*.test.{ts,mjs}', '**/test/**', '**/*.d.ts', // tests and their helpers
+        // verification harnesses run by hand against real Chrome, a running server or live providers: test code, not product
+        'scripts/check-*.ts', 'scripts/smoke-*.ts',
+      ],
       reporter: ['text', 'json-summary', 'html'],
-      // The floor only goes up: raise it when coverage rises (docs/architecture/testing.md). Target 90 (branches 85).
-      thresholds: { lines: 36, statements: 35, functions: 29, branches: 35 },
+      // The floor only goes up: raise it when coverage rises (docs/architecture/testing.md). Never below 90 (branches 85).
+      thresholds: { lines: 96, statements: 95, functions: 95, branches: 88 },
     },
   },
 }));
