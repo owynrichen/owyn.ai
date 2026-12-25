@@ -9,7 +9,7 @@ import { setupEyes } from '../../src/eyes';
 import { HAIR_LOOK, type HairLook } from '../../src/hairlook';
 import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
-import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, setWrinkles, SKIN_LOOK, TIER_FEATURES } from '../../src/skin';
+import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, SKIN_LOOK, TIER_FEATURES } from '../../src/skin';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 
 const query = new URLSearchParams(location.search);
@@ -122,6 +122,7 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
   eyeOcc?.set(f);
   hair?.setSoft(f.hairsoft);
   hair?.setBeard?.((query.get('tier') as 'high' | 'mid' | 'low' | null) ?? 'high');
+  headWrinkles(head, frame);
   head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail, undefined, skinLook);
   const done = new Set<THREE.Material>();
   root.traverse((o) => {
@@ -182,7 +183,8 @@ function setView(v: View) {
     if (m.isMesh && !original.has(m)) original.set(m, m.material);
   });
   for (const [mesh, mat] of original) {
-    if (v.wrinkles && mesh.name === 'head') setWrinkles(mat as THREE.Material, v.morphs ?? {});
+    // without `wrinkles`: the face at rest, which has some too
+    if (mesh.name === 'head') setWrinkles(mat as THREE.Material, v.wrinkles ? v.morphs ?? {} : {});
     const hairMesh = isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge || mesh.userData.eyeBand;
     mesh.material = v.clay || (v.clayHair && !hairMesh) ? clayMat : mat;
     if (v.clayMouth && !hairMesh) mesh.material = /^eye-[LR]$/.test(mesh.name) ? mat : isTeeth(mesh) ? teethMat : isOral(mesh) ? tongueMat : mesh.material;

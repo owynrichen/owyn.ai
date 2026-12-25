@@ -44,6 +44,7 @@ vi.mock('../../src/skin', () => ({
   bakeHead: () => h.calls.push('bake'),
   DETAIL_URL: '/detail.webp',
   faceFrame: () => ({}),
+  headWrinkles: () => ({}),
   isTeeth: (m: THREE.Object3D) => m.name === 'teeth',
   makeSkinMaterial: (m: THREE.Material, f: Record<string, boolean>) => {
     h.calls.push(`skin ao=${f.ao} shadow=${f.shadow}`);

@@ -4,6 +4,7 @@
 // subsurface-scattering lookup table, and a procedural micro-detail tile (tools/skin/gen-detail.mjs). Injected into
 // MeshPhysicalMaterial via onBeforeCompile, so morph targets, shadows and three's lights keep working.
 import * as THREE from 'three';
+import { LIP_LINE_SURFACE, lipLine, lipsMeet } from './lipline';
 import { mouthPlace, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
 
 export type SkinVersion = 'v1' | 'v2';
@@ -187,7 +188,7 @@ const openPose = (head: THREE.Mesh): Pose =>
     : { jawOpen: 0.3, mouthUpperUpLeft: 0.7, mouthUpperUpRight: 0.7, mouthLowerDownLeft: 0.7, mouthLowerDownRight: 0.7 };
 
 /**
- * Bakes a `skinBake` vertex attribute (ao, curvature, thickness; 0..1) onto the head and an `aoBake` (ao) onto the
+ * Bakes a `skinBake` vertex attribute (ao, curvature, thickness; 0..1) and `lipLine` (src/lipline.ts) onto the head and an `aoBake` (ao) onto the
  * eyes, teeth and tongue, from the rest pose; the teeth and tongue with the mouth open, the only time they're seen (at
  * rest the lips cover them, which would bake them black), and darker towards the throat. Roughly 30-80 ms on a phone for the 5k-vertex head.
  */
@@ -217,6 +218,9 @@ export function bakeHead(root: THREE.Object3D) {
     bake[i * 3 + 2] = Math.min(1, thickness(solid, P[i]!, N[i]!, THICK_DIST) / THICK_DIST);
   }
   head.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 3));
+  const eyes = ['eye-L', 'eye-R'].map((k) => meshes.find((m) => m.name === k)?.getWorldPosition(new THREE.Vector3()));
+  const line = eyes[0] && eyes[1] ? lipLine(head, eyes[0].distanceTo(eyes[1]) / head.getWorldScale(new THREE.Vector3()).x) : null;
+  head.geometry.setAttribute('lipLine', new THREE.BufferAttribute(line ?? new Float32Array(P.length * 2), 2));
 
   // the mouth has its own grid: about 1 mm cells, the whole head's are 3 mm
   const mouth = meshes.filter((m) => isTeeth(m) || m.name === 'tongue');
@@ -318,9 +322,10 @@ export function headWrinkles(head: THREE.Mesh, frame: SkinFrame) {
   return (frame.wrinkles ??= wrinkleTexture(mouthPlace(head, frame.eyeMid, frame.ipd)));
 }
 
-/** Per frame: the wrinkles for the face's weights. */
+/** Per frame: the wrinkles and the lip line's shade for the face's weights. */
 export function setWrinkles(m: THREE.Material, weights: Record<string, number>) {
   const u = m.userData.skinUniforms as SkinUniforms | undefined;
+  if (u) u.skinLipsMeet.value = lipsMeet(weights);
   if (u?.skinWrinkle.value) wrinkleWeights(weights, u.skinWrinkleL.value, u.skinWrinkleR.value, u.skinWrinkleM.value);
 }
 
@@ -338,6 +343,7 @@ function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null, look: Skin
     skinWrinkleL: { value: new THREE.Vector4() },
     skinWrinkleR: { value: new THREE.Vector4() },
     skinWrinkleM: { value: new THREE.Vector3() },
+    skinLipsMeet: { value: 1 },
   };
 }
 
@@ -374,12 +380,12 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 skinBake;\nvarying vec3 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}`)
-      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;${wrinkle ? '\nvSkinRest = position;' : ''}`);
+      .replace('#include <common>', `#include <common>\nattribute vec3 skinBake;\nattribute vec2 lipLine;\nvarying vec2 vLipLine;\nvarying vec3 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}`)
+      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvLipLine = lipLine;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;${wrinkle ? '\nvSkinRest = position;' : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${SKIN_PARS}${wrinkle ? WRINKLE_PARS : ''}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_DIRECT}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}${LIP_LINE_SURFACE}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}`)
       .replace('#include <lights_fragment_begin>', shadowTint(THREE.ShaderChunk.lights_fragment_begin))
       .replace('#include <aomap_fragment>', SKIN_AO_FRAGMENT)
@@ -405,8 +411,10 @@ uniform vec3 skinEyeMid;
 uniform float skinIpd;
 uniform float skinDetailScale;
 uniform float skinDetailStrength;
+uniform float skinLipsMeet;
 uniform mat3 normalMatrix;
 varying vec3 vSkinBake;
+varying vec2 vLipLine;
 varying vec3 vSkinPos;
 varying vec3 vSkinNrm;
 float skinCavity = 1.0;
