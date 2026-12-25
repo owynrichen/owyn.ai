@@ -515,3 +515,15 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **The loop doesn't start Blender builds and doesn't touch values Owyn set himself** unless named. It proposes; he decides.
 - **A third of the photos never steers the loop.** With nine photos that is little evidence, but it catches a texture fitted to one picture.
 - **An override can skip checks, never the approval or the budgets**, and it is stored with the head in `data/art/live-head.json`.
+
+## 2026-12-25: Owyn's notes on the overlay (owyn-vwb.35)
+
+- **Raised brows follow phrases, not stress.** In his reading each big raise comes on the first word after a short pause, or once in a long
+  stretch; single stressed syllables hardly move them. The rule finds all seven of his raises and adds nine he didn't make, so it gives
+  his kind of movement, not his exact places.
+- **New lip keys instead of changed ones.** `lipDrop`, `lipArch` and `lipCover` are added to b10's; older heads keep the fit made for them
+  (`owyn-2`), chosen by the head's keys.
+- **The arch is set by hand, the rest is fitted.** A front view hardly shows how far a lip comes forward.
+- **CH/SH keep their raised upper lip**, although his stays down: lowering it covers the teeth that make the sound readable.
+- **Only the scan's relief on bare skin is used.** Its lids are shut and its beard is in the way, so lids, nose and mouth stay b10's.
+- **Resting wrinkles are drawn, not photographed**: a third of the crow's feet and the fold is always on, in the client.

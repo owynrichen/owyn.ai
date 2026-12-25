@@ -16,6 +16,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
+| `lipline.ts` | Contact shade along the lip line ([Skin shading](#skin-shading-and-lighting)). |
 | `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
 | `facepulls.ts` | Shape keys shown and changed as if they were face bones: where, which way, how far, how wide ([Face pulls](#face-pulls)). |
 | `pullpresets.ts`, `pullpresets.json` | Named sets of face pulls per head: built-in and saved ([Face pulls](#face-pulls)). |
@@ -152,12 +153,13 @@ flowchart LR
 
 - **Way of speaking** (`src/lipprofile.ts`, `LIP_PROFILE`, `?lipProfile=`): `owyn` (default) uses jaw and lip values, stress,
   timing and movement fitted to his own reading (`src/owynflow.ts`, generated;
-  [lipsync-spec.md](lipsync-spec.md#52-the-fit-of-his-movement-owyn-vwb27)). For A/B: `owyn-1` is the first fit
+  [lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). `owyn-2` is the fit before the last three lip
+  keys (`src/owynflow2.ts`); heads without those keys get it by themselves. For A/B: `owyn-1` is the first fit
   (`src/owynshapes.ts`, no flow) and `generic` the table before that. A
   profile also sets the defaults of a few knobs below; `LIP_*` and URL values still win. Numbers in brackets below are
   the generic ones, with Owyn's after them where they differ.
 - **Per-phoneme table** (`src/phonemeshapes.ts`): for each ARPAbet phoneme a jaw value, a lip shape (round, pucker,
-  spread, flare, upper, lower, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
+  spread, flare, upper, lower, drop, arch, cover, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
   and lips). Tongue consonants barely touch the lips, so the vowels around them shape the mouth through them.
 - **Coarticulation**: each item is a segment with a dominance curve rising `LIP_ATTACK_MS` (50; Owyn 85) before it and falling
   `LIP_RELEASE_MS` (65; 85) after it; overlapping segments blend (Cohen-Massaro). Rounding starts about twice as early
@@ -184,6 +186,8 @@ flowchart LR
   tracks come from a forced alignment (below).
 - **Rigs**: a head with `lipClosed`, `lipTuck` and `lipRound` (`tools/blender/mouth_keys.py`) is driven with its
   lips-only, jaw and tongue keys, including `lipSeal`, the corrective that holds the lips together over an open jaw.
+  With `lipDrop`, `lipArch` and `lipCover` as well (`tools/blender/lip_keys.py`, since b11) the upper lip and corners come down on open
+  and rounded vowels, the upper lip arches over the lower one, and the lower lip covers its teeth.
   Other heads use their ARKit mouth keys (plus `viseme_PP` for closure); they have no real F/V tuck or tongue.
 - **Asymmetry and variation**: one corner leads a little (`LIP_ASYMMETRY`, 0.15; Owyn 0.05) and each sound differs by up to
   `LIP_VARIATION` (10 %), deterministically.
@@ -197,7 +201,9 @@ Knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=1` o
 left) of the applied weights by channel and the loudness envelope.
 
 **Emphasis** (`src/prosody.ts`): stressed vowels of content words (`stress` 1) get a brow pulse, at most one per
-0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. It follows the same clock as the mouth
+0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. Separately, his brows go up all the way (about 5 mm, with the
+forehead's lines) for half a second on the first word after a short pause (0.08-0.95 s) inside a line, or once in a stretch of 1.9 s
+without a pause: seldom, as he does it ([lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). It all follows the same clock as the mouth
 (`LIP_PROSODY`, `?lipProsody=`). This replaced brows and nods driven by how far the mouth opened.
 
 **Measuring and timing.** `npx tsx tools/lipsync/eval.ts` measures the lips on the head's geometry against the audio
@@ -701,8 +707,12 @@ flowchart LR
 - **Expression wrinkles** (`wrinkle`, high and mid tiers): forehead lines, frown, crow's feet and under-eye creases, the
   nasolabial fold and nose lines. `wrinkles.ts` draws them from curves into one 512² half-float height map at load (four
   channels; synthetic, not from photos), and the shader blends the channels per side with the weights of the keys that cause
-  them. It tilts the normal and slightly darkens the groove. Zero on a resting or merely talking face; heads without the rig have none.
+  them. It tilts the normal and slightly darkens the groove. At rest a third of the crow's feet and the fold stays, because his face has them
+  before any muscle moves; heads without the rig have none.
   Cost within noise (390×844 @2x, three passes, uncapped: b6 125-144 fps, b7 124-134, b7 without wrinkles 122-130; low tier 156-200 and 168-199).
+- **Lip line** (`lipline.ts`, with `ao`): contact shade where the lips meet, which the bake's 3 mm grid can't hold. The seam is found
+  once per head from its lip keys; per frame the shade follows how nearly the lips touch, stays under an arched upper lip, and never
+  leaves the corners.
 - **Specular**: IOR 1.4 (F0 ≈ 0.028). `dual`: two GGX lobes (80 % at 0.8× roughness, 20 % at 1.7×) plus a faint
   sheen for vellus hair. Specular occlusion from the bake (and three's `computeSpecularOcclusion` for the
   environment) and the cavity channel.

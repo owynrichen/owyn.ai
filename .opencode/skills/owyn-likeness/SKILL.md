@@ -164,6 +164,9 @@ tongueTipUp tongueTipForward tongueBack
 (`ASSET`, `BUILD`, `BASE_SRC`); it applies the keys to the base before the hair step, so cards, shells and the mouth
 bag follow. Check the result with `npx tsx tools/lipsync/shapes.ts <glb>` and `tools/lipsync/eval.ts --head <glb>`.
 
+`tools/blender/lip_keys.py` adds `lipDrop`, `lipArch` and `lipCover` to a finished head (since b11): upper lip and corners down, upper lip
+arched over the lower, lower lip over its teeth. Run it last, as `head_b11_build.py` does; without them the client uses the older fit.
+
 ### Upper-face rig (since b7 / a12)
 
 `tools/blender/face_keys.py` rebuilds the brow, lid, cheek and nose keys and adds `corrWorry`, `corrSmileSquintLeft` and

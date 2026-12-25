@@ -43,6 +43,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   this skin; b10 does.
 - `head-owyn-b10` (b9 + Owyn's own face pulls, on b8's skin; owyn-vwb.32): review owyn-8yo; clay before/after in
   `owyn.ai-assets/review/head-owyn-b10/`.
+- `head-owyn-b11` (b10 + arched and lowered lips, raised brows on phrases, brow ridge and fold from the scan; owyn-vwb.35): review owyn-259,
+  b10 against b11 in `owyn.ai-assets/review/video-overlay/`.
 - His head over his own videos, with notes and gaps in mm (owyn-vwb.30, `docs/architecture/lipsync-spec.md` 5.3): review owyn-vwb.33 in
   `owyn.ai-assets/review/video-overlay/`. The gaps to fix are owyn-vwb.34.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.

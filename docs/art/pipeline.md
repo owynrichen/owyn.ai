@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) and b10 (= b9 + Owyn's own face pulls, on b8's skin) are the current candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) and b11 (= b10 + three lip keys and the scan's relief at brow and fold) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -358,6 +358,26 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b11: lips that arch and drop, and the scan's relief (2026-12-25)
+
+b10 with what Owyn's notes on the video overlay asked for (owyn-vwb.35). Why, and the numbers:
+[lipsync-spec 5.4](../architecture/lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35).
+
+1. On the Mac: `~/.cache/owyn-ai/realism-py/bin/python tools/blender/head_b11_relief.py <share root>`. It compares b10 with the Scaniverse
+   scan (aligned by b1's `wrap.json`) on bare skin only: brow, the hollow above it, the cheek beside the nasolabial fold. Lids (shut in
+   the scan), nose, mouth and beard stay. Writes `source/head-owyn-b11/relief.npz`; it comes from his scan, so it stays on the share.
+2. Copy `tools/blender/lip_keys.py` and `head_b11_build.py` to the share's `scripts/` (and wait for the copy before the next step).
+3. In an **empty** Blender file: `g = {"SHARE": ...}`, then exec `head_b11_build.py` (`SRC`, `ASSET` default to b10, b11). It moves the
+   resting face and every key by the relief, takes the hair cards along, adds `lipDrop`, `lipArch` and `lipCover`, exports and saves.
+   Load an empty file afterwards.
+4. Fix → optimise → `art-glb.mjs check`, then `npx tsx tools/lipsync/eval.ts --head <glb>`.
+
+- The relief moves 275 vertices, 1.7 mm at most. The brow stands 5.1 / 5.8 mm (left / right) over the forehead: scan 5.6 / 6.5, b10
+  3.6 / 4.0. The cheek beside the fold is 1.2 mm nearer to the scan's, of 1.9 mm missing.
+- Sizes of the lip keys are `P0` in `lip_keys.py`, in mm at 60 mm between the eyes; pass `LIP_KEYS` to override. A change of size needs a new
+  `response.ts sample` and `fit.ts --write --prior 5`.
+- Textures, eyes, teeth, tongue and all other keys are b10's. GLB 3.82 MB, sha256 `e8700f243288`.
 
 ## head-owyn-b10: Owyn's face pulls on b8's skin (2026-12-24)
 
