@@ -219,6 +219,7 @@ describe('flowvideo.ts', () => {
   });
 
   it('slows a named clip down', async () => {
+    readingInVfs(); // the response model lives in the private cache, which CI doesn't have
     stubAudio();
     clipsInVfs();
     let plot: any;
