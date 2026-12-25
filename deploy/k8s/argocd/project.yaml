@@ -15,6 +15,16 @@ spec:
   clusterResourceWhitelist:
     - group: ''
       kind: Namespace
+  # Only the kinds the overlays render: a manifest that slips into main can't add RBAC, Jobs, extra ServiceAccounts and
+  # so on. A new kind must be added here first (its own commit), or its sync fails.
   namespaceResourceWhitelist:
-    - group: '*'
-      kind: '*'
+    - { group: '', kind: ConfigMap }
+    - { group: '', kind: PersistentVolumeClaim }
+    - { group: '', kind: Secret }
+    - { group: '', kind: Service }
+    - { group: apps, kind: Deployment }
+    - { group: monitoring.coreos.com, kind: AlertmanagerConfig }
+    - { group: monitoring.coreos.com, kind: PrometheusRule }
+    - { group: monitoring.coreos.com, kind: ServiceMonitor }
+    - { group: networking.k8s.io, kind: Ingress }
+    - { group: networking.k8s.io, kind: NetworkPolicy }
