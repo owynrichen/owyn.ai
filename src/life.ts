@@ -2,7 +2,7 @@
 // thinking / speaking states shown on the face (ARKit keys and small head poses), never in UI.
 import type { ConvState } from './state';
 import type { Gaze } from './gaze';
-import { NO_PROSODY, type Prosody } from './prosody';
+import { browMorphs, NO_PROSODY, type Prosody } from './prosody';
 
 export type LifeFrame = {
   morphs: Record<string, number>;
@@ -149,7 +149,7 @@ export class FaceLife {
     };
   }
 
-  /** `beat`: emphasis on the stressed syllable being said (brow pulse, nod). */
+  /** `beat`: emphasis on the stressed syllable being said (brow pulse or raise, nod). */
   update(dt: number, gaze: Gaze, beat: Prosody = NO_PROSODY): LifeFrame {
     this.t += dt;
     const t = this.t;
@@ -196,12 +196,7 @@ export class FaceLife {
       else think = { morphs: Object.fromEntries(Object.entries(o.morphs).map(([k, v]) => [k, v * o.k])), pitch: o.pitch * o.k, yaw: o.yaw * o.k, roll: o.roll * o.k, y: o.y * o.k };
     }
     if (think) for (const [k, v] of Object.entries(think.morphs)) morphs[k] = (morphs[k] ?? 0) + v;
-    // about 1 mm: his own brows hardly follow the stress (lipsync-spec.md 5.1)
-    if (beat.brow) {
-      morphs.browInnerUp = (morphs.browInnerUp ?? 0) + beat.brow * 0.11;
-      morphs.browOuterUpLeft = (morphs.browOuterUpLeft ?? 0) + beat.brow * 0.08;
-      morphs.browOuterUpRight = (morphs.browOuterUpRight ?? 0) + beat.brow * 0.065;
-    }
+    if (beat.brow || beat.lift) for (const [k, v] of Object.entries(browMorphs(beat))) morphs[k] = (morphs[k] ?? 0) + v;
 
     // eye wander: idle glances; thinking looks up and away; hearing holds eye contact
     if (t >= this.nextWander) {

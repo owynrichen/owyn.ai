@@ -7,6 +7,7 @@ import { eyeLookMorphs } from '../../src/gaze.ts';
 import { DEFAULT_LIPSYNC, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
 import { PROFILES } from '../../src/lipprofile.ts';
 import { MouthDriver } from '../../src/mouth.ts';
+import { browMorphs, prosodyAt } from '../../src/prosody.ts';
 import type { Speech } from '../lipsync/fit.ts';
 import { TAKE_IDS } from '../lipsync/takes.ts';
 import { lift, restShapes, type Camera, type Face, type Pose } from './measure.ts';
@@ -102,6 +103,7 @@ export function driveLips(speech: Speech, bs: Array<Shapes | null>, times: numbe
       driver.step(h);
     }
     const w = { ...SPEAKING };
+    for (const [k, v] of Object.entries(browMorphs(prosodyAt(speech.track, t, speech.env)))) w[k] = (w[k] ?? 0) + v;
     const smile = smileOf(w, expression);
     driver.combine(w, expression);
     return finish(w, his[i]!, gaze[i]!, has, smile);
