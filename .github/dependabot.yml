@@ -1,5 +1,6 @@
 # Weekly update PRs; CI and the security workflow check them. Actions stay pinned by SHA (Dependabot updates the SHA and
-# the version comment). @mediapipe/tasks-vision is held back on purpose: docs/architecture/security.md, "Camera".
+# the version comment). Held back on purpose, bumped by hand: @mediapipe/tasks-vision (docs/architecture/security.md,
+# "Camera") and three (a new version changes how the head renders, so the realism baseline is measured again with it).
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,6 +9,8 @@ updates:
     open-pull-requests-limit: 5
     ignore:
       - dependency-name: '@mediapipe/tasks-vision'
+      - dependency-name: three
+      - dependency-name: '@types/three'
     groups:
       npm:
         update-types: [minor, patch]

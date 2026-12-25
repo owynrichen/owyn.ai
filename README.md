@@ -135,7 +135,7 @@ Privacy rules:
 | [docs/architecture/session-protocol.md](docs/architecture/session-protocol.md) | Messages, engines, server pipeline |
 | [docs/architecture/client.md](docs/architecture/client.md) | The page: voice, face, camera, settings, rendering |
 | [docs/architecture/settings.md](docs/architecture/settings.md) | Every client setting (generated) |
-| [docs/architecture/security.md](docs/architecture/security.md) | Threats, limits, moderation, privacy |
+| [docs/architecture/security.md](docs/architecture/security.md) | Threats, limits, moderation, privacy, review findings, key rotation, monthly checklist |
 | [docs/architecture/tools.md](docs/architecture/tools.md) | Tool calling, search, weather, flights |
 | [docs/architecture/knowledge.md](docs/architecture/knowledge.md) | Retrieval over Owyn's writing |
 | [docs/architecture/latency.md](docs/architecture/latency.md) | Voice latency budget and tuning knobs |

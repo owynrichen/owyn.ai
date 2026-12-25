@@ -21,7 +21,7 @@ date.
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-24 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-24 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-24 |
-| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy | 2026-12-24 |
+| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-24 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-24 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-24 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-24 |

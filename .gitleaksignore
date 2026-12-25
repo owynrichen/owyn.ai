@@ -1,0 +1,3 @@
+# Checked false positives, one fingerprint each. Never add a real secret: rotate it instead (docs/architecture/security.md).
+# the sample Sec-WebSocket-Key from RFC 6455
+abde8dd568924da42dbd1db4343c5babfcd2d7ae:server/test/main-crash.test.ts:generic-api-key:109

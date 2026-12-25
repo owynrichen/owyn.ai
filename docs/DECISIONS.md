@@ -460,3 +460,15 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   counters, so carrying on is the lower risk. Errors before the server listens still exit.
 - **Contained errors are counted, not hidden** (`owyn_contained_errors_total`), and logged without their message, which can quote
   a visitor. Tests run without the last-resort handlers, so an escaped error fails them.
+
+## 2026-12-24: security review (owyn-clh.8)
+
+- **Limits are checked before audio is streamed, and cancelled audio counts.** Streaming STT costs money before a turn exists, so
+  checking only at the end of the utterance left a gap.
+- **Fetched pages are parsed in linear time by our own small reader**, not regexes or a DOM library: one thread serves everyone, and
+  we only need the text.
+- **A strict CSP with one exception**: MediaPipe's loader needs `eval`, so only the camera worker's own file allows it.
+- **Scanners are pinned binaries, not third-party actions**, and `security.yml` reports without blocking a publish. The image scan
+  does block it.
+- **Prod is deployed by digest**, so what runs is what was scanned.
+- **`three` updates stay manual**: a Dependabot bump moved the head's realism numbers.

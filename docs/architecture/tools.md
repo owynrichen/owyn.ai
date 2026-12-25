@@ -155,7 +155,7 @@ tests only.
 
 ## Security
 
-See [security.md](security.md), "Tools": untrusted results, SSRF, egress, caps, keys.
+See [security.md](security.md), "Tools": untrusted results, SSRF, hostile pages, egress, caps, keys.
 
 ## Evals and latency
 

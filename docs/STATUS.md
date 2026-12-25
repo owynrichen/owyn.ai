@@ -13,7 +13,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
   (`docs/architecture/tools.md`, "News").
 - Persona v2, knowledge retrieval, tools with SearXNG search (`docs/architecture/tools.md`, `knowledge.md`).
-- Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile, the metrics token and ntfy
+- Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile and ntfy
   alerts are off until their keys are added (`docs/architecture/security.md`).
 
 ## In review (built, not live)
@@ -52,8 +52,9 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 ## Waiting on Owyn
 
-- Keys: `TURNSTILE_SECRET`, `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL` in the prod secret, plus the matching
-  overlay values (owyn-clh.7).
+- Keys: `TURNSTILE_SECRET` and `NTFY_WEBHOOK_URL` in the prod secret, plus the Turnstile site key (owyn-clh.7); Cloudflare and
+  GitHub settings and the tracker decision (owyn-clh.8.11, .12). Steps: `docs/architecture/security.md`, "For Owyn".
+- A promote, to put the security review's fixes live (owyn-clh.8).
 - Phone tests: voice and barge-in, VAD in a noisy room, thinking reaction and fillers (owyn-5uy.4, owyn-s3t,
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).

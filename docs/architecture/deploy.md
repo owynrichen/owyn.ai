@@ -49,14 +49,16 @@ read-only root filesystem (only `/tmp` is written, an emptyDir in the cluster).
 CI (`.github/workflows/ci.yml`): `check` (typecheck + unit tests with [coverage](testing.md#coverage) + build) and `realism` (the committed head in clay against
 stored numbers, [CI smoke](../art/realism-loop.md#ci-smoke)) and `browser` ([browser smoke tests](testing.md#browser-smoke-tests))
 run on PRs and pushes; on pushes to `main`, once all pass, `image` pushes
-`ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`. The
+`ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`, after a Trivy
+scan of the built image passes. `security.yml` scans for secrets and vulnerable packages
+([security.md](security.md#supply-chain-githubworkflows)). The
 package must be public so the cluster pulls it without `imagePullSecrets`.
 
 ## GitOps flow
 
 1. Push to `main` -> CI publishes the image.
 2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). It runs `kustomize edit set image`
-   in `deploy/k8s/overlays/prod` and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
+   with the tag and its digest in `deploy/k8s/overlays/prod` and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
    gets a branch ruleset, switch to a deploy key that can bypass it (as wiz-war does).
 3. Argo CD (`owyn-ai-prod`, auto-sync with prune + self-heal) rolls the Deployment. Rollback = revert the deploy
    commit.
@@ -66,7 +68,7 @@ Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-e
 (Traefik, NetworkPolicy, and `monitoring.yaml`: ServiceMonitor, PrometheusRule and ntfy AlertmanagerConfig for the
 cluster's kube-prometheus-stack), `overlays/prod` (host, env, image tag, persona, secrets),
 `searxng/` (the search backend, above), `argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Applications
-`owyn-ai-prod` and `searxng-prod`; `root.yaml` is the app-of-apps,
+`owyn-ai-prod` and `searxng-prod`; a new resource kind must be added to `project.yaml` before a manifest uses it; `root.yaml` is the app-of-apps,
 applied once by hand). The repo is public, so Argo CD needs no repo credentials.
 
 Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
@@ -76,7 +78,8 @@ Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
 
 Secret `owyn-ai-secrets` (`deploy/k8s/overlays/prod/secret.enc.yaml`, SOPS + age, decrypted by KSOPS in Argo CD's
 repo-server): `ELEVENLABS_API_KEY`, `CF_API_TOKEN`, `LLM_API_KEY`, and optional keys whose features stay off while
-absent: `TURNSTILE_SECRET`, `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL` ([security.md](security.md)). `.sops.yaml` uses the same age key as wiz-war;
+absent: `PROMETHEUS_METRICS_TOKEN` (set), `TURNSTILE_SECRET`, `NTFY_WEBHOOK_URL` ([security.md](security.md)). Changing one:
+[rotating a key](security.md#rotating-a-key). `.sops.yaml` uses the same age key as wiz-war;
 Argo CD's KSOPS install and the `argocd/sops-age` key are cluster-wide (in the `argocd` namespace), so nothing more
 is needed in Argo CD.
 
@@ -97,7 +100,7 @@ npm run server:prod                  # port 3000 (watch mode); PORT=3100 npm run
 npm run dev                          # Vite on :5173, proxies /api and /ws
 ```
 
-`scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only, and `scripts/prod-env.ts`
+`scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only and masks secrets in the output, and `scripts/prod-env.ts`
 rebuilds every non-secret value from the base ConfigMap plus the prod overlay's patches (STT, moderation, tools,
 latency knobs...), with local tweaks: the persona from the overlay file, no spend file, localhost origins, a higher
 hourly turn cap. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
