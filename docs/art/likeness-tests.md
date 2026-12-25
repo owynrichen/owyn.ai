@@ -83,7 +83,7 @@ one head with a longer, denser beard: a skin number should not notice.
 | `skin.lips.detail` | 0.63 | 0.02 | 0.04 | 0.05 | 0 |
 | `skin.underBeard.detail` | 0.95 | 0.03 | 0.06 | 0.02 | 0 |
 | `skin.canthus.match` | 0.09 | 0.005 | 0.03 | 0.09 | 0 |
-| `skin.seams` | 0.62 | 0.05 | 0.40 | 0.10 | 0 |
+| `skin.seams` (as measured until 2026-12-25) | 0.62 | 0.05 | 0.40 | 0.10 | 0 |
 | `skin.regionTone` | 0.51 | 0.39 | 0.39 | 0.27 | 0.50 |
 | `skin.saturation` | 0.07 | 0.03 | 0.03 | 0.002 | 0.01 |
 | `eyes.lidEdge` | 0.06 | 0.23 | 0.23 | 0.06 | 0.07 |
@@ -101,6 +101,17 @@ one head with a longer, denser beard: a skin number should not notice.
 - Runs from before (no `suite` in `results.json`) can't be compared with new ones. b8's skin detail reads lower than in its first review
   (`skin.eyes.even` -0.50 then, -0.65 now; limit -0.6), although its skin is the same.
 
+- **`skin.seams` now keeps 5 mm from the brows, not 2** (owyn-vwb.37). b11's score jumped from 4.1 to 5.9 with b10's very texture: its brow ridge moved
+  the clay's brow landmarks 1 mm down, so the upper edge of the brow hair counted as a seam. With the wider margin a9, b10 and b11 read 3.6,
+  2.8 and 2.9, and equal faces differ by 0.02 at most. The limit went from 4.6 to 4.0 with it; the number is `seamSkinP99` in `realism.json`.
+
+## Scans
+
+`~/.cache/owyn-ai/realism-py/bin/python tools/likeness/scans.py <share root> [head id ...]` compares Owyn's Scaniverse scans with each other
+and with finished heads, from geometry only: depth per face region, nose width at four heights, how far the brow and the skin under the eyes
+stand out. The first scan sits where b1's wrap put it; later ones are registered to it on bare skin (ICP, size included). Where the scans agree,
+they are a target; where they don't, the difference is the scan's noise. Results: [pipeline](pipeline.md), head-owyn-b12.
+
 ## Metrics
 
 Per photo, then averaged over photos (`aggregate`). Lower is better except `ovalIou` and `ssim`.
@@ -109,7 +120,7 @@ Per photo, then averaged over photos (`aggregate`). Lower is better except `oval
 | --- | --- |
 | `nme` | Landmark error: render landmarks similarity-aligned (2D Umeyama) to the photo's, mean distance over the 468 mesh points / interocular distance (outer eye corners). |
 | `region.<r>` | Same per region: `eyes`, `upperLids` (upper-lid contours), `brows`, `nose`, `mouth`, `jaw`, `outline` (face oval). |
-| `eyeApertureErr` | Mean \|aperture(render) − aperture(photo)\| over both eyes (lid gap / eye width). `eyeApertureRatio` (per photo only) shows the direction: > 1 = eyes more open than Owyn's. Eye metrics are skipped for photos where Owyn blinks (`eyeBlink` > 0.4). |
+| `eyeApertureErr` | Mean \|aperture(render) − aperture(photo)\| over the eyes in view (lid gap / eye width; since 2026-12-25 an eye narrower than 0.6 of the other, turned away, is left out: one photo's far eye read 3.2 and moved b11's score from 0.05 to 0.24). `eyeApertureRatio` (per photo only) shows the direction: > 1 = eyes more open than Owyn's. Eye metrics are skipped for photos where Owyn blinks (`eyeBlink` > 0.4). |
 | `ovalIou` | IoU of the face-oval polygons (MediaPipe oval landmarks) in the shared camera frame: outline/placement. |
 | `color.globalDE` | CIELAB ΔE (76) of the face-oval mean colour, before white balance: baked light + tone together. |
 | `color.regions.<r>` | ΔE per patch (`forehead`, `cheeks`, `upperLip`, `chin`, `underEye`: MediaPipe 118/119/347/348, owyn-9ah.56) after scaling the render's linear RGB so its oval mean matches the photo's (von Kries). Separates relative tone (a dark upper-lip patch) from global light. |

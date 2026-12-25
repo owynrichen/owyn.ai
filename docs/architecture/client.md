@@ -203,7 +203,7 @@ left) of the applied weights by channel and the loudness envelope.
 **Emphasis** (`src/prosody.ts`): stressed vowels of content words (`stress` 1) get a brow pulse, at most one per
 0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. Separately, his brows go up all the way (about 5 mm, with the
 forehead's lines) for half a second on the first word after a short pause (0.08-0.95 s) inside a line, or once in a stretch of 1.9 s
-without a pause: seldom, as he does it ([lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). It all follows the same clock as the mouth
+without a pause, and only if that word is said with weight (its first 0.3 s at 0.32-0.42 of full loudness or more): seldom, as he does it ([lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). It all follows the same clock as the mouth
 (`LIP_PROSODY`, `?lipProsody=`). This replaced brows and nods driven by how far the mouth opened.
 
 **Measuring and timing.** `npx tsx tools/lipsync/eval.ts` measures the lips on the head's geometry against the audio
@@ -311,7 +311,7 @@ turns it about the smoothed surface normal and scales it, so nothing moves that 
 - Skin stays out of the eyeballs; beard, brows and hair cards follow; normals are rebuilt for the keys that have them.
 
 **Presets** (top of the section, `src/pullpresets.ts`) switch between whole sets at once, per head. Built-in
-(`src/pullpresets.json`), for head-owyn-b10 and b9:
+(`src/pullpresets.json`), for head-owyn-b10 and b9 (b11 and b12 have b10's smile keys and take its presets):
 
 | preset | b10 (his values baked in) | b9 |
 |---|---|---|
@@ -709,6 +709,9 @@ flowchart LR
   channels; synthetic, not from photos), and the shader blends the channels per side with the weights of the keys that cause
   them. It tilts the normal and slightly darkens the groove. At rest a third of the crow's feet and the fold stays, because his face has them
   before any muscle moves; heads without the rig have none.
+  Around the eyes the skin image's own lines get relief too (`EYE_LINES`): a crease is darker than the skin beside it, so its darkness is read
+  as depth and tilts the normal, more so towards the crow's feet and when he squeezes his eyes. The lines are where his are, and nothing
+  photo-derived is in the code. More of the drawn lines made his eyes less like him by the numbers ([pipeline](../art/pipeline.md)).
   Cost within noise (390×844 @2x, three passes, uncapped: b6 125-144 fps, b7 124-134, b7 without wrinkles 122-130; low tier 156-200 and 168-199).
 - **Lip line** (`lipline.ts`, with `ao`): contact shade where the lips meet, which the bake's 3 mm grid can't hold. The seam is found
   once per head from its lip keys; per frame the shade follows how nearly the lips touch, stays under an arched upper lip, and never

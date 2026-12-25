@@ -9,7 +9,7 @@ const store = () => {
 
 describe('face pull presets', () => {
   it('has his, b9, video match and midpoint for b10 and b9', () => {
-    for (const head of ['head-owyn-b10', 'head-owyn-b9']) {
+    for (const head of ['head-owyn-b12', 'head-owyn-b10', 'head-owyn-b9']) {
       const all = builtins(head);
       expect(all.map((p) => p.id)).toEqual(['owyn', 'b9', 'video', 'mid']);
       for (const p of all) expect(parsePulls(p.pulls)).toEqual(p.pulls);

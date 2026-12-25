@@ -85,16 +85,16 @@ describe('head:publish', () => {
   });
 
   it('refuses a blocking failure or a new failure, unless waived with a reason or overridden by Owyn', async () => {
-    history(entry('1', liveSha, { ...passing(), 'shape.nme': [0.05, true] }), entry('2', sha, { ...passing(), 'beard.height': [2, false], 'shape.nme': [0.5, false] }));
-    await refused(/beard\.height: blocking, 2 fails \(at least 3\)[\s\S]*shape\.nme: 0\.05 passes on the live head/);
-    const ok = [NEW, '--bead', 'owyn-r', '--waive', 'beard.height=he trimmed his beard'];
+    history(entry('1', liveSha, { ...passing(), 'shape.nme': [0.05, true] }), entry('2', sha, { ...passing(), 'beard.strands': [0.2, false], 'shape.nme': [0.5, false] }));
+    await refused(/beard\.strands: blocking, 0\.2 fails \(at least 0\.45\)[\s\S]*shape\.nme: 0\.05 passes on the live head/);
+    const ok = [NEW, '--bead', 'owyn-r', '--waive', 'beard.strands=he trimmed his beard'];
     await refused('shape.nme', ...ok);
-    await refused('needs a reason', NEW, '--bead', 'owyn-r', '--waive', 'beard.height=', '--waive', 'shape.nme=short');
+    await refused('needs a reason', NEW, '--bead', 'owyn-r', '--waive', 'beard.strands=', '--waive', 'shape.nme=short');
     await refused("doesn't fail", NEW, '--bead', 'owyn-r', '--waive', 'mouth.hole=because I said so', '--override', 'I like it better');
     await refused('in words', NEW, '--bead', 'owyn-r', '--override', 'yes');
     expect((await publish(NEW, '--bead', 'owyn-r', '--override', 'I like it better', '--dry-run')).code).toBe(0);
     expect((await publish(...ok, '--waive', 'shape.nme=landmarks are off here')).code).toBe(0);
-    expect(JSON.parse(read('data/art/live-head.json')).waivers).toEqual({ 'beard.height': 'he trimmed his beard', 'shape.nme': 'landmarks are off here' });
+    expect(JSON.parse(read('data/art/live-head.json')).waivers).toEqual({ 'beard.strands': 'he trimmed his beard', 'shape.nme': 'landmarks are off here' });
   });
 
   it('never goes past a missing approval or a broken budget, override or not', async () => {

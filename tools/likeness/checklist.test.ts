@@ -9,7 +9,10 @@ describe('realism checklist', () => {
       'real.beard.neutral.front.strandCoh': 0.32, 'real.beard.parallax.heightMm': 0.6, 'real.beard.neutral.edgeSpecks': 205,
       'real.tex.jaw.L.fine.log2': -1.3, 'real.tex.jaw.L.pore.log2': -0.8,
     };
-    for (const id of ['beard.strands', 'beard.height', 'beard.edgeSpecks', 'beard.contrast']) expect(row(id, [m])).toMatchObject({ pass: false, check: { block: true } });
+    for (const id of ['beard.strands', 'beard.edgeSpecks', 'beard.contrast']) expect(row(id, [m])).toMatchObject({ pass: false, check: { block: true } });
+    // advisory while Owyn wears it short (owyn-9ah.106)
+    expect(row('beard.height', [m]).pass).toBe(false);
+    expect(row('beard.height', [m]).check.block).toBeFalsy();
   });
 
   // b5's own numbers (owyn-9ah.90): it passed every other skin check

@@ -2,6 +2,7 @@
 (owyn-vwb.37; docs/art/likeness-tests.md "Scans"). Numbers only: the scans' textures are never read here.
 
   ~/.cache/owyn-ai/realism-py/bin/python tools/likeness/scans.py <share root> [head id ...]
+  ... scans.py --self-test
 
 The first scan is placed by b1's wrap.json; the second is registered to it by ICP on the bare face (forehead, brows, nose, cheeks:
 not lids, mouth or beard), scale included. Then every surface is compared in face mm (origin between the eyes, 60 mm apart):
@@ -177,7 +178,27 @@ def compare(p, q):
     return {r: [round(float(np.nanmean(d[box(r)])), 2), round(float(np.nanstd(d[box(r)])), 2)] for r in REGIONS}
 
 
+def self_test():
+    """a made-up bumpy face, moved, turned and shrunk by a third, comes back"""
+    gx, gy = np.meshgrid(np.arange(-60, 61, 2.), np.arange(-60, 61, 2.))
+    z = -.006 * (gx ** 2 + .6 * gy ** 2) + 22 * np.exp(-(gx / 9) ** 2 - ((gy + 25) / 16) ** 2) - 6 * np.exp(-((np.abs(gx) - 30) / 9) ** 2 - (gy / 8) ** 2)
+    n = np.stack([-np.gradient(z, 2, axis=1), -np.gradient(z, 2, axis=0), np.ones_like(z)], -1).reshape(-1, 3)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    p = np.stack([gx, gy, z], -1).reshape(-1, 3)
+    M = trimesh.transformations.euler_matrix(.08, -.12, .05)
+    M[:3, :3] *= .9
+    M[:3, 3] = [3, -4, 5]
+    inner = p[(np.abs(p[:, :2]) < 45).all(1)]
+    got, rms = icp((inner - M[:3, 3]) @ np.linalg.inv(M[:3, :3]).T, (p, n), np.eye(4), 60, scale=True)
+    assert np.abs(got - M).max() < .05 and rms < .05, (got, rms)
+    X0 = np.where(np.abs(X) < 60, -np.abs(X) * .5, np.nan)
+    assert abs(nose_width(np.tile(X0, (len(Y), 1)), 0, 4) - 16) < .1
+    print("ok")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        sys.exit(self_test())
     share, *heads = sys.argv[1:]
     maps, reg, (a, b, *_) = place(share, heads or [BASE])
     both = np.nanmean(np.stack([np.where(np.isfinite(maps[k]), maps[k], np.nan) for k in ("scan 1", "scan 2")]), 0)

@@ -12,6 +12,8 @@ export const UNSAVED = 'unsaved changes';
 
 type Built = { owyn?: unknown; video?: unknown; b9?: unknown };
 const BUILT = built as Record<string, Built>;
+/** heads whose smile and lip keys are another head's: they take its presets */
+const SAME_KEYS: Record<string, string> = { 'head-owyn-b11': 'head-owyn-b10', 'head-owyn-b12': 'head-owyn-b10' };
 
 /** halfway between two sets, value by value (a value left out is its default) */
 export function midway(a: Pulls, b: Pulls): Pulls {
@@ -29,7 +31,7 @@ export function midway(a: Pulls, b: Pulls): Pulls {
 
 /** The presets that come with a head. */
 export function builtins(head: string): Preset[] {
-  const b = BUILT[head];
+  const b = BUILT[SAME_KEYS[head] ?? head];
   const make = (id: string, name: string, pulls: Pulls): Preset => ({ id, name, pulls, builtin: true });
   if (!b) return [make('plain', 'As it came', {})];
   const owyn = parsePulls(b.owyn ?? {}), video = b.video ? parsePulls(b.video) : null;

@@ -23,8 +23,9 @@ npm run head:publish -- <head> --bead <id>                      # the only way h
 ## Findings (current main, after the beard unit fix)
 
 All result tables below were made before the suite's 2026-12-25 fixes ([noise](likeness-tests.md#noise)); current numbers are on the
-nightly's page. With the fixed suite b10 and b11 fail three blocking checks each: `beard.height` (1.0-1.1 mm, limit 3), `skin.eyes.even` (-0.65
-and -0.62, limit -0.6), and one at its limit (b10 `skin.canthus.detail` -0.60, b11 `skin.pores` -0.40). a9 fails ten.
+nightly's page. With the fixed suite b10 and b11 fail two blocking checks each: `skin.eyes.even` (-0.65 and -0.62, limit -0.6), and one at its
+limit (b10 `skin.canthus.detail` -0.60, b11 `skin.pores` -0.40). a9 fails ten. **b12 passes them all** ([pipeline](pipeline.md)). `beard.height` is
+advisory since 2026-12-25, while Owyn wears it short (owyn-9ah.106).
 
 Runs `real2-{a9,a10,b2,b3}-n1` on the share, 2026-12-24, client at e526711. ✗ = fails; ~ = the limit is within the
 check's noise, so the verdict could flip.
@@ -310,7 +311,7 @@ npm run realism:loop -- --resume <session> [--back]             # after Owyn's r
 
 - **Shading knobs** go to the render page (`--look`, `SKIN_LOOK` in `src/skin.ts`); nothing is rebuilt. A value Owyn accepts
   is made the client's default by hand, like any code change.
-- **Texture knobs** (`detail`, `relief`, `mottle`, `chroma`, `even`, `delight`) change the skin image of the finished GLB and
+- **Texture knobs** (`detail`, `relief`, `mottle`, `chroma`, `even`, `delight`, and `eyes`: the lines around the eyes alone) change the skin image of the finished GLB and
   need its `.raw.glb` on the share (lossless image). Only the front of the face changes, fading to nothing at its border, so no
   seam appears. The start is encoded the same way, so the encoder isn't mistaken for a knob. Not a knob: the crossover
   between scan and photo, which only the texture build knows.

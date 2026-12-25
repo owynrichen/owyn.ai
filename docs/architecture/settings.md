@@ -129,8 +129,8 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?beardcheekline=` | Cheek line | number 0..25 (step 1, mm) | `11` | live | advanced | How far the upper edge of the beard sits below the painted one. |
 | `?beardneckline=` | Neckline | number 0..60 (step 1, mm) | `14` | live | advanced | How far back from the jawline the hair on the neck is kept; less = trimmed higher. |
 | `?moustachereach=` | Moustache reach to the lip | number 0..6 (step 0.5, mm) | `3` | live | advanced | The lower moustache hairs hang this much further down, toward the lip. |
-| `?beardpatchsize=` | Bare spots under the lip: size | number 0..9 (step 0.5, mm) | `4.5` | live | advanced | Radius of the two spots where nothing grows. 0 = none. |
-| `?beardpatchspread=` | Bare spots: from the middle | number 4..25 (step 0.5, mm) | `10` | live | advanced | Each spot, from the middle of the chin. |
+| `?beardpatchsize=` | Bare spots under the lip: size | number 0..9 (step 0.5, mm) | `7` | live | advanced | Radius of the two spots where nothing grows. 0 = none. |
+| `?beardpatchspread=` | Bare spots: from the middle | number 4..25 (step 0.5, mm) | `11` | live | advanced | Each spot, from the middle of the chin. |
 | `?beardpatchheight=` | Bare spots: height | number -105..-72 (step 1, mm) | `-85` | live | advanced | Below the eyes; the lips meet near -67, the chin tip is near -110. |
 | `?beardmoustache=` | Moustache length | number 0.3..1.5 (step 0.05) | `0.65` | live | advanced | Times the beard length. It never grows past the line above the lip. |
 | `?beardchin=` | Chin length | number 0.3..2 (step 0.05) | `1.2` | live | advanced | Times the beard length. |

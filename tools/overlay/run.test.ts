@@ -131,6 +131,18 @@ describe('overlay', () => {
     expect(out).toContain('syn, head-owyn-b10: resting face');
   }, 30_000); // draws a complete track and remeasures it in report-only mode
 
+  it('measures a face-pull preset in clay only, and leaves the share alone', async () => {
+    const shared = () => [...vfs.vfs.files.keys()].filter((f) => f.startsWith(OUT));
+    const before = shared();
+    const { error, out } = await overlay('--clips', 'reading', '--heads', 'b10', '--preset', 'video', '--numbers');
+    expect(error).toBeUndefined();
+    expect(shared()).toEqual(before);
+    expect(rendered.every((r) => r.view.clayHair)).toBe(true);
+    expect(vfs.json(`${KEEP}/reading/head-owyn-b10-video.gaps.json`)).toMatchObject({ head: 'head-owyn-b10-video', video: null });
+    expect(out).not.toContain('index.html');
+    expect((await overlay('--clips', 'reading', '--heads', 'b10', '--preset', 'nope')).error).toMatchObject({ message: expect.stringContaining('owyn, b9, video, mid') });
+  });
+
   it('stops, and closes the browser, when the head has no face to find', async () => {
     faceFound = false;
     expect((await overlay('--clips', 'reading')).error?.message).toContain('no face found');

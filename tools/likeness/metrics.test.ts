@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aggregate, applySim, realismScores, enclosedKeyPx, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
+  aggregate, applySim, eyesInView, realismScores, enclosedKeyPx, colorScores, hairScores, compare, discMask, edgeScore, gradient, iou, landmarkScores, lightness,
   mouthScores, polygonMask, srgbToLab, ssimMasked, umeyama2, type Img, type Pt,
 } from './metrics';
 import { APERTURE, COLOR_PATCHES, FACE_OVAL, LOWER_LIP_INNER, LOWER_LIP_OUTER, UPPER_LIP_INNER, UPPER_LIP_OUTER } from './regions';
@@ -53,6 +53,14 @@ describe('landmarks', () => {
 });
 
 describe('masks', () => {
+  it('leaves out an eye the head has turned away', () => {
+    const lm = Array.from({ length: 468 }, () => [0, 0]);
+    const eye = ([u, l, a, b]: readonly number[], x: number, w: number, open: number) => { lm[u!] = [x, -open / 2]; lm[l!] = [x, open / 2]; lm[a!] = [x - w / 2, 0]; lm[b!] = [x + w / 2, 0]; };
+    eye(APERTURE.R, 0, 30, 9); eye(APERTURE.L, 60, 28, 9);
+    expect(eyesInView(lm as never)).toEqual(['R', 'L']);
+    eye(APERTURE.L, 60, 4, 9);
+    expect(eyesInView(lm as never)).toEqual(['R']);
+  });
   it('fills polygons and computes IoU', () => {
     const a = polygonMask(10, 10, [[0, 0], [5, 0], [5, 10], [0, 10]]);
     const b = polygonMask(10, 10, [[0, 0], [10, 0], [10, 10], [0, 10]]);

@@ -529,6 +529,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Only the scan's relief on bare skin is used.** Its lids are shut and its beard is in the way, so lids, nose and mouth stay b10's.
 - **Resting wrinkles are drawn, not photographed**: a third of the crow's feet and the fold is always on, in the client.
 
+- 2026-12-25 — head-owyn-b12 keeps b10's resting shape exactly and takes only b11's lip keys (owyn-vwb.37) — Owyn found b11's nose top wide and its under-eyes puffy, and a second scan doesn't confirm the relief b11 took from the first.
+- 2026-12-25 — The second scan is a check on shape, not a source of skin — its texture is as coarse as the first one's; his photos are three times finer.
+- 2026-12-25 — Lines around the eyes get their relief from the skin image's own dark lines, in the shader — more drawn lines lowered the match with his photos; this puts them where his are, with nothing photo-derived in git.
+- 2026-12-25 — A raise of the brows needs a word said with weight — it keeps his kind of movement and drops most of the raises he didn't make.
+- 2026-12-25 — `beard.height` is advisory while the beard is short (owyn-9ah.106, Owyn).
 - 2026-12-25 — Restore the default hair length to 1.5, the original cards without long strands (owyn-9ah.108) — Owyn found the inexpensive thicker long strands looked too thick. Long hair remains available above 1.5; thinner strands are later work (owyn-9ah.109).
 - 2026-12-25 — torch stays at 2.2.2 in the local realism env and its Dependabot alerts are dismissed (owyn-clh.10) — no newer Intel macOS build exists, the env is not shipped or run in CI, and it loads only the libraries' own weights.
 

@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) and b11 (= b10 + three lip keys and the scan's relief at brow and fold) are the current candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; the publish candidate) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -358,6 +358,61 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b12: b10's shape, b11's lips, more of his lines (2026-12-25)
+
+Owyn on b11: a better mouth, but the nose too wide at the top and the skin under the eyes puffy; and he has more lines around his eyes
+(owyn-vwb.37). So b12 is exactly b10 at rest, with b11's three lip keys and a new skin image.
+
+1. Skin, on the Mac: `PY=~/.cache/owyn-ai/realism-py/bin/python`, then
+   `$PY tools/blender/head_b8_texture.py <share root> OUT8=head-owyn-b12 LIP_GAIN=1.5 LIP_UP=0.2 LIP_DOWN=0.5` (b8's skin with more of the
+   lip lines in his photos) writes `source/head-owyn-b12/skin.png`. Put that image into a copy of b10's raw GLB (the `head` material's
+   base-colour image) and run `$PY tools/realism/texture.py <b10.glb> <that raw.glb> source/head-owyn-b12/skin-lines.png eyes=1.8 detail=1.05`:
+   his lines around the eyes 1.8 times as strong, the smooth skin between them a little smoother.
+2. Copy `lip_keys.py` and `head_b12_build.py` to the share's `scripts/`; exec the latter in an **empty** Blender file, then load an empty file.
+3. Fix → optimise → `art-glb.mjs check` → `npx tsx tools/lipsync/eval.ts --head <glb>`.
+
+The client adds relief to those lines ([client.md](../architecture/client.md#skin-shading-and-lighting)). GLB 3.82 MB, sha256 `cf21247c6797`.
+
+**Suite** (`realism:full`, 54 checks, same code; a9 is the live head):
+
+| | a9 | b10 | b12 |
+|---|---|---|---|
+| passed, blocking failures | 35, 10 | 46, 2 | 49, 0 |
+| `skin.lips.detail` (±0.6) | -0.41 | ✗ -0.81 | -0.38 |
+| `skin.eyes.even` (≥ -0.6) | -0.26 | ✗ -0.65 | -0.51 |
+| `skin.canthus.detail` (±0.6) | 0.09 | ✗ -0.60 | -0.12 |
+| `skin.crowsFeet.detail` / `skin.underEye.detail` | 0.16 / 0.18 | -0.35 / -0.20 | -0.25 / -0.02 |
+| `skin.pores` (≥ -0.4) | -0.36 | -0.34 | -0.30 |
+
+b12 fails no check that a9 passes. What it fails, all advisory: beard height, edge jag, contact shadow, coverage, and the sideburn dip.
+Those checks read the unlit skin. On lit renders the detail against his photos (log2) went from -0.54 to -0.09 on the lids, -0.43 to 0.10 under the eyes,
+-0.94 to -0.43 at the crow's feet and -0.81 to -0.26 at the inner corners. Seven more drawn lines per eye instead had made the detail more uniform (-0.40 to -0.87 under the
+eyes) and the match with his photos lower (0.44 to 0.39), so they were dropped.
+
+**What b11's relief had done** (mm, b11 minus b10; b12 is 0 everywhere): +0.5 to +0.8 across the top of the nose and between the brows, which makes
+the bridge read wide although its measured width is the same; +0.9 to +1.2 on the inner cheek beside the fold with -0.6 to -0.8 on the outer
+cheek, which leaves a bulge below the eye.
+
+**Two scans** (`tools/likeness/scans.py`; mm at 60 mm between the eyes). Owyn's scan of 2026-12-25 fits the first to 0.43 mm (without the worst 15 %
+of points), from many starting positions. It came out a third too small (factor 1.50), so its size isn't used. Its skin image has 0.37 mm per texel on
+the face, the first scan's 0.40, his photos about 0.12: no use for skin detail.
+
+| | scan 1 | scan 2 | b10 = b12 | b11 |
+|---|---|---|---|---|
+| nose width 9 mm above the eye line, 3 mm behind the ridge | 37.1 | 38.6 | 32.3 | 33.0 |
+| 4 mm above | 18.8 | 24.8 | 19.7 | 19.7 |
+| 2 mm below | 13.6 | 14.7 | 14.9 | 14.9 |
+| skin under the eyes, over the cheek | 1.2 | 0.7 | 1.7 | 1.5 |
+| brow over the forehead | 6.0 | 4.0 | 3.7 | 5.3 |
+| cheek over the fold | -12.3 | -14.4 | -13.7 | -12.7 |
+
+- The second scan minus the first (mean, spread): bridge -1.0, 1.5; between the brows -0.6, 0.3; brow -0.6, 0.9; under the eyes -0.6, 1.6; cheek
+  0, 1.4; forehead 0.6, 1.3; beside the fold -2.1, 3.0; lips -4.9, 1.5 (his mouth was held differently). So relief below about 1 mm is scan noise, and most of what b11 added is
+  below that.
+- At the brow and the fold, the two places b11 took from the first scan, the second one sides with b10. Between the brows the two scans' mean is nearer b11
+  (0.0 against b10's -0.6 mm), but they differ by as much there.
+- b10 stands 0.8 mm proud of both scans under the eyes. Left as it is: it is within their noise and Owyn prefers b10's; the place to go if he still finds it puffy.
 
 ## head-owyn-b11: lips that arch and drop, and the scan's relief (2026-12-25)
 

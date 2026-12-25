@@ -77,6 +77,16 @@ describe('raised brows on a phrase', () => {
     expect(lifts([v(0), v(1, 'IY'), sil(1.4), v(2.1)])).toEqual([{ t: 2.1, size: 0.75 }]);
     expect(lifts([])).toEqual([]);
   });
+
+  it('only raises them for a word said with weight', () => {
+    const track = [v(0), v(1, 'IY'), sil(1.4), v(1.8), v(2.4)];
+    const at = (loud: number, end?: number) => prosodyAt(track, 2, env(() => loud, end)).lift;
+    expect(prosodyAt(track, 2).lift).toBe(1);
+    expect(at(0.6)).toBe(1);
+    expect(at(0.25)).toBe(0);
+    expect(at(0.37)).toBeCloseTo(0.5);
+    expect(at(0.1, 1.5)).toBe(1); // not heard yet
+  });
   it('come once in a long stretch without a pause', () => {
     const track = Array.from({ length: 12 }, (_, i) => v(i * 0.4, i % 2 ? 'AE' : 'IY'));
     expect(lifts(track).map((l) => l.t)).toEqual([2, 4]);
