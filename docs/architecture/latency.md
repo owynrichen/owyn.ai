@@ -1,6 +1,6 @@
 # Voice latency: budget and plan
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 What a visitor waits between finishing a sentence and hearing Owyn answer (time to first audio, TTFA), where that
 time goes today, the options for cutting it, and the plan. Bead `owyn-5uy.7`; the follow-up work is filed as beads
@@ -249,6 +249,13 @@ Fallback choice (Dec 23, eval and `latency-probe.ts` against Workers AI, prod pe
 60/60 over 3 runs, and 20/20 when forced as the fallback of every turn (timeout 1 ms); Gemma as its own retry also
 passed 20/20 but kept Gemma's tail (forced retry first chunk p50 783, max 3304 ms vs DeepSeek p50 784, max 924), and a
 retry on the same model and provider is likely to share whatever made the first attempt slow.
+
+Prod check (Dec 25, `owyn-5uy.21`, read-only): the live pod `owyn-ai-854c7f5b84-htvw9` (up ~8 h since the 06:43 UTC
+deploy) has served **0 turns**: `owyn_turns_total`, `owyn_turn_stage_seconds` and `owyn_llm_failures_total` have no
+samples, and its logs show only startup lines. Earlier pods were scaled to 0 by deploys and their logs are gone, so
+there is no production first-chunk p50/p90 per model and no fallback rate yet. No recommendation: keep Gemma primary,
+DeepSeek fallback and the 2500 ms timeout until a week of real turns is in the metrics. Re-check
+`owyn_llm_failures_total` and `llm_first_chunk` by `model` then, and record the sample size here.
 
 | Model (Workers AI) | First token p50 / p90 (probe, n=5) | First chunk p50 / p90 / max (eval turns, n=39) | Price per M in / out |
 | --- | --- | --- | --- |
