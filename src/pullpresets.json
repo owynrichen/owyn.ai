@@ -120,5 +120,67 @@
     "turn": 30
    }
   }
+ },
+ "head-owyn-b11": {
+  "video": {
+   "mouthSmileLeft": {
+    "up": -0.64,
+    "out": -7.63,
+    "turn": 28,
+    "strength": 1.41,
+    "reach": 0.65
+   },
+   "mouthSmileRight": {
+    "up": -0.64,
+    "out": -7.63,
+    "turn": 28,
+    "strength": 1.41,
+    "reach": 0.65
+   },
+   "mouthUpperUpLeft": {
+    "out": -2.5,
+    "strength": 0.9,
+    "reach": 0.82
+   },
+   "mouthUpperUpRight": {
+    "out": -2.5,
+    "strength": 0.9,
+    "reach": 0.82
+   }
+  },
+  "b9": {
+   "mouthSmileLeft": {
+    "up": -1.88,
+    "out": -5,
+    "turn": 26,
+    "reach": 0.56,
+    "strength": 0.96
+   },
+   "mouthSmileRight": {
+    "up": -1.88,
+    "out": -5,
+    "turn": 26,
+    "reach": 0.56,
+    "strength": 0.96
+   },
+   "mouthUpperUpLeft": {
+    "up": -0.85,
+    "out": 9.5,
+    "strength": 0.77,
+    "reach": 1.18
+   },
+   "mouthUpperUpRight": {
+    "up": -0.85,
+    "out": 9.5,
+    "strength": 0.77,
+    "reach": 1.18
+   },
+   "mouthPressLeft": {
+    "turn": 30
+   },
+   "mouthPressRight": {
+    "turn": 30
+   }
+  }
  }
 }

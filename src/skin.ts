@@ -5,7 +5,7 @@
 // MeshPhysicalMaterial via onBeforeCompile, so morph targets, shadows and three's lights keep working.
 import * as THREE from 'three';
 import { LIP_LINE_SURFACE, lipLine, lipsMeet } from './lipline';
-import { mouthPlace, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
+import { mouthPlace, WRINKLE_LINES, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
 
 export type SkinVersion = 'v1' | 'v2';
 export type Tier = 'low' | 'mid' | 'high';
@@ -385,6 +385,7 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${SKIN_PARS}${wrinkle ? WRINKLE_PARS : ''}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_DIRECT}`)
+      .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${wrinkle ? WRINKLE_LINES : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}${LIP_LINE_SURFACE}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}`)
       .replace('#include <lights_fragment_begin>', shadowTint(THREE.ShaderChunk.lights_fragment_begin))

@@ -42,6 +42,8 @@ const texture: Knob[] = [
   { name: 'chroma', start: 1, min: 0.75, max: 1.35, step: 0.1, moves: ['skin.saturation', 'hist.cheek', 'skin.lips.bare'] },
   { name: 'even', start: 0, min: 0, max: 0.8, step: 0.2, moves: ['skin.regionTone', 'skin.asymmetry', 'hist.cheek'] },
   { name: 'delight', start: 0, min: 0, max: 1, step: 0.3, moves: ['skin.bakedShade', 'perc.lpips.skin'] },
+  // detail around the eyes alone: `detail` raises the cheek more, and the cheek is what the eyes are measured against
+  { name: 'eyes', start: 1, min: 0.8, max: 2, step: 0.2, moves: ['skin.lids.', 'skin.underEye.', 'skin.crowsFeet.', 'skin.canthus.detail', 'skin.eyes.even', 'perc.lpips.eyes'] },
 ].map((k) => ({ ...k, layer: 'texture' }));
 
 // the beard maps and the hair step of tools/blender/head_a4_hair.py (its globals of the same name)

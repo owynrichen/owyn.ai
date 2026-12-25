@@ -105,6 +105,10 @@ export function wrinkleTexture(mouth: MouthPlace) {
  */
 export const RESTING = { forehead: 0.1, eyes: 0.35, fold: 0.35 };
 
+/** Relief of the lines around his eyes that the skin image holds, mm per unit of log brightness: at rest, and added when he
+ * squeezes them. Measured on lit renders against his photos (docs/art/pipeline.md, head-owyn-b12). */
+const EYE_LINES = { rest: 1.3, squeezed: 0.6 };
+
 const onset = (w: number | undefined, from: number, to: number) => THREE.MathUtils.smoothstep(w ?? 0, from, to);
 
 /** How deep each set of lines is for the face's weights: [outer forehead, frown, eyes, fold] per side, and
@@ -126,6 +130,19 @@ uniform vec4 skinWrinkleR;
 uniform vec3 skinWrinkleM;
 varying vec3 vSkinRest;
 vec2 skinWrinkleSlope = vec2( 0.0 );
+float skinEyeLines = 0.0; // depth of the lines around the eyes: face mm per unit of log brightness
+`;
+
+/** after the skin image's declaration */
+export const WRINKLE_LINES = /* glsl */ `
+#ifdef USE_MAP
+// the skin image's own fine lines as height: a crease is clearly darker than the skin beside it. Broad tone and pores are left out
+float skinLineHeight( vec2 uv ) {
+  float fine = dot( texture2D( map, uv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+  float broad = dot( texture2D( map, uv, 3.5 ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+  return clamp( log( max( fine, 0.01 ) / max( broad, 0.01 ) ) + 0.05, -0.4, 0.0 );
+}
+#endif
 `;
 
 /** in the surface stage: the slope (used by the normal) and the shade at the bottom of the grooves */
@@ -137,6 +154,10 @@ if ( dot( skinWrinkleL + skinWrinkleR, vec4( 1.0 ) ) + skinWrinkleM.x + skinWrin
     vec4 ww = mix( skinWrinkleR, skinWrinkleL, smoothstep( -6.0, 6.0, wp.x ) );
     ww.x = mix( skinWrinkleM.x, ww.x, smoothstep( 12.0, 34.0, abs( wp.x ) ) );
     ww.w = mix( ww.w, wp.x > 0.0 ? skinWrinkleM.y : skinWrinkleM.z, smoothstep( -32.0, -26.0, wp.y ) );
+    // his own lines (owyn-vwb.37): on the lids, under the eyes and out to the crow's feet, not on the lash line or the cheek
+    vec2 eyeAt = vec2( ( abs( wp.x ) - 32.0 ) / 32.0, ( wp.y + 1.0 ) / 17.0 );
+    skinEyeLines = ( 1.0 - smoothstep( 0.8, 1.15, length( eyeAt ) ) ) * ( 1.0 + 1.4 * smoothstep( 41.0, 50.0, abs( wp.x ) ) )
+      * ( ${EYE_LINES.rest.toFixed(2)} + ${EYE_LINES.squeezed.toFixed(2)} * ww.z );
     vec2 e = vec2( 1.0 / ${SIZE.toFixed(1)}, 0.0 );
     float w0 = dot( texture2D( skinWrinkle, wuv ), ww );
     float wx = dot( texture2D( skinWrinkle, wuv + e.xy ), ww );
@@ -150,4 +171,18 @@ if ( dot( skinWrinkleL + skinWrinkleR, vec4( 1.0 ) ) + skinWrinkleM.x + skinWrin
 
 export const WRINKLE_NORMAL = /* glsl */ `
 normal = normalize( normal - normalMatrix * vec3( skinWrinkleSlope, 0.0 ) * faceDirection );
+#ifdef USE_MAP
+if ( skinEyeLines > 0.001 ) {
+  // three's bump mapping (perturbNormalArb), with the height read from the skin image
+  vec2 du = dFdx( vMapUv ), dv = dFdy( vMapUv );
+  vec3 px = dFdx( - vViewPosition ), py = dFdy( - vViewPosition );
+  float h = skinLineHeight( vMapUv );
+  // face mm to view units, whatever scale the head is stored and shown at
+  float mm = skinIpd / 60.0 * length( px ) / max( length( dFdx( vSkinRest ) ), 1e-9 );
+  vec2 dh = skinEyeLines * mm * ( vec2( skinLineHeight( vMapUv + du ), skinLineHeight( vMapUv + dv ) ) - h );
+  vec3 r1 = cross( py, normal ), r2 = cross( normal, px );
+  float det = dot( px, r1 ) * faceDirection;
+  normal = normalize( abs( det ) * normal - sign( det ) * ( dh.x * r1 + dh.y * r2 ) );
+}
+#endif
 `;

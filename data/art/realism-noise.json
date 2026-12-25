@@ -16,7 +16,7 @@
   "beard.height": 0.099,
   "beard.outline": 0.097,
   "beard.strands": 0.033,
-  "eyes.aperture": 0.047,
+  "eyes.aperture": 0.011,
   "eyes.lidEdge": 0.23,
   "hair.scalpGap": 32,
   "hair.sideburn": 0,
@@ -58,7 +58,7 @@
   "skin.redBlotch": 0.017,
   "skin.regionTone": 0.39,
   "skin.saturation": 0.029,
-  "skin.seams": 0.4,
+  "skin.seams": 0.02,
   "skin.underBeard.detail": 0.063,
   "skin.underEye.detail": 0.029
  },

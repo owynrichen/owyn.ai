@@ -1,0 +1,187 @@
+"""Owyn's face scans against each other and against finished heads: what the scans agree on, and how far a head is from it
+(owyn-vwb.37; docs/art/likeness-tests.md "Scans"). Numbers only: the scans' textures are never read here.
+
+  ~/.cache/owyn-ai/realism-py/bin/python tools/likeness/scans.py <share root> [head id ...]
+
+The first scan is placed by b1's wrap.json; the second is registered to it by ICP on the bare face (forehead, brows, nose, cheeks:
+not lids, mouth or beard), scale included. Then every surface is compared in face mm (origin between the eyes, 60 mm apart):
+depth per region, nose width by height, how far the skin under the eyes stands out. Writes nothing.
+"""
+import glob, itertools, json, os, sys
+import numpy as np
+import trimesh
+from scipy.ndimage import gaussian_filter
+from scipy.spatial import cKDTree
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../blender"))
+from head_b11_relief import depth, read_glb, X, Y
+
+BASE = "head-owyn-b10"
+# boxes in face mm (|x| from, to, y from, to)
+REGIONS = {"nose bridge": (0, 9, -8, 8), "beside the bridge": (9, 16, -10, 6), "brow": (12, 45, 10, 20), "between the brows": (0, 11, 9, 24),
+           "under the eyes": (16, 42, -24, -12), "cheek": (22, 46, -40, -26), "beside the fold": (14, 24, -46, -32),
+           "forehead": (0, 40, 26, 46), "nose tip and wings": (0, 18, -44, -24), "lips": (0, 24, -76, -56)}
+
+
+def rigid_face(p):
+    x, y = np.abs(p[:, 0]), p[:, 1]
+    lids = (x > 13) & (x < 48) & (y > -11) & (y < 9)
+    return (x < 55) & (y > -42) & (y < 48) & (p[:, 2] > -45) & ~lids
+
+
+def icp(src, surface, M, it=60, scale=False, keep=.85):
+    """point-to-plane: src points onto the surface (points, normals), starting at M; returns M and the trimmed rms (mm)"""
+    P, N = surface
+    tree = cKDTree(P)
+    for i in range(it):
+        q = src @ M[:3, :3].T + M[:3, 3]
+        reach = max(6, 40 * .85 ** i)
+        d, j = tree.query(q, distance_upper_bound=reach)
+        ok = np.isfinite(d)
+        if ok.mean() < .6:
+            return M, 99.
+        ok &= d <= np.quantile(d[ok], keep)
+        x, n = q[ok], N[j[ok]]
+        c = x.mean(0)
+        e = ((P[j[ok]] - x) * n).sum(1)
+        A = np.c_[np.cross(x - c, n), n, ((x - c) * n).sum(1)]
+        if not scale:
+            A = A[:, :6]
+        w = 1 / (1 + (e / 2) ** 2)
+        v = np.linalg.lstsq((A * w[:, None]).T @ A + np.eye(A.shape[1]) * 1e-3, (A * w[:, None]).T @ e, rcond=None)[0]
+        U = np.eye(4)
+        U[:3, :3] = trimesh.transformations.rotation_matrix(np.linalg.norm(v[:3]), v[:3])[:3, :3] * (1 + v[6] if scale else 1)
+        U[:3, 3] = c + v[3:6] - U[:3, :3] @ c
+        M = U @ M
+        if not .6 < np.cbrt(np.linalg.det(M[:3, :3])) < 1.7:   # shrunk to a point: nowhere near
+            return M, 99.
+    return M, float(np.sqrt((e ** 2).mean()))
+
+
+def sample(m, n):
+    p, f = trimesh.sample.sample_surface(m, n, seed=1)
+    return p, m.face_normals[f]
+
+
+def load(path):
+    s = trimesh.load(path, process=False)
+    return trimesh.util.concatenate(list(s.dump())) if hasattr(s, "dump") else s
+
+
+def place(share, heads):
+    """{name: depth map}, face mm; and the second scan's registration"""
+    h = read_glb(f"{share}/export/models/{BASE}.raw.glb")
+    eyes = [h[k][0].mean(0) for k in ("eye-L", "eye-R")]
+    mid, mm = (eyes[0] + eyes[1]) / 2, np.linalg.norm(eyes[0] - eyes[1]) / 60
+    paths = sorted(glob.glob(f"{share}/Scaniverse/*.glb"))
+    a, b = load(paths[0]), load(paths[1])
+    M = np.array(json.load(open(f"{share}/source/head-owyn-b1/wrap.json"))["M_scan_to_template"])
+    v = np.c_[a.vertices[:, 0], -a.vertices[:, 2], a.vertices[:, 1]] @ M[:3, :3].T + M[:3, 3]
+    a.vertices = (np.c_[v[:, 0], v[:, 2], -v[:, 1]] - mid) / mm
+    scale = np.cbrt(np.linalg.det(M[:3, :3])) / mm
+    pa, _ = sample(a, 400000)
+    face = pa[rigid_face(pa)]
+    # start: both are upright, in metres and roughly facing +z; the nose tips together
+    pb, nb = sample(b, 300000)
+    pb = pb * scale
+    starts = []
+    tip = lambda q: q[np.argmax(q[:, 2])]
+    nose = tip(pa[(np.abs(pa[:, 0]) < 12) & (np.abs(pa[:, 1] + 32) < 14)])
+    for yaw, pitch, size in itertools.product(np.radians([-30, -15, 0, 15, 30]), np.radians([-15, 0, 15]), (1, 1.2, 1.45)):   # a phone scan's size can be far off
+        R = trimesh.transformations.euler_matrix(pitch, yaw, 0, "sxyz")[:3, :3]
+        q = size * pb @ R.T
+        top = np.quantile(q[:, 1], .9995)
+        up = q[:, 1] > top - 230
+        q, n = q[up], (nb @ R.T)[up]
+        head = q[(q[:, 1] > top - 160) & (q[:, 1] < top - 60)]   # above the chin and the collar
+        N = np.eye(4)
+        N[:3, :3], N[:3, 3] = size * R, nose - tip(head)
+        U, rms = icp(face[::max(1, len(face) // 1500)], (q + N[:3, 3], n), np.eye(4), 45, scale=True)
+        starts.append((rms, float(np.degrees(yaw)), float(np.degrees(pitch)), size, np.linalg.inv(U) @ N))
+    starts.sort(key=lambda v: v[0])
+    M2, rms = starts[0][4], starts[0][0]
+    # the other way round and finer: the face of the first scan onto all of the second
+    q = pb @ M2[:3, :3].T + M2[:3, 3]
+    near = (np.abs(q) < 130).all(1)
+    U, rms = icp(face, (q[near], (nb @ M2[:3, :3].T / np.cbrt(np.linalg.det(M2[:3, :3])))[near]), np.eye(4), 60, scale=True)
+    M2 = np.linalg.inv(U) @ M2
+    b.vertices = (b.vertices * scale) @ M2[:3, :3].T + M2[:3, 3]
+    maps = {"scan 1": depth(a.vertices, a.faces), "scan 2": depth(b.vertices, b.faces)}
+    for n in heads:
+        g = read_glb(f"{share}/export/models/{n}.raw.glb")["head"]
+        maps[n] = depth((g[0] - mid) / mm, g[1])
+    return maps, {"rms_mm": round(rms, 2), "scale_vs_scan1": round(float(np.cbrt(np.linalg.det(M2[:3, :3]))), 4),
+                  "other_starts_rms": [round(v[0], 2) for v in starts[1:8]], "start": starts[0][1:4]}, (a, b, M2, scale)
+
+
+def texel(m):
+    """median mm per texel of a scan's skin image on the face (its size is all that is read of it)"""
+    im = m.visual.material.baseColorTexture
+    t = m.vertices[m.faces]
+    f = rigid_face(t.mean(1))
+    uv = m.visual.uv[m.faces][f] * im.size
+    a = np.linalg.norm(np.cross(t[f, 1] - t[f, 0], t[f, 2] - t[f, 0]), axis=1)
+    e, g = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+    b = np.abs(e[:, 0] * g[:, 1] - e[:, 1] * g[:, 0])
+    ok = b > 1e-6
+    return round(float(np.median(np.sqrt(a[ok] / b[ok]))), 3)
+
+
+def box(r):
+    gx, gy = np.meshgrid(X, Y)
+    x0, x1, y0, y1 = REGIONS[r]
+    return (np.abs(gx) >= x0) & (np.abs(gx) <= x1) & (gy >= y0) & (gy <= y1)
+
+
+def smoothed(z, sigma=1.5):
+    ok = np.isfinite(z)
+    return np.where(ok, gaussian_filter(np.where(ok, z, 0), sigma) / (gaussian_filter(ok.astype(float), sigma) + 1e-6), np.nan)
+
+
+def nose_width(z, y, down):
+    """how wide the nose is `down` mm behind its ridge at height y (mm), both sides"""
+    row = z[int(y - Y[0])]
+    mid = np.abs(X) < 6
+    k = np.flatnonzero(mid)[np.nanargmax(row[mid])]
+    level, w = row[k] - down, 0.
+    for s in (1, -1):
+        i = k
+        while 0 < i < len(row) - 1 and row[i] > level:
+            i += s
+        w += abs(X[i] - X[k]) - (level - row[i]) / max(row[i - s] - row[i], 1e-6)
+    return float(w)
+
+
+def puff(z):
+    """how far the skin under the eyes stands out from a line between the lid's edge and the cheek (mm), mean of both sides"""
+    at = lambda x, y: z[int(y - Y[0]), int(x - X[0])]
+    return float(np.mean([at(s * x, -17) - (.5 * at(s * x, -11) + .5 * at(s * x, -23)) for s in (1, -1) for x in range(20, 41, 2)]))
+
+
+def measures(z):
+    z = smoothed(z)
+    o = {f"nose width at y {y}, {d} mm down": nose_width(z, y, d) for y in (14, 9, 4, -2) for d in (3, 5)}
+    o["under-eye bulge"] = puff(z)
+    v = z[box("under the eyes")]
+    c = z[box("cheek")]
+    o["under-eye depth over the cheek"] = float(np.nanmean(v) - np.nanmean(c))
+    at = lambda x, y: np.mean([z[int(y - Y[0]), int(s * x - X[0])] for s in (1, -1)])
+    o["brow over the forehead"] = float(np.mean([at(x, 13) - at(x, 33) for x in (24, 30, 36)]))
+    o["cheek over the fold"] = float(np.mean([at(18, y) - at(12, y) for y in (-38, -36, -34)]))
+    return {k: round(v, 2) for k, v in o.items()}
+
+
+def compare(p, q):
+    """per region: mean offset, spread around it (mm), after the smoothing of both"""
+    d = smoothed(q) - smoothed(p)
+    d = np.where(np.abs(d) < 8, d, np.nan)
+    return {r: [round(float(np.nanmean(d[box(r)])), 2), round(float(np.nanstd(d[box(r)])), 2)] for r in REGIONS}
+
+
+if __name__ == "__main__":
+    share, *heads = sys.argv[1:]
+    maps, reg, (a, b, *_) = place(share, heads or [BASE])
+    both = np.nanmean(np.stack([np.where(np.isfinite(maps[k]), maps[k], np.nan) for k in ("scan 1", "scan 2")]), 0)
+    reg["mm per texel on the face"] = [texel(a), texel(b)]
+    print(json.dumps({"registration": reg, "scan 2 - scan 1": compare(maps["scan 1"], maps["scan 2"]),
+                      **{f"{n} - scans' mean": compare(both, maps[n]) for n in maps if not n.startswith("scan")},
+                      "measures": {n: measures(z) for n, z in maps.items()}}, indent=None).replace('}, "', '},\n"'))

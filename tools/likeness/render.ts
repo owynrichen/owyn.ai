@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
+import { HeadPulls, type Pulls } from '../../src/facepulls';
 import { HAIR_LOOK, type HairLook } from '../../src/hairlook';
 import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
@@ -84,10 +85,11 @@ let hairCtl: { setTime?(t: number | null): void } | null = null;
 const original = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
 const sides = new Map<THREE.Material, THREE.Side>();
 
-async function load(url: string) {
+/** `pulls`: changes to its keys first (src/facepulls.ts), as the client applies saved ones */
+async function load(url: string, pulls: Pulls = {}) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`GLB HTTP ${res.status}`);
-  const parsed = await parseHeadGlb(await res.arrayBuffer(), '/');
+  const parsed = await parseHeadGlb(await res.arrayBuffer(), '/', (s) => void HeadPulls.of(s)?.set(pulls));
   if (model) scene.remove(model);
   model = parsed.scene;
   morphs = parsed.morphs;

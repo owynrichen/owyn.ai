@@ -48,6 +48,9 @@ const LIFT_GAP = 1.2;
 /** up quickly, held through the word or two, down slower (s) */
 const LIFT = { ahead: 0.12, up: 0.2, hold: 0.45, down: 0.4 };
 
+/** only a word said with weight carries the raise: loudness over its first 0.3 s, none below the first, all of it from the second */
+const LIFT_LOUD = [0.32, 0.42] as const;
+
 export type Lift = { t: number; size: number };
 
 export function lifts(track: Viseme[]): Lift[] {
@@ -82,6 +85,19 @@ function liftAt(l: Lift, t: number): number {
   return l.size * x * x * (3 - 2 * x);
 }
 
+/** how much of a raise the voice supports; all of it where its loudness isn't known */
+function weightOf(l: Lift, env?: Envelope | null): number {
+  let sum = 0;
+  let n = 0;
+  for (let u = 0; env && u < 0.3; u += 0.02) {
+    const e = env.at(l.t + u);
+    if (e !== null) { sum += e; n++; }
+  }
+  if (!n) return 1;
+  const x = Math.min(1, Math.max(0, (sum / n - LIFT_LOUD[0]) / (LIFT_LOUD[1] - LIFT_LOUD[0])));
+  return x * x * (3 - 2 * x);
+}
+
 /** The brow keys for this frame's emphasis. */
 export function browMorphs(p: Prosody): Record<string, number> {
   return {
@@ -110,6 +126,9 @@ export function prosodyAt(track: Viseme[], t: number, env?: Envelope | null): Pr
     if (b.nod) nod = Math.max(nod, loud * pulse(t, b.t + 0.12, 0.22, 0.34));
   }
   let lift = 0;
-  for (const l of c.lifts) lift = Math.max(lift, liftAt(l, t));
+  for (const l of c.lifts) {
+    const a = liftAt(l, t);
+    if (a > lift) lift = Math.max(lift, a * weightOf(l, env));
+  }
   return { brow, nod, lift };
 }

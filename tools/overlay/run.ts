@@ -2,10 +2,13 @@
 // plus how far apart the two faces are, in numbers. Method, player and report: docs/architecture/lipsync-spec.md 5.3.
 //   npm run overlay -- [--clips reading,expressions] [--heads b10,b9] [--profile owyn] [--seconds 10] [--record]
 //                      [--nudge x,y,scale] [--focal <px>] [--out <dir>] [--config <clips.json>] [--report-only] [--clay]
+//                      [--preset owyn|b9|video|mid] [--numbers]
 //   npx tsx tools/overlay/run.ts align <wav> <utterances.json> <out.json>    MFA for a recording cut into [start, end, text]
 // --heads: b10 = head-owyn-b10.glb from the share, or a .glb path. --nudge: px right, px down, size factor, for every frame.
 // --clay: a clay head in the pictures too (with a clip that isn't of Owyn, an agent may then look at the player).
 // --record: write the averages to tools/lipsync/owyn-video.json, which tools/lipsync/eval.ts prints next to its metrics.
+// --preset: with one of the head's built-in face-pull presets (src/pullpresets.ts), as a head of its own (<head>-<preset>).
+// --numbers: only the clay measurement: no skin render, no video, and nothing written to the share.
 // PRIVACY: the pictures show Owyn's face. They go to the share (review/video-overlay) and ~/.cache/owyn-ai/overlay only;
 // agents read the printed numbers and never open them. MediaPipe measures clay renders of the head, not the textured ones.
 import { execFileSync } from 'node:child_process';
@@ -19,6 +22,8 @@ import { findChrome } from '../lipsync/audio.ts';
 import { loadSpeech } from '../lipsync/fit.ts';
 import { CACHE as FIT, PYTHON } from '../lipsync/response.ts';
 import { TAKES } from '../lipsync/takes.ts';
+import type { Pulls } from '../../src/facepulls.ts';
+import { builtins } from '../../src/pullpresets.ts';
 import { reviewDir, root } from '../rating/share.ts';
 import { driveCurves, driveLips, gazeOf, MODES, type Gaze, type Mode, type Take, type Weights } from './drive.ts';
 import {
@@ -32,6 +37,8 @@ const KEEP = `${homedir()}/.cache/owyn-ai/overlay`;
 const MFA = process.env.OWYN_MFA ?? `${homedir()}/.cache/owyn-ai/mamba/mfa/bin/mfa`;
 const ffmpeg = process.env.FFMPEG ?? join(dirname(MFA), 'ffmpeg');
 const clayOnly = args.includes('--clay');
+const numbers = args.includes('--numbers');
+const preset = opt('preset');
 const FPS = 30;
 const GRID: [number, number] = [4, 2];
 const RECORD = 'tools/lipsync/owyn-video.json';
@@ -87,10 +94,10 @@ async function writePlayer(out: string) {
   writeFileSync(join(out, 'index.html'), PAGE.replace('SCRIPTS', media.map((f) => `<script src="media/${encodeURIComponent(f)}"></script>`).join('\n')));
 }
 
-type Page = { likeness: { load(u: string): Promise<{ keys: string[] }>; render(v: object): string; raycast(v: object, p: Pt[]): Array<number[] | null>; eyeballs(): Array<{ c: number[]; r: number }>; ready: boolean } };
+type Page = { likeness: { load(u: string, p: Pulls): Promise<{ keys: string[] }>; render(v: object): string; raycast(v: object, p: Pt[]): Array<number[] | null>; eyeballs(): Array<{ c: number[]; r: number }>; ready: boolean } };
 
 /** the head in the client's skin and hair, driven through tools/likeness/render.ts */
-async function openHead(glb: string) {
+async function openHead(glb: string, pulls: Pulls) {
   const port = Number(process.env.OVERLAY_PORT ?? 8600);
   const server = await createServer({
     configFile: false, root, logLevel: 'error', server: { port, strictPort: true, host: '127.0.0.1', hmr: false, watch: null },
@@ -104,15 +111,15 @@ async function openHead(glb: string) {
     page.on('pageerror', (e) => console.error('page:', e.message));
     await page.goto(`http://127.0.0.1:${port}/tools/likeness/render.html?shading=${shading}&alpha=1`);
     await page.waitForFunction(() => (window as unknown as Page).likeness?.ready);
-    return { page, info: await page.evaluate((u) => (window as unknown as Page).likeness.load(u), '/__glb') };
+    return { page, info: await page.evaluate(([u, p]) => (window as unknown as Page).likeness.load(u, p), ['/__glb', pulls] as const) };
   };
   // the site's light for Owyn's eyes, even light for the measuring
-  const { page: site } = await load('site');
+  const site = numbers ? null : (await load('site')).page;
   const { page, info } = await load('v2');
   return {
     info,
     render: async (view: object, file: string, on: 'clay' | 'skin' = 'clay') => {
-      const url = await (on === 'skin' ? site : page).evaluate((v) => (window as unknown as Page).likeness.render(v), view);
+      const url = await (on === 'skin' ? site! : page).evaluate((v) => (window as unknown as Page).likeness.render(v), view);
       writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64'));
     },
     raycast: (v: object, p: Pt[]) => page.evaluate(([a, b]) => (window as unknown as Page).likeness.raycast(a as object, b as Pt[]), [v, p] as const),
@@ -158,10 +165,13 @@ async function shoot(head: Head, dir: string, views: object[]): Promise<Track> {
 }
 
 async function overlay(clip: Clip, glb: string, out: string) {
-  const id = basename(glb, '.glb');
+  const name = basename(glb, '.glb');
+  const chosen = preset ? builtins(name).find((p) => p.id === preset) : undefined;
+  if (preset && !chosen) throw new Error(`${name} has no preset "${preset}": ${builtins(name).map((p) => p.id).join(', ')}`);
+  const id = preset ? `${name}-${preset}` : name;
   const work = `${KEEP}/${clip.id}`;
   mkdirSync(work, { recursive: true, mode: 0o700 });
-  mkdirSync(join(out, 'media'), { recursive: true });
+  if (!numbers) mkdirSync(join(out, 'media'), { recursive: true });
   const at = `${work}/${id}`;
   const lap = ((t0) => (s: string) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${clip.id} ${id}: ${s}`))(Date.now());
 
@@ -183,7 +193,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
   const fresh = !args.includes('--report-only');
 
   // 1. the head: where its landmarks are, his camera and pose
-  const head = fresh ? await openHead(glb) : null;
+  const head = fresh ? await openHead(glb, chosen?.pulls ?? {}) : null;
   const modes = Object.keys(MODES) as Mode[];
   let camera: { fy: number; poses: Pose[]; info: Record<string, unknown> };
   let model: Array<number[] | null>;
@@ -232,7 +242,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
         const { lm: found } = await shoot(head, `${at}-${m}-clay`, drawn(m).map((v) => ({ ...v, ...CLAY })));
         lap(`${m} on clay: face in ${found.filter(Boolean).length} of ${found.length}`);
       }
-      for (const m of modes) await draw(head, `${at}-${m}-skin`, drawn(m).map((v) => ({ ...nudged(v), transparent: true, ...(clayOnly ? CLAY : {}) })), clayOnly ? 'clay' : 'skin');
+      if (!numbers) for (const m of modes) await draw(head, `${at}-${m}-skin`, drawn(m).map((v) => ({ ...nudged(v), transparent: true, ...(clayOnly ? CLAY : {}) })), clayOnly ? 'clay' : 'skin');
     }
   } finally {
     await head?.close();
@@ -240,7 +250,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
 
   // 2. the player's video, checked by finding the faces in it again
   const video = `media/${clip.id}-${id}.mp4`;
-  if (fresh) {
+  if (fresh && !numbers) {
     const job = save(`${at}-job.json`, { video: clip.video, src, n, fps: FPS, crop, grid: GRID, modes, renders: modes.map((m) => `${at}-${m}-skin`), ffmpeg, out: `${at}.mp4` });
     face('compose', job);
     const check = face('check', job);
@@ -286,7 +296,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
     }];
   }));
   const likeness = Object.fromEntries(MEASURES.map((k) => [k, r1(ourRest[k] - hisRest[k])]));
-  const checked = json<{ modes: Record<Mode, { rmsPx: number; p95Px: number } | null> }>(`${at}-check.json`).modes;
+  const checked = numbers ? null : json<{ modes: Record<Mode, { rmsPx: number; p95Px: number } | null> }>(`${at}-check.json`).modes;
 
   // 4. what the player shows (personal data, like the video: share only)
   const dots = (f: Face, x: number, y: number) => f && POINTS.flatMap((i) => [Math.round(10 * (f[i]![0] - x)), Math.round(10 * (f[i]![1] - y))]);
@@ -306,9 +316,9 @@ async function overlay(clip: Clip, glb: string, out: string) {
       ],
     })),
   };
-  writeFileSync(join(out, 'media', `${clip.id}-${id}.js`), `OVERLAY.push(${JSON.stringify(data)});\n`);
+  if (!numbers) writeFileSync(join(out, 'media', `${clip.id}-${id}.js`), `OVERLAY.push(${JSON.stringify(data)});\n`);
   const totals = { head: id, sha256: sha(glb), clip: clip.id, profile: opt('profile', 'owyn'), frames: n, camera: camera.info, video: checked, restMm: likeness, modes: Object.fromEntries(modes.map((m) => [m, { ...report[m], mm: undefined }])) };
-  writeFileSync(join(out, 'media', `${clip.id}-${id}.gaps.json`), JSON.stringify(totals, null, 1) + '\n');
+  writeFileSync(numbers ? `${at}.gaps.json` : join(out, 'media', `${clip.id}-${id}.gaps.json`), JSON.stringify(totals, null, 1) + '\n');
 
   console.log(`\n${clip.id}, ${id}: resting face, ours - his, mm: ${Object.entries(likeness).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   for (const m of modes) {
@@ -337,6 +347,8 @@ else {
   const want = opt('clips');
   const heads = opt('heads', 'b10').split(',').map((h) => (h.endsWith('.glb') ? resolve(h) : join(share, 'export/models', `head-owyn-${h}.glb`)));
   for (const c of clips.filter((x) => !want || want.split(',').includes(x.id))) for (const h of heads) await overlay(c, h, out);
-  await writePlayer(out);
-  console.log(`✓ ${join(out, 'index.html')}`);
+  if (!numbers) {
+    await writePlayer(out);
+    console.log(`✓ ${join(out, 'index.html')}`);
+  }
 }

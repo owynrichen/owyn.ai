@@ -80,7 +80,7 @@ export interface HairLook {
 /** Owyn's own slider values (2026-12-25); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
   hairLength: 1.5, hairTop: 1, hairSides: 1, hairBack: 1, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
-  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 14, moustacheReach: 3, beardPatchSize: 4.5, beardPatchSpread: 10, beardPatchHeight: -85,
+  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 14, moustacheReach: 3, beardPatchSize: 7, beardPatchSpread: 11, beardPatchHeight: -85,
   hairDark: 2.65, beardDark: 0.75, hairWarm: 0.3, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
   grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
   greyChin: 0.85, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,

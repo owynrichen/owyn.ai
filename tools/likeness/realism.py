@@ -511,11 +511,14 @@ def measure_albedo(v):
     out["asymDE"] = float(np.linalg.norm((lo - mir)[fm], axis=-1).mean())
     sm = cv2.GaussianBlur(L, (0, 0), .8 / mmpx)
     g = np.sqrt(sum(np.square(np.gradient(sm[..., c])[0]) + np.square(np.gradient(sm[..., c])[1]) for c in range(3))) / mmpx
+    # 5 mm off the brows: their hair is painted into the skin under the strands, and a landmark 1 mm lower (the brow ridge of a
+    # new shape) let its upper edge into a 2 mm margin, which read as a seam (owyn-vwb.37)
+    face &= cv2.distanceTransform(1 - brow, cv2.DIST_L2, 5) * mmpx > 5
     # well inside the oval, away from nostrils and nose wings, whose real gradients are the steepest on any face
     inner = face & (cv2.erode(M["oval"].astype(np.uint8), np.ones((3, 3), np.uint8), iterations=int(5 / mmpx)) > 0) & (yy < lm[2][1] - 3 / mmpx)
     for i in (98, 327, 129, 358):
         inner &= np.hypot(xx - lm[i][0], yy - lm[i][1]) > .11 * iod
-    out["seamGradP99"] = float(np.percentile(g[inner], 99))
+    out["seamSkinP99"] = float(np.percentile(g[inner], 99))
     for r in (*SKIN, *BEARD):
         if M[r].sum() < 200:
             continue

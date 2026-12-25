@@ -432,7 +432,8 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
       const wr = l?.round || l?.pucker ? pull(tt, start, end, roundBefore, after) : wl;
       const vary = 1 + o.variation * jitter(v);
       const vowel = v.stress !== undefined;
-      const size = v.phoneme === 'HH' ? 0.5 : vowel ? 0.6 + 0.4 * v.weight : 1;
+      // h is a breath through the next vowel's mouth, already most of the way open
+      const size = v.phoneme === 'HH' ? 0.75 : vowel ? 0.6 + 0.4 * v.weight : 1;
       const stress = vowel ? (stressJaw[v.stress!] ?? 1) * (v.stress === 0 && v.phoneme === 'AH' ? schwa : 1) : size;
       const insist = quick ? 1.6 : 1;
       const dj = wj * (shape.jawDom ?? 1) * insist;

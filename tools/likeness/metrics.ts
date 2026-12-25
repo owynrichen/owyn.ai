@@ -52,10 +52,18 @@ export function aperture(lm: Pt[], side: 'R' | 'L') {
   return dist(lm[u]!, lm[l]!) / Math.max(dist(lm[a]!, lm[b]!), 1e-9);
 }
 
+/** the eyes seen squarely enough to say how open they are: on a turned head the far one is narrowed to nothing, and its
+ * opening over its width runs away (3.2 for an eye that measures 0.6 on the near side) */
+export function eyesInView(lm: Pt[]): Array<'R' | 'L'> {
+  const width = (s: 'R' | 'L') => dist(lm[APERTURE[s][2]]!, lm[APERTURE[s][3]]!);
+  const wide = Math.max(width('R'), width('L'));
+  return (['R', 'L'] as const).filter((s) => width(s) > 0.6 * wide);
+}
+
 export interface LandmarkScores {
   nme: number; // mean error / interocular, all 468 mesh points
   regions: Record<string, number>;
-  apertureErr: number | null; // mean |aperture(render) - aperture(photo)| over both eyes (ratio units)
+  apertureErr: number | null; // mean |aperture(render) - aperture(photo)| over the eyes in view (ratio units)
   apertureRatio: number | null; // mean aperture(render) / aperture(photo)
   perPoint: number[];
 }
@@ -74,7 +82,8 @@ export function landmarkScores(photo: Pt[], render: Pt[], opts: { skipEyes?: boo
   }
   let apertureErr: number | null = null, apertureRatio: number | null = null;
   if (!opts.skipEyes) {
-    const sides = ['R', 'L'] as const;
+    const sides = eyesInView(photo).filter((s) => eyesInView(render).includes(s));
+    if (!sides.length) return { nme: mean(perPoint), regions, apertureErr, apertureRatio, perPoint };
     apertureErr = mean(sides.map((s) => Math.abs(aperture(render, s) - aperture(photo, s))));
     apertureRatio = mean(sides.map((s) => aperture(render, s) / Math.max(aperture(photo, s), 1e-9)));
   }

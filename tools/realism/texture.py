@@ -16,7 +16,7 @@ import sys
 import cv2
 import numpy as np
 
-KNOBS = {"detail": 1.0, "relief": 1.0, "mottle": 1.0, "chroma": 1.0, "even": 0.0, "delight": 0.0}
+KNOBS = {"detail": 1.0, "relief": 1.0, "mottle": 1.0, "chroma": 1.0, "even": 0.0, "delight": 0.0, "eyes": 1.0}
 LUM = np.array([.2126, .7152, .0722], np.float32)
 QUALITY = 90   # webp
 
@@ -93,6 +93,14 @@ def raster(uv, tri, attrs, n):
     return out, hit
 
 
+def round_eyes(q):
+    """Where the `eyes` knob works, 0..1 (q: from between the eyes, in eye distances): the skin round each eye out to the
+    crow's feet. It fades out before the cheek, which the detail is measured against."""
+    r = np.hypot((np.abs(q[..., 0]) - .5) / .5, (q[..., 1] + .02) / .24)
+    t = np.clip((1.35 - r) / .35, 0, 1)
+    return (t * t * (3 - 2 * t)).astype(np.float32)
+
+
 def edit(rgb, pos, nrm, hit, eyes, k):
     """rgb (0..1 sRGB), positions (m) and normals per texel, eye centres (left, right). Returns the edited image."""
     ipd = np.linalg.norm(eyes[0] - eyes[1])
@@ -108,6 +116,9 @@ def edit(rgb, pos, nrm, hit, eyes, k):
     d = cv2.distanceTransform(front, cv2.DIST_L2, 5) * mm
     w = np.clip((d - .5) / 4, 0, 1)
     w = (w * w * (3 - 2 * w))[..., None].astype(np.float32)   # nothing changes at the border, so no seam
+    # the lids end in a border of their own (the lash line), so the eyes' knob works closer to it
+    wn = np.clip((d - .3) / 1.2, 0, 1)
+    wn = (wn * wn * (3 - 2 * wn)).astype(np.float32)
     m = front.astype(np.float32)
     x = np.log(np.maximum(to_lin(rgb), 1e-4)).astype(np.float32)
 
@@ -119,6 +130,17 @@ def edit(rgb, pos, nrm, hit, eyes, k):
     c = x - y[..., None]   # colour apart from lightness
     dy = (k["detail"] - 1) * (blur(y, .3) - blur(y, 1.4)) + (k["relief"] - 1) * (blur(y, 1.4) - blur(y, 5.6))
     dc = (k["mottle"] - 1) * (blur(c, 1.4) - blur(c, 5.6)) + (k["chroma"] - 1) * c
+    dn = np.zeros_like(y)
+    if k["eyes"] != 1:
+        # his folds are strong between smooth skin: what stands out from its surroundings gains the whole factor and the skin
+        # between loses a little, or the detail would only get louder and stay as even as before (skin.eyes.even)
+        fine = blur(y, .3) - blur(y, 2.8)
+        e = np.sqrt(np.maximum(blur(fine * fine, .8), 1e-10))
+        rank = np.clip(e / np.maximum(blur(e, 5.0), 1e-6) - .5, 0, 1)
+        dn = (k["eyes"] - 1) * round_eyes(q) * (1.5 * rank - .5) * fine
+        # a line that is already dark (or a highlight already light) isn't pushed on to an odd colour (skin.periocular.outlier)
+        dev = blur(y, .3) - blur(y, 8.0)
+        dn *= np.where(dn * dev > 0, np.clip((.34 - np.abs(dev)) / .2, 0, 1), 1)
     r = np.stack([np.hypot(*(pos - e)[..., :2].transpose(2, 0, 1)) for e in eyes], -1).min(-1) / ipd
     bare = (m > 0) & (r > .42) & (q[..., 1] > -.75) & ~((q[..., 1] > .15) & (q[..., 1] < .6))
     if k["even"]:
@@ -130,8 +152,8 @@ def edit(rgb, pos, nrm, hit, eyes, k):
         fit = B @ np.linalg.lstsq(B[bare], y[bare], rcond=None)[0]
         lo, hi = np.percentile(fit[bare], [1, 99])
         dy -= k["delight"] * (np.clip(fit, lo, hi) - np.median(fit[bare]))
-    out = to_srgb(np.exp(x + w * (dy[..., None] + dc)))
-    return np.where(w > 0, out, rgb), mm
+    out = to_srgb(np.exp(x + w * (dy[..., None] + dc) + (wn * dn)[..., None]))
+    return np.where((w > 0) | (wn[..., None] > 0), out, rgb), mm
 
 
 def main(src, raw, out, args):
@@ -153,6 +175,8 @@ def main(src, raw, out, args):
         new, mm = edit(im / 255.0, geo[..., :3], geo[..., 3:], hit, eyes, k)
         im = np.round(np.clip(new, 0, 1) * 255).astype(np.uint8)
         print(f"{mm:.3f} mm per texel on the front of the face")
+    if out.endswith(".png"):   # full quality, for a build in Blender (head_b12_build.py)
+        return Image.fromarray(im).save(out)
     f = io.BytesIO()
     Image.fromarray(im).save(f, "WEBP", quality=QUALITY, method=6)
     j, B = split(open(src, "rb").read())
@@ -195,6 +219,8 @@ def self_test():
     assert near(s[3], .8 * base[3]) and near(s[0], base[0]), s[:4]
     e = run(delight=1.0)
     assert e[2] < .35 * base[2] and near(e[0], base[0]), e[:4]
+    m, o = round_eyes((pos - eyes.mean(0)) / .06), run(eyes=1.8)[4] - base[4]
+    assert np.abs(o[m > .9]).mean() > .003 and np.abs(o[m == 0]).max() < 1e-4
     assert np.abs(run(relief=1.4)[4] - base[4])[:2].max() < 1e-3   # nothing at the border
     # replacing a view moves the ones behind it, compressed ones too
     B = b"aaaa" + b"IMGIMG00" + b"zzzz1234"

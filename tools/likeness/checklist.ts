@@ -54,7 +54,7 @@ const LIMITS: Check[] = [
   { id: 'skin.regionTone', what: 'largest a*/b* offset of forehead, nose, under-eye against the cheek, vs photos', value: over(['forehead', 'nose', 'underEye'].flatMap((r) => ['da', 'db'].map((c) => `real.tone.${r}.${c}`)), maxAbs), max: 4 },
   { id: 'skin.bakedShade', what: 'shading left in the base colour (5-95 % ratio)', value: (m) => get(m, 'real.albedo.bakedShadeRatio'), max: 1.25 },
   { id: 'skin.asymmetry', what: 'left-right difference of the base colour (dE, 4 mm blur)', value: (m) => get(m, 'real.albedo.asymDE'), max: 2.5 },
-  { id: 'skin.seams', what: 'steepest base-colour gradients on bare skin (p99, dE/mm)', value: (m) => get(m, 'real.albedo.seamGradP99'), max: 4.6 },
+  { id: 'skin.seams', what: 'steepest base-colour gradients on bare skin (p99, dE/mm)', value: (m) => get(m, 'real.albedo.seamSkinP99'), max: 4 },
   // eyes and mouth, base colour only (owyn-9ah.90); limits sit between his clean cheek (block and
   // outlier under 0.02, chroma 2.5 on a9, a10, b5) and what those heads score here; lips also get their own red border
   ...(['periocular', 'perioral', 'lips'] as const).flatMap((r): Check[] => [
@@ -75,7 +75,7 @@ const LIMITS: Check[] = [
   { id: 'skin.canthus.match', what: 'inner eye corners: the same', value: (m) => get(m, 'real.detail.canthus.match'), min: 0.6, block: true },
   { id: 'beard.strands', what: 'strand coherence, chin from the front', value: (m) => get(m, 'real.beard.neutral.front.strandCoh'), min: 0.45, block: true },
   { id: 'beard.contrast', what: 'beard L* contrast 0.35-1.4 mm, chin and jaw, vs photos (log2; < 0 = flat)', value: over(cross(['chin', 'jaw'], 'L', ['fine', 'pore']), mean), min: -0.4, max: 0.6, block: true },
-  { id: 'beard.height', what: 'apparent height under a 6 deg turn (mm)', value: (m) => get(m, 'real.beard.parallax.heightMm'), min: 3, block: true },
+  { id: 'beard.height', what: 'apparent height under a 6 deg turn (mm)', value: (m) => get(m, 'real.beard.parallax.heightMm'), min: 3 }, // advisory while he wears it short (owyn-9ah.106)
   { id: 'beard.outline', what: 'chin outline roughness in profile (mm)', value: (m) => get(m, 'real.beard.neutral.profile.roughMm'), min: 0.3 },
   { id: 'beard.edgeWidth', what: 'cheek-edge transition (mm)', value: (m) => get(m, 'real.beard.neutral.edgeWidthMm'), min: 4, max: 15 },
   { id: 'beard.edgeSpecks', what: 'specks in the edge transition (per cm2)', value: (m) => get(m, 'real.beard.neutral.edgeSpecks'), max: 30, block: true },
