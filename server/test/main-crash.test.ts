@@ -16,7 +16,7 @@ const env = { PROMETHEUS_METRICS_TOKEN: 't' };
 async function healthy() {
   expect(await (await fetch(`${s.http}/api/health`)).json()).toEqual({ ok: true });
   expect((await (await s.session()).turn('still there?')).at(-1)).toMatchObject({ type: 'turn.end', reason: 'complete' });
-  expect(await s.metrics()).not.toMatch(/owyn_contained_errors_total\{/);
+  expect(await s.metrics()).not.toMatch(/owyn_contained_errors_total\{.*\} [1-9]/);
 }
 
 /** sends raw bytes and resolves with whatever came back once the socket closes (or after `ms`) */
@@ -318,7 +318,7 @@ describe('fuzz', () => {
   it.each([false, true])(`random and malformed frames and requests never bring the server down (streaming STT %s, seed ${seed})`, async (stream) => {
     const fakes = createFakes();
     fakes.stream = stream;
-    s = await startServer({ ...env, ...(stream ? { SPECULATIVE_LLM: 'on' } : {}), SESSIONS_PER_IP: '100', MAX_SESSIONS: '100', TURNS_PER_MINUTE: '1000000', TURNS_PER_IP_PER_HOUR: '1000000', DAILY_BUDGET_USD: '1000000', STT_SECONDS_PER_SESSION: '1000000', STT_STREAM_FALLBACK_MS: '20' }, fakes);
+    s = await startServer({ ...env, ...(stream ? { SPECULATIVE_LLM: 'on' } : {}), SESSIONS_PER_IP: '100', MAX_SESSIONS: '100', TURNS_PER_MINUTE: '1000000', TURNS_PER_IP_PER_HOUR: '1000000', DAILY_BUDGET_USD: '1000000', STT_SECONDS_PER_SESSION: '1000000', STT_STREAM_FALLBACK_MS: '20', AUDIO_FRAME_BURST: '1000000', CONTROL_MESSAGE_BURST: '1000000' }, fakes);
     const open = async () => {
       const c = rnd() < 0.3 ? await s.connect() : await s.session();
       c.ws.on('error', () => {});

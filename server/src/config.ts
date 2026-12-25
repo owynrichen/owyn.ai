@@ -157,6 +157,12 @@ export const config = {
     // the same across an IP's sessions in a sliding hour (cancelled utterances count too)
     audioSecondsPerIpPerHour: Number(env('STT_SECONDS_PER_IP_PER_HOUR', '900')),
   },
+  // inbound WebSocket messages per connection; one visitor's connections together get SESSIONS_PER_IP times as much.
+  // Live audio is one frame every 20 ms (50/s); the burst covers a stalled network delivering a whole utterance at once
+  messageRates: {
+    audio: { perSecond: Number(env('AUDIO_FRAMES_PER_SECOND', '100')), burst: Number(env('AUDIO_FRAME_BURST', '1000')) },
+    control: { perSecond: Number(env('CONTROL_MESSAGES_PER_SECOND', '10')), burst: Number(env('CONTROL_MESSAGE_BURST', '60')) },
+  },
   // Cf-Connecting-Ip is believed only from these hops (the cloudflared host); empty = trust it from anyone (warns)
   trustedProxyCidrs: env('TRUSTED_PROXY_CIDRS')
     .split(',')

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLOSE_CODES, PROTOCOL_VERSION } from '../../shared/protocol.ts';
-import { createFakes, held, startServer, until, type TestServer } from './harness/main-server.ts';
+import { createFakes, held, startServer, until, type TestServer, type Client } from './harness/main-server.ts';
 
 let s: TestServer;
 afterEach(() => s.stop());
@@ -179,12 +179,59 @@ describe('session lifetime', () => {
     expect(await s.metrics()).toContain('owyn_rejections_total{reason="not_started"} 1');
   });
 
-  it('drops a visitor who floods it with frames', async () => {
+  const slowRefill = { PROMETHEUS_METRICS_TOKEN: 't', AUDIO_FRAMES_PER_SECOND: '1', AUDIO_FRAME_BURST: '50', CONTROL_MESSAGES_PER_SECOND: '1', CONTROL_MESSAGE_BURST: '20' };
+  const floods = {
+    control: (c: Client) => c.send({ type: 'interrupt' }),
+    audio: (c: Client) => c.audio(0.02),
+    ping: (c: Client) => c.ws.ping(),
+    'broken JSON': (c: Client) => c.raw('{'),
+  };
+
+  it.each(Object.keys(floods) as Array<keyof typeof floods>)('ends a session that floods it with %s messages', async (kind) => {
+    s = await startServer(slowRefill);
+    const c = await s.session();
+    for (let i = 0; i < 200; i++) floods[kind](c);
+    expect(await c.closed).toEqual({ code: CLOSE_CODES.limited, reason: 'flood' });
+    expect(c.messages.findLast((m) => m.type === 'error')).toMatchObject({ code: 'rate_limited' });
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="flood"} 1');
+  });
+
+  it('budgets audio and control messages separately', async () => {
+    s = await startServer(slowRefill);
+    const c = await s.session();
+    for (let i = 0; i < 50; i++) c.audio(0.02);
+    for (let i = 0; i < 17; i++) c.send({ type: 'interrupt' });
+    c.send({ type: 'audio.cancel' });
+    await c.turn('still here?');
+    expect(c.ws.readyState).toBe(c.ws.OPEN);
+  });
+
+  it("shares one budget across a visitor's connections, reconnects included, not with other visitors", async () => {
+    s = await startServer({ ...slowRefill, SESSIONS_PER_IP: '2' });
+    const from = (ip: string) => s.session({}, { 'cf-connecting-ip': ip });
+    // each connection stays within its own 20; together they pass the visitor's 40
+    for (let n = 0; n < 2; n++) {
+      const c = await from('203.0.113.1');
+      for (let i = 0; i < 18; i++) c.send({ type: 'interrupt' });
+      await c.turn('hi');
+      c.ws.close();
+      await c.closed;
+    }
+    const again = await s.connect({ 'cf-connecting-ip': '203.0.113.1' });
+    for (let i = 0; i < 10; i++) again.send({ type: 'interrupt' });
+    expect((await again.closed).code).toBe(CLOSE_CODES.limited);
+    await (await from('203.0.113.2')).turn('hi');
+  });
+
+  it('lets live audio through at the default rates', async () => {
     s = await startServer({ PROMETHEUS_METRICS_TOKEN: 't' });
     const c = await s.session();
-    for (let i = 0; i < 3100; i++) c.send({ type: 'interrupt' });
-    expect((await c.closed).code).toBe(1006);
-    expect(await s.metrics()).toContain('owyn_rejections_total{reason="flood"} 1');
+    // a stalled network delivering a full utterance at once, in the client's 20 ms frames
+    for (let i = 0; i < 750; i++) c.audio(0.02);
+    c.send({ type: 'audio.end' });
+    await c.next('turn.end');
+    expect(c.ws.readyState).toBe(c.ws.OPEN);
+    expect(await s.metrics()).toContain('owyn_contained_errors_total{scope="turn"} 0');
   });
 
   it('does not count a reply in progress as idle', async () => {

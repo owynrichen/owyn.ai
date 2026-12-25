@@ -85,8 +85,20 @@ A turn already running when a cap is crossed finishes; the cap can overshoot by 
 | `STT_SECONDS_PER_SESSION` | 300 | audio transcribed, cancelled utterances included; typing still works after |
 | `STT_SECONDS_PER_IP_PER_HOUR` | 900 | the same across that IP's sessions |
 
-Fixed in `main.ts`: 30 streaming STT connections per session a minute, and 3,000 frames per connection in 10 s (live
-audio needs a few hundred). An IPv6 visitor is counted by /64, since one home or phone holds a whole /64.
+Inbound WebSocket messages are limited by token buckets (`server/src/guard/rate.ts`), audio (binary) frames and
+control messages (text, ping, pong) budgeted separately, per connection:
+
+| Setting (server env) | Default | Limits |
+| --- | --- | --- |
+| `AUDIO_FRAMES_PER_SECOND` / `AUDIO_FRAME_BURST` | 100 / 1000 | live audio is 50 frames a second; the burst is 20 s of it, for a stalled network |
+| `CONTROL_MESSAGES_PER_SECOND` / `CONTROL_MESSAGE_BURST` | 10 / 60 | a visitor sends a few per turn |
+
+One client IP's connections also share buckets `SESSIONS_PER_IP` times that size, which reconnecting doesn't reset. Over
+either, the server sends `error rate_limited` and closes with 4029 (`CLOSE_CODES.limited`, reason `flood`), destroys the
+socket a second later if the close goes unanswered, and counts `owyn_rejections_total{reason="flood"}`.
+
+Fixed in `main.ts`: 30 streaming STT connections per session a minute. An IPv6 visitor is counted by /64, since one home
+or phone holds a whole /64.
 
 The client IP is `Cf-Connecting-Ip` only if the hop that reached Traefik (the last `X-Forwarded-For` entry, else the
 socket) is in `TRUSTED_PROXY_CIDRS`; otherwise the hop itself. Unset = header trusted from anyone (startup warns;
@@ -109,14 +121,15 @@ do that (`server/src/main.ts`, `server/src/guard/contain.ts`):
 
 Memory held for one visitor is bounded too (the pod has 512 MiB): an utterance is one buffer, however small its frames;
 a visitor who doesn't read is dropped at 8 MiB of unsent data (`reason="slow_reader"`); static files are streamed.
-A connection that sends over 3,000 frames in 10 s is dropped (`reason="flood"`).
+Message rates are limited by the token buckets above.
 
 If a handler still throws, the error is contained where it happened: a request gets a 500, a session's turn is aborted
 and its socket closes with 1011 (the client reconnects by itself). `uncaughtException` and `unhandledRejection` handlers
 are the last resort: before the server listens they exit as usual, after that they log and keep serving.
 
 Containment must not hide bugs. Every contained error counts on `owyn_contained_errors_total{scope}` (`http`, `upgrade`,
-`ws`, `timer`, `stt_stream`, `turn`; `uncaught` and `rejection` got past every handler), which should stay at 0. The log
+`ws`, `timer`, `stt_stream`, `turn`; `uncaught` and `rejection` got past every handler), which should stay at 0; any
+increase raises an alert ([Metrics and alerts](#metrics-and-alerts-serversrcmetricsts-deployk8scomponentshomemonitoringyaml)). The log
 line has the error's type, code and stack frames, never its message, which can quote the visitor. `main-crash.test.ts`
 ([testing.md](testing.md)) covers each case and fuzzes the protocol.
 
@@ -325,7 +338,7 @@ text in labels.
 
 The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from
 `owyn-ai-secrets`), and a PrometheusRule raises `OwynAiDown`, `OwynAiSpendSoftCap`, `OwynAiSpendHardCap` and
-`OwynAiRejectionsHigh`, routed to ntfy by an AlertmanagerConfig (`NTFY_WEBHOOK_URL` in the Secret), the same pattern
+`OwynAiContainedErrors` and `OwynAiRejectionsHigh`, routed to ntfy by an AlertmanagerConfig (`NTFY_WEBHOOK_URL` in the Secret), the same pattern
 as wiz-war. The NetworkPolicy admits that Prometheus on port 3000. OTel export is not wired (the logs are plain
 stdout lines without IPs or message text).
 
@@ -351,7 +364,10 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   `server/test/ssrf.test.ts` covers private, cluster, NAS, metadata and CGNAT addresses, odd IP spellings, mixed DNS
   answers, rebinding and redirects.
 - **Hostile pages.** Pages and robots.txt are read by linear-time parsers (`fetch-page.ts`), not backtracking regexes:
-  the server is one thread, so a page built to make a regex slow would stop every conversation.
+  the server is one thread, so a page built to make a regex slow would stop every conversation. robots.txt is read
+  within 1.5 s and 64 KB, and its rules are capped (`ROBOTS_LIMITS`: 1,000 rules, 500 characters and 10 wildcards a
+  pattern), erring towards not reading: an oversized `Disallow` is cut short, an oversized `Allow` ignored, and a file
+  with more rules blocks the site.
 - **News feeds and GDELT** ([tools.md](tools.md#news)) are untrusted text like any result: titles, summaries and
   outlet names go through the same cleaner and envelope. Feed URLs are ours (`config/news-feeds.json`, https only), not
   visitor or model input; article links are only opened by `fetch_page`, with all its checks. GDELT receives the topic

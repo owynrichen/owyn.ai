@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -33,7 +33,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
 | S -> C | `visemes {items: [{t, viseme, weight, phoneme?, stress?}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next (one item per phoneme since owyn-vwb.8). `phoneme` (ARPAbet, no stress digit) and, on vowels, `stress` (1 primary in a content word, 2 secondary or function word, 0 unstressed) are optional additions (owyn-vwb.12); old clients ignore them. Items may arrive slightly out of order across messages; the client sorts. Optional: engines without alignment send none. |
 | S -> C | `turn.end {reason, timings?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. |
-| S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
+| S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029; a message flood sends `rate_limited`, then close 4029 with reason `flood`), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
 Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits
 for a click or key before reconnecting. Standard codes 1002, 1007 and 1009 mean a bad frame, and 1011 a server error; the

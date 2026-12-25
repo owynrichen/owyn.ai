@@ -50,6 +50,11 @@ spec:
           labels: { severity: critical, service: owyn-ai }
           annotations:
             summary: owyn.ai hit its daily budget and is closed until 00:00 UTC.
+        - alert: OwynAiContainedErrors
+          expr: sum by (scope) (increase(owyn_contained_errors_total{namespace="owyn-ai"}[15m])) > 0
+          labels: { severity: warning, service: owyn-ai }
+          annotations:
+            summary: 'owyn.ai contained an unexpected error (scope {{ $labels.scope }}): a bug; see the pod log line "contained error".'
         - alert: OwynAiRejectionsHigh
           expr: sum(increase(owyn_rejections_total{namespace="owyn-ai"}[15m])) > 100
           for: 5m

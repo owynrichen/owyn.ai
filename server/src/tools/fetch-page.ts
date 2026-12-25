@@ -17,32 +17,53 @@ export type FetchPageOptions = {
   offline?: (url: string) => string | undefined;
 };
 
-const robotsCache = new Map<string, { at: number; rules: Array<{ allow: boolean; path: string }> }>();
+const robotsCache = new Map<string, { at: number; rules: RobotsRule[] }>();
+
+type RobotsRule = { allow: boolean; path: string };
+
+/** the site writes these, so they are bounded: together they keep one match to a few milliseconds */
+export const ROBOTS_LIMITS = { rules: 1000, patternChars: 500, wildcards: 10 };
+
+/**
+ * A rule within ROBOTS_LIMITS, erring towards not reading: a Disallow that is too long or has too many wildcards is cut
+ * short (so it blocks more), such an Allow is ignored.
+ */
+function boundedRule(allow: boolean, value: string): RobotsRule | null {
+  const path = value.replace(/\*{2,}/g, '*');
+  let end = Math.min(path.length, ROBOTS_LIMITS.patternChars);
+  for (let i = path.indexOf('*'), n = 0; i >= 0 && i < end; i = path.indexOf('*', i + 1)) if (++n > ROBOTS_LIMITS.wildcards) end = i;
+  if (end === path.length) return { allow, path };
+  return allow ? null : { allow, path: path.slice(0, end) };
+}
 
 /** robots.txt rules for our agent (or *): longest matching path wins; unreachable robots.txt = allowed */
-export function parseRobots(txt: string, agent = ROBOTS_AGENT): Array<{ allow: boolean; path: string }> {
-  const groups: Array<{ agents: string[]; rules: Array<{ allow: boolean; path: string }> }> = [];
+export function parseRobots(txt: string, agent = ROBOTS_AGENT): RobotsRule[] {
+  const groups: Array<{ agents: string[]; rules: RobotsRule[] }> = [];
   let cur: (typeof groups)[number] | null = null;
   let lastWasAgent = false;
   for (const raw of txt.split(/\r?\n/)) {
-    const line = raw.replace(/#.*/, '').trim();
-    const m = /^([a-z-]+)\s*:\s*(.*)$/i.exec(line);
-    if (!m) continue;
-    const key = m[1]!.toLowerCase();
-    const val = m[2]!.trim();
+    const comment = raw.indexOf('#');
+    const line = comment < 0 ? raw : raw.slice(0, comment);
+    const colon = line.indexOf(':');
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const val = line.slice(colon + 1).trim();
     if (key === 'user-agent') {
       if (!lastWasAgent || !cur) groups.push((cur = { agents: [], rules: [] }));
       cur.agents.push(val.toLowerCase());
       lastWasAgent = true;
       continue;
     }
+    if (!/^[a-z-]+$/.test(key)) continue;
     lastWasAgent = false;
-    if (!cur) continue;
-    if (key === 'disallow' && val) cur.rules.push({ allow: false, path: val });
-    if (key === 'allow' && val) cur.rules.push({ allow: true, path: val });
+    if (!cur || !val || (key !== 'allow' && key !== 'disallow')) continue;
+    const rule = boundedRule(key === 'allow', val);
+    if (rule) cur.rules.push(rule);
   }
   const mine = groups.filter((g) => g.agents.some((a) => a !== '*' && agent.startsWith(a)));
-  return (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
+  const rules = (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
+  // too many to honour: don't read the site at all
+  return rules.length > ROBOTS_LIMITS.rules ? [{ allow: false, path: '/' }] : rules;
 }
 
 /** robots.txt path match: `*` is any run of characters, a final `$` anchors the end. Linear: the site writes the pattern */
@@ -62,7 +83,7 @@ function globMatches(pattern: string, path: string): boolean {
   return !anchored || (path.length - last.length >= at && path.endsWith(last));
 }
 
-export function robotsAllows(rules: Array<{ allow: boolean; path: string }>, path: string): boolean {
+export function robotsAllows(rules: RobotsRule[], path: string): boolean {
   let best: { allow: boolean; len: number } | null = null;
   for (const r of rules) {
     if (best && (r.path.length < best.len || (r.path.length === best.len && !r.allow))) continue;
@@ -75,7 +96,7 @@ async function allowedByRobots(url: URL, signal: AbortSignal, timeoutMs: number)
   const key = url.origin;
   let entry = robotsCache.get(key);
   if (!entry || Date.now() - entry.at > 3_600_000) {
-    let rules: Array<{ allow: boolean; path: string }> = [];
+    let rules: RobotsRule[] = [];
     try {
       const r = await safeFetch(`${url.origin}/robots.txt`, { maxBytes: 64_000, timeoutMs: Math.min(timeoutMs, 1500), signal, userAgent: USER_AGENT, accept: /^text\//i });
       if (r.status === 200) rules = parseRobots(r.body);

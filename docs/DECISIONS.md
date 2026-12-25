@@ -497,4 +497,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   follow from Owyn's own length and grey settings.
 
 - 2026-12-25 — On shutdown, close sessions immediately but wait the full 5 s before the final spend flush and exit (owyn-w6f): provider usage can arrive after a WebSocket has closed, so HTTP server closure alone is not a safe signal that metering is finished.
-
+- 2026-12-25 — Message floods are cut by token buckets (audio and control separately, per connection and per visitor IP), generous enough for a stalled network's catch-up; robots.txt is bounded by rule caps that err towards not reading (owyn-ffm).
