@@ -377,6 +377,9 @@ b10 with what Owyn's notes on the video overlay asked for (owyn-vwb.35). Why, an
   3.6 / 4.0. The cheek beside the fold is 1.2 mm nearer to the scan's, of 1.9 mm missing.
 - Sizes of the lip keys are `P0` in `lip_keys.py`, in mm at 60 mm between the eyes; pass `LIP_KEYS` to override. A change of size needs a new
   `response.ts sample` and `fit.ts --write --prior 5`.
+- Likeness and realism suite (repeatable version, b10 and b11): both pass 45 checks and fail 9, 4 and 2 of them blocking. The remaining
+  blocking ones, beard height and evenness around the eyes, are b10's too. New non-blocking fails: base-colour seams 4.1 to 5.9 dE/mm although
+  the texture is the same, the largest scalp gap (inside its noise), and eye opening, where one photo of six is misread.
 - Textures, eyes, teeth, tongue and all other keys are b10's. GLB 3.82 MB, sha256 `e8700f243288`.
 
 ## head-owyn-b10: Owyn's face pulls on b8's skin (2026-12-24)
