@@ -1,0 +1,14 @@
+# The Grafana dashboard, as a ConfigMap the cluster's kube-prometheus-stack Grafana picks up: its sidecar loads
+# ConfigMaps labelled grafana_dashboard=1 from its own namespace, `default`. Applied by its own Argo CD Application
+# (argocd/owyn-ai-dashboards.yaml), whose project may create ConfigMaps there and nothing else.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+configMapGenerator:
+  - name: owyn-ai-dashboard
+    files:
+      - owyn-ai.json
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: '1'

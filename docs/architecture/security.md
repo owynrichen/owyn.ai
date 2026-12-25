@@ -339,7 +339,8 @@ text in labels.
 The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from
 `owyn-ai-secrets`), and a PrometheusRule raises `OwynAiDown`, `OwynAiSpendSoftCap`, `OwynAiSpendHardCap` and
 `OwynAiContainedErrors` and `OwynAiRejectionsHigh`, routed to ntfy by an AlertmanagerConfig (`NTFY_WEBHOOK_URL` in the Secret), the same pattern
-as wiz-war. The NetworkPolicy admits that Prometheus on port 3000. OTel export is not wired (the logs are plain
+as wiz-war. The NetworkPolicy admits that Prometheus on port 3000. The Grafana dashboard is described in
+[deploy.md](deploy.md#monitoring). OTel export is not wired (the logs are plain
 stdout lines without IPs or message text).
 
 ### Tools (`server/src/tools/`, [tools.md](tools.md))
@@ -420,7 +421,8 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   policy-controller or Kyverno) on a small shared cluster, and it would not stop someone who can push to `main` (they
   can change the policy too). Revisit if anything besides `promote` starts choosing images.
 - **Argo CD** may only create the kinds the overlays use, in the two namespaces (`deploy/k8s/argocd/project.yaml`): no
-  RBAC, Jobs or cluster-wide objects besides Namespace.
+  RBAC, Jobs or cluster-wide objects besides Namespace. The Grafana dashboard has its own project, which can create
+  ConfigMaps in `default` and nothing else (`deploy/k8s/argocd/owyn-ai-dashboards.yaml`).
 
 ## Agents and secrets
 
@@ -485,7 +487,7 @@ privileges, and its egress to the LAN, NAS, cluster API and metadata addresses.
 | Evals missed some human claims, extraction and injected news | P2 | fixed | owyn-clh.8.8, owyn-2ka |
 | Argo CD project allowed every kind; reserved ranges open to egress | P2 | fixed | owyn-clh.8.9 |
 | Kiosk hardware not reviewed | P2 | before the installation | owyn-clh.8.15 |
-| Images not signed; feed parser uses regexes; home-network details in the repo; actions on Node 20 | P3 | open | owyn-clh.8.13, .14, .16, .17 |
+| Images not signed; feed parser uses regexes; home-network details in the repo; actions on Node 20 | P3 | fixed (old commits keep the network details: [For Owyn](#for-owyn)) | owyn-clh.8.13, .14, .16, .17 |
 
 "Fixed" means on `main`; it reaches the site with the next promote.
 
@@ -505,6 +507,10 @@ Steps that need his accounts:
 5. **Provider limits**: ElevenLabs -> API Keys: a monthly credit limit on the key. Cloudflare -> Notifications: a usage alert for Workers AI.
 6. **Tracker** (owyn-clh.8.11): to make it private, create a private repo, point the beads remote at it, push, then delete the
    beads refs from the public repo. An agent can do all but the decision.
+7. **Git history** (owyn-clh.8.16): the current files hold no home-network addresses, but commits before 2026-12-25 do
+   (the art PC's and the NAS's private addresses and the NAS user name, in `tools/artpc.mjs`, its test and the
+   `owyn-blender-conventions` skill). They are private-range addresses, not reachable from outside. Leave them, or decide
+   on a history rewrite (it breaks every clone and open PR); an agent won't do that unasked.
 
 ## Configuration summary
 

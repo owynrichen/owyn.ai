@@ -2,7 +2,7 @@
 # same way wiz-war does it (deploy/k8s/observability/alerting there). Its Prometheus selects ServiceMonitors and
 # PrometheusRules labelled `release: prometheus-stack` in any namespace; its Alertmanager merges every
 # AlertmanagerConfig. Both secrets are optional keys of owyn-ai-secrets: without PROMETHEUS_METRICS_TOKEN the scrape
-# fails (and OwynAiDown fires), without NTFY_WEBHOOK_URL the operator skips the receiver. docs/architecture/security.md#metrics-and-alerts
+# fails (and OwynAiDown fires), without NTFY_WEBHOOK_URL the operator skips the receiver. docs/architecture/security.md, "Metrics and alerts"
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:

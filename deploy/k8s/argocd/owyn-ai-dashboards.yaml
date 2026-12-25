@@ -1,0 +1,36 @@
+# The Grafana dashboard. A separate project so that the app's own project needs no access to `default`, where the
+# cluster's Grafana lives: this one can create ConfigMaps there and nothing else.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: owyn-ai-dashboards
+spec:
+  description: owyn.ai Grafana dashboard
+  sourceRepos:
+    - https://github.com/owynrichen/owyn.ai.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: default
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: '', kind: ConfigMap }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: owyn-ai-dashboards
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: owyn-ai-dashboards
+  source:
+    repoURL: https://github.com/owynrichen/owyn.ai.git
+    targetRevision: main
+    path: deploy/k8s/dashboards
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

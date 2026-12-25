@@ -39,6 +39,17 @@ Check after a sync: `kubectl -n searxng get pods`, then from the app's pod
 `kubectl -n owyn-ai exec deploy/owyn-ai -- node -e "fetch('http://searxng.searxng.svc:8080/search?q=test&format=json').then(r=>r.json()).then(j=>console.log(j.results.length, j.unresponsive_engines))"`
 and `http://localhost:8080/stats` through `kubectl -n searxng port-forward svc/searxng 8080` for per-engine errors.
 
+## Monitoring
+
+The cluster's kube-prometheus-stack (Helm release `prometheus-stack` in `default`, not managed from this repo) scrapes
+`/metrics` through the ServiceMonitor, so counters survive deploys in Prometheus even though the pod's restart
+(series and alerts: [security.md](security.md#controls)). The **owyn.ai** Grafana dashboard
+(`deploy/k8s/dashboards/owyn-ai.json`: turns, latency by stage and model, LLM fallbacks, errors, spend) is a ConfigMap
+in `default`, where that Grafana's sidecar looks. Edit the JSON and push; the UI copy is read-only.
+
+Check the scrape:
+`kubectl -n default exec prometheus-prometheus-stack-kube-prom-prometheus-0 -c prometheus -- wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=up{namespace="owyn-ai"}'`.
+
 ## Image
 
 `Dockerfile`: multi-stage on `node:26-bookworm-slim`. The build stage runs `npm ci` and `npm run build` (Vite ->
@@ -68,9 +79,9 @@ package must be public so the cluster pulls it without `imagePullSecrets`.
 Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-env` ConfigMap, Deployment with the
 `Recreate` strategy, the 256 Mi `owyn-ai-data` PVC for the spend counters, Service, Ingress), `components/home`
 (Traefik, NetworkPolicy, and `monitoring.yaml`: ServiceMonitor, PrometheusRule and ntfy AlertmanagerConfig for the
-cluster's kube-prometheus-stack), `overlays/prod` (host, env, image tag, persona, secrets),
+cluster's kube-prometheus-stack), `dashboards/` (the Grafana dashboard, below), `overlays/prod` (host, env, image tag, persona, secrets),
 `searxng/` (the search backend, above), `argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Applications
-`owyn-ai-prod` and `searxng-prod`; a new resource kind must be added to `project.yaml` before a manifest uses it; `root.yaml` is the app-of-apps,
+`owyn-ai-prod` and `searxng-prod`, and the dashboard's own project and Application; a new resource kind must be added to `project.yaml` before a manifest uses it; `root.yaml` is the app-of-apps,
 applied once by hand). The repo is public, so Argo CD needs no repo credentials.
 
 Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
