@@ -15,6 +15,8 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `ui.ts` | DOM shell, first-run moment, hidden panel, reveal gestures, settings (localStorage `owyn.settings`). |
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
+| `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
+| `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
 | `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
@@ -206,8 +208,8 @@ from his reference video and `tools/lipsync/flow.ts` compares the movement with 
 [Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases). `expressions.json` is data: per expression,
 ARKit weights, onset / hold / release, head pose, nods and a default level (measured from Owyn, or marked
 `provisional`). `ExpressionPlayer` runs one at a time, adds it on top of idle life, gaze and prosody, and fades the
-previous one out (300 ms). Automatic library expressions are off by default until the upper-face rig lands
-(owyn-vwb.25); `?expressions=1` or the live Settings switch opts in. This does not disable `life.ts`'s separate
+previous one out (300 ms). Automatic library expressions are off by default until Owyn approves the
+upper-face rig (head-owyn-b7); `?expressions=1` or the live Settings switch opts in. This does not disable `life.ts`'s separate
 baseline state faces, thinking motion, attract gestures, blinks or speech prosody. When enabled,
 `ExpressionDirector` decides when:
 
@@ -226,10 +228,16 @@ row, intensity ±15 %, and half the onsets come with a blink. Barge-in and Stop 
 dimple keep two thirds otherwise (less when rounding), and lip lifts, press, roll and jaw wait until he stops.
 **Reduced motion**: no head pose or nods, onsets at least 500 ms, no idle expressions.
 
+**The whole face** (`facerig.ts`, each frame on the summed weights): `cheekSquint` is at least 0.6 x the smile, taken before
+speech narrows the corners so cheeks don't pump on p/b/m. Heads with the upper-face rig (`corrWorry` present: b7, a12;
+[spec 1.4](lipsync-spec.md#14-upper-face-keys-since-head-owyn-b7--a12-owyn-vwb25)) also get the correctives, a blink that
+stops at the raised lower lid, wrinkles, and morph normals for the face keys. The GLB has none, so moved skin used to keep its
+resting light; `addFaceNormals` computes them at load. Mouth keys get zeros and shade as before.
+
 Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
 stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug
 group has a button per expression. These manual controls work even when automatic expressions are off.
-`tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
+`tools/lipsync/poses.ts` makes clay sheets of single keys or mixes across heads; `tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
 
 ## Voice input
 
@@ -607,6 +615,11 @@ flowchart LR
   head-local space (one tile ≈ 3.5 cm) and scaled by face region. Face regions are measured from the eye midpoint
   in interocular units, no texture needed: T-zone and forehead centre 0.85× roughness (oilier), lips 0.8×, chin
   0.85×; less detail on lids and lips, more on the nose.
+- **Expression wrinkles** (`wrinkle`, high and mid tiers): forehead lines, frown, crow's feet and under-eye creases, the
+  nasolabial fold and nose lines. `wrinkles.ts` draws them from curves into one 512² half-float height map at load (four
+  channels; synthetic, not from photos), and the shader blends the channels per side with the weights of the keys that cause
+  them. It tilts the normal and slightly darkens the groove. Zero on a resting or merely talking face; heads without the rig have none.
+  Cost within noise (390×844 @2x, three passes, uncapped: b6 125-144 fps, b7 124-134, b7 without wrinkles 122-130; low tier 156-200 and 168-199).
 - **Specular**: IOR 1.4 (F0 ≈ 0.028). `dual`: two GGX lobes (80 % at 0.8× roughness, 20 % at 1.7×) plus a faint
   sheen for vellus hair. Specular occlusion from the bake (and three's `computeSpecularOcclusion` for the
   environment) and the cavity channel.

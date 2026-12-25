@@ -11,9 +11,17 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { basename } from 'node:path';
 import { PNG } from 'pngjs';
 import { EXPRESSIONS_LIBRARY } from '../../src/expressions.ts';
+import { faceRig, smileOf } from '../../src/facerig.ts';
 import { findChrome } from './audio.ts';
 import { renderFaces } from './face.ts';
 import { CACHE, PYTHON, type Row } from './response.ts';
+
+/** as the client applies them: cheeks with the smile, correctives (a head without those keys ignores them) */
+const rigged = (weights: Record<string, number>) => {
+  const w = { ...weights };
+  faceRig(w, smileOf(w), true);
+  return w;
+};
 
 const [cmd, ...args] = process.argv.slice(2);
 
@@ -25,7 +33,7 @@ if (cmd === 'read') {
   for (const head of heads.split(',')) {
     const id = basename(head, '.glb');
     const dir = `${CACHE}/expr-${id}${hair ? '-hair' : ''}`;
-    await renderFaces(head, [{}, ...EXPRESSIONS_LIBRARY.map((e) => e.weights)], dir, 8574, hair);
+    await renderFaces(head, [{}, ...EXPRESSIONS_LIBRARY.map((e) => rigged(e.weights))], dir, 8574, hair);
     execFileSync(PYTHON, ['tools/lipsync/reference.py', dir, `${dir}.json`], { stdio: ['ignore', 'inherit', 'ignore'] });
     const rows = JSON.parse(readFileSync(`${dir}.json`, 'utf8')) as Row[];
     const rest = rows[0]!.bs;
@@ -56,6 +64,7 @@ if (cmd === 'read') {
       const page = await context.newPage();
       const logged: string[] = [];
       page.on('console', (m) => logged.push(m.text()));
+      await page.route('**/api/models', (r) => r.abort()); // the page's own server may not list a candidate head
       await page.goto(`${url}/?clay=skin&head=${head}&tier=high`);
       await page.waitForFunction(() => !!document.querySelector('[data-action="expr-warm"]'));
       await page.addStyleTag({ content: '#app > :not(:has(canvas.avatar-canvas)), .intro, .toast, .ai-label, .caption { visibility: hidden !important } #expr-label { position: fixed; left: 8px; top: 6px; font: 15px sans-serif; color: #fff; z-index: 99 }' });

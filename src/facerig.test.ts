@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { addFaceNormals, faceRig, smileOf } from './facerig';
+import { wrinkleMap, wrinkleWeights } from './wrinkles';
+
+const NONE = { Left: 0, Right: 0 };
+
+describe('faceRig', () => {
+  it('lifts the cheeks with a smile, on every head', () => {
+    const w: Record<string, number> = { mouthSmileLeft: 0.8 };
+    faceRig(w, smileOf(w), false);
+    expect(w.cheekSquintLeft).toBeCloseTo(0.48);
+    expect(w.cheekSquintRight).toBeUndefined();
+    expect(w).not.toHaveProperty('corrSmileSquintLeft');
+  });
+  it('keeps the cheeks up while speech takes the corners away', () => {
+    const w: Record<string, number> = { mouthSmileLeft: 0 };
+    faceRig(w, { Left: 0.8, Right: 0 }, true);
+    expect(w.cheekSquintLeft).toBeCloseTo(0.48);
+  });
+  it('keeps a stronger cheek than the smile asks for', () => {
+    const w: Record<string, number> = { cheekSquintLeft: 0.9 };
+    faceRig(w, { Left: 0.5, Right: 0 }, true);
+    expect(w.cheekSquintLeft).toBe(0.9);
+  });
+  it('adds the correctives as products', () => {
+    const w: Record<string, number> = { browInnerUp: 0.5, browDownLeft: 0.4, browDownRight: 0.4, cheekSquintRight: 0.5, eyeSquintRight: 0.6 };
+    faceRig(w, NONE, true);
+    expect(w.corrWorry).toBeCloseTo(0.2);
+    expect(w.corrSmileSquintRight).toBeCloseTo(0.3);
+  });
+  it('stops a blink at the raised lower lid, and leaves a plain one alone', () => {
+    const plain: Record<string, number> = { eyeBlinkLeft: 1 };
+    faceRig(plain, NONE, true);
+    expect(plain).toEqual({ eyeBlinkLeft: 1 });
+    const squint: Record<string, number> = { eyeBlinkLeft: 1, eyeSquintLeft: 1 };
+    faceRig(squint, NONE, true);
+    expect(squint.eyeBlinkLeft).toBeGreaterThan(0.6);
+    expect(squint.eyeBlinkLeft).toBeLessThan(0.85);
+  });
+});
+
+describe('addFaceNormals', () => {
+  const head = (keys: string[]) => {
+    const g = new THREE.PlaneGeometry(1, 1, 4, 4);
+    const n = g.getAttribute('position').count;
+    // each key bends the plane: z = x
+    g.morphAttributes.position = keys.map(() => new THREE.BufferAttribute(new Float32Array(3 * n).map((_, i) => (i % 3 === 2 ? g.getAttribute('position').getX((i - 2) / 3) : 0)), 3));
+    g.morphTargetsRelative = true;
+    const m = new THREE.Mesh(g);
+    m.morphTargetDictionary = Object.fromEntries(keys.map((k, i) => [k, i]));
+    return m;
+  };
+  it('turns the normals of face keys and leaves the mouth alone', () => {
+    const m = head(['jawOpen', 'browInnerUp', 'corrWorry']);
+    expect(addFaceNormals(m)).toBe(true);
+    const [jaw, brow] = m.geometry.morphAttributes.normal!;
+    expect(Math.max(...(jaw!.array as Float32Array).map(Math.abs))).toBe(0);
+    expect(brow!.getX(12)).toBeCloseTo(-Math.SQRT1_2);
+    expect(brow!.getZ(12)).toBeCloseTo(Math.SQRT1_2 - 1);
+  });
+  it('skips heads without the correctives', () => {
+    expect(addFaceNormals(head(['jawOpen', 'browInnerUp']))).toBe(false);
+  });
+});
+
+describe('wrinkles', () => {
+  it('are off on a resting or talking face and follow their own muscles', () => {
+    const [l, r, m] = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector3()] as const;
+    wrinkleWeights({ jawOpen: 1, lipRound: 1 }, l, r, m);
+    expect([...l.toArray(), ...r.toArray(), ...m.toArray()]).toEqual(new Array(11).fill(0));
+    wrinkleWeights({ mouthSmileLeft: 1, cheekSquintLeft: 0.6 }, l, r, m);
+    expect(Math.max(...l.toArray())).toBeGreaterThan(0);
+    expect(Math.max(...r.toArray())).toBe(0);
+  });
+  it('are shallow grooves', () => {
+    const { data } = wrinkleMap({ x: 28, y: -65 }, 128);
+    let [lo, hi] = [0, 0];
+    for (const v of data) [lo, hi] = [Math.min(lo, v), Math.max(hi, v)];
+    expect(lo).toBeLessThan(-0.05);
+    expect(lo).toBeGreaterThan(-0.6);
+    expect(hi).toBeLessThan(0.2);
+  });
+});

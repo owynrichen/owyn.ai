@@ -100,7 +100,7 @@ function shadingOptions(store: Settings): Pick<AvatarOptions, 'skin' | 'tier' | 
   const tone = store.str('tone');
   if (tone) out.tone = tone as AvatarOptions['tone'];
   const features: Partial<SkinFeatures> = {};
-  for (const k of ['sss', 'detail', 'ao', 'dual', 'trans', 'shadow', 'eyeocc', 'eyeedge', 'tear', 'hairsoft'] as const) {
+  for (const k of ['sss', 'wrinkle', 'detail', 'ao', 'dual', 'trans', 'shadow', 'eyeocc', 'eyeedge', 'tear', 'hairsoft'] as const) {
     const v = store.bool(k);
     if (v !== null) features[k] = v;
   }
@@ -657,6 +657,7 @@ export function initApp(root: HTMLElement) {
     else camera.stop();
   });
   syncCamDebug();
+  if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
   if (camCfg.autoStart) void camera.autoStart();

@@ -5,7 +5,7 @@
    "id": "warm",
    "label": "Warm smile",
    "source": "measured",
-   "level": 0.7,
+   "level": 0.8,
    "weights": {
     "mouthSmileRight": 0.8,
     "mouthSmileLeft": 0.78,
@@ -16,8 +16,8 @@
     "mouthPressRight": 0.11,
     "mouthRollLower": 0.1,
     "eyeSquintRight": 0.06,
-    "cheekSquintLeft": 0.4,
-    "cheekSquintRight": 0.4
+    "cheekSquintLeft": 0.6,
+    "cheekSquintRight": 0.6
    },
    "onsetMs": 230,
    "holdMs": 1930,
@@ -40,18 +40,24 @@
     "mouthPressLeft": 0.27,
     "mouthPressRight": 0.23,
     "browInnerUp": 0.19,
-    "mouthRollLower": 0.12
+    "mouthRollLower": 0.12,
+    "cheekSquintLeft": 0.25,
+    "cheekSquintRight": 0.25
    },
    "onsetMs": 1570,
    "holdMs": 370,
    "releaseMs": 170,
-   "head": { "yaw": -4, "pitch": 0, "roll": 0 }
+   "head": { "yaw": -4, "pitch": 0, "roll": 0 },
+   "added": [
+    "cheekSquintLeft",
+    "cheekSquintRight"
+   ]
   },
   {
    "id": "amused",
    "label": "Amused",
    "source": "measured",
-   "level": 0.7,
+   "level": 0.75,
    "weights": {
     "mouthSmileRight": 0.93,
     "mouthSmileLeft": 0.87,
@@ -66,8 +72,8 @@
     "mouthPressLeft": 0.05,
     "browDownLeft": 0.04,
     "mouthDimpleLeft": 0.01,
-    "cheekSquintLeft": 0.6,
-    "cheekSquintRight": 0.6
+    "cheekSquintLeft": 0.7,
+    "cheekSquintRight": 0.7
    },
    "onsetMs": 400,
    "holdMs": 1930,
@@ -82,7 +88,7 @@
    "id": "grin",
    "label": "Big grin",
    "source": "measured",
-   "level": 0.65,
+   "level": 0.75,
    "weights": {
     "mouthSmileRight": 0.92,
     "mouthSmileLeft": 0.87,
@@ -96,8 +102,8 @@
     "mouthPressRight": 0.12,
     "jawOpen": 0.08,
     "mouthPressLeft": 0.04,
-    "cheekSquintLeft": 0.7,
-    "cheekSquintRight": 0.7
+    "cheekSquintLeft": 0.8,
+    "cheekSquintRight": 0.8
    },
    "onsetMs": 1270,
    "holdMs": 2070,
@@ -137,12 +143,13 @@
    "weights": {
     "mouthShrugLower": 0.47,
     "mouthRollLower": 0.32,
-    "browDownRight": 0.31,
-    "browDownLeft": 0.3,
+    "browDownRight": 0.45,
+    "browDownLeft": 0.45,
     "mouthPressRight": 0.27,
     "mouthPressLeft": 0.27,
     "mouthRollUpper": 0.09
    },
+   "measured": { "browDownRight": 0.31, "browDownLeft": 0.3 },
    "onsetMs": 300,
    "holdMs": 670,
    "releaseMs": 2430,
@@ -152,12 +159,12 @@
    "id": "skeptical",
    "label": "Skeptical",
    "source": "measured",
-   "level": 0.6,
+   "level": 0.7,
    "weights": {
     "browInnerUp": 0.66,
     "mouthPressLeft": 0.5,
     "mouthPressRight": 0.38,
-    "browOuterUpRight": 0.32,
+    "browOuterUpRight": 0.6,
     "mouthShrugLower": 0.17,
     "browOuterUpLeft": 0.14,
     "mouthDimpleLeft": 0.14,
@@ -165,6 +172,7 @@
     "mouthDimpleRight": 0.09,
     "mouthSmileRight": 0.06
    },
+   "measured": { "browOuterUpRight": 0.32 },
    "onsetMs": 670,
    "holdMs": 1330,
    "releaseMs": 400,
@@ -174,7 +182,7 @@
    "id": "confused",
    "label": "Confused",
    "source": "measured",
-   "level": 0.6,
+   "level": 0.7,
    "weights": {
     "browInnerUp": 0.79,
     "browOuterUpLeft": 0.7,
@@ -192,7 +200,7 @@
    "id": "sad",
    "label": "Sad (mild)",
    "source": "measured",
-   "level": 0.5,
+   "level": 0.6,
    "weights": {
     "browInnerUp": 0.52,
     "browOuterUpLeft": 0.42,
@@ -231,7 +239,7 @@
    "id": "proud",
    "label": "Proud",
    "source": "measured",
-   "level": 0.6,
+   "level": 0.65,
    "weights": {
     "mouthSmileRight": 0.94,
     "mouthSmileLeft": 0.9,
@@ -245,12 +253,18 @@
     "mouthRollUpper": 0.08,
     "mouthLowerDownLeft": 0.08,
     "browDownLeft": 0.08,
-    "mouthPressLeft": 0.03
+    "mouthPressLeft": 0.03,
+    "cheekSquintLeft": 0.65,
+    "cheekSquintRight": 0.65
    },
    "onsetMs": 230,
    "holdMs": 3970,
    "releaseMs": 130,
-   "head": { "yaw": -1, "pitch": -1, "roll": 0 }
+   "head": { "yaw": -1, "pitch": -1, "roll": 0 },
+   "added": [
+    "cheekSquintLeft",
+    "cheekSquintRight"
+   ]
   },
   {
    "id": "determined",
@@ -276,7 +290,7 @@
    "id": "listener",
    "label": "Encouraging listener (brow raise)",
    "source": "measured",
-   "level": 0.5,
+   "level": 0.6,
    "weights": {
     "browOuterUpRight": 0.9,
     "browOuterUpLeft": 0.89,
@@ -315,7 +329,7 @@
    "id": "agree",
    "label": "Agreement (nods)",
    "source": "measured",
-   "level": 0.7,
+   "level": 0.75,
    "weights": {
     "mouthSmileRight": 0.61,
     "mouthSmileLeft": 0.58,
@@ -325,7 +339,9 @@
     "mouthPressLeft": 0.12,
     "mouthRollLower": 0.1,
     "mouthPressRight": 0.07,
-    "eyeSquintRight": 0.02
+    "eyeSquintRight": 0.02,
+    "cheekSquintLeft": 0.45,
+    "cheekSquintRight": 0.45
    },
    "onsetMs": 430,
    "holdMs": 1830,
@@ -334,13 +350,17 @@
    "nod": {
     "deg": 3.9,
     "hz": 1.7
-   }
+   },
+   "added": [
+    "cheekSquintLeft",
+    "cheekSquintRight"
+   ]
   },
   {
    "id": "disagree",
    "label": "Gentle disagreement",
    "source": "measured",
-   "level": 0.45,
+   "level": 0.55,
    "weights": {
     "browDownRight": 0.63,
     "browDownLeft": 0.6,
@@ -388,9 +408,9 @@
    "source": "provisional",
    "level": 0.7,
    "weights": {
-    "browInnerUp": 0.5,
-    "browDownLeft": 0.15,
-    "browDownRight": 0.15,
+    "browInnerUp": 0.6,
+    "browDownLeft": 0.3,
+    "browDownRight": 0.3,
     "mouthFrownLeft": 0.15,
     "mouthFrownRight": 0.15,
     "mouthPressLeft": 0.2,
@@ -411,8 +431,8 @@
    "source": "provisional",
    "level": 0.7,
    "weights": {
-    "browDownLeft": 0.25,
-    "browDownRight": 0.25,
+    "browDownLeft": 0.3,
+    "browDownRight": 0.3,
     "eyeSquintLeft": 0.2,
     "eyeSquintRight": 0.2,
     "mouthPressLeft": 0.3,

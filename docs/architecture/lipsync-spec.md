@@ -148,6 +148,28 @@ vowels' protrusion 1.6 -> 3.7 / 3.5 mm, jaw velocity violations 0.95 -> 0.41 per
 
 a11 / b4 have the same keys with new teeth and tongue; their numbers are in [pipeline.md](../art/pipeline.md).
 
+### 1.4 Upper-face keys since head-owyn-b7 / a12 (owyn-vwb.25)
+
+`tools/blender/face_keys.py` (run by `head_b7_build.py`) rebuilds the keys above the mouth on any head from the template,
+placed by that head's own eyeballs, lid margins, brow cards and lip seam. Three keys are new (81 on `head`); a head has the
+rig if `morphTargetDictionary` contains `corrWorry`. Every other key is bit-identical, and `mouthSmile*` changed only off the lips.
+
+mm at weight 1, measured on the front skin of the brow, lid and cheek (b7; a12 is within 1 mm):
+
+| key | before (b5) | now | ARKit-like range |
+|---|---|---|---|
+| `browInnerUp`, inner brow | 0.5-0.8 (the forehead moved, not the brow) | 9.8, fading to 0 at the outer end | 8-12 |
+| `browDown*`, inner brow | 1.8-2.5 down | 6.7 down, 2.5 inward | 4-6 (more here: Owyn's own brows drop 5-6 at 0.6) |
+| `browOuterUp*`, outer brow | 0.3-2.5 | 8.8 | |
+| `eyeSquint*`, lower lid | 0.2-0.4 (it lowered the upper lid 2.7 instead) | 2.0-2.7 up | 2-3 |
+| `cheekSquint*` | 0.6 | 4.4 up and out, pushes the lower lid | 3-5 |
+| `cheekPuff` | 3.9 | 6.7 | |
+| `mouthSmile*` | nothing above the nostrils | cheek bulge and fold | |
+| `noseSneer*`, `mouthShrugLower`, `eyeWide*` | mostly nose or lip | nostril and fold, chin (4.6), upper lid (3.3) | |
+
+`corrWorry` (= `browInnerUp` x mean `browDown`) and `corrSmileSquint*` (= `cheekSquint` x `eyeSquint`) repair the two
+pairs that don't add up: brows raised and drawn together, and the lower lid pushed twice. `src/facerig.ts` sets them.
+
 ## 2. State of the art (checked 2026-12-23)
 
 ### 2.1 Audio-driven, ARKit-52 output
@@ -685,9 +707,9 @@ Where he differs from the candidates:
 `src/expressions.json` holds the library: the 16 measured takes of 8.1 with their weights, timing and head pose, plus
 `surprised`, `concerned` and `thinking` (his take was interrupted) as **provisional** candidate recipes. Each has a
 default `level` (how strongly it plays in conversation: 0.45 for gentle disagreement, mostly 0.6-0.8); `cheekSquint`
-is added to the three big smiles from the candidates. `src/expressions.ts` plays and triggers them, and
+is added to the smiles (1.4). `src/expressions.ts` plays and triggers them, and
 [client.md](client.md#expressions) describes the triggers, layering and debug controls. Automatic library triggers are
-off by default until the upper-face rig lands (owyn-vwb.25); `?expressions=1` opts in, while debug playback works
+off by default until Owyn approves the upper-face rig (head-owyn-b7, 1.4); `?expressions=1` opts in, while debug playback works
 independently. No protocol change: reply cues are read from `reply.text.delta` on the client.
 
 Decisions: onsets and releases are floored (150 / 350 ms) because his 130 ms releases are a posed face being dropped;
@@ -704,6 +726,24 @@ corners and the lip press. Our clay head reads 0.3-0.8 for his 0.8-0.9 smiles (g
 lowest, b4 lower than a11), and about 0 for brows, eye widening, upper-lip lift, shrug and roll, although those keys
 move the mesh 3.5-10 mm (hair kept for brows changes nothing). So the weights are his as measured, not re-fitted to
 the reading; his review decides the strength.
+
+**With the upper-face rig (owyn-vwb.25, b6 against b7):** `eval.ts` plain and `shapes.ts` for every lip key are identical;
+`--expr all` differs by 0.01 mm in one value. MediaPipe still under-reads brow *weights* on clay, but its brow *landmarks* can be
+compared in mm with Owyn's takes (rise from his neutral, inner / left / right, brow strands on):
+
+| expression | Owyn | b6 | b7 |
+|---|---|---|---|
+| encouraging listener | 6.5 / 7.6 / 7.7 | 0.8 / 1.2 / 1.6 | 7.1 / 7.9 / 6.7 |
+| confused | 5.3 / 5.7 / 5.2 | 0.8 / 0.8 / 1.4 | 6.1 / 5.9 / 5.0 |
+| skeptical | 4.8 / 0.8 / 6.5 | 1.3 / 1.2 / 1.4 | 4.5 / 2.2 / 3.4 |
+| sheepish | 3.7 / 3.8 / 3.5 | 0.5 / 0.3 / 0 | 4.8 / 4.9 / 2.8 |
+| gentle disagreement | -5.3 / -6.4 / -5.6 | -1.2 / -1.0 / -0.5 | -0.7 / 0.5 / -0.4 |
+| considering | -5.5 / -4.7 / -4.3 | -0.2 / 0 / 0 | -0.4 / 0.1 / -0.2 |
+
+(At full recipe weight.) Raised brows match. Lowered ones don't register: the mesh drops about 4 mm at the inner brow in
+gentle disagreement (3 mm in considering) and the reading stays near 0, so frowns are **not validated** by this and need
+Owyn's eye. Two measured weights were raised for that reason
+(`measured` in the JSON keeps his: brows of considering, right brow of skeptical), and levels went up by 0.05-0.1.
 
 [a2f]: https://github.com/NVIDIA/Audio2Face-3D
 [a2f-paper]: https://arxiv.org/abs/2508.16401

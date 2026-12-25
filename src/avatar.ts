@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import { rigOf, type Rig, type VisemeWeights } from './lipsync';
+import { faceRig, smileOf } from './facerig';
 import { MouthDriver } from './mouth';
 import { NO_PROSODY, type Prosody } from './prosody';
 import { ExpressionDirector } from './expressions';
@@ -13,7 +14,7 @@ import { FaceLife } from './life';
 import type { ConvState } from './state';
 import { setupEyes } from './eyes';
 import { setupLighting, studio, type ToneMap } from './lighting';
-import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
+import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
 
@@ -186,6 +187,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let morphs: MorphMap | null = null;
   let eyes: Array<{ node: THREE.Object3D; base: THREE.Quaternion }> = [];
   const driver = new MouthDriver();
+  /** the head has the face correctives of tools/blender/face_keys.py */
+  let rigged = false;
+  let skinMaterial: THREE.Material | null = null;
+  let wrinkleMap: THREE.Texture | null = null;
+  let pose: Record<string, number> | null = null;
   let headBox = new THREE.Box3();
   const eyeMid = new THREE.Vector3(0, 0.13, 0.08);
 
@@ -237,6 +243,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       });
     }
     if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
+    rigged = map.has('corrWorry');
+    skinMaterial = null;
     if (version === 'v2') setupShading(next, detail, hair);
     holder.remove(model);
     if (model !== placeholder) disposeModel(model);
@@ -290,6 +298,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     if (!baked || !frame || !head) return;
     console.info(`skin bake: ${baked.vertices} vertices in ${baked.ms} ms, front AO ${baked.aoFront}`);
     const base = head.material as THREE.MeshStandardMaterial;
+    wrinkleMap?.dispose();
+    wrinkleMap = null;
     const clay = opts.clay ? new THREE.Color(0xb9aea4) : undefined;
     const others: THREE.Mesh[] = [];
     const oral: THREE.Mesh[] = [];
@@ -311,7 +321,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     applyShading = () => {
       const f = features();
       const old = head.material as THREE.Material;
+      if (f.wrinkle && rigged) wrinkleMap = headWrinkles(head, frame);
       head.material = makeSkinMaterial(base, f, frame, detail, clay);
+      skinMaterial = head.material as THREE.Material;
       if (old !== base) old.dispose();
       for (const m of oral) {
         const was = m.material as THREE.Material;
@@ -393,12 +405,15 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const top = eyeMid.y + ipd * 1.05;
     const visibleH = top - bottom;
     const visibleW = ipd * 2.05; // portrait: cheek to cheek, edge to edge
-    const front = headBox.max.z;
+    // three.js adds up the reach of all morph targets in a mesh's box, so more or longer keys would push the camera back:
+    // heads with the face keys get the distances b5 has
+    const front = rigged ? eyeMid.z + 2.686 * ipd : headBox.max.z;
+    const depth = rigged ? eyeMid.z - 1.904 * ipd : centre.z;
     const dist = Math.max(visibleH / 2 / tanV, visibleW / 2 / tanH) * orbitZoom;
     const lookY = (top + bottom) / 2;
     // the lens sits at eye height (eye contact) and tilts slightly down to the frame centre
     camera.position.set(centre.x, eyeMid.y, front + dist);
-    camera.lookAt(centre.x, lookY, centre.z);
+    camera.lookAt(centre.x, lookY, depth);
     camera.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(onResize);
@@ -434,15 +449,23 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
     const all: Record<string, number> = { ...lf.morphs };
     for (const [k, v] of Object.entries(gp.morphs)) all[k] = (all[k] ?? 0) + v;
+    const smile = smileOf(all, ex.morphs);
     const mouthW = driver.combine(all, ex.morphs);
+    if (pose) {
+      for (const k of Object.keys(all)) delete all[k];
+      Object.assign(all, pose);
+    }
+    faceRig(all, pose ? smileOf(all) : smile, rigged);
+    if (skinMaterial && rigged) setWrinkles(skinMaterial, all);
     for (const k of Object.keys(mouthApplied)) delete mouthApplied[k];
     for (const [k, v] of Object.entries(mouthW)) if (v > 0.002) mouthApplied[k] = v;
 
     pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + orbitYaw, lf.headRoll + ex.roll, 'YXZ');
+    if (pose) pivot.rotation.set(orbitPitch, orbitYaw, 0, 'YXZ');
     pivot.position.y = -holder.position.y + lf.headY;
     pivot.position.z = -holder.position.z + lf.headZ;
     for (const { node, base } of eyes) {
-      node.quaternion.copy(base).premultiply(q.setFromEuler(e.set(-gp.eyePitch, gp.eyeYaw, 0, 'YXZ')));
+      node.quaternion.copy(base).premultiply(q.setFromEuler(pose ? e.set(0, 0, 0) : e.set(-gp.eyePitch, gp.eyeYaw, 0, 'YXZ')));
     }
 
     if (morphs) {
@@ -524,6 +547,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     setState(s: ConvState) {
       state = s;
       life.setState(s);
+    },
+    /** debug: exactly these weights (correctives included), no idle life, gaze or speech; null = back to normal */
+    setPose(w: Record<string, number> | null, view?: { yaw?: number; zoom?: number }) {
+      pose = w;
+      if (!view) return;
+      orbitYaw = THREE.MathUtils.degToRad(view.yaw ?? 0);
+      orbitZoom = view.zoom ?? 1;
+      onResize();
     },
     /** when the face shows which expression (src/expressions.ts) */
     expressions: director,

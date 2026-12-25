@@ -164,6 +164,12 @@ tongueTipUp tongueTipForward tongueBack
 (`ASSET`, `BUILD`, `BASE_SRC`); it applies the keys to the base before the hair step, so cards, shells and the mouth
 bag follow. Check the result with `npx tsx tools/lipsync/shapes.ts <glb>` and `tools/lipsync/eval.ts --head <glb>`.
 
+### Upper-face rig (since b7 / a12)
+
+`tools/blender/face_keys.py` rebuilds the brow, lid, cheek and nose keys and adds `corrWorry`, `corrSmileSquintLeft` and
+`corrSmileSquintRight` (the client sets these; never put them in a recipe). Ranges: `docs/architecture/lipsync-spec.md` §1.4.
+Run it last, on a finished head, with `head_b7_build.py` (`SRC`, `ASSET`). Look at the result with `tools/lipsync/poses.ts`.
+
 ## 5. Web budget (mobile-first)
 
 - Triangles: `head` 12–20k, eyes 2 × ≤1k, teeth and gums ≤6k, tongue ≤1.5k (`mouth_parts.py`), hair ≤10k (cards) — total ≤ 35k. Keep `head` ≤ ~12k vertices: morph data scales with vertices × 67 keys.

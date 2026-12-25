@@ -109,6 +109,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?clay=` | Clay | `off` / `on` / `skin` | `off` | reload | advanced | Untextured head, for screenshots (privacy). |
 | `?tone=` | Tone mapping | `agx` / `aces` / `neutral` | auto | reload | advanced, debug-only | Auto: the shading model default. |
 | `?sss=` | Feature: subsurface | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
+| `?wrinkle=` | Feature: expression wrinkles | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
 | `?detail=` | Feature: detail normals | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
 | `?ao=` | Feature: ambient occlusion | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |
 | `?dual=` | Feature: dual specular | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |

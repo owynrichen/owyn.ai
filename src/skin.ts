@@ -4,6 +4,7 @@
 // subsurface-scattering lookup table, and a procedural micro-detail tile (tools/skin/gen-detail.mjs). Injected into
 // MeshPhysicalMaterial via onBeforeCompile, so morph targets, shadows and three's lights keep working.
 import * as THREE from 'three';
+import { mouthPlace, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
 
 export type SkinVersion = 'v1' | 'v2';
 export type Tier = 'low' | 'mid' | 'high';
@@ -11,6 +12,7 @@ export type Tier = 'low' | 'mid' | 'high';
 /** Per-feature switches (all on in v2 at the high tier); debug mode can turn each off for A/B. */
 export type SkinFeatures = {
   sss: boolean; // pre-integrated diffuse (off: Lambert; low tier: per-channel wrap lighting)
+  wrinkle: boolean; // expression wrinkles that follow the face keys (src/wrinkles.ts)
   detail: boolean; // micro-detail normals, roughness and cavity
   ao: boolean; // baked vertex AO + specular occlusion
   dual: boolean; // second, broader specular lobe + sheen
@@ -23,9 +25,9 @@ export type SkinFeatures = {
 };
 
 export const TIER_FEATURES: Record<Tier, SkinFeatures> = {
-  high: { sss: true, detail: true, ao: true, dual: true, trans: true, shadow: true, eyeocc: true, eyeedge: true, tear: true, hairsoft: true },
-  mid: { sss: true, detail: true, ao: true, dual: false, trans: true, shadow: true, eyeocc: true, eyeedge: true, tear: true, hairsoft: true },
-  low: { sss: false, detail: false, ao: true, dual: false, trans: false, shadow: false, eyeocc: true, eyeedge: true, tear: false, hairsoft: false },
+  high: { sss: true, wrinkle: true, detail: true, ao: true, dual: true, trans: true, shadow: true, eyeocc: true, eyeedge: true, tear: true, hairsoft: true },
+  mid: { sss: true, wrinkle: true, detail: true, ao: true, dual: false, trans: true, shadow: true, eyeocc: true, eyeedge: true, tear: true, hairsoft: true },
+  low: { sss: false, wrinkle: false, detail: false, ao: true, dual: false, trans: false, shadow: false, eyeocc: true, eyeedge: true, tear: false, hairsoft: false },
 };
 
 export const DETAIL_URL = '/textures/skin-detail.webp';
@@ -288,7 +290,7 @@ export function skinLut(size = 64) {
 
 // ---- materials -------------------------------------------------------------------------------------------
 
-export type SkinFrame = { eyeMid: THREE.Vector3; ipd: number }; // in the head mesh's local space
+export type SkinFrame = { eyeMid: THREE.Vector3; ipd: number; wrinkles?: THREE.Texture }; // in the head mesh's local space
 
 /** Eye midpoint and interocular distance in the head mesh's local space (face regions are measured in these). */
 export function faceFrame(root: THREE.Object3D): SkinFrame | null {
@@ -302,6 +304,17 @@ export function faceFrame(root: THREE.Object3D): SkinFrame | null {
   return { eyeMid: a.clone().add(b).multiplyScalar(0.5), ipd: a.distanceTo(b) };
 }
 
+/** The wrinkle map for this head, once (kept in `frame`; free it with the head). */
+export function headWrinkles(head: THREE.Mesh, frame: SkinFrame) {
+  return (frame.wrinkles ??= wrinkleTexture(mouthPlace(head, frame.eyeMid, frame.ipd)));
+}
+
+/** Per frame: the wrinkles for the face's weights. */
+export function setWrinkles(m: THREE.Material, weights: Record<string, number>) {
+  const u = m.userData.skinUniforms as SkinUniforms | undefined;
+  if (u?.skinWrinkle.value) wrinkleWeights(weights, u.skinWrinkleL.value, u.skinWrinkleR.value, u.skinWrinkleM.value);
+}
+
 export type SkinUniforms = ReturnType<typeof makeUniforms>;
 
 function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null) {
@@ -312,6 +325,10 @@ function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null) {
     skinIpd: { value: frame.ipd },
     skinDetailScale: { value: 1 / (frame.ipd * 0.55) }, // one tile ~ 3.5 cm across
     skinDetailStrength: { value: 0.09 },
+    skinWrinkle: { value: frame.wrinkles ?? null },
+    skinWrinkleL: { value: new THREE.Vector4() },
+    skinWrinkleR: { value: new THREE.Vector4() },
+    skinWrinkleM: { value: new THREE.Vector3() },
   };
 }
 
@@ -339,6 +356,8 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   if (f.sss) defines.SKIN_SSS = '';
   else defines.SKIN_WRAP = '';
   if (f.detail && detail) defines.SKIN_DETAIL = '';
+  const wrinkle = f.wrinkle && !!frame.wrinkles;
+  if (wrinkle) defines.SKIN_WRINKLE = '';
   if (f.ao) defines.SKIN_AO = '';
   if (f.dual) defines.SKIN_DUAL = '';
   if (f.trans) defines.SKIN_TRANS = '';
@@ -346,13 +365,13 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 skinBake;\nvarying vec3 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;`)
-      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;`);
+      .replace('#include <common>', `#include <common>\nattribute vec3 skinBake;\nvarying vec3 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}`)
+      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;${wrinkle ? '\nvSkinRest = position;' : ''}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SKIN_PARS}`)
+      .replace('#include <common>', `#include <common>\n${SKIN_PARS}${wrinkle ? WRINKLE_PARS : ''}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_DIRECT}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SKIN_NORMAL}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}`)
       .replace('#include <lights_fragment_begin>', shadowTint(THREE.ShaderChunk.lights_fragment_begin))
       .replace('#include <aomap_fragment>', SKIN_AO_FRAGMENT)
       .replace(/RE_Direct\(/g, 'RE_Direct_Skin(');
@@ -382,6 +401,7 @@ varying vec3 vSkinBake;
 varying vec3 vSkinPos;
 varying vec3 vSkinNrm;
 float skinCavity = 1.0;
+float skinGroove = 1.0; // light lost at the bottom of an expression wrinkle
 float skinTransMask = 0.0;
 vec3 skinShadowTint( float s ) {
   #ifdef SKIN_SSS
@@ -477,6 +497,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
   #ifdef SKIN_AO
     diffOcc = mix( 1.0, vSkinBake.x, 0.25 ); // creases lower than the shadow map resolves
   #endif
+  diffOcc *= skinGroove;
   reflectedLight.directDiffuse += diffIrr * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F ) * diffOcc;
   #ifdef SKIN_TRANS
     // light through thin parts (ears, nostril wings) from lights behind the head

@@ -45,7 +45,7 @@ const EXPRESSIONS: Record<ConvState, Record<string, number>> = {
   intro: { mouthSmileLeft: 0.08, mouthSmileRight: 0.08 },
   idle: { mouthSmileLeft: 0.12, mouthSmileRight: 0.12 },
   // attentive: brows up a little, eyes a little wider, slight smile
-  hearing: { browInnerUp: 0.25, browOuterUpLeft: 0.1, browOuterUpRight: 0.1, eyeWideLeft: 0.15, eyeWideRight: 0.15, mouthSmileLeft: 0.1, mouthSmileRight: 0.1 },
+  hearing: { browInnerUp: 0.18, browOuterUpLeft: 0.1, browOuterUpRight: 0.1, eyeWideLeft: 0.15, eyeWideRight: 0.15, mouthSmileLeft: 0.1, mouthSmileRight: 0.1 },
   // considering: brows draw in (a readable furrow on a phone), lips press, eyes squint a touch
   thinking: { browDownLeft: 0.32, browDownRight: 0.32, browInnerUp: 0.12, mouthPressLeft: 0.32, mouthPressRight: 0.32, eyeSquintLeft: 0.18, eyeSquintRight: 0.18, mouthLeft: 0.08 },
   speaking: { mouthSmileLeft: 0.1, mouthSmileRight: 0.1, browInnerUp: 0.05 },
@@ -196,10 +196,11 @@ export class FaceLife {
       else think = { morphs: Object.fromEntries(Object.entries(o.morphs).map(([k, v]) => [k, v * o.k])), pitch: o.pitch * o.k, yaw: o.yaw * o.k, roll: o.roll * o.k, y: o.y * o.k };
     }
     if (think) for (const [k, v] of Object.entries(think.morphs)) morphs[k] = (morphs[k] ?? 0) + v;
+    // about 1 mm: his own brows hardly follow the stress (lipsync-spec.md 5.1)
     if (beat.brow) {
-      morphs.browInnerUp = (morphs.browInnerUp ?? 0) + beat.brow * 0.22;
-      morphs.browOuterUpLeft = (morphs.browOuterUpLeft ?? 0) + beat.brow * 0.16;
-      morphs.browOuterUpRight = (morphs.browOuterUpRight ?? 0) + beat.brow * 0.13;
+      morphs.browInnerUp = (morphs.browInnerUp ?? 0) + beat.brow * 0.11;
+      morphs.browOuterUpLeft = (morphs.browOuterUpLeft ?? 0) + beat.brow * 0.08;
+      morphs.browOuterUpRight = (morphs.browOuterUpRight ?? 0) + beat.brow * 0.065;
     }
 
     // eye wander: idle glances; thinking looks up and away; hearing holds eye contact

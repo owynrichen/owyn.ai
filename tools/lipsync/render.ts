@@ -41,6 +41,7 @@ async function load(url: string, yaw: number, hair = false, face = false) {
     mesh.material = /teeth/.test(mesh.name) ? teeth : mesh.name === 'tongue' ? tongue : clay;
   });
   parsed.scene.updateMatrixWorld(true);
+  if (hair) parsed.hair?.setBeard('high'); // the brows are strands (src/brows.ts); MediaPipe needs them to read a brow
   const up = parsed.scene.getObjectByName('teeth-upper')!;
   const box = new THREE.Box3().setFromObject(up);
   const look = new THREE.Vector3(0, box.min.y - 0.006, box.max.z);

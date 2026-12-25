@@ -21,6 +21,8 @@ export type Expression = {
   /** while held: swing (peak to peak, degrees) and rate; `shake` turns the head instead of nodding */
   nod?: { deg: number; hz: number; shake?: boolean };
   added?: string[];
+  /** measured weights that were raised in `weights`, because his brow moved further (mm) than MediaPipe's weight says */
+  measured?: Record<string, number>;
 };
 
 export const EXPRESSIONS_LIBRARY: Expression[] = library.expressions as unknown as Expression[];

@@ -33,6 +33,7 @@ jawForward jawLeft jawOpen jawRight mouthClose mouthDimpleLeft mouthDimpleRight 
 mouthFunnel mouthLeft mouthLowerDownLeft mouthLowerDownRight mouthPressLeft mouthPressRight mouthPucker mouthRight
 mouthRollLower mouthRollUpper mouthShrugLower mouthShrugUpper mouthSmileLeft mouthSmileRight mouthStretchLeft
 mouthStretchRight mouthUpperUpLeft mouthUpperUpRight noseSneerLeft noseSneerRight tongueOut`.split(/\s+/);
+const FACE = ['corrWorry', 'corrSmileSquintLeft', 'corrSmileSquintRight'];
 const VISEMES = 'sil PP FF TH DD kk CH SS nn RR aa E I O U'.split(' ').map((v) => `viseme_${v}`);
 const REQUIRED = [...ARKIT, ...VISEMES];
 // tools/blender/mouth_keys.py NEW (a10 / b3 and later)
@@ -72,6 +73,8 @@ if (cmd === 'fix') {
   const headNames = root.listMeshes().find((m) => m.getName() === 'head')?.getExtras().targetNames ?? [];
   const noLip = LIPSYNC.filter((n) => !headNames.includes(n));
   console.log(noLip.length ? `note: no lip-sync channel keys: ${noLip.join(' ')}` : 'lip-sync channel keys: all present');
+  const noFace = FACE.filter((n) => !headNames.includes(n));
+  console.log(noFace.length ? `note: no upper-face rig (face_keys.py): ${noFace.join(' ')}` : 'upper-face rig keys: all present');
   console.log(ok ? 'OK: head has all 52 ARKit + 15 viseme targets' : 'FAIL');
   process.exit(ok ? 0 : 1);
 } else {

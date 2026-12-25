@@ -396,3 +396,15 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Voice moves only a little** from his saved settings, so it still sounds like him.
 - **The crisis wording doesn't depend on the label**: it is in the `general` lines of every turn, because both readers
   miss some indirect phrasing ("giving my things away"), and distress is remembered for the rest of the session.
+
+
+## 2026-12-24: the upper face is rebuilt as code, with wrinkles in the shader (owyn-vwb.25)
+
+- **Keys are generated from each head's landmarks**, not sculpted: the same script gave b7 and a12 the same ranges, and a new
+  skin or head version only needs a rerun.
+- **Strength follows Owyn's brow landmarks in mm**, not MediaPipe's weights, which it can't read back off a clay head.
+- **Wrinkles are a small synthetic height map**: the forehead mesh is 5-10 mm wide per quad, too coarse for lines, and nothing
+  photo-derived has to ship.
+- **Heads without the rig keep their old look** (no new normals or wrinkles), so the live head doesn't change by surprise; only the
+  smile-cheek rule and the retuned weights reach it.
+- Automatic expressions stay off by default: turning them on is Owyn's call after seeing b7.

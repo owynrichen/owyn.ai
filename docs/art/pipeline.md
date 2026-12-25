@@ -5,8 +5,8 @@ Last reviewed: 2026-12-24
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
 **Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
-(= a10 + new teeth and tongue), b4 (= b3 + the same) and b5 (= b4 with a rebuilt skin) are the current candidates; b5
-awaits Owyn's review. The per-head sections below are a history, written when each was a
+(= a10 + new teeth and tongue), b4 (= b3 + the same) b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
+(= b6 / a11 + the upper-face rig) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -348,6 +348,20 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b7 and a12: upper-face rig (2026-12-24)
+
+b6 and a11 with rebuilt brow, lid, cheek and nose keys plus three correctives (owyn-vwb.25). What each key does, in mm:
+[lipsync-spec 1.4](../architecture/lipsync-spec.md#14-upper-face-keys-since-head-owyn-b7--a12-owyn-vwb25).
+
+1. Copy `tools/blender/face_keys.py` and `head_b7_build.py` to the share's `scripts/`.
+2. In an **empty** Blender file (reset it in a separate call, or the exporter has no window context):
+   `g = {"SHARE": ..., "SRC": "head-owyn-b6", "ASSET": "head-owyn-b7"}`, then exec `head_b7_build.py`. It loads `SRC`, writes the
+   keys, copies the motion to the hair cards, exports and saves. Load an empty file afterwards.
+3. Fix → optimise → `art-glb.mjs check` (it reports the rig keys).
+
+Geometry at rest, textures and mouth keys are `SRC`'s, so a newer skin only needs steps 2-3 again. Strengths are `P0` at the top
+of `face_keys.py`; pass `FACE_KEYS` to override. Lids clear the eyeball in every tested mix (at least 0.25 mm on b7, 0.07 on a12).
 
 ## head-owyn-b5: skin (2026-12-24)
 

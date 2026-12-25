@@ -142,6 +142,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'clay', url: ['clay'], group: 'appearance', type: 'enum', default: 'off', options: [{ value: 'off', label: 'Off' }, { value: 'on', label: 'Everything' }, { value: 'skin', label: 'Skin only' }], aliases: { '': 'on', '1': 'on', '0': 'off' }, label: 'Clay', help: 'Untextured head, for screenshots (privacy).', apply: 'reload' },
   { key: 'tone', url: ['tone'], group: 'appearance', type: 'enum', default: null, options: [{ value: 'agx', label: 'AgX' }, { value: 'aces', label: 'ACES' }, { value: 'neutral', label: 'Neutral' }], label: 'Tone mapping', help: 'Auto: the shading model default.', apply: 'reload', debugOnly: true },
   feature('sss', 'subsurface'),
+  feature('wrinkle', 'expression wrinkles'),
   feature('detail', 'detail normals'),
   feature('ao', 'ambient occlusion'),
   feature('dual', 'dual specular'),

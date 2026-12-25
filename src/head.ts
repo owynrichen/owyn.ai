@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { addFaceNormals } from './facerig';
 import { coverageAlpha, setupHair } from './hair';
 import { DEFAULT_MODEL, modelName, type ModelInfo } from '../shared/models';
 
@@ -25,6 +26,7 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/')
       if (m && m.alphaTest > 0) coverageAlpha(m);
     }
     if (!mesh.morphTargetDictionary) return;
+    if (mesh.name === 'head') addFaceNormals(mesh);
     for (const [name, idx] of Object.entries(mesh.morphTargetDictionary)) {
       if (!morphs.has(name)) morphs.set(name, []);
       morphs.get(name)!.push([mesh, idx]);

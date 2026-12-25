@@ -14,7 +14,7 @@ function run<T>(secs: number, step: (dt: number) => T): T[] {
 describe('expression library', () => {
   it("keeps Owyn's measured weights", () => {
     for (const e of EXPRESSIONS_LIBRARY.filter((x) => x.source === 'measured')) {
-      const own = Object.fromEntries(Object.entries(e.weights).filter(([k]) => !e.added?.includes(k)));
+      const own = Object.fromEntries(Object.entries(e.weights).filter(([k]) => !e.added?.includes(k)).map(([k, v]) => [k, e.measured?.[k] ?? v]));
       expect(measured.some((m) => JSON.stringify(m.weights) === JSON.stringify(own) && m.onsetMs === e.onsetMs), e.id).toBe(true);
     }
     expect(EXPRESSIONS_LIBRARY.filter((e) => e.source === 'provisional').map((e) => e.id)).toEqual(['surprised', 'concerned', 'thinking']);
