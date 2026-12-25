@@ -653,7 +653,7 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => 'owyn-strands-5';
+  mat.customProgramCacheKey = () => 'owyn-strands-6';
 
   const mesh = new THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>(geos.high, mat);
   mesh.name = name;
@@ -765,9 +765,8 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
   u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
   const near = contactNeighbours(head, set.coat);
-  // bare skin beside the scalp's coat counts as scalp, so the hairline keeps its undercoat and gets no beard edge
-  const onScalp = set.coatScalp.map((s, i) => (set.coat[i]! > 0 ? s : set.coatScalp[near[i]?.reduce((a, b) => (b[1] > a[1] ? b : a))[0] ?? i]!));
-  u.setAttribute('coatScalp', new THREE.BufferAttribute(onScalp, 1));
+  u.setAttribute('coatScalp', new THREE.BufferAttribute(set.coatScalp, 1));
+  u.setAttribute('coatSoft', new THREE.BufferAttribute(softBorder(head, set, near), 1));
   u.morphAttributes = g.morphAttributes;
   u.morphTargetsRelative = g.morphTargetsRelative;
   const tris: number[] = [], idx = g.index!;
@@ -783,27 +782,28 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 coat;\nattribute float coatScalp;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec4(coat.x, coatScalp, coat.y, coat.z);\nvCoatAt = position * length(modelMatrix[0].xyz);');
+      .replace('#include <common>', '#include <common>\nattribute vec3 coat;\nattribute float coatScalp;\nattribute float coatSoft;\nvarying float vCoatSoft;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec4(coat.x, coatScalp, coat.y, coat.z);\nvCoatAt = position * length(modelMatrix[0].xyz);\nvCoatSoft = coatSoft;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\nvarying float vCoatSoft;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
       .replace('#include <alphatest_fragment>', `{
   float d = clamp(vCoat.x * (1.0 + 0.4 * vCoat.y), 0.0, 1.0);
   diffuseColor.rgb = mix(strandMelanin(hairMel[1]) * 0.5, strandMelanin(hairMel[0]) * 0.42, vCoat.y);
   diffuseColor.rgb = max(mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, mix(0.55 * hairWarm.y, 0.58 * hairWarm.x, vCoat.y)), 0.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, strandMelanin(hairMel[5]) * 0.3 * hairGreyTone, vCoat.z);
-  // thin at the beard's edge, where the strands alone carry the coat (a soft edge, not a tint with a border)
+  // on the cheeks and neck (vCoatSoft) thin at the beard's edge, where the strands alone carry the coat
   // the border follows hairs, not the mesh: ~1.5 mm blotches break it up, fading out where a pixel can't show them
   vec3 q = vCoatAt / 0.0015;
   float grain = (coatNoise(q) - 0.5) * (1.0 - smoothstep(0.4, 1.2, length(fwidth(q))));
-  float a = smoothstep(mix(0.15, 0.0, vCoat.y), 1.0, d * (1.0 + 1.6 * grain * (1.0 - vCoat.y) * (1.0 - smoothstep(0.35, 0.6, d)))) * mix(0.66, 0.95, vCoat.y);
+  float soft = smoothstep(0.15, 1.0, d * (1.0 + 1.6 * grain * (1.0 - smoothstep(0.35, 0.6, d)))) * 0.66;
+  float a = mix(smoothstep(0.0, 1.0, d) * mix(0.62, 0.95, vCoat.y), soft, vCoatSoft);
   // and the shade the hair throws just past itself (contact shadow): black, faint
-  float s = ${CONTACT.toFixed(3)} * clamp(vCoat.w, 0.0, 1.0) * (1.0 - vCoat.y);
+  float s = ${CONTACT.toFixed(3)} * clamp(vCoat.w, 0.0, 1.0) * vCoatSoft;
   diffuseColor.a = 1.0 - (1.0 - a) * (1.0 - s);
   diffuseColor.rgb *= a * (1.0 - s) / max(diffuseColor.a, 1e-4);
 }`);
   };
-  mat.customProgramCacheKey = () => 'owyn-undercoat-6';
+  mat.customProgramCacheKey = () => 'owyn-undercoat-7';
   const mesh = new THREE.Mesh(u, mat);
   mesh.name = 'beard-undercoat';
   mesh.morphTargetInfluences = head.morphTargetInfluences;
@@ -834,6 +834,19 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
     coat.needsUpdate = true;
   }
   return { mesh, setLook };
+}
+
+/**
+ * 1 where the coat's border is softened: the cheeks, jaw and neck. 0 on the scalp and the bare skin beside it, and around
+ * the mouth, which stay as reviewed.
+ */
+function softBorder(head: THREE.Mesh, set: StrandSet, near: ReturnType<typeof contactNeighbours>) {
+  const p = head.geometry.getAttribute('position');
+  const unit = (Math.abs(head.scale.x) + Math.abs(head.scale.y) + Math.abs(head.scale.z)) / 3 || 1;
+  return Float32Array.from(set.coat, (d, i) => {
+    const j = d > 0 ? i : near[i]?.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    return j === undefined || set.coatScalp[j] ? 0 : smooth(0.015, 0.028, Math.abs(p.getX(i)) * unit);
+  });
 }
 
 /**
@@ -929,7 +942,8 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   // even width, tapering over the last part (brows and lashes: all the way to a point); not under ~half a pixel, where MSAA would break the hair into dots
   float trueW = sLook.x * sMod.y * strandWide * (sLook.z > 2.5 ? 1.0 - 0.85 * smoothstep(0.15, 1.0, strandS) : 1.0 - 0.7 * smoothstep(0.4, 1.0, strandS));
   float w = sMod.y <= 0.0 ? 0.0 : max(trueW, 0.5 * px);
-  vStrandFine = sLook.z > 2.5 ? 1.0 : clamp(sLook.x * sMod.y * strandWide / px, 0.0, 1.0);
+  // beard hairs only: moustache, hairline, brows and lashes are drawn as reviewed
+  vStrandFine = sLook.z > 0.5 ? 1.0 : clamp(sLook.x * sMod.y * strandWide / px, 0.0, 1.0);
   mvPosition.xyz += side * (position.x * 0.5 * w);
   vStrandT = T;
   vStrandAcross = position.x;
@@ -974,7 +988,7 @@ const STRAND_COLOUR = /* glsl */ `
   c = mix(c, strandMelanin(hairMel[5]) * 0.75 * hairGreyTone, vStrandGrey);
   // a hair thinner than a pixel stands for itself and its neighbours: less of its own tone, or it sparkles
   float shade = pow(vStrandShade, (scalp ? hairVary.x : vStrandKind > 2.5 ? 1.0 : hairVary.y) * (1.0 - 0.5 * vStrandGrey) * mix(0.4, 1.0, vStrandFine));
-  float tip = 1.0 + (scalp ? hairTips.x : vStrandKind > 2.5 ? 0.15 : hairTips.y) * (1.6 * clamp(vStrandS, 0.0, 1.0) - 0.8);
+  float tip = 1.0 + (scalp ? hairTips.x : vStrandKind > 2.5 ? 0.15 : hairTips.y) * (1.6 * vStrandS - 0.8);
   diffuseColor.rgb = min(c * shade * max(tip, 0.05), 0.95);
   diffuseColor.a = 1.0;
 }
@@ -988,8 +1002,10 @@ strandSkinN = normalize(vNormal);
 vec3 strandV = normalize(vViewPosition);
 vec3 strandFace = normalize(strandV - strandTn * dot(strandV, strandTn) + 1e-5);
 vec3 strandSide = cross(strandTn, strandFace);
-// across is extrapolated past the ribbon's sides where a pixel's centre misses it: clamped, and none for sub-pixel hairs
-vec3 strandFibre = normalize(strandFace + strandSide * clamp(vStrandAcross, -1.0, 1.0) * 0.8 * vStrandFine);
+// across is extrapolated past the ribbon's sides where a pixel's centre misses it: beard hairs clamp it, and use less
+// of it the thinner than a pixel they are
+float strandX = vStrandKind < 0.5 ? clamp(vStrandAcross, -1.0, 1.0) * vStrandFine : vStrandAcross;
+vec3 strandFibre = normalize(strandFace + strandSide * strandX * 0.8);
 vec3 normal = normalize(mix(strandSkinN, strandFibre, 0.35));
 vec3 nonPerturbedNormal = normal;
 `;
