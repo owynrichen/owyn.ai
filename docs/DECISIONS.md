@@ -496,3 +496,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   it narrowed the measured cheek edge (4.2 to 3.1 mm) and barely moved the shadow number (0.60 to 0.66 L*). Height and chin coverage
   follow from Owyn's own length and grey settings.
 
+- 2026-12-25 — On shutdown, close sessions immediately but wait the full 5 s before the final spend flush and exit (owyn-w6f): provider usage can arrive after a WebSocket has closed, so HTTP server closure alone is not a safe signal that metering is finished.
+

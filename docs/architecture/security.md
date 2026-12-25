@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -63,9 +63,11 @@ The day's total (UTC day, as Workers AI) drives one state for everyone:
 | `closed` | spend >= `DAILY_BUDGET_USD` | no turns; a friendly message until 00:00 UTC |
 
 The state reaches clients as `service.status` (session protocol) and the disclosure label shows it. The counters
-are persisted to `SPEND_STATE_FILE` (a 256 Mi longhorn PVC at `/data`, written at most every 2 s and on SIGTERM), so
-a restart or deploy doesn't reset the cap. The Deployment therefore uses `Recreate`. With no state file the counters
-are in memory only (startup warns).
+are persisted to `SPEND_STATE_FILE` (a 256 Mi longhorn PVC at `/data`, written at most every 2 s), so a restart or deploy
+doesn't reset the cap. On SIGTERM or SIGINT the server stops accepting connections, aborts turns and closes sessions,
+flushes, then waits 5 s for late provider usage and flushes again immediately before exit. Usage reported after that
+deadline or lost to a forced kill cannot be recorded. The Deployment therefore uses `Recreate` and a 30 s termination
+grace period. With no state file the counters are in memory only (startup warns).
 
 A turn already running when a cap is crossed finishes; the cap can overshoot by at most one reply per open session.
 

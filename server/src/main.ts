@@ -289,6 +289,8 @@ const MAX_FRAMES_PER_10S = 3000;
 /** streaming STT connections one session may open a minute: false starts included, far above how people talk */
 const MAX_STREAMS_PER_MINUTE = 30;
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
+let shuttingDown = false;
+const sessionClosers = new Set<() => void>();
 server.on('upgrade', (req, socket, head) => {
   try {
     handleUpgrade(req, socket, head);
@@ -298,6 +300,7 @@ server.on('upgrade', (req, socket, head) => {
   }
 });
 function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+  if (shuttingDown) return socket.destroy();
   if (req.url !== '/ws' || !originAllowed(req)) {
     reject('origin');
     socket.destroy();
@@ -570,6 +573,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   let idleTimer: NodeJS.Timeout;
   const touch = () => {
     clearTimeout(idleTimer);
+    if (shuttingDown || ws.readyState !== ws.OPEN) return;
     idleTimer = setTimeout(() => {
       // a reply still playing counts as activity
       if (turn) return touch();
@@ -581,7 +585,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   const onState = (state: ServiceState) => send({ type: 'service.status', state, message: STATE_MESSAGES[state] });
   statusListeners.add(onState);
 
-  ws.on('close', () => {
+  const cleanup = () => {
+    sessionClosers.delete(cleanup);
     clearTimeout(maxTimer);
     clearTimeout(startTimer);
     clearTimeout(idleTimer);
@@ -591,7 +596,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       closeStream();
       speculation?.abort();
     });
-  });
+  };
+  sessionClosers.add(cleanup);
+  ws.on('close', cleanup);
   let frames = 0;
   let framesSince = Date.now();
   ws.on('message', (data, isBinary) => {
@@ -772,6 +779,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     input: { text: string } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
     spec?: { confirm: Promise<{ pcm: Buffer; endpoint: 'server' | 'client' } | null> },
   ) {
+    if (shuttingDown || ws.readyState !== ws.OPEN) return;
     if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
     if (spec) {
       // admission happens on confirm
@@ -1055,7 +1063,16 @@ server.listen(config.port, () => {
 });
 for (const sig of ['SIGTERM', 'SIGINT'] as const)
   process.on(sig, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    server.close();
+    for (const close of sessionClosers) close();
+    for (const ws of wss.clients) ws.close(1001, 'server shutdown');
     spend.flush();
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 5000).unref();
+    // Let aborted provider work report its final usage, then synchronously save even the last debounced records.
+    // Keep this timer referenced: otherwise Node could exit while those writes are still pending.
+    setTimeout(() => {
+      spend.flush();
+      process.exit(0);
+    }, 5000);
   });

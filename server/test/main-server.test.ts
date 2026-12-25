@@ -236,30 +236,43 @@ describe('startup and shutdown', () => {
     for (const w of ['TRUSTED_PROXY_CIDRS unset', 'CF_ACCOUNT_ID/CF_API_TOKEN are missing', 'SPEND_STATE_FILE unset', 'knowledge off:']) expect(log).toContain(w);
   });
 
-  it('on SIGTERM and SIGINT saves the day’s spend and exits once the server is closed', async () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)('on %s aborts sessions and saves usage recorded after shutdown starts', async (signalName) => {
     const stateFile = join(mkdtempSync(join(tmpdir(), 'owyn-spend-')), 'spend.json');
-    s = await startServer({ SPEND_STATE_FILE: stateFile });
+    const fakes = createFakes();
+    let signal!: AbortSignal;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fakes.reply = async function* (_messages, sig) {
+      signal = sig;
+      await gate; // simulate a provider reporting usage after it was aborted
+    };
+    fakes.stream = true;
+    s = await startServer({ SPEND_STATE_FILE: stateFile }, fakes);
     const exit = vi.spyOn(process, 'exit').mockImplementation((() => {}) as never);
     const c = await s.session();
-    await c.turn('hi');
+    c.send({ type: 'text.input', text: 'hi' });
+    await until(() => signal);
+    c.audio(0.5);
+    await until(() => fakes.streams[0]?.pushed.length);
     expect(Object.keys(s.signals).sort()).toEqual(['SIGINT', 'SIGTERM']);
-    vi.useFakeTimers({ toFake: ['setTimeout'] }); // the 5 s deadline must not fire for real
-    s.signals.SIGTERM!();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    s.signals[signalName]!();
+    expect(signal.aborted).toBe(true);
+    expect(fakes.streams[0]!.closed).toBe(true);
+    expect(JSON.parse(readFileSync(stateFile, 'utf8')).units['stt:@cf/deepgram/flux']).toBe(0.5);
+    expect(s.server.listening).toBe(false);
+    expect(await c.closed).toEqual({ code: 1001, reason: 'server shutdown' });
+    vi.advanceTimersByTime(4000);
+    release();
+    await new Promise((r) => setImmediate(r));
+    expect(JSON.parse(readFileSync(stateFile, 'utf8')).units['llm_in:fake-llm']).toBeUndefined();
+    s.signals[signalName]!(); // repeated signals must not force an early exit
+    expect(exit).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(exit).toHaveBeenCalledWith(0);
     const saved = JSON.parse(readFileSync(stateFile, 'utf8'));
     expect(saved.units['llm_in:fake-llm']).toBe(10);
-    expect(s.server.listening).toBe(false);
-    expect(exit).not.toHaveBeenCalled(); // the open session keeps it up...
-    vi.advanceTimersByTime(5000);
-    expect(exit).toHaveBeenCalledWith(0); // ...until the 5 s deadline
-    vi.useRealTimers();
-    exit.mockClear();
-    c.ws.close(); // or until the last session closes
-    await until(() => exit.mock.calls.length);
-    exit.mockClear();
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    s.signals.SIGINT!();
-    await new Promise((r) => setImmediate(r)); // server.close on a closed server calls back on the next tick
-    expect(exit).toHaveBeenCalledWith(0);
+    expect(saved.units['stt:@cf/deepgram/flux']).toBe(0.5);
     vi.useRealTimers();
   });
 });
