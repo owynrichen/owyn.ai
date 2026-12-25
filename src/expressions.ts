@@ -43,7 +43,13 @@ const ease = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
 
 export type ExpressionFrame = { morphs: Record<string, number>; yaw: number; pitch: number; roll: number };
 
-type Playing = { e: Expression; gain: number; age: number; onset: number; hold: number; release: number; delay: number };
+/** `gain` scales the recipe's level; `test`: played by hand, so hold and loop apply until something replaces it */
+type Playing = { e: Expression; gain: number; age: number; onset: number; hold: number; release: number; delay: number; test: boolean };
+
+/** how fast a held weight follows its slider (ms, time constant) */
+const HELD_EASE = 90;
+/** pause between two plays of a looped expression (ms) */
+const LOOP_GAP = 600;
 
 /** envelope 0..1 of a playing expression at its age (ms) */
 function level(p: Playing): number {
@@ -55,20 +61,30 @@ function level(p: Playing): number {
 export class ExpressionPlayer {
   private playing: Playing[] = [];
   reducedMotion = false;
+  /** the Expressions panel: weights held by hand (1 = as in use), mixed on top of whatever plays */
+  readonly held: Record<string, number> = {};
+  private eased: Record<string, number> = {};
+  private time = 0;
+  /** scales the whole expression layer */
+  strength = 1;
+  /** played by hand: freeze at the peak / start again when it ends */
+  freeze = false;
+  loop = false;
   /** the expression asked for last (null once it has ended) */
   get current(): string | null {
     return this.playing.at(-1)?.e.id ?? null;
   }
 
   /** Starts an expression (`gain` scales its level) and lets any other leave. Unknown names are ignored. */
-  play(name: string, gain = 1, delaySec = 0): boolean {
+  play(name: string, gain = 1, delaySec = 0, test = false): boolean {
     const e = findExpression(name);
     if (!e) return false;
     const delay = delaySec * 1000;
     this.releaseAll(REPLACED_MS, delay);
     this.playing.push({
       e,
-      gain: e.level * gain,
+      gain,
+      test,
       age: 0,
       delay,
       onset: Math.max(this.reducedMotion ? REDUCED_ONSET : MIN_ONSET, e.onsetMs),
@@ -83,9 +99,17 @@ export class ExpressionPlayer {
     this.releaseAll(releaseMs, 0);
   }
 
+  /** Drops held weights, hold and loop, and lets what is playing leave. */
+  stopAll() {
+    for (const k of Object.keys(this.held)) delete this.held[k];
+    this.freeze = this.loop = false;
+    this.stop();
+  }
+
   private releaseAll(releaseMs: number, afterMs: number) {
     this.playing = this.playing.filter((p) => p.age > p.delay); // never started: drop
     for (const p of this.playing) {
+      p.test = false;
       const into = p.age - p.delay;
       if (into >= p.onset + p.hold) continue; // already leaving
       // end the hold where the next one starts; keep the level continuous by shortening the onset if still rising
@@ -100,23 +124,58 @@ export class ExpressionPlayer {
 
   update(dt: number): ExpressionFrame {
     const out: ExpressionFrame = { morphs: {}, yaw: 0, pitch: 0, roll: 0 };
-    for (const p of this.playing) p.age += dt * 1000;
+    this.time += dt * 1000;
+    for (const p of this.playing) {
+      const peak = p.delay + p.onset;
+      const leaving = p.age > peak + p.hold;
+      p.age += dt * 1000;
+      if (!p.test) continue;
+      if (this.freeze && !leaving) p.age = Math.min(p.age, peak);
+      else if (this.loop && p.age >= peak + p.hold + p.release) {
+        p.age = 0;
+        p.delay = LOOP_GAP;
+      }
+    }
     this.playing = this.playing.filter((p) => p.age - p.delay < p.onset + p.hold + p.release);
     for (const p of this.playing) {
-      const k = level(p) * p.gain;
-      if (k <= 0) continue;
-      for (const [key, w] of Object.entries(p.e.weights)) out.morphs[key] = (out.morphs[key] ?? 0) + w * k;
-      if (this.reducedMotion) continue;
-      out.yaw += p.e.head.yaw * DEG * k;
-      out.pitch += p.e.head.pitch * DEG * k;
-      out.roll += p.e.head.roll * DEG * k;
-      const n = p.e.nod;
-      if (!n) continue;
-      const swing = (n.deg / 2) * DEG * Math.sin((2 * Math.PI * n.hz * Math.max(0, p.age - p.delay)) / 1000) * level(p);
-      if (n.shake) out.yaw += swing;
-      else out.pitch += swing;
+      const env = level(p);
+      this.add(out, p.e, env * p.gain * p.e.level, env, p.age - p.delay);
+    }
+    const a = 1 - Math.exp(-(dt * 1000) / HELD_EASE);
+    for (const id of new Set([...Object.keys(this.held), ...Object.keys(this.eased)])) {
+      const e = BY_ID.get(id);
+      const want = this.held[id] ?? 0;
+      let w = this.eased[id] ?? 0;
+      w += (want - w) * a;
+      if (!e || (!want && w < 0.001)) {
+        delete this.eased[id];
+        continue;
+      }
+      this.eased[id] = w;
+      this.add(out, e, w * e.level, Math.min(1, w), this.time);
+    }
+    if (this.strength !== 1) {
+      for (const k of Object.keys(out.morphs)) out.morphs[k]! *= this.strength;
+      out.yaw *= this.strength;
+      out.pitch *= this.strength;
+      out.roll *= this.strength;
     }
     return out;
+  }
+
+  /** Adds one expression at strength `k`; `env` sizes its nod, `ms` is the nod's clock. */
+  private add(out: ExpressionFrame, e: Expression, k: number, env: number, ms: number) {
+    if (k <= 0) return;
+    for (const [key, w] of Object.entries(e.weights)) out.morphs[key] = (out.morphs[key] ?? 0) + w * k;
+    if (this.reducedMotion) return;
+    out.yaw += e.head.yaw * DEG * k;
+    out.pitch += e.head.pitch * DEG * k;
+    out.roll += e.head.roll * DEG * k;
+    const n = e.nod;
+    if (!n) return;
+    const swing = (n.deg / 2) * DEG * Math.sin((2 * Math.PI * n.hz * Math.max(0, ms)) / 1000) * env;
+    if (n.shake) out.yaw += swing;
+    else out.pitch += swing;
   }
 }
 
@@ -196,9 +255,9 @@ export class ExpressionDirector {
     if (ids.length || name === 'off') this.forced = { ids, gain: Number(g) || 1, i: 0, next: this.t };
   }
 
-  /** Once now (the debug buttons). */
+  /** Once now, by hand (the debug buttons and the Expressions panel). */
   fire(id: string) {
-    if (this.player.play(id)) this.playingAutomatic = false;
+    if (this.player.play(id, 1, 0, true)) this.playingAutomatic = false;
   }
 
   /** A new question: forget the last reply. */

@@ -17,6 +17,8 @@ export type SceneDebugHost = {
   version: 'v1' | 'v2';
   headBox: () => THREE.Box3;
   camEnv: CameraEnvControl | null;
+  /** for the Expressions panel */
+  expressions?: import('../expressions').ExpressionDirector;
   /** the page's settings, for the hair and beard sliders */
   settings?: Settings;
 };

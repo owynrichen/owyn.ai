@@ -4,6 +4,7 @@
 import { lipSyncOptions } from './lipsync';
 import { LipPlot } from './lipplot';
 import { EXPRESSIONS_LIBRARY } from './expressions';
+import { expressionTuning } from './expressiontune';
 import { createAvatar, type AvatarOptions } from './avatar';
 import type { SkinFeatures } from './skin';
 import { DEFAULT_HEAD_URL, fetchModels, headUrl } from './head';
@@ -136,6 +137,7 @@ export function initApp(root: HTMLElement) {
   applyMotion();
   store.on('motion', applyMotion);
   // expressions (src/expressions.ts): automatic reactions are opt-in; ?expr= and buttons remain independent
+  expressionTuning(); // recipe values tuned on this device (the scene editor's Expressions panel)
   avatar.expressions.setAutomatic(store.bool('expressions') === true);
   store.on('expressions', (v) => avatar.expressions.setAutomatic(v === true));
   const stillQuery = matchMedia('(prefers-reduced-motion: reduce)');
@@ -601,7 +603,7 @@ export function initApp(root: HTMLElement) {
   const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
   // scene debug editor (src/scenedebug/, lazy): ?scenedebug=1 or the ?debug=1 panel toggle; ?scene= / ?preset= apply
   // a preset without the editor (the kiosk)
-  const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store };
+  const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store, expressions: avatar.expressions };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
   const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
   const sceneDebugOn = () => store.bool('scenedebug') === true;

@@ -18,6 +18,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
 | `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
 | `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
+| `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
@@ -207,7 +208,7 @@ from his reference video and `tools/lipsync/flow.ts` compares the movement with 
 
 [Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases). `expressions.json` is data: per expression,
 ARKit weights, onset / hold / release, head pose, nods and a default level (measured from Owyn, or marked
-`provisional`). `ExpressionPlayer` runs one at a time, adds it on top of idle life, gaze and prosody, and fades the
+`provisional`). `ExpressionPlayer` runs one at a time (plus any held in the [Expressions panel](#expressions-panel)), adds it on top of idle life, gaze and prosody, and fades the
 previous one out (300 ms). Automatic library expressions are off by default until Owyn approves the
 upper-face rig (head-owyn-b7); `?expressions=1` or the live Settings switch opts in. This does not disable `life.ts`'s separate
 baseline state faces, thinking motion, attract gestures, blinks or speech prosody. When enabled,
@@ -237,6 +238,35 @@ resting light; `addFaceNormals` computes them at load. Mouth keys get zeros and 
 Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
 stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug
 group has a button per expression. These manual controls work even when automatic expressions are off.
+### Expressions panel
+
+The scene editor (`?scenedebug=1`) has an **Expressions** section (`src/scenedebug/expressions-panel.ts`) that works on
+every head (keys a head lacks are skipped).
+
+| control | does |
+| --- | --- |
+| mix (0-1.5, per expression) | holds it at that weight (1 = as in use); held ones add up, on top of whatever plays, and the mouth still gives way to speech |
+| play | once, with its own onset, hold and release |
+| hold at peak, loop | apply to the one played by hand; the next expression takes over |
+| level (0-1.5) | the recipe's `level` |
+| keys (advanced) | the recipe's weights (0-1) |
+| overall | scales the whole expression layer, automatic ones included |
+| stop all | clears the mix, hold, loop and overall strength |
+| reset tuned values | back to `expressions.json` |
+| automatic expressions | the same setting as in the Settings menu |
+
+Mix, overall, hold and loop last for the page view. Levels and weights change the library (`src/expressiontune.ts`), so
+automatic expressions use them too, and are saved on the device in localStorage `owyn:expressions`. **Copy tuned
+values** gives only what differs from `expressions.json`, and **Import** takes the same JSON (replacing the tuning;
+a paste with an unknown name or a value out of range changes nothing):
+
+```json
+{"v":1,"expressions":{"warm":{"level":0.9,"weights":{"mouthSmileLeft":0.6}}}}
+```
+
+To make tuned values the default, write them into `expressions.json` (a changed measured weight keeps the measurement
+under `measured`). Reduced motion keeps the head still and slows onsets; the manual controls still work.
+
 `tools/lipsync/poses.ts` makes clay sheets of single keys or mixes across heads; `tools/lipsync/exprs.ts` makes clay strips and videos and reads them with MediaPipe.
 
 ## Voice input

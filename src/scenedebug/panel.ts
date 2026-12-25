@@ -7,19 +7,11 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import { BUILTIN_PRESETS, HDRIS, kelvinToHex, parsePreset, PresetError, serialisePreset, type LightSpec, type LightType, type Preset, type ToneMap, type Vec3 } from './preset';
 import { SETTINGS, type NumberDef } from '../settings/registry';
 import type { SceneRuntime } from './runtime';
+import { expressionSection } from './expressions-panel';
 
 const GIZMO_R = 0.17; // metres from the head's centre
 
-type El = HTMLElement;
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & { dataset?: Record<string, string> } = {}, ...kids: (El | string)[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  const { dataset, ...rest } = props;
-  Object.assign(el, rest);
-  if (dataset) Object.assign(el.dataset, dataset);
-  el.append(...kids);
-  return el;
-}
-
+import { btn, h, input, label, row, section, slider, type El } from './dom';
 export class ScenePanel {
   readonly root: HTMLDivElement;
   private selected: string | null = 'key';
@@ -175,7 +167,7 @@ export class ScenePanel {
   }
 
   render() {
-    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.hairSection());
+    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.hairSection(), ...this.expressionSection());
     this.renderLight();
     this.syncGizmos();
   }
@@ -388,6 +380,11 @@ export class ScenePanel {
     return [section('Hair and beard', ...defs.map((d) => label(d.label.toLowerCase(), slider(d.min, d.max, d.step, store.num(d.key) ?? 0, (v) => store.set(d.key, v)))), reset)];
   }
 
+  private expressionSection() {
+    const { expressions, settings } = this.rt.host;
+    return expressions ? [expressionSection(expressions, settings, (msg, err) => this.say(msg, err))] : [];
+  }
+
   private sceneSection() {
     const bg = this.rt.background;
     const type = h('select', {}, ...(['css', 'color', 'gradient', 'env'] as const).map((t) => h('option', { value: t, textContent: t === 'css' ? 'page (CSS gradient)' : t === 'env' ? 'environment (HDRI)' : t, selected: bg.type === t })));
@@ -430,35 +427,6 @@ export class ScenePanel {
 
 const v3 = (v: THREE.Vector3): Vec3 => [v.x, v.y, v.z];
 
-function section(title: string, ...kids: El[]) {
-  return h('details', { open: true, className: 'sd-section' }, h('summary', { textContent: title }), ...kids);
-}
-function row(...kids: El[]) {
-  return h('div', { className: 'sd-row' }, ...kids);
-}
-function label(text: string, el: El) {
-  return h('label', { className: 'sd-label' }, h('span', { textContent: text }), el);
-}
-function btn(text: string, fn: () => void) {
-  const b = h('button', { type: 'button', textContent: text });
-  b.addEventListener('click', fn);
-  return b;
-}
-function input(type: string, value: string, fn: (v: string) => void) {
-  const i = h('input', { type, value });
-  i.addEventListener('input', () => fn(i.value));
-  return i;
-}
-function slider(min: number, max: number, step: number, value: number, fn: (v: number) => void, fmt: (v: number) => string = (v) => String(+v.toFixed(4))) {
-  const i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
-  const out = h('output', { textContent: fmt(value) });
-  i.addEventListener('input', () => {
-    out.textContent = fmt(+i.value);
-    fn(+i.value);
-  });
-  return h('span', { className: 'sd-slider' }, i, out);
-}
-
 function styleTag() {
   return h(
     'style',
@@ -473,6 +441,7 @@ function styleTag() {
 .scenedebug-panel button.on{background:#6a4a10}.scenedebug-panel textarea{width:100%;box-sizing:border-box}
 .scenedebug-panel .sd-item{display:flex;gap:6px;align-items:center;padding:2px 4px;border-radius:4px}.scenedebug-panel .sd-item span{flex:1;cursor:pointer}
 .scenedebug-panel .sd-item.sel{background:#33405a}.scenedebug-panel .sd-small{opacity:.65;font-size:11px;margin:2px 0}
+.scenedebug-panel .sd-expr{border-top:1px solid #2a2a2e;padding:3px 0}.scenedebug-panel .sd-expr details{border:0;padding:0}.scenedebug-panel .sd-expr summary{font-weight:400;opacity:.7}
 .scenedebug-panel .sd-status{min-height:1em;opacity:.8}.scenedebug-panel .sd-status.err{color:#f88}`,
   );
 }
