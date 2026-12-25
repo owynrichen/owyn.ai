@@ -15,6 +15,7 @@ Keys (`real.*`, lower is better unless noted; signed values end in `.d`, `.log2`
   spec.<region>.log2               p99 / median luminance, render over photo
   perc.{lpips,dists}.<area>        landmark-warped onto the photo, exposure and white balance matched
   beard.*, albedo.*, eyes.*        see measure_beard, measure_albedo, measure_eyes
+  patch.*                          see measure_patches
 """
 import json, os, sys, warnings
 import numpy as np
@@ -520,6 +521,79 @@ def measure_albedo(v):
     return out
 
 
+BROWS = ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276])
+
+
+def measure_patches(eyes, mouth):
+    """Blocks, patches and odd colours in the base colour around the eyes and mouth (owyn-9ah.90), from the unlit close-ups;
+    bare cheek in the eye close-up is the reference, so exposure and tone drop out. Per region (periocular: 1-11 mm around
+    the eye openings without the brows; perioral: 3.5-10 mm around the lips below the nose; lips: 1.8 mm inside their
+    outline and 1.5 mm off the seam (read from the normals), since the landmarks of a render are off by up to 2-3 mm; cheek = control):
+      block     share of the area where detail under 0.6 mm is missing or far too strong (outside 0.4-2.5x the cheek's:
+                flat fill, blurred or upsampled patches, lashes, lip and beard hair, hard patch edges)
+      chroma    95th percentile of the a*b* gradient at 0.3 mm (per mm): compression blocks and colour bleeding
+      outlier   share of the area, at 0.5 mm, whose colour is off the region's median by more than 10 L* or 5 a*b*
+                (on the lips: lighter or less red only, they darken toward the seam)
+    lips.bare: share of the lips that isn't redder than the cheek (skin or beard fill on the lip)."""
+    im, geo = {}, {}
+    for k, v in (("eyes", eyes), ("mouth", mouth)):
+        lin = to_lin(read(v["files"]["albedo"]))
+        nz = read(v["files"]["normal"])[..., 2].astype(np.float32) / 127.5 - 1
+        lm = np.array([p if p else [-1e4, -1e4] for p in v["lm"]], np.float32)
+        mm = v["mmPx"]
+        # the field's edge and turned-away or hidden surfaces are out
+        ok = cv2.erode((nz > .45).astype(np.uint8), np.ones((3, 3), np.uint8), iterations=int(.6 / mm), borderValue=0) > 0
+        im[k], geo[k] = lab(lin), (lm, mm, ok)
+
+    def sd(lm, ids, mm, shape, hull=False):
+        p = np.round(lm[ids]).astype(np.int32)
+        m = cv2.fillPoly(np.zeros(shape, np.uint8), [cv2.convexHull(p) if hull else p], 1)
+        return (cv2.distanceTransform(1 - m, cv2.DIST_L2, 5) - cv2.distanceTransform(m, cv2.DIST_L2, 5)) * mm
+    M = {}
+    lm, mm, ok = geo["eyes"]
+    sh = ok.shape
+    d = np.minimum(sd(lm, EYE["R"], mm, sh), sd(lm, EYE["L"], mm, sh))
+    b = np.minimum(*(sd(lm, i, mm, sh, True) for i in BROWS))
+    M["periocular"] = ("eyes", ok & (d > 1) & (d < 11) & (b > 2))
+    yy, xx = np.mgrid[0:sh[0], 0:sh[1]]
+    M["cheek"] = ("eyes", ok & (np.minimum(*(np.hypot(xx - lm[i][0], yy - lm[i][1]) for i in (50, 280))) * mm < 8))
+    lm, mm, ok = geo["mouth"]
+    d = sd(lm, LIPS_OUT, mm, sh)
+    M["perioral"] = ("mouth", ok & (d > 3.5) & (d < 10) & (yy > lm[2][1] + 4 / mm))
+    # the seam itself comes from the geometry: down each column, the sharpest turn from facing down to facing up
+    ny = cv2.GaussianBlur(read(mouth["files"]["normal"])[..., 1].astype(np.float32) / 127.5 - 1, (0, 0), .2 / mm)
+    k, y0 = int(.4 / mm), lm[[13, 14], 1].mean()
+    turn = np.roll(ny, -k, 0) - np.roll(ny, k, 0)
+    turn[np.abs(yy - y0) > 5 / mm] = -9
+    row = cv2.medianBlur(turn.argmax(0).astype(np.float32)[None], 5)[0]
+    M["lips"] = ("mouth", ok & (d < -1.8) & (np.abs(yy - row) * mm > 1.5))
+    if min(M[k][1].sum() for k in M) < 200:
+        return {}
+    G = lambda x, s: cv2.GaussianBlur(x, (0, 0), s)
+    rms, low, grad = {}, {}, {}
+    for k, L in im.items():
+        mm = geo[k][1]
+        rms[k] = np.sqrt(G((G(L[..., 0], .15 / mm) - G(L[..., 0], .6 / mm)) ** 2, .8 / mm))
+        low[k] = G(L, .5 / mm)
+        s = G(L[..., 1:], .3 / mm)
+        grad[k] = np.sqrt(sum(np.square(g) for c in (0, 1) for g in np.gradient(s[..., c]))) / mm
+    ref, sk = np.median(rms["eyes"][M["cheek"][1]]), np.median(low["eyes"][M["cheek"][1]], 0)
+    out = {}
+    for r, (k, m) in M.items():
+        q, c = rms[k][m] / ref, low[k][m]
+        t = c - np.median(c, 0)
+        out[f"{r}.flat"], out[f"{r}.harsh"] = float((q < .4).mean()), float((q > 2.5).mean())
+        out[f"{r}.block"] = out[f"{r}.flat"] + out[f"{r}.harsh"]
+        out[f"{r}.chroma"] = float(np.percentile(grad[k][m], 95))
+        odd = (t[:, 0] > 10) | (t[:, 1] < -5) if r == "lips" else (np.abs(t[:, 0]) > 10) | (np.hypot(t[:, 1], t[:, 2]) > 5)
+        out[f"{r}.outlier"] = float(odd.mean())
+        for i, n in enumerate(("dL", "da", "db")):
+            out[f"{r}.{n}"] = float(np.median(c, 0)[i] - sk[i])
+    k, m = M["lips"]
+    out["lips.bare"] = float((low[k][m][:, 1] < sk[1] + 1.5).mean())
+    return out
+
+
 # ---- driver ----------------------------------------------------------------------------------------------------
 def med(v):
     v = [x for x in v if x is not None and np.isfinite(x)]
@@ -633,6 +707,10 @@ def main():
         out[f"beard.{k}"] = v
     for k, v in measure_albedo(inp["fixed"]["front"]).items():
         out[f"albedo.{k}"] = v
+    cu = [inp["fixed"].get(k) for k in ("cu-eyes", "cu-mouth")]
+    if all(v and "albedo" in v["files"] for v in cu):   # runs from before owyn-9ah.90 lack these renders
+        for k, v in measure_patches(*cu).items():
+            out[f"patch.{k}"] = v
     for k, v in (inp.get("head") or {}).items():
         if isinstance(v, (int, float)):
             out[f"head.{k}"] = v

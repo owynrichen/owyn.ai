@@ -5,7 +5,7 @@ Last reviewed: 2026-12-24
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
 **Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
-(= a10 + new teeth and tongue), b4 (= b3 + the same) b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
+(= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
 (= b6 / a11 + the upper-face rig) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
@@ -390,3 +390,30 @@ the raw GLB (geometry, keys, beard maps, hair, eyes, mouth parts) is byte-identi
   from the mesh and a tile in the client (`src/skin.ts`), so they follow the unchanged geometry.
 
 GLB 3.60 MB (b4 3.60). The mouth holes and the lip-sync evaluation are identical to b4's.
+
+## head-owyn-b6: skin around the eyes and mouth (2026-12-24)
+
+b5 with only the skin image changed, and only around the eyes and mouth (owyn-9ah.90). Owyn on b5: "blocky patches and weird
+colours" there. Found by numbers alone; no textured image was viewed:
+
+- **Shared texels.** On the lips and lids, hidden faces use the same UV space as visible ones. b5 took those texels for
+  mouth interior and copied a2's image there, which is one flat skin colour. About two thirds of the visible lips were no redder
+  than the cheek.
+- **A patchwork source.** b5 kept a2's own colour on lips, lids and brows. a2 switches per triangle between sharp photo and
+  flat fill: 22 % of the upper lid rim, 26 % of the lower lip.
+- **Chroma blocks.** The front photo crop has 16 px (2.3 mm) JPEG colour blocks: colour steps at the block borders are about
+  3 times those elsewhere.
+- **Hair and shine baked in:** lashes, brow and moustache hairs, and glare on the lower lip.
+
+`tools/blender/head_b6_texture.py <share root>` (Mac, 1.5 minutes) re-runs b5's script, checks that it reproduces b5, then
+rebuilds up to 11-15 mm around the eyes and 9-14 mm around the lips with feathered edges:
+
+- Visible faces get their texels back.
+- Colour: b5's bare-skin tone and softened relief, plus smooth lid and lip tints. The tints start from medians over nine
+  photos, relative to each photo's own cheek; lid tints are weakened because the client adds its own shadow. The lash-line
+  shade and the redder inner lip are set by hand.
+- Detail: noise with his cheek's spectrum. The photo's lightness detail stays where it looks like skin.
+
+Then `head_b5_build.py` with `SRC` head-owyn-b5 and `ASSET` head-owyn-b6, fix, optimise and check. GLB 3.60 MB; every other
+stream, the mouth holes and the lip-sync evaluation are identical to b5's. Scores:
+[realism-loop.md](realism-loop.md#b6-result).

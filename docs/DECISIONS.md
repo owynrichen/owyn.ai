@@ -408,3 +408,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Heads without the rig keep their old look** (no new normals or wrinkles), so the live head doesn't change by surprise; only the
   smile-cheek rule and the retuned weights reach it.
 - Automatic expressions stay off by default: turning them on is Owyn's call after seeing b7.
+
+## 2026-12-24: lips and lids are painted from measured colours, not projected (owyn-9ah.90)
+
+- **No photo colour on lips and lids.** Lashes, moustache, shine and compression blocks can't be separated from skin there at
+  this photo quality, so b6 uses smooth tints based on colours measured in nine photos, plus generated detail. Small real marks
+  there are lost until the controlled photo set (owyn-9ah.10).
+- **The checklist now looks at the eyes and mouth**, and those checks block publishing. b5 had passed every skin check because
+  the old ones only sampled cheeks, forehead, nose and under-eye. a9, the live head, fails them too.

@@ -29,7 +29,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - `head-owyn-a11` and `head-owyn-b4` (a10 / b3 + individual teeth, gums and a new tongue): owyn-9ah.78.
 - Expression library with Owyn's recipes (owyn-vwb.23, `docs/architecture/client.md` "Expressions"): clay clips in
   `owyn.ai-assets/review/expressions/`.
-- `head-owyn-b5` (b4's shape with a rebuilt skin texture): owyn-9ah.88.
+- `head-owyn-b5` (b4's shape with a rebuilt skin texture): owyn-9ah.88. `head-owyn-b6` repairs its blocky eyes and mouth:
+  owyn-9ah.91.
 - `head-owyn-b7` and `head-owyn-a12` (b6 / a11 + upper-face rig, wrinkles, retuned expressions; owyn-vwb.25; review owyn-jle): clay
   before/after in `owyn.ai-assets/review/expressions-rig/`. Automatic expressions stay opt-in until he approves.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
@@ -40,8 +41,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
-- Realism (`docs/art/realism-loop.md`): b5 passes every skin check; `beard.contrast` is its last blocking
-  failure (owyn-9ah.64).
+- Realism (`docs/art/realism-loop.md`): b6 passes every skin check, now including eyes and mouth; `beard.height` is its last blocking
+  failure (owyn-9ah.90).
 
 ## Waiting on Owyn
 

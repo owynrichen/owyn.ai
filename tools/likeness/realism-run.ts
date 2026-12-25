@@ -65,6 +65,7 @@ export async function realismRenders(o: {
     if (!pts.length) continue;
     const v = lookView([0, 1, 2].map((i) => pts.reduce((a, p) => a + p[i]!, 0) / pts.length), yaw, pitch, field, px);
     const passes = name === 'front' ? ['rgb', 'skin', 'clayhair', 'claybald', 'albedo', 'normal'] : ['clayhair', 'claybald'];
+    if (name === 'cu-eyes' || name === 'cu-mouth') passes.push('albedo', 'normal'); // blocks and odd colours (realism.py patch.*)
     fixed[name] = {
       mmPx: (field * 1000) / px,
       lm: model3d.map((p) => (p ? project(v, p) : null)),

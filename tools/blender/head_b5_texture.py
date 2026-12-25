@@ -125,34 +125,49 @@ def low(x, w, sigma, reach=(1, 2, 4, 8)):
 
 # ---------------------------------------------------------------- texels <-> surface
 cov, tid, tbc = np.zeros((N, N), bool), np.zeros((N, N), int), np.zeros((N, N, 3), np.float32)
-for t, P in enumerate(uv[tri]):
-    x0, y0 = np.maximum(np.floor(P.min(0)).astype(int), 0)
-    x1, y1 = np.minimum(np.ceil(P.max(0)).astype(int), N - 1)
-    a, b, c = P
-    den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
-    if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
-        continue
-    xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
-    l1 = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / den
-    l2 = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / den
-    m = (l1 >= -0.02) & (l2 >= -0.02) & (l1 + l2 <= 1.02)
-    cov[ys[m], xs[m]], tid[ys[m], xs[m]] = True, t
-    tbc[ys[m], xs[m]] = np.stack([l1, l2, 1 - l1 - l2], -1)[m]
+
+
+def paint(ts):
+    """Marks the texels of these triangles; where UVs overlap (lips, lids) the last triangle wins."""
+    for t in ts:
+        P = uv[tri[t]]
+        x0, y0 = np.maximum(np.floor(P.min(0)).astype(int), 0)
+        x1, y1 = np.minimum(np.ceil(P.max(0)).astype(int), N - 1)
+        a, b, c = P
+        den = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(den) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        xs, ys = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1))
+        l1 = ((b[1] - c[1]) * (xs - c[0]) + (c[0] - b[0]) * (ys - c[1])) / den
+        l2 = ((c[1] - a[1]) * (xs - c[0]) + (a[0] - c[0]) * (ys - c[1])) / den
+        m = (l1 >= -0.02) & (l2 >= -0.02) & (l1 + l2 <= 1.02)
+        cov[ys[m], xs[m]], tid[ys[m], xs[m]] = True, t
+        tbc[ys[m], xs[m]] = np.stack([l1, l2, 1 - l1 - l2], -1)[m]
+
+
+paint(range(len(tri)))
 grid = np.full((S + 1, S + 1), -1)
 for (i, j), n in at.items():
     grid[i, j] = n
-B_ = np.clip(tbc[cov], 0, 1) * S
-fi, fj = np.minimum(np.floor(B_[:, 0]).astype(int), S - 1), np.minimum(np.floor(B_[:, 1]).astype(int), S - 1)
-ri, rj = B_[:, 0] - fi, B_[:, 1] - fj
-up = (ri + rj > 1) & (fi + fj + 2 <= S)
-fits = fi + fj + 1 <= S
-fi, ri = np.where(fits, fi, np.maximum(fi - 1, 0)), np.where(fits, ri, 1.0)
-corners = np.where(up[:, None], np.stack([grid[np.minimum(fi + 1, S), np.minimum(fj + 1, S)], grid[fi, np.minimum(fj + 1, S)], grid[np.minimum(fi + 1, S), fj]], 1),
-                   np.stack([grid[fi, fj], grid[np.minimum(fi + 1, S), fj], grid[fi, np.minimum(fj + 1, S)]], 1))
-cw = np.where(up[:, None], np.stack([ri + rj - 1, 1 - ri, 1 - rj], 1), np.stack([1 - ri - rj, ri, rj], 1))
-cw = np.where(corners < 0, 0, np.clip(cw, 0, 1))
-cw /= np.maximum(cw.sum(1, keepdims=True), 1e-6)
-tv = key[tid[cov][:, None] * len(bc) + np.maximum(corners, 0)]
+
+
+def weights():
+    """Dense vertices and their weights for every covered texel."""
+    B_ = np.clip(tbc[cov], 0, 1) * S
+    fi, fj = np.minimum(np.floor(B_[:, 0]).astype(int), S - 1), np.minimum(np.floor(B_[:, 1]).astype(int), S - 1)
+    ri, rj = B_[:, 0] - fi, B_[:, 1] - fj
+    up = (ri + rj > 1) & (fi + fj + 2 <= S)
+    fits = fi + fj + 1 <= S
+    fi, ri = np.where(fits, fi, np.maximum(fi - 1, 0)), np.where(fits, ri, 1.0)
+    corners = np.where(up[:, None], np.stack([grid[np.minimum(fi + 1, S), np.minimum(fj + 1, S)], grid[fi, np.minimum(fj + 1, S)], grid[np.minimum(fi + 1, S), fj]], 1),
+                       np.stack([grid[fi, fj], grid[np.minimum(fi + 1, S), fj], grid[fi, np.minimum(fj + 1, S)]], 1))
+    cw = np.where(up[:, None], np.stack([ri + rj - 1, 1 - ri, 1 - rj], 1), np.stack([1 - ri - rj, ri, rj], 1))
+    cw = np.where(corners < 0, 0, np.clip(cw, 0, 1))
+    cw /= np.maximum(cw.sum(1, keepdims=True), 1e-6)
+    return cw, key[tid[cov][:, None] * len(bc) + np.maximum(corners, 0)]
+
+
+cw, tv = weights()
 
 
 def texels(x):

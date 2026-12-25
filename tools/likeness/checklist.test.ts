@@ -12,6 +12,12 @@ describe('realism checklist', () => {
     for (const id of ['beard.strands', 'beard.height', 'beard.edgeSpecks', 'beard.contrast']) expect(row(id, [m])).toMatchObject({ pass: false, check: { block: true } });
   });
 
+  // b5's own numbers (owyn-9ah.90): it passed every other skin check
+  it('fails the blocky eyes and mouth of b5', () => {
+    const m = { 'real.patch.periocular.block': 0.23, 'real.patch.periocular.chroma': 6.5, 'real.patch.perioral.block': 0.27, 'real.patch.lips.bare': 0.73 };
+    for (const id of ['skin.periocular.block', 'skin.periocular.chroma', 'skin.perioral.block', 'skin.lips.bare']) expect(row(id, [m])).toMatchObject({ pass: false, check: { block: true } });
+  });
+
   it('averages runs of one head and marks a value near its limit', () => {
     const r = row('beard.height', [{ 'real.beard.parallax.heightMm': 2.8 }, { 'real.beard.parallax.heightMm': 4.2 }]);
     expect(r).toMatchObject({ value: 3.5, pass: true, marginal: true });

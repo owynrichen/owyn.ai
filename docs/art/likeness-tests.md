@@ -117,6 +117,7 @@ npx tsx tools/likeness/checklist.ts <run> [<run> ...]     # --json for machine-r
 | `real.tone.<region>`, `real.hist.<region>` | Region colour minus cheek colour, render minus photo; distance between the colour histograms after matching exposure and white balance on the cheeks. |
 | `real.perc.<lpips\|dists>.<area>` | Perceptual distance after warping onto the photo's landmarks. Judged against photo-against-photo scores. |
 | `real.albedo.*` | The base colour alone: leftover shading, left-right difference, steepest gradients. |
+| `real.patch.<region>.*` | Base colour in unlit close-ups of the skin around the eyes (`periocular`), around the mouth (`perioral`), the `lips`, and the `cheek` as control: `block` (share of the area with detail missing, `flat`, or far too strong, `harsh`), `chroma` (colour steps), `outlier` (share with odd colours), `lips.bare` (lips no redder than the cheek). Runs from before owyn-9ah.90 lack the renders. |
 | `real.beard.*` | Strand coherence, contrast, apparent height from parallax in a 6° turn, outline roughness, edge width, specks and teeth, contact shadow. |
 | `real.eyes.*` | Lid edge hardness against the photos. |
 

@@ -106,6 +106,34 @@ b5 is the first head to pass every skin check. What it still fails is what b4 fa
 and contact shadow, scalp gaps, sideburns, and eye aperture (0.17, within its noise of the limit). Those depend on hair and
 lids, which b5 didn't change. Its weakest skin area is the nose: variation at 1.4-5.6 mm is about half the photos'.
 
+### b6 result
+
+Owyn on b5: "the texture around my eyes and mouth looks terrible, blocky patches and weird colours". b5 had passed every skin
+check because none of them looked there. New checks (owyn-9ah.90) measure the unlit base colour in close-ups of the eyes and
+mouth; the causes and the repair are in [pipeline.md](pipeline.md#head-owyn-b6-skin-around-the-eyes-and-mouth-2026-12-24).
+Runs `b6-a9`, `b6-a10`, `b6-b5`, `b6-final` (2026-12-24, client with strand brows and lashes). All of these checks block:
+
+| Check | Limit | a9 | a10 | b5 | b6 |
+| --- | --- | --- | --- | --- | --- |
+| `skin.periocular.block` detail missing or too strong, share of area | ≤ 0.05 | ✗ 0.32 | ✗ 0.34 | ✗ 0.29 | 0.04 |
+| `skin.periocular.chroma` colour steps, per mm | ≤ 4 | ✗ 6.11 | ✗ 6.10 | ✗ 4.88 | 2.30 |
+| `skin.periocular.outlier` odd colours, share of area | ≤ 0.05 | ✗ 0.17 | ✗ 0.17 | ✗ 0.13 | 0.01 |
+| `skin.perioral.block` | ≤ 0.05 | ✗ 0.82 | ✗ 0.80 | ✗ 0.29 | 0.04 ~ |
+| `skin.perioral.chroma` | ≤ 4 | ✗ 5.30 | ✗ 4.76 | 2.08 | 2.79 |
+| `skin.perioral.outlier` | ≤ 0.05 | ✗ 0.39 | ✗ 0.55 | 0.02 | 0.04 |
+| `skin.lips.block` | ≤ 0.15 | ✗ 0.65 | ✗ 0.80 | ✗ 0.57 | 0.06 |
+| `skin.lips.chroma` | ≤ 5.5 | ✗ 7.00 | ✗ 5.76 | ✗ 7.45 | 4.81 |
+| `skin.lips.outlier` | ≤ 0.05 | 0.00 | 0.01 | 0.00 | 0.00 |
+| `skin.lips.bare` lips no redder than the cheek | ≤ 0.1 | ✗ 0.72 | ✗ 0.91 | ✗ 0.31 | 0.00 |
+| Passed of 43 (blocking failures) | | 26 (10) | 26 (10) | 27 (8) | 35 (1) |
+
+- **Limits:** a9 and a10 carry the same photo patchwork, so they are no clean baseline. The limits sit between what clean
+  cheek skin scores on all heads (block and outlier under 0.02, chroma 2.5) and what the bad regions score.
+- **Landmark error:** landmarks on a render are off by up to 2-3 mm at the mouth, so the checks leave out a band along the lip
+  border. A fault within about 2-3 mm of that border can be missed.
+- b6 passes every skin check. Its one blocking failure is `beard.height` (2.0 mm, limit 3), which every head fails since the
+  default beard was shortened. Eye aperture (0.19, limit 0.15) still fails, as on b5.
+
 ### Why the beard still reads as painted
 
 Baseline for the rebuild (owyn-9ah.62). Clay renders of b2 show the same: flat felt-like shells, dithered triangular
@@ -231,6 +259,7 @@ How it catches what Owyn saw:
 | Flat, painted beard | `beard.strands` (do hairs share a direction, seen from the front), `beard.contrast`, `beard.height` (parallax in a 6° turn), `beard.outline` |
 | Dithered, speckled edge | `beard.edgeSpecks`, `beard.edgeJag` (teeth along mesh triangles), `beard.edgeWidth` |
 | Beard floats on the face | `beard.contactShadow` |
+| Blocky, oddly coloured eyes and mouth | `skin.periocular.*`, `skin.perioral.*`, `skin.lips.*` |
 | "Terrible" skin | `skin.pores`, `skin.saturation`, `skin.redBlotch`, `skin.regionTone`, `skin.bakedShade`, `perc.*`, `hist.*` |
 
 ## Data needed
