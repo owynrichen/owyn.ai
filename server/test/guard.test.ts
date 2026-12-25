@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { clientIp, inCidrs } from '../src/guard/client-ip.ts';
+import { clientIp, inCidrs, limitKey } from '../src/guard/client-ip.ts';
+import { httpsRedirect, securityHeaders } from '../src/guard/headers.ts';
 import { Limiter } from '../src/guard/limits.ts';
 import { DEFAULT_PRICES, unitPrice } from '../src/guard/prices.ts';
 import { SpendMeter } from '../src/guard/spend.ts';
@@ -36,7 +37,7 @@ describe('clientIp', () => {
 
 describe('Limiter', () => {
   it('caps sessions per IP and globally, and releases once', () => {
-    const l = new Limiter({ sessionsPerIp: 2, maxSessions: 3, turnsPerIpPerHour: 10 });
+    const l = new Limiter({ sessionsPerIp: 2, maxSessions: 3, turnsPerIpPerHour: 10, audioSecondsPerIpPerHour: 1 });
     const a = l.openSession('a');
     const b = l.openSession('a');
     expect(l.openSession('a')).toEqual({ ok: false, reason: 'sessions_per_ip' });
@@ -50,7 +51,7 @@ describe('Limiter', () => {
   });
   it('limits turns per IP in a sliding hour', () => {
     let t = 0;
-    const l = new Limiter({ sessionsPerIp: 1, maxSessions: 1, turnsPerIpPerHour: 2 }, () => t);
+    const l = new Limiter({ sessionsPerIp: 1, maxSessions: 1, turnsPerIpPerHour: 2, audioSecondsPerIpPerHour: 1 }, () => t);
     expect(l.takeTurn('a')).toBe(true);
     t = 1000;
     expect(l.takeTurn('a')).toBe(true);
@@ -61,6 +62,80 @@ describe('Limiter', () => {
     t = 10 * 3_600_000;
     l.sweep();
     expect(l.takeTurn('a')).toBe(true);
+  });
+});
+
+describe('Limiter audio', () => {
+  it('counts audio per IP in a sliding hour, and peeks at turns without taking one', () => {
+    let t = 0;
+    const l = new Limiter({ sessionsPerIp: 1, maxSessions: 1, turnsPerIpPerHour: 1, audioSecondsPerIpPerHour: 10 }, () => t);
+    l.addAudio('a', 6);
+    expect(l.hasAudio('a')).toBe(true);
+    t = 1000;
+    l.addAudio('a', 6);
+    expect([l.hasAudio('a'), l.hasAudio('b')]).toEqual([false, true]);
+    l.sweep();
+    expect(l.hasAudio('a')).toBe(false);
+    t = 3_600_500;
+    expect(l.hasAudio('a')).toBe(true);
+    t = 10 * 3_600_000;
+    l.sweep();
+    expect(l.hasAudio('a')).toBe(true);
+    expect([l.hasTurn('a'), l.hasTurn('a'), l.takeTurn('a'), l.hasTurn('a')]).toEqual([true, true, true, false]);
+  });
+});
+
+describe('limitKey', () => {
+  it('groups an IPv6 visitor by /64 and leaves IPv4 alone', () => {
+    expect(limitKey('203.0.113.9')).toBe('203.0.113.9');
+    expect(limitKey('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+    expect(limitKey('2001:DB8:1:2::1')).toBe(limitKey('2001:db8:1:2:ffff::'));
+    expect(limitKey('2001:db8:1:3::1')).not.toBe(limitKey('2001:db8:1:2::1'));
+    expect(limitKey('unknown')).toBe('unknown');
+  });
+});
+
+describe('browser headers', () => {
+  const csp = Object.fromEntries(securityHeaders('/')['content-security-policy']!.split('; ').map((d) => [d.split(' ')[0]!, d.split(' ').slice(1)]));
+
+  it('allows no inline or eval script, no framing and no plugins', () => {
+    expect(csp['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'", 'https://challenges.cloudflare.com']);
+    for (const d of ['object-src', 'base-uri', 'form-action', 'frame-ancestors']) expect(csp[d]).toEqual(["'none'"]);
+    expect(Object.values(csp).flat()).not.toContain('*');
+  });
+
+  it('lets only the camera worker evaluate its loader, and keeps it on this origin', () => {
+    expect(securityHeaders('/assets/detector.worker-gFkIiLcr.js')['content-security-policy']).toBe("default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'");
+    for (const path of ['/', '/assets/index-a.js', '/x/assets/detector.worker-a.js', '/assets/detector.worker-a.js/..']) expect(securityHeaders(path)['content-security-policy']).not.toContain("'unsafe-eval'");
+  });
+
+  it('redirects plain http through Cloudflare to the same address on https, for our own host only', () => {
+    const http = { 'cf-visitor': '{"scheme":"http"}' };
+    const origins = ['https://owyn.ai'];
+    expect(httpsRedirect({ ...http, host: 'owyn.ai' }, '/a?b=1', origins)).toBe('https://owyn.ai/a?b=1');
+    expect(httpsRedirect({ ...http, host: 'evil.example' }, '/', origins)).toBeNull();
+    expect(httpsRedirect({ ...http, host: 'owyn.ai' }, 'http://evil.example/', origins)).toBeNull();
+    expect(httpsRedirect({ ...http }, '/', origins)).toBeNull();
+    expect(httpsRedirect({ 'cf-visitor': '{"scheme":"https"}', host: 'owyn.ai' }, '/', origins)).toBeNull();
+    expect(httpsRedirect({ host: 'owyn.ai' }, '/', origins)).toBeNull();
+  });
+});
+
+describe('moderation usage', () => {
+  const usageOf = async (fetchImpl: () => Promise<Response>) => {
+    const seen: Array<{ inputTokens: number; outputTokens: number }> = [];
+    const m = new WorkersAIModerator({ accountId: 'a', apiKey: 'k', model: 'm' }, fetchImpl as unknown as typeof fetch, []);
+    const v = await m.check([{ role: 'user', content: 'x'.repeat(400) }], (u) => seen.push(u));
+    return { v, seen };
+  };
+
+  it('estimates a check that timed out or reported none, and not a rejected one', async () => {
+    const timedOut = await usageOf(async () => Promise.reject(new Error('timeout')));
+    expect(timedOut.v).toMatchObject({ safe: false, error: true });
+    expect(timedOut.seen).toEqual([{ inputTokens: 320, outputTokens: 20 }]);
+    expect((await usageOf(async () => Response.json({ result: { response: 'safe' } }))).seen).toEqual([{ inputTokens: 320, outputTokens: 20 }]);
+    expect((await usageOf(async () => Response.json({ result: { response: 'safe', usage: { prompt_tokens: 9 } } }))).seen).toEqual([{ inputTokens: 9, outputTokens: 0 }]);
+    expect((await usageOf(async () => new Response('', { status: 429 }))).seen).toEqual([]);
   });
 });
 

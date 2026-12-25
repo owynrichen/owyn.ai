@@ -21,8 +21,9 @@ import { createEngine, createSTT, createStreamingSTT, createTTS } from './engine
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
-import { clientIp } from './guard/client-ip.ts';
+import { clientIp, limitKey } from './guard/client-ip.ts';
 import { createContain, installProcessGuards, type ErrorScope } from './guard/contain.ts';
+import { httpsRedirect, securityHeaders } from './guard/headers.ts';
 import { Limiter, type Rejection } from './guard/limits.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
 import { SpendMeter } from './guard/spend.ts';
@@ -206,7 +207,13 @@ function bearerOk(req: IncomingMessage, token: string) {
 }
 
 async function handleRequest(req: IncomingMessage, res: ServerResponse) {
-  const path = (req.url ?? '/').split('?')[0];
+  const path = (req.url ?? '/').split('?')[0]!;
+  for (const [k, v] of Object.entries(securityHeaders(path))) res.setHeader(k, v);
+  const secure = httpsRedirect(req.headers, req.url ?? '/', config.allowedOrigins);
+  if (secure) {
+    res.writeHead(308, { location: secure }).end();
+    return;
+  }
   if (path === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
     return;
@@ -268,7 +275,7 @@ function originAllowed(req: IncomingMessage) {
   return config.allowedOrigins.length === 0 || config.allowedOrigins.includes(req.headers.origin ?? '');
 }
 
-function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'session_length' | 'stt_per_session' | 'bad_frame' | 'slow_reader') {
+function reject(reason: Rejection | 'origin' | 'challenge' | 'closed' | 'rate_per_minute' | 'idle' | 'not_started' | 'session_length' | 'stt_per_session' | 'bad_frame' | 'flood' | 'slow_reader') {
   metrics.rejections.inc({ reason });
 }
 
@@ -277,6 +284,10 @@ let hopHinted = false;
 const MAX_FRAME_BYTES = 1 << 20;
 /** unsent data held for one visitor before the connection is dropped: about two of the longest spoken replies */
 const MAX_BUFFERED_BYTES = 8 << 20;
+/** frames one visitor may send in 10 s: several times what live audio needs (one every 20-60 ms) */
+const MAX_FRAMES_PER_10S = 3000;
+/** streaming STT connections one session may open a minute: false starts included, far above how people talk */
+const MAX_STREAMS_PER_MINUTE = 30;
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
 server.on('upgrade', (req, socket, head) => {
   try {
@@ -304,7 +315,8 @@ function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
       if (err.code?.startsWith('WS_ERR_')) reject('bad_frame');
       else contain('ws', err);
     });
-    const admit = limiter.openSession(addr.ip);
+    const visitor = limitKey(addr.ip);
+    const admit = limiter.openSession(visitor);
     if (!admit.ok) {
       reject(admit.reason);
       const message = admit.reason === 'max_sessions' ? 'Lots of people are talking to Owyn right now. Try again in a few minutes.' : 'Too many open conversations from your network. Close one and try again.';
@@ -313,7 +325,7 @@ function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
       return;
     }
     ws.on('close', admit.release);
-    runSession(ws, addr.ip);
+    runSession(ws, addr.ip, visitor);
   });
 }
 
@@ -355,7 +367,8 @@ function parseMessage(raw: string): ClientMessage | null {
   }
 }
 
-function runSession(ws: WebSocket, ip: string) {
+/** `visitor`: what the per-IP limits count by (limitKey) */
+function runSession(ws: WebSocket, ip: string, visitor: string) {
   const sessionId = randomUUID();
   const writable = () => {
     if (ws.readyState !== ws.OPEN) return false;
@@ -434,7 +447,7 @@ function runSession(ws: WebSocket, ip: string) {
   // the utterance (input.endpoint) unless the client's audio.end comes first, which forces the end of the turn
   type Confirm = { pcm: Buffer; endpoint: 'server' | 'client' } | null;
   type Spec = { text: string; resolve: (c: Confirm) => void };
-  type Stream = { s: StreamingSTTSession; clientEnded: boolean; failed: boolean; final?: (t: string | null) => void; spec?: Spec | null; specs: number };
+  type Stream = { s: StreamingSTTSession; clientEnded: boolean; failed: boolean; final?: (t: string | null) => void; spec?: Spec | null; specs: number; bytes: number; counted?: boolean };
   const specTimes: number[] = [];
   /** drops the stream's speculation, if any */
   const dropSpec = (st: Stream, outcome: 'resumed' | 'mismatch' | 'dropped') => {
@@ -463,14 +476,42 @@ function runSession(ws: WebSocket, ip: string) {
   };
   let stream: Stream | null = null;
   let dropUntilEnd = false; // after input.endpoint: frames in flight until the client's audio.end are dropped
+  const openTimes: number[] = [];
+  /**
+   * Whether to open a paid stream for a new utterance. Streaming spends before the turn is admitted, so the same limits
+   * are checked here first; when one is used up the audio is only kept, and audio.end tells the visitor why.
+   */
+  const mayStream = () => {
+    if (spend.state === 'closed' || sttSeconds >= config.limits.sttSecondsPerSession || !limiter.hasAudio(visitor) || !limiter.hasTurn(visitor)) return false;
+    const now = Date.now();
+    while (turnTimes.length && now - turnTimes[0]! > 60_000) turnTimes.shift();
+    while (openTimes.length && now - openTimes[0]! > 60_000) openTimes.shift();
+    if (turnTimes.length >= config.limits.turnsPerMinute || openTimes.length >= MAX_STREAMS_PER_MINUTE) return false;
+    openTimes.push(now);
+    return true;
+  };
+  const countAudio = (seconds: number) => {
+    sttSeconds += seconds;
+    limiter.addAudio(visitor, seconds);
+  };
+  /** meters what the stream was sent, once, however it ends: answered, cancelled, refused or cut off */
+  const countStream = (st: Stream) => {
+    if (st.counted) return;
+    st.counted = true;
+    const seconds = st.bytes / 2 / inputRate;
+    countAudio(seconds);
+    meter('stt', streamStt!.model, seconds);
+  };
   const openStream = () => {
-    const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false, specs: 0 };
+    const st: Stream = { s: null as unknown as StreamingSTTSession, clientEnded: false, failed: false, specs: 0, bytes: 0 };
     st.s = streamStt!.open(inputRate, (e) => safely('stt_stream', () => onStreamEvent(st, e)), { hold: audioMode === 'ptt' });
     stream = st;
   };
   const closeStream = () => {
-    if (stream) dropSpec(stream, 'dropped');
-    stream?.s.close();
+    if (!stream) return;
+    dropSpec(stream, 'dropped');
+    countStream(stream);
+    stream.s.close();
     stream = null;
   };
   const batchTranscribe = (pcm: Buffer) => {
@@ -490,6 +531,7 @@ function runSession(ws: WebSocket, ip: string) {
     if (e.type === 'resumed') return dropSpec(st, 'resumed');
     if (st.clientEnded) return st.final?.(e.transcript);
     if (st !== stream) return;
+    countStream(st);
     // server-side end of turn: the client stops sending and acknowledges with audio.end
     stream = null;
     dropUntilEnd = true;
@@ -510,7 +552,7 @@ function runSession(ws: WebSocket, ip: string) {
     return true;
   };
 
-  const end = (code: number, message: string, reason: 'idle' | 'session_length') => {
+  const end = (code: number, message: string, reason: 'idle' | 'not_started' | 'session_length') => {
     reject(reason);
     turn?.abort();
     send({ type: 'error', code: 'session_ended', message });
@@ -519,6 +561,11 @@ function runSession(ws: WebSocket, ip: string) {
   const maxTimer = setTimeout(
     () => safely('timer', () => end(CLOSE_CODES.sessionTooLong, 'This conversation has reached its time limit. Start a new one any time.', 'session_length')),
     config.limits.maxSessionSeconds * 1000,
+  );
+  // a connection holds one of MAX_SESSIONS, so it must become a session soon
+  const startTimer = setTimeout(
+    () => persona === null && safely('timer', () => end(CLOSE_CODES.idle, 'Paused while you were away. Say something to pick up again.', 'not_started')),
+    config.limits.startSeconds * 1000,
   );
   let idleTimer: NodeJS.Timeout;
   const touch = () => {
@@ -536,6 +583,7 @@ function runSession(ws: WebSocket, ip: string) {
 
   ws.on('close', () => {
     clearTimeout(maxTimer);
+    clearTimeout(startTimer);
     clearTimeout(idleTimer);
     statusListeners.delete(onState);
     safely('ws', () => {
@@ -544,9 +592,17 @@ function runSession(ws: WebSocket, ip: string) {
       speculation?.abort();
     });
   });
+  let frames = 0;
+  let framesSince = Date.now();
   ws.on('message', (data, isBinary) => {
     // a client may keep sending after the server closed: its session is over
-    if (ws.readyState === ws.OPEN) safely('ws', () => onMessage(data, isBinary));
+    if (ws.readyState !== ws.OPEN) return;
+    const now = Date.now();
+    if (now - framesSince > 10_000) [frames, framesSince] = [0, now];
+    if (++frames > MAX_FRAMES_PER_10S) {
+      reject('flood');
+      ws.terminate();
+    } else safely('ws', () => onMessage(data, isBinary));
   });
   function onMessage(data: RawData, isBinary: boolean) {
     touch();
@@ -563,10 +619,13 @@ function runSession(ws: WebSocket, ip: string) {
       if (!utteranceBytes) {
         prewarm(); // a visitor started talking: warm provider connections for the turn
         engine.prewarm?.();
-        if (streamStt) openStream();
+        if (streamStt && mayStream()) openStream();
       }
       appendUtterance(buf);
-      stream?.s.push(buf);
+      if (stream) {
+        stream.s.push(buf);
+        if (!stream.failed) stream.bytes += buf.length;
+      }
       return;
     }
     const msg = parseMessage(String(data));
@@ -575,7 +634,8 @@ function runSession(ws: WebSocket, ip: string) {
       if (msg.protocol !== PROTOCOL_VERSION) {
         return send({ type: 'error', code: 'protocol', message: `Protocol ${PROTOCOL_VERSION} required; reload the page` });
       }
-      if (starting) return;
+      // once started, the rate and the limits measured with it are fixed
+      if (starting || persona !== null) return;
       starting = true;
       const rate = msg.inputSampleRate;
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
@@ -634,6 +694,7 @@ function runSession(ws: WebSocket, ip: string) {
       const pcm = takeUtterance();
       const st = stream;
       stream = null;
+      if (st) countStream(st);
       if (st && !st.failed && pcm.length) {
         // the client's VAD or push-to-talk ended first: ask the stream for its final transcript now
         st.clientEnded = true;
@@ -662,11 +723,19 @@ function runSession(ws: WebSocket, ip: string) {
     }
   }
 
-  /** Checks the per-session, per-IP and spend limits for a new turn and takes one; false = refused (error sent). */
+  /**
+   * Checks the per-session, per-IP and spend limits for a new turn and takes one; false = refused (error sent).
+   * `audioBytes`: audio still to be transcribed; a streamed utterance was checked when its stream opened.
+   */
   function admit(audioBytes?: number): boolean {
     if (audioBytes !== undefined && sttSeconds + audioBytes / 2 / inputRate > config.limits.sttSecondsPerSession) {
       reject('stt_per_session');
       send({ type: 'error', code: 'rate_limited', message: "That's all the listening I can do this session. You can still type." });
+      return false;
+    }
+    if (audioBytes !== undefined && !limiter.hasAudio(visitor)) {
+      reject('audio_per_ip');
+      send({ type: 'error', code: 'rate_limited', message: "That's a lot of talking for one hour. You can still type." });
       return false;
     }
     if (turn) {
@@ -685,7 +754,7 @@ function runSession(ws: WebSocket, ip: string) {
       send({ type: 'error', code: 'rate_limited', message: 'Slow down a little and try again in a minute' });
       return false;
     }
-    if (!limiter.takeTurn(ip)) {
+    if (!limiter.takeTurn(visitor)) {
       reject('turns_per_ip');
       send({ type: 'error', code: 'rate_limited', message: "That's a lot of questions for one hour. Take a break and come back later." });
       return false;
@@ -712,7 +781,7 @@ function runSession(ws: WebSocket, ip: string) {
     } else if (input.audio.length < inputRate * 2 * 0.2) {
       return send({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
     }
-    if (!spec && !admit('text' in input ? undefined : input.audio.length)) return;
+    if (!spec && !admit('text' in input || input.heard !== undefined ? undefined : input.audio.length)) return;
     const state = spend.state;
 
     const ctl = new AbortController();
@@ -730,7 +799,7 @@ function runSession(ws: WebSocket, ip: string) {
     const commit = spec?.confirm.then((c) => {
       if (speculation === ctl) speculation = null;
       const pcm = c?.pcm;
-      if (!c || !pcm || ctl.signal.aborted || !admit(pcm.length)) {
+      if (!c || !pcm || ctl.signal.aborted || !admit()) {
         ctl.abort();
         return false;
       }
@@ -739,9 +808,6 @@ function runSession(ws: WebSocket, ip: string) {
       wasted = null;
       started = performance.now(); // turn times run from the confirmed end of turn, like a normal turn
       armSlow();
-      const seconds = pcm.length / 2 / inputRate;
-      sttSeconds += seconds;
-      meter('stt', streamStt!.model, seconds);
       metrics.sttStream.inc({ outcome: `${c.endpoint}_endpoint` });
       send({ type: 'transcript.final', text });
       sendMood();
@@ -839,9 +905,8 @@ function runSession(ws: WebSocket, ip: string) {
           return answer();
         }
         const seconds = input.audio.length / 2 / inputRate;
-        sttSeconds += seconds;
+        if (!streamed) countAudio(seconds);
         let heard = input.heard === undefined ? null : await input.heard;
-        if (streamed) meter('stt', streamStt!.model, seconds);
         if (streamed && heard !== null) metrics.sttStream.inc({ outcome: `${input.endpoint}_endpoint` });
         if (heard === null) {
           if (streamed) {

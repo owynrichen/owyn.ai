@@ -5,6 +5,7 @@
 // warns (same approach as wiz-war's clientIp).
 import { BlockList, isIP } from 'node:net';
 import type { IncomingHttpHeaders } from 'node:http';
+import { groups6 } from '../ip.ts';
 
 const lists = new Map<string, BlockList>();
 
@@ -41,4 +42,10 @@ export function clientIp(headers: IncomingHttpHeaders, remote: string | undefine
   const trusted = trustedCidrs.length === 0 || inCidrs(hop, trustedCidrs);
   if (trusted && isIP(cf)) return { ip: cf, trusted: true, hop };
   return { ip: hop, trusted: false, hop };
+}
+
+/** What the per-visitor limits count by: the IPv4 address, or the IPv6 /64 (one home or phone holds a whole /64). */
+export function limitKey(ip: string): string {
+  const g = isIP(ip) === 6 ? groups6(ip) : null;
+  return g ? `${g.slice(0, 4).map((x) => x.toString(16)).join(':')}::/64` : ip;
 }

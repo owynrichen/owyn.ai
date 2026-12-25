@@ -149,9 +149,13 @@ export const config = {
     maxSessions: Number(env('MAX_SESSIONS', '30')),
     maxSessionSeconds: Number(env('MAX_SESSION_SECONDS', '900')),
     idleSeconds: Number(env('IDLE_SECONDS', '180')),
+    // a connection that hasn't started its session (session.start, and the Turnstile check when on) by then is closed
+    startSeconds: Number(env('START_SECONDS', '60')),
     // per-utterance cap (<= MAX_UTTERANCE_SECONDS) and per-session STT budget, in audio seconds
     maxUtteranceSeconds: Number(env('MAX_UTTERANCE_SECONDS', '15')),
     sttSecondsPerSession: Number(env('STT_SECONDS_PER_SESSION', '300')),
+    // the same across an IP's sessions in a sliding hour (cancelled utterances count too)
+    audioSecondsPerIpPerHour: Number(env('STT_SECONDS_PER_IP_PER_HOUR', '900')),
   },
   // Cf-Connecting-Ip is believed only from these hops (the cloudflared host); empty = trust it from anyone (warns)
   trustedProxyCidrs: env('TRUSTED_PROXY_CIDRS')

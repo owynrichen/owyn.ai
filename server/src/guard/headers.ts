@@ -20,7 +20,7 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'content-security-policy': CSP,
   // ignored by browsers over plain http, so local runs are unaffected
   'strict-transport-security': 'max-age=31536000',
@@ -30,6 +30,18 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'permissions-policy': 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), display-capture=()',
   'cross-origin-opener-policy': 'same-origin',
 };
+
+/**
+ * The camera worker runs MediaPipe's loader as text (src/camera/detector.worker.ts), which needs 'unsafe-eval'. A
+ * worker follows the policy its own script is served with, so only it gets that, with nothing but this origin to load
+ * from or talk to.
+ */
+const DETECTOR_WORKER = /^\/assets\/detector\.worker-[\w-]+\.js$/;
+const DETECTOR_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
+
+export function securityHeaders(path: string): Readonly<Record<string, string>> {
+  return DETECTOR_WORKER.test(path) ? { ...SECURITY_HEADERS, 'content-security-policy': DETECTOR_CSP } : SECURITY_HEADERS;
+}
 
 /**
  * Where to send a visitor who reached Cloudflare over plain http (Cf-Visitor says so; Traefik only ever sees http), or

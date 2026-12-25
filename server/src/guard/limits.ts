@@ -4,9 +4,11 @@ export type LimitOptions = {
   sessionsPerIp: number;
   maxSessions: number;
   turnsPerIpPerHour: number;
+  /** audio sent to speech-to-text, whether or not it became a turn */
+  audioSecondsPerIpPerHour: number;
 };
 
-export type Rejection = 'sessions_per_ip' | 'max_sessions' | 'turns_per_ip';
+export type Rejection = 'sessions_per_ip' | 'max_sessions' | 'turns_per_ip' | 'audio_per_ip';
 
 const HOUR = 3_600_000;
 
@@ -14,6 +16,7 @@ export class Limiter {
   private sessions = new Map<string, number>();
   private total = 0;
   private turns = new Map<string, number[]>();
+  private audio = new Map<string, Array<{ at: number; seconds: number }>>();
 
   constructor(private o: LimitOptions, private now: () => number = Date.now) {}
 
@@ -42,6 +45,23 @@ export class Limiter {
     };
   }
 
+  /** whether `ip` has a turn left this hour, without taking it */
+  hasTurn(ip: string): boolean {
+    const t = this.now();
+    return (this.turns.get(ip) ?? []).filter((x) => t - x < HOUR).length < this.o.turnsPerIpPerHour;
+  }
+
+  hasAudio(ip: string): boolean {
+    const t = this.now();
+    return (this.audio.get(ip) ?? []).reduce((n, x) => n + (t - x.at < HOUR ? x.seconds : 0), 0) < this.o.audioSecondsPerIpPerHour;
+  }
+
+  /** Counts audio for `ip` in a sliding hour. */
+  addAudio(ip: string, seconds: number) {
+    const t = this.now();
+    this.audio.set(ip, [...(this.audio.get(ip) ?? []).filter((x) => t - x.at < HOUR), { at: t, seconds }]);
+  }
+
   /** Counts a turn for `ip` in a sliding hour; false when the hourly budget is used up. */
   takeTurn(ip: string): boolean {
     const t = this.now();
@@ -55,7 +75,7 @@ export class Limiter {
     return true;
   }
 
-  /** Drops expired turn windows so the map doesn't grow without bound. */
+  /** Drops expired windows so the maps don't grow without bound. */
   sweep() {
     const t = this.now();
     for (const [ip, list] of this.turns) {
@@ -63,5 +83,6 @@ export class Limiter {
       if (live.length) this.turns.set(ip, live);
       else this.turns.delete(ip);
     }
+    for (const [ip, list] of this.audio) if (list.every((x) => t - x.at >= HOUR)) this.audio.delete(ip);
   }
 }

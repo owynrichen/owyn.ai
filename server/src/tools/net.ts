@@ -9,6 +9,7 @@
 import { BlockList, isIP } from 'node:net';
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns';
 import { Agent, fetch as ufetch } from 'undici';
+import { groups6 } from '../ip.ts';
 
 const v4 = new BlockList();
 for (const [net, bits] of [
@@ -29,22 +30,6 @@ for (const [net, bits] of [
   ['240.0.0.0', 4],
 ] as const)
   v4.addSubnet(net, bits, 'ipv4');
-
-/** the 8 16-bit groups of an IPv6 address (with an embedded dotted v4 tail), or null */
-function groups6(ip: string): number[] | null {
-  let s = ip.toLowerCase().replace(/%.*$/, '');
-  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(s);
-  if (dotted) {
-    const o = dotted[1]!.split('.').map(Number);
-    s = s.slice(0, -dotted[1]!.length) + `${((o[0]! << 8) | o[1]!).toString(16)}:${((o[2]! << 8) | o[3]!).toString(16)}`;
-  }
-  const [head, tail] = s.split('::');
-  const h = head ? head.split(':') : [];
-  const t = tail !== undefined && tail ? tail.split(':') : [];
-  const fill = s.includes('::') ? 8 - h.length - t.length : 0;
-  const all = [...h, ...Array(fill).fill('0'), ...t].map((x) => parseInt(x, 16));
-  return all.length === 8 && all.every((x) => x >= 0 && x <= 0xffff) ? all : null;
-}
 
 /** true for a routable public address; anything unparseable is not public */
 export function isPublicIp(ip: string): boolean {

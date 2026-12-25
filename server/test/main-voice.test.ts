@@ -1,6 +1,6 @@
 // main.ts: voice input (batch and streaming STT), speculation, voice commands, tone and tools.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ServerMessage } from '../../shared/protocol.ts';
+import { PROTOCOL_VERSION, type ServerMessage } from '../../shared/protocol.ts';
 import { createFakes, held, startServer, until, type Client, type TestServer } from './harness/main-server.ts';
 
 let s: TestServer;
@@ -189,6 +189,106 @@ describe('streaming STT', () => {
     c.ws.close();
     await c.closed;
     expect(fakes.llmCalls).toHaveLength(0);
+  });
+});
+
+describe('streaming STT limits', () => {
+  const FLUX = 'owyn_usage_units_total{kind="stt",model="@cf/deepgram/flux"}';
+  async function start(env: Record<string, string> = {}) {
+    const fakes = createFakes();
+    fakes.stream = true;
+    s = await startServer({ PROMETHEUS_METRICS_TOKEN: 't', ...env }, fakes);
+    return { fakes, c: await s.session() };
+  }
+  const streamed = async () => Number((await s.metrics()).split('\n').find((l) => l.startsWith(FLUX))?.split(' ').at(-1) ?? 0);
+  /** speaks and takes it back, as a false start or a client that never means to end the utterance */
+  async function cancelled(c: Client, fakes: ReturnType<typeof createFakes>, seconds = 1) {
+    const n = fakes.streams.length;
+    c.audio(seconds);
+    c.send({ type: 'audio.cancel' });
+    await c.turn(`after ${n}`); // everything before it has been handled
+  }
+
+  it('meters each streamed second once: answered, cancelled, refused or cut off', async () => {
+    const { fakes, c } = await start({ TURNS_PER_MINUTE: '2' });
+    c.audio(1);
+    await until(() => fakes.streams.length === 1);
+    fakes.streams[0]!.emit({ type: 'end', transcript: 'hi' });
+    c.send({ type: 'audio.end' });
+    await c.next('turn.end');
+    expect(await streamed()).toBe(1);
+    await cancelled(c, fakes, 2);
+    expect(await streamed()).toBe(3);
+
+    const other = await s.session();
+    other.audio(1);
+    await until(() => fakes.streams.length === 3);
+    other.ws.close();
+    await other.closed;
+    await until(() => fakes.streams[2]!.closed);
+    expect(await streamed()).toBe(4);
+  });
+
+  it('counts cancelled audio towards the session budget, then opens no more streams', async () => {
+    const { fakes, c } = await start({ STT_SECONDS_PER_SESSION: '2' });
+    await cancelled(c, fakes);
+    await cancelled(c, fakes);
+    expect(fakes.streams).toHaveLength(2);
+    c.audio(1);
+    c.send({ type: 'audio.end' });
+    expect(await c.next('error')).toMatchObject({ code: 'rate_limited', message: expect.stringContaining('type') });
+    expect(fakes.streams).toHaveLength(2);
+    expect(fakes.sttCalls).toBe(0);
+  });
+
+  it('limits audio per visitor and hour across sessions', async () => {
+    const { fakes, c } = await start({ STT_SECONDS_PER_IP_PER_HOUR: '1' });
+    await cancelled(c, fakes);
+    const again = await s.session();
+    again.audio(1);
+    again.send({ type: 'audio.end' });
+    expect(await again.next('error')).toMatchObject({ code: 'rate_limited', message: expect.stringContaining('one hour') });
+    expect(fakes.streams).toHaveLength(1);
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="audio_per_ip"} 1');
+  });
+
+  it.each([
+    ['the turn limit is used up', { TURNS_PER_MINUTE: '1' }],
+    ['the hourly turns are used up', { TURNS_PER_IP_PER_HOUR: '1' }],
+  ])('opens no stream once %s', async (_why, env) => {
+    const { fakes, c } = await start(env as Record<string, string>);
+    await c.turn('typed');
+    c.audio(1);
+    c.send({ type: 'audio.end' });
+    expect((await c.next('error')).code).toBe('rate_limited');
+    expect(fakes.streams).toHaveLength(0);
+    expect(fakes.sttCalls).toBe(0);
+  });
+
+  it('opens no stream while the service is closed', async () => {
+    const { fakes, c } = await start({ DAILY_BUDGET_USD: '0' });
+    c.audio(1);
+    c.send({ type: 'audio.end' });
+    expect((await c.next('error')).code).toBe('closed');
+    expect(fakes.streams).toHaveLength(0);
+  });
+
+  it('caps how many streams a session opens a minute', async () => {
+    const { fakes, c } = await start();
+    for (let i = 0; i < 40; i++) {
+      c.audio(0.01);
+      c.send({ type: 'audio.cancel' });
+    }
+    await c.turn('done');
+    expect(fakes.streams).toHaveLength(30);
+  });
+
+  it('keeps the input rate of the first session.start, so audio is not under-counted', async () => {
+    const { fakes, c } = await start();
+    c.send({ type: 'session.start', protocol: PROTOCOL_VERSION, inputSampleRate: 48000 });
+    await cancelled(c, fakes, 3);
+    expect(await streamed()).toBe(3);
+    expect(c.messages.filter((m) => m.type === 'session.ready')).toHaveLength(1);
   });
 });
 

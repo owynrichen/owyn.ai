@@ -1,5 +1,6 @@
 // main.ts: HTTP routes, the /ws upgrade and admission guards, session timers and shutdown, on a real in-process server.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { request, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +44,24 @@ describe('HTTP', () => {
     expect((await get('/', { method: 'POST' })).status).toBe(404);
     expect((await get('/%2e%2e%2f%2e%2e%2fpackage.json')).status).toBe(404);
     expect((await get('/..%2fpackage.json')).status).toBe(404);
+  });
+
+  it('sends the security headers on every answer and moves plain http to https', async () => {
+    s = await startServer({ STATIC_DIR: staticDir(), ALLOWED_ORIGINS: 'https://127.0.0.1:1' });
+    for (const path of ['/', '/api/config', '/api/health', '/missing.js', '/%']) {
+      const r = await fetch(`${s.http}${path}`);
+      expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+      expect(r.headers.get('x-content-type-options')).toBe('nosniff');
+    }
+    // another host than ours is not redirected (the harness's host isn't in ALLOWED_ORIGINS)
+    expect((await fetch(`${s.http}/`, { headers: { 'cf-visitor': '{"scheme":"http"}' }, redirect: 'manual' })).status).toBe(200);
+  });
+
+  it('redirects a visitor who came over http', async () => {
+    s = await startServer({ STATIC_DIR: staticDir(), ALLOWED_ORIGINS: 'https://owyn.ai' });
+    const res = await new Promise<IncomingMessage>((r) => request({ port: s.port, path: '/x?y=1', headers: { host: 'owyn.ai', 'cf-visitor': '{"scheme":"http"}' } }, r).end());
+    res.resume();
+    expect([res.statusCode, res.headers.location]).toEqual([308, 'https://owyn.ai/x?y=1']);
   });
 
   it('keeps /metrics hidden without a token', async () => {
@@ -96,6 +115,13 @@ describe('upgrade', () => {
     await (await from('203.0.113.1')).start();
   });
 
+  it('counts an IPv6 /64 as one visitor', async () => {
+    s = await startServer({ SESSIONS_PER_IP: '1' });
+    await s.connect({ 'cf-connecting-ip': '2001:db8:1:2::1' });
+    expect((await (await s.connect({ 'cf-connecting-ip': '2001:db8:1:2:ffff::9' })).closed).reason).toBe('sessions_per_ip');
+    await (await s.connect({ 'cf-connecting-ip': '2001:db8:1:3::1' })).start();
+  });
+
   it('ignores Cf-Connecting-Ip from an untrusted hop, and says so once', async () => {
     s = await startServer({ TRUSTED_PROXY_CIDRS: '10.9.9.9/32', SESSIONS_PER_IP: '1' });
     await s.connect({ 'cf-connecting-ip': '203.0.113.1' });
@@ -140,6 +166,25 @@ describe('session lifetime', () => {
     const c = await s.session();
     expect((await c.next('error')).code).toBe('session_ended');
     expect(await c.closed).toEqual({ code: CLOSE_CODES.idle, reason: 'idle' });
+  });
+
+  it('closes a connection that never starts its session, however busy it is', async () => {
+    s = await startServer({ START_SECONDS: '0.2', PROMETHEUS_METRICS_TOKEN: 't' });
+    const c = await s.connect();
+    const started = await s.session();
+    const noise = setInterval(() => c.ws.readyState === c.ws.OPEN && c.send({ type: 'interrupt' }), 30);
+    expect(await c.closed).toEqual({ code: CLOSE_CODES.idle, reason: 'not_started' });
+    clearInterval(noise);
+    await started.turn('still here');
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="not_started"} 1');
+  });
+
+  it('drops a visitor who floods it with frames', async () => {
+    s = await startServer({ PROMETHEUS_METRICS_TOKEN: 't' });
+    const c = await s.session();
+    for (let i = 0; i < 3100; i++) c.send({ type: 'interrupt' });
+    expect((await c.closed).code).toBe(1006);
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="flood"} 1');
   });
 
   it('does not count a reply in progress as idle', async () => {

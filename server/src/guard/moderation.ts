@@ -13,6 +13,10 @@ export interface Moderator {
   check(conversation: ChatMessage[], onUsage?: (u: Usage) => void): Promise<Verdict>;
 }
 
+/** Llama Guard's own prompt (the category list), for estimating a check that reported no usage */
+const TEMPLATE_TOKENS = 220;
+const MAX_TOKENS = 20;
+
 export class WorkersAIModerator implements Moderator {
   constructor(
     private o: { accountId: string; apiKey: string; model: string; timeoutMs?: number; retries?: number },
@@ -46,22 +50,32 @@ export class WorkersAIModerator implements Moderator {
 
   private async once(conversation: ChatMessage[], onUsage?: (u: Usage) => void): Promise<Verdict> {
     const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(this.o.accountId)}/ai/run/${this.o.model}`;
+    let metered = false;
     try {
       const res = await this.fetchImpl(url, {
         method: 'POST',
         signal: AbortSignal.timeout(this.o.timeoutMs ?? 1500),
         headers: { 'content-type': 'application/json', authorization: `Bearer ${this.o.apiKey}` },
-        body: JSON.stringify({ messages: conversation.filter((m) => m.role !== 'system'), max_tokens: 20, temperature: 0 }),
+        body: JSON.stringify({ messages: conversation.filter((m) => m.role !== 'system'), max_tokens: MAX_TOKENS, temperature: 0 }),
       });
-      if (!res.ok) return { safe: false, categories: [], error: true };
+      if (!res.ok) {
+        metered = true; // a rejected request isn't billed
+        return { safe: false, categories: [], error: true };
+      }
       const json = (await res.json()) as {
         result?: { response?: unknown; usage?: { prompt_tokens?: number; completion_tokens?: number } };
       };
       const u = json.result?.usage;
-      if (u && onUsage) onUsage({ inputTokens: u.prompt_tokens ?? 0, outputTokens: u.completion_tokens ?? 0 });
+      if (u) {
+        metered = true;
+        onUsage?.({ inputTokens: u.prompt_tokens ?? 0, outputTokens: u.completion_tokens ?? 0 });
+      }
       return parseVerdict(json.result?.response);
     } catch {
       return { safe: false, categories: [], error: true };
+    } finally {
+      // timed out or no usage in the answer: it may still be billed, so estimate (~4 chars per token)
+      if (!metered) onUsage?.({ inputTokens: TEMPLATE_TOKENS + Math.ceil(conversation.reduce((n, m) => n + m.content.length, 0) / 4), outputTokens: MAX_TOKENS });
     }
   }
 }
