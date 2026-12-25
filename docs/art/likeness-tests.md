@@ -84,14 +84,15 @@ one head with a longer, denser beard: a skin number should not notice.
 | `skin.underBeard.detail` | 0.95 | 0.03 | 0.06 | 0.02 | 0 |
 | `skin.canthus.match` | 0.09 | 0.005 | 0.03 | 0.09 | 0 |
 | `skin.seams` | 0.62 | 0.05 | 0.40 | 0.10 | 0 |
-| `skin.regionTone` | 0.51 | 0.05 | 0.05 | 0.27 | 0.11 |
-| `skin.saturation` | 0.07 | 0.005 | 0.15 | 0.002 | 0.004 |
+| `skin.regionTone` | 0.51 | 0.39 | 0.39 | 0.27 | 0.50 |
+| `skin.saturation` | 0.07 | 0.03 | 0.03 | 0.002 | 0.01 |
 | `eyes.lidEdge` | 0.06 | 0.23 | 0.23 | 0.06 | 0.07 |
-| `hist.moustache` | 0.37 | 1.16 | 1.16 | 0.07 | 0.06 |
+| `hist.moustache` | 0.37 | 0.34 | 0.34 | 0.07 | 0.39 |
 | `hair.scalpGap` | 39 | 32 | 32 | 0 | 0 |
 
-- 36 checks got steadier between equal faces and 15 less steady. Those 15 come from the photo poses and stay small against their limits,
-  except `eyes.lidEdge` and `hist.moustache`. `skin.saturation` now shows how much the exact pose matters.
+- 38 checks got steadier between equal faces and 13 less steady. Those 13 stay small against their limits, except `eyes.lidEdge`.
+- A side-on photo and its render now always show the same cheek: the photo decides which side is turned away. Before, `skin.saturation`
+  jumped by 0.16 when the pose moved by 0.1°.
 - `hair.scalpGap` can't be compared between heads: it counts forehead skin between the fringe hairs (owyn-9ah.86).
 - A busy graphics card costs time, not accuracy: a run beside another suite gave the same 507 numbers as one alone. The two cards
   of the Mac do differ (`beard.edgeJag` by 1.1 mm).

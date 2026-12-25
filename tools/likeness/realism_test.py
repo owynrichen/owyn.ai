@@ -159,6 +159,19 @@ def test_pose_outliers():
     assert turn(robust) < .3 < turn(plain) and w[:5].max() < .1 < w[5:].min()
 
 
+def test_far_side():
+    """A render whose eye corners fall just on the other side of the 25 deg rule still shows its photo's cheek."""
+    lm = np.full((478, 2), 200.0)
+    lm[168], lm[33], lm[263] = (200, 150), (160, 150), (225.5, 150)
+    near = lm.copy()
+    near[263] = (224.5, 150)
+    assert R.far_side(lm) is None and R.far_side(near) == 1
+    lm[50], lm[280] = (150, 220), (206, 220)   # the far cheek almost in line with the nose
+    both, one = (int(R.masks(lm, (400, 400), far=f)["cheek"].sum()) for f in (None, 1))
+    assert both > 1.8 * one > 0
+    assert R.masks(lm, (400, 400), far=-1)["nose"].any()   # the middle of the face has no far side
+
+
 if __name__ == "__main__":
     for k, t in list(globals().items()):
         if k.startswith("test_"):

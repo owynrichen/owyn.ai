@@ -42,7 +42,8 @@ DISCS = {
     "chin": [({199: 1}, .1)],
     "jaw": [({214: .5, 172: .5}, .09), ({434: .5, 397: .5}, .09)],
 }
-CACHE_V = 2   # bump when the photo-against-photo scores change
+MIDLINE = (151, 195, 5, 164, 199)
+CACHE_V = 4   # bump when the photo-against-photo scores change
 SKIN, BEARD = ("forehead", "cheek", "nose", "underEye"), ("moustache", "chin", "jaw")
 
 
@@ -85,23 +86,28 @@ def pt(lm, w):
     return sum(np.array(lm[i], float) * k for i, k in w.items())
 
 
-def masks(lm, shape, yaw=0.0):
-    """Region masks (bool) from 2D landmarks; sides turned away by more than 25 deg are left out."""
+def far_side(lm):
+    """The side of the face turned away by more than 25 deg: -1, 1 or None. It is the one whose eye corner is nearer the nose bridge
+    in the image."""
+    nose, ax = np.array(lm[168], float), np.subtract(lm[IOD[1]], lm[IOD[0]]).astype(float)
+    ax /= np.linalg.norm(ax)
+    dR, dL = (abs(np.dot(np.subtract(lm[i], nose), ax)) for i in (33, 263))
+    return None if min(dR, dL) > .62 * max(dR, dL) else (-1 if dR < dL else 1)
+
+
+def masks(lm, shape, yaw=0.0, far=...):
+    """Region masks (bool) from 2D landmarks, without the `far` side. A render takes it from its photo, so both show the same cheek."""
     h, w = shape
     iod = np.linalg.norm(np.subtract(lm[IOD[1]], lm[IOD[0]])) / max(np.cos(np.radians(min(abs(yaw), 60))), .5)
-    ax = np.subtract(lm[IOD[1]], lm[IOD[0]]).astype(float)
-    ax /= np.linalg.norm(ax)
-    nose = np.array(lm[168], float)
     out = {}
-    # the far side is the one whose eye corner is nearer the nose bridge in the image
-    dR, dL = abs(np.dot(np.subtract(lm[33], nose), ax)), abs(np.dot(np.subtract(lm[263], nose), ax))
-    far = None if min(dR, dL) > .62 * max(dR, dL) else (-1 if dR < dL else 1)
+    if far is ...:
+        far = far_side(lm)
     for r, ds in DISCS.items():
         m = np.zeros((h, w), np.uint8)
         for wts, rad in ds:
             c = pt(lm, wts)
-            side = np.dot(c - nose, ax) / iod
-            if far is not None and abs(side) > .15 and np.sign(side) == far:
+            # by the landmark's own side (left of him from 248 on), not by where it lands in the picture: near the nose that flips
+            if far is not None and min(wts) not in MIDLINE and (min(wts) >= 248) == (far == 1):
                 continue
             cv2.circle(m, tuple(int(round(v)) for v in c), int(round(rad * iod)), 1, -1)
         out[r] = m > 0
@@ -134,10 +140,10 @@ def bands(ch, m, mmpx, native=None):
     return out
 
 
-def region_stats(img, lm, mmpx, yaw, native=None):
+def region_stats(img, lm, mmpx, yaw, native=None, far=...):
     lin = to_lin(img)
     L = lab(lin)
-    M = masks(lm, img.shape[:2], yaw)
+    M = masks(lm, img.shape[:2], yaw, far)
     Y = lin @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     out = {}
     for r in (*SKIN, *BEARD, "lips", "oval"):
@@ -265,7 +271,7 @@ def perceptual(ref, rlm, tst, tlm, yaw, size=512):
     lm2 = (np.asarray(rlm[:468], float) - [ox, oy]) * k
     kt = k * np.linalg.norm(np.subtract(rlm[263], rlm[33])) / np.linalg.norm(np.subtract(tlm[263], tlm[33]))
     b = warp_to(red(T, kt), tlm, lm2, (size, size))
-    M = masks(lm2, (size, size), yaw)
+    M = masks(lm2, (size, size), yaw, far_side(tlm))
     ov = M["oval"]
     b = b * (a[M["cheek"]].mean(0) / np.maximum(b[M["cheek"]].mean(0), 1e-4))
     a, b = to_srgb(a), to_srgb(b)
@@ -768,7 +774,7 @@ def main():
         im = read(p["files"]["rgb"])
         im0, plm, Lp, linp, Mp = ims[n]
         native = ref["stats"][n]["native"]
-        st, L, lin, M = region_stats(im, rlm, p["mmPx"], p["yaw"], native)
+        st, L, lin, M = region_stats(im, rlm, p["mmPx"], p["yaw"], native, far_side(plm))
         ps = ref["stats"][n]["r"]
         row = {}
         for r in (*SKIN, *BEARD):
