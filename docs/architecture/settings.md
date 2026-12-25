@@ -1,6 +1,6 @@
 # Client settings
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 <!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->
 
@@ -136,7 +136,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?beardchin=` | Chin length | number 0.3..2 (step 0.05) | `1.2` | live | advanced | Times the beard length. |
 | `?beardcheeks=` | Cheek and sideburn length | number 0.3..2 (step 0.05) | `0.9` | live | advanced | Times the beard length. |
 | `?beardneck=` | Neck length | number 0.3..2 (step 0.05) | `0.45` | live | advanced | Under the jaw, times the beard length. |
-| `?hairlength=` | Hair length | number 0.5..16 (step 0.05) | `1.55` | live | advanced | Head hair. 1 = as modelled (about 2.5 cm on top); past 1.5 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders). |
+| `?hairlength=` | Hair length | number 0.5..16 (step 0.05) | `1.5` | live | advanced | Head hair. 1 = as modelled (about 2.5 cm on top); past 1.5 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders). |
 | `?hairtop=` | Hair length: top | number 0.25..4 (step 0.05) | `1` | live | advanced | Times the hair length, on top and over the forehead. |
 | `?hairsides=` | Hair length: sides | number 0.25..4 (step 0.05) | `1` | live | advanced | Times the hair length, at the sides. |
 | `?hairback=` | Hair length: back and nape | number 0.25..4 (step 0.05) | `1` | live | advanced | Times the hair length, at the back and nape. |

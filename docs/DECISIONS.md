@@ -527,3 +527,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **CH/SH keep their raised upper lip**, although his stays down: lowering it covers the teeth that make the sound readable.
 - **Only the scan's relief on bare skin is used.** Its lids are shut and its beard is in the way, so lids, nose and mouth stay b10's.
 - **Resting wrinkles are drawn, not photographed**: a third of the crow's feet and the fold is always on, in the client.
+
+- 2026-12-25 — Restore the default hair length to 1.5, the original cards without long strands (owyn-9ah.108) — Owyn found the inexpensive thicker long strands looked too thick. Long hair remains available above 1.5; thinner strands are later work (owyn-9ah.109).

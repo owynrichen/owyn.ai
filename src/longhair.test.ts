@@ -190,9 +190,13 @@ describe('long hair', () => {
     let frame = 0;
     const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
     const long = () => head.children.filter((o) => o.name === 'long-hair') as THREE.Mesh[];
-    setHairLook({ hairLength: 1 });
+    setHairLook(HAIR_LOOK);
     hair.setBeard('high');
+    expect(HAIR_LOOK.hairLength).toBe(1.5);
     expect(long()).toHaveLength(0);
+    setHairLook({ hairLength: 1.55 });
+    draw();
+    expect(long()).toHaveLength(1);
     setHairLook({ hairLength: 8 });
     draw();
     expect((long()[0]!.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(LONG_BY_TIER.high.strands);
