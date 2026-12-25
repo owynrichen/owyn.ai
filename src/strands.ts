@@ -422,7 +422,8 @@ export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float3
   for (let i = 0; i < n; i++) {
     const [u, v, neck, edge] = [set.place[PLACE * i]!, set.place[PLACE * i + 1]!, set.place[PLACE * i + 2]!, set.place[PLACE * i + 3]!];
     const kind = set.kind[i]!;
-    const at = kind === KIND.fringe ? { density: 1, length: look.hairLength } : beardAt(look, u, v, neck, edge, kind === KIND.moustache);
+    // past the cards' range the long strands (src/longhair.ts) take over; the fine hairline stays short
+    const at = kind === KIND.fringe ? { density: 1, length: Math.min(look.hairLength, 1.5) } : beardAt(look, u, v, neck, edge, kind === KIND.moustache);
     const show = (i + 0.5) / n < at.density;
     if (show) last = i + 1;
     mod[3 * i] = Math.min(at.length, set.grow[i]!);
@@ -957,7 +958,7 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
 gl_Position = sMod.y <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
 `;
 
-const STRAND_FRAGMENT_PARS = /* glsl */ `
+export const STRAND_FRAGMENT_PARS = /* glsl */ `
 uniform vec2 hairMel[6];
 uniform float hairSpec;
 uniform vec2 hairWarm; // scalp, beard
@@ -976,7 +977,7 @@ vec3 strandTn, strandSkinN;
 ${MELANIN_GLSL}
 `;
 
-const STRAND_COLOUR = /* glsl */ `
+export const STRAND_COLOUR = /* glsl */ `
 {
   // the moustache is the beard's hair, a shade lighter; the fringe is scalp hair
   vec3 c = vStrandKind < 0.5 ? strandMelanin(hairMel[1]) : vStrandKind < 1.5 ? strandMelanin(mix(hairMel[1], hairMel[2], 0.45))
@@ -994,7 +995,7 @@ const STRAND_COLOUR = /* glsl */ `
 }
 `;
 
-const STRAND_NORMAL = /* glsl */ `
+export const STRAND_NORMAL = /* glsl */ `
 float faceDirection = 1.0;
 strandTn = normalize(vStrandT);
 strandSkinN = normalize(vNormal);
@@ -1010,7 +1011,7 @@ vec3 normal = normalize(mix(strandSkinN, strandFibre, 0.35));
 vec3 nonPerturbedNormal = normal;
 `;
 
-const STRAND_DIRECT = /* glsl */ `
+export const STRAND_DIRECT = /* glsl */ `
 float strandG(float b, float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066 * b); }
 // Marschner-lite (as src/hair.ts, fewer terms): a wrapped, tangent-aware multiple-scattering diffuse, a broad untinted
 // R lobe shifted to the root and a tinted TRT lobe shifted to the tip; short beards are nearly matte

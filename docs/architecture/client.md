@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -32,6 +32,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
+| `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
@@ -855,6 +856,24 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     shadow, `contactNeighbours`). The scalp, hairline and mouth are left out.
   - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
+- **Long, curling hair** (`src/longhair.ts`, owyn-9ah.100; heads with `_shellscalp`): the **Hair length** control runs
+  from 0.5 to 16 (1 = about 2.5 cm on top). Up to 1.5 the scalp cards stretch, as before; past it real strands grow
+  over them (the cards and the hairline fringe stop at 1.5 and stay as the base layer).
+  - *Guides* (CPU, rebuilt only when a length, curl or volume setting changes): a few hundred curves combed back and
+    down, bent by gravity, pushed out of the head (a distance estimate from its vertices and normals, ears and neck
+    included), steered off the face and the front of the neck and behind the ears, and resting on an ellipsoid where
+    the shoulders would be. A curly guide is drawn shorter than its hair (the helix's arc length is the strand length),
+    so curls lift the length.
+  - *Strands* (vertex shader): each follows the nearest guide from its own root, with a helix (curl), gathering into
+    locks, spread and frizz. No offset goes further toward the head than its guide's distance to it.
+  - *Curl by length*: none below **Curls start at** (6 cm, above today's length), full from **Fully curled at**
+    (15 cm); waves first, then coils. **Curl width** (15 mm), **Curl spacing** (32 mm per turn), **Curl clumping**,
+    **Volume**, **Frizz**, **Curl at sides and nape** are the rest of the `hair` settings (URL `?hairlength=8&curlsize=20`;
+    scene editor, *Hair and beard*). The defaults are by eye: nothing is measured from Owyn yet (owyn-9ah.43).
+  - *Motion*: the springs and wind above, larger with length; the part into the head is dropped, so it stays stable.
+  - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
+    strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
+    tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
 - **Brows and lashes** (`src/brows.ts`, every tier; owyn-9ah.81): strands too, in one extra instanced draw
   (`brow-strands`) through the beard's `RootMorph` and shader. The GLB's brow and lash cards only say where they belong,
   so every head with them works with no rebuild; the cards themselves are drawn only in clay (`?clay=1`) or if growing

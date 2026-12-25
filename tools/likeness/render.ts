@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
-import { HAIR_LOOK } from '../../src/hairlook';
+import { HAIR_LOOK, type HairLook } from '../../src/hairlook';
 import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../../src/skin';
@@ -17,7 +17,9 @@ const shading = query.get('shading') ?? 'v1';
 const off = (query.get('off') ?? '').split(',').filter(Boolean); // features to switch off, e.g. off=ao,sss
 
 // ?look=beardLength:1,grey:0: hair and beard settings (src/hairlook.ts) other than the defaults
-setHairLook(Object.fromEntries((query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':')).filter(([k]) => k! in HAIR_LOOK).map(([k, v]) => [k, Number(v)])));
+const queryLook = Object.fromEntries((query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':')).filter(([k]) => k! in HAIR_LOOK).map(([k, v]) => [k, Number(v)]));
+setHairLook(queryLook);
+let shownLook = '{}';
 
 export interface View {
   w: number; // output (crop) size in px
@@ -32,6 +34,7 @@ export interface View {
   clay?: boolean;
   clayHair?: boolean; // clay skin/eyes/teeth, but the hair, lashes and eye bands as shipped (hair review; safe to view)
   morphs?: Record<string, number>;
+  look?: Partial<HairLook>; // hair and beard settings for this view, over ?look=
   background?: number; // default grey; the mouth-hole check renders against magenta
   hideHair?: boolean; // hair cards hidden (the mouth-hole check: far-cheek beard would cover the hole)
   cullHeadBack?: boolean; // head skin single-sided (the GLB's is double-sided: the inside of the shell is not a mouth)
@@ -169,6 +172,11 @@ function setView(v: View) {
     const rest = (eye.userData.rest ??= eye.quaternion.clone()) as THREE.Quaternion;
     eye.quaternion.setFromEuler(new THREE.Euler(-(v.gaze?.pitch ?? 0), v.gaze?.yaw ?? 0, 0, 'YXZ')).multiply(rest);
   }
+  // hair grown after the load (long strands, another tier's) is hidden and shaded like the rest
+  model?.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !original.has(m)) original.set(m, m.material);
+  });
   for (const [mesh, mat] of original) {
     if (v.wrinkles && mesh.name === 'head') setWrinkles(mat as THREE.Material, v.morphs ?? {});
     const hairMesh = isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge || mesh.userData.eyeBand;
@@ -196,6 +204,13 @@ function render(v: View) {
   setView(v);
   setWind(v.wind ?? WIND_PRESETS.off);
   hairCtl?.setTime?.(v.time ?? 0);
+  const look = JSON.stringify(v.look ?? {});
+  if (look !== shownLook) {
+    shownLook = look;
+    setHairLook({ ...HAIR_LOOK, ...queryLook, ...v.look });
+    // the head on screen takes a new look in the frame that draws it; new strands show in the next one
+    renderer.render(scene, camera);
+  }
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
 }

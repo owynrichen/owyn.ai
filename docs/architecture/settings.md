@@ -131,7 +131,15 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?beardchin=` | Chin length | number 0.3..2 (step 0.05) | `1.15` | live | advanced | Times the beard length. |
 | `?beardcheeks=` | Cheek and sideburn length | number 0.3..2 (step 0.05) | `0.7` | live | advanced | Times the beard length. |
 | `?beardneck=` | Neck length | number 0.3..2 (step 0.05) | `0.45` | live | advanced | Under the jaw, times the beard length. |
-| `?hairlength=` | Hair length | number 0.5..1.5 (step 0.05) | `0.9` | live | advanced | Head hair and the fine hairs along the hairline. 1 = as modelled. |
+| `?hairlength=` | Hair length | number 0.5..16 (step 0.05) | `0.9` | live | advanced | Head hair. 1 = as modelled (about 2.5 cm on top); past 1.5 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders). |
+| `?curlonset=` | Curls start at | number 1..25 (step 0.5, cm) | `6` | live | advanced | Strand length where the hair starts to wave. Long hair only. |
+| `?curlfull=` | Fully curled at | number 2..35 (step 0.5, cm) | `15` | live | advanced | Strand length from which it curls fully. |
+| `?curlsize=` | Curl width | number 4..40 (step 1, mm) | `15` | live | advanced | Across one coil; smaller = tighter. |
+| `?curlpitch=` | Curl spacing | number 10..70 (step 1, mm) | `32` | live | advanced | Length of hair per turn; smaller = tighter. |
+| `?curlclump=` | Curl clumping | number 0..1 (step 0.05) | `0.75` | live | advanced | How strongly neighbouring hairs gather into the same lock. |
+| `?curlpoof=` | Volume | number 0..2.5 (step 0.05) | `1` | live | advanced | How far long, curly hair stands off the head. |
+| `?curlfrizz=` | Frizz | number 0..1.5 (step 0.05) | `0.2` | live | advanced | Stray waves and flyaways. |
+| `?curlnape=` | Curl at sides and nape | number 0..2 (step 0.05) | `1.15` | live | advanced | Times the curl on top. |
 | `?hairdark=` | Hair darkness | number 0.1..4 (step 0.05) | `2.2` | live | advanced | Pigment. 1 = measured, higher = darker. |
 | `?hairwarm=` | Hair warmth | number 0..1.6 (step 0.05) | `1.25` | live | advanced | 0 = ash, 1 = measured, higher = more golden. |
 | `?hairtips=` | Hair tips | number -0.8..0.8 (step 0.05) | `-0.2` | live | advanced | Tips lighter (+) or darker (-) than the roots. |

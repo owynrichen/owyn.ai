@@ -1,0 +1,185 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { setHairLook, setupHair, setWind, WIND_PRESETS } from './hair';
+import { HAIR_LOOK, type HairLook } from './hairlook';
+import { curlAmount, curlOffset, curlShrink, drawnPitch, growLongHair, HeadCollider, LONG_BY_TIER, makeLongHair, regionOf, settleGuides, TOP_LENGTH, type LongHair } from './longhair';
+import { synthHead } from './test/synth-head';
+
+/** The synthetic head with a scalp on top and behind, as `_shellscalp` marks it. */
+function scalped(scale = 1) {
+  const root = synthHead();
+  const head = root.getObjectByName('head') as THREE.Mesh;
+  const g = head.geometry;
+  const p = g.getAttribute('position');
+  const scalp = new Float32Array(p.count), dens = g.getAttribute('_beard') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > 0.17 || (p.getZ(i) < -0.04 && p.getY(i) > 0.08)) {
+      scalp[i] = 1;
+      dens.setX(i, 0.9);
+    }
+  }
+  g.setAttribute('_shellscalp', new THREE.BufferAttribute(scalp, 1));
+  if (scale !== 1) {
+    g.scale(1 / scale, 1 / scale, 1 / scale);
+    head.scale.setScalar(scale);
+    root.updateMatrixWorld(true);
+  }
+  return { root, head };
+}
+const small = { ...LONG_BY_TIER.mid, strands: 600, guides: 60 };
+const look = (o: Partial<HairLook>): HairLook => ({ ...HAIR_LOOK, ...o });
+
+describe('curls', () => {
+  it('stay away at today’s length and set in past the onset', () => {
+    expect(curlAmount(TOP_LENGTH * HAIR_LOOK.hairLength, HAIR_LOOK.curlOnset, HAIR_LOOK.curlFull)).toBe(0);
+    expect(curlAmount(TOP_LENGTH * 1.5, HAIR_LOOK.curlOnset, HAIR_LOOK.curlFull)).toBe(0);
+    const mid = curlAmount(0.1, 6, 15);
+    expect(mid).toBeGreaterThan(0.1);
+    expect(mid).toBeLessThan(0.9);
+    expect(curlAmount(0.3, 6, 15)).toBe(1);
+    expect(curlAmount(0.3, 20, 10)).toBe(1); // full below onset: still an onset, not nonsense
+  });
+
+  it('coil round the lock, shorten what hangs, and loosen where there are too few segments', () => {
+    expect(curlShrink(0, 0.015, 0.03)).toBe(1);
+    expect(curlShrink(1, 0.015, 0.03)).toBeCloseTo(0.537, 2);
+    expect(curlShrink(1, 0.008, 0.03)).toBeGreaterThan(curlShrink(1, 0.015, 0.03));
+    expect(Math.hypot(...curlOffset(0.1, 0, 0.015, 0.03, 1))).toBe(0);
+    expect(Math.hypot(...curlOffset(0, 1, 0.015, 0.03, 1))).toBe(0); // straight at the root
+    const radii = Array.from({ length: 40 }, (_, i) => Math.hypot(...curlOffset(0.05 + i * 0.001, 1, 0.015, 0.03, 0)));
+    expect(Math.max(...radii)).toBeGreaterThan(0.01);
+    expect(Math.max(...radii)).toBeLessThanOrEqual(0.0075 * 1.7 + 1e-9);
+    expect(drawnPitch(0.1, 0.03, 40)).toBe(0.03);
+    expect(drawnPitch(0.4, 0.03, 16)).toBe(0.125);
+  });
+
+  it('vary by region', () => {
+    const top = regionOf(0, 0.1, -0.07, 1.4), side = regionOf(0.07, 0, -0.04, 1.4), nape = regionOf(0, -0.02, -0.15, 1.4);
+    expect(top.curl).toBe(1);
+    expect(nape.curl).toBeCloseTo(1.4);
+    expect(side.length).toBeLessThan(top.length);
+  });
+});
+
+describe('long hair', () => {
+  it('needs the scalp maps, and works in metres whatever the node scale', () => {
+    expect(growLongHair(synthHead().getObjectByName('head') as THREE.Mesh, small)).toBeNull();
+    const empty = scalped();
+    (empty.head.geometry.getAttribute('_shellscalp').array as Float32Array).fill(0);
+    expect(growLongHair(empty.head, small)).toBeNull();
+    const a = growLongHair(scalped().head, small)!, b = growLongHair(scalped(0.16).head, small)!;
+    expect(a.roots.length).toBe(600);
+    expect(a.guides.length).toBe(60);
+    for (const h of [a, b]) for (const r of h.roots) expect(r.p.y > 0.07).toBe(true);
+    expect(b.roots[0]!.p.distanceTo(a.roots[0]!.p)).toBeLessThan(1e-4);
+  });
+
+  const points = (h: LongHair, l: HairLook) => {
+    const s = settleGuides(h, l), K = h.tier.points;
+    return { s, guide: (g: number) => Array.from({ length: K }, (_, k) => new THREE.Vector3().fromArray(s.data, 8 * (g * K + k))) };
+  };
+
+  it('grows with the length, curls past the onset, lifts with volume', () => {
+    const h = growLongHair(scalped().head, small)!;
+    const short = points(h, look({ hairLength: 2 })), long = points(h, look({ hairLength: 12 }));
+    expect(Math.max(...short.s.curl)).toBe(0);
+    expect(Math.max(...long.s.length)).toBeGreaterThan(5 * Math.max(...short.s.length));
+    expect(Math.min(...long.s.curl)).toBeGreaterThan(0.9);
+    const drawn = (p: ReturnType<typeof points>, g: number) => p.guide(g).reduce((a, q, k, all) => a + (k ? q.distanceTo(all[k - 1]!) : 0), 0) / p.s.length[g]!;
+    const straight = points(h, look({ hairLength: 12, curlOnset: 40, curlFull: 45 }));
+    expect(drawn(long, 3)).toBeLessThan(0.7 * drawn(straight, 3));
+    const off = (p: ReturnType<typeof points>) => h.guides.reduce((a, _, g) => a + Math.max(p.s.data[8 * (g * small.points + 5) + 3]!, 0), 0);
+    expect(off(points(h, look({ hairLength: 8, curlPoof: 2 })))).toBeGreaterThan(1.3 * off(points(h, look({ hairLength: 8, curlPoof: 0 }))));
+  });
+
+  it('never goes into the head, off the face and above the shoulders', () => {
+    const h = growLongHair(scalped().head, small)!;
+    const n = new THREE.Vector3();
+    for (const l of [look({ hairLength: 16 }), look({ hairLength: 6, curlPoof: 0 }), look({ hairLength: 12, curlOnset: 40, curlFull: 45 })]) {
+      const { guide } = points(h, l);
+      h.guides.forEach((_, g) => {
+        for (const p of guide(g).slice(1)) {
+          expect(h.collider.distance(p.x, p.y, p.z, n)).toBeGreaterThan(-0.004);
+          if (p.z > h.eye[2]! - 0.02 && p.y < h.eye[1]! && p.y > h.eye[1]! - 0.1) expect(Math.abs(p.x)).toBeGreaterThan(0.03);
+        }
+      });
+    }
+  });
+
+  it('collides: pushes points out, leaves far ones alone and steers off face and ears', () => {
+    const h = growLongHair(scalped().head, small)!;
+    const c: HeadCollider = h.collider, n = new THREE.Vector3();
+    expect(c.distance(1, 1, 1, n)).toBe(Infinity);
+    const inside = new THREE.Vector3(0, 0.2, 0);
+    c.push(inside, 0.002);
+    expect(c.distance(inside.x, inside.y, inside.z, n)).toBeGreaterThan(0.001);
+    const low = new THREE.Vector3(0.02, c.bottom - 0.05, -0.02);
+    c.push(low, 0);
+    expect(low.y).toBeGreaterThan(c.bottom - 0.05);
+    const dir = new THREE.Vector3();
+    c.steer(new THREE.Vector3(0.02, 0.11, 0.09), 1, dir);
+    expect(dir.x).toBeGreaterThan(0);
+    expect(dir.z).toBeLessThan(0);
+    expect(c.ears).toHaveLength(2);
+  });
+
+  it('keeps each tier’s budget, with a card fallback on low', () => {
+    const verts = (t: (typeof LONG_BY_TIER)['high']) => t.strands * 2 * (t.segments + 1);
+    expect(verts(LONG_BY_TIER.high)).toBeLessThan(1.2e6);
+    expect(verts(LONG_BY_TIER.mid)).toBeLessThan(4e5);
+    expect(verts(LONG_BY_TIER.low)).toBeLessThan(3e4);
+    expect(LONG_BY_TIER.low.cards && !LONG_BY_TIER.mid.cards).toBe(true);
+    for (const t of Object.values(LONG_BY_TIER)) expect(t.guides * t.points * 2).toBeLessThan(256 * 256);
+  });
+
+  it('is one draw that only re-lays the guides when the shape changes', () => {
+    const { head } = scalped();
+    const long = makeLongHair(head, small, {})!;
+    expect(head.children).toContain(long.mesh);
+    long.setLook(look({ hairLength: 6 }));
+    const first = long.settled;
+    long.setLook(look({ hairLength: 6, curlClump: 0.1, curlFrizz: 1 }));
+    expect(long.settled).toBe(first);
+    long.setLook(look({ hairLength: 7 }));
+    expect(long.settled).not.toBe(first);
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+    const mat = long.mesh.material as THREE.MeshStandardMaterial;
+    mat.onBeforeCompile(shader as never, null as never);
+    expect(shader.vertexShader).toContain('hairSpringOffset(hf');
+    expect(shader.fragmentShader).toContain('RE_Direct_Strand');
+    long.mesh.onBeforeRender({ getRenderTarget: () => null, getDrawingBufferSize: (v: THREE.Vector2) => v.set(10, 600) } as never, null as never, null as never, null as never, null as never, null as never);
+    long.dispose();
+    expect(head.children).not.toContain(long.mesh);
+    expect(makeLongHair(synthHead().getObjectByName('head') as THREE.Mesh, small, {})).toBeNull();
+  });
+
+  it('comes and goes with the length and tier, and stays stable when the head shakes', () => {
+    vi.useFakeTimers();
+    const { root, head } = scalped();
+    const hair = setupHair(root, { reducedMotion: false })!;
+    const scalp = root.getObjectByName('hair') as THREE.Mesh;
+    let frame = 0;
+    const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
+    const long = () => head.children.filter((o) => o.name === 'long-hair') as THREE.Mesh[];
+    hair.setBeard('high');
+    expect(long()).toHaveLength(0);
+    setHairLook({ hairLength: 8 });
+    draw();
+    expect((long()[0]!.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(LONG_BY_TIER.high.strands);
+    hair.setBeard('low');
+    expect((long()[0]!.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(LONG_BY_TIER.low.strands);
+    setWind(WIND_PRESETS.fan);
+    for (let i = 0; i < 240; i++) {
+      vi.setSystemTime(i * 16);
+      root.position.x = 0.05 * Math.sin(i * 1.7);
+      root.updateMatrixWorld(true);
+      hair.update(scalp.matrixWorld);
+      for (const b of hair.uniforms.hairBend.value) expect(b.length()).toBeLessThanOrEqual(0.005 + 1e-9);
+    }
+    hair.setBeard('off');
+    expect(long()).toHaveLength(0);
+    setHairLook({ hairLength: HAIR_LOOK.hairLength });
+    setWind(WIND_PRESETS.off);
+    vi.useRealTimers();
+  }, 30000); // builds three tiers' strands: slow under coverage
+});

@@ -1,0 +1,542 @@
+import * as THREE from 'three';
+import { HAIR_SPRING_GLSL } from './hair';
+import { smooth, type HairLook } from './hairlook';
+import { eyeMid, rng, STRAND_COLOUR, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
+import { WIND_GLSL } from './wind';
+
+/*
+ * Long, curling scalp hair (owyn-9ah.100; docs/architecture/client.md § Hair). Above LONG_FROM on the hair-length
+ * control the scalp grows real strands over the cards: a few hundred guide curves are settled on the CPU (gravity,
+ * collision with the head, ears, neck, face and a shoulder proxy) whenever length or volume change, and thousands of
+ * strands follow them in the vertex shader, which adds the curl (helix around the guide), clumping and frizz from
+ * uniforms. Hair curls only past the curl onset length, so today's short hair is untouched. Springs and wind
+ * (src/hair.ts, src/wind.ts) move the tips; the part of any offset that would enter the head is dropped.
+ */
+
+/** Length factor of the cards where the strands start (the cards' own range ends here). */
+export const LONG_FROM = 1.5;
+/** Strand length on top at hair length 1, metres. */
+export const TOP_LENGTH = 0.025;
+
+export interface LongTier {
+  strands: number;
+  segments: number;
+  guides: number;
+  points: number;
+  /** m, root width */
+  width: number;
+  /** a few hundred wide ribbons cut into strands by the fragment shader (card fallback) */
+  cards: boolean;
+}
+export const LONG_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
+  high: { strands: 14000, segments: 40, guides: 340, points: 20, width: 0.00032, cards: false },
+  mid: { strands: 6500, segments: 28, guides: 280, points: 16, width: 0.0005, cards: false },
+  low: { strands: 750, segments: 16, guides: 200, points: 12, width: 0.0045, cards: true },
+};
+
+/** How curled a strand of `len` metres is: 0 up to the onset length, 1 from the full length (settings in cm). */
+export const curlAmount = (len: number, onsetCm: number, fullCm: number) => smooth(onsetCm / 100, Math.max(fullCm, onsetCm + 0.5) / 100, len);
+
+/** Axial length per arc length of a helix of this diameter and pitch (m): curly hair hangs shorter than it is. */
+export function curlShrink(c: number, diameter: number, pitch: number) {
+  const k = (Math.PI * diameter * c) / pitch;
+  return 1 / Math.sqrt(1 + k * k);
+}
+
+/** The pitch drawn: a ribbon needs about five segments per turn, so long hair on few segments curls looser. */
+export const drawnPitch = (len: number, pitch: number, segments: number) => Math.max(pitch, (len * 5) / segments);
+
+/** Offset of the curl from the guide at arc length `arc`, along (outward, sideways); the CPU copy of the shader's maths. */
+export function curlOffset(arc: number, c: number, diameter: number, pitch: number, phase: number): [number, number] {
+  const env = c * smooth(0.005, 0.035, arc), r = (diameter / 2) * env, th = (2 * Math.PI * arc) / pitch + phase;
+  return [r * (Math.cos(th) + 0.7), r * Math.sin(th) * smooth(0.25, 0.9, c)];
+}
+
+/** Length factor and curl factor by where the root is (metres from the midpoint between the eyes). */
+export function regionOf(x: number, y: number, z: number, nape: number): { length: number; curl: number; top: number } {
+  const top = smooth(0.035, 0.075, y);
+  const back = smooth(-0.07, -0.13, z) * (1 - top);
+  const front = smooth(-0.035, -0.005, z) * top;
+  const side = (1 - top) * (1 - back);
+  return { length: 1 - 0.2 * side - 0.12 * back - 0.25 * front, curl: 1 + (nape - 1) * (1 - top), top };
+}
+
+// ---- collisions -------------------------------------------------------------------------------------------------
+
+/** Signed distance to the head from its vertices and normals (metres), good to a few mm near the surface. */
+export class HeadCollider {
+  private cell = 0.012;
+  private grid = new Map<number, number[]>();
+  /** the ears' centres (one per side) and the lowest point of the head */
+  readonly ears: THREE.Vector3[] = [];
+  readonly bottom: number;
+  private shoulder: { y: number; z: number };
+
+  constructor(private pos: Float32Array, private nrm: Float32Array, private eye: readonly number[]) {
+    let bottom = Infinity, xMax = 0;
+    const n = pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      bottom = Math.min(bottom, pos[3 * i + 1]!);
+      xMax = Math.max(xMax, Math.abs(pos[3 * i]!));
+      const k = this.key(Math.floor(pos[3 * i]! / this.cell), Math.floor(pos[3 * i + 1]! / this.cell), Math.floor(pos[3 * i + 2]! / this.cell));
+      (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(i);
+    }
+    this.bottom = bottom;
+    for (const sx of [-1, 1]) {
+      const at = new THREE.Vector3();
+      let m = 0;
+      for (let i = 0; i < n; i++) {
+        if (pos[3 * i]! * sx < xMax - 0.012 || Math.abs(pos[3 * i + 1]! - eye[1]!) > 0.06) continue;
+        at.add(new THREE.Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]));
+        m++;
+      }
+      if (m) this.ears.push(at.divideScalar(m));
+    }
+    let z = 0, m = 0;
+    for (let i = 0; i < n; i++) if (pos[3 * i + 1]! < bottom + 0.03) (z += pos[3 * i + 2]!), m++;
+    this.shoulder = { y: bottom - 0.06, z: m ? z / m : eye[2]! - 0.08 };
+  }
+
+  private key(x: number, y: number, z: number) {
+    return (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
+  }
+
+  /** Distance outward from the surface (negative inside, Infinity far away) and the normal there, into `n`. */
+  distance(x: number, y: number, z: number, n: THREE.Vector3): number {
+    const c = this.cell;
+    const cx = Math.floor(x / c), cy = Math.floor(y / c), cz = Math.floor(z / c);
+    let best = -1, d2 = Infinity;
+    for (let r = 1; r <= 3 && (best < 0 || d2 > (r - 1) * (r - 1) * c * c); r++) {
+      for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) for (let dz = -r; dz <= r; dz++) {
+        if (r > 1 && Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) < r) continue; // the shell only
+        for (const i of this.grid.get(this.key(cx + dx, cy + dy, cz + dz)) ?? []) {
+          const e = (this.pos[3 * i]! - x) ** 2 + (this.pos[3 * i + 1]! - y) ** 2 + (this.pos[3 * i + 2]! - z) ** 2;
+          if (e < d2) (d2 = e), (best = i);
+        }
+      }
+    }
+    if (best < 0) return Infinity;
+    n.set(this.nrm[3 * best]!, this.nrm[3 * best + 1]!, this.nrm[3 * best + 2]!);
+    return (x - this.pos[3 * best]!) * n.x + (y - this.pos[3 * best + 1]!) * n.y + (z - this.pos[3 * best + 2]!) * n.z;
+  }
+
+  /**
+   * Where the hair should drift to from `p`, added to its direction: off the face (sideways, `side` = the half of the
+   * head it grows on) and behind the ears.
+   */
+  steer(p: THREE.Vector3, side: number, dir: THREE.Vector3) {
+    const [ex, ey, ez] = this.eye as [number, number, number];
+    const y = p.y - ey;
+    // the face and the front of the neck
+    const front = smooth(ez - 0.075, ez - 0.035, p.z) * smooth(0.06, 0.035, y) * smooth(-0.3, -0.24, y);
+    const inward = smooth(0.1, 0.06, Math.abs(p.x - ex));
+    dir.x += side * 0.9 * front * inward;
+    dir.z -= 0.6 * front * inward;
+    for (const ear of this.ears) {
+      if ((ear.x - ex) * (p.x - ex) <= 0) continue;
+      const near = smooth(0.06, 0.025, Math.hypot(p.y - ear.y - 0.01, p.z - ear.z));
+      if (p.z > ear.z - 0.035) dir.z -= 0.8 * near;
+    }
+  }
+
+  /** Moves `p` out of the head (keeping the gap `clear`) and off the shoulders. */
+  push(p: THREE.Vector3, clear: number) {
+    const [ex] = this.eye as [number];
+    const n = new THREE.Vector3();
+    for (let k = 0; k < 3; k++) {
+      const d = this.distance(p.x, p.y, p.z, n);
+      if (d >= clear) break;
+      p.addScaledVector(n, clear - d);
+    }
+    // shoulders: the top of an ellipsoid under the neck; hair comes to rest on it
+    const s = this.shoulder;
+    const flat = ((p.x - ex) / 0.23) ** 2 + ((p.z - s.z) / 0.12) ** 2;
+    if (flat < 1) {
+      const top = s.y + 0.06 * Math.sqrt(1 - flat);
+      if (p.y < top) p.y = top;
+    }
+  }
+}
+
+// ---- guides and strands -----------------------------------------------------------------------------------------
+
+export interface Root {
+  p: THREE.Vector3; // m, head-local axes
+  n: THREE.Vector3;
+}
+
+export interface LongHair {
+  tier: LongTier;
+  unit: number; // m per head-local unit
+  roots: Root[]; // one per strand
+  guides: Root[];
+  guideOf: Uint16Array; // nearest guide per strand
+  eye: number[]; // m
+  collider: HeadCollider;
+}
+
+/** Scalp roots, guides and the collider of a head. Null without the scalp maps (`_shellscalp`). */
+export function growLongHair(head: THREE.Mesh, tier: LongTier, seed = 100): LongHair | null {
+  const g = head.geometry;
+  const sA = g.getAttribute('_shellscalp'), dA = g.getAttribute('_beard'), pA = g.getAttribute('position'), nA = g.getAttribute('normal'), idx = g.index;
+  if (!sA || !dA || !pA || !nA || !idx) return null;
+  const unit = (Math.abs(head.scale.x) + Math.abs(head.scale.y) + Math.abs(head.scale.z)) / 3 || 1;
+  const nv = pA.count;
+  const pos = new Float32Array(3 * nv), nrm = new Float32Array(3 * nv), dens = new Float32Array(nv);
+  const v = new THREE.Vector3();
+  const box = new THREE.Box3();
+  for (let i = 0; i < nv; i++) {
+    v.fromBufferAttribute(pA, i).multiplyScalar(unit).toArray(pos, 3 * i);
+    box.expandByPoint(v);
+    v.fromBufferAttribute(nA, i).normalize().toArray(nrm, 3 * i);
+  }
+  const mid = box.getCenter(new THREE.Vector3());
+  for (let i = 0; i < nv; i++) {
+    // the maps also mark a few vertices of the mouth's inside as scalp
+    const inner = Math.abs(pos[3 * i]!) <= 0.035 && pos[3 * i + 1]! <= mid.y && pos[3 * i + 2]! >= mid.z;
+    if (sA.getX(i) > 0.5 && !inner) dens[i] = Math.min(Math.max(dA.getX(i), 0), 1);
+  }
+  const eye = eyeMid(head).map((x) => x * unit);
+  const collider = new HeadCollider(pos, nrm, eye);
+
+  const tris: number[] = [], cum: number[] = [];
+  let total = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (let t = 0; t < idx.count; t += 3) {
+    const [i, j, k] = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+    const d = (dens[i]! + dens[j]! + dens[k]!) / 3;
+    if (d <= 0.02) continue;
+    a.fromArray(pos, 3 * i);
+    const area = e1.fromArray(pos, 3 * j).sub(a).cross(e2.fromArray(pos, 3 * k).sub(a)).length() / 2;
+    if (area <= 0) continue;
+    total += area * d;
+    tris.push(i, j, k);
+    cum.push(total);
+  }
+  if (!cum.length) return null;
+  const R = rng(seed);
+  const roots: Root[] = [];
+  for (let s = 0; s < tier.strands; s++) {
+    // stratified over the area, so no clots or holes
+    const want = ((s + R()) / tier.strands) * total;
+    let lo = 0, hi = cum.length - 1;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (cum[m]! < want) lo = m + 1;
+      else hi = m;
+    }
+    let u = R(), w = R();
+    if (u + w > 1) [u, w] = [1 - u, 1 - w];
+    const [i, j, k] = [tris[3 * lo]!, tris[3 * lo + 1]!, tris[3 * lo + 2]!];
+    const at = (arr: Float32Array, out: THREE.Vector3) =>
+      out.set(0, 0, 0).addScaledVector(a.fromArray(arr, 3 * i), 1 - u - w).addScaledVector(b.fromArray(arr, 3 * j), u).addScaledVector(c.fromArray(arr, 3 * k), w);
+    roots.push({ p: at(pos, new THREE.Vector3()), n: at(nrm, new THREE.Vector3()).normalize() });
+  }
+  // shuffled; the first are the guides, spread as evenly as the strata they came from
+  const order = roots.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(R() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  const step = roots.length / Math.min(tier.guides, roots.length);
+  const guides = Array.from({ length: Math.min(tier.guides, roots.length) }, (_, i) => roots[Math.floor(i * step)]!);
+  const guideOf = new Uint16Array(roots.length);
+  roots.forEach((r, i) => {
+    let best = Infinity;
+    guides.forEach((q, k) => {
+      const e = r.p.distanceToSquared(q.p);
+      if (e < best) (best = e), (guideOf[i] = k);
+    });
+  });
+  return { tier, unit, roots: order.map((i) => roots[i]!), guides, guideOf: Uint16Array.from(order, (i) => guideOf[i]!), eye, collider };
+}
+
+export interface Settled {
+  /** per guide and point: position (m), distance to the head; outward normal, 0 */
+  data: Float32Array;
+  /** per guide: arc length (m) and curl 0..1 */
+  length: Float32Array;
+  curl: Float32Array;
+}
+
+/** Lays the guides down for this look: comb, gravity, the lift of curls, and collisions. */
+export function settleGuides(h: LongHair, look: HairLook): Settled {
+  const { guides, collider, eye, tier } = h;
+  const K = tier.points;
+  const data = new Float32Array(guides.length * K * 8), length = new Float32Array(guides.length), curl = new Float32Array(guides.length);
+  const p = new THREE.Vector3(), prev = new THREE.Vector3(), dir = new THREE.Vector3(), comb = new THREE.Vector3(), n = new THREE.Vector3();
+  const R = rng(7);
+  guides.forEach((root, g) => {
+    const [x, y, z] = [root.p.x - eye[0]!, root.p.y - eye[1]!, root.p.z - eye[2]!];
+    const region = regionOf(x, y, z, look.curlNape);
+    const len = TOP_LENGTH * look.hairLength * region.length * (0.9 + 0.2 * R());
+    const c = Math.min(curlAmount(len, look.curlOnset, look.curlFull) * region.curl, 1);
+    const axial = len * curlShrink(c, look.curlSize / 1000, look.curlPitch / 1000);
+    const layer = R();
+    const side = Math.sign(x) || 1;
+    // no parting down the middle: hair near the midline goes straight back
+    const part = side * smooth(0.005, 0.045, Math.abs(x));
+    length[g] = len;
+    curl[g] = c;
+    // combed back off the forehead and down over the sides and back
+    comb.set(part * (0.35 + 0.5 * region.top), -0.25 - 0.75 * (1 - region.top), -1);
+    comb.addScaledVector(root.n, -comb.dot(root.n)).normalize();
+    dir.copy(comb).addScaledVector(root.n, 0.3 + (0.15 + 0.4 * c) * look.curlPoof).normalize();
+    p.copy(root.p);
+    const ds = axial / (K - 1);
+    const lift = 0.002 + look.curlPoof * (0.003 + 0.011 * c);
+    for (let k = 0; k < K; k++) {
+      const arc = k * ds;
+      if (k) {
+        prev.copy(p);
+        // gravity bends it over; curls hold their shape more
+        dir.y -= (1 - 0.45 * c) * smooth(0, 0.045, arc) * Math.min(ds / 0.009, 1.5);
+        dir.normalize();
+        if (arc > 0.015) collider.steer(p, side, dir);
+        dir.normalize();
+        // no lock stands straight up off the forehead
+        dir.y = Math.min(dir.y, 0.4);
+        p.addScaledVector(dir, ds);
+        const clear = 0.0012 + layer * lift * smooth(0, 0.035, arc);
+        collider.push(p, clear);
+        // keep the length, then clear the surface again
+        dir.subVectors(p, prev);
+        if (dir.lengthSq() < 1e-12) dir.set(0, -1, 0);
+        p.copy(prev).addScaledVector(dir.normalize(), ds);
+        collider.push(p, clear);
+      }
+      let d = collider.distance(p.x, p.y, p.z, n);
+      if (d === Infinity) {
+        d = 0.05;
+        n.set(p.x - eye[0]!, 0, p.z - eye[2]! + 0.09).normalize();
+      }
+      const o = 8 * (g * K + k);
+      data.set([p.x, p.y, p.z, Math.max(d, 0), n.x, n.y, n.z, 0], o);
+    }
+  });
+  return { data, length, curl };
+}
+
+// ---- drawing ----------------------------------------------------------------------------------------------------
+
+const TEX_W = 256;
+
+const VERTEX_PARS = /* glsl */ `
+uniform highp sampler2D longTex;
+uniform float longViewH;
+uniform float longUnit;
+uniform float hairGain;
+uniform vec4 longCurl; // diameter (m), pitch (m), clump, frizz
+uniform vec2 longMore; // volume, segments
+${WIND_GLSL}
+attribute vec3 lRoot;
+attribute vec4 lInfo; // guide, length (m), curl, random
+attribute vec4 lLook; // width (m), brightness, layer, how much the top thins
+varying vec3 vStrandT;
+varying float vStrandAo;
+varying float vStrandShade;
+varying float vStrandAcross;
+varying float vStrandS;
+flat varying float vStrandGrey;
+flat varying float vStrandKind;
+varying float vStrandFine;
+flat varying float vLongSeed;
+vec4 longTexel(int i) { return texelFetch(longTex, ivec2(i % ${TEX_W}, i / ${TEX_W}), 0); }
+float longSmooth(float a, float b, float x) { return smoothstep(a, b, x); }
+float longHash(float n) { return fract(sin(n) * 43758.5453); }
+`;
+
+const VERTEX = /* glsl */ `
+float strandS = position.y;
+int gi = int(lInfo.x + 0.5);
+float f = strandS * float(LONG_POINTS - 1);
+int k = int(min(floor(f), float(LONG_POINTS - 2)));
+float t = f - float(k);
+int at = 2 * (gi * LONG_POINTS + k);
+vec4 p0 = longTexel(at), p1 = longTexel(at + 2);
+vec3 guide = mix(p0.xyz, p1.xyz, t);
+float room = mix(p0.w, p1.w, t);
+vec3 outN = normalize(mix(longTexel(at + 1).xyz, longTexel(at + 3).xyz, t));
+vec3 tang = normalize(p1.xyz - p0.xyz + 1e-7);
+vec3 sideV = normalize(cross(tang, outN) + 1e-5);
+vec3 upV = cross(sideV, tang);
+if (dot(upV, outN) < 0.0) upV = -upV;
+float c = lInfo.z, len = lInfo.y, arc = strandS * len;
+float h1 = longHash(lInfo.w * 91.7), h2 = longHash(lInfo.w * 47.3 + 1.0), h3 = longHash(lInfo.w * 13.1 + 2.0);
+float guideSeed = longHash(float(gi) * 17.31);
+// the strand's own root, drawn into its lock toward the tip
+vec3 rootOff = lRoot - longTexel(2 * gi * LONG_POINTS).xyz;
+// straight hair lies in a sheet; curls gather into locks
+float clump = longCurl.z * (0.35 + 0.65 * c) * longSmooth(0.0, 0.6, strandS);
+vec3 off = rootOff * (1.0 - 0.85 * clump);
+// spread: the locks fill the volume between them
+float spread = (0.0015 + longMore.x * (0.002 + 0.005 * c)) * (1.0 - 0.8 * clump) * longSmooth(0.0, 0.5, strandS);
+off += (sideV * (h1 - 0.5) + upV * (h2 - 0.3)) * 2.0 * spread;
+// curl: a helix round the lock, straight at the root; neighbours in a lock turn together
+float pitch = max(longCurl.y * (0.85 + 0.3 * guideSeed), len * 5.0 / longMore.y);
+float radius = longCurl.x * 0.5 * c * longSmooth(0.005, 0.035, arc) * (0.85 + 0.3 * h3);
+float th = 6.2832 * (arc / pitch + guideSeed) + (1.0 - longCurl.z) * 5.0 * (h1 - 0.5);
+off += upV * radius * (cos(th) + 0.7) + sideV * radius * sin(th) * longSmooth(0.25, 0.9, c);
+// frizz: short waves of its own, a few strays much further out
+float fr = longCurl.w * 0.003 * (h3 > 0.94 ? 3.0 : 1.0) * longSmooth(0.0, 0.3, strandS);
+off += fr * vec3(sin(arc * 260.0 + h1 * 40.0), sin(arc * 310.0 + h2 * 40.0), sin(arc * 230.0 + h3 * 40.0));
+// nothing into the head
+off += outN * max(-dot(off, outN) - room, 0.0) * longSmooth(0.0, 0.12, strandS);
+vec3 strandPm = guide + off;
+vec3 strandD = tang + (upV * -sin(th) + sideV * cos(th)) * (6.2832 * radius / pitch);
+vec3 strandP = strandPm / longUnit;
+if (hairGain > 0.0) {
+  HairWindFrame hf = hairWindFrame(modelMatrix, strandP, outN);
+  float tipW = strandS * strandS * hairGain;
+  strandP += hairSpringOffset(hf, tipW * min(1.0 + len / 0.06, 4.0));
+  strandP += hairCardWind(hf, tipW > 0.0 ? hairGain : 0.0, strandS, guideSeed) * (1.0 + min(len / 0.08, 2.0));
+}
+vec3 objectNormal = outN;
+float hidden = lLook.w * c > h2 ? 1.0 : 0.0;
+`;
+
+const PROJECT = /* glsl */ `
+vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+{
+  vec3 T = normalize((modelViewMatrix * vec4(strandD, 0.0)).xyz);
+  vec3 side = cross(T, normalize(mvPosition.xyz));
+  float sl = length(side);
+  side = sl > 1e-3 ? side / sl : vec3(1.0, 0.0, 0.0);
+  float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * longViewH);
+  float w = max(lLook.x * (1.0 - 0.6 * longSmooth(0.6, 1.0, strandS)), 0.5 * px);
+  mvPosition.xyz += side * (position.x * 0.5 * w);
+  vStrandT = T;
+  vStrandAcross = position.x;
+  // inner layers and roots sit in the shade of the hair above them
+  vStrandAo = mix(0.65, 1.0, lLook.z) * mix(0.7, 1.0, longSmooth(0.0, 0.5, strandS));
+  // whole locks differ a little in tone, which is what makes each curl readable
+  vStrandShade = 1.3 * lLook.y * (1.0 + 0.6 * longCurl.z * (longHash(lInfo.x * 3.7) - 0.5));
+  vStrandKind = 2.0;
+  vStrandGrey = 0.0;
+  vStrandS = strandS;
+  vStrandFine = 1.0;
+  vLongSeed = lInfo.w;
+}
+gl_Position = hidden > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
+`;
+
+/** The low tier's cards: each wide ribbon is cut into strands that thin out toward the tip. */
+const CARD_CUT = /* glsl */ `
+{
+  float x = (vStrandAcross * 0.5 + 0.5) * 9.0;
+  float cell = floor(x);
+  float h = fract(sin(cell * 12.9898 + vLongSeed * 78.233) * 43758.5453);
+  if (abs(fract(x) - 0.5) > 0.36 * (1.0 - 0.5 * vStrandS) || vStrandS > 0.65 + 0.35 * h) discard;
+  diffuseColor.rgb *= 0.8 + 0.4 * h;
+}
+`;
+
+function ribbon(segments: number) {
+  const v: number[] = [], ix: number[] = [];
+  for (let i = 0; i <= segments; i++) v.push(-1, i / segments, 0, 1, i / segments, 0);
+  for (let i = 0; i < segments; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+  return { position: new THREE.Float32BufferAttribute(v, 3), index: ix };
+}
+
+/** The look settings that move the guides (the rest only change uniforms). */
+const settleKey = (l: HairLook) => [l.hairLength, l.curlOnset, l.curlFull, l.curlSize, l.curlPitch, l.curlPoof, l.curlNape].join();
+
+/** The long hair of one tier as a child of `head`. */
+export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>) {
+  const hair = growLongHair(head, tier);
+  if (!hair) return null;
+  const n = hair.roots.length, K = tier.points;
+  const rows = Math.ceil((hair.guides.length * K * 2) / TEX_W);
+  const data = new Float32Array(TEX_W * rows * 4);
+  const tex = new THREE.DataTexture(data, TEX_W, rows, THREE.RGBAFormat, THREE.FloatType);
+  const geo = new THREE.InstancedBufferGeometry();
+  const r = ribbon(tier.segments);
+  geo.setAttribute('position', r.position);
+  geo.setAttribute('normal', r.position);
+  geo.setIndex(r.index);
+  const root = new Float32Array(3 * n), info = new Float32Array(4 * n), looks = new Float32Array(4 * n);
+  const R = rng(5);
+  hair.roots.forEach((s, i) => {
+    s.p.toArray(root, 3 * i);
+    info.set([hair.guideOf[i]!, 0, 0, R()], 4 * i);
+    const top = regionOf(s.p.x - hair.eye[0]!, s.p.y - hair.eye[1]!, s.p.z - hair.eye[2]!, 1).top;
+    looks.set([tier.width * (0.8 + 0.4 * R()), Math.exp(0.5 * (R() - 0.5)), R(), 0.15 * top], 4 * i);
+  });
+  const infoAttr = new THREE.InstancedBufferAttribute(info, 4).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('lRoot', new THREE.InstancedBufferAttribute(root, 3));
+  geo.setAttribute('lInfo', infoAttr);
+  geo.setAttribute('lLook', new THREE.InstancedBufferAttribute(looks, 4));
+  geo.instanceCount = n;
+
+  const local = {
+    longTex: { value: tex },
+    longViewH: { value: 800 },
+    longUnit: { value: hair.unit },
+    longCurl: { value: new THREE.Vector4() },
+    longMore: { value: new THREE.Vector2(1, tier.segments) },
+  };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  mat.name = 'long-hair';
+  mat.defines = { LONG_POINTS: K };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms, local);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERTEX_PARS}\n${HAIR_SPRING_GLSL}`)
+      .replace('#include <beginnormal_vertex>', VERTEX)
+      .replace('#include <begin_vertex>', 'vec3 transformed = strandP;')
+      .replace('#include <project_vertex>', PROJECT);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\nflat varying float vLongSeed;\n${STRAND_FRAGMENT_PARS}`)
+      .replace('#include <alphatest_fragment>', STRAND_COLOUR + (tier.cards ? CARD_CUT : ''))
+      .replace('#include <normal_fragment_begin>', STRAND_NORMAL)
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${STRAND_DIRECT}`)
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
+  };
+  mat.customProgramCacheKey = () => `owyn-long-hair-1-${K}-${tier.cards}`;
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'long-hair';
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.userData.hairEdge = true; // as the other strands: not baked, hidden in clay, no shadow cast
+  mesh.raycast = () => {};
+  const size = new THREE.Vector2();
+  mesh.onBeforeRender = (renderer) => {
+    const rt = renderer.getRenderTarget();
+    local.longViewH.value = rt ? rt.height : renderer.getDrawingBufferSize(size).y;
+  };
+  head.add(mesh);
+  geo.addEventListener('dispose', () => tex.dispose());
+
+  let key = '';
+  let settled: Settled | null = null;
+  return {
+    mesh,
+    hair,
+    get settled() {
+      return settled;
+    },
+    setLook(l: HairLook) {
+      local.longCurl.value.set(l.curlSize / 1000, l.curlPitch / 1000, l.curlClump, l.curlFrizz);
+      local.longMore.value.x = l.curlPoof;
+      if (settleKey(l) === key) return;
+      key = settleKey(l);
+      settled = settleGuides(hair, l);
+      data.set(settled.data);
+      tex.needsUpdate = true;
+      for (let i = 0; i < n; i++) {
+        const g = hair.guideOf[i]!;
+        info[4 * i + 1] = settled.length[g]!;
+        info[4 * i + 2] = settled.curl[g]!;
+      }
+      infoAttr.needsUpdate = true;
+    },
+    dispose() {
+      mesh.removeFromParent();
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}

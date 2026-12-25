@@ -9,7 +9,7 @@
  */
 
 export interface HairLook {
-  /** length factors: 1 = as the head was built (scalp cards; beard 8.5 mm at its fullest) */
+  /** length factors: 1 = as the head was built (scalp cards; beard 8.5 mm at its fullest); hair past 1.5 grows long strands */
   hairLength: number;
   beardLength: number;
   beardMoustache: number;
@@ -50,6 +50,17 @@ export interface HairLook {
   browLength: number;
   browDensity: number;
   browDark: number;
+  /** curls (long hair only, src/longhair.ts): where they start and are complete (cm of strand length) */
+  curlOnset: number;
+  curlFull: number;
+  /** mm across a coil and mm of length per turn */
+  curlSize: number;
+  curlPitch: number;
+  /** how strongly hairs gather into locks, how much the curls lift off the head, stray waves, nape and sides vs top */
+  curlClump: number;
+  curlPoof: number;
+  curlFrizz: number;
+  curlNape: number;
   lashLength: number;
   lashDark: number;
 }
@@ -62,6 +73,8 @@ export const HAIR_LOOK: Readonly<HairLook> = {
   grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
   greyChin: 0.95, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
   browLength: 0.85, browDensity: 1.2, browDark: 1.75, lashLength: 1.05, lashDark: 3.1,
+  // not measured yet (owyn-9ah.43): tuned by eye; the onset is above today's length
+  curlOnset: 6, curlFull: 15, curlSize: 15, curlPitch: 32, curlClump: 0.75, curlPoof: 1, curlFrizz: 0.2, curlNape: 1.15,
 };
 
 export const smooth = (a: number, b: number, x: number) => {

@@ -164,6 +164,22 @@ Result for Owyn, 9 photos and 68 video frames (2026-12-24). Before and after are
   these measurements: shorter, thinner beard; darker, warmer scalp hair; lighter grey that also reaches the moustache,
   jaw, sides and temples a little; denser, darker brows and darker lashes. The "after" column is the measured default.
 
+## Long hair
+
+`npx tsx tools/realism/longhair.ts [--glb <head.glb>] [--out <dir>] [--fps]` (owyn-9ah.100). Clay only: the skin's
+texture is removed from the GLB first, so the images are safe to view. It renders one head at ten length and curl
+settings (`CASES`) from four sides and writes `longhair.json`:
+
+| Number | Meaning |
+| --- | --- |
+| `silhouetteCm2`, `volumeMm` | hair outside the bare head's outline: area, and area per length of outline |
+| `dropMm`, `widthRatio` | lowest hair below the top of the head; widest hair over widest head |
+| `curl` | 1 - coherence of strand direction over 16 mm windows: higher = curlier. Compare runs at one length only |
+| `fps.<tier>.today` / `.long` | with `--fps`: the client at 390x844@2, uncapped, today's length and hair length 8 |
+
+`hairShape` and `curlReadability` are in `tools/likeness/hairqa.ts`. These are records for comparing changes, not
+pass/fail limits, and are not part of the CI smoke (long hair is off at the defaults).
+
 ## Eyebrows and eyelashes
 
 - `brows.py` (in `tools/likeness`, in the likeness Python environment) measures brows as numbers only: cover, upper and
