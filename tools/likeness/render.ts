@@ -244,4 +244,29 @@ function eyes() {
   return at[0]!.add(at[1]!).multiplyScalar(0.5).toArray();
 }
 
-(window as unknown as { likeness: unknown }).likeness = { load, eyes, render, raycast, skinPoints, headStats, ready: true };
+/** World positions of the head mesh's vertices `ids` (rest pose); the CI smoke's anchors in place of landmarks. */
+function vertices(ids: number[]) {
+  const head = model!.getObjectByName('head') as THREE.Mesh;
+  const pos = head.geometry.getAttribute('position');
+  return { count: pos.count, points: ids.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(head.matrixWorld).toArray()) };
+}
+
+/** The head vertex closest to each point (-1 for null). */
+function nearestVertices(pts: Array<number[] | null>) {
+  const { count } = vertices([]);
+  const all = vertices(Array.from({ length: count }, (_, i) => i)).points;
+  return pts.map((p) => {
+    if (!p) return -1;
+    let best = -1, d = Infinity;
+    all.forEach((q, i) => {
+      const e = Math.hypot(q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!);
+      if (e < d) { d = e; best = i; }
+    });
+    return best;
+  });
+}
+
+/** Draw calls and triangles of the last render. */
+const drawStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+
+(window as unknown as { likeness: unknown }).likeness = { load, eyes, render, raycast, skinPoints, headStats, vertices, nearestVertices, drawStats, ready: true };

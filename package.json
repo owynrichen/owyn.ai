@@ -18,7 +18,9 @@
     "review:index": "tsx tools/review/index.ts",
     "rating:sheet": "tsx tools/rating/sheet.ts",
     "rating:import": "tsx tools/rating/import.ts",
-    "server:prod": "bash scripts/server-prod.sh"
+    "server:prod": "bash scripts/server-prod.sh",
+    "realism:smoke": "tsx tools/realism/smoke.ts",
+    "realism:baseline": "tsx tools/realism/smoke.ts --update"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.21",

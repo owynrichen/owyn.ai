@@ -1,11 +1,12 @@
 name: CI
 
-# check: typecheck + unit tests + build on every PR and push. image: on pushes to main, publish ghcr.io/owynrichen/owyn.ai
+# check: typecheck + unit tests + build on every PR and push. realism: the committed head in clay against stored numbers
+# (docs/art/realism-loop.md "CI smoke"). image: on pushes to main, once both pass, publish ghcr.io/owynrichen/owyn.ai
 # (:<short sha> and :main). Deploying is a separate, deliberate step: promote.yml (docs/architecture/deploy.md).
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, cismoke]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -29,9 +30,30 @@ jobs:
       - run: npm test
       - run: npm run -s build
 
+  realism:
+    name: realism smoke (clay head, hair, lip sync)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # uses the runner's Chrome; software GL, no photos, no secrets
+      - run: npm run -s realism:smoke -- --out realism-out
+      # numbers and clay renders: the head's photo textures are removed before it is loaded (tools/realism/glb.ts)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realism
+          path: realism-out
+          retention-days: 14
+
   image:
     name: publish image (GHCR)
-    needs: check
+    needs: [check, realism]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

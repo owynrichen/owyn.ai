@@ -48,7 +48,7 @@ const sd = (a: number[]) => Math.sqrt(mean(a.map((x) => (x - mean(a)) ** 2)));
 const max = (a: number[]) => a.reduce((x, y) => Math.max(x, y), -Infinity);
 const min = (a: number[]) => a.reduce((x, y) => Math.min(x, y), Infinity);
 
-function envelopeRms(pcm: Float32Array, rate: number): number[] {
+export function envelopeRms(pcm: Float32Array, rate: number): number[] {
   const out: number[] = [];
   for (let t = -0.1; t < pcm.length / rate + 0.3; t += 1 / FPS) {
     const a = Math.max(0, Math.round((t - 0.015) * rate));
