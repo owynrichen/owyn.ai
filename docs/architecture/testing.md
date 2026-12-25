@@ -5,6 +5,10 @@ Last reviewed: 2026-12-24
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
 
+`server/test/main-*.test.ts` run the real `server/src/main.ts` in-process on a free port with a `ws` client, through
+`server/test/harness/main-server.ts`: the environment is emptied, the engine adapters are fakes and `fetch` is stubbed,
+so no secret or network is used.
+
 ## Coverage
 
 `npm run test:coverage` runs the same tests with V8 coverage (`@vitest/coverage-v8`) and writes `coverage/` (gitignored;

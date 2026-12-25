@@ -1,0 +1,220 @@
+// main.ts: HTTP routes, the /ws upgrade and admission guards, session timers and shutdown, on a real in-process server.
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CLOSE_CODES, PROTOCOL_VERSION } from '../../shared/protocol.ts';
+import { createFakes, held, startServer, until, type TestServer } from './harness/main-server.ts';
+
+let s: TestServer;
+afterEach(() => s.stop());
+
+function staticDir() {
+  const dir = mkdtempSync(join(tmpdir(), 'owyn-static-'));
+  writeFileSync(join(dir, 'index.html'), '<h1>owyn</h1>');
+  for (const sub of ['assets', 'vad', 'models']) mkdirSync(join(dir, sub));
+  writeFileSync(join(dir, 'assets/app-abc.js'), 'js');
+  writeFileSync(join(dir, 'vad/model.onnx'), 'onnx');
+  writeFileSync(join(dir, 'models/zz-test.glb'), 'glb');
+  return dir;
+}
+
+describe('HTTP', () => {
+  it('serves health, public config, models and static files with their cache headers', async () => {
+    s = await startServer({ STATIC_DIR: staticDir(), VAD_HANGOVER_MS: '300', ELEVENLABS_API_KEY: 'test-key-not-real' });
+    expect(await (await fetch(`${s.http}/api/health`)).json()).toEqual({ ok: true });
+    const config = await fetch(`${s.http}/api/config`);
+    expect(config.headers.get('cache-control')).toBe('no-store');
+    const body = await config.text();
+    expect(JSON.parse(body)).toEqual({ turnstileSiteKey: null, serviceState: 'normal', voice: { hangoverMs: 300 } });
+    expect(body).not.toContain('test-key-not-real');
+    const { models } = (await (await fetch(`${s.http}/api/models`)).json()) as { models: Array<{ name: string }> };
+    expect(models.map((m) => m.name)).toContain('zz-test');
+
+    const get = async (path: string, init?: RequestInit) => {
+      const r = await fetch(`${s.http}${path}`, init);
+      return { status: r.status, type: r.headers.get('content-type'), cache: r.headers.get('cache-control'), body: await r.text() };
+    };
+    expect(await get('/')).toMatchObject({ status: 200, type: 'text/html; charset=utf-8', cache: null, body: '<h1>owyn</h1>' });
+    expect(await get('/some/client/route?x=1')).toMatchObject({ status: 200, body: '<h1>owyn</h1>' });
+    expect(await get('/assets/app-abc.js')).toMatchObject({ type: 'text/javascript', cache: 'public, max-age=31536000, immutable' });
+    expect(await get('/vad/model.onnx')).toMatchObject({ type: 'application/octet-stream', cache: 'public, max-age=86400' });
+    expect((await get('/assets/missing.js')).status).toBe(404);
+    expect((await get('/', { method: 'POST' })).status).toBe(404);
+    expect((await get('/%2e%2e%2f%2e%2e%2fpackage.json')).status).toBe(404);
+    expect((await get('/..%2fpackage.json')).status).toBe(404);
+  });
+
+  it('keeps /metrics hidden without a token', async () => {
+    s = await startServer();
+    expect((await fetch(`${s.http}/metrics`, { headers: { authorization: 'Bearer ' } })).status).toBe(404);
+  });
+
+  it('serves /metrics only with the exact bearer token', async () => {
+    s = await startServer({ PROMETHEUS_METRICS_TOKEN: 'test-metrics-token' });
+    for (const authorization of ['', 'Bearer nope', 'Bearer test-metrics-tokeX', 'test-metrics-token']) {
+      expect((await fetch(`${s.http}/metrics`, { headers: { authorization } })).status).toBe(404);
+    }
+    const c = await s.session();
+    await c.turn('hi');
+    const text = await s.metrics();
+    expect(text).toContain('owyn_sessions_active 1');
+    expect(text).toContain('owyn_sessions_total 1');
+    expect(text).toContain('owyn_turns_total{outcome="complete"} 1');
+    expect(text).toContain('owyn_guard_enabled{guard="moderation"} 0');
+    expect(text).toContain('owyn_spend_budget_usd 3');
+    expect(text).toContain('owyn_service_state 0');
+  });
+});
+
+describe('upgrade', () => {
+  it('accepts only listed origins on /ws', async () => {
+    s = await startServer({ ALLOWED_ORIGINS: 'https://owyn.ai', PROMETHEUS_METRICS_TOKEN: 't' });
+    await expect(s.connect({ origin: 'https://evil.example' })).rejects.toThrow();
+    await expect(s.connect({ origin: 'https://owyn.ai.evil.example' })).rejects.toThrow();
+    await expect(s.connect()).rejects.toThrow();
+    await expect(s.connect({ origin: 'https://owyn.ai' }, '/other')).rejects.toThrow();
+    await expect(s.connect({ origin: 'https://owyn.ai' }, '/ws?x=1')).rejects.toThrow();
+    await s.session({}, { origin: 'https://owyn.ai' });
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="origin"} 5');
+  });
+
+  it('limits sessions per visitor address and in total, and frees a slot on close', async () => {
+    s = await startServer({ SESSIONS_PER_IP: '2', MAX_SESSIONS: '3' });
+    const from = (ip: string) => s.connect({ 'cf-connecting-ip': ip });
+    const a = await from('203.0.113.1');
+    await from('203.0.113.1');
+    const third = await from('203.0.113.1');
+    expect(await third.next('error')).toMatchObject({ code: 'limited', message: expect.stringContaining('your network') });
+    expect(await third.closed).toEqual({ code: CLOSE_CODES.limited, reason: 'sessions_per_ip' });
+    await from('203.0.113.2');
+    const full = await from('203.0.113.3');
+    expect(await full.next('error')).toMatchObject({ code: 'limited', message: expect.stringContaining('Lots of people') });
+    expect(await full.closed).toEqual({ code: CLOSE_CODES.limited, reason: 'max_sessions' });
+    a.ws.close();
+    await a.closed;
+    await (await from('203.0.113.1')).start();
+  });
+
+  it('ignores Cf-Connecting-Ip from an untrusted hop, and says so once', async () => {
+    s = await startServer({ TRUSTED_PROXY_CIDRS: '10.9.9.9/32', SESSIONS_PER_IP: '1' });
+    await s.connect({ 'cf-connecting-ip': '203.0.113.1' });
+    const other = await s.connect({ 'cf-connecting-ip': '203.0.113.2' });
+    expect((await other.closed).reason).toBe('sessions_per_ip');
+    expect(s.logs.filter((l) => l.includes('Cf-Connecting-Ip ignored'))).toHaveLength(1);
+  });
+});
+
+describe('Turnstile', () => {
+  const env = { TURNSTILE_SITE_KEY: 'test-site', TURNSTILE_SECRET: 'test-secret' };
+
+  it('refuses turns until a token verifies, and closes on a bad or missing one', async () => {
+    const fakes = createFakes();
+    fakes.turnstile = (t) => t === 'good';
+    s = await startServer(env, fakes);
+    expect(await (await fetch(`${s.http}/api/config`)).json()).toMatchObject({ turnstileSiteKey: 'test-site' });
+    for (const turnstileToken of [undefined, 'bad', 'x'.repeat(3000), 42]) {
+      const c = await s.connect();
+      c.send({ type: 'session.start', protocol: PROTOCOL_VERSION, turnstileToken });
+      expect((await c.next('error')).code).toBe('challenge_failed');
+      expect((await c.closed).code).toBe(CLOSE_CODES.challengeFailed);
+    }
+    const c = await s.connect();
+    c.send({ type: 'text.input', text: 'hi' });
+    expect((await c.next('error')).code).toBe('bad_request');
+    await c.start({ turnstileToken: 'good' });
+    await c.turn('hi');
+    expect(fakes.llmCalls).toHaveLength(1);
+  });
+
+  it('is off, with a warning, when only one of the two keys is set', async () => {
+    s = await startServer({ TURNSTILE_SITE_KEY: 'test-site' });
+    await s.session();
+    expect(s.logs.join('\n')).toContain('Turnstile needs both');
+  });
+});
+
+describe('session lifetime', () => {
+  it('closes an idle session', async () => {
+    s = await startServer({ IDLE_SECONDS: '0.15' });
+    const c = await s.session();
+    expect((await c.next('error')).code).toBe('session_ended');
+    expect(await c.closed).toEqual({ code: CLOSE_CODES.idle, reason: 'idle' });
+  });
+
+  it('does not count a reply in progress as idle', async () => {
+    const fakes = createFakes();
+    const h = held();
+    fakes.reply = h.reply;
+    s = await startServer({ IDLE_SECONDS: '0.15' }, fakes);
+    const c = await s.session();
+    c.send({ type: 'text.input', text: 'hi' });
+    await new Promise((r) => setTimeout(r, 350));
+    expect(c.ws.readyState).toBe(c.ws.OPEN);
+    h.release();
+    expect((await c.next('turn.end')).reason).toBe('complete');
+    expect((await c.closed).code).toBe(CLOSE_CODES.idle);
+  });
+
+  it('ends a session at its time limit, aborting the reply', async () => {
+    const fakes = createFakes();
+    let signal!: AbortSignal;
+    fakes.reply = (m, sig) => ((signal = sig), held().reply(m, sig));
+    s = await startServer({ MAX_SESSION_SECONDS: '0.2' }, fakes);
+    const c = await s.session();
+    c.send({ type: 'text.input', text: 'hi' });
+    expect((await c.next('error')).code).toBe('session_ended');
+    expect(await c.closed).toEqual({ code: CLOSE_CODES.sessionTooLong, reason: 'session_length' });
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('aborts the reply when the visitor disconnects', async () => {
+    const fakes = createFakes();
+    let signal: AbortSignal | undefined;
+    fakes.reply = (m, sig) => ((signal = sig), held().reply(m, sig));
+    s = await startServer({ PROMETHEUS_METRICS_TOKEN: 't' }, fakes);
+    const c = await s.session();
+    c.send({ type: 'text.input', text: 'hi' });
+    await until(() => signal);
+    c.ws.close();
+    await until(() => signal!.aborted);
+    const text = await s.metrics();
+    expect(text).toContain('owyn_sessions_active 0');
+    expect(text).toContain('owyn_turns_total{outcome="interrupted"} 1');
+  });
+});
+
+describe('startup and shutdown', () => {
+  it('warns about unsafe or incomplete settings', async () => {
+    s = await startServer({ MODERATION: 'on', KNOWLEDGE_MODE: 'auto', KNOWLEDGE_INDEX_FILE: '/nonexistent/index.json' });
+    const log = s.logs.join('\n');
+    for (const w of ['TRUSTED_PROXY_CIDRS unset', 'CF_ACCOUNT_ID/CF_API_TOKEN are missing', 'SPEND_STATE_FILE unset', 'knowledge off:']) expect(log).toContain(w);
+  });
+
+  it('on SIGTERM and SIGINT saves the day’s spend and exits once the server is closed', async () => {
+    const stateFile = join(mkdtempSync(join(tmpdir(), 'owyn-spend-')), 'spend.json');
+    s = await startServer({ SPEND_STATE_FILE: stateFile });
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => {}) as never);
+    const c = await s.session();
+    await c.turn('hi');
+    expect(Object.keys(s.signals).sort()).toEqual(['SIGINT', 'SIGTERM']);
+    vi.useFakeTimers({ toFake: ['setTimeout'] }); // the 5 s deadline must not fire for real
+    s.signals.SIGTERM!();
+    const saved = JSON.parse(readFileSync(stateFile, 'utf8'));
+    expect(saved.units['llm_in:fake-llm']).toBe(10);
+    expect(s.server.listening).toBe(false);
+    expect(exit).not.toHaveBeenCalled(); // the open session keeps it up...
+    vi.advanceTimersByTime(5000);
+    expect(exit).toHaveBeenCalledWith(0); // ...until the 5 s deadline
+    vi.useRealTimers();
+    exit.mockClear();
+    c.ws.close(); // or until the last session closes
+    await until(() => exit.mock.calls.length);
+    exit.mockClear();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    s.signals.SIGINT!();
+    await new Promise((r) => setImmediate(r)); // server.close on a closed server calls back on the next tick
+    expect(exit).toHaveBeenCalledWith(0);
+    vi.useRealTimers();
+  });
+});
