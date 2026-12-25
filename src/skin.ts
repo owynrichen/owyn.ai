@@ -32,6 +32,15 @@ export const TIER_FEATURES: Record<Tier, SkinFeatures> = {
 
 export const DETAIL_URL = '/textures/skin-detail.webp';
 
+/** The shading numbers of the skin that the realism loop may tune (tools/realism/knobs.ts). */
+export interface SkinLook {
+  rough: number; // factor on the GLB's roughness
+  detail: number; // strength of the micro-detail tile
+  detailTile: number; // its size, in eye distances (0.55 = about 3.5 cm)
+  sheen: number; // vellus hair, grazing softness (the high tier's second lobe only)
+}
+export const SKIN_LOOK: Readonly<SkinLook> = { rough: 1, detail: 0.09, detailTile: 0.55, sheen: 0.25 };
+
 // ---- bake: AO, curvature, thickness -------------------------------------------------------------------
 
 const GRID = 96;
@@ -317,14 +326,14 @@ export function setWrinkles(m: THREE.Material, weights: Record<string, number>) 
 
 export type SkinUniforms = ReturnType<typeof makeUniforms>;
 
-function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null) {
+function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null, look: SkinLook) {
   return {
     skinLut: { value: skinLut() },
     skinDetail: { value: detail },
     skinEyeMid: { value: frame.eyeMid.clone() },
     skinIpd: { value: frame.ipd },
-    skinDetailScale: { value: 1 / (frame.ipd * 0.55) }, // one tile ~ 3.5 cm across
-    skinDetailStrength: { value: 0.09 },
+    skinDetailScale: { value: 1 / (frame.ipd * look.detailTile) },
+    skinDetailStrength: { value: look.detail },
     skinWrinkle: { value: frame.wrinkles ?? null },
     skinWrinkleL: { value: new THREE.Vector4() },
     skinWrinkleR: { value: new THREE.Vector4() },
@@ -336,22 +345,22 @@ function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null) {
  * Builds the v2 skin material from the head's glTF material (or a clay colour), keeping map and morph targets.
  * Features are compile-time defines, so switching them rebuilds the program.
  */
-export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatures, frame: SkinFrame, detail: THREE.Texture | null, clay?: THREE.Color) {
+export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatures, frame: SkinFrame, detail: THREE.Texture | null, clay?: THREE.Color, look: SkinLook = SKIN_LOOK) {
   const m = new THREE.MeshPhysicalMaterial({
     map: clay ? null : base.map,
     color: clay ?? base.color,
-    roughness: base.roughness,
+    roughness: Math.min(1, base.roughness * look.rough),
     metalness: 0,
     side: base.side,
     ior: 1.4, // F0 ~ 0.028 (skin), not the 0.04 of the 1.5 default
     specularIntensity: 1,
   });
   if (f.dual) {
-    m.sheen = 0.25; // vellus hair / grazing softness
+    m.sheen = look.sheen; // vellus hair / grazing softness
     m.sheenRoughness = 0.6;
     m.sheenColor = new THREE.Color(0xffe0d0);
   }
-  const uniforms = makeUniforms(frame, detail);
+  const uniforms = makeUniforms(frame, detail, look);
   const defines: Record<string, string> = {};
   if (f.sss) defines.SKIN_SSS = '';
   else defines.SKIN_WRAP = '';

@@ -51,6 +51,7 @@ vi.mock('../../src/skin', () => ({
   },
   setWrinkles: (_m: unknown, w: object) => h.calls.push(`wrinkles ${JSON.stringify(w)}`),
   patchAo: (_m: unknown, k: number) => h.calls.push(`ao ${k}`),
+  SKIN_LOOK: { rough: 1 },
   TIER_FEATURES: { high: { ao: true, sss: true, hairsoft: true, shadow: true } },
 }));
 vi.mock('../../src/head', () => ({

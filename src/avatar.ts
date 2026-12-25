@@ -388,7 +388,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pivot.position.copy(neck);
     scene.updateMatrixWorld(true);
     headBox = box;
-    lighting.fitShadow(new THREE.Box3().setFromObject(root));
+    lighting.fitShadow(new THREE.Box3().setFromObject(root, true)); // at rest, without the reach of the shape keys
     if (eyes.length === 2) {
       eyeMid.copy(eyes[0]!.node.getWorldPosition(new THREE.Vector3())).add(eyes[1]!.node.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
     } else {

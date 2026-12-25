@@ -13,12 +13,15 @@ export interface Check {
   value: (m: Nums) => number | null;
   min?: number;
   max?: number;
-  /** how much the score moves between heads whose closed face is identical (a9/a10 and b2/b3, 2026-12-24): the solved
-   * photo poses and landmarks shift a little with every GLB. Repeats of one GLB are identical and hide this. */
+  /** how much the score moves when nothing that matters changed (data/art/realism-noise.json, from tools/realism/noise.ts).
+   * Repeats of one GLB are identical and hide this. */
   noise?: number;
   /** blocks publishing head.glb; the others are reported */
   block?: boolean;
 }
+
+/** The measured noise band per check; `metrics` has it for every raw number. */
+const NOISE: Nums = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../../data/art/realism-noise.json'), 'utf8')).checks;
 
 const get = (m: Nums, k: string) => (Number.isFinite(m[k]) ? m[k]! : null);
 const over = (keys: string[], f: (v: number[]) => number) => (m: Nums) => {
@@ -43,67 +46,59 @@ const BARE = ['cheek', 'nose', 'underEye'];
 
 /** Limits: log2 ratios to the photos allow what the photos differ by among themselves; perceptual and histogram scores
  * must reach the worst fifth of photo-against-photo pairs; geometry limits come from the hair spec and synthetic tests. */
-export const CHECKS: Check[] = [
-  { id: 'skin.pores', what: 'skin detail 0.35-1.4 mm vs photos (log2; < 0 = too smooth)', value: over(cross(BARE, 'L', ['fine', 'pore']), mean), min: -0.4, max: 0.5, block: true, noise: 0.07 },
-  { id: 'skin.modelling', what: 'skin L* variation 1.4-5.6 mm vs photos (log2)', value: over(cross(BARE, 'L', ['mid', 'blotch']), mean), min: -0.6, max: 0.6, noise: 0.12 },
-  { id: 'skin.redBlotch', what: 'redness mottling (a*) 1.4-5.6 mm vs photos (log2)', value: over(cross(['forehead', ...BARE], 'a', ['mid', 'blotch']), mean), min: -0.6, max: 0.4, block: true, noise: 0.054 },
-  { id: 'skin.saturation', what: 'cheek C*/L* vs photos (log2; > 0 = too saturated)', value: (m) => get(m, 'real.sat.cheek.log2'), min: -0.3, max: 0.3, block: true, noise: 0.22 },
-  { id: 'skin.regionTone', what: 'largest a*/b* offset of forehead, nose, under-eye against the cheek, vs photos', value: over(['forehead', 'nose', 'underEye'].flatMap((r) => ['da', 'db'].map((c) => `real.tone.${r}.${c}`)), maxAbs), max: 4, noise: 0.52 },
-  { id: 'skin.bakedShade', what: 'shading left in the base colour (5-95 % ratio)', value: (m) => get(m, 'real.albedo.bakedShadeRatio'), max: 1.25, noise: 0.011 },
-  { id: 'skin.asymmetry', what: 'left-right difference of the base colour (dE, 4 mm blur)', value: (m) => get(m, 'real.albedo.asymDE'), max: 2.5, noise: 0.043 },
-  { id: 'skin.seams', what: 'steepest base-colour gradients on bare skin (p99, dE/mm)', value: (m) => get(m, 'real.albedo.seamGradP99'), max: 4.6, noise: 0.33 },
+const LIMITS: Check[] = [
+  { id: 'skin.pores', what: 'skin detail 0.35-1.4 mm vs photos (log2; < 0 = too smooth)', value: over(cross(BARE, 'L', ['fine', 'pore']), mean), min: -0.4, max: 0.5, block: true },
+  { id: 'skin.modelling', what: 'skin L* variation 1.4-5.6 mm vs photos (log2)', value: over(cross(BARE, 'L', ['mid', 'blotch']), mean), min: -0.6, max: 0.6 },
+  { id: 'skin.redBlotch', what: 'redness mottling (a*) 1.4-5.6 mm vs photos (log2)', value: over(cross(['forehead', ...BARE], 'a', ['mid', 'blotch']), mean), min: -0.6, max: 0.4, block: true },
+  { id: 'skin.saturation', what: 'cheek C*/L* vs photos (log2; > 0 = too saturated)', value: (m) => get(m, 'real.sat.cheek.log2'), min: -0.3, max: 0.3, block: true },
+  { id: 'skin.regionTone', what: 'largest a*/b* offset of forehead, nose, under-eye against the cheek, vs photos', value: over(['forehead', 'nose', 'underEye'].flatMap((r) => ['da', 'db'].map((c) => `real.tone.${r}.${c}`)), maxAbs), max: 4 },
+  { id: 'skin.bakedShade', what: 'shading left in the base colour (5-95 % ratio)', value: (m) => get(m, 'real.albedo.bakedShadeRatio'), max: 1.25 },
+  { id: 'skin.asymmetry', what: 'left-right difference of the base colour (dE, 4 mm blur)', value: (m) => get(m, 'real.albedo.asymDE'), max: 2.5 },
+  { id: 'skin.seams', what: 'steepest base-colour gradients on bare skin (p99, dE/mm)', value: (m) => get(m, 'real.albedo.seamGradP99'), max: 4.6 },
   // eyes and mouth, base colour only (owyn-9ah.90); limits sit between his clean cheek (block and
   // outlier under 0.02, chroma 2.5 on a9, a10, b5) and what those heads score here; lips also get their own red border
   ...(['periocular', 'perioral', 'lips'] as const).flatMap((r): Check[] => [
-    { id: `skin.${r}.block`, what: `${PATCH[r]}: area with detail missing or far too strong (fill, blur, hair, hard edges)`, value: blocks(r), max: r === 'lips' ? 0.15 : 0.05, block: true, noise: 0.01 },
-    { id: `skin.${r}.chroma`, what: `${PATCH[r]}: colour steps (a*b* gradient p95, per mm)`, value: (m) => get(m, `real.patch.${r}.chroma`), max: r === 'lips' ? 5.5 : 4, block: true, noise: 0.1 },
-    { id: `skin.${r}.outlier`, what: `${PATCH[r]}: area with odd colours`, value: (m) => get(m, `real.patch.${r}.outlier`), max: 0.05, block: true, noise: r === 'lips' ? 0.08 : 0.01 },
+    { id: `skin.${r}.block`, what: `${PATCH[r]}: area with detail missing or far too strong (fill, blur, hair, hard edges)`, value: blocks(r), max: r === 'lips' ? 0.15 : 0.05, block: true },
+    { id: `skin.${r}.chroma`, what: `${PATCH[r]}: colour steps (a*b* gradient p95, per mm)`, value: (m) => get(m, `real.patch.${r}.chroma`), max: r === 'lips' ? 5.5 : 4, block: true },
+    { id: `skin.${r}.outlier`, what: `${PATCH[r]}: area with odd colours`, value: (m) => get(m, `real.patch.${r}.outlier`), max: 0.05, block: true },
   ]),
-  { id: 'skin.lips.bare', what: 'lips no redder than the cheek (share of area)', value: (m) => get(m, 'real.patch.lips.bare'), max: 0.1, block: true, noise: 0.04 },
+  { id: 'skin.lips.bare', what: 'lips no redder than the cheek (share of area)', value: (m) => get(m, 'real.patch.lips.bare'), max: 0.1, block: true },
   // is it his skin there (owyn-9ah.94)? Limits: the usual 0.6 for ratios to photos; `match` has to beat what a photo scores
   // against the others' mirror images (0.39 over the eye regions, 0.40 at the inner corners; photos among themselves 0.52, 0.78)
   ...Object.entries(DETAIL).map(([r, what]): Check => ({
     id: `skin.${r}.detail`, what: `${what}: detail 0.35-2.8 mm vs photos (log2; < 0 = too smooth, > 0 = too rough)`, value: (m) => get(m, `real.detail.${r}.level`),
-    min: -0.6, max: 0.6, block: !r.startsWith('lip'), noise: r.startsWith('lip') ? 0.46 : 0.09,
+    min: -0.6, max: 0.6, block: !r.startsWith('lip'),
   })),
   { id: 'skin.underBeard.detail', what: 'philtrum and chin: detail vs his cheek (log2; hair hides them in the photos)', value: over(['philtrum', 'chin'].map((r) => `real.detail.${r}.bare`), (v) => Math.min(...v)), min: -0.6, max: 0.6 },
-  { id: 'skin.eyes.even', what: 'around the eyes: detail spread as unevenly as real skin (log2 vs photos; < 0 = uniform, generated)', value: over(EYES.slice(1).map((r) => `real.detail.${r}.even`), mean), min: -0.6, block: true, noise: 0.05 },
-  { id: 'skin.eyes.match', what: 'around the eyes: folds and marks where his are (correlation with photos not used for the head)', value: over(EYES.map((r) => `real.detail.${r}.match`), mean), min: 0.4, block: true, noise: 0.02 },
-  { id: 'skin.canthus.match', what: 'inner eye corners: the same', value: (m) => get(m, 'real.detail.canthus.match'), min: 0.6, block: true, noise: 0.02 },
-  { id: 'beard.strands', what: 'strand coherence, chin from the front', value: (m) => get(m, 'real.beard.neutral.front.strandCoh'), min: 0.45, block: true, noise: 0.013 },
-  { id: 'beard.contrast', what: 'beard L* contrast 0.35-1.4 mm, chin and jaw, vs photos (log2; < 0 = flat)', value: over(cross(['chin', 'jaw'], 'L', ['fine', 'pore']), mean), min: -0.4, max: 0.6, block: true, noise: 0.052 },
-  { id: 'beard.height', what: 'apparent height under a 6 deg turn (mm)', value: (m) => get(m, 'real.beard.parallax.heightMm'), min: 3, block: true, noise: 0.26 },
-  { id: 'beard.outline', what: 'chin outline roughness in profile (mm)', value: (m) => get(m, 'real.beard.neutral.profile.roughMm'), min: 0.3, noise: 0.013 },
-  { id: 'beard.edgeWidth', what: 'cheek-edge transition (mm)', value: (m) => get(m, 'real.beard.neutral.edgeWidthMm'), min: 4, max: 15, noise: 0.16 },
-  { id: 'beard.edgeSpecks', what: 'specks in the edge transition (per cm2)', value: (m) => get(m, 'real.beard.neutral.edgeSpecks'), max: 30, block: true, noise: 1.5 },
-  { id: 'beard.edgeJag', what: 'cheek-edge teeth (mm RMS)', value: (m) => get(m, 'real.beard.neutral.edgeJagMm'), max: 1.5, noise: 0.01 },
-  { id: 'beard.contactShadow', what: 'beard darkens the skin beside it (L*, site light)', value: (m) => get(m, 'real.beard.site.contactShadowDL'), min: 1, noise: 0.01 },
-  { id: 'beard.coverage', what: 'coverage error vs photos', value: (m) => get(m, 'hair.beardCoverageErr'), max: 0.15, noise: 0.023 },
-  { id: 'hair.scalpGap', what: 'largest scalp gap (mm2)', value: (m) => get(m, 'hairqa.scalp.gapMm2'), max: 15, noise: 4.1 },
-  { id: 'hair.sideburn', what: 'sideburn coverage dip (worse side)', value: over(['hairqa.sideburnL.dip', 'hairqa.sideburnR.dip'], (v) => Math.max(...v)), max: 0.25, noise: 0.27 },
-  { id: 'eyes.aperture', what: 'eye opening error', value: (m) => get(m, 'eyeApertureErr'), max: 0.15, noise: 0.035 },
-  { id: 'eyes.lidEdge', what: 'lid edge harder than the photos (log2)', value: (m) => get(m, 'edge.lids'), max: 0.3, noise: 0.07 },
+  { id: 'skin.eyes.even', what: 'around the eyes: detail spread as unevenly as real skin (log2 vs photos; < 0 = uniform, generated)', value: over(EYES.slice(1).map((r) => `real.detail.${r}.even`), mean), min: -0.6, block: true },
+  { id: 'skin.eyes.match', what: 'around the eyes: folds and marks where his are (correlation with photos not used for the head)', value: over(EYES.map((r) => `real.detail.${r}.match`), mean), min: 0.4, block: true },
+  { id: 'skin.canthus.match', what: 'inner eye corners: the same', value: (m) => get(m, 'real.detail.canthus.match'), min: 0.6, block: true },
+  { id: 'beard.strands', what: 'strand coherence, chin from the front', value: (m) => get(m, 'real.beard.neutral.front.strandCoh'), min: 0.45, block: true },
+  { id: 'beard.contrast', what: 'beard L* contrast 0.35-1.4 mm, chin and jaw, vs photos (log2; < 0 = flat)', value: over(cross(['chin', 'jaw'], 'L', ['fine', 'pore']), mean), min: -0.4, max: 0.6, block: true },
+  { id: 'beard.height', what: 'apparent height under a 6 deg turn (mm)', value: (m) => get(m, 'real.beard.parallax.heightMm'), min: 3, block: true },
+  { id: 'beard.outline', what: 'chin outline roughness in profile (mm)', value: (m) => get(m, 'real.beard.neutral.profile.roughMm'), min: 0.3 },
+  { id: 'beard.edgeWidth', what: 'cheek-edge transition (mm)', value: (m) => get(m, 'real.beard.neutral.edgeWidthMm'), min: 4, max: 15 },
+  { id: 'beard.edgeSpecks', what: 'specks in the edge transition (per cm2)', value: (m) => get(m, 'real.beard.neutral.edgeSpecks'), max: 30, block: true },
+  { id: 'beard.edgeJag', what: 'cheek-edge teeth (mm RMS)', value: (m) => get(m, 'real.beard.neutral.edgeJagMm'), max: 1.5 },
+  { id: 'beard.contactShadow', what: 'beard darkens the skin beside it (L*, site light)', value: (m) => get(m, 'real.beard.site.contactShadowDL'), min: 1 },
+  { id: 'beard.coverage', what: 'coverage error vs photos', value: (m) => get(m, 'hair.beardCoverageErr'), max: 0.15 },
+  { id: 'hair.scalpGap', what: 'largest scalp gap (mm2)', value: (m) => get(m, 'hairqa.scalp.gapMm2'), max: 15 },
+  { id: 'hair.sideburn', what: 'sideburn coverage dip (worse side)', value: over(['hairqa.sideburnL.dip', 'hairqa.sideburnR.dip'], (v) => Math.max(...v)), max: 0.25 },
+  { id: 'eyes.aperture', what: 'eye opening error', value: (m) => get(m, 'eyeApertureErr'), max: 0.15 },
+  { id: 'eyes.lidEdge', what: 'lid edge harder than the photos (log2)', value: (m) => get(m, 'edge.lids'), max: 0.3 },
   { id: 'mouth.hole', what: 'background through the open mouth (px)', value: over(['jawOpen50', 'aa', 'O'].map((s) => `mouth.${s}.holePx`), (v) => Math.max(...v)), max: 10, block: true },
   { id: 'mouth.innerLift', what: 'mouth interior lighter than the lips (L*)', value: over(['jawOpen50', 'aa', 'O'].map((s) => `mouth.${s}.innerLift`), (v) => Math.max(...v)), max: 3 },
-  { id: 'shape.nme', what: 'landmark error', value: (m) => get(m, 'nme'), max: 0.08, noise: 0.02 },
+  { id: 'shape.nme', what: 'landmark error', value: (m) => get(m, 'nme'), max: 0.08 },
 ];
 
+export const CHECKS: Check[] = LIMITS.map((c) => ({ ...c, noise: NOISE[c.id] }));
+
 /** Perceptual checks: the limit is the 80th percentile of photo-against-photo scores stored with the run. */
-export const PERCEPTUAL: Record<string, number> = {
-  'perc.lpips.skin': 0.0047,
-  'perc.lpips.beard': 0.0068,
-  'perc.lpips.eyes': 0.0085,
-  'perc.dists.face': 0.003,
-  'perc.dists.beard': 0.0082,
-  'perc.dists.cheek': 0.025,
-  'hist.cheek': 0.55,
-  'hist.jaw': 1.5,
-  'hist.moustache': 0.56,
-}; // -> twin noise
+export const PERCEPTUAL = ['perc.lpips.skin', 'perc.lpips.beard', 'perc.lpips.eyes', 'perc.dists.face', 'perc.dists.beard', 'perc.dists.cheek', 'hist.cheek', 'hist.jaw', 'hist.moustache'];
 export const perceptualChecks = (spread: Record<string, number[] | number>): Check[] =>
-  Object.entries(PERCEPTUAL).flatMap(([k, noise]) => {
+  PERCEPTUAL.flatMap((k) => {
     const s = spread[k];
-    return Array.isArray(s) ? [{ id: k, what: `${k} vs photo-against-photo (median ${s[1]!.toFixed(2)})`, value: (m: Nums) => get(m, `real.${k}`), max: +s[2]!.toFixed(3), noise }] : [];
+    return Array.isArray(s) ? [{ id: k, what: `${k} vs photo-against-photo (median ${s[1]!.toFixed(2)})`, value: (m: Nums) => get(m, `real.${k}`), max: +s[2]!.toFixed(3), noise: NOISE[k] }] : [];
   });
 
 export interface Row { check: Check; value: number | null; noise: number; pass: boolean | null; marginal: boolean; }
@@ -120,6 +115,15 @@ export function evaluate(runs: Nums[], checks: Check[]): Row[] {
     return { check, value, noise, marginal, pass: value >= (check.min ?? -Infinity) && value <= (check.max ?? Infinity) };
   });
 }
+
+/** Lower is better: distance from the target (0 for two-sided log ratios), or outside the range. */
+export function badness(c: Check, v: number): number {
+  if (c.min !== undefined && c.max !== undefined) return c.min < 0 ? Math.abs(v) : Math.max(c.min - v, v - c.max, 0);
+  return c.max !== undefined ? v : -v;
+}
+
+/** How far a value is outside its limits; 0 when it passes. */
+export const shortfall = (c: Check, v: number) => Math.max((c.min ?? -Infinity) - v, v - (c.max ?? Infinity), 0);
 
 function main(args: string[]) {
   const ids = args.filter((a) => !a.startsWith('--'));

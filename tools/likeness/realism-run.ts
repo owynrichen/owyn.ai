@@ -24,6 +24,9 @@ export function lookView(m: Vec, yawDeg: number, pitchDeg: number, field: number
   return { w: px, h: px, fullW: px, fullH: px, offX: 0, offY: 0, fy: (px * d) / field, R, t: R.map((r) => -(r[0]! * C[0]! + r[1]! * C[1]! + r[2]! * C[2]!)) };
 }
 
+/** What the whole-head views look at: the middle of the head's rest box, about eye level. */
+export const headCentre = (box: { min: Vec; max: Vec }): Vec => box.min.map((x, i) => (x + box.max[i]!) / 2);
+
 /** The fixed views: [name, landmarks whose mean is the target, yaw, pitch, field in m]. */
 export const FIXED_VIEWS = [
   ['front', [6], 0, 0, 0.28],

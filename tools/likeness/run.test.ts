@@ -71,7 +71,7 @@ vi.mock('node:child_process', async () => {
         write(path.join(work, 'photos.json'), photos);
       } else if (script === 'mp.py' && a[1] === 'detect') {
         const files: string[] = json(a[2]!);
-        write(a[3]!, Object.fromEntries(files.map((f) => [f, (!h.modelFace && /model_/.test(f)) || h.noFace.has(path.basename(f, '.png')) ? null : landmarks(1)])));
+        write(a[3]!, Object.fromEntries(files.map((f) => [f, (!h.modelFace && /landmarks_/.test(f)) || h.noFace.has(path.basename(f, '.png')) ? null : landmarks(1)])));
       } else if (script === 'mp.py' && a[1] === 'pnp') {
         const input = json(a[2]!);
         write(a[3]!, Object.fromEntries(Object.keys(input.photos).map((n, i) => [n, { R, t: [0, 0, 0.6], yaw_deg: i * 10, dist_m: 0.6, rms_px: 1.23456 }])));
@@ -101,8 +101,9 @@ vi.mock('playwright-core', () => {
     ready: true,
     load: () => ({ min: [-0.1, -0.15, -0.1], max: [0.1, 0.15, 0.1] }),
     render: url,
-    raycast: (_v: unknown, pts: number[][]) => pts.map((_, i) => (i === 3 ? null : [(i % 20) / 1000, (i % 13) / 1000, 0.1])),
-    skinPoints: () => [],
+    // landmark 3 misses the head; the others face the camera
+    skinPoints: (v: { R: number[][] }, pts: number[][]) => pts.map((_, i) => (i === 3 ? null : [(i % 20) / 1000, (i % 13) / 1000, 0.1, ...v.R[2]!.map((x) => -x)])),
+    gpuName: () => 'Test GPU',
     headStats: () => ({ shells: 3 }),
   };
   const page = () => ({
@@ -172,7 +173,7 @@ describe('likeness suite', { timeout: 90_000 }, () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain('2 with a face, skipped 1');
     const res = results('r1');
-    expect(res).toMatchObject({ runId: 'r1', label: 'L', glb: 'my-head.glb', photos: 2, shading: 'v1', skipped: ['none'], mouthPhoto: 'p1', look: 'grey:0' });
+    expect(res).toMatchObject({ runId: 'r1', label: 'L', glb: 'my-head.glb', photos: 2, shading: 'v1', skipped: ['none'], mouthPhoto: 'p1', look: 'grey:0', suite: 2, gpu: 'Test GPU' });
     expect(res.glbSha256).toBe(createHash('sha256').update('glTF fake').digest('hex'));
     expect(res.aggregate).toMatchObject({ 'hairqa.scalp.coverage': 0.5, 'hair.hairlineErr': 0 });
     expect(res.aggregate.nme).toBeGreaterThan(0);
@@ -203,6 +204,7 @@ describe('likeness suite', { timeout: 90_000 }, () => {
     expect(h.hist).toEqual([]);
     expect(h.fetches[1]).toContain('shading=site');
     expect(h.launch[0].args).toContain('--enable-gpu');
+    if (process.platform === 'darwin') expect(h.launch[0].args).toContain('--force_low_power_gpu');
     expect(h.python).toContainEqual(['realism.py', expect.stringContaining('realism-in.json')]);
   });
 

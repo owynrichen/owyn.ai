@@ -103,7 +103,7 @@ def main():
     from hair import models  # noqa: F401  (same environment)
     import mediapipe as mp
     from mediapipe.tasks.python import vision, BaseOptions
-    from PIL import Image, ImageOps
+    from photo import open_rgb
     out, task, iod = sys.argv[1], sys.argv[2], float(sys.argv[3])
     det = vision.FaceLandmarker.create_from_options(vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=task), num_faces=1))
     res = {"T": T.round(3).tolist(), "S": S.round(3).tolist()}
@@ -111,7 +111,7 @@ def main():
         name, spec = g.split("=", 1)
         rows = []
         for p in [q for s in spec.split(",") for q in sorted(glob.glob(s))]:
-            a = np.ascontiguousarray(np.asarray(ImageOps.exif_transpose(Image.open(p)).convert("RGB")))
+            a = np.ascontiguousarray(np.asarray(open_rgb(p)))
             r = det.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=a))
             if not r.face_landmarks:
                 continue

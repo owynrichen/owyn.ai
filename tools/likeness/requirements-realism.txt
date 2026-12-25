@@ -6,3 +6,4 @@ DISTS-pytorch==0.1
 opencv-python-headless==4.11.0.86
 pillow
 scipy
+optuna==4.6.0

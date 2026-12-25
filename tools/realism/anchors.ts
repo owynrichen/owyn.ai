@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
-import { lookView } from '../likeness/realism-run';
+import { headCentre, lookView } from '../likeness/realism-run';
 import { findChrome } from '../lipsync/audio.ts';
 import { stripPhotoTextures } from './glb';
 import { ANCHORS, renderPage, serve } from './smoke';
@@ -25,7 +25,7 @@ const { server, url } = await serve(() => glb);
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {
   const { page, render, info } = await renderPage(browser, url, 'v1', []);
-  const c = [(info.min[0]! + info.max[0]!) / 2, info.min[1]! + 0.62 * (info.max[1]! - info.min[1]!), (info.min[2]! + info.max[2]!) / 2];
+  const c = headCentre(info);
   const views = [0, 30, -30].map((yaw) => lookView(c, yaw, 0, 0.3, 768));
   const files = views.map((_, i) => path.join(work, `${i}.png`));
   for (const [i, v] of views.entries()) await render({ ...v, clayHair: true }, files[i]!);

@@ -1,6 +1,6 @@
 # Likeness tests
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 `npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
 last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
@@ -19,9 +19,10 @@ Options: `--shading v1|v2|site` (default v1: the GLB's own materials; v2: the cl
 from one side and so are not comparable with the photos' light), `--skin-off ao,sss,...` (v2 feature switches),
 `--photos <json>` and `--set <name>` (photo sets, default `data/art/likeness-photos.json`), `--run-id`,
 `--label`, `--size` (crop px, default 768), `--no-history` (trial runs), `--realism` ([below](#realism-real)), `--gpu`
-(real GPU instead of SwiftShader; don't compare across the two), `--no-temporal` (skip the flicker sequences),
+(real GPU instead of SwiftShader; don't compare across the two), `--look` (hair, beard and skin numbers other than the
+defaults), `--jitter <seed>` (moves the model landmarks by about 0.3 mm, to measure [noise](#noise)), `--no-temporal` (skip the flicker sequences),
 `--rescore <run>` (realism metrics again on a run's existing renders). Env: `OWYN_LIKENESS_PYTHON`,
-`OWYN_FACE_LANDMARKER`, `OWYN_CHROME` (Chrome/Chromium binary), `OWYN_LIKENESS_PORT` (Vite, default 5297).
+`OWYN_FACE_LANDMARKER`, `OWYN_LIKENESS_GPU` (`low`, `high` or `any`), `OWYN_CHROME` (Chrome/Chromium binary), `OWYN_LIKENESS_PORT` (Vite, default 5297).
 
 ## How it works
 
@@ -29,7 +30,7 @@ from one side and so are not comparable with the photos' light), `--skin-off ao,
 flowchart LR
   P[Photos on the share] -->|mp.py photos: MediaPipe, crop, EXIF focal| PL[photo landmarks + intrinsics]
   G[head GLB] -->|render.ts: src/head.ts loader, headless Chrome| MR[front + 3/4 renders]
-  MR -->|MediaPipe + raycast| M3[3D landmarks on the model]
+  MR -->|MediaPipe on bald clay + raycast| M3[3D landmarks on the model]
   M3 --> PNP[mp.py pnp: camera per photo]
   PL --> PNP
   PNP -->|render at photo camera, crop, focal| R[renders + clay renders]
@@ -49,14 +50,55 @@ flowchart LR
    than the site's, so lighting changes on the site don't move the scores. `--shading v2` applies the client's skin
    material (it changes the head's response to the same lights); runs with different `shading` (recorded in
    `results.json`) are not comparable.
-3. **Pose**: the model is rendered front and at ±30°; MediaPipe landmarks on those renders are raycast onto the
-   mesh to get 3D model landmarks. For each photo, OpenCV `solvePnP` on rigid landmarks (forehead, nose, eye
+3. **Pose**: the model is rendered front and at ±30° in bald clay with coloured eyes and lips; MediaPipe landmarks on those
+   renders are raycast onto the skin to get 3D model landmarks, from the front view where
+   the skin faces it, else from a 3/4 view. Hair, beard and
+   skin texture can't move them. For each photo, OpenCV `solvePnP` with outliers weighted down (Cauchy) on rigid landmarks (forehead, nose, eye
    corners, upper face outline; not lids, mouth or jaw) gives the camera; the head is rendered at that camera,
    crop and focal length. A photo with an open mouth (MediaPipe `jawOpen` > 0.25) is rendered with its own
    blendshapes applied.
 4. **Open mouth**: the photos are closed-mouth, so the mouth is also rendered at the most frontal photo's camera
    with `jawOpen` 0.5, `viseme_aa` and `viseme_O` (plus closed) to test what talking shows.
 5. **Metrics** (`tools/likeness/metrics.ts`, unit-tested with synthetic inputs in `metrics.test.ts`).
+
+**Framing** uses the head mesh at rest: three.js's quick box adds the reach of every shape key, so one extra key used to move the
+camera (owyn-3ue). **Colour:** the photos are Display P3 and are converted to sRGB before anything is measured
+(`tools/likeness/photo.py`, owyn-9ah.99). **Graphics card:** on a Mac with two, `--gpu` is pinned to the integrated one; the card is
+recorded in `results.json`, and `--compare` warns when card, suite version or shading differ (owyn-9ah.97).
+
+## Noise
+
+How far each number moves between runs that should be equal, measured 2026-12-25 on heads with the same face at rest and the same skin
+(b6/b7, a9/a10), and with landmarks moved by about 0.3 mm (`--jitter`). The band per check is the largest of these and is stored
+in `data/art/realism-noise.json` (`npm run realism:noise`); the checklist and the regression rules read it from there. "Hair changed" is
+one head with a longer, denser beard: a skin number should not notice.
+
+| Check | Same face, before | after | Band now | Hair changed, before | after |
+| --- | --- | --- | --- | --- | --- |
+| `skin.perioral.chroma` | 1.33 | 0.003 | 0.012 | 0.03 | 0 |
+| `skin.lips.chroma` | 2.87 | 0.08 | 0.08 | 0.03 | 0 |
+| `skin.lips.bare` | 0.27 | 0.004 | 0.006 | 0.02 | 0 |
+| `skin.lids.detail` | 0.19 | 0.03 | 0.04 | 0.08 | 0 |
+| `skin.corners.detail` | 0.48 | 0.03 | 0.03 | 0.04 | 0 |
+| `skin.lips.detail` | 0.63 | 0.02 | 0.04 | 0.05 | 0 |
+| `skin.underBeard.detail` | 0.95 | 0.03 | 0.06 | 0.02 | 0 |
+| `skin.canthus.match` | 0.09 | 0.005 | 0.03 | 0.09 | 0 |
+| `skin.seams` | 0.62 | 0.05 | 0.40 | 0.10 | 0 |
+| `skin.regionTone` | 0.51 | 0.05 | 0.05 | 0.27 | 0.11 |
+| `skin.saturation` | 0.07 | 0.005 | 0.15 | 0.002 | 0.004 |
+| `eyes.lidEdge` | 0.06 | 0.23 | 0.23 | 0.06 | 0.07 |
+| `hist.moustache` | 0.37 | 1.16 | 1.16 | 0.07 | 0.06 |
+| `hair.scalpGap` | 39 | 32 | 32 | 0 | 0 |
+
+- 36 checks got steadier between equal faces and 15 less steady. Those 15 come from the photo poses and stay small against their limits,
+  except `eyes.lidEdge` and `hist.moustache`. `skin.saturation` now shows how much the exact pose matters.
+- `hair.scalpGap` can't be compared between heads: it counts forehead skin between the fringe hairs (owyn-9ah.86).
+- A busy graphics card costs time, not accuracy: a run beside another suite gave the same 507 numbers as one alone. The two cards
+  of the Mac do differ (`beard.edgeJag` by 1.1 mm).
+- **Landmarks were the main source.** They are now found on bald clay, taken from the front view where the skin faces it. Before the detail
+  comparison the head is moved onto the photo by its larger structure, because landmarks on clay and on photos differ by a few mm.
+- Runs from before (no `suite` in `results.json`) can't be compared with new ones. b8's skin detail reads lower than in its first review
+  (`skin.eyes.even` -0.50 then, -0.65 now; limit -0.6), although its skin is the same.
 
 ## Metrics
 

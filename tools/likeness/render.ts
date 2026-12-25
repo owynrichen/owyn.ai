@@ -9,17 +9,20 @@ import { setupEyes } from '../../src/eyes';
 import { HAIR_LOOK, type HairLook } from '../../src/hairlook';
 import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
-import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../../src/skin';
+import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, setWrinkles, SKIN_LOOK, TIER_FEATURES } from '../../src/skin';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 
 const query = new URLSearchParams(location.search);
 const shading = query.get('shading') ?? 'v1';
 const off = (query.get('off') ?? '').split(',').filter(Boolean); // features to switch off, e.g. off=ao,sss
 
-// ?look=beardLength:1,grey:0: hair and beard settings (src/hairlook.ts) other than the defaults
-const queryLook = Object.fromEntries((query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':')).filter(([k]) => k! in HAIR_LOOK).map(([k, v]) => [k, Number(v)]));
+// ?look=beardLength:1,rough:0.9: hair and beard (src/hairlook.ts) or skin (src/skin.ts SKIN_LOOK) numbers other than the defaults
+const look = (query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':') as [string, string]);
+const lookFor = (known: object) => Object.fromEntries(look.filter(([k]) => k in known).map(([k, v]) => [k, Number(v)]));
+const queryLook = lookFor(HAIR_LOOK);
 setHairLook(queryLook);
 let shownLook = '{}';
+const skinLook = { ...SKIN_LOOK, ...lookFor(SKIN_LOOK) };
 
 export interface View {
   w: number; // output (crop) size in px
@@ -98,7 +101,8 @@ async function load(url: string) {
   });
   scene.add(model);
   model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model);
+  // the skin's own vertices at rest: three's quick box adds up the reach of every shape key, and hair would move it too
+  const box = new THREE.Box3().setFromObject(model.getObjectByName('head') ?? model, true);
   return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length, keys: [...morphs.keys()] };
 }
 
@@ -118,7 +122,7 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
   eyeOcc?.set(f);
   hair?.setSoft(f.hairsoft);
   hair?.setBeard?.((query.get('tier') as 'high' | 'mid' | 'low' | null) ?? 'high');
-  head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail);
+  head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail, undefined, skinLook);
   const done = new Set<THREE.Material>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -134,7 +138,7 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
     }
   });
   if (lighting) {
-    lighting.fitShadow(new THREE.Box3().setFromObject(root));
+    lighting.fitShadow(new THREE.Box3().setFromObject(root, true));
     lighting.setShadows(f.shadow, 1024);
   }
 }
@@ -310,7 +314,14 @@ function nearestVertices(pts: Array<number[] | null>) {
   });
 }
 
+/** The graphics card that draws, as the browser names it. */
+function gpuName() {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
 /** Draw calls and triangles of the last render. */
 const drawStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
 
-(window as unknown as { likeness: unknown }).likeness = { load, eyes, eyeballs, render, raycast, skinPoints, headStats, vertices, nearestVertices, drawStats, ready: true };
+(window as unknown as { likeness: unknown }).likeness = { load, eyes, eyeballs, render, raycast, skinPoints, headStats, vertices, nearestVertices, drawStats, gpuName, ready: true };

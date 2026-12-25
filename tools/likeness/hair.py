@@ -278,14 +278,15 @@ def aggregate(per):
 
 
 def main():
-    from PIL import Image, ImageOps
+    from PIL import Image
+    from photo import open_rgb
     cmd = sys.argv[1]
     det, sg = models(sys.argv[4], sys.argv[5])
     per = {}
     if cmd == "measure":
         cfg, d = sys.argv[2].split("::")
         for name in json.load(open(cfg))["photos"]:
-            im = ImageOps.exif_transpose(Image.open(os.path.join(d, name))).convert("RGB")
+            im = open_rgb(os.path.join(d, name))
             per[os.path.splitext(name)[0]] = run_one(det, sg, im)
     else:
         for path in json.load(open(sys.argv[2])):

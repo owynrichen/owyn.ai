@@ -15,7 +15,7 @@ import { createServer } from 'vite';
 import { hairQuality } from '../likeness/hairqa-run';
 import type { Img } from '../likeness/metrics';
 import { mouthHoles } from '../likeness/mouthholes';
-import { FIXED_VIEWS, lookView, type RealView } from '../likeness/realism-run';
+import { FIXED_VIEWS, headCentre, lookView, type RealView } from '../likeness/realism-run';
 import { DEFAULT_LIPSYNC, rigOf } from '../../src/lipsync.ts';
 import { PROFILES } from '../../src/lipprofile.ts';
 import { ALIGNMENTS, type Alignments } from '../lipsync/align.ts';
@@ -118,8 +118,7 @@ async function renders(browser: Browser, url: string, work: string, errors: stri
   const [nose, chin, eyeR, eyeL] = [1, 152, 33, 263].map((i) => model3d[i]!);
   if (!(eyeR![0]! < nose![0]! && nose![0]! < eyeL![0]! && chin![1]! < nose![1]! && nose![2]! > eyeR![2]!)) throw new Error('anchors are not where expected on this head: rerun tools/realism/anchors.ts');
 
-  const { min, max } = info;
-  const c = [(min[0]! + max[0]!) / 2, min[1]! + 0.62 * (max[1]! - min[1]!), (min[2]! + max[2]!) / 2];
+  const c = headCentre(info);
   const camView = (yaw: number) => lookView(c, yaw, 0, 0.3, SIZE);
   const project = (v: RealView, p: number[]) => {
     const q = v.R.map((r, i) => r[0]! * p[0]! + r[1]! * p[1]! + r[2]! * p[2]! + v.t[i]!);
@@ -214,7 +213,7 @@ async function main() {
   if (!heads.length) throw new Error('no committed head in public/models');
   const out = path.resolve(opt('--out') ?? path.join(os.tmpdir(), 'owyn-realism'));
   const baseline: Baseline = fs.existsSync(BASELINE) ? JSON.parse(fs.readFileSync(BASELINE, 'utf8')) : {};
-  let current = Buffer.alloc(0);
+  let current: Buffer = Buffer.alloc(0);
   const { server, url } = await serve(() => current);
   const browser = await chromium.launch({ executablePath: findChrome(), args: SWIFTSHADER });
   const measured: Baseline = {};

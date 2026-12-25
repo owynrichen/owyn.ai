@@ -42,7 +42,7 @@ DISCS = {
     "chin": [({199: 1}, .1)],
     "jaw": [({214: .5, 172: .5}, .09), ({434: .5, 397: .5}, .09)],
 }
-CACHE_V = 1   # bump when the photo-against-photo scores change
+CACHE_V = 2   # bump when the photo-against-photo scores change
 SKIN, BEARD = ("forehead", "cheek", "nose", "underEye"), ("moustache", "chin", "jaw")
 
 
@@ -69,8 +69,9 @@ def read(path):
 
 def photo_crop(path, view, size):
     """The suite's crop of the original at `size` px, area-filtered. Returns the image and native px per output px."""
-    from PIL import Image, ImageOps
-    im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    from PIL import Image
+    from photo import open_rgb
+    im = open_rgb(path)
     k = view["fullW"] / im.size[0]
     x0, y0 = view["offX"] / k, view["offY"] / k
     s = view["w"] / k
@@ -104,7 +105,7 @@ def masks(lm, shape, yaw=0.0):
                 continue
             cv2.circle(m, tuple(int(round(v)) for v in c), int(round(rad * iod)), 1, -1)
         out[r] = m > 0
-    poly = lambda ids: cv2.fillPoly(np.zeros((h, w), np.uint8), [np.round([lm[i] for i in ids]).astype(np.int32)], 1) > 0
+    poly = lambda ids: cv2.fillPoly(np.zeros((h, w), np.uint8), [np.round([lm[i] for i in ids if lm[i][0] > -1e4]).astype(np.int32)], 1) > 0   # one missing corner must not open the outline
     out["lips"] = poly(LIPS_OUT) & ~poly(LIPS_IN)
     out["oval"] = poly(OVAL)
     return out
@@ -488,7 +489,7 @@ def measure_albedo(v):
         face &= np.hypot(xx - c[0], (yy - c[1]) * 1.2) > .3 * iod
     brow = np.zeros(a.shape[:2], np.uint8)
     for ids in ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]):
-        cv2.fillPoly(brow, [cv2.convexHull(np.round([lm[i] for i in ids]).astype(np.int32))], 1)
+        cv2.fillPoly(brow, [cv2.convexHull(np.round([lm[i] for i in ids if lm[i][0] > -1e4]).astype(np.int32))], 1)
     face &= cv2.dilate(brow, np.ones((3, 3), np.uint8), iterations=int(2 / mmpx)) == 0
     Y = np.log(np.maximum(lin[face] @ [0.2126, 0.7152, 0.0722], 1e-4))
     x, y, z = N[face].T
@@ -595,7 +596,7 @@ def measure_patches(eyes, mouth):
     return out
 
 
-DETAIL_V, DETAIL_MM = 1, .15   # bump when the photos' side of detail.* changes; mm per pixel of the common frame
+DETAIL_V, DETAIL_MM = 2, .15   # bump when the photos' side of detail.* changes; mm per pixel of the common frame
 DETAIL_BANDS = {"fine": (.35, .7), "pore": (.7, 1.4), "mid": (1.4, 2.8)}
 HAIRY = ("lids", "lipBorder", "corners", "philtrum", "chin")   # lashes, moustache and beard cross the skin in the photos
 
@@ -659,6 +660,9 @@ def measure_detail(inp, cache):
         head.append(fm.log_lum(fm.pull(read(v["files"]["albedo"]), fm.warp(flm, lm, size), DETAIL_MM / v["mmPx"])))
     eyes_half = np.mgrid[0:size, 0:size][0] < flm[4][1]
     head = np.where(eyes_half, *head)
+    # landmarks on clay and on photos differ by a few mm: move the head onto the first photo by its larger structure, so that
+    # each region holds the same skin on both sides
+    head = fm.shift(head, fm.match(X[names[0]], head, DETAIL_MM, reach=4.5, win=14.0, band=(1.2, 5.0), smooth=6.0))
     c = json.load(open(cache)) if os.path.exists(cache) else {}
     if c.get("names") != names or c.get("v") != DETAIL_V:
         m = fm.warp(flm, (flm * [-1, 1] + [size - 1, 0])[fm.mirror_ids(flm)], size)

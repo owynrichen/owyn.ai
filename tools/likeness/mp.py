@@ -41,16 +41,16 @@ def focal35(im):
 
 
 def photos(cfg_path, out, task, size):
-    from PIL import Image, ImageOps
+    from PIL import Image
+    from photo import open_rgb
     cfg = json.load(open(cfg_path))
     det = detector(task, blend=True)
     os.makedirs(out, exist_ok=True)
     res = {}
     for path in cfg["photos"]:
         name = os.path.splitext(os.path.basename(path))[0]
-        raw = Image.open(path)
-        f35 = focal35(raw) or cfg.get("default_focal35", 26.0)
-        im = ImageOps.exif_transpose(raw).convert("RGB")
+        f35 = focal35(Image.open(path)) or cfg.get("default_focal35", 26.0)
+        im = open_rgb(path)
         W, H = im.size
         lm, bs = detect(det, im)
         if lm is None:
@@ -85,6 +85,25 @@ def detect_many(lst, out, task):
     json.dump(res, open(out, "w"))
 
 
+def solve_pose(O, I, K):
+    """Camera pose of points O (m) seen at I (px). Points that fit badly count less and less (Cauchy weights, reweighted until
+    stable), so a landmark that was found on the wrong surface can't tilt the head."""
+    import cv2
+    _, rv, tv = cv2.solvePnP(O, I, K, None, flags=cv2.SOLVEPNP_EPNP)
+    w = np.ones(len(O))
+    for _ in range(30):
+        P, J = cv2.projectPoints(O, rv, tv, K, None)
+        r = P.reshape(-1, 2) - I
+        e = np.linalg.norm(r, axis=1)
+        w = 1 / (1 + (e / max(1.5 * np.median(e), 1e-6)) ** 2)
+        W = np.repeat(w, 2)
+        d = np.linalg.lstsq(J[:, :6] * W[:, None] ** .5, -r.ravel() * W ** .5, rcond=None)[0]
+        rv, tv = rv + d[:3, None], tv + d[3:, None]
+        if np.abs(d).max() < 1e-7:
+            break
+    return rv, tv, e, w
+
+
 def pnp(inp, out):
     import cv2
     d = json.load(open(inp))
@@ -96,13 +115,10 @@ def pnp(inp, out):
         O = np.array([obj[i] for i in idx], dtype=np.float64)
         I = np.array([[ph["lm"][i][0] + v["offX"], ph["lm"][i][1] + v["offY"]] for i in idx], dtype=np.float64)
         K = np.array([[v["fy"], 0, v["fullW"] / 2], [0, v["fy"], v["fullH"] / 2], [0, 0, 1]])
-        ok, rv, tv = cv2.solvePnP(O, I, K, None, flags=cv2.SOLVEPNP_EPNP)
-        ok, rv, tv = cv2.solvePnP(O, I, K, None, rv, tv, useExtrinsicGuess=True, flags=cv2.SOLVEPNP_ITERATIVE)
+        rv, tv, e, w = solve_pose(O, I, K)
         R, _ = cv2.Rodrigues(rv)
-        proj, _ = cv2.projectPoints(O, rv, tv, K, None)
-        err = float(np.sqrt(((proj.reshape(-1, 2) - I) ** 2).sum(1).mean()))
         yaw = math.degrees(math.atan2(-R[2, 0], math.hypot(R[2, 1], R[2, 2])))
-        res[name] = {"R": R.tolist(), "t": tv.ravel().tolist(), "rms_px": err, "n": len(idx),
+        res[name] = {"R": R.tolist(), "t": tv.ravel().tolist(), "rms_px": float(np.sqrt((w * e ** 2).sum() / w.sum())), "n": len(idx),
                      "yaw_deg": yaw, "dist_m": float(np.linalg.norm(tv))}
     json.dump(res, open(out, "w"))
 
