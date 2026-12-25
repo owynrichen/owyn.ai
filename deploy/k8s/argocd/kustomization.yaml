@@ -7,3 +7,4 @@ resources:
   - project-root.yaml
   - owyn-ai-prod.yaml
   - searxng-prod.yaml
+  - owyn-ai-dashboards.yaml

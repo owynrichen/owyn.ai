@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLOSE_CODES, PROTOCOL_VERSION } from '../../shared/protocol.ts';
-import { createFakes, held, startServer, until, type TestServer } from './harness/main-server.ts';
+import { createFakes, held, startServer, until, type TestServer, type Client } from './harness/main-server.ts';
 
 let s: TestServer;
 afterEach(() => s.stop());
@@ -179,38 +179,103 @@ describe('session lifetime', () => {
     expect(await s.metrics()).toContain('owyn_rejections_total{reason="not_started"} 1');
   });
 
-  it('drops a visitor who floods it with frames', async () => {
+  const slowRefill = { PROMETHEUS_METRICS_TOKEN: 't', AUDIO_FRAMES_PER_SECOND: '1', AUDIO_FRAME_BURST: '50', CONTROL_MESSAGES_PER_SECOND: '1', CONTROL_MESSAGE_BURST: '20' };
+  const floods = {
+    control: (c: Client) => c.send({ type: 'interrupt' }),
+    audio: (c: Client) => c.audio(0.02),
+    ping: (c: Client) => c.ws.ping(),
+    'broken JSON': (c: Client) => c.raw('{'),
+  };
+
+  it.each(Object.keys(floods) as Array<keyof typeof floods>)('ends a session that floods it with %s messages', async (kind) => {
+    s = await startServer(slowRefill);
+    const c = await s.session();
+    for (let i = 0; i < 200; i++) floods[kind](c);
+    expect(await c.closed).toEqual({ code: CLOSE_CODES.limited, reason: 'flood' });
+    expect(c.messages.findLast((m) => m.type === 'error')).toMatchObject({ code: 'rate_limited' });
+    expect(await s.metrics()).toContain('owyn_rejections_total{reason="flood"} 1');
+  });
+
+  it('budgets audio and control messages separately', async () => {
+    s = await startServer(slowRefill);
+    const c = await s.session();
+    for (let i = 0; i < 50; i++) c.audio(0.02);
+    for (let i = 0; i < 17; i++) c.send({ type: 'interrupt' });
+    c.send({ type: 'audio.cancel' });
+    await c.turn('still here?');
+    expect(c.ws.readyState).toBe(c.ws.OPEN);
+  });
+
+  it("shares one budget across a visitor's connections, reconnects included, not with other visitors", async () => {
+    s = await startServer({ ...slowRefill, SESSIONS_PER_IP: '2' });
+    const from = (ip: string) => s.session({}, { 'cf-connecting-ip': ip });
+    // each connection stays within its own 20; together they pass the visitor's 40
+    for (let n = 0; n < 2; n++) {
+      const c = await from('203.0.113.1');
+      for (let i = 0; i < 18; i++) c.send({ type: 'interrupt' });
+      await c.turn('hi');
+      c.ws.close();
+      await c.closed;
+    }
+    const again = await s.connect({ 'cf-connecting-ip': '203.0.113.1' });
+    for (let i = 0; i < 10; i++) again.send({ type: 'interrupt' });
+    expect((await again.closed).code).toBe(CLOSE_CODES.limited);
+    await (await from('203.0.113.2')).turn('hi');
+  });
+
+  it('lets live audio through at the default rates', async () => {
     s = await startServer({ PROMETHEUS_METRICS_TOKEN: 't' });
     const c = await s.session();
-    for (let i = 0; i < 3100; i++) c.send({ type: 'interrupt' });
-    expect((await c.closed).code).toBe(1006);
-    expect(await s.metrics()).toContain('owyn_rejections_total{reason="flood"} 1');
+    // a stalled network delivering a full utterance at once, in the client's 20 ms frames
+    for (let i = 0; i < 750; i++) c.audio(0.02);
+    c.send({ type: 'audio.end' });
+    await c.next('turn.end');
+    expect(c.ws.readyState).toBe(c.ws.OPEN);
+    expect(await s.metrics()).toContain('owyn_contained_errors_total{scope="turn"} 0');
   });
 
   it('does not count a reply in progress as idle', async () => {
     const fakes = createFakes();
     const h = held();
-    fakes.reply = h.reply;
-    s = await startServer({ IDLE_SECONDS: '0.15' }, fakes);
-    const c = await s.session();
-    c.send({ type: 'text.input', text: 'hi' });
-    await new Promise((r) => setTimeout(r, 350));
-    expect(c.ws.readyState).toBe(c.ws.OPEN);
-    h.release();
-    expect((await c.next('turn.end')).reason).toBe('complete');
-    expect((await c.closed).code).toBe(CLOSE_CODES.idle);
+    let started!: () => void;
+    const replyStarted = new Promise<void>((resolve) => (started = resolve));
+    fakes.reply = (messages, signal) => (started(), h.reply(messages, signal));
+    s = await startServer({ IDLE_SECONDS: '30' }, fakes);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const c = await s.session();
+      c.send({ type: 'text.input', text: 'hi' });
+      await replyStarted;
+      vi.advanceTimersByTime(60_000);
+      expect(c.ws.readyState).toBe(c.ws.OPEN);
+      h.release();
+      expect((await c.next('turn.end')).reason).toBe('complete');
+      vi.advanceTimersByTime(30_000);
+      expect((await c.closed).code).toBe(CLOSE_CODES.idle);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ends a session at its time limit, aborting the reply', async () => {
     const fakes = createFakes();
     let signal!: AbortSignal;
-    fakes.reply = (m, sig) => ((signal = sig), held().reply(m, sig));
-    s = await startServer({ MAX_SESSION_SECONDS: '0.2' }, fakes);
-    const c = await s.session();
-    c.send({ type: 'text.input', text: 'hi' });
-    expect((await c.next('error')).code).toBe('session_ended');
-    expect(await c.closed).toEqual({ code: CLOSE_CODES.sessionTooLong, reason: 'session_length' });
-    expect(signal.aborted).toBe(true);
+    let started!: () => void;
+    const replyStarted = new Promise<void>((resolve) => (started = resolve));
+    fakes.reply = (m, sig) => ((signal = sig), started(), held().reply(m, sig));
+    s = await startServer({ MAX_SESSION_SECONDS: '60' }, fakes);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const c = await s.session();
+      c.send({ type: 'text.input', text: 'hi' });
+      await replyStarted;
+      vi.advanceTimersByTime(60_000);
+      expect((await c.next('error')).code).toBe('session_ended');
+      expect(await c.closed).toEqual({ code: CLOSE_CODES.sessionTooLong, reason: 'session_length' });
+      expect(signal.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('aborts the reply when the visitor disconnects', async () => {
@@ -236,30 +301,43 @@ describe('startup and shutdown', () => {
     for (const w of ['TRUSTED_PROXY_CIDRS unset', 'CF_ACCOUNT_ID/CF_API_TOKEN are missing', 'SPEND_STATE_FILE unset', 'knowledge off:']) expect(log).toContain(w);
   });
 
-  it('on SIGTERM and SIGINT saves the day’s spend and exits once the server is closed', async () => {
+  it.each(['SIGTERM', 'SIGINT'] as const)('on %s aborts sessions and saves usage recorded after shutdown starts', async (signalName) => {
     const stateFile = join(mkdtempSync(join(tmpdir(), 'owyn-spend-')), 'spend.json');
-    s = await startServer({ SPEND_STATE_FILE: stateFile });
+    const fakes = createFakes();
+    let signal!: AbortSignal;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    fakes.reply = async function* (_messages, sig) {
+      signal = sig;
+      await gate; // simulate a provider reporting usage after it was aborted
+    };
+    fakes.stream = true;
+    s = await startServer({ SPEND_STATE_FILE: stateFile }, fakes);
     const exit = vi.spyOn(process, 'exit').mockImplementation((() => {}) as never);
     const c = await s.session();
-    await c.turn('hi');
+    c.send({ type: 'text.input', text: 'hi' });
+    await until(() => signal);
+    c.audio(0.5);
+    await until(() => fakes.streams[0]?.pushed.length);
     expect(Object.keys(s.signals).sort()).toEqual(['SIGINT', 'SIGTERM']);
-    vi.useFakeTimers({ toFake: ['setTimeout'] }); // the 5 s deadline must not fire for real
-    s.signals.SIGTERM!();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    s.signals[signalName]!();
+    expect(signal.aborted).toBe(true);
+    expect(fakes.streams[0]!.closed).toBe(true);
+    expect(JSON.parse(readFileSync(stateFile, 'utf8')).units['stt:@cf/deepgram/flux']).toBe(0.5);
+    expect(s.server.listening).toBe(false);
+    expect(await c.closed).toEqual({ code: 1001, reason: 'server shutdown' });
+    vi.advanceTimersByTime(4000);
+    release();
+    await new Promise((r) => setImmediate(r));
+    expect(JSON.parse(readFileSync(stateFile, 'utf8')).units['llm_in:fake-llm']).toBeUndefined();
+    s.signals[signalName]!(); // repeated signals must not force an early exit
+    expect(exit).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(exit).toHaveBeenCalledWith(0);
     const saved = JSON.parse(readFileSync(stateFile, 'utf8'));
     expect(saved.units['llm_in:fake-llm']).toBe(10);
-    expect(s.server.listening).toBe(false);
-    expect(exit).not.toHaveBeenCalled(); // the open session keeps it up...
-    vi.advanceTimersByTime(5000);
-    expect(exit).toHaveBeenCalledWith(0); // ...until the 5 s deadline
-    vi.useRealTimers();
-    exit.mockClear();
-    c.ws.close(); // or until the last session closes
-    await until(() => exit.mock.calls.length);
-    exit.mockClear();
-    vi.useFakeTimers({ toFake: ['setTimeout'] });
-    s.signals.SIGINT!();
-    await new Promise((r) => setImmediate(r)); // server.close on a closed server calls back on the next tick
-    expect(exit).toHaveBeenCalledWith(0);
+    expect(saved.units['stt:@cf/deepgram/flux']).toBe(0.5);
     vi.useRealTimers();
   });
 });

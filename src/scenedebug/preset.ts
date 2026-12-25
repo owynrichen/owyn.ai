@@ -3,6 +3,8 @@
 // "Scene debug editor". Positions are metres relative to the head's centre (+x Owyn's left = screen right, +y up,
 // +z toward the viewer), so a preset survives a new head model.
 
+import hdris from '../../config/hdris.json';
+
 export const PRESET_FORMAT = 'owyn-scene';
 export const PRESET_VERSION = 1;
 
@@ -91,14 +93,13 @@ export type Preset = {
   tone: { operator: ToneMap; exposure: number };
 };
 
-/** self-hosted HDRIs (public/scenes/hdri/, Poly Haven CC0, see the NOTICE there) */
-export const HDRIS: Record<string, { label: string; url: string }> = {
-  studio_small_09: { label: 'Studio (Poly Haven Studio Small 09)', url: '/scenes/hdri/studio_small_09.hdr' },
-  lebombo: { label: 'Living room (Lebombo)', url: '/scenes/hdri/lebombo.hdr' },
-  kloofendal_overcast: { label: 'Overcast exterior (Kloofendal)', url: '/scenes/hdri/kloofendal_overcast.hdr' },
-  hotel_room: { label: 'Warm interior (Hotel Room)', url: '/scenes/hdri/hotel_room.hdr' },
-  museum_of_ethnography: { label: 'Gallery (Museum of Ethnography)', url: '/scenes/hdri/museum_of_ethnography.hdr' },
-};
+/** self-hosted HDRIs (public/scenes/hdri/, Poly Haven CC0): config/hdris.json, built by `npm run hdri:fetch` */
+export const HDRIS: Record<string, { label: string; url: string; intensity: number; rotation: number }> = Object.fromEntries(
+  Object.entries(hdris as Record<string, { label: string; intensity?: number; rotation?: number }>).map(([id, e]) => [
+    id,
+    { label: e.label, url: `/scenes/hdri/${id}.hdr`, intensity: e.intensity ?? 0.4, rotation: e.rotation ?? 0 },
+  ]),
+);
 
 export class PresetError extends Error {}
 
@@ -367,4 +368,18 @@ export function presetSource(params: URLSearchParams): PresetSource | null {
     return { kind: 'builtin', name: s };
   }
   return null;
+}
+
+/** ?env= / ?envrot= / ?envint= / ?envbg= (the settings of those names) on top of whatever preset is applied; null = none */
+export function envOverride(params: URLSearchParams, current: Preset): Preset | null {
+  const id = params.get('env');
+  const n = (k: string) => (params.has(k) ? Number(params.get(k)) : undefined);
+  const rotation = n('envrot'), intensity = n('envint'), blur = n('envbg');
+  if (id === null && rotation === undefined && intensity === undefined && blur === undefined) return null;
+  let env = current.env;
+  if (id === 'studio') env = { source: 'studio', rotation: 0, intensity: 0.32 };
+  else if (id !== null && id in HDRIS) env = { source: 'hdri', hdri: id, rotation: HDRIS[id]!.rotation, intensity: HDRIS[id]!.intensity };
+  env = { ...env, rotation: rotation ?? env.rotation, intensity: intensity ?? env.intensity };
+  const background: Background = blur === undefined ? current.scene.background : { type: 'env', blur, intensity: 1 };
+  return { ...current, env, scene: { ...current.scene, background } };
 }

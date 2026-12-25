@@ -6,8 +6,10 @@
 //   --expr <id|all>[:gain]: hold that expression (src/expressions.json) through every clip, at gain x its measured
 //     weights; `all` runs each one in turn and prints the metrics side by side
 //   --pulls <json>: with these changes to its keys (the scene editor's Face pulls)
+//   Also printed: how far this head was from Owyn's own videos when the overlay last measured it (tools/overlay/run.ts --record)
 //   --clips a,b: only these; --profile owyn|owyn-1|generic: whose way of speaking (src/lipprofile.ts, default owyn)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, rigOf, type LipSyncOptions } from '../../src/lipsync.ts';
 import { PROFILES } from '../../src/lipprofile.ts';
 import { EXPRESSIONS_LIBRARY, findExpression } from '../../src/expressions.ts';
@@ -204,6 +206,15 @@ export function summarise(rows: ReturnType<typeof measureClip>[]): Summary {
   };
 }
 
+type VideoRun = { sha256: string; profile: string; modes: { lips: { measures: Record<string, Record<string, number | null>> } } };
+/** the overlay's averages for exactly this head file and way of speaking, by clip */
+export function againstVideo(headFile: string, profile: string, file = 'tools/lipsync/owyn-video.json'): Record<string, VideoRun['modes']['lips']['measures']> {
+  if (!existsSync(file)) return {};
+  const hash = createHash('sha256').update(readFileSync(headFile)).digest('hex');
+  const { runs } = JSON.parse(readFileSync(file, 'utf8')) as { runs: Record<string, VideoRun> };
+  return Object.fromEntries(Object.entries(runs).filter(([, r]) => r.sha256 === hash && r.profile === profile).map(([k, r]) => [k.split('/')[0]!, r.modes.lips.measures]));
+}
+
 if (process.argv[1]?.endsWith('eval.ts')) {
   const args = process.argv.slice(2);
   const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
@@ -250,8 +261,13 @@ if (process.argv[1]?.endsWith('eval.ts')) {
   const summary = Object.fromEntries((['all', 'live', 'prebaked'] as const).map((set) => [set, summarise(rows.filter((r) => set === 'all' || r.clip.set === set).map((r) => r.m))]));
   console.log(`${headFile} (rig ${o.rig}): ${clips.length} clips; landmarks ${JSON.stringify(head.info)}`);
   console.table(Object.fromEntries(Object.keys(summary.all!).map((k) => [k, { all: summary.all![k], live: summary.live![k], prebaked: summary.prebaked![k] }])));
+  const video = againstVideo(headFile, opt('--profile') ?? 'owyn');
+  for (const [clip, measures] of Object.entries(video)) {
+    console.log(`against Owyn's video "${clip}", mm:`);
+    console.table(measures);
+  }
   if (out) {
     const clipRows = rows.map((r) => ({ clip: r.clip.id, lag: r.m.open.lag, r: +r.m.open.r.toFixed(2) }));
-    writeFileSync(`${out}/metrics.json`, JSON.stringify({ head: headFile, summary, clips: clipRows }, null, 1) + '\n');
+    writeFileSync(`${out}/metrics.json`, JSON.stringify({ head: headFile, summary, video, clips: clipRows }, null, 1) + '\n');
   }
 }

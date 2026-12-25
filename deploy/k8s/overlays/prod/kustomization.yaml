@@ -22,8 +22,9 @@ configMapGenerator:
   name: owyn-persona
   namespace: owyn-ai
 images:
-- name: ghcr.io/owynrichen/owyn.ai
-  newTag: abde8dd
+- digest: sha256:119b1699a8cab77c868ffb520413334a3f3c13667f33ab38b579de54af930613
+  name: ghcr.io/owynrichen/owyn.ai
+  newTag: 8a2fe74
     # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
     # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
     # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
@@ -439,6 +440,42 @@ images:
     # a long one from 2.5 s
     # latency phase 2 (docs/architecture/latency.md): Flux streaming STT with server end of turn, plus speculative
     # LLM start on EagerEndOfTurn. Roll back with STT_MODE=batch / SPECULATIVE_LLM=off. TTS stays on HTTP.
+    # opening "Hey, Owen." / "payout" -> "Hey Owyn" (docs/architecture/latency.md, name accuracy); keyterms stay Owyn
+    # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search uses the in-cluster SearXNG (below)
+    # in-cluster SearXNG (deploy/k8s/searxng): free, no key; web_search, news and fetch_page are on. Brave/Tavily stay
+    # selectable (their keys in the Secret). Search calls cost nothing here, so they don't count as spend.
+    # news tool: publishers' RSS feeds (config/news-feeds.json), GDELT for topics, then SearXNG
+    # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
+    # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
+    # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
+    # Gemma 4 thinks before answering by default; skip that for spoken latency (server/src/engines/openai-llm.ts)
+    # no Gemma token in 2.5 s (its tail hit 16-29 s): abort and ask DeepSeek V4.1 flash (passes the guardrail eval;
+    # same endpoint, key and extra body). docs/architecture/latency.md
+    # fillers from the true end of speech (owyn-cfg.10): a short one at 750 ms once the server sends turn.slow (no
+    # reply chunk released within TURN_SLOW_HINT_MS of the turn's start, or the LLM falling back), else at 1.8 s;
+    # a long one from 2.5 s
+    # latency phase 2 (docs/architecture/latency.md): Flux streaming STT with server end of turn, plus speculative
+    # LLM start on EagerEndOfTurn. Roll back with STT_MODE=batch / SPECULATIVE_LLM=off. TTS stays on HTTP.
+    # tone per visitor mood (docs/architecture/session-protocol.md#visitor-mood-and-tone): a small model beside the reply LLM
+    # refines the word list's reading (~220 ms, never waited for by more than MOOD_WAIT_MS). TONE=off turns it all off
+    # opening "Hey, Owen." / "payout" -> "Hey Owyn" (docs/architecture/latency.md, name accuracy); keyterms stay Owyn
+    # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search uses the in-cluster SearXNG (below)
+    # in-cluster SearXNG (deploy/k8s/searxng): free, no key; web_search, news and fetch_page are on. Brave/Tavily stay
+    # selectable (their keys in the Secret). Search calls cost nothing here, so they don't count as spend.
+    # news tool: publishers' RSS feeds (config/news-feeds.json), GDELT for topics, then SearXNG
+    # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
+    # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
+    # starting choice: cheap MoE (4B active) chat model, $0.10/M in, $0.30/M out (Dec 2026); swap freely
+    # Gemma 4 thinks before answering by default; skip that for spoken latency (server/src/engines/openai-llm.ts)
+    # no Gemma token in 2.5 s (its tail hit 16-29 s): abort and ask DeepSeek V4.1 flash (passes the guardrail eval;
+    # same endpoint, key and extra body). docs/architecture/latency.md
+    # fillers from the true end of speech (owyn-cfg.10): a short one at 750 ms once the server sends turn.slow (no
+    # reply chunk released within TURN_SLOW_HINT_MS of the turn's start, or the LLM falling back), else at 1.8 s;
+    # a long one from 2.5 s
+    # latency phase 2 (docs/architecture/latency.md): Flux streaming STT with server end of turn, plus speculative
+    # LLM start on EagerEndOfTurn. Roll back with STT_MODE=batch / SPECULATIVE_LLM=off. TTS stays on HTTP.
+    # tone per visitor mood (docs/architecture/session-protocol.md#visitor-mood-and-tone): a small model beside the reply LLM
+    # refines the word list's reading (~220 ms, never waited for by more than MOOD_WAIT_MS). TONE=off turns it all off
     # opening "Hey, Owen." / "payout" -> "Hey Owyn" (docs/architecture/latency.md, name accuracy); keyterms stay Owyn
     # tools (docs/architecture/tools.md): kill switch TOOLS=off. Search uses the in-cluster SearXNG (below)
     # in-cluster SearXNG (deploy/k8s/searxng): free, no key; web_search, news and fetch_page are on. Brave/Tavily stay

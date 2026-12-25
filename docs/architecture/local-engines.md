@@ -1,6 +1,6 @@
 # Local engines: STT, LLM and TTS on owned hardware
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-25
 
 Options for running the voice pipeline on hardware Owyn owns: for the art installation (offline, no per-minute cost,
 no provider in the loop) and as a fallback for the public site (provider outage, the daily spend cap). Bead
@@ -38,14 +38,14 @@ Pricing (`server/src/guard/prices.ts`): local models cost nothing per call, so a
 
 The pod's egress (`deploy/k8s/components/home/networkpolicy.yaml`) allows only HTTPS to public addresses; private,
 CGNAT (Tailscale `100.64.0.0/10`) and link-local ranges are blocked on purpose. Each local engine host needs its own
-rule, by address and port (NetworkPolicy cannot match host names), e.g. for an inference box at `192.168.1.40`
+rule, by address and port (NetworkPolicy cannot match host names), e.g. for an inference box at `<box IP>`
 serving the LLM on 8080, STT on 8001 and TTS on 8002:
 
 ```yaml
     # local inference box (docs/architecture/local-engines.md); plain HTTP on the LAN
     - to:
         - ipBlock:
-            cidr: 192.168.1.40/32
+            cidr: <box IP>/32
       ports:
         - { port: 8080, protocol: TCP }
         - { port: 8001, protocol: TCP }

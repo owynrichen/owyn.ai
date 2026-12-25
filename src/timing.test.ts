@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { onsetShift, phoneClass, refineOnsets, refinedOnset } from './timing';
-import { prosodyAt, beats } from './prosody';
+import { beats, browMorphs, lifts, prosodyAt } from './prosody';
 import { compassSvg } from './compass';
 import type { Envelope } from './lipsync';
 import type { Viseme } from '../shared/protocol';
@@ -55,8 +55,8 @@ describe('prosody', () => {
     const track = [stressed(1)];
     expect(prosodyAt(track, 1.05, env(() => 0.1)).brow).toBeCloseTo(0.4);
     expect(prosodyAt(track, 1.05, env(() => 0.1, 0.5)).brow).toBeCloseTo(1);
-    expect(prosodyAt(track, 0)).toEqual({ brow: 0, nod: 0 });
-    expect(prosodyAt(track, 3)).toEqual({ brow: 0, nod: 0 });
+    expect(prosodyAt(track, 0)).toEqual({ brow: 0, nod: 0, lift: 0 });
+    expect(prosodyAt(track, 3)).toEqual({ brow: 0, nod: 0, lift: 0 });
   });
 });
 
@@ -64,5 +64,34 @@ describe('wind compass', () => {
   it('turns the arrow to the direction the wind comes from', () => {
     expect(compassSvg(90)).toContain('rotate(-90)');
     expect(compassSvg(0, 40)).toContain('width="40" height="40"');
+  });
+});
+
+describe('raised brows on a phrase', () => {
+  const v = (t: number, phoneme = 'AE', stress = 1): Viseme => ({ t, viseme: 'viseme_aa', weight: 1, phoneme, stress });
+  const sil = (t: number): Viseme => ({ t, viseme: 'viseme_sil', weight: 0 });
+  it('come after a short pause inside a line, not at its start or after a long one', () => {
+    const track = [sil(0), v(0.3), sil(0.5), v(0.8), v(1.4, 'IY'), sil(1.7), v(2), sil(2.3), v(3), sil(3.4), v(5)];
+    // smaller after a longer pause; too soon after another one: none
+    expect(lifts(track)).toEqual([{ t: 2, size: 1 }]);
+    expect(lifts([v(0), v(1, 'IY'), sil(1.4), v(2.1)])).toEqual([{ t: 2.1, size: 0.75 }]);
+    expect(lifts([])).toEqual([]);
+  });
+  it('come once in a long stretch without a pause', () => {
+    const track = Array.from({ length: 12 }, (_, i) => v(i * 0.4, i % 2 ? 'AE' : 'IY'));
+    expect(lifts(track).map((l) => l.t)).toEqual([2, 4]);
+  });
+  it('go up with the word, hold and come down', () => {
+    const track = [v(0), v(1, 'IY'), sil(1.7), v(2)];
+    const at = (t: number) => prosodyAt(track, t).lift;
+    expect(at(1.85)).toBe(0);
+    expect(at(2.1)).toBe(1);
+    expect(at(2.5)).toBe(1);
+    expect(at(2.75)).toBeGreaterThan(0.2);
+    expect(at(2.75)).toBeLessThan(0.8);
+    expect(at(3)).toBe(0);
+    const m = browMorphs({ brow: 0, nod: 0, lift: 1 });
+    expect(m.browOuterUpLeft).toBeGreaterThan(m.browOuterUpRight!);
+    expect(m.browInnerUp).toBeGreaterThan(0.4);
   });
 });

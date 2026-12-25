@@ -602,14 +602,14 @@ export function initApp(root: HTMLElement) {
   // camera-lit environment (src/camera/env-light.ts): on while the camera is on (v2 shading, not the low tier)
   const envHost = avatar.envHost();
   const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
-  // scene debug editor (src/scenedebug/, lazy): ?scenedebug=1 or the ?debug=1 panel toggle; ?scene= / ?preset= apply
-  // a preset without the editor (the kiosk)
+  // scene debug editor (src/scenedebug/, lazy): ?scenedebug=1 or the ?debug=1 panel toggle; ?scene= / ?preset= /
+  // ?env= apply a preset or environment without the editor (the kiosk)
   const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store, expressions: avatar.expressions, facePulls: avatar.facePulls, setPose: avatar.setPose };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
   const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
   const sceneDebugOn = () => store.bool('scenedebug') === true;
   store.on('scenedebug', () => void openSceneDebug(false).then((s) => s.setPanel(sceneDebugOn())));
-  if (sceneDebugOn() || params.has('scene') || params.has('preset')) void openSceneDebug(sceneDebugOn());
+  if (sceneDebugOn() || ['scene', 'preset', 'env', 'envrot', 'envint', 'envbg'].some((k) => params.has(k))) void openSceneDebug(sceneDebugOn());
   // the gaze origin is where the eyes are drawn on the physical screen, not the screen centre
   const screenGeometry = () => {
     const cfg = camera.debugView().cfg;

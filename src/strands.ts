@@ -29,6 +29,7 @@ const BEARD_FEATHER = 0.009; // m past the beard's edge that still gets a few ha
 const FRINGE_BAND = 0.013; // m of scalp behind the hairline that gets fringe strands
 const CLUMP = 0.0028; // m, tufts of a few hairs
 const CONTACT_REACH = 0.008; // m the contact shadow reaches past the hair
+const MOUSTACHE_BAND = 0.008; // m above the line over the lip whose hairs can be lengthened toward it
 const CONTACT = 0.07; // share of the light it takes where hair is right beside the skin
 const TEX_W = 128; // texels per row of the root texture (position, normal pairs)
 
@@ -52,6 +53,8 @@ export interface Strands {
 export interface StrandSet extends Strands {
   place: Float32Array; // PLACE: where the root is (src/hairlook.ts)
   grow: Float32Array; // longest length factor allowed (moustache: down to the line above the lip)
+  room: Float32Array; // moustache: m from the root down to the line above the lip (Infinity: none there)
+  drop: Float32Array; // moustache: m the hair reaches down at length factor 1
   coat: Float32Array; // per head vertex: undercoat opacity (beard, moustache and bridged sideburns included)
   coatScalp: Float32Array; // per head vertex: 1 = scalp
   coatPlace: Float32Array; // PLACE per head vertex
@@ -287,7 +290,7 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
     }
     return k;
   };
-  const strands: Array<{ tri: number[]; bary: number[]; p1: THREE.Vector3; p2: THREE.Vector3; look: number[]; kind: number; place: number[]; grow: number }> = [];
+  const strands: Array<{ tri: number[]; bary: number[]; p1: THREE.Vector3; p2: THREE.Vector3; look: number[]; kind: number; place: number[]; grow: number; room: number; drop: number }> = [];
   const root = new THREE.Vector3(), n = new THREE.Vector3(), f = new THREE.Vector3(), side = new THREE.Vector3();
   const o1 = new THREE.Vector3(), o2 = new THREE.Vector3(), q = new THREE.Vector3();
   const basis = new THREE.Matrix3();
@@ -331,7 +334,9 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
         f.copy(near.dir);
         floor = near.floor;
         L = 0.0085 * (0.7 + 0.35 * R());
-        [lift1, lift2, width] = [0.75, 0.15, WIDTH];
+        // the lower hairs lie down along the skin, so lengthening them reaches the lip instead of standing out
+        const low = root.y - floor < MOUSTACHE_BAND / unit;
+        [lift1, lift2, width] = [low ? 0.25 : 0.75, low ? -0.2 : 0.15, WIDTH];
       } else if (kind === KIND.beard) {
         L = mix(len) * (0.7 + 0.4 * R()) * (R() < 0.06 ? 1.2 : 1);
         [lift1, lift2, width] = [0.95, 0.3, WIDTH * (0.7 + 0.3 * smooth(0.1, 0.6, dens))];
@@ -362,7 +367,7 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
         o2.addScaledVector(q, kind === KIND.fringe ? 0.08 : 0.3);
       };
       shape(L);
-      let grow = Infinity;
+      let grow = Infinity, rm = Infinity, drp = 0;
       // the moustache is trimmed at the line its cards kept above the lip
       if (kind === KIND.moustache) {
         const room = root.y - floor, drop = -o2.y;
@@ -372,6 +377,8 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
           shape(L);
         }
         grow = Math.min(-o2.y > 1e-6 ? Math.max(room, 0) / -o2.y : Infinity, 1.15);
+        rm = room * unit;
+        drp = Math.max(-o2.y, 0) * unit;
       }
       basis.set(e1.x, e2.x, n.x, e1.y, e2.y, n.y, e1.z, e2.z, n.z);
       if (Math.abs(basis.determinant()) < 1e-14) continue;
@@ -381,7 +388,7 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
       strands.push({
         tri, bary: [u, v], p1: o1.clone().applyMatrix3(basis), p2: o2.clone().applyMatrix3(basis), kind,
         look: [width * (0.8 + 0.4 * R()), Math.min(Math.max(tone, 0.45), 2.2), kind, smooth(0.15, 0.8, dens)],
-        place: [0, 1, 2, 3].map((k) => (1 - u - v) * place[PLACE * ids[0] + k]! + u * place[PLACE * ids[1] + k]! + v * place[PLACE * ids[2] + k]!), grow,
+        place: [0, 1, 2, 3, 4].map((k) => (1 - u - v) * place[PLACE * ids[0] + k]! + u * place[PLACE * ids[1] + k]! + v * place[PLACE * ids[2] + k]!), grow, room: rm, drop: drp,
       });
     }
   }
@@ -404,6 +411,8 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
     look: new Float32Array(strands.flatMap((s) => s.look)),
     place: new Float32Array(strands.flatMap((s) => s.place)),
     grow: Float32Array.from(strands, (s) => s.grow),
+    room: Float32Array.from(strands, (s) => s.room),
+    drop: Float32Array.from(strands, (s) => s.drop),
     kind: Uint8Array.from(strands, (s) => s.kind),
     verts: Uint32Array.from(verts),
     faces: Uint32Array.from(faces),
@@ -422,11 +431,20 @@ export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float3
   for (let i = 0; i < n; i++) {
     const [u, v, neck, edge] = [set.place[PLACE * i]!, set.place[PLACE * i + 1]!, set.place[PLACE * i + 2]!, set.place[PLACE * i + 3]!];
     const kind = set.kind[i]!;
-    const at = kind === KIND.fringe ? { density: 1, length: look.hairLength } : beardAt(look, u, v, neck, edge, kind === KIND.moustache);
-    const show = (i + 0.5) / n < at.density;
+    const back = set.place[PLACE * i + 4]!;
+    // past the cards' range the long strands (src/longhair.ts) take over; the fine hairline stays short
+    const at = kind === KIND.fringe ? { density: 1, length: Math.min(look.hairLength * look.hairTop, 1.5) } : beardAt(look, u, v, neck, edge, kind === KIND.moustache, back);
+    let length = Math.min(at.length, set.grow[i]!), density = at.density;
+    // the moustache's lower hairs can hang further down, onto the lip line: longer, and more of them
+    const reach = look.moustacheReach / 1000;
+    if (kind === KIND.moustache && reach > 0 && set.room[i]! < MOUSTACHE_BAND && set.drop[i]! > 0.001) {
+      length = Math.max(length, Math.min((Math.max(set.room[i]!, 0) + reach) / set.drop[i]!, 1.5));
+      density *= 1 + 0.1 * look.moustacheReach;
+    }
+    const show = (i + 0.5) / n < density;
     if (show) last = i + 1;
-    mod[3 * i] = Math.min(at.length, set.grow[i]!);
-    mod[3 * i + 1] = show ? Math.max(at.density, 1) : 0;
+    mod[3 * i] = length;
+    mod[3 * i + 1] = show ? Math.max(density, 1) : 0;
     mod[3 * i + 2] = greyHair(look, greyAt(look, u, v), (0.6180339887 * i) % 1);
   }
   return last;
@@ -822,7 +840,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
     for (let i = 0; i < set.coat.length; i++) {
       const [pu, pv, neck, edge] = [set.coatPlace[PLACE * i]!, set.coatPlace[PLACE * i + 1]!, set.coatPlace[PLACE * i + 2]!, set.coatPlace[PLACE * i + 3]!];
       if (set.coat[i]! <= 0) continue;
-      const k = set.coatScalp[i] ? 1 : Math.min(beardAt(l, pu, pv, neck, edge, false).density, 1.2);
+      const k = set.coatScalp[i] ? 1 : Math.min(beardAt(l, pu, pv, neck, edge, false, set.coatPlace[PLACE * i + 4]!).density, 1.2);
       d[i] = set.coat[i]! * k;
       coat.setXY(i, d[i]!, greyAt(l, pu, pv));
     }
@@ -957,7 +975,7 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
 gl_Position = sMod.y <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
 `;
 
-const STRAND_FRAGMENT_PARS = /* glsl */ `
+export const STRAND_FRAGMENT_PARS = /* glsl */ `
 uniform vec2 hairMel[6];
 uniform float hairSpec;
 uniform vec2 hairWarm; // scalp, beard
@@ -976,7 +994,7 @@ vec3 strandTn, strandSkinN;
 ${MELANIN_GLSL}
 `;
 
-const STRAND_COLOUR = /* glsl */ `
+export const STRAND_COLOUR = /* glsl */ `
 {
   // the moustache is the beard's hair, a shade lighter; the fringe is scalp hair
   vec3 c = vStrandKind < 0.5 ? strandMelanin(hairMel[1]) : vStrandKind < 1.5 ? strandMelanin(mix(hairMel[1], hairMel[2], 0.45))
@@ -994,7 +1012,7 @@ const STRAND_COLOUR = /* glsl */ `
 }
 `;
 
-const STRAND_NORMAL = /* glsl */ `
+export const STRAND_NORMAL = /* glsl */ `
 float faceDirection = 1.0;
 strandTn = normalize(vStrandT);
 strandSkinN = normalize(vNormal);
@@ -1010,7 +1028,7 @@ vec3 normal = normalize(mix(strandSkinN, strandFibre, 0.35));
 vec3 nonPerturbedNormal = normal;
 `;
 
-const STRAND_DIRECT = /* glsl */ `
+export const STRAND_DIRECT = /* glsl */ `
 float strandG(float b, float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066 * b); }
 // Marschner-lite (as src/hair.ts, fewer terms): a wrapped, tangent-aware multiple-scattering diffuse, a broad untinted
 // R lobe shifted to the root and a tinted TRT lobe shifted to the tip; short beards are nearly matte

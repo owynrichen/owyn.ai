@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from './test/script';
+import { runScript } from './test/run';
 
 // stand-ins for gltf-transform and meshoptimizer, which are not repo dependencies
 const g = (globalThis as any).__gltf = { doc: null as any, written: [] as string[], disposed: [] as string[] };

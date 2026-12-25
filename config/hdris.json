@@ -1,0 +1,13 @@
+{
+  "studio_small_09": { "asset": "studio_small_09", "label": "Studio, neutral (Studio Small 09)", "width": 512 },
+  "soft": { "asset": "studio_small_08", "label": "Studio, soft and flat (Studio Small 08)", "width": 512 },
+  "study": { "asset": "wooden_lounge", "label": "Study: warm wooden lounge", "width": 1024 },
+  "music": { "asset": "wooden_studio_01", "label": "Music studio stand-in: wooden studio with gear", "width": 1024, "intensity": 1.2 },
+  "hangar": { "asset": "small_hangar_02", "label": "Hangar with a small plane", "width": 1024 },
+  "airfield": { "asset": "derelict_airfield_01", "label": "Airfield, clear day", "width": 1024 },
+  "golden": { "asset": "kiara_8_sunset", "label": "Golden hour", "width": 1024, "intensity": 0.3 },
+  "kloofendal_overcast": { "asset": "kloofendal_overcast", "label": "Overcast outdoor (Kloofendal)", "width": 512 },
+  "lebombo": { "asset": "lebombo", "label": "Living room (Lebombo)", "width": 512 },
+  "hotel_room": { "asset": "hotel_room", "label": "Warm interior (Hotel Room)", "width": 512 },
+  "museum_of_ethnography": { "asset": "museum_of_ethnography", "label": "Gallery (Museum of Ethnography)", "width": 512 }
+}

@@ -243,7 +243,7 @@ export class SpeechPlayer {
     let p = NO_PROSODY;
     if (this.turnStart && t >= -0.2 && now < this.nextTime + 0.5) p = prosodyAt(this.track, t, this.env);
     else if (this.filler && now < this.filler.end + 0.5) p = prosodyAt(this.filler.track, now - this.filler.start, this.filler.env);
-    return { brow: p.brow * this.lip.prosody, nod: p.nod * this.lip.prosody };
+    return { brow: p.brow * this.lip.prosody, nod: p.nod * this.lip.prosody, lift: p.lift * Math.min(1.4, this.lip.prosody) };
   }
 
   /** Fallback lip-sync for engines without alignment: loudness opens the jaw. */

@@ -123,6 +123,55 @@ def test_detail():
     assert a["spread"] > 1.4 * b["spread"] and b["pore"] > 2 and m["moved"] > .7 > .45 > max(m["other"], m["even"])
 
 
+def test_photo_profile():
+    """A Display P3 photo comes out in sRGB: the same colour, so larger numbers for a saturated red."""
+    import os, tempfile
+    from PIL import Image
+    from photo import open_rgb
+    icc = "/System/Library/ColorSync/Profiles/Display P3.icc"
+    d = tempfile.mkdtemp()
+    im = Image.new("RGB", (4, 4), (180, 120, 100))
+    im.save(f"{d}/plain.png")
+    assert open_rgb(f"{d}/plain.png").getpixel((1, 1)) == (180, 120, 100)
+    if not os.path.exists(icc):
+        return print("no Display P3 profile here: skipped")
+    im.save(f"{d}/p3.png", icc_profile=open(icc, "rb").read())
+    out = open_rgb(f"{d}/p3.png")
+    r, g, b = out.getpixel((1, 1))
+    print("P3 180,120,100 ->", r, g, b)
+    assert r > 184 and g < 120 and b < 99 and "icc_profile" not in out.info
+
+
+def test_pose_outliers():
+    """A few landmarks on the wrong surface don't tilt the head."""
+    import mp
+    rng = np.random.default_rng(3)
+    O = np.c_[rng.uniform(-.07, .07, 32), rng.uniform(-.08, .08, 32), rng.uniform(.03, .1, 32)]
+    K = np.array([[1500., 0, 384], [0, 1500, 384], [0, 0, 1]])
+    rv, tv = np.array([3.0, .1, -.2]), np.array([.01, .02, .5])
+    I = cv2.projectPoints(O, rv, tv, K, None)[0].reshape(-1, 2) + rng.normal(0, .5, (32, 2))
+    bad = O.copy()
+    bad[:5] += rng.uniform(.02, .05, (5, 3))
+    turn = lambda r: np.degrees(np.linalg.norm(cv2.Rodrigues(cv2.Rodrigues(r)[0].T @ cv2.Rodrigues(rv)[0])[0]))
+    plain = cv2.solvePnP(bad, I, K, None, flags=cv2.SOLVEPNP_ITERATIVE)[1]
+    robust, _, _, w = mp.solve_pose(bad, I, K)
+    print("pose with 5 of 32 points wrong: plain", round(turn(plain), 2), "deg off, robust", round(turn(robust), 2))
+    assert turn(robust) < .3 < turn(plain) and w[:5].max() < .1 < w[5:].min()
+
+
+def test_far_side():
+    """A render whose eye corners fall just on the other side of the 25 deg rule still shows its photo's cheek."""
+    lm = np.full((478, 2), 200.0)
+    lm[168], lm[33], lm[263] = (200, 150), (160, 150), (225.5, 150)
+    near = lm.copy()
+    near[263] = (224.5, 150)
+    assert R.far_side(lm) is None and R.far_side(near) == 1
+    lm[50], lm[280] = (150, 220), (206, 220)   # the far cheek almost in line with the nose
+    both, one = (int(R.masks(lm, (400, 400), far=f)["cheek"].sum()) for f in (None, 1))
+    assert both > 1.8 * one > 0
+    assert R.masks(lm, (400, 400), far=-1)["nose"].any()   # the middle of the face has no far side
+
+
 if __name__ == "__main__":
     for k, t in list(globals().items()):
         if k.startswith("test_"):

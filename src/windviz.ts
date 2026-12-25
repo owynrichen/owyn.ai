@@ -10,6 +10,7 @@ import { compassSvg } from './compass';
 import { windDirWorld, windField, windTime } from './wind';
 
 const FAN_DIST = 0.45; // m upwind of the head
+const FAN_MIN_DIST = 0.15; // don't place the fan inside the head for near-side winds
 const FAN_R = 0.12; // ring radius; blades span 0.06..FAN_R so the face behind stays clear
 const RING_SEG = 32;
 const BLADES = 5;
@@ -82,7 +83,7 @@ export function createWindViz(add: (o: THREE.Object3D) => void, view: () => { re
     vi = 0;
     // wind from the viewer's side: keep the fan in front of the lens, halfway, and small enough to frame the face
     const camUp = -((lens.x - c.x) * dir.x + (lens.y - c.y) * dir.y + (lens.z - c.z) * dir.z);
-    const fanD = camUp > 0 ? Math.min(FAN_DIST, 0.5 * camUp) : FAN_DIST;
+    const fanD = camUp > 0 ? Math.max(FAN_MIN_DIST, Math.min(FAN_DIST, 0.5 * camUp)) : FAN_DIST;
     const fanR = camUp > 0 ? Math.min(FAN_R, Math.max(0.03, 0.25 * (camUp - fanD))) : FAN_R;
     const fan = c.clone().addScaledVector(dir, -fanD);
     const ring = (i: number) => {

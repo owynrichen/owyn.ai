@@ -45,7 +45,7 @@ const step = slow / FPS;
 const frames: Record<string, Array<Record<string, number>>> = {};
 for (const p of profiles) {
   const profile = PROFILES[p]!;
-  const o = { ...DEFAULT_LIPSYNC, ...profile.options, profile, aligned: !clip || clip.set === 'prebaked', rig: 'lipkeys' as const };
+  const o = { ...DEFAULT_LIPSYNC, ...profile.options, profile, aligned: !clip || clip.set === 'prebaked', rig: 'lipkeys2' as const };
   const d = new MouthDriver();
   frames[p] = [];
   for (let t = from - 0.5; t < to; t += step) {
@@ -56,7 +56,7 @@ for (const p of profiles) {
     if (t >= from - 1e-6) frames[p]!.push(w);
   }
 }
-const model = loadResponse('response-b5');
+const model = loadResponse('response-b11');
 const col = (c: number[][], f: 'gap' | 'width') => c.map((x) => x[FEATURES.indexOf(f)]! * EYE_MM);
 const plot: Record<string, unknown> = { fps: FPS / slow, from, profiles, curves: {} };
 for (const f of ['gap', 'width'] as const) {

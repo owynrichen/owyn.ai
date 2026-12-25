@@ -2,7 +2,8 @@
 // closes that visitor's connection and is counted; it never ends the process for everyone else.
 
 /** Where an error was caught. `uncaught` and `rejection` got past every handler: always a bug to fix. */
-export type ErrorScope = 'http' | 'upgrade' | 'ws' | 'timer' | 'stt_stream' | 'turn' | 'uncaught' | 'rejection';
+export const ERROR_SCOPES = ['http', 'upgrade', 'ws', 'timer', 'stt_stream', 'turn', 'uncaught', 'rejection'] as const;
+export type ErrorScope = (typeof ERROR_SCOPES)[number];
 
 export type Contain = (scope: ErrorScope, err: unknown) => void;
 

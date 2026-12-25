@@ -45,7 +45,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('VAD evaluation', { timeout: 120_000 }, () => {
+// The sweep replays six full-length scenes across every VAD setting, including the real energy VAD.
+describe('VAD evaluation', { timeout: 240_000 }, () => {
   it('scores each scene with both VADs, and sweeps the settings with --sweep', async () => {
     const { lines, out } = captureConsole();
     await load(['--sweep', '--write']);

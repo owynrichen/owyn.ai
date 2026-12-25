@@ -3,6 +3,7 @@
 // src/settings/menu.ts renders the Settings menu from it. docs/architecture/settings.md is generated from this file
 // (npx tsx scripts/settings-doc.ts).
 
+import hdris from '../../config/hdris.json';
 import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
 
@@ -86,7 +87,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // lip-sync
   { key: 'expressions', url: ['expressions'], group: 'lipsync', type: 'bool', default: false, label: 'Automatic expressions', help: 'Enable automatic expression-library reactions. Off until the upper-face rig is ready; debug expression controls still work.', apply: 'live' },
-  { key: 'lipProfile', url: ['lipProfile'], group: 'lipsync', type: 'enum', default: null, options: [{ value: 'owyn', label: 'Owyn (flowing)' }, { value: 'owyn-1', label: 'Owyn, first fit' }, { value: 'generic', label: 'Generic' }], label: 'Way of speaking', help: "Whose mouth: fitted to how Owyn's own moves, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn.", apply: 'live', debugOnly: true },
+  { key: 'lipProfile', url: ['lipProfile'], group: 'lipsync', type: 'enum', default: null, options: [{ value: 'owyn', label: 'Owyn (flowing)' }, { value: 'owyn-2', label: 'Owyn, before the arched lips' }, { value: 'owyn-1', label: 'Owyn, first fit' }, { value: 'generic', label: 'Generic' }], label: 'Way of speaking', help: "Whose mouth: fitted to how Owyn's own moves, the same without the lip arch and drop, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn.", apply: 'live', debugOnly: true },
   lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),
   lip('lipAttack', 'lipAttack', 'Attack', 'Time to reach a viseme.', 0, 500, 5, 'ms'),
   lip('lipRelease', 'lipRelease', 'Release', 'Time to leave a viseme.', 0, 500, 5, 'ms'),
@@ -157,11 +158,27 @@ export const SETTINGS: readonly SettingDef[] = [
   look('beardLength', 'Beard length', 'All of the beard and moustache. 1 = 8.5 mm at its fullest.', 0.2, 1.8, 0.05),
   look('beardDensity', 'Beard thickness', 'Share of the hairs that show; above 1 the hairs get thicker.', 0.1, 1.5, 0.05),
   look('beardCheekLine', 'Cheek line', 'How far the upper edge of the beard sits below the painted one.', 0, 25, 1, 'mm'),
+  look('beardNeckline', 'Neckline', 'How far back from the jawline the hair on the neck is kept; less = trimmed higher.', 0, 60, 1, 'mm'),
+  look('moustacheReach', 'Moustache reach to the lip', 'The lower moustache hairs hang this much further down, toward the lip.', 0, 6, 0.5, 'mm'),
+  look('beardPatchSize', 'Bare spots under the lip: size', 'Radius of the two spots where nothing grows. 0 = none.', 0, 9, 0.5, 'mm'),
+  look('beardPatchSpread', 'Bare spots: from the middle', 'Each spot, from the middle of the chin.', 4, 25, 0.5, 'mm'),
+  look('beardPatchHeight', 'Bare spots: height', 'Below the eyes; the lips meet near -67, the chin tip is near -110.', -105, -72, 1, 'mm'),
   look('beardMoustache', 'Moustache length', 'Times the beard length. It never grows past the line above the lip.', 0.3, 1.5, 0.05),
   look('beardChin', 'Chin length', 'Times the beard length.', 0.3, 2, 0.05),
   look('beardCheeks', 'Cheek and sideburn length', 'Times the beard length.', 0.3, 2, 0.05),
   look('beardNeck', 'Neck length', 'Under the jaw, times the beard length.', 0.3, 2, 0.05),
-  look('hairLength', 'Hair length', 'Head hair and the fine hairs along the hairline. 1 = as modelled.', 0.5, 1.5, 0.05),
+  look('hairLength', 'Hair length', 'Head hair. 1 = as modelled (about 2.5 cm on top); past 1.5 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders).', 0.5, 16, 0.05),
+  look('hairTop', 'Hair length: top', 'Times the hair length, on top and over the forehead.', 0.25, 4, 0.05),
+  look('hairSides', 'Hair length: sides', 'Times the hair length, at the sides.', 0.25, 4, 0.05),
+  look('hairBack', 'Hair length: back and nape', 'Times the hair length, at the back and nape.', 0.25, 4, 0.05),
+  look('curlOnset', 'Curls start at', 'Strand length where the hair starts to wave. Long hair only.', 1, 25, 0.5, 'cm'),
+  look('curlFull', 'Fully curled at', 'Strand length from which it curls fully.', 2, 35, 0.5, 'cm'),
+  look('curlSize', 'Curl width', 'Across one coil; smaller = tighter.', 4, 40, 1, 'mm'),
+  look('curlPitch', 'Curl spacing', 'Length of hair per turn; smaller = tighter.', 10, 70, 1, 'mm'),
+  look('curlClump', 'Curl clumping', 'How strongly neighbouring hairs gather into the same lock.', 0, 1, 0.05),
+  look('curlPoof', 'Volume', 'How far long, curly hair stands off the head.', 0, 2.5, 0.05),
+  look('curlFrizz', 'Frizz', 'Stray waves and flyaways.', 0, 1.5, 0.05),
+  look('curlNape', 'Curl at sides and nape', 'Times the curl on top.', 0, 2, 0.05),
   look('hairDark', 'Hair darkness', 'Pigment. 1 = measured, higher = darker.', 0.1, 4, 0.05),
   look('hairWarm', 'Hair warmth', '0 = ash, 1 = measured, higher = more golden.', 0, 1.6, 0.05),
   look('hairTips', 'Hair tips', 'Tips lighter (+) or darker (-) than the roots.', -0.8, 0.8, 0.05),
@@ -194,6 +211,11 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },
   { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (e.g. window, gallery, dramatic).', apply: 'reload' },
   { key: 'preset', url: ['preset'], group: 'debug', type: 'string', default: null, maxLength: 20000, label: 'Preset (JSON or /scenes/ path)', help: 'Wins over the scene preset.', apply: 'reload' },
+
+  { key: 'env', url: ['env'], group: 'debug', type: 'enum', default: null, options: [{ value: 'studio', label: 'Procedural studio' }, ...Object.entries(hdris).map(([value, e]) => ({ value, label: e.label }))], label: 'Environment', help: 'What lights and reflects on the face (HDRIs from Poly Haven). Auto: the studio, or the scene preset\'s.', apply: 'reload' },
+  { key: 'envbg', url: ['envbg'], group: 'debug', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Environment as background: blur', help: 'Shows the environment behind the head with this blur. Auto: the page background.', apply: 'reload' },
+  { key: 'envrot', url: ['envrot'], group: 'debug', type: 'number', default: null, min: -180, max: 180, step: 5, unit: '°', label: 'Environment rotation', help: 'Turns the environment about the head.', apply: 'reload' },
+  { key: 'envint', url: ['envint'], group: 'debug', type: 'number', default: null, min: 0, max: 3, step: 0.05, label: 'Environment intensity', help: 'How strongly the environment lights the face. Auto: the environment\'s own default.', apply: 'reload' },
 
   // kiosk
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },

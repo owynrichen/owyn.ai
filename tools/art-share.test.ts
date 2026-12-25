@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from './test/script';
+import { runScript } from './test/run';
 
 const h = vi.hoisted(() => ({ mount: '', copied: [] as string[][], made: [] as string[], existing: new Map<string, string>() }));
 vi.mock('./artpc.mjs', () => ({

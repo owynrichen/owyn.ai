@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beardAt, GREY_PATCHES, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll } from './hairlook';
+import { beardAt, GREY_PATCHES, greyAt, greyHair, HAIR_LOOK, NO_EDGE, PLACE, placeVertices, unroll } from './hairlook';
 import { SETTINGS } from './settings/registry';
 
 // Owyn's tuned defaults move; the shape tests use the measured baseline with every region at 1 and only the chin grey.
@@ -49,6 +49,28 @@ describe('hair look', () => {
     expect(beardAt({ ...L, beardChin: 2 }, 0, -90, 0, NO_EDGE, false).length).toBeCloseTo(2);
     expect(beardAt({ ...L, beardChin: 2 }, 60, -70, 0, NO_EDGE, false).length).toBeCloseTo(1);
     expect(beardAt({ ...L, beardMoustache: 0.5 }, 0, -55, 0, NO_EDGE, true).length).toBe(0.5);
+  });
+
+  it('trims the neck toward the jaw and leaves two bare spots under the lip', () => {
+    const L = { ...BASE, beardLength: 1, beardDensity: 1, beardCheekLine: 0, beardNeckline: 20, beardPatchSize: 5, beardPatchSpread: 10, beardPatchHeight: -85 };
+    const d = (u: number, v: number, back = 0) => beardAt(L, u, v, 1, NO_EDGE, false, back).density;
+    expect(d(0, -120, 5)).toBe(1);
+    expect(d(0, -120, 35)).toBe(0);
+    expect(beardAt({ ...L, beardNeckline: 60 }, 0, -120, 1, NO_EDGE, false, 35).density).toBe(1);
+    expect(d(10, -85)).toBe(0);
+    expect(d(-10, -85)).toBe(0);
+    expect(d(0, -85)).toBe(1); // the soul patch between them
+    expect(beardAt({ ...L, beardPatchSize: 0 }, 10, -85, 0, NO_EDGE, false).density).toBe(1);
+  });
+
+  it('measures how far under the jaw each place is', () => {
+    const pos = [0, -0.11, 0.0, 0, -0.11, -0.02, 0, -0.04, 0.02];
+    const nrm = [0, -1, 0, 0, -1, 0, 0, 0, 1];
+    const place = placeVertices(pos, nrm, 1, [0, 0, 0], [1, 1, 0], [0, 0, 0]);
+    expect(place[PLACE * 1 + 4]).toBeCloseTo(20);
+    expect(place[4]).toBe(0);
+    expect(place[PLACE * 2 + 4]).toBe(0);
+    expect(placeVertices([0, -0.11, 0], [0, 0, 1], 1, [0, 0, 0], [1], [0])[4]).toBe(0);
   });
 
   it('unrolls the head: front in the middle, his left positive, eyes near 0', () => {

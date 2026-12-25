@@ -42,7 +42,8 @@ DISCS = {
     "chin": [({199: 1}, .1)],
     "jaw": [({214: .5, 172: .5}, .09), ({434: .5, 397: .5}, .09)],
 }
-CACHE_V = 1   # bump when the photo-against-photo scores change
+MIDLINE = (151, 195, 5, 164, 199)
+CACHE_V = 4   # bump when the photo-against-photo scores change
 SKIN, BEARD = ("forehead", "cheek", "nose", "underEye"), ("moustache", "chin", "jaw")
 
 
@@ -69,8 +70,9 @@ def read(path):
 
 def photo_crop(path, view, size):
     """The suite's crop of the original at `size` px, area-filtered. Returns the image and native px per output px."""
-    from PIL import Image, ImageOps
-    im = ImageOps.exif_transpose(Image.open(path)).convert("RGB")
+    from PIL import Image
+    from photo import open_rgb
+    im = open_rgb(path)
     k = view["fullW"] / im.size[0]
     x0, y0 = view["offX"] / k, view["offY"] / k
     s = view["w"] / k
@@ -84,27 +86,32 @@ def pt(lm, w):
     return sum(np.array(lm[i], float) * k for i, k in w.items())
 
 
-def masks(lm, shape, yaw=0.0):
-    """Region masks (bool) from 2D landmarks; sides turned away by more than 25 deg are left out."""
+def far_side(lm):
+    """The side of the face turned away by more than 25 deg: -1, 1 or None. It is the one whose eye corner is nearer the nose bridge
+    in the image."""
+    nose, ax = np.array(lm[168], float), np.subtract(lm[IOD[1]], lm[IOD[0]]).astype(float)
+    ax /= np.linalg.norm(ax)
+    dR, dL = (abs(np.dot(np.subtract(lm[i], nose), ax)) for i in (33, 263))
+    return None if min(dR, dL) > .62 * max(dR, dL) else (-1 if dR < dL else 1)
+
+
+def masks(lm, shape, yaw=0.0, far=...):
+    """Region masks (bool) from 2D landmarks, without the `far` side. A render takes it from its photo, so both show the same cheek."""
     h, w = shape
     iod = np.linalg.norm(np.subtract(lm[IOD[1]], lm[IOD[0]])) / max(np.cos(np.radians(min(abs(yaw), 60))), .5)
-    ax = np.subtract(lm[IOD[1]], lm[IOD[0]]).astype(float)
-    ax /= np.linalg.norm(ax)
-    nose = np.array(lm[168], float)
     out = {}
-    # the far side is the one whose eye corner is nearer the nose bridge in the image
-    dR, dL = abs(np.dot(np.subtract(lm[33], nose), ax)), abs(np.dot(np.subtract(lm[263], nose), ax))
-    far = None if min(dR, dL) > .62 * max(dR, dL) else (-1 if dR < dL else 1)
+    if far is ...:
+        far = far_side(lm)
     for r, ds in DISCS.items():
         m = np.zeros((h, w), np.uint8)
         for wts, rad in ds:
             c = pt(lm, wts)
-            side = np.dot(c - nose, ax) / iod
-            if far is not None and abs(side) > .15 and np.sign(side) == far:
+            # by the landmark's own side (left of him from 248 on), not by where it lands in the picture: near the nose that flips
+            if far is not None and min(wts) not in MIDLINE and (min(wts) >= 248) == (far == 1):
                 continue
             cv2.circle(m, tuple(int(round(v)) for v in c), int(round(rad * iod)), 1, -1)
         out[r] = m > 0
-    poly = lambda ids: cv2.fillPoly(np.zeros((h, w), np.uint8), [np.round([lm[i] for i in ids]).astype(np.int32)], 1) > 0
+    poly = lambda ids: cv2.fillPoly(np.zeros((h, w), np.uint8), [np.round([lm[i] for i in ids if lm[i][0] > -1e4]).astype(np.int32)], 1) > 0   # one missing corner must not open the outline
     out["lips"] = poly(LIPS_OUT) & ~poly(LIPS_IN)
     out["oval"] = poly(OVAL)
     return out
@@ -133,10 +140,10 @@ def bands(ch, m, mmpx, native=None):
     return out
 
 
-def region_stats(img, lm, mmpx, yaw, native=None):
+def region_stats(img, lm, mmpx, yaw, native=None, far=...):
     lin = to_lin(img)
     L = lab(lin)
-    M = masks(lm, img.shape[:2], yaw)
+    M = masks(lm, img.shape[:2], yaw, far)
     Y = lin @ np.array([0.2126, 0.7152, 0.0722], np.float32)
     out = {}
     for r in (*SKIN, *BEARD, "lips", "oval"):
@@ -264,7 +271,7 @@ def perceptual(ref, rlm, tst, tlm, yaw, size=512):
     lm2 = (np.asarray(rlm[:468], float) - [ox, oy]) * k
     kt = k * np.linalg.norm(np.subtract(rlm[263], rlm[33])) / np.linalg.norm(np.subtract(tlm[263], tlm[33]))
     b = warp_to(red(T, kt), tlm, lm2, (size, size))
-    M = masks(lm2, (size, size), yaw)
+    M = masks(lm2, (size, size), yaw, far_side(tlm))
     ov = M["oval"]
     b = b * (a[M["cheek"]].mean(0) / np.maximum(b[M["cheek"]].mean(0), 1e-4))
     a, b = to_srgb(a), to_srgb(b)
@@ -488,7 +495,7 @@ def measure_albedo(v):
         face &= np.hypot(xx - c[0], (yy - c[1]) * 1.2) > .3 * iod
     brow = np.zeros(a.shape[:2], np.uint8)
     for ids in ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]):
-        cv2.fillPoly(brow, [cv2.convexHull(np.round([lm[i] for i in ids]).astype(np.int32))], 1)
+        cv2.fillPoly(brow, [cv2.convexHull(np.round([lm[i] for i in ids if lm[i][0] > -1e4]).astype(np.int32))], 1)
     face &= cv2.dilate(brow, np.ones((3, 3), np.uint8), iterations=int(2 / mmpx)) == 0
     Y = np.log(np.maximum(lin[face] @ [0.2126, 0.7152, 0.0722], 1e-4))
     x, y, z = N[face].T
@@ -595,7 +602,7 @@ def measure_patches(eyes, mouth):
     return out
 
 
-DETAIL_V, DETAIL_MM = 1, .15   # bump when the photos' side of detail.* changes; mm per pixel of the common frame
+DETAIL_V, DETAIL_MM = 2, .15   # bump when the photos' side of detail.* changes; mm per pixel of the common frame
 DETAIL_BANDS = {"fine": (.35, .7), "pore": (.7, 1.4), "mid": (1.4, 2.8)}
 HAIRY = ("lids", "lipBorder", "corners", "philtrum", "chin")   # lashes, moustache and beard cross the skin in the photos
 
@@ -659,6 +666,9 @@ def measure_detail(inp, cache):
         head.append(fm.log_lum(fm.pull(read(v["files"]["albedo"]), fm.warp(flm, lm, size), DETAIL_MM / v["mmPx"])))
     eyes_half = np.mgrid[0:size, 0:size][0] < flm[4][1]
     head = np.where(eyes_half, *head)
+    # landmarks on clay and on photos differ by a few mm: move the head onto the first photo by its larger structure, so that
+    # each region holds the same skin on both sides
+    head = fm.shift(head, fm.match(X[names[0]], head, DETAIL_MM, reach=4.5, win=14.0, band=(1.2, 5.0), smooth=6.0))
     c = json.load(open(cache)) if os.path.exists(cache) else {}
     if c.get("names") != names or c.get("v") != DETAIL_V:
         m = fm.warp(flm, (flm * [-1, 1] + [size - 1, 0])[fm.mirror_ids(flm)], size)
@@ -764,7 +774,7 @@ def main():
         im = read(p["files"]["rgb"])
         im0, plm, Lp, linp, Mp = ims[n]
         native = ref["stats"][n]["native"]
-        st, L, lin, M = region_stats(im, rlm, p["mmPx"], p["yaw"], native)
+        st, L, lin, M = region_stats(im, rlm, p["mmPx"], p["yaw"], native, far_side(plm))
         ps = ref["stats"][n]["r"]
         row = {}
         for r in (*SKIN, *BEARD):

@@ -2,7 +2,7 @@
 // score it against the photos. Usage (see docs/art/likeness-tests.md):
 //   npm run art:likeness-test [-- --glb public/models/head.glb] [--photos data/art/likeness-photos.json] [--set <name>]
 //                             [--run-id <id>] [--label <text>] [--no-history] [--size 768] [--hair-qa-only]
-//                             [--realism] [--gpu] [--no-temporal] [--look beardLength:1,grey:0]
+//                             [--realism] [--gpu] [--no-temporal] [--look beardLength:1,grey:0,rough:0.9] [--jitter <seed>]
 //   npm run art:likeness-test -- --compare <runA> <runB>
 //   npm run art:likeness-test -- --rescore <run>   realism metrics again from a --realism run's stored renders
 //   npm run art:likeness-test -- --setup [--realism]   create the Python env (~/.cache/owyn-ai) and fetch the model
@@ -18,7 +18,8 @@ import {
 } from './metrics';
 import { hairQuality } from './hairqa-run';
 import { MOUTH_STATES, mouthHoles, mouthView } from './mouthholes';
-import { realismRenders } from './realism-run';
+import { headCentre, lookView, realismRenders } from './realism-run';
+import { comparable, facingPoints, gpuArgs, jitter, retry, SUITE } from './stable';
 import { makeSheet } from './sheet';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -41,11 +42,11 @@ const opt = (k: string, d?: string) => {
   const i = args.indexOf(`--${k}`);
   return i >= 0 ? args[i + 1] : d;
 };
-const sh = (cmd: string, a: string[]) => execFileSync(cmd, a, { env: { ...process.env, GLOG_minloglevel: '2', TF_CPP_MIN_LOG_LEVEL: '3' }, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 }).toString();
+const sh = (cmd: string, a: string[]) => retry(() => execFileSync(cmd, a, { env: { ...process.env, GLOG_minloglevel: '2', TF_CPP_MIN_LOG_LEVEL: '3' }, stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 1 << 28 }).toString());
 const sha256 = (f: string) => createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const sharePaths = () => JSON.parse(sh('node', [path.join(ROOT, 'tools/art-share.mjs'), 'paths'])).dev as Record<string, string>;
 const readPng = (f: string): Img => {
-  const p = PNG.sync.read(fs.readFileSync(f));
+  const p = retry(() => PNG.sync.read(fs.readFileSync(f)));
   return { w: p.width, h: p.height, data: p.data };
 };
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
@@ -90,6 +91,7 @@ function printCompare(runA: string, runB: string) {
     return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
   };
   const [fa, fb] = [full(runA), full(runB)];
+  if (fa && fb) for (const w of comparable(fa, fb)) console.warn(`! ${w}`);
   if (fa && fb) {
     // same photos on both sides: a photo whose render had no face in one run is left out of both
     const common = Object.keys(fa.perPhoto).filter((k) => fa.perPhoto[k].metrics && fb.perPhoto[k]?.metrics);
@@ -131,7 +133,7 @@ function rescore(id: string) {
 }
 
 function realismMetrics(input: string, out: string): Record<string, number> {
-  sh(REAL_PY, [path.join(import.meta.dirname, 'realism.py'), input, path.join(out, 'realism.json'), path.join(CACHE, 'realism-photos.json')]);
+  sh(REAL_PY, [path.join(import.meta.dirname, 'realism.py'), input, path.join(out, 'realism.json'), path.join(CACHE, `realism-photos-v${SUITE}.json`)]);
   return JSON.parse(fs.readFileSync(path.join(out, 'realism.json'), 'utf8')).metrics;
 }
 
@@ -190,7 +192,7 @@ async function main() {
   const gpu = args.includes('--gpu');
   const browser = await chromium.launch({
     executablePath: findChrome(),
-    args: gpu ? ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: gpu ? gpuArgs() : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
   });
   const t0 = Date.now();
   const lap = (what: string) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${what}`);
@@ -200,35 +202,35 @@ async function main() {
     await page.goto(`http://127.0.0.1:${PORT}/tools/likeness/render.html?shading=${shading}&off=${opt('skin-off', '')}&look=${opt('look', '')}`);
     await page.waitForFunction(() => (window as any).likeness?.ready, null, { timeout: 60000 });
     const info = await page.evaluate((u) => (window as any).likeness.load(u), '/__glb');
+    const card: string = await page.evaluate(() => (window as any).likeness.gpuName());
+    console.log(`drawing on ${card}`);
     const render = async (view: object, file: string) => {
       const url: string = await page.evaluate((v) => (window as any).likeness.render(v), view);
-      fs.writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64'));
+      retry(() => fs.writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64')));
     };
 
-    // 3. model landmarks in 3D: render front + both 3/4s, detect, raycast the landmark pixels onto the mesh
-    const [mn, mx] = [info.min as number[], info.max as number[]];
-    const c = [(mn[0]! + mx[0]!) / 2, mn[1]! + 0.62 * (mx[1]! - mn[1]!), (mn[2]! + mx[2]!) / 2];
-    const camView = (yawDeg: number) => {
-      const a = (yawDeg * Math.PI) / 180, d = 0.6;
-      const C = [c[0]! + d * Math.sin(a), c[1]!, c[2]! + d * Math.cos(a)];
-      const fwd = [-Math.sin(a), 0, -Math.cos(a)], right = [Math.cos(a), 0, -Math.sin(a)], down = [0, -1, 0];
-      const R = [right, down, fwd];
-      const t = R.map((r) => -(r[0]! * C[0]! + r[1]! * C[1]! + r[2]! * C[2]!));
-      return { w: size, h: size, fullW: size, fullH: size, offX: 0, offY: 0, fy: (size * d) / 0.3, R, t };
-    };
+    // 3. model landmarks in 3D: front + both 3/4s in bald clay with coloured eyes and mouth, so they depend on the head's shape
+    // alone: a change of skin, hair or light doesn't move the photo poses and the measured regions (owyn-9ah.97)
+    const c = headCentre(info);
+    const camView = (yawDeg: number) => lookView(c, yawDeg, 0, 0.3, size);
     const yaws = [0, 30, -30];
-    const files = yaws.map((y) => path.join(work, `model_${y}.png`));
-    for (let i = 0; i < yaws.length; i++) await render(camView(yaws[i]!), files[i]!);
+    const files = yaws.map((y) => path.join(work, `landmarks_${y}_clay.png`)); // safe for agents to view
+    for (let i = 0; i < yaws.length; i++) {
+      await render(camView(yaws[i]!), path.join(work, `model_${yaws[i]}.png`));
+      await render({ ...camView(yaws[i]!), clayHair: true, clayMouth: true, bald: true }, files[i]!);
+    }
     await render({ ...camView(0), clay: true }, path.join(work, 'model_0_clay.png')); // safe for agents to view
     sh(PY, [mp, 'detect', writeJson(path.join(work, 'model-list.json'), files), path.join(work, 'model-lm.json'), TASK]);
     const modelLm: Record<string, Pt[] | null> = JSON.parse(fs.readFileSync(path.join(work, 'model-lm.json'), 'utf8'));
-    const model3d: Array<number[] | null> = new Array(478).fill(null);
+    const seen: Array<{ view: { R: number[][] }; hits: Array<number[] | null> }> = [];
     for (let i = 0; i < yaws.length; i++) {
       const lm = modelLm[files[i]!];
       if (!lm) { console.warn(`no face on model render yaw ${yaws[i]}`); continue; }
-      const hits: Array<number[] | null> = await page.evaluate(([v, p]) => (window as any).likeness.raycast(v, p), [camView(yaws[i]!), lm] as const);
-      hits.forEach((h, k) => { if (h && !model3d[k]) model3d[k] = h; });
+      const view = camView(yaws[i]!);
+      seen.push({ view, hits: await page.evaluate(([v, p]) => (window as any).likeness.skinPoints(v, p), [view, lm] as const) });
     }
+    // --jitter <seed>: landmarks moved by about 0.3 mm, a change that means nothing: what the scores do then is noise
+    const model3d = jitter(facingPoints(seen), Number(opt('jitter', '0')));
     if (!model3d[1]) throw new Error('model landmarks not found (no face detected on the front render)');
     // clay skin with the real (synthetic-texture) hair, lashes and eye bands: safe for agents to view (hair review)
     await render({ ...camView(0), clayHair: true }, path.join(work, 'clayhair_0.png'));
@@ -286,7 +288,7 @@ async function main() {
       await sitePage.evaluate((u) => (window as any).likeness.load(u), '/__glb');
       const site = async (view: object, file: string) => {
         const url: string = await sitePage.evaluate((v) => (window as any).likeness.render(v), view);
-        fs.writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64'));
+        retry(() => fs.writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64')));
       };
       const man = await realismRenders({
         render, site, skinPoints: (v, p) => page.evaluate(([a, b]) => (window as any).likeness.skinPoints(a, b), [v, p] as const), model3d, photos, poses, work,
@@ -377,7 +379,7 @@ async function main() {
     const agg = Object.fromEntries(Object.entries({ ...aggregate(rows), ...mouth, ...hole, ...hairQa, ...real }).map(([k, v]) => [k, r4(v)]));
     const result = {
       runId, date: new Date().toISOString(), label: opt('label', glbName), glb: path.basename(glb), glbSha256: hash,
-      photoSet: setName, shading, skinOff: opt('skin-off', ''), look: opt('look', ''), photos: rows.length, skipped, renderer: `three.js via src/head.ts, headless Chrome (${gpu ? 'GPU' : 'SwiftShader'})`,
+      photoSet: setName, shading, suite: SUITE, gpu: card, skinOff: opt('skin-off', ''), look: opt('look', ''), ...(opt('jitter') ? { jitter: opt('jitter') } : {}), photos: rows.length, skipped, renderer: `three.js via src/head.ts, headless Chrome (${gpu ? 'GPU' : 'SwiftShader'})`,
       aggregate: agg, mouthPhoto: frontName, perPhoto,
     };
     writeJson(path.join(out, 'results.json'), result);
@@ -394,7 +396,7 @@ async function main() {
 }
 
 function writeJson(f: string, v: unknown) {
-  fs.writeFileSync(f, JSON.stringify(v));
+  retry(() => fs.writeFileSync(f, JSON.stringify(v)));
   return f;
 }
 

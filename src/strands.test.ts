@@ -74,6 +74,25 @@ describe('beard strands', () => {
     expect(Math.max(...mod.filter((_, i) => i % 3 === 2))).toBe(0);
   });
 
+  it('lets the moustache hang further down toward the lip', () => {
+    const set = growStrands(patch(), undefined, 1000)!, mod = new Float32Array(3 * set.count);
+    set.kind.fill(1);
+    set.room.fill(0.001);
+    set.drop.fill(0.002);
+    set.grow.fill(1);
+    set.place.fill(0);
+    applyLook(set, { ...HAIR_LOOK, beardDensity: 0.3, moustacheReach: 0, beardPatchSize: 0 }, set.count, mod);
+    const count = () => mod.filter((w, i) => i % 3 === 1 && w > 0).length;
+    const before = count();
+    expect(mod[0]).toBeLessThan(1);
+    applyLook(set, { ...HAIR_LOOK, beardDensity: 0.3, moustacheReach: 3, beardPatchSize: 0 }, set.count, mod);
+    expect(mod[0]).toBeCloseTo(1.5);
+    expect(count()).toBeGreaterThan(1.2 * before);
+    set.room.fill(Infinity);
+    applyLook(set, { ...HAIR_LOOK, beardDensity: 0.3, moustacheReach: 3, beardPatchSize: 0 }, set.count, mod);
+    expect(mod[0]).toBeLessThan(1);
+  });
+
   it('draws the count asked for and frees its texture with the head', () => {
     const head = patch();
     const s = makeStrands(head, undefined, {}, 1000, { ...HAIR_LOOK, beardDensity: 1, beardCheekLine: 0 })!;

@@ -8,6 +8,12 @@ export type LipShape = {
   flare?: number;
   upper?: number;
   lower?: number;
+  /** upper lip and corners down: a long mouth over an open jaw or a rounded vowel */
+  drop?: number;
+  /** upper lip arched over the lower one */
+  arch?: number;
+  /** lower lip up over its teeth while the jaw is open */
+  cover?: number;
   closed?: number;
   tuck?: number;
 };

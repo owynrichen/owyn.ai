@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import * as THREE from 'three';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 /** a fake client page: dragging turns the view by the client's radians-per-pixel; `stuck` ignores drags */
 const h = vi.hoisted(() => ({ shots: [] as string[], urls: [] as string[], stuck: false, at: [0, 0], from: [0, 0], view: { yaw: 0, pitch: 0, zoom: 1, spin: false, head: true }, camera: null as any, scene: null as any, closed: 0 }));

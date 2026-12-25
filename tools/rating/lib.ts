@@ -1,7 +1,7 @@
 // Owyn's blind A/B rating (owyn-9ah.66; docs/art/realism-loop.md "Owyn's ratings"): pair selection, the page, and the
 // maths on the answers. It works from file names and run metadata only: it must never open or decode a render, which
 // can show Owyn's face.
-import { CHECKS, evaluate, perceptualChecks, type Check } from '../likeness/checklist.ts';
+import { badness, CHECKS, evaluate, perceptualChecks } from '../likeness/checklist.ts';
 
 export const TOPICS = [
   { id: 'like', ask: 'Which looks more like you?' },
@@ -14,7 +14,7 @@ export const TOPICS = [
 export type Topic = (typeof TOPICS)[number]['id'];
 const isTopic = (s: string): s is Topic => TOPICS.some((t) => t.id === s);
 
-export type Run = { id: string; head: string; glbSha256: string; shading: string; renderer: string };
+export type Run = { id: string; head: string; glbSha256: string; shading: string; renderer: string; /** shader settings other than the defaults */ look?: string };
 /** `a` and `b` index `runs`; `flip` puts b on the left; `of` = the pair this one repeats. */
 export type Pair = { a: number; b: number; view: string; flip: boolean; of?: number };
 export type Session = { session: string; date: string; topics: Topic[]; runs: Run[]; pairs: Pair[] };
@@ -85,7 +85,7 @@ export type Export = { session: string; answers: Record<string, Record<string, n
 export type Answer = { p: number; a: string; b: string; view: string; q: Topic; v: number; left: 'a' | 'b'; of?: number };
 export type Rating = { session: string; date: string; runs: Run[]; answers: Answer[] };
 
-export const headKey = (r: Run) => `${r.head}@${r.glbSha256.slice(0, 8)}`;
+export const headKey = (r: Run) => `${r.head}@${r.glbSha256.slice(0, 8)}${r.look ? `+${r.look}` : ''}`;
 
 export function toRating(s: Session, answers: Export['answers']): Rating {
   const out: Answer[] = [];
@@ -168,12 +168,6 @@ const RELEVANT: Record<Topic, RegExp> = {
   edge: /^beard\.(edge|contact)/,
   eyes: /^(eyes\.|perc\.lpips\.eyes)/,
 };
-
-/** Lower is better: distance from the target (0 for two-sided log ratios), or outside the range. */
-function badness(c: Check, v: number): number {
-  if (c.min !== undefined && c.max !== undefined) return c.min < 0 ? Math.abs(v) : Math.max(c.min - v, v - c.max, 0);
-  return c.max !== undefined ? v : -v;
-}
 
 export type Agreement = { q: Topic; check: string; n: number; agree: number };
 

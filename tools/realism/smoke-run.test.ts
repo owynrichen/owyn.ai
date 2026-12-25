@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 const h = vi.hoisted(() => ({
   baseline: null as string | null, written: [] as string[], anchors: '', heads: '', vertexCount: 100, wrongOrder: false,

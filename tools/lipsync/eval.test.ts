@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vfs from '../test/vfs.ts';
 import { captureConsole, Exit, run } from '../test/run.ts';
 import { fake, resetBrowser } from '../test/browser.ts';
-import { envelopeRms, FPS, measureClip, simulate, summarise, type Frame } from './eval.ts';
+import { createHash } from 'node:crypto';
+import { againstVideo, envelopeRms, FPS, measureClip, simulate, summarise, type Frame } from './eval.ts';
 import { loadLandmarks, type Pose } from './landmarks.ts';
 import { DEFAULT_LIPSYNC } from '../../src/lipsync.ts';
 import { stubAudio, clipsInVfs } from './test/clips.ts';
@@ -101,6 +102,17 @@ describe('lip-sync measurements', () => {
     expect(at(0.45).p.aperture).toBeGreaterThan(at(0.2).p.aperture + 3);
     expect(at(0.45).w.mouthSmileLeft).toBeGreaterThanOrEqual(0.1);
     expect(out[0]!.t).toBeCloseTo(-0.1);
+  });
+});
+
+describe('againstVideo', () => {
+  it('gives the overlay’s averages for this very head and way of speaking', () => {
+    vfs.put('/virtual/h.glb', 'glb');
+    const sha256 = createHash('sha256').update('glb').digest('hex');
+    const run = (over: object) => ({ sha256, profile: 'owyn', modes: { lips: { measures: { cornerUp: { rmse: 2 } } } }, ...over });
+    vfs.put('/virtual/v.json', { runs: { 'reading/h': run({}), 'expressions/h': run({ sha256: 'other' }), 'x/h': run({ profile: 'generic' }) } });
+    expect(againstVideo('/virtual/h.glb', 'owyn', '/virtual/v.json')).toEqual({ reading: { cornerUp: { rmse: 2 } } });
+    expect(againstVideo('/virtual/h.glb', 'owyn', '/virtual/none.json')).toEqual({});
   });
 });
 

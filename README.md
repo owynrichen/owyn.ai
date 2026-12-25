@@ -56,7 +56,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `src/` | Browser client (Vite, TypeScript, three.js) |
 | `server/` | Session server (`server/src`) and its tests |
 | `shared/` | Session protocol and types used by both |
-| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs |
+| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) |
 | `config/` | Guardrails, tool prompt and default persona |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |
@@ -84,6 +84,8 @@ environment.
 ```bash
 npm run typecheck
 npm run review:index   # one page of everything waiting for Owyn's review, written to the art share (review/index.html)
+npm run overlay         # a head over Owyn's own videos: page for him on the art share, gaps in mm (docs/architecture/lipsync-spec.md 5.3)
+npm run overlay:import  # his notes from that page into a bead
 npm run rating:sheet -- --runs b4,a11   # blind A/B sheet of two or more heads for Owyn, on the art share
 npm run rating:import  # store his answers (numbers only) and score the heads
 npm test              # vitest: client, server, tools and docs checks
@@ -91,6 +93,9 @@ npm run test:coverage # the same with a coverage report and floor (docs/architec
 npm run test:browser  # headless Chrome smoke tests of the client against a mock server
 npm run realism:smoke # the CI realism check: the committed head in clay vs data/art/realism-baseline.json
 npm run realism:baseline # refresh that baseline after an intended change
+npm run realism:full  # the full realism suite against Owyn's photos (Mac with the share)
+npm run realism:loop  # tune a head's skin and shading by numbers, then stop for Owyn
+npm run head:publish  # the only way to replace public/models/head.glb
 npm run build         # production client in dist/
 ```
 
@@ -135,7 +140,7 @@ Privacy rules:
 | [docs/architecture/session-protocol.md](docs/architecture/session-protocol.md) | Messages, engines, server pipeline |
 | [docs/architecture/client.md](docs/architecture/client.md) | The page: voice, face, camera, settings, rendering |
 | [docs/architecture/settings.md](docs/architecture/settings.md) | Every client setting (generated) |
-| [docs/architecture/security.md](docs/architecture/security.md) | Threats, limits, moderation, privacy |
+| [docs/architecture/security.md](docs/architecture/security.md) | Threats, limits, moderation, privacy, review findings, key rotation, monthly checklist |
 | [docs/architecture/tools.md](docs/architecture/tools.md) | Tool calling, search, weather, flights |
 | [docs/architecture/knowledge.md](docs/architecture/knowledge.md) | Retrieval over Owyn's writing |
 | [docs/architecture/latency.md](docs/architecture/latency.md) | Voice latency budget and tuning knobs |
@@ -143,9 +148,10 @@ Privacy rules:
 | [docs/architecture/deploy.md](docs/architecture/deploy.md) | Cluster, image, GitOps, secrets |
 | [docs/architecture/kiosk.md](docs/architecture/kiosk.md) | Installation kiosk design |
 | [docs/architecture/local-engines.md](docs/architecture/local-engines.md) | Options for running STT, LLM and TTS locally |
+| [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Proposal: "What do you see?" from one approved picture |
 | [docs/art/pipeline.md](docs/art/pipeline.md) | Photos and scan to web head |
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
-| [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, findings, and the improvement-loop spec |
+| [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, nightly job, improvement loop and publish gate |
 | [docs/art/hair-and-beard-spec.md](docs/art/hair-and-beard-spec.md) | Hair and beard grooming, rendering, motion |
 | [docs/art/hair-tech.md](docs/art/hair-tech.md) | First-round hair research (superseded for planning) |
 | [docs/art/humanoit-evaluation.md](docs/art/humanoit-evaluation.md) | Evaluation of an external character tool |

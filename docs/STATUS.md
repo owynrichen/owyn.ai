@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-24._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2026-12-25._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -8,16 +8,20 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - Voice and typed conversation, session protocol 3: Flux streaming STT with a Nova-3 fallback, Gemma 4 with a DeepSeek
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
-- Head `head-owyn-a9` as `/models/head.glb`, lip-sync tier A, camera look-at with multi-person attention, attract mode,
+- <!-- live-head -->Live head: `head-owyn-a9` (sha256 `13fa74d6192a`, since 2026-12-23), as `public/models/head.glb`.<!-- /live-head -->
+- Lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
   (`docs/architecture/tools.md`, "News").
 - Persona v2, knowledge retrieval, tools with SearXNG search (`docs/architecture/tools.md`, `knowledge.md`).
-- Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile, the metrics token and ntfy
+- Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile and ntfy
   alerts are off until their keys are added (`docs/architecture/security.md`).
 
 ## In review (built, not live)
 
+- Face pull presets (Owyn, b9 default, Video match, Midpoint), hair length for top, sides and back, and the beard's shape
+  from Owyn's description (neckline, moustache to the lip, two bare spots): owyn-88y, clay renders in
+  `owyn.ai-assets/review/beard-shape-presets/` (`docs/architecture/client.md`).
 - Tone that follows the visitor's mood (owyn-5v7.9, `docs/architecture/session-protocol.md` "Visitor mood and tone"):
   `config/tone.md` wording and the voice changes want Owyn's ear; `TONE=off` turns it off.
 - Lip-sync fitted to Owyn's own reading (owyn-vwb.18, `docs/architecture/lipsync-spec.md` 5.1): generic against
@@ -39,6 +43,10 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   this skin; b10 does.
 - `head-owyn-b10` (b9 + Owyn's own face pulls, on b8's skin; owyn-vwb.32): review owyn-8yo; clay before/after in
   `owyn.ai-assets/review/head-owyn-b10/`.
+- `head-owyn-b11` (b10 + arched and lowered lips, raised brows on phrases, brow ridge and fold from the scan; owyn-vwb.35): review owyn-259,
+  b10 against b11 in `owyn.ai-assets/review/video-overlay/`.
+- His head over his own videos, with notes and gaps in mm (owyn-vwb.30, `docs/architecture/lipsync-spec.md` 5.3): review owyn-vwb.33 in
+  `owyn.ai-assets/review/video-overlay/`. The gaps to fix are owyn-vwb.34.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).
@@ -47,17 +55,21 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
-- Realism (`docs/art/realism-loop.md`): b8 passes every skin check, now including whether the eyes and mouth have his detail; `beard.height` is its last blocking
-  failure (owyn-9ah.94).
+- Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac, a loop tunes knobs and stops for Owyn, and
+  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b10 and b11 fail three blocking checks each: beard height, and
+  two of skin detail that sit near their limits.
 
 ## Waiting on Owyn
 
-- Keys: `TURNSTILE_SECRET`, `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL` in the prod secret, plus the matching
-  overlay values (owyn-clh.7).
+- Long hair with curls: curl onset, poof and length (owyn-4q4; try `?hairlength=8`).
+- Keys: `TURNSTILE_SECRET` and `NTFY_WEBHOOK_URL` in the prod secret, plus the Turnstile site key (owyn-clh.7); Cloudflare and
+  GitHub settings and the tracker decision (owyn-clh.8.11, .12). Steps: `docs/architecture/security.md`, "For Owyn".
+- A promote, to put the security review's fixes live (owyn-clh.8).
 - Phone tests: voice and barge-in, VAD in a noisy room, thinking reaction and fillers (owyn-5uy.4, owyn-s3t,
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
+- "What do you see?" (owyn-5v7.1): ten decisions in `docs/architecture/vision-spec.md`, section 15. Nothing is built.
 - Reviews: the heads and corpus above.
 - Later: a voice reference recording and the local inference hardware choice (owyn-jbm.4, .8).
 

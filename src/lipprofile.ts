@@ -1,6 +1,7 @@
 // Whose way of speaking the mouth follows: the per-phoneme table and how stress and rounding work, selectable for A/B.
 import type { LipSyncOptions } from './lipsync';
 import { FLOW, FLOW_ROUND_AHEAD, FLOW_SCHWA, FLOW_SHAPES, FLOW_STRESS, FLOW_TIMING } from './owynflow';
+import { FLOW2, FLOW2_ROUND_AHEAD, FLOW2_SCHWA, FLOW2_SHAPES, FLOW2_STRESS, FLOW2_TIMING } from './owynflow2';
 import { OWYN_SCHWA, OWYN_SHAPES, OWYN_STRESS, OWYN_TIMING } from './owynshapes';
 import { SHAPES, type Shape } from './phonemeshapes';
 
@@ -34,6 +35,8 @@ export type LipProfile = {
   roundAhead: number;
   /** how the mouth moves from sound to sound */
   flow?: Flow;
+  /** the table to use on a head without lipDrop, lipArch and lipCover */
+  without?: LipProfile;
   /** knobs this speaker needs different from DEFAULT_LIPSYNC (the server's LIP_* and the URL still win) */
   options?: Partial<Omit<LipSyncOptions, 'profile' | 'rig' | 'aligned'>>;
 };
@@ -52,6 +55,16 @@ export const OWYN_1: LipProfile = {
   options: { ...OWYN_TIMING, asymmetry: 0.05 },
 };
 
+/** fitted to how his mouth moves, for the lip keys up to head-owyn-b10 */
+export const OWYN_2: LipProfile = {
+  shapes: Object.fromEntries(Object.entries(SHAPES).map(([p, s]) => [p, { ...s, ...FLOW2_SHAPES[p] }])),
+  stressJaw: FLOW2_STRESS,
+  schwa: FLOW2_SCHWA,
+  roundAhead: FLOW2_ROUND_AHEAD,
+  flow: FLOW2,
+  options: { ...FLOW2_TIMING, asymmetry: 0.05 },
+};
+
 /** fitted to how his mouth moves as well as where it goes (tools/lipsync/fit.ts, measured by tools/lipsync/flow.ts) */
 export const OWYN: LipProfile = {
   shapes: Object.fromEntries(Object.entries(SHAPES).map(([p, s]) => [p, { ...s, ...FLOW_SHAPES[p] }])),
@@ -59,8 +72,9 @@ export const OWYN: LipProfile = {
   schwa: FLOW_SCHWA,
   roundAhead: FLOW_ROUND_AHEAD,
   flow: FLOW,
+  without: OWYN_2,
   options: { ...FLOW_TIMING, asymmetry: 0.05 },
 };
 
-export const PROFILES: Record<string, LipProfile> = { owyn: OWYN, 'owyn-1': OWYN_1, generic: GENERIC };
+export const PROFILES: Record<string, LipProfile> = { owyn: OWYN, 'owyn-2': OWYN_2, 'owyn-1': OWYN_1, generic: GENERIC };
 export const DEFAULT_PROFILE = 'owyn';

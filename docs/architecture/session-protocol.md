@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -12,7 +12,7 @@ JSON text frames carry messages; binary frames carry audio.
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
-| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. |
+| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. |
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
@@ -33,7 +33,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
 | S -> C | `visemes {items: [{t, viseme, weight, phoneme?, stress?}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next (one item per phoneme since owyn-vwb.8). `phoneme` (ARPAbet, no stress digit) and, on vowels, `stress` (1 primary in a content word, 2 secondary or function word, 0 unstressed) are optional additions (owyn-vwb.12); old clients ignore them. Items may arrive slightly out of order across messages; the client sorts. Optional: engines without alignment send none. |
 | S -> C | `turn.end {reason, timings?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. |
-| S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
+| S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029; a message flood sends `rate_limited`, then close 4029 with reason `flood`), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
 Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits
 for a click or key before reconnecting. Standard codes 1002, 1007 and 1009 mean a bad frame, and 1011 a server error; the
@@ -89,7 +89,8 @@ Batch STT (`server/src/engines/workers-ai-stt.ts`, `STT_PROVIDER=workers-ai`, `S
 the utterance is wrapped in a WAV header and posted base64 with `vad_filter: true` and
 `condition_on_previous_text: false` (cuts Whisper's "Thank you." hallucinations on near-silence). Audio seconds are
 metered as `stt` usage into the spend cap before the request; `STT_SECONDS_PER_SESSION` (default 300) caps one
-session's listening. Measured locally (Dec 2026): Whisper takes 0.7-2.3 s for a 3 s question (1.3-1.4 s typical;
+session's listening and `STT_SECONDS_PER_IP_PER_HOUR` (900) one visitor's. With streaming, both are checked before the
+stream opens and cancelled audio counts ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)). Measured locally (Dec 2026): Whisper takes 0.7-2.3 s for a 3 s question (1.3-1.4 s typical;
 `beam_size` and the VAD filter make no difference), so first audio arrives ~2.6-3.0 s after `audio.end`, which the
 client sends 0.7 s after the visitor stops talking. Histogram `owyn_stt_duration_seconds`.
 

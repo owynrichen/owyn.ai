@@ -1,0 +1,12 @@
+{
+ "head": "head-owyn-a9",
+ "sha256": "13fa74d6192a48db641d1ee6b7699a79d24f37b8a8512af36c52b8718f8ed7ff",
+ "date": "2026-12-23T00:00:00.000Z",
+ "run": null,
+ "suite": 0,
+ "checks": {},
+ "waivers": {},
+ "override": null,
+ "approval": null,
+ "note": "Published before the gate (375f391)."
+}

@@ -1,6 +1,6 @@
 # Knowledge: retrieval over Owyn's public writing
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 Bead `owyn-5v7.7`. Richer, accurate persona answers grounded in Owyn's own public writing and work, with no invented
 details. Code: `server/src/knowledge/`, `server/src/tools/recall.ts`, `tools/knowledge/fetch.ts`; data:
@@ -30,7 +30,8 @@ The owynrichen.com pages are read from the Markdown in its public source repo
 pages marked `Status: published` are taken.
 
 `npx tsx tools/knowledge/fetch.ts` refreshes it: checks each origin's robots.txt (`User-agent: *`), fetches with an
-identifying User-Agent, extracts the main text, keeps a page's previous copy if its markers moved, then rebuilds the
+identifying User-Agent, extracts the main text, keeps a page's previous copy if its markers moved or its fetch fails,
+and continues after individual README failures (or keeps the old GitHub corpus if the repository listing fails), then rebuilds the
 index (`--fetch` / `--index` for one step). The index step needs `CF_ACCOUNT_ID` and `CF_API_TOKEN` (decrypt the SOPS
 secret into the environment; never to disk). Review the diff before committing: it is public text, but Owyn decides
 what the likeness says.

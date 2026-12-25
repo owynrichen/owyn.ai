@@ -99,17 +99,24 @@ export function wrinkleTexture(mouth: MouthPlace) {
   return t;
 }
 
+/**
+ * What Owyn's face shows at rest: the crow's feet and the fold beside the nose are there before any muscle moves
+ * (owyn-vwb.35), the forehead's lines only just. Fractions of the full depth.
+ */
+export const RESTING = { forehead: 0.1, eyes: 0.35, fold: 0.35 };
+
 const onset = (w: number | undefined, from: number, to: number) => THREE.MathUtils.smoothstep(w ?? 0, from, to);
 
 /** How deep each set of lines is for the face's weights: [outer forehead, frown, eyes, fold] per side, and
- * [inner forehead, nose left, nose right]. A smile's fold is part of the smile; the forehead needs the brows well up. */
+ * [inner forehead, nose left, nose right]. A smile's fold is part of the smile, a wide or lifted lip has some of it; the
+ * forehead needs the brows well up. Never less than at rest. */
 export function wrinkleWeights(w: Record<string, number>, left: THREE.Vector4, right: THREE.Vector4, middle: THREE.Vector3) {
   for (const [s, v] of [['Left', left], ['Right', right]] as const) {
     const eyes = Math.min(1, 0.75 * (w[`eyeSquint${s}`] ?? 0) + 0.75 * (w[`cheekSquint${s}`] ?? 0));
-    v.set(onset(w[`browOuterUp${s}`], 0.12, 0.9), onset(w[`browDown${s}`], 0.08, 0.8), onset(eyes, 0.08, 0.85),
-      onset(Math.max(w[`mouthSmile${s}`] ?? 0, 0.7 * (w[`mouthUpperUp${s}`] ?? 0), 0.7 * (w[`noseSneer${s}`] ?? 0)), 0.12, 0.95));
+    v.set(Math.max(RESTING.forehead, onset(w[`browOuterUp${s}`], 0.12, 0.9)), onset(w[`browDown${s}`], 0.08, 0.8), Math.max(RESTING.eyes, onset(eyes, 0.08, 0.85)),
+      Math.max(RESTING.fold, onset(Math.max(w[`mouthSmile${s}`] ?? 0, 0.7 * (w[`mouthUpperUp${s}`] ?? 0), 0.7 * (w[`noseSneer${s}`] ?? 0), 0.8 * (w.lipSpread ?? 0), 0.7 * (w.lipUpperUp ?? 0)), 0.12, 0.95)));
   }
-  middle.set(onset(w.browInnerUp, 0.12, 0.9), onset(w.noseSneerLeft, 0.1, 0.8), onset(w.noseSneerRight, 0.1, 0.8));
+  middle.set(Math.max(RESTING.forehead, onset(w.browInnerUp, 0.12, 0.9)), onset(w.noseSneerLeft, 0.1, 0.8), onset(w.noseSneerRight, 0.1, 0.8));
 }
 
 export const WRINKLE_PARS = /* glsl */ `

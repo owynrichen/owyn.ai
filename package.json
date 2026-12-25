@@ -11,6 +11,7 @@
     "typecheck": "tsc",
     "fillers": "tsx tools/fillers/generate.ts",
     "art:check-pc": "node tools/check-artpc.mjs",
+    "hdri:fetch": "tsx tools/hdri/fetch.ts",
     "art:paths": "node tools/art-share.mjs paths",
     "art:sync": "node tools/art-share.mjs sync",
     "test": "vitest run",
@@ -18,12 +19,19 @@
     "test:browser": "vitest run -c e2e/vitest.config.ts",
     "art:likeness-test": "tsx tools/likeness/run.ts",
     "review:index": "tsx tools/review/index.ts",
+    "overlay": "tsx tools/overlay/run.ts",
+    "overlay:import": "tsx tools/overlay/import.ts",
     "rating:sheet": "tsx tools/rating/sheet.ts",
     "rating:import": "tsx tools/rating/import.ts",
     "server:prod": "bash scripts/server-prod.sh",
     "redact": "tsx scripts/redact.ts",
     "realism:smoke": "tsx tools/realism/smoke.ts",
-    "realism:baseline": "tsx tools/realism/smoke.ts --update"
+    "realism:baseline": "tsx tools/realism/smoke.ts --update",
+    "realism:full": "tsx tools/realism/full.ts",
+    "realism:nightly": "tsx tools/realism/nightly.ts",
+    "realism:noise": "tsx tools/realism/noise.ts",
+    "realism:loop": "tsx tools/realism/loop.ts",
+    "head:publish": "tsx tools/realism/publish.ts"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.21",
@@ -44,7 +52,7 @@
     "playwright-core": "^1.66.1",
     "pngjs": "^7.0.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   },

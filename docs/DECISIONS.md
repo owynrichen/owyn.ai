@@ -9,7 +9,7 @@ Append-only. Format: `YYYY-MM-DD — decision — why`.
 - 2026-12-20 — LLM adapters target the OpenAI-compatible chat API — Workers AI and local runtimes (Ollama, llama.cpp, vLLM) share it.
 - 2026-12-20 — TTS: Owyn's existing ElevenLabs voice clone first; lip-sync driven by its timestamps, with client audio-analysis fallback for engines without alignment.
 - 2026-12-20 — Process: lightweight (STATUS + DECISIONS + AGENTS.md; CI = typecheck + build). Full SPECKIT constitution deferred to the public-hardening phase.
-- 2026-12-20 — Hosting: a container on Owyn's home k3s cluster (GHCR image, Argo CD, KSOPS secrets, Traefik behind the existing cloudflared LXC), mirroring wiz-war — supersedes Cloudflare Workers/Durable Objects. The session server is plain Node + `ws`.
+- 2026-12-20 — Hosting: a container on Owyn's home k3s cluster (GHCR image, Argo CD, KSOPS secrets, Traefik behind the existing cloudflared host), mirroring wiz-war — supersedes Cloudflare Workers/Durable Objects. The session server is plain Node + `ws`.
 - 2026-12-20 — LLM and STT start on Workers AI via its REST API (OpenAI-compatible) from the container — cheap, and local models later are a base-URL change.
 - 2026-12-20 — Repo is public (github.com/owynrichen/owyn.ai); public hostname `owyn.ai`. Photos and likeness sources stay on the NAS share, not git.
 - 2026-12-20 — Persona is a Markdown file (`PERSONA_FILE`, `owyn-persona` ConfigMap), re-read every session — replaceable without code changes or rebuilds.
@@ -169,6 +169,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   same-origin files under `/scenes/`; everything is validated and clamped (no remote URLs, no unknown HDRIs).
 - Gizmos sit on a 17 cm sphere around the head rather than at the lights' real positions (≈ 2 m, out of frame).
 - HDRIs are 512×256 RGBE (≈ 400 KB each): enough for blurred reflections and a blurred background; Poly Haven CC0.
+  (Extended 2026-12-25, owyn-wkk.7, below.)
 ## 2026-12-23: Tool calling (owyn-5v7.5, owyn-5v7.6)
 
 - **Native OpenAI tool calling** through the existing adapter: Gemma 4 and DeepSeek V4.1 flash on Workers AI both
@@ -460,3 +461,77 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   counters, so carrying on is the lower risk. Errors before the server listens still exit.
 - **Contained errors are counted, not hidden** (`owyn_contained_errors_total`), and logged without their message, which can quote
   a visitor. Tests run without the last-resort handlers, so an escaped error fails them.
+
+## 2026-12-24: security review (owyn-clh.8)
+
+- **Limits are checked before audio is streamed, and cancelled audio counts.** Streaming STT costs money before a turn exists, so
+  checking only at the end of the utterance left a gap.
+- **Fetched pages are parsed in linear time by our own small reader**, not regexes or a DOM library: one thread serves everyone, and
+  we only need the text.
+- **A strict CSP with one exception**: MediaPipe's loader needs `eval`, so only the camera worker's own file allows it.
+- **Scanners are pinned binaries, not third-party actions**, and `security.yml` reports without blocking a publish. The image scan
+  does block it.
+- **Prod is deployed by digest**, so what runs is what was scanned.
+- **`three` updates stay manual**: a Dependabot bump moved the head's realism numbers.
+
+## 2026-12-25: the head over Owyn's video (owyn-vwb.30)
+
+- **Measure clay, show skin.** Agents and MediaPipe get clay renders and numbers; the textured composite is drawn only for Owyn's page on
+  the share.
+- **The pose is solved on his own face shape.** Fitting our head's points directly let shape differences tilt and shift the head, and
+  bent the estimated lens.
+- **Movement from rest, not position.** The faces differ by a few mm at rest; comparing positions would bury the movement. Rest is the same quiet
+  moments for both faces: a neutral head is shut tighter than a mouth between phrases.
+- **One video with all layers side by side as tiles, drawn on a canvas.** Layers can't drift apart, and it plays from disk without a server
+  or a video format with transparency.
+- **The repository gets averages only** (`tools/lipsync/owyn-video.json`), tied to the head file's hash so `eval.ts` can't show stale ones.
+
+## 2026-12-25: long, curling hair (owyn-9ah.100)
+
+- **One length control.** Hair length now runs 0.5-16: up to 1.5 the cards as before, past it strands grow over them. The defaults and
+  today's look don't change; curls start at 6 cm, above today's length.
+- **Grown in the client, not Blender:** guides settled on the CPU against the head, strands and curls in the vertex shader, so curl
+  settings are live and no head is rebuilt.
+- **Curl defaults are by eye** until Owyn's hair captures (owyn-9ah.43).
+- **Beard leftovers (owyn-9ah.96): no change.** Darker contact shade was tried and dropped: the clay measures count the shade as hair, so
+  it narrowed the measured cheek edge (4.2 to 3.1 mm) and barely moved the shadow number (0.60 to 0.66 L*). Height and chin coverage
+  follow from Owyn's own length and grey settings.
+
+- 2026-12-25 — On shutdown, close sessions immediately but wait the full 5 s before the final spend flush and exit (owyn-w6f): provider usage can arrive after a WebSocket has closed, so HTTP server closure alone is not a safe signal that metering is finished.
+- 2026-12-25 — Message floods are cut by token buckets (audio and control separately, per connection and per visitor IP), generous enough for a stalled network's catch-up; robots.txt is bounded by rule caps that err towards not reading (owyn-ffm).
+
+- 2026-12-25 — Image signatures are verified in `promote.yml` (and weekly), not by an admission controller in the cluster; the Grafana dashboard has its own Argo CD project limited to ConfigMaps in `default`, rather than widening the app's project (owyn-clh.8.13, owyn-clh.9).
+
+- 2026-12-25: realism baseline refreshed for Owyn's hair values. `beard.edgeJagMm` 2.74 -> 3.43 follows beard density alone (0.45: 3.4; 0.55: 1.85; 0.75: 0.59; cheek line and length have no effect), so it is the sparser beard he chose, not the edge treatment. Long hair just past the card limit draws 15 % of the strands (render +1 call, +25k triangles, not +1.1 million).
+
+## 2026-12-25: a repeatable realism suite, its nightly job, the loop and the publish gate (owyn-9ah.71, .72, .73)
+
+- **Pose comes from bald clay, not from what the head looks like.** Hair, beard and skin used to move the landmarks, so a change of
+  beard shading "regressed" the eyelids. Outliers are weighted down instead of dropping fixed landmarks, because which ones miss
+  depends on the head.
+- **Noise is measured between runs that should be equal, and kept in a data file**, not typed into the checklist.
+- **Photos are converted from Display P3.** Every saturation verdict from before 2026-12-25 was about 0.26 (log2) too high.
+- **The nightly runs on the Mac, from its own clone, without push rights.** The art PC's card is shared with wiz-war, launchd can't read
+  `~/Documents`, and an unattended job shouldn't write to a public repo. An agent commits the history with `--report`.
+- **The loop doesn't start Blender builds and doesn't touch values Owyn set himself** unless named. It proposes; he decides.
+- **A third of the photos never steers the loop.** With nine photos that is little evidence, but it catches a texture fitted to one picture.
+- **An override can skip checks, never the approval or the budgets**, and it is stored with the head in `data/art/live-head.json`.
+
+## 2026-12-25: Owyn's notes on the overlay (owyn-vwb.35)
+
+- **Raised brows follow phrases, not stress.** In his reading each big raise comes on the first word after a short pause, or once in a long
+  stretch; single stressed syllables hardly move them. The rule finds all seven of his raises and adds nine he didn't make, so it gives
+  his kind of movement, not his exact places.
+- **New lip keys instead of changed ones.** `lipDrop`, `lipArch` and `lipCover` are added to b10's; older heads keep the fit made for them
+  (`owyn-2`), chosen by the head's keys.
+- **The arch is set by hand, the rest is fitted.** A front view hardly shows how far a lip comes forward.
+- **CH/SH keep their raised upper lip**, although his stays down: lowering it covers the teeth that make the sound readable.
+- **Only the scan's relief on bare skin is used.** Its lids are shut and its beard is in the way, so lids, nose and mouth stay b10's.
+- **Resting wrinkles are drawn, not photographed**: a third of the crow's feet and the fold is always on, in the client.
+
+- 2026-12-25 — Restore the default hair length to 1.5, the original cards without long strands (owyn-9ah.108) — Owyn found the inexpensive thicker long strands looked too thick. Long hair remains available above 1.5; thinner strands are later work (owyn-9ah.109).
+- 2026-12-25 — torch stays at 2.2.2 in the local realism env and its Dependabot alerts are dismissed (owyn-clh.10) — no newer Intel macOS build exists, the env is not shipped or run in CI, and it loads only the libraries' own weights.
+
+- 2026-12-25 — HDRI set from Poly Haven (owyn-wkk.7): web files are committed (hermetic builds, no third-party call at
+  build or run time) and originals stay on the share; RGBE `.hdr`, not KTX2/UASTC HDR (no encoder or transcoder in the
+  build). Places that may be shown as backgrounds are 1024×512 (≈ 1.5 MB), lighting-only ones 512×256.

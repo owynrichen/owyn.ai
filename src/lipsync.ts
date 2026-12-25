@@ -15,9 +15,13 @@ import { refinedOnset } from './timing';
 
 export type VisemeWeights = Record<string, number>;
 
-/** `lipkeys`: the head has separate lip and tongue keys (tools/blender/mouth_keys.py); `arkit`: the ARKit mouth keys. */
-export type Rig = 'arkit' | 'lipkeys';
-export const rigOf = (has: (key: string) => boolean): Rig => (has('lipClosed') && has('lipTuck') && has('lipRound') ? 'lipkeys' : 'arkit');
+/**
+ * `lipkeys`: the head has separate lip and tongue keys (tools/blender/mouth_keys.py); `lipkeys2`: also lipDrop, lipArch and
+ * lipCover (tools/blender/lip_keys.py); `arkit`: the ARKit mouth keys.
+ */
+export type Rig = 'arkit' | 'lipkeys' | 'lipkeys2';
+export const rigOf = (has: (key: string) => boolean): Rig =>
+  !(has('lipClosed') && has('lipTuck') && has('lipRound')) ? 'arkit' : has('lipDrop') && has('lipArch') && has('lipCover') ? 'lipkeys2' : 'lipkeys';
 
 export type LipSyncOptions = {
   /** mouth leads the audio by this much (speech motor anticipation; also hides display latency) */
@@ -229,7 +233,10 @@ const TUCK_HOLD = 0.08;
 const TUCK_MOVE = 0.04;
 /** the same for ch/sh */
 const FLARE_MOVE = 0.065;
-const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower'] as const;
+const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower', 'drop', 'arch', 'cover'] as const;
+
+/** the lip shapes that belong to rounding, and start as early */
+const ROUNDS = new Set<string>(['round', 'pucker', 'arch']);
 
 export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required<TongueShape> };
 
@@ -249,7 +256,7 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
     if (track[mid]!.t < tt - 1.6 * release - 0.5) lo = mid + 1;
     else hi = mid;
   }
-  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, closed: 0, tuck: 0 };
+  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, drop: 0, arch: 0, cover: 0, closed: 0, tuck: 0 };
   const tongue: Required<TongueShape> = { tip: 0, forward: 0, back: 0 };
   let jaw = 0;
   let jawTotal = 0;
@@ -299,7 +306,7 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
     roundTotal += rounds ? dr : dl;
     const l = shape.lips;
     if (l) {
-      for (const k of LIP_KEYS) if (l[k]) lips[k] += (k === 'round' || k === 'pucker' ? dr : dl) * l[k]! * size * vary;
+      for (const k of LIP_KEYS) if (l[k]) lips[k] += (ROUNDS.has(k) ? dr : dl) * l[k]! * size * vary;
       // closures are all or nothing: the lips meet, whatever surrounds them
       if (l.closed) lips.closed = Math.max(lips.closed, raw);
       if (l.tuck) lips.tuck = Math.max(lips.tuck, raw);
@@ -310,7 +317,7 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
   if (jawTotal <= 0 && lipTotal <= 0 && roundTotal <= 0) return null;
   // normalise only when segments overlap (a lone segment ramps in and out on its own curve)
   jaw /= Math.max(1, jawTotal);
-  for (const k of LIP_KEYS) lips[k] /= Math.max(1, k === 'round' || k === 'pucker' ? roundTotal : lipTotal);
+  for (const k of LIP_KEYS) lips[k] /= Math.max(1, ROUNDS.has(k) ? roundTotal : lipTotal);
 
   // the audio: louder speech drops the jaw further, silence keeps the mouth shut; the lips only need a voice, and
   // shape more with effort (loudness and brightness). Closures are left alone, and the CH/SH flare nearly so: they're
@@ -346,6 +353,10 @@ function settle(jaw: number, lips: Required<LipShape>, tongue: Required<TongueSh
   lips.round *= unround;
   lips.pucker *= unround;
   lips.flare *= 1 - busy;
+  // nothing to overhang or to cover with the lips shut or tucked; the corners come up to meet for p/b/m
+  lips.arch *= 1 - busy;
+  lips.cover *= 1 - busy;
+  lips.drop *= 1 - lips.closed;
   lips.tuck *= 1 - lips.closed;
   return { jaw, lips, tongue };
 }
@@ -396,7 +407,7 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
     if (track[mid]!.t < tt - reach) lo = mid + 1;
     else hi = mid;
   }
-  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, closed: 0, tuck: 0 };
+  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, drop: 0, arch: 0, cover: 0, closed: 0, tuck: 0 };
   const tongue: Required<TongueShape> = { tip: 0, forward: 0, back: 0 };
   let jaw = 0;
   let teeth = 0;
@@ -430,7 +441,7 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
       share.jaw += wj; share.lips += wl; share.round += wr;
       total.jaw += dj; total.lips += dl; total.round += dr;
       jaw += dj * shape.jaw * vary * stress;
-      if (l) for (const k of LIP_KEYS) if (l[k]) lips[k] += (k === 'round' || k === 'pucker' ? dr : dl) * l[k]! * size * vary;
+      if (l) for (const k of LIP_KEYS) if (l[k]) lips[k] += (ROUNDS.has(k) ? dr : dl) * l[k]! * size * vary;
       const g = shape.tongue;
       // the tongue is quick, and must arrive however short the sound
       if (g) {
@@ -463,7 +474,7 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
   };
   jaw = blend('jaw', jaw, 'jaw');
   jaw *= 1 - 0.75 * teeth;
-  for (const k of LIP_KEYS) lips[k] = blend(k, lips[k], k === 'round' || k === 'pucker' ? 'round' : 'lips');
+  for (const k of LIP_KEYS) lips[k] = blend(k, lips[k], ROUNDS.has(k) ? 'round' : 'lips');
 
   let ja = o.jaw * o.gain;
   let li = o.lips * o.gain;
@@ -496,7 +507,7 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
   };
   const l = c.lips;
   let jaw = c.jaw;
-  if (o.rig === 'lipkeys') {
+  if (o.rig === 'lipkeys' || o.rig === 'lipkeys2') {
     jaw *= 1 - (o.profile?.flow?.jawShut ?? 0.55) * l.closed;
     // the lip meets the teeth at one jaw height only, however open the vowels around it or quiet the sound
     jaw += (TUCK_JAW - jaw) * l.tuck;
@@ -506,6 +517,11 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
     add('lipFlare', l.flare);
     add('lipUpperUp', l.upper);
     add('lipLowerDown', l.lower);
+    if (o.rig === 'lipkeys2') {
+      add('lipDrop', l.drop);
+      add('lipArch', l.arch);
+      add('lipCover', l.cover);
+    }
     add('lipClosed', l.closed * 1.15);
     // the corrective that keeps the lips together over an open jaw
     add('lipSeal', l.closed * jaw / SEAL_JAW);
@@ -543,12 +559,14 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
  * same audio (optional).
  */
 export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): VisemeWeights {
-  const c = lipChannels(track, t, o, env);
+  // a table that counts on keys the head lacks gives way to the one made without them
+  const profile = o.rig !== 'lipkeys2' && o.profile?.without ? o.profile.without : o.profile;
+  const c = lipChannels(track, t, profile === o.profile ? o : { ...o, profile }, env);
   return c ? rigWeights(c, o) : {};
 }
 
 /**
- * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|owyn-1|generic (whose table; it
+ * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|owyn-2|owyn-1|generic (whose table; it
  * also sets the defaults of the knobs it was fitted with) ?lipAhead= ?lipAttack= ?lipRelease=
  * ?lipJaw= ?lipLips= ?lipAsym= ?lipVary= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
  * ?lipLatency= (ms, or a factor).

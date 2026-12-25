@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { addFaceNormals, faceRig, smileOf } from './facerig';
-import { wrinkleMap, wrinkleWeights } from './wrinkles';
+import { RESTING, wrinkleMap, wrinkleWeights } from './wrinkles';
 
 const NONE = { Left: 0, Right: 0 };
 
@@ -65,13 +65,14 @@ describe('addFaceNormals', () => {
 });
 
 describe('wrinkles', () => {
-  it('are off on a resting or talking face and follow their own muscles', () => {
+  it('rest at what his face shows and follow their own muscles', () => {
     const [l, r, m] = [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector3()] as const;
     wrinkleWeights({ jawOpen: 1, lipRound: 1 }, l, r, m);
-    expect([...l.toArray(), ...r.toArray(), ...m.toArray()]).toEqual(new Array(11).fill(0));
+    const rest = [RESTING.forehead, 0, RESTING.eyes, RESTING.fold];
+    expect([...l.toArray(), ...r.toArray(), ...m.toArray()]).toEqual([...rest, ...rest, RESTING.forehead, 0, 0]);
     wrinkleWeights({ mouthSmileLeft: 1, cheekSquintLeft: 0.6 }, l, r, m);
-    expect(Math.max(...l.toArray())).toBeGreaterThan(0);
-    expect(Math.max(...r.toArray())).toBe(0);
+    expect(Math.max(...l.toArray())).toBeGreaterThan(0.5);
+    expect(r.toArray()).toEqual(rest);
   });
   it('are shallow grooves', () => {
     const { data } = wrinkleMap({ x: 28, y: -65 }, 128);

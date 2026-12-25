@@ -56,7 +56,8 @@ npm run art:sync -- models --dry-run
 npm run art:sync -- models     # -> public/models/<id>.glb, served at /models/<id>.glb
 ```
 
-Don't commit `public/models/<id>.glb` until Owyn approves it (privacy).
+Don't commit `public/models/<id>.glb` until Owyn approves it (privacy). `public/models/head.glb` only changes through
+`npm run head:publish -- <id> --bead <his review>` (`docs/art/realism-loop.md`, "Publish checklist").
 
 ## 5. Verify
 

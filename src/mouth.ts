@@ -89,7 +89,7 @@ export class MouthDriver {
   combine(all: Record<string, number>, expression?: Record<string, number>): VisemeWeights {
     const c = this.current;
     const talking = Math.min(1, Math.max(0, ...Object.values(c)) * 3);
-    const narrow = Math.min(1, (c.mouthPucker ?? 0) + (c.mouthFunnel ?? 0) + (c.lipRound ?? 0) + (c.viseme_PP ?? 0) + (c.lipClosed ?? 0));
+    const narrow = Math.min(1, (c.mouthPucker ?? 0) + (c.mouthFunnel ?? 0) + (c.lipRound ?? 0) + (c.lipArch ?? 0) * 0.5 + (c.viseme_PP ?? 0) + (c.lipClosed ?? 0));
     for (const k of FIGHTS) if (all[k]) all[k] *= 1 - talking;
     for (const k of CORNERS) if (all[k]) all[k] *= 1 - 0.7 * narrow;
     if (expression) this.layer(all, expression, narrow);

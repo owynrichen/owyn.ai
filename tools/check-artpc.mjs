@@ -99,6 +99,8 @@ if (!mounted) {
 // WARP status, as a hint when something failed
 const failed = results.filter((r) => !r.pass).length;
 if (failed) {
+  if ([COMFY_URL, BLENDER_HOST, SHARE_URL].some((a) => a.includes('.invalid')))
+    hints.add('No address configured: create ~/.config/owyn-ai/artpc.json (comfyUrl, blenderHost, shareUrl; a copy is on the share) or set OWYN_* (tools/artpc.mjs).');
   const warp = sh('warp-cli', ['status']);
   if (warp === null) hints.add('warp-cli not found: is Cloudflare WARP installed?');
   else if (!/Connected/i.test(warp) || /Disconnected/i.test(warp)) hints.add(`WARP is not connected (warp-cli status: ${warp.split('\n')[0]}). Run: warp-cli connect`);

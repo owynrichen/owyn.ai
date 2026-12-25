@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -16,8 +16,10 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
+| `lipline.ts` | Contact shade along the lip line ([Skin shading](#skin-shading-and-lighting)). |
 | `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
 | `facepulls.ts` | Shape keys shown and changed as if they were face bones: where, which way, how far, how wide ([Face pulls](#face-pulls)). |
+| `pullpresets.ts`, `pullpresets.json` | Named sets of face pulls per head: built-in and saved ([Face pulls](#face-pulls)). |
 | `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
@@ -32,6 +34,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
+| `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
@@ -150,12 +153,13 @@ flowchart LR
 
 - **Way of speaking** (`src/lipprofile.ts`, `LIP_PROFILE`, `?lipProfile=`): `owyn` (default) uses jaw and lip values, stress,
   timing and movement fitted to his own reading (`src/owynflow.ts`, generated;
-  [lipsync-spec.md](lipsync-spec.md#52-the-fit-of-his-movement-owyn-vwb27)). For A/B: `owyn-1` is the first fit
+  [lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). `owyn-2` is the fit before the last three lip
+  keys (`src/owynflow2.ts`); heads without those keys get it by themselves. For A/B: `owyn-1` is the first fit
   (`src/owynshapes.ts`, no flow) and `generic` the table before that. A
   profile also sets the defaults of a few knobs below; `LIP_*` and URL values still win. Numbers in brackets below are
   the generic ones, with Owyn's after them where they differ.
 - **Per-phoneme table** (`src/phonemeshapes.ts`): for each ARPAbet phoneme a jaw value, a lip shape (round, pucker,
-  spread, flare, upper, lower, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
+  spread, flare, upper, lower, drop, arch, cover, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
   and lips). Tongue consonants barely touch the lips, so the vowels around them shape the mouth through them.
 - **Coarticulation**: each item is a segment with a dominance curve rising `LIP_ATTACK_MS` (50; Owyn 85) before it and falling
   `LIP_RELEASE_MS` (65; 85) after it; overlapping segments blend (Cohen-Massaro). Rounding starts about twice as early
@@ -182,6 +186,8 @@ flowchart LR
   tracks come from a forced alignment (below).
 - **Rigs**: a head with `lipClosed`, `lipTuck` and `lipRound` (`tools/blender/mouth_keys.py`) is driven with its
   lips-only, jaw and tongue keys, including `lipSeal`, the corrective that holds the lips together over an open jaw.
+  With `lipDrop`, `lipArch` and `lipCover` as well (`tools/blender/lip_keys.py`, since b11) the upper lip and corners come down on open
+  and rounded vowels, the upper lip arches over the lower one, and the lower lip covers its teeth.
   Other heads use their ARKit mouth keys (plus `viseme_PP` for closure); they have no real F/V tuck or tongue.
 - **Asymmetry and variation**: one corner leads a little (`LIP_ASYMMETRY`, 0.15; Owyn 0.05) and each sound differs by up to
   `LIP_VARIATION` (10 %), deterministically.
@@ -195,7 +201,9 @@ Knobs come from `/api/config` (`voice.lip*`, env `LIP_*`) and, with `?debug=1` o
 left) of the applied weights by channel and the loudness envelope.
 
 **Emphasis** (`src/prosody.ts`): stressed vowels of content words (`stress` 1) get a brow pulse, at most one per
-0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. It follows the same clock as the mouth
+0.7 s, and every 1.8 s or more one of them also gets a small (2.5°) nod. Separately, his brows go up all the way (about 5 mm, with the
+forehead's lines) for half a second on the first word after a short pause (0.08-0.95 s) inside a line, or once in a stretch of 1.9 s
+without a pause: seldom, as he does it ([lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). It all follows the same clock as the mouth
 (`LIP_PROSODY`, `?lipProsody=`). This replaced brows and nods driven by how far the mouth opened.
 
 **Measuring and timing.** `npx tsx tools/lipsync/eval.ts` measures the lips on the head's geometry against the audio
@@ -301,6 +309,22 @@ turns it about the smoothed surface normal and scales it, so nothing moves that 
 - When `jawOpen` changes, `lipSeal`, `lipTuck` and `lipFlare` take the difference back at the lips, so P/B/M, F/V and
   CH/SH still work. Those three have no handles.
 - Skin stays out of the eyeballs; beard, brows and hair cards follow; normals are rebuilt for the keys that have them.
+
+**Presets** (top of the section, `src/pullpresets.ts`) switch between whole sets at once, per head. Built-in
+(`src/pullpresets.json`), for head-owyn-b10 and b9:
+
+| preset | b10 (his values baked in) | b9 |
+|---|---|---|
+| Owyn | no extra pulls | his pulls of 2026-12-24 |
+| b9 default | fitted back to b9's keys (mouthSmile 0.34, mouthUpperUp 0.29, mouthPress 0.02 mm rms) | no extra pulls |
+| Video match | fitted to the mouth corners in his video | the same, from b9 |
+| Midpoint | halfway between Owyn and Video match, value by value | the same |
+
+**Video match** and **b9 default** are fitted by `npx tsx tools/lipsync/pullfit.ts <b10.glb> <b9.glb> --write` (geometry
+only). "save current as", rename, delete and export/import (JSON) keep your own sets in localStorage `owyn:pullpresets`
+(version 1); built-in names are taken. Choosing a preset while the face has unsaved changes keeps them as "unsaved
+changes". A preset replaces this device's pulls for the head (the same `owyn:facepulls` store), so "Copy face pulls"
+copies what is on.
 
 A change takes about 40 ms (Mac, headless Chrome), at most once per frame while dragging. Without changes the head's data is untouched.
 
@@ -683,8 +707,12 @@ flowchart LR
 - **Expression wrinkles** (`wrinkle`, high and mid tiers): forehead lines, frown, crow's feet and under-eye creases, the
   nasolabial fold and nose lines. `wrinkles.ts` draws them from curves into one 512² half-float height map at load (four
   channels; synthetic, not from photos), and the shader blends the channels per side with the weights of the keys that cause
-  them. It tilts the normal and slightly darkens the groove. Zero on a resting or merely talking face; heads without the rig have none.
+  them. It tilts the normal and slightly darkens the groove. At rest a third of the crow's feet and the fold stays, because his face has them
+  before any muscle moves; heads without the rig have none.
   Cost within noise (390×844 @2x, three passes, uncapped: b6 125-144 fps, b7 124-134, b7 without wrinkles 122-130; low tier 156-200 and 168-199).
+- **Lip line** (`lipline.ts`, with `ao`): contact shade where the lips meet, which the bake's 3 mm grid can't hold. The seam is found
+  once per head from its lip keys; per frame the shade follows how nearly the lips touch, stays under an arched upper lip, and never
+  leaves the corners.
 - **Specular**: IOR 1.4 (F0 ≈ 0.028). `dual`: two GGX lobes (80 % at 0.8× roughness, 20 % at 1.7×) plus a faint
   sheen for vellus hair. Specular occlusion from the bake (and three's `computeSpecularOcclusion` for the
   environment) and the cavity channel.
@@ -848,6 +876,15 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     (owyn-9ah.85), a beard hair thinner than a pixel (`vStrandFine`, its true width in pixels) carries less of its own
     brightness, gets wider, weaker highlight lobes and a flat round-fibre normal; the across coordinate is clamped,
     since MSAA pixel centres can fall outside the ribbon.
+  - *Shape* (owyn-9ah.104, from Owyn's description; `beardAt`, all live settings):
+    - **Neckline** (`beardneckline`, mm, default 14): hair on the underside of the jaw is kept that far back from the
+      jawline (per 10 mm of jaw: the front-most underside vertex) and fades out over 8 mm with a ragged edge; 60 is the
+      untrimmed neck. The low tier's cards aren't trimmed (its shells are).
+    - **Moustache reach** (`moustachereach`, mm, default 3): the moustache's lower 8 mm of hairs hang that much further
+      down, toward the lip line, and there are more of them. At 3 mm none enters the mouth in any face key
+      (`beard-clearance.ts`, at most 0.4 mm on head-owyn-b10; 3.5 gets to 0.8).
+    - **Two bare spots** under the lower lip either side of the soul patch: `beardpatchsize` (radius, 4.5; 0 = none),
+      `beardpatchspread` (from the middle, 10) and `beardpatchheight` (mm below the eyes, -85).
   - *Undercoat*: the skin under the hair gets one smooth blended tint that follows the density (`beard-undercoat`); it
     also replaces the scalp's shell undercoat at these tiers. On the cheeks, jaw and neck (`softBorder`) it fades out at
     the beard's border and breaks into ~1.5 mm blotches (value noise in head space, faded out where a pixel can't show
@@ -855,6 +892,34 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     shadow, `contactNeighbours`). The scalp, hairline and mouth are left out.
   - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
+- **Long, curling hair** (`src/longhair.ts`, owyn-9ah.100; heads with `_shellscalp`): the **Hair length** control runs
+  from 0.5 to 16 (1 = about 2.5 cm on top). Up to 1.5 the scalp cards stretch, as before; past it real strands grow
+  over them (the cards and the hairline fringe stop at 1.5 and stay as the base layer).
+  - **Top, sides, back**: `hairtop`, `hairsides` and `hairback` multiply the hair length by place (`scalpRegion`: the
+    top and forehead, the sides, the back and nape, blending between them; 1 = no change), for the cards and the strands.
+    Strands grow once the longest of them passes 1.5.
+  - *Guides* (CPU, rebuilt only when a length, curl or volume setting changes): a few hundred curves combed back and
+    down, bent by gravity, pushed out of the head (a distance estimate from its vertices and normals, ears and neck
+    included), steered off the face and the front of the neck and behind the ears, and resting on an ellipsoid where
+    the shoulders would be. A curly guide is drawn shorter than its hair (the helix's arc length is the strand length),
+    so curls lift the length.
+  - *Strands* (vertex shader): each follows the nearest guide from its own root, with a helix (curl), gathering into
+    locks, spread and frizz. No offset goes further toward the head than its guide's distance to it.
+  - *Curl by length*: none below **Curls start at** (6 cm, above today's length), full from **Fully curled at**
+    (15 cm); waves first, then coils. **Curl width** (15 mm), **Curl spacing** (32 mm per turn), **Curl clumping**,
+    **Volume**, **Frizz**, **Curl at sides and nape** are the rest of the `hair` settings (URL `?hairlength=8&curlsize=20`;
+    scene editor, *Hair and beard*). The defaults are by eye: nothing is measured from Owyn yet (owyn-9ah.43).
+  - *Motion*: the springs and wind above, larger with length; the part into the head is dropped, so it stays stable.
+  - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
+    strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
+    tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
+  - *Just past 1.5* (the default is 1.5, cards only) the strands only add stray ends over the cards, so fewer are drawn
+    (`longBudget`): 15 % of the tier's strands, four times as wide (width by count^-0.75), with 6 segments; all of them
+    from 3.5 and all segments from 4. High at 1.55: 2,100 strands, 25,000 triangles instead of 1.1 million. Far fewer
+    left single strays standing off the head, which the realism smoke read as holes and sparkle.
+  - *Cost*: frame rate on a dev Mac, headless Chrome, uncapped, 390x844@2, today's length against hair length 8: high
+    147 to 30 fps, mid 173 to 52, low 269 to 148. Re-laying the guides takes about 90 ms there. No phone measured, and
+    the automatic tier stepping down is the only protection for a slow device.
 - **Brows and lashes** (`src/brows.ts`, every tier; owyn-9ah.81): strands too, in one extra instanced draw
   (`brow-strands`) through the beard's `RootMorph` and shader. The GLB's brow and lash cards only say where they belong,
   so every head with them works with no rebuild; the cards themselves are drawn only in clay (`?clay=1`) or if growing
@@ -939,7 +1004,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   sliders override it), so the slider visibly does something; resetting a slider to auto never turns the wind on.
   **Show wind** (`windviz`, public, auto = on with `?debug=1`) lazily loads `src/windviz.ts`: a ring fan with five
   spinning blades 45 cm upwind of the head (with wind from the viewer's side it sits halfway to the lens and shrinks to
-  frame the face), 48 short streamlines flowing from it past the head, and a corner readout (compass, strength,
+  frame the face, but stays at least 15 cm upwind so near-side winds don't put it inside the head), 48 short streamlines flowing from it past the head, and a corner readout (compass, strength,
   direction, gustiness, and a bar for the live gust factor). The CPU copy of `hairWindField` (`windField`, unit-tested
   against the GLSL text) drives the blade speed and each streamline's speed, length and brightness, on the same clock
   (`windTime`) as the shader; the HUD gust is the field where the fan aims, just below the eyes of the head at rest.
@@ -965,12 +1030,30 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
   a tier change resets the key's shadow and map size.
 - **Environment**: the procedural studio (default), the camera-lit env (if the camera is on; the editor sets
   `CameraEnvControl.wanted` and hands its base env via `CameraEnvLight.setBase`, and `rebaseColours()` after the key
-  or fill colour changes so the camera tint starts from the edited colour), or one of five HDRIs; rotation and
+  or fill colour changes so the camera tint starts from the edited colour), or one of the HDRIs below (picking one sets its default rotation and intensity); rotation and
   intensity. Tone mapping operator and exposure.
-- **HDRIs** (`public/scenes/hdri/`, Poly Haven, CC0, credits in `NOTICE`): `studio_small_09`, `lebombo` (living
-  room), `kloofendal_overcast`, `hotel_room` (warm interior), `museum_of_ethnography` (gallery). 512×256 RLE RGBE,
-  370-425 KB each, made from the 1k originals by `node tools/scenedebug/hdr-downscale.mjs in.hdr out.hdr 512`.
-  Fetched only when picked.
+- **HDRIs** (`public/scenes/hdri/`, Poly Haven, CC0; credited in `NOTICE` there and in the page's About panel).
+  The curated list is `config/hdris.json` (Poly Haven asset, label, web width, default `intensity` / `rotation`); it
+  fills the editor's list and the `env` setting. `npm run hdri:fetch` (`tools/hdri/fetch.ts`, `-- <id>` for one)
+  downloads the 1k `.hdr` originals to the NAS share (`owyn.ai-assets/hdri/`, checked by MD5) and writes the web
+  versions: box-filtered RLE RGBE, which three's `HDRLoader` reads and `PMREMGenerator` prefilters in the browser. It
+  sends a User-Agent naming the app, as the [API terms](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md)
+  ask. Budget: 2 MB a file, 12 MB in all (the tool and a test enforce it).
+
+  | `env` | What | Size |
+  | --- | --- | --- |
+  | `studio_small_09`, `soft` | neutral photo studios (soft is low contrast) | 512×256, ~0.4 MB |
+  | `study` | warm wooden lounge | 1024×512, 1.6 MB |
+  | `music` | wooden studio with gear (Poly Haven has no recording studio); dark | 1024×512, 1.6 MB |
+  | `hangar` | hangar with a small plane | 1024×512, 1.7 MB |
+  | `airfield` | disused airfield, clear day | 1024×512, 1.4 MB |
+  | `golden` | golden hour | 1024×512, 1.5 MB |
+  | `kloofendal_overcast` | overcast outdoor | 512×256, ~0.4 MB |
+  | `lebombo`, `hotel_room`, `museum_of_ethnography` | living room, warm interior, gallery | 512×256, ~0.4 MB |
+
+  They are committed rather than fetched at build, so builds and CI need no third-party service and the files are the
+  ones reviewed; the browser fetches one only when it is picked. KTX2/UASTC HDR was left out: it needs an encoder and
+  a transcoder this build doesn't have, and RGBE is small enough.
 - **Scene** (a stub the scenes work, owyn-wkk.2, extends): the background (the page's CSS gradient, a colour, a
   vertical gradient, or the environment with blur and intensity) and backdrop planes (colour, distance behind,
   size; they receive shadows).
@@ -982,6 +1065,8 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
 `?scene=<built-in name>` applies a built-in preset; `?preset=<URL-encoded JSON>` applies an inline preset;
+`?env=<name>` (`studio` or an HDRI), `?envrot=`, `?envint=` and `?envbg=<blur 0-1>` (the environment as
+background) are applied on top of whatever preset is in effect (settings in the Debug group);
 `?preset=<name>` or `?preset=/scenes/<path>.json` fetches a same-origin file under `/scenes/` (anything else is
 refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the default rig.
 
@@ -1060,6 +1145,7 @@ types, bad colours, duplicate ids and unknown HDRIs):
   lights), `?scene=`/`?preset=` parsing (same-origin `/scenes/` only) and colour temperature.
 - `src/test/facepulls.test.ts`: face pulls on a synthetic face: nothing changes at the defaults, turn, move, strength and
   width, hair follows, lip contact, the lips' seal over a changed jaw, saving per head, rejection of bad JSON.
+- `src/test/pullpresets.test.ts`: the built-in presets, midpoint, saving, renaming, deleting, export and import per head.
 - `npx tsx scripts/check-pulls.ts http://127.0.0.1:<port> [head] [--shot <prefix>]`: opens the section on clay, drags a ball and a
   tip, holds, copies, reloads, resets and imports. Needs a head in `public/models`.
 - `npx tsx scripts/check-scenedebug.ts http://127.0.0.1:<port> [--shot <prefix>]`: the editor chunk isn't fetched

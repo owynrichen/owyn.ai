@@ -167,7 +167,7 @@ class Rig:
 
 
 def images(spec, frames=36):
-    from PIL import Image, ImageOps
+    from photo import open_rgb
     for p in [q for s in spec.split(",") for q in sorted(glob.glob(s))]:
         if p.lower().endswith((".mp4", ".mov")):
             v = cv2.VideoCapture(p)
@@ -178,7 +178,7 @@ def images(spec, frames=36):
                 if ok:
                     yield cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
         else:
-            im = ImageOps.exif_transpose(Image.open(p)).convert("RGB")
+            im = open_rgb(p)
             im.thumbnail((3000, 3000))
             yield np.asarray(im)
 

@@ -1,22 +1,30 @@
 # Realism loop: measure, compare, iterate until it looks real
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 Spec for owyn-9ah.61. Owyn, 2026-12-24: "the textures of b2 and b3 are terrible and the beard looks painted on still in
 all 3 ... establish a quality pass and a comparison pass against the pictures, and draft a spec for how to build an AI
 loop to iterate on it until things look real, what data is needed to compare against, and how to automate tests to ensure
 realism is maintained."
 
-**Built now:** the quality pass, the comparison pass and the checklist (`--realism` in the likeness suite). **Specified
-here:** the loop, the local judge, the captures, the CI and publish gates. Metric definitions live in
+**Built:** the quality pass, the comparison pass and the checklist (`--realism` in the likeness suite), the CI smoke,
+[the nightly job](#the-nightly-job), [the loop runner](#running-the-loop), the blind rating sheet and
+[the publish gate](#publish-checklist). **Specified only:** the local judge and the captures. Metric definitions live in
 [likeness-tests.md](likeness-tests.md#realism-real); the beard rebuild itself is owyn-9ah.62.
 
 ```sh
 npm run art:likeness-test -- --glb public/models/<id>.glb --label <id> --shading v2 --realism --gpu --no-temporal
 npx tsx tools/likeness/checklist.ts <run id> [<run id> ...]     # pass/fail table; repeats of one head are averaged
+npm run realism:full                                            # the suite on the live head and the candidates, with history
+npm run realism:loop -- --head <name>                           # tune knobs, stop for Owyn
+npm run head:publish -- <head> --bead <id>                      # the only way head.glb changes
 ```
 
 ## Findings (current main, after the beard unit fix)
+
+All result tables below were made before the suite's 2026-12-25 fixes ([noise](likeness-tests.md#noise)); current numbers are on the
+nightly's page. With the fixed suite b10 and b11 fail three blocking checks each: `beard.height` (1.0-1.1 mm, limit 3), `skin.eyes.even` (-0.65
+and -0.62, limit -0.6), and one at its limit (b10 `skin.canthus.detail` -0.60, b11 `skin.pores` -0.40). a9 fails ten.
 
 Runs `real2-{a9,a10,b2,b3}-n1` on the share, 2026-12-24, client at e526711. ✗ = fails; ~ = the limit is within the
 check's noise, so the verdict could flip.
@@ -260,9 +268,9 @@ flowchart LR
 
    | Layer | Knobs (first set) | Rebuild |
    | --- | --- | --- |
-   | Client shading | skin roughness, detail strength and scale, sheen; hair and beard melanin, root darkening, highlight gain; light rig | none |
-   | Texture post-process | crossover scale between scan and photo (mm), detail gain, chroma gain, region tone offsets, de-light strength | re-bake one image into the GLB |
-   | Blender build | beard density, length, radius and clump maps; edge ramp width; eyelid and mouth fit; wrap weights | full build through blendermcp |
+   | Client shading | skin roughness, detail strength and scale, sheen; beard and lash length, density, colour | none |
+   | Texture post-process | detail, relief and mottling gain, chroma gain, evenness of region tone, de-light strength | one image in the GLB |
+   | Blender build | beard edge softness, sideburn and crown density, hair length | full build through blendermcp |
 
 2. **Render.** The fixed views (`FIXED_VIEWS` in `tools/likeness/realism-run.ts`: front, 3/4 both sides, both profiles,
    below the chin, close-ups of both beard edges, eyes and mouth), a 6° head turn for parallax, and each photo's pose.
@@ -284,6 +292,39 @@ flowchart LR
 6. **Stop** for Owyn when all blocking checks pass, after 3 accepted changes, or after 10 rejected in a row. Never promote.
 
 Each round writes one line of numbers: knobs, parent, metrics, verdict, reason.
+
+### Running the loop
+
+Built (owyn-9ah.72): `tools/realism/loop.ts` (runner), `loop-lib.ts` (decisions, no I/O), `knobs.ts` (registry),
+`texture.py` (skin image), `propose.py` (Optuna).
+
+```sh
+npm run realism:loop -- --list                                  # every knob: range, step, the checks it should move
+npm run realism:loop -- --head b10 --dry-run
+npm run realism:loop -- --head b10 --layers shading,texture     # these layers are the default
+npm run realism:loop -- --head b10 --knobs texture.detail,texture.relief --rounds 6 --hours 2
+npm run realism:loop -- --head b10 --search bayes --rounds 20 --hours 6
+npm run realism:loop -- --stop <session>                        # finish the running round, then stop
+npm run realism:loop -- --resume <session> [--back]             # after Owyn's review; --back drops the candidate he saw
+```
+
+- **Shading knobs** go to the render page (`--look`, `SKIN_LOOK` in `src/skin.ts`); nothing is rebuilt. A value Owyn accepts
+  is made the client's default by hand, like any code change.
+- **Texture knobs** (`detail`, `relief`, `mottle`, `chroma`, `even`, `delight`) change the skin image of the finished GLB and
+  need its `.raw.glb` on the share (lossless image). Only the front of the face changes, fading to nothing at its border, so no
+  seam appears. The start is encoded the same way, so the encoder isn't mistaken for a knob. Not a knob: the crossover
+  between scan and photo, which only the texture build knows.
+- **Build knobs** (`--layers build`) are never run by the loop. It prints the parameters and waits; an agent checks the art PC, builds
+  through blendermcp and hands the GLB back with `--resume <session> --built <glb>`.
+- **Owyn's own values** (length, density and colour of beard and lashes, which he set with the sliders) are only turned when
+  named with `--knobs`.
+- **Safeguards:** at most 30 rounds and 8 hours per start (default 10 and 3), one realism job at a time on the Mac, the acceptance
+  rules above on two thirds of the photos, the other third checked before a candidate is proposed. It has no code path to
+  `public/models`, git or the publish gate.
+- **At a stop** with an accepted change it files a `review` bead for Owyn with a blind sheet of start against best, and
+  refuses to go on until he closes it. The sheet, the candidate and `state.json` stay on the share (`review/realism-loop-<session>/`,
+  `source/realism-loop/<session>/`). Renders of rejected rounds are deleted.
+- **Numbers** go to `data/art/realism-loop.jsonl` (commit it).
 
 ## Quality checklist
 
@@ -441,8 +482,33 @@ npm run rating:import                           # after "Download answers": hist
 | --- | --- | --- | --- |
 | CI, today | checklist and metric unit tests in `npm test` | every push | no |
 | CI ([CI smoke](#ci-smoke)) | every committed head in clay: beard structure, height and edge, coverage, sideburns, mouth holes, lip sync, shader errors, against stored baselines | every push and pull request | no |
-| Mac with the share (owyn-9ah.71) | full `--realism` suite, noise from twin heads | new head; nightly only if inputs changed | yes, local |
+| Mac with the share ([nightly job](#the-nightly-job)) | full `--realism` suite on the live head and the candidates | on demand; every night if a head or the measuring code changed | yes, local |
 | Art PC (owyn-9ah.69) | VLM judge | loop rounds and checkpoints, only when `npm run art:check-pc` is clear | yes, local |
+
+### The nightly job
+
+Built (owyn-9ah.71): `tools/realism/full.ts`, `nightly.ts`, `report.ts`. It runs on the Mac, on its own graphics card, so it
+never competes with wiz-war for the art PC.
+
+```sh
+npm run realism:full                        # heads in data/art/realism-heads.json
+npm run realism:full -- --head b10,b8       # these heads
+npm run realism:full -- --report            # no runs: bring the nightly's numbers into the repo and rewrite the page
+npm run realism:nightly -- install          # launchd job at 03:30; also: now, status, uninstall
+```
+
+- **History:** one line of numbers per run in `review/realism/history.jsonl` on the share, copied into
+  `data/art/realism-history.jsonl` by any run or `--report` in a normal checkout (commit it). The nightly never pushes.
+- **Page:** `review/realism/index.html`, shown in the review page: per head what fails, what moved since its last run and
+  against the live head. A change counts beyond twice the noise, a flipped verdict beyond once. Exit code 1 when a head got
+  worse than its last run.
+- **When it skips:** the head's sha256 and the measuring code are the same as in its last run. The code hash covers everything
+  the render page imports, the suite's scripts, its photo list and the three.js version.
+- **Its own checkout** of `main` in `~/.cache/owyn-ai/nightly`, cloned without credentials: macOS keeps background jobs out of
+  `~/Documents`, and nobody's unfinished work gets measured. Candidates come from the share's `export/models`.
+- **Share access:** macOS may ask once whether `node` may use files on a network volume, and again after a Node update. If nobody clicks
+  Allow, the job stops after 5 minutes with a message in `~/.cache/owyn-ai/nightly.log`. Installed and tested on Owyn's Mac 2026-12-25.
+- The last 3 runs per head keep their renders; older ones keep the numbers.
 
 ### CI smoke
 
@@ -482,17 +548,21 @@ npm run realism:baseline -- --from <ci artifact>/results.json   # or adopt the n
 **Stored in git:** run id, date, GLB sha256, client commit, renderer, metrics, noise, verdicts, ratings. **Never:** images,
 crops, landmarks, embeddings, or the judge's prose (it describes his face).
 
-**Noise.** Compare only runs with the same renderer (`--gpu` or SwiftShader) and shading. Repeats of one GLB are
-identical, which hides the real noise: any change to a GLB shifts the solved photo poses a little. So noise is the
-difference between *twins*, heads whose closed face is the same (a9/a10, b2/b3), stored per check in `checklist.ts`.
-Re-measure it when the suite changes.
+**Noise.** Compare only runs of the same suite version, graphics card and shading (`--compare` warns otherwise). Repeats of one
+GLB are identical, which hides the real noise, so the band of each number is its largest move between runs that differ in
+nothing that matters, stored in `data/art/realism-noise.json`. Measure it again when the suite changes
+([how, and the current numbers](likeness-tests.md#noise)):
+
+```sh
+npm run realism:noise -- n2-b6:n2-b7 n2-a9:n2-a10 n2-b8:n2-b8jit
+```
 
 **Regression rule.** A client change that touches the head compares the live head before and after. A drop larger than
 twice the noise on a blocking check fails; others warn.
 
 ### Publish checklist
 
-`public/models/head.glb` changes only when (enforced by owyn-9ah.73):
+`public/models/head.glb` changes only when:
 
 1. all blocking checks pass on the exact file (sha256) with current client code, or carry a written waiver;
 2. nothing that passed on the live head now fails;
@@ -500,7 +570,21 @@ twice the noise on a blocking check fails; others warn.
 4. the [CI smoke](#ci-smoke) baseline is updated in the same commit;
 5. Owyn has seen it in the client, on a phone and a desktop, and approved it on the bead.
 
-The live a9 does not pass today, so the gate starts with "no worse than a9" and tightens as heads improve.
+`npm run head:publish -- <head> --bead <id>` enforces it (owyn-9ah.73, `tools/realism/publish.ts`) and is the only way the
+file changes; CI fails when head, record, baseline and docs don't belong together (`tools/realism/live-head.test.ts`).
+
+1. Measure both heads with today's code: `npm run realism:full -- --head head,<head>`.
+2. Owyn closes his review bead (label `review`, title "Owyn: ...", naming the head) with "approved" in the reason.
+3. `npm run head:publish -- <head> --bead <id> --dry-run` lists everything that stands in the way. What the rules allow past:
+   `--waive "<check>=<reason>"` for one check, `--override "<Owyn's reason>"` for all of them, and only when he said so. Neither
+   replaces his approval or the budgets (6 MB, 80k triangles, every shape key).
+4. Without `--dry-run` it copies the head, finds the smoke's anchors again, refreshes the CI baseline (lip sync, mouth holes
+   and render cost may not get worse), writes `data/art/live-head.json` (run, checks, waivers, approval) and the "Live head"
+   lines in [STATUS](../STATUS.md) and [pipeline.md](pipeline.md). If anything fails, everything goes back.
+5. Read the diff and commit all of it together. The command never commits, pushes or deploys.
+
+a9 was published before the gate, so its record has no checks. It fails blocking checks today; a new head must pass them or
+carry waivers, and must not lose anything a9 passes.
 
 ## Compute and cost
 
@@ -527,13 +611,13 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | 1 | **Owyn:** who may judge textured renders | owyn-9ah.65 | - |
 | 1 | **Owyn:** controlled photo set; close-ups | owyn-9ah.10, owyn-9ah.43 | - |
 | 2 | Rating page (built); **Owyn:** first session | owyn-9ah.66, owyn-9ah.67 | - |
-| 2 | Repeatable suite job with stored noise | owyn-9ah.71 | - |
+| 2 | Repeatable suite job with stored noise | owyn-9ah.71 | done |
 | 2 | CI clay smoke | owyn-9ah.70 | done |
 | 2 | **Owyn:** higher-detail scan | owyn-9ah.74 | - |
 | 3 | Local VLM judge, calibrated | owyn-9ah.69 | .65, .67 |
-| 3 | Loop runner | owyn-9ah.72 | .64, .71 |
+| 3 | Loop runner | owyn-9ah.72 | done |
 | 3 | Measured skin colour from the photo set | owyn-9ah.75 | .10 |
-| 4 | Publish gate | owyn-9ah.73 | .70, .71 |
+| 4 | Publish gate | owyn-9ah.73 | done |
 | 4 | Generic skin references | owyn-9ah.76 | - |
 
 The loop runner waited for b5: tuning knobs around a texture with the wrong colour and missing detail would only have

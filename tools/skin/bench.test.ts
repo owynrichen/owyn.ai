@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 const h = vi.hoisted(() => ({ launch: [] as any[], urls: [] as string[], shots: [] as string[], viewports: [] as any[], broken: false }));
 vi.mock('node:fs', async (original) => {

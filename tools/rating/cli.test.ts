@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 const h = vi.hoisted(() => ({ calls: [] as string[][], share: '' }));
 vi.mock('node:child_process', () => ({
@@ -93,7 +93,7 @@ describe('rating:sheet', () => {
     [['--runs', 'b4,a11', '--pairs', '0'], '--pairs'],
     [['--runs', 'b4,a11', '--topics', 'nope'], '--topics takes'],
     [['--runs', 'b4,zz'], 'no usable run of head-owyn-zz'],
-    [['--runs', '202601010000-b4,202601020000-b4-real'], 'same GLB'],
+    [['--runs', '202601010000-b4,202601020000-b4-real'], 'same head'],
     [['--runs', 'b4,a11', '--views', 'open'], 'no view in all runs'],
   ])('rejects %j', async (args, message) => {
     const r = await sheet(...(args as string[]));

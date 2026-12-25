@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -10,7 +10,7 @@ The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`
 ```mermaid
 flowchart LR
   B[Browser] -->|HTTPS + WSS| CF[Cloudflare edge<br/>TLS ends here]
-  CF -->|tunnel| CFD[cloudflared LXC]
+  CF -->|tunnel| CFD[cloudflared host]
   CFD -->|HTTP node IP:80<br/>Host: owyn.ai| T[Traefik<br/>kube-system, web entrypoint]
   T -->|:3000 /, /api, /ws| P[owyn-ai pod<br/>namespace owyn-ai]
   P -->|HTTPS 443| EL[ElevenLabs TTS]
@@ -39,6 +39,17 @@ Check after a sync: `kubectl -n searxng get pods`, then from the app's pod
 `kubectl -n owyn-ai exec deploy/owyn-ai -- node -e "fetch('http://searxng.searxng.svc:8080/search?q=test&format=json').then(r=>r.json()).then(j=>console.log(j.results.length, j.unresponsive_engines))"`
 and `http://localhost:8080/stats` through `kubectl -n searxng port-forward svc/searxng 8080` for per-engine errors.
 
+## Monitoring
+
+The cluster's kube-prometheus-stack (Helm release `prometheus-stack` in `default`, not managed from this repo) scrapes
+`/metrics` through the ServiceMonitor, so counters survive deploys in Prometheus even though the pod's restart
+(series and alerts: [security.md](security.md#controls)). The **owyn.ai** Grafana dashboard
+(`deploy/k8s/dashboards/owyn-ai.json`: turns, latency by stage and model, LLM fallbacks, errors, spend) is a ConfigMap
+in `default`, where that Grafana's sidecar looks. Edit the JSON and push; the UI copy is read-only.
+
+Check the scrape:
+`kubectl -n default exec prometheus-prometheus-stack-kube-prom-prometheus-0 -c prometheus -- wget -qO- 'http://127.0.0.1:9090/api/v1/query?query=up{namespace="owyn-ai"}'`.
+
 ## Image
 
 `Dockerfile`: multi-stage on `node:26-bookworm-slim`. The build stage runs `npm ci` and `npm run build` (Vite ->
@@ -49,14 +60,18 @@ read-only root filesystem (only `/tmp` is written, an emptyDir in the cluster).
 CI (`.github/workflows/ci.yml`): `check` (typecheck + unit tests with [coverage](testing.md#coverage) + build) and `realism` (the committed head in clay against
 stored numbers, [CI smoke](../art/realism-loop.md#ci-smoke)) and `browser` ([browser smoke tests](testing.md#browser-smoke-tests))
 run on PRs and pushes; on pushes to `main`, once all pass, `image` pushes
-`ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`. The
+`ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`, after a Trivy
+scan of the built image passes, then signs the pushed digest with cosign
+([security.md](security.md#supply-chain-githubworkflows)). `security.yml` scans for secrets and vulnerable packages
+([security.md](security.md#supply-chain-githubworkflows)). The
 package must be public so the cluster pulls it without `imagePullSecrets`.
 
 ## GitOps flow
 
 1. Push to `main` -> CI publishes the image.
 2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). It runs `kustomize edit set image`
-   in `deploy/k8s/overlays/prod` and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
+   with the tag and its digest in `deploy/k8s/overlays/prod`, after verifying that CI signed that digest (images built
+   before signing was added can't be promoted; roll back to one by reverting its deploy commit), and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
    gets a branch ruleset, switch to a deploy key that can bypass it (as wiz-war does).
 3. Argo CD (`owyn-ai-prod`, auto-sync with prune + self-heal) rolls the Deployment. Rollback = revert the deploy
    commit.
@@ -64,9 +79,9 @@ package must be public so the cluster pulls it without `imagePullSecrets`.
 Manifests: `deploy/k8s/base` (namespace with restricted Pod Security, `owyn-ai-env` ConfigMap, Deployment with the
 `Recreate` strategy, the 256 Mi `owyn-ai-data` PVC for the spend counters, Service, Ingress), `components/home`
 (Traefik, NetworkPolicy, and `monitoring.yaml`: ServiceMonitor, PrometheusRule and ntfy AlertmanagerConfig for the
-cluster's kube-prometheus-stack), `overlays/prod` (host, env, image tag, persona, secrets),
+cluster's kube-prometheus-stack), `dashboards/` (the Grafana dashboard, below), `overlays/prod` (host, env, image tag, persona, secrets),
 `searxng/` (the search backend, above), `argocd` (AppProjects `owyn-ai` and `owyn-ai-root`, Applications
-`owyn-ai-prod` and `searxng-prod`; `root.yaml` is the app-of-apps,
+`owyn-ai-prod` and `searxng-prod`, and the dashboard's own project and Application; a new resource kind must be added to `project.yaml` before a manifest uses it; `root.yaml` is the app-of-apps,
 applied once by hand). The repo is public, so Argo CD needs no repo credentials.
 
 Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
@@ -76,7 +91,8 @@ Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
 
 Secret `owyn-ai-secrets` (`deploy/k8s/overlays/prod/secret.enc.yaml`, SOPS + age, decrypted by KSOPS in Argo CD's
 repo-server): `ELEVENLABS_API_KEY`, `CF_API_TOKEN`, `LLM_API_KEY`, and optional keys whose features stay off while
-absent: `TURNSTILE_SECRET`, `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL` ([security.md](security.md)). `.sops.yaml` uses the same age key as wiz-war;
+absent: `PROMETHEUS_METRICS_TOKEN` (set), `TURNSTILE_SECRET`, `NTFY_WEBHOOK_URL` ([security.md](security.md)). Changing one:
+[rotating a key](security.md#rotating-a-key). `.sops.yaml` uses the same age key as wiz-war;
 Argo CD's KSOPS install and the `argocd/sops-age` key are cluster-wide (in the `argocd` namespace), so nothing more
 is needed in Argo CD.
 
@@ -97,7 +113,7 @@ npm run server:prod                  # port 3000 (watch mode); PORT=3100 npm run
 npm run dev                          # Vite on :5173, proxies /api and /ws
 ```
 
-`scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only, and `scripts/prod-env.ts`
+`scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only and masks secrets in the output, and `scripts/prod-env.ts`
 rebuilds every non-secret value from the base ConfigMap plus the prod overlay's patches (STT, moderation, tools,
 latency knobs...), with local tweaks: the persona from the overlay file, no spend file, localhost origins, a higher
 hourly turn cap. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
@@ -126,7 +142,7 @@ Done for owyn.ai; kept for rebuilding the deployment from scratch.
 6. Run the **promote** workflow (empty tag).
 7. `kubectl -n argocd apply -f deploy/k8s/argocd/project-root.yaml -f deploy/k8s/argocd/root.yaml` (the root
    Application lives in the `owyn-ai-root` project, so that project must exist first; after this, the root app manages it).
-8. cloudflared LXC: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
+8. cloudflared host: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
    the DNS record for `owyn.ai` (CNAME to the tunnel, proxied).
 9. Check: `kubectl -n owyn-ai get pods`, then `https://owyn.ai/api/health`.
 

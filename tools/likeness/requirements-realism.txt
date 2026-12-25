@@ -1,3 +1,5 @@
+# torch 2.2.2 is the last release with Intel macOS wheels, so it can't be upgraded on the art Mac. Local tool only:
+# never load a checkpoint from anywhere but these packages and torchvision (docs/architecture/security.md, "Supply chain").
 torch==2.2.2
 torchvision==0.17.2
 numpy<2
@@ -6,3 +8,4 @@ DISTS-pytorch==0.1
 opencv-python-headless==4.11.0.86
 pillow
 scipy
+optuna==4.6.0

@@ -1,7 +1,7 @@
-// Scene debug editor entry: loaded with a dynamic import only for ?scenedebug=1, ?scene=<name>, ?preset=<json|path>
-// or the "Scene editor" toggle in the ?debug=1 panel, so it costs nothing otherwise. ?scene/?preset apply a preset
+// Scene debug editor entry: loaded with a dynamic import only for ?scenedebug=1, ?scene=<name>, ?preset=<json|path>,
+// ?env= (and envrot, envint, envbg) or the "Scene editor" toggle in the ?debug=1 panel, so it costs nothing otherwise. ?scene/?preset apply a preset
 // without the editor UI (the kiosk). See docs/architecture/client.md "Scene debug editor".
-import { BUILTIN_PRESETS, parsePreset, presetSource, type Preset } from './preset';
+import { BUILTIN_PRESETS, envOverride, parsePreset, presetSource, type Preset } from './preset';
 import { SceneRuntime, type SceneDebugHost } from './runtime';
 import type { ScenePanel } from './panel';
 
@@ -26,6 +26,12 @@ export async function startSceneDebug(host: SceneDebugHost, ready: Promise<unkno
     if (p) await runtime.apply(p);
   } catch (e) {
     console.warn('scene preset not applied:', e);
+  }
+  try {
+    const p = envOverride(params, runtime.snapshot());
+    if (p) await runtime.apply(p);
+  } catch (e) {
+    console.warn('environment not applied:', e);
   }
   let ui: ScenePanel | null = null;
   const api: SceneDebug = {

@@ -22,9 +22,10 @@ import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp, limitKey } from './guard/client-ip.ts';
-import { createContain, installProcessGuards, type ErrorScope } from './guard/contain.ts';
+import { createContain, ERROR_SCOPES, installProcessGuards, type ErrorScope } from './guard/contain.ts';
 import { httpsRedirect, securityHeaders } from './guard/headers.ts';
 import { Limiter, type Rejection } from './guard/limits.ts';
+import { MessageLimiter, type MessageKind } from './guard/rate.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
 import { SpendMeter } from './guard/spend.ts';
 import { verifyTurnstile } from './guard/turnstile.ts';
@@ -90,11 +91,14 @@ const modelDirs = [join(config.staticDir, 'models'), ...(existsSync(localModels)
 
 configureHttp(config.http);
 const metrics = createMetrics();
+// a series that only appears with its first error would hide that error from the alert's increase()
+for (const scope of ERROR_SCOPES) metrics.containedErrors.inc({ scope }, 0);
 const contain = createContain((scope) => metrics.containedErrors.inc({ scope }));
 let serving = false;
 installProcessGuards(contain, () => serving);
 const limiter = new Limiter(config.limits);
-setInterval(() => limiter.sweep(), 300_000).unref();
+const messageLimiter = new MessageLimiter(config.messageRates, config.limits.sessionsPerIp);
+setInterval(() => (limiter.sweep(), messageLimiter.sweep()), 300_000).unref();
 const spend = new SpendMeter({
   dailyBudgetUsd: config.spend.dailyBudgetUsd,
   softCapFraction: config.spend.softCapFraction,
@@ -284,11 +288,13 @@ let hopHinted = false;
 const MAX_FRAME_BYTES = 1 << 20;
 /** unsent data held for one visitor before the connection is dropped: about two of the longest spoken replies */
 const MAX_BUFFERED_BYTES = 8 << 20;
-/** frames one visitor may send in 10 s: several times what live audio needs (one every 20-60 ms) */
-const MAX_FRAMES_PER_10S = 3000;
+/** how long a flooding client has to answer the close before the socket is destroyed */
+const FLOOD_CLOSE_MS = 1000;
 /** streaming STT connections one session may open a minute: false starts included, far above how people talk */
 const MAX_STREAMS_PER_MINUTE = 30;
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES });
+let shuttingDown = false;
+const sessionClosers = new Set<() => void>();
 server.on('upgrade', (req, socket, head) => {
   try {
     handleUpgrade(req, socket, head);
@@ -298,6 +304,7 @@ server.on('upgrade', (req, socket, head) => {
   }
 });
 function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+  if (shuttingDown) return socket.destroy();
   if (req.url !== '/ws' || !originAllowed(req)) {
     reject('origin');
     socket.destroy();
@@ -570,6 +577,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   let idleTimer: NodeJS.Timeout;
   const touch = () => {
     clearTimeout(idleTimer);
+    if (shuttingDown || ws.readyState !== ws.OPEN) return;
     idleTimer = setTimeout(() => {
       // a reply still playing counts as activity
       if (turn) return touch();
@@ -581,7 +589,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   const onState = (state: ServiceState) => send({ type: 'service.status', state, message: STATE_MESSAGES[state] });
   statusListeners.add(onState);
 
-  ws.on('close', () => {
+  const cleanup = () => {
+    sessionClosers.delete(cleanup);
     clearTimeout(maxTimer);
     clearTimeout(startTimer);
     clearTimeout(idleTimer);
@@ -591,19 +600,28 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       closeStream();
       speculation?.abort();
     });
-  });
-  let frames = 0;
-  let framesSince = Date.now();
-  ws.on('message', (data, isBinary) => {
+  };
+  sessionClosers.add(cleanup);
+  ws.on('close', cleanup);
+  const withinRate = messageLimiter.connection(visitor);
+  /** false = over the message rate: the session is ended */
+  const allow = (kind: MessageKind) => {
     // a client may keep sending after the server closed: its session is over
-    if (ws.readyState !== ws.OPEN) return;
-    const now = Date.now();
-    if (now - framesSince > 10_000) [frames, framesSince] = [0, now];
-    if (++frames > MAX_FRAMES_PER_10S) {
-      reject('flood');
-      ws.terminate();
-    } else safely('ws', () => onMessage(data, isBinary));
+    if (ws.readyState !== ws.OPEN) return false;
+    if (withinRate(kind)) return true;
+    reject('flood');
+    turn?.abort();
+    send({ type: 'error', code: 'rate_limited', message: 'Too many messages. Reload the page to start again.' });
+    ws.close(CLOSE_CODES.limited, 'flood');
+    setTimeout(() => ws.terminate(), FLOOD_CLOSE_MS).unref();
+    return false;
+  };
+  ws.on('message', (data, isBinary) => {
+    if (allow(isBinary ? 'audio' : 'control')) safely('ws', () => onMessage(data, isBinary));
   });
+  // ws answers pings itself, but they cost the same as any other message
+  ws.on('ping', () => allow('control'));
+  ws.on('pong', () => allow('control'));
   function onMessage(data: RawData, isBinary: boolean) {
     touch();
     if (isBinary) {
@@ -772,6 +790,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     input: { text: string } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
     spec?: { confirm: Promise<{ pcm: Buffer; endpoint: 'server' | 'client' } | null> },
   ) {
+    if (shuttingDown || ws.readyState !== ws.OPEN) return;
     if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
     if (spec) {
       // admission happens on confirm
@@ -1055,7 +1074,16 @@ server.listen(config.port, () => {
 });
 for (const sig of ['SIGTERM', 'SIGINT'] as const)
   process.on(sig, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    server.close();
+    for (const close of sessionClosers) close();
+    for (const ws of wss.clients) ws.close(1001, 'server shutdown');
     spend.flush();
-    server.close(() => process.exit(0));
-    setTimeout(() => process.exit(0), 5000).unref();
+    // Let aborted provider work report its final usage, then synchronously save even the last debounced records.
+    // Keep this timer referenced: otherwise Node could exit while those writes are still pending.
+    setTimeout(() => {
+      spend.flush();
+      process.exit(0);
+    }, 5000);
   });

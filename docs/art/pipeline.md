@@ -1,12 +1,15 @@
 # Likeness art pipeline
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-**Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
+<!-- live-head -->Live head: `head-owyn-a9` (sha256 `13fa74d6192a`, since 2026-12-23), as `public/models/head.glb`.<!-- /live-head -->
+Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)).
+
+**Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) and b10 (= b9 + Owyn's own face pulls, on b8's skin) are the current candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) and b11 (= b10 + three lip keys and the scan's relief at brow and fold) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -15,7 +18,7 @@ Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (f
   → npm run art:sync → public/models/<id>.glb → review → Owyn approves → commit
 ```
 
-- **Machines**: Blender 5.x (blendermcp) and ComfyUI run on the Windows art PC (RTX 2070 8 GB, shared with wiz-war: one GPU job at a time). Files move through the NAS share `owyn.ai-assets/`. Addresses in `tools/artpc.mjs`, folders in `data/art/share.json`.
+- **Machines**: Blender 5.x (blendermcp) and ComfyUI run on the Windows art PC (RTX 2070 8 GB, shared with wiz-war: one GPU job at a time). Files move through the NAS share `owyn.ai-assets/`. Addresses are private: `tools/artpc.mjs` reads them from `~/.config/owyn-ai/artpc.json` (all checkouts), `tools/artpc.local.json` or `OWYN_*` variables; folders in `data/art/share.json`.
 - **Commands**: `npm run art:check-pc` (art PC, ComfyUI queue, Blender port, share), `npm run art:paths` (both sides' paths), `npm run art:sync [-- models] [--dry-run]` (optimised `.glb` → `public/models/`).
 - **Owyn's reviews**: each step that needs him adds a bead labelled `review` and `review/<folder>/review.json` on the share, then runs `npm run review:index`, which writes `review/index.html` (all pending items on one page, opened from disk; format in the `owyn-art-review` skill). It reads file names, manifests and beads, never the media; the page stays on the share.
 - **Privacy**: photos and derived files stay on the share; the web `.glb` is committed only after Owyn approves it.
@@ -27,6 +30,13 @@ Skills (`.opencode/skills/`), in order:
 2. `owyn-likeness`: photo prep, options and tradeoffs, recommended spike path, shape-key names, budgets.
 3. `owyn-export`: Blender export, `gltf-transform optimize` flags that keep morph targets, sync, verify.
 4. `owyn-art-review`: likeness/uncanny checks, shape-key sweep, budgets, recording Owyn's approval.
+
+## Against his video
+
+`npm run overlay -- --heads <id>` puts a head over Owyn's reading and expressions videos, at his pose and in his timing, and measures how
+their movement differs in mm. Run it for a head whose mouth, smile or brow keys changed, with `--record` so
+`tools/lipsync/eval.ts` can show the averages. Agents read the numbers only; the page (`review/video-overlay/index.html` on the share) shows
+his face and is for him. Method, limits and results: [lipsync-spec 5.3](../architecture/lipsync-spec.md#53-the-head-over-his-video-owyn-vwb30).
 
 ## Track A (head-owyn-a, built 2026-12-21)
 
@@ -41,8 +51,8 @@ Stand-in head for lip-sync, rebuilt by scripts in `tools/blender/` (copied to th
    the neck base) → `head_a_keys.py` (52 ARKit + 15 visemes on `head`, `teeth-lower`, `tongue`) →
    `head_a_sweep.py` (clay key renders and textured renders into `review/head-owyn-a/`).
 3. Export (selection), then `node tools/art-glb.mjs fix` (keep the asset's scene, strip `.NNN` names),
-   `gltf-transform optimize` (owyn-export flags), `node tools/art-glb.mjs check` (67 names), `npm run art:sync`,
-   copy to `public/models/head.glb` (`*.glb` is gitignored; an approved head is force-added).
+   `gltf-transform optimize` (owyn-export flags), `node tools/art-glb.mjs check` (67 names), `npm run art:sync`;
+   an approved head goes live with `npm run head:publish` (`*.glb` is gitignored, so it is force-added).
 4. Result: 12.6k tris, 615 KB, 2048 skin + 512 eye WebP.
 
 Rejected: `face-to-blendshape-3d` (a 478-vertex face mask, not a head; heuristic morphs; loads its model from a
@@ -348,6 +358,29 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b11: lips that arch and drop, and the scan's relief (2026-12-25)
+
+b10 with what Owyn's notes on the video overlay asked for (owyn-vwb.35). Why, and the numbers:
+[lipsync-spec 5.4](../architecture/lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35).
+
+1. On the Mac: `~/.cache/owyn-ai/realism-py/bin/python tools/blender/head_b11_relief.py <share root>`. It compares b10 with the Scaniverse
+   scan (aligned by b1's `wrap.json`) on bare skin only: brow, the hollow above it, the cheek beside the nasolabial fold. Lids (shut in
+   the scan), nose, mouth and beard stay. Writes `source/head-owyn-b11/relief.npz`; it comes from his scan, so it stays on the share.
+2. Copy `tools/blender/lip_keys.py` and `head_b11_build.py` to the share's `scripts/` (and wait for the copy before the next step).
+3. In an **empty** Blender file: `g = {"SHARE": ...}`, then exec `head_b11_build.py` (`SRC`, `ASSET` default to b10, b11). It moves the
+   resting face and every key by the relief, takes the hair cards along, adds `lipDrop`, `lipArch` and `lipCover`, exports and saves.
+   Load an empty file afterwards.
+4. Fix → optimise → `art-glb.mjs check`, then `npx tsx tools/lipsync/eval.ts --head <glb>`.
+
+- The relief moves 275 vertices, 1.7 mm at most. The brow stands 5.1 / 5.8 mm (left / right) over the forehead: scan 5.6 / 6.5, b10
+  3.6 / 4.0. The cheek beside the fold is 1.2 mm nearer to the scan's, of 1.9 mm missing.
+- Sizes of the lip keys are `P0` in `lip_keys.py`, in mm at 60 mm between the eyes; pass `LIP_KEYS` to override. A change of size needs a new
+  `response.ts sample` and `fit.ts --write --prior 5`.
+- Likeness and realism suite (repeatable version, b10 and b11): both pass 45 checks and fail 9, 4 and 2 of them blocking. The remaining
+  blocking ones, beard height and evenness around the eyes, are b10's too. New non-blocking fails: base-colour seams 4.1 to 5.9 dE/mm although
+  the texture is the same, the largest scalp gap (inside its noise), and eye opening, where one photo of six is misread.
+- Textures, eyes, teeth, tongue and all other keys are b10's. GLB 3.82 MB, sha256 `e8700f243288`.
 
 ## head-owyn-b10: Owyn's face pulls on b8's skin (2026-12-24)
 

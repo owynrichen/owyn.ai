@@ -1,6 +1,6 @@
 # Testing and coverage
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
@@ -13,9 +13,15 @@ so no secret or network is used.
 the server's last-resort error handlers, so an error that would crash it fails the run. `VITEST_FUZZ_SEED` and
 `VITEST_FUZZ_FRAMES` try other seeds and longer runs.
 
-The `tools/` and `scripts/` commands do their work on import, so their tests run them with `tools/test/script.ts`
-(`runScript`: sets argv, catches `process.exit`) and mock the browser, child processes, network and any write into the
+The `tools/` and `scripts/` commands do their work on import, so their tests run them with `tools/test/run.ts`
+(`runScript` captures output and exit, while `run` propagates errors; both set argv and reset modules) and mock the browser, child processes, network and any write into the
 repo.
+
+Session timeout tests advance fake timers while keeping socket I/O real, and synchronize on replies or received frames.
+The feed, page and robots parser pathological-input checks measure worker CPU rather than elapsed wall time, with a separate wall timeout.
+The overlay, long-hair and pull-fitting tests use explicit 30-second limits for their multi-frame or iterative work under
+coverage. The VAD evaluation allows 240 seconds for its full six-scene settings sweep; other tests retain the default
+timeout unless they already have a specific limit.
 
 The 3D, camera and scene-editor suites run real three.js in Node on a synthetic head (`src/test/synth-head.ts`; no
 photos or scan). Only what needs a GPU or browser is stood in for (`src/test/fake-webgl.ts`: renderer, PMREM, canvas
@@ -42,7 +48,8 @@ Excluded, and nothing else (add a reason here and in `vitest.config.ts` for any 
 | `*.test.*`, `test/` folders, `*.d.ts` | Tests, their helpers and type declarations |
 | `scripts/check-*.ts`, `scripts/smoke-*.ts` | Verification harnesses run by hand against real Chrome, a running server or live providers. They are test code; mocking the thing they check would prove nothing |
 
-Python (Blender) scripts aren't counted: V8 measures only JavaScript and TypeScript. The browser smoke tests don't add
+Python scripts aren't counted: V8 measures only JavaScript and TypeScript. The realism suite's have self-tests on synthetic images, run by
+hand on the Mac: `tools/likeness/realism_test.py` and `tools/realism/texture.py --self-test`. The browser smoke tests don't add
 to the figures. Shader code is checked for what it injects, not for what it draws.
 
 ## Browser smoke tests

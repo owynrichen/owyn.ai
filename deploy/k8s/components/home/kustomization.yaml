@@ -5,7 +5,7 @@ resources:
   - networkpolicy.yaml
   - monitoring.yaml
 patches:
-  # k3s' Traefik on the web entrypoint (port 80) only: TLS ends at Cloudflare, and the cloudflared LXC forwards plain
+  # k3s' Traefik on the web entrypoint (port 80) only: TLS ends at Cloudflare, and the cloudflared host forwards plain
   # HTTP to a node IP:80 with httpHostHeader set to the host. Traefik passes the /ws WebSocket upgrade natively.
   - patch: |-
       - op: add

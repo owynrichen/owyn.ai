@@ -40,7 +40,7 @@ describe('the reading', () => {
     const w = drive(r, fresh().o);
     expect(w).toHaveLength(r.rows.length);
     expect(Math.max(...w.map((x) => x.jawOpen ?? 0))).toBeGreaterThan(0.1);
-    const mine = ours(loadResponse('response-b5'), w);
+    const mine = ours(loadResponse('response-b11'), w);
     expect(mine[0]).toHaveLength(FEATURES.length);
     const e = errors(r.his, r.his, r.line.map((l) => l >= 0));
     expect(e.gap).toMatchObject({ rmse: 0, r: 1, bias: 0 });
@@ -89,7 +89,7 @@ describe('response model', () => {
 describe('fit', { timeout: 120_000 }, () => {
   it('moves the table towards his mouth, within its limits', () => {
     const r = loadReading();
-    const m = loadResponse('response-b5');
+    const m = loadResponse('response-b11');
     const use = r.line.map((l) => l >= 0);
     const { o, params } = fit(r, m, use, 0.01);
     expect(params.every((q) => q.get() >= q.lo && q.get() <= q.hi)).toBe(true);

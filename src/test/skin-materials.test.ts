@@ -63,7 +63,7 @@ describe('skin material', () => {
     setWrinkles(m, { browInnerUp: 1, mouthSmileLeft: 1 });
     expect(m.userData.skinUniforms.skinWrinkleM.value.x).toBe(1);
     expect(m.userData.skinUniforms.skinWrinkleL.value.w).toBe(1);
-    expect(m.userData.skinUniforms.skinWrinkleR.value.w).toBe(0);
+    expect(m.userData.skinUniforms.skinWrinkleR.value.w).toBeCloseTo(0.35);
     const plain = makeSkinMaterial(head.material, TIER_FEATURES.low, { eyeMid: frame.eyeMid, ipd: frame.ipd }, null);
     setWrinkles(plain, { browInnerUp: 1 });
     expect(plain.userData.skinUniforms.skinWrinkleM.value.x).toBe(1 - 1);

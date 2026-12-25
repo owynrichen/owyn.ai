@@ -68,6 +68,10 @@ export type ServiceState = 'normal' | 'text_only' | 'closed';
 /**
  * WebSocket close codes the server uses when it ends a session on purpose. The client should not reconnect on its
  * own after these (wait for the visitor to do something).
+ *
+ * `limited` (4029): refused for a limit, after an `error` message: too many open sessions (`code: 'limited'`), or
+ * messages (audio frames and control messages are budgeted separately) faster than the server allows
+ * (`code: 'rate_limited'`, close reason `flood`).
  */
 export const CLOSE_CODES = { idle: 4000, sessionTooLong: 4001, limited: 4029, challengeFailed: 4003 } as const;
 

@@ -207,12 +207,19 @@ async function fetchSources() {
       console.warn(`skip ${s.id}: disallowed by robots.txt`);
       continue;
     }
-    const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow' });
+    let r: Response;
+    let raw: string;
+    try {
+      r = await fetch(url, { headers: { 'user-agent': UA, accept: 'text/html' }, redirect: 'follow' });
+      raw = await r.text();
+    } catch (err) {
+      console.warn(`skip ${s.id}: fetch failed (${err instanceof Error ? err.message : err})`);
+      continue;
+    }
     if (!r.ok) {
       console.warn(`skip ${s.id}: HTTP ${r.status}`);
       continue;
     }
-    const raw = await r.text();
     let body: string;
     try {
       const text = s.repoPath
@@ -231,7 +238,11 @@ async function fetchSources() {
     await writeFile(join(DIR, `${s.id}.md`), md);
     console.log(`${s.id}: ${body.length} chars`);
   }
-  await fetchGithub();
+  try {
+    await fetchGithub();
+  } catch (err) {
+    console.warn(`skip github: fetch failed (${err instanceof Error ? err.message : err})`);
+  }
 }
 
 /** his public, non-fork GitHub repositories: name, description and the README's opening (public text only) */
@@ -241,26 +252,30 @@ async function fetchGithub() {
   const out: string[] = [];
   for (const r of repos.filter((x) => !x.fork && !['test'].includes(x.name))) {
     let readme = '';
-    const res = await fetch(`https://raw.githubusercontent.com/owynrichen/${r.name}/HEAD/README.md`, { headers: { 'user-agent': UA } });
-    if (res.ok) {
-      readme = (await res.text())
-        .replace(/```[\s\S]*?```/g, '')
-        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/<(https?:[^>]+)>/g, '$1')
-        .replace(/<[^>]+>/g, '')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim();
-      // the opening only (what the project is): up to the first setup/build section, without tables, bare links and
-      // agent instructions
-      readme = readme
-        .split(/\n#+\s*(?:setup|install|installation|local dev|building|getting started|usage|agent usage|development)\b|\n(?:setup|agent usage)\n/i)[0]!
-        .split('\n')
-        .filter((l) => !/^\s*(\||https?:\/\/|=+\s*$|-{3,}\s*$|or for a )/i.test(l))
-        .join('\n')
-        .replace(/\n{3,}/g, '\n\n')
-        .trim()
-        .slice(0, 700);
+    try {
+      const res = await fetch(`https://raw.githubusercontent.com/owynrichen/${r.name}/HEAD/README.md`, { headers: { 'user-agent': UA } });
+      if (res.ok) {
+        readme = (await res.text())
+          .replace(/```[\s\S]*?```/g, '')
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+          .replace(/<(https?:[^>]+)>/g, '$1')
+          .replace(/<[^>]+>/g, '')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim();
+        // the opening only (what the project is): up to the first setup/build section, without tables, bare links and
+        // agent instructions
+        readme = readme
+          .split(/\n#+\s*(?:setup|install|installation|local dev|building|getting started|usage|agent usage|development)\b|\n(?:setup|agent usage)\n/i)[0]!
+          .split('\n')
+          .filter((l) => !/^\s*(\||https?:\/\/|=+\s*$|-{3,}\s*$|or for a )/i.test(l))
+          .join('\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+          .slice(0, 700);
+      }
+    } catch (err) {
+      console.warn(`skip ${r.name} README: fetch failed (${err instanceof Error ? err.message : err})`);
     }
     out.push(`## ${r.name}\n\nRepository: ${r.html_url} (last push ${r.pushed_at.slice(0, 10)}${r.language ? `, ${r.language}` : ''})${r.description ? `\nDescription: ${r.description}` : ''}${readme ? `\n\n${readme}` : ''}`);
   }

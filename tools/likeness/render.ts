@@ -6,18 +6,23 @@
 import * as THREE from 'three';
 import { parseHeadGlb, type MorphMap } from '../../src/head';
 import { setupEyes } from '../../src/eyes';
-import { HAIR_LOOK } from '../../src/hairlook';
+import { HAIR_LOOK, type HairLook } from '../../src/hairlook';
 import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '../../src/hair';
 import { setupLighting } from '../../src/lighting';
-import { bakeHead, DETAIL_URL, faceFrame, isTeeth, makeSkinMaterial, patchAo, TIER_FEATURES } from '../../src/skin';
+import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, SKIN_LOOK, TIER_FEATURES } from '../../src/skin';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 
 const query = new URLSearchParams(location.search);
 const shading = query.get('shading') ?? 'v1';
 const off = (query.get('off') ?? '').split(',').filter(Boolean); // features to switch off, e.g. off=ao,sss
 
-// ?look=beardLength:1,grey:0: hair and beard settings (src/hairlook.ts) other than the defaults
-setHairLook(Object.fromEntries((query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':')).filter(([k]) => k! in HAIR_LOOK).map(([k, v]) => [k, Number(v)])));
+// ?look=beardLength:1,rough:0.9: hair and beard (src/hairlook.ts) or skin (src/skin.ts SKIN_LOOK) numbers other than the defaults
+const look = (query.get('look') ?? '').split(',').filter(Boolean).map((s) => s.split(':') as [string, string]);
+const lookFor = (known: object) => Object.fromEntries(look.filter(([k]) => k in known).map(([k, v]) => [k, Number(v)]));
+const queryLook = lookFor(HAIR_LOOK);
+setHairLook(queryLook);
+let shownLook = '{}';
+const skinLook = { ...SKIN_LOOK, ...lookFor(SKIN_LOOK) };
 
 export interface View {
   w: number; // output (crop) size in px
@@ -32,6 +37,7 @@ export interface View {
   clay?: boolean;
   clayHair?: boolean; // clay skin/eyes/teeth, but the hair, lashes and eye bands as shipped (hair review; safe to view)
   morphs?: Record<string, number>;
+  look?: Partial<HairLook>; // hair and beard settings for this view, over ?look=
   background?: number; // default grey; the mouth-hole check renders against magenta
   hideHair?: boolean; // hair cards hidden (the mouth-hole check: far-cheek beard would cover the hole)
   cullHeadBack?: boolean; // head skin single-sided (the GLB's is double-sided: the inside of the shell is not a mouth)
@@ -41,12 +47,20 @@ export interface View {
   /** measurement passes on the head skin alone, everything else hidden (realism.py): 'albedo' = unlit base colour
    * (photo-/scan-derived: metrics only, never view), 'normal' = view-space normals */
   pass?: 'albedo' | 'normal';
+  /** the video overlay (tools/overlay): nothing behind the head (needs ?alpha), eyes turned (radians, yaw to his left,
+   * pitch up), wrinkles from the morphs, and clay with teeth and tongue in plain colours
+   * and the (synthetic) eyes, so a detector sees lips and lids */
+  transparent?: boolean;
+  gaze?: { yaw: number; pitch: number };
+  wrinkles?: boolean;
+  clayMouth?: boolean;
 }
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: query.has('alpha') });
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x808080);
+const backdrop = new THREE.Color(0x808080);
+scene.background = backdrop;
 const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
 scene.add(camera);
 const lighting = shading === 'site' ? setupLighting(renderer, scene, 'v2') : null;
@@ -59,6 +73,8 @@ if (!lighting) {
   camera.add(key.target);
 }
 const clayMat = new THREE.MeshStandardMaterial({ color: 0xb8b0a8, roughness: 0.7 });
+const teethMat = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.35 });
+const tongueMat = new THREE.MeshStandardMaterial({ color: 0x9a5a58, roughness: 0.5 });
 const normalMat = new THREE.MeshNormalMaterial();
 const albedoMat = new THREE.MeshBasicMaterial();
 
@@ -85,8 +101,9 @@ async function load(url: string) {
   });
   scene.add(model);
   model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model);
-  return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length };
+  // the skin's own vertices at rest: three's quick box adds up the reach of every shape key, and hair would move it too
+  const box = new THREE.Box3().setFromObject(model.getObjectByName('head') ?? model, true);
+  return { min: box.min.toArray(), max: box.max.toArray(), morphs: [...morphs.keys()].length, keys: [...morphs.keys()] };
 }
 
 async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): void; setBeard?(tier: 'high' | 'mid' | 'low' | 'off'): void } | null) {
@@ -105,7 +122,8 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
   eyeOcc?.set(f);
   hair?.setSoft(f.hairsoft);
   hair?.setBeard?.((query.get('tier') as 'high' | 'mid' | 'low' | null) ?? 'high');
-  head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail);
+  headWrinkles(head, frame);
+  head.material = makeSkinMaterial(head.material as THREE.MeshStandardMaterial, f, frame, detail, undefined, skinLook);
   const done = new Set<THREE.Material>();
   root.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -121,7 +139,7 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
     }
   });
   if (lighting) {
-    lighting.fitShadow(new THREE.Box3().setFromObject(root));
+    lighting.fitShadow(new THREE.Box3().setFromObject(root, true));
     lighting.setShadows(f.shadow, 1024);
   }
 }
@@ -129,7 +147,8 @@ async function applySkin(root: THREE.Object3D, hair: { setSoft(on: boolean): voi
 function setView(v: View) {
   renderer.setPixelRatio(1);
   renderer.setSize(v.w, v.h, false);
-  (scene.background as THREE.Color).setHex(v.background ?? 0x808080);
+  backdrop.setHex(v.background ?? 0x808080);
+  scene.background = v.transparent ? null : backdrop;
   camera.fov = (2 * Math.atan(v.fullH / 2 / v.fy) * 180) / Math.PI;
   camera.aspect = v.fullW / v.fullH;
   camera.setViewOffset(v.fullW, v.fullH, v.offX, v.offY, v.w, v.h);
@@ -152,9 +171,23 @@ function setView(v: View) {
   for (const [name, val] of Object.entries(v.morphs ?? {})) {
     for (const [mesh, idx] of morphs.get(name) ?? []) mesh.morphTargetInfluences![idx] = val;
   }
+  for (const n of ['eye-L', 'eye-R']) {
+    const eye = model?.getObjectByName(n);
+    if (!eye || (!v.gaze && !eye.userData.rest)) continue;
+    const rest = (eye.userData.rest ??= eye.quaternion.clone()) as THREE.Quaternion;
+    eye.quaternion.setFromEuler(new THREE.Euler(-(v.gaze?.pitch ?? 0), v.gaze?.yaw ?? 0, 0, 'YXZ')).multiply(rest);
+  }
+  // hair grown after the load (long strands, another tier's) is hidden and shaded like the rest
+  model?.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !original.has(m)) original.set(m, m.material);
+  });
   for (const [mesh, mat] of original) {
+    // without `wrinkles`: the face at rest, which has some too
+    if (mesh.name === 'head') setWrinkles(mat as THREE.Material, v.wrinkles ? v.morphs ?? {} : {});
     const hairMesh = isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge || mesh.userData.eyeBand;
     mesh.material = v.clay || (v.clayHair && !hairMesh) ? clayMat : mat;
+    if (v.clayMouth && !hairMesh) mesh.material = /^eye-[LR]$/.test(mesh.name) ? mat : isTeeth(mesh) ? teethMat : isOral(mesh) ? tongueMat : mesh.material;
     mesh.visible = !(v.hideHair && (isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge)) && !(v.clay && (mesh.userData.hairEdge || mesh.userData.eyeBand))
       && !(v.bald && (isHairMaterial(Array.isArray(mat) ? mat[0] : mat) || mesh.userData.hairEdge));
     if (v.pass) {
@@ -177,6 +210,13 @@ function render(v: View) {
   setView(v);
   setWind(v.wind ?? WIND_PRESETS.off);
   hairCtl?.setTime?.(v.time ?? 0);
+  const look = JSON.stringify(v.look ?? {});
+  if (look !== shownLook) {
+    shownLook = look;
+    setHairLook({ ...HAIR_LOOK, ...queryLook, ...v.look });
+    // the head on screen takes a new look in the frame that draws it; new strands show in the next one
+    renderer.render(scene, camera);
+  }
   renderer.render(scene, camera);
   return renderer.domElement.toDataURL('image/png');
 }
@@ -244,6 +284,16 @@ function eyes() {
   return at[0]!.add(at[1]!).multiplyScalar(0.5).toArray();
 }
 
+/** Each eyeball's centre and radius, world space: his left, then his right. */
+function eyeballs() {
+  return ['eye-L', 'eye-R'].map((n) => {
+    const eye = model!.getObjectByName(n) as THREE.Mesh;
+    eye.geometry.computeBoundingSphere();
+    const s = eye.geometry.boundingSphere!.clone().applyMatrix4(eye.matrixWorld);
+    return { c: s.center.toArray(), r: s.radius };
+  });
+}
+
 /** World positions of the head mesh's vertices `ids` (rest pose); the CI smoke's anchors in place of landmarks. */
 function vertices(ids: number[]) {
   const head = model!.getObjectByName('head') as THREE.Mesh;
@@ -266,7 +316,14 @@ function nearestVertices(pts: Array<number[] | null>) {
   });
 }
 
+/** The graphics card that draws, as the browser names it. */
+function gpuName() {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
 /** Draw calls and triangles of the last render. */
 const drawStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
 
-(window as unknown as { likeness: unknown }).likeness = { load, eyes, render, raycast, skinPoints, headStats, vertices, nearestVertices, drawStats, ready: true };
+(window as unknown as { likeness: unknown }).likeness = { load, eyes, eyeballs, render, raycast, skinPoints, headStats, vertices, nearestVertices, drawStats, gpuName, ready: true };

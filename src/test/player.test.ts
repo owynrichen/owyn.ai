@@ -216,7 +216,7 @@ describe('SpeechPlayer edges', () => {
     expect(p.playing).toBe(false);
     expect(p.fillerPlaying).toBe(false);
     expect(p.weights()).toEqual({});
-    expect(p.prosody()).toEqual({ brow: 0, nod: 0 });
+    expect(p.prosody()).toEqual({ brow: 0, nod: 0, lift: 0 });
     expect(p.debugInfo()).toEqual({ t: 0, env: null, outputLatencyMs: 0, baseLatencyMs: 0, source: 'none' });
     p.setVolume(0.3);
     p.unlock();
@@ -263,9 +263,9 @@ describe('SpeechPlayer edges', () => {
     expect(player.debugInfo()).toMatchObject({ source: 'filler', outputLatencyMs: 40, baseLatencyMs: 10 });
     ctx.currentTime += 5;
     expect(player.weights()).toEqual({});
-    expect(player.prosody()).toEqual({ brow: 0, nod: 0 });
+    expect(player.prosody()).toEqual({ brow: 0, nod: 0, lift: 0 });
     player.lip = { ...player.lip, prosody: 0 };
-    expect(player.prosody()).toEqual({ brow: 0, nod: 0 });
+    expect(player.prosody()).toEqual({ brow: 0, nod: 0, lift: 0 });
   });
 
   it('forgets a chunk and a filler once they have ended, and tolerates sources that cannot stop', () => {

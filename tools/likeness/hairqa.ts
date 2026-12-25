@@ -241,3 +241,68 @@ export function temporalFlicker(frames: Float32Array[], masks: Uint8Array[], w: 
   if (!n) return null;
   return { flicker: hf / n, motion: lf / n, ratio: hf / (hf + lf + 1e-9) };
 }
+
+export interface Shape {
+  /** hair seen outside the bare head's silhouette, cm² */
+  silhouetteCm2: number;
+  /** that area per length of the head's outline: how far the hair stands off on average, mm */
+  volumeMm: number;
+  /** lowest hair below the top of the head, mm */
+  dropMm: number;
+  /** widest row of hair over the widest row of the head */
+  widthRatio: number;
+}
+
+/** Silhouette of long hair against the bare head (`head` = 1 where the render without hair is not background). */
+export function hairShape(hair: Uint8Array, head: Uint8Array, w: number, h: number, mmPx: number): Shape | null {
+  let outside = 0, outline = 0, top = h, low = -1, hairW = 0, headW = 0;
+  for (let y = 0; y < h; y++) {
+    let a = w, b = -1, c = w, d = -1;
+    for (let x = 0; x < w; x++) {
+      const k = y * w + x;
+      if (head[k]) {
+        top = Math.min(top, y);
+        (c = Math.min(c, x)), (d = x);
+        if (x === 0 || y === 0 || x === w - 1 || !head[k - 1] || !head[k + 1] || !head[k - w]) outline++;
+      }
+      if (hair[k]) {
+        low = y;
+        (a = Math.min(a, x)), (b = x);
+        if (!head[k]) outside++;
+      }
+    }
+    hairW = Math.max(hairW, b - a + 1);
+    headW = Math.max(headW, d - c + 1);
+  }
+  if (!outline || low < 0) return null;
+  return { silhouetteCm2: (outside * mmPx * mmPx) / 100, volumeMm: (outside / outline) * mmPx, dropMm: (low - top) * mmPx, widthRatio: hairW / headW };
+}
+
+/**
+ * How much the strands turn within a coil's width: 1 - the coherence of the luminance gradients' orientation over
+ * windows of `windowMm`, on hair pixels. Straight locks are near 0, curls and coils clearly higher.
+ */
+export function curlReadability(L: ArrayLike<number>, hair: Uint8Array, w: number, h: number, mmPx: number, windowMm = 16): number | null {
+  const n = w * h;
+  const xx = new Float32Array(n), yy = new Float32Array(n), xy = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const k = y * w + x;
+      if (!hair[k] || !hair[k - 1] || !hair[k + 1] || !hair[k - w] || !hair[k + w]) continue;
+      const gx = L[k + 1]! - L[k - 1]!, gy = L[k + w]! - L[k - w]!;
+      xx[k] = gx * gx;
+      yy[k] = gy * gy;
+      xy[k] = gx * gy;
+    }
+  }
+  const r = windowMm / 2 / mmPx;
+  const [a, b, c] = [boxMean(xx, w, h, r), boxMean(yy, w, h, r), boxMean(xy, w, h, r)];
+  let sum = 0, weight = 0;
+  for (let k = 0; k < n; k++) {
+    if (!hair[k]) continue;
+    const e = a[k]! + b[k]!;
+    sum += Math.hypot(a[k]! - b[k]!, 2 * c[k]!);
+    weight += e;
+  }
+  return weight > 0 ? 1 - sum / weight : null;
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { runScript } from '../test/script';
+import { runScript } from '../test/run';
 
 /** hair roots the fake grower returns: position at rest, strand kind and look length */
 const h = vi.hoisted(() => ({ hairs: [] as Array<{ p: number[]; kind: number }>, noBeard: false, loaded: [] as string[], lips: true, args: [] as unknown[] }));

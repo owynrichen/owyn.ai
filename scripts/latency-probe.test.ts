@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { runScript } from '../tools/test/script';
+import { runScript } from '../tools/test/run';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'owyn-latency-'));
 const wav = path.join(tmp, 'u.wav');

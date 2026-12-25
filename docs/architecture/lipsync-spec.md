@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-25
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -217,6 +217,20 @@ also with extreme pulls on the jaw and smile (`eval.ts --pulls <json>`). Rounded
 So b10 is further from the video than b9 in every one of these, most of all where `mouthUpperUp*` joins in (amused, grin, proud).
 It is what he tuned by eye; whether it holds in the expressions is a question in his review. Lip-sync is as b9's.
 
+**Video match** (a [Face pulls preset](client.md#face-pulls), fitted by `tools/lipsync/pullfit.ts`, not baked) on b10,
+and the midpoint between it and his own values, read the same way:
+
+| mouth corner out / up, mm | Owyn | b10 | Midpoint | Video match |
+|---|---|---|---|---|
+| warm | 5.7 / 10.2 | 4.7 / 3.7 | 7.4 / 5.9 | 7.6 / 9.9 |
+| polite | 3.4 / 6.9 | 2.7 / 2.8 | 2.2 / 2.7 | 3.3 / 5.3 |
+| amused | 8.5 / 11.3 | 3.5 / 2.4 | 6.1 / 5.1 | 7.9 / 9.9 |
+| grin | 8.1 / 8.8 | 1.5 / 1.4 | 5.2 / 5.1 | 8.5 / 9.1 |
+| proud | 8.7 / 10.8 | 3.8 / 2.6 | 7.4 / 5.6 | 9.0 / 9.4 |
+| agree | 4.0 / 9.1 | 2.7 / 2.7 | 5.2 / 4.4 | 6.7 / 9.0 |
+
+Video match goes too far outward on warm and agree (1.9 and 2.7 mm). The open smiles still don't part the lips.
+
 To change pulls by hand: [Face pulls](client.md#face-pulls).
 
 ## 2. State of the art (checked 2026-12-23)
@@ -345,6 +359,8 @@ measured against tier A on the same clips, then C if B wins on the metrics.
   `blend.ts` checks in-between shapes; `flowvideo.ts` makes before/after clay videos with sound and curves.
 - `npx tsx tools/lipsync/pulls.ts`: keys as pull point, direction, distance and width; `compare` checks a bake (1.5).
   `eval.ts`, `exprs.ts` and `poses.ts` take `--pulls <json>` to try changes without baking.
+- `npm run overlay`: the head over Owyn's own videos, a player for him and the gaps in mm (5.3). `eval.ts` prints its last
+  recorded averages when they were measured on the same head file and profile.
 - Clips: 5 phonetically rich sentences (`tools/lipsync/corpus`, **live**: the track is mapped from ElevenLabs word
   timings, as for a reply) and the 27 filler and greeting clips (**prebaked**).
 - Ground truth: Montreal Forced Aligner phone timings (`tools/lipsync/align.ts`, `alignments.json`). Closed = lip gap
@@ -613,6 +629,152 @@ of the upper teeth he shows was not measured.
 
 Lines held out of the fit are predicted with r 0.65 for the opening and 0.61 for the width (0.69 and 0.64 when fitted).
 The model of how MediaPipe reads our head was redone on b5 (held-out R² 0.93-0.99 for the distances).
+
+### 5.3 The head over his video (owyn-vwb.30)
+
+`npm run overlay -- [--clips reading,expressions] [--heads b10,b9] [--record]` (`tools/overlay/run.ts`) makes the head do what he
+does in a video, at his pose and in his timing, and puts it over his picture. It writes a page for him and numbers for agents.
+
+**Privacy.** The page, its videos and the per-frame data show his face: they stay in `review/video-overlay/` on the share, and working
+files in `~/.cache/owyn-ai/overlay`. Agents read the printed numbers, never the pictures. MediaPipe runs locally, on his frames and on clay
+renders, not on textured ones. To look at the player itself, use a clip that isn't of him: `--config <clips.json> --clay`.
+
+```mermaid
+flowchart LR
+  V[His video] --> M[MediaPipe: landmarks, blendshapes]
+  C[Clay head] --> L[The same landmarks, found on our head]
+  M --> S[Solve: lens, pose per frame]
+  L --> S
+  A[His audio, MFA phones] --> D[Drive: our lip-sync, or his curves]
+  M --> D
+  S --> R[Render at his pose]
+  D --> R
+  R -->|clay| G[Gaps in mm, worst moments]
+  R -->|skin, see-through| P[Player on the share]
+  G --> P
+  P -->|notes JSON| B[Bead]
+  G -->|averages only| E[eval.ts]
+```
+
+**Pose.** Our head's landmarks are found on clay renders and cast onto its surface, then corrected at the angle and size he is seen at.
+Forehead, nose, eye corners and temples (the parts expressions hardly move) give the pose in each frame (PnP), smoothed lightly. His face
+is not shaped exactly like our head, so each point first moves to where it sits on *his* face; otherwise that difference would tilt the
+pose. One lens per clip: of those his own movement allows, the one our head fits best. If the result looks shifted, `--nudge x,y,scale` moves it.
+
+**Two ways of driving it** (head pose, gaze and blinks are his in both):
+
+- `lips`: the live path. MFA phones and his audio through `src/lipsync.ts` with the `owyn` profile, and in the expressions video
+  our recipe for each expression (`src/expressions.json`) at full strength where he performs it.
+- `curves`: his MediaPipe blendshapes over his rest, on our keys. What this gets wrong is the keys' fault, or MediaPipe's.
+
+**Gaps.** Both faces' landmarks are laid on the head at the same pose and compared as movement from each one's own rest, in mm:
+mouth corners, width, lip gap, both lips, chin, cheeks, smile lines, brows, lids. Rest is the same quiet moments for both. The depth
+of each point is our head's, so movement toward the camera is not seen, and turned frames are less exact.
+
+**Player** (`index.html`, opened from disk): side by side, overlay with opacity, wipe, difference, edges; landmarks of both; zoom on mouth
+or eyes; frame steps, slow motion, looping; words, sounds and a gap curve on the timeline; the worst moments as links. Notes keep the time,
+word, sound and gaps. He downloads them, and `npm run overlay:import [-- <file>]` files the new ones in a bead (without a file: every
+`overlay-notes*.json` in Downloads). Beads are published with the repository, which the page says next to the box.
+
+**Accuracy.** The head follows him to 0.8 mm (median) in the reading and 1.0 in the expressions. Because the heads' shapes differ, its
+landmarks sit 2.4 and 2.2 mm from his (5 px of 1080). In the finished video the whole head is 1 to 1.5 px to one side.
+
+As a check, 28 s of b10's own clay reading went back in as if it were his video. It should match itself; what is left is the method's error:
+
+| | rmse, mm | range found | r |
+|---|---|---|---|
+| corner out / up | 0.7 / 0.6 | 91 % / 93 % | 0.91 / 0.78 |
+| lip gap | 1.7 | 100 % | 0.88 |
+| upper / lower lip | 0.8 / 1.7 | 105 % / 110 % | 0.87 / 0.85 |
+| chin | 1.5 | 81 % | 0.76 |
+| brows | 0.6 / 0.5 | - (they hardly move there) | - |
+
+- One word can be off by 2 to 3 mm at the chin and lower lip; trust the averages and the large gaps.
+- The lens is poorly determined (1526 px found, 988 used), which hardly changes the movement. It does tilt the *resting* comparison: up to
+  5 mm up or down, under 0.5 mm sideways. So only its widths mean something: our resting mouth is 3 to 5 mm wider than his.
+- Rest is each face's own quiet moments. Measured from our neutral face instead, the lips seemed 3 mm too open everywhere.
+- One misread frame in the expressions (26.8 s) is left out of the numbers; in the page the head jumps there.
+
+**Results** for b9 and b10 (2026-12-25, `tools/lipsync/owyn-video.json`; mm from rest; b11: 5.4). At the strongest moment of each smile, corner out / up, and lip gap:
+
+| | Owyn | b9 | b10 |
+|---|---|---|---|
+| warm | 5.1 / 7.8, -0.5 | 2.8 / 5.4, -0.5 | 2.4 / 2.0, -0.9 |
+| polite | 2.4 / 4.5, -0.7 | 1.0 / 2.9, -0.8 | 1.4 / 1.4, -1.1 |
+| amused | 7.2 / 9.1, 6.1 | 5.6 / 8.7, -0.8 | 2.3 / 2.4, -1.2 |
+| grin | 6.9 / 7.3, 10.8 | 4.5 / 6.9, 1.5 | 0.3 / 1.3, 3.8 |
+| proud | 7.5 / 7.8, 7.8 | 4.6 / 7.0, -0.4 | 2.4 / 2.2, -0.8 |
+
+- **Smile:** over the whole video b10's corners rise 37 % as far as his, b9's 83 %. His own curves on b10 give the same (36 %), so it is the
+  keys and not the recipes. This agrees with 1.5, which measured it another way.
+- **Open smiles stay shut** on both heads: his lips part 6 to 11 mm in amused, grin and proud, ours at most 4.
+- **Speech**, alike on b9 and b10: the corners move up and down half as much as his (52 %). On rounded vowels ("oh", "home", "who") his corners
+  drop 3 to 4.5 mm and ours 0 to 1. The upper lip moves too much (139 %), most of all on "judge" (4.7 mm, his -0.1).
+- **Brows** barely move in our speech (22 to 28 % of his), and overshoot in the encouraging listener (inner 7.6 mm, his 4.9).
+- **Timing:** no lag beyond one frame in the reading's lip measures.
+
+### 5.4 His notes on the overlay: brows, lips and lines (owyn-vwb.35)
+
+He left ten notes on b10's reading: brows that stay still, an "o" without an arched upper lip over the lower one, a mouth too high, too little
+jaw, corners not deep enough, and face lines flatter than his. `head-owyn-b11` and the client answer them. All numbers are mm from rest on
+the overlay (5.3).
+
+**Brows** (`src/prosody.ts`). His brows ignore single stresses. Seven times in the 52 s they go right up (5-9 mm, forehead creased) in
+0.15-0.2 s, stay 0.3-0.8 s and come down slower: on the first word after a pause of 0.15-0.8 s inside a line, once late in a long stretch,
+never at the start of a line. The rule does that from the track's pauses, so it works live. It finds all seven raises and adds nine he
+didn't make ("jumps", "picked", "or" ...). From one take, so treat it as his manner, not his script.
+
+**Lips** (`tools/blender/lip_keys.py`), three keys for what the others couldn't do:
+
+| key | at 1 | used for |
+|---|---|---|
+| `lipDrop` | corners 6.4 mm down and 1.8 back, middle of the upper lip 4.2 down | open and rounded vowels, a little on f/v |
+| `lipArch` | upper lip 2.2 mm forward with two humps and the tubercle between, lower lip 2 back | with rounding, set by hand |
+| `lipCover` | lower lip 4.5 mm up, chin left down | open vowels: fewer lower teeth |
+
+At "oh" the upper lip now stands 11 mm in front of the lower one (7 before). p/b/m switch all three off. Heads without the keys keep the fit
+of 5.2 (`owyn-2`).
+
+**Refit.** `fit.ts --write --prior 5` with a new model of b11's clay (`response-b11`: 1800 renders, r2 0.93 to 0.98 for the lip distances).
+New in the fit: corner, upper-lip and lower-lip height; a sound's furthest point counts more; rounding may go down to 0.7 of the first
+fit's. The fitted `lipDrop` is then taken x 0.65, because the overlay showed it going 1.5 times too far.
+On lines the fit hadn't seen (`--cv`), before that scaling and against the old table on b11: r of the corners 0.47 to 0.51, upper lip 0.26 to 0.36,
+lip gap 0.67 to 0.60. The heights carry over to new sentences; the size of the opening is partly learnt by heart.
+
+Means at the middle of each sound (Owyn, b10, b11):
+
+| | corners up | upper lip | lower lip | chin | lip gap | width |
+|---|---|---|---|---|---|---|
+| rounded (23) | -2.4, -0.6, **-3.3** | -1.1, 0.5, **-1.5** | -4.4, -2.1, **-4.1** | -2.6, -1.0, **-2.2** | 2.7, 2.7, 1.1 | -3.6, -7.4, -6.6 |
+| open (18) | -1.6, -1.0, -2.9 | -0.3, 0.1, -0.8 | -6.2, -6.1, -7.4 | -4.4, -2.7, **-3.6** | 6.5, 6.0, 5.7 | 1.5, -1.0, -1.2 |
+| p/b/m | -0.1, -0.8, -0.8 | -1.5, -2.0, -1.4 | 0.4, 1.8, 1.7 | -1.2, -0.5, 0.1 | -1.2, -2.7, -2.7 | 0.7, 0.3, 0.5 |
+| ch/jh/sh | -0.8, 2.0, 1.7 | 0.7, 5.4, 5.0 | -3.1, 0.3, 1.2 | -0.3, 2.5, 2.6 | 2.2, 2.8, 2.1 | -1.6, -3.8, -3.2 |
+
+Over the whole reading (b10, b11):
+
+| | rmse, mm | range, % of his | r |
+|---|---|---|---|
+| corners up | 1.66, 1.61 | 52, 89 | 0.28, 0.46 |
+| upper lip | 1.72, 1.58 | 139, 138 | 0.22, 0.33 |
+| lower lip | 3.22, 3.15 | 85, 96 | 0.52, 0.55 |
+| lip gap | 2.93, 2.89 | 108, 106 | 0.52, 0.53 |
+| chin | 2.30, 2.49 | 89, 113 | 0.38, 0.36 |
+| inner brows | 1.61, 1.82 | 28, 122 | 0.08, 0.43 |
+| outer brows | 2.07, 2.08 | 22, 93 | 0.15, 0.46 |
+
+So the shapes and the amount of movement are his now; the frame-by-frame error hardly changed, because timing within a word differs and the
+extra brow raises cost what the right ones gain.
+
+**Still off.** Quiet sounds stay too small: on "oh, wow" our lips nearly shut where his open 5 mm. "ch", "sh" and "judge" keep the upper lip
+4 mm above his, because the rule shows the teeth (4). Open vowels don't widen (his mouth widens 4 mm on "yeah" and "five"). At 0:33 he
+purses his lips and lifts the whole mouth in a pause; nothing drives that.
+
+**Section 4** on the 32 clips, b10 and b11: p/b/m 100 and 100 %, f/v 95.5 and 95.5 %, ch/sh 95.2 and 95.2 %, clips within 20 ms 83 and 86 %,
+jaw jerk 80 and 91 m/s3, rounded protrusion 2.5 and 1.9 mm (he rounds less than the 3 mm target; the arch isn't in that average of both lips).
+
+**Lines and shade.** The brow ridge and the cheek beside the fold come from his scan ([pipeline](../art/pipeline.md)). A third of the
+crow's feet and the fold now shows at rest, they deepen with a wide or lifted lip, and a contact shade follows the lip line
+([client.md](client.md#skin-shading-and-lighting)).
 
 ## 6. Steps (beads under owyn-vwb)
 

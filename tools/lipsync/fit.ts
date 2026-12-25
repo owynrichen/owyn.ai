@@ -2,16 +2,16 @@
 // reading of the section 5 script goes through our client on the same audio and forced alignment, a model of how
 // MediaPipe reads our head (response.ts) says what that would measure, and the table, stress and timing move until it
 // matches what MediaPipe measured on him. Held towards where it starts (one take, 1-16 tokens per sound).
-// It fits how the mouth moves too (speed, breaths, pauses: LipProfile.flow), starting from the first fit (owynshapes.ts).
+// It fits how the mouth moves too (speed, breaths, pauses: LipProfile.flow), starting from the fit for the older heads (owynflow2.ts).
 // Usage: npx tsx tools/lipsync/fit.ts [--cv] [--prior 1] [--write]   prints the errors and the fitted profile
-// Inputs (private, ~/.cache/owyn-ai/fit): reading.json (reference.py), script.json (MFA), script.wav, response-b5.json.
+// Inputs (private, ~/.cache/owyn-ai/fit): reading.json (reference.py), script.json (MFA), script.wav, response-b11.json.
 //   ffmpeg -i <reading.mp4> -vn -af aresample=async=1:first_pts=0 -ar 16000 -ac 1 -c:a pcm_s16le in/script.wav   (not
 //     afconvert: it drops the audio track's late start); the script's text as in/script.txt ("Owyn" spelled Owen, no digits)
 //   mfa align in english_us_arpa english_us_arpa out --output_format json --clean --single_speaker --beam 100 --retry_beam 400
-//   python tools/lipsync/reference.py <reading.mp4> reading.json;  npx tsx tools/lipsync/response.ts sample <head-owyn-b5.glb> 1500 response-b5
+//   python tools/lipsync/reference.py <reading.mp4> reading.json;  npx tsx tools/lipsync/response.ts sample <head-owyn-b11.glb> 1800 response-b11
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DEFAULT_LIPSYNC, Envelope, lipWeights, type LipSyncOptions } from '../../src/lipsync.ts';
-import { OWYN_1, type LipProfile } from '../../src/lipprofile.ts';
+import { OWYN_2, type LipProfile } from '../../src/lipprofile.ts';
 import { MouthDriver } from '../../src/mouth.ts';
 import type { LipShape, Shape } from '../../src/phonemeshapes.ts';
 import { phonesToVisemes } from '../../server/src/engines/visemes.ts';
@@ -33,12 +33,15 @@ export type Reading = {
 
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]!;
 
-export function loadReading(): Reading {
-  const j = JSON.parse(readFileSync(`${CACHE}/script.json`, 'utf8')) as { tiers: Record<'phones' | 'words', { entries: Array<[number, number, string]> }> };
+export type Speech = Pick<Reading, 'phones' | 'track' | 'env' | 'seconds'> & { words: Array<{ word: string; start: number; end: number }> };
+
+/** a recording of him as the client would hear it: MFA's alignment (JSON) and the 16 kHz mono WAV it was made from */
+export function loadSpeech(alignment: string, wav: string): Speech {
+  const j = JSON.parse(readFileSync(alignment, 'utf8')) as { tiers: Record<'phones' | 'words', { entries: Array<[number, number, string]> }> };
   const phones = j.tiers.phones.entries.map(([s, e, p]): [string, number, number] => [p, s, e]);
   const words = j.tiers.words.entries.filter((w) => w[2]).map(([start, end, word]) => ({ word, start, end }));
   const track = phonesToVisemes(phones.map(([phoneme, start, end]) => ({ phoneme, start, end })), words);
-  const b = readFileSync(`${CACHE}/script.wav`);
+  const b = readFileSync(wav);
   const data = b.indexOf('data') + 8;
   const pcm = new Float32Array((b.length - data) >> 1);
   for (let i = 0; i < pcm.length; i++) pcm[i] = b.readInt16LE(data + i * 2) / 32768;
@@ -48,6 +51,11 @@ export function loadReading(): Reading {
   const loud = [...probe.values].sort((x, y) => x - y)[Math.floor(probe.values.length * 0.99)]!;
   const env = new Envelope(16000);
   env.add(pcm.map((x) => (x * 0.2) / loud));
+  return { phones, words, track, env, seconds: pcm.length / 16000 };
+}
+
+export function loadReading(): Reading {
+  const { phones, words, track, env, seconds } = loadSpeech(`${CACHE}/script.json`, `${CACHE}/script.wav`);
   const rows = (JSON.parse(readFileSync(`${CACHE}/reading.json`, 'utf8')) as Array<Row | null>).filter((r) => r !== null);
   const f = rows.map(featuresOf);
   const smooth = f.map((_, i) => f[0]!.map((_, k) => {
@@ -65,7 +73,7 @@ export function loadReading(): Reading {
   }
   const rest = rows.flatMap((r, i) => (words.some((w) => r.t > w.start - 0.35 && r.t < w.end + 0.35) ? [] : [smooth[i]!]));
   const neutral = FEATURES.map((_, k) => median(rest.map((x) => x[k]!)));
-  return { phones, track, env, seconds: pcm.length / 16000, rows, his: smooth.map((x) => x.map((v, k) => v - neutral[k]!)), neutral, line };
+  return { phones, track, env, seconds, rows, his: smooth.map((x) => x.map((v, k) => v - neutral[k]!)), neutral, line };
 }
 
 /** the driven weights at his frames' times */
@@ -78,7 +86,7 @@ export function drive(r: Reading, o: LipSyncOptions): Array<Record<string, numbe
     while (t < row.t - 1e-6) {
       const h = Math.min(dt, row.t - t);
       t += h;
-      driver.setTarget(lipWeights(r.track, t, { ...o, aligned: true, rig: 'lipkeys' }, r.env), o.smoothMs, !!o.profile?.flow);
+      driver.setTarget(lipWeights(r.track, t, { ...o, aligned: true, rig: 'lipkeys2' }, r.env), o.smoothMs, !!o.profile?.flow);
       driver.step(h);
     }
     const w: Record<string, number> = { mouthSmileLeft: 0.1, mouthSmileRight: 0.1 };
@@ -91,7 +99,7 @@ export function drive(r: Reading, o: LipSyncOptions): Array<Record<string, numbe
 export const ours = (m: Response, weights: Array<Record<string, number>>) => weights.map((w) => predict(m, vectorOf(w)).map((v, k) => v - m.neutral[k]!));
 
 // what the fit listens to: the distances, which MediaPipe measures well on both faces, and its pucker
-const WEIGHT: Partial<Record<(typeof FEATURES)[number], number>> = { gap: 1, width: 1, outer: 0.5, up: 0.4, chin: 0.6, jawOpen: 0.5, mouthPucker: 0.8 };
+const WEIGHT: Partial<Record<(typeof FEATURES)[number], number>> = { gap: 1, width: 1, outer: 0.5, up: 0.4, chin: 0.6, jawOpen: 0.5, mouthPucker: 0.8, corner: 1, upper: 0.8, lower: 0.7 };
 const SCORED = FEATURES.flatMap((f, k) => (WEIGHT[f] ? [k] : []));
 
 export function errors(his: number[][], mine: number[][], use: boolean[]) {
@@ -109,9 +117,12 @@ export function errors(his: number[][], mine: number[][], use: boolean[]) {
  * How much the fit cares that the mouth moves as far and as fast as his overall: least squares alone answers doubtful
  * timing with a smaller, slower mouth.
  */
-const LIVELY = 0.35;
+const LIVELY = 0.6;
 /** half of the fit listens to how the mouth moves, not only where it is */
 const SPEED = 0.45;
+
+/** how much a sound's furthest point counts against a frame (0.6): what Owyn's notes were about */
+const PEAKS = 2.2;
 
 const isRule = (s: Shape) => !!(s.lips?.closed || s.lips?.tuck || s.lips?.flare === 1);
 
@@ -129,17 +140,20 @@ function parameters(p: LipProfile, o: LipSyncOptions, seen: Set<string>): Param[
     if (!seen.has(ph)) continue;
     // how open the jaw stays behind shut lips does show
     if (s.lips?.closed) add(`${ph}.jaw`, s, 'jaw', 0.1, 0.04, 0.35);
+    // ch/sh: how far the pushed-out lips come down is the one thing the front view adds; further and the teeth are covered
+    if (s.lips?.flare === 1) add(`${ph}.drop`, s.lips, 'drop', 0.3, 0, 0.06);
     if (isRule(s)) continue;
-    add(`${ph}.jaw`, s, 'jaw', 0.15, s.tongue?.forward ? 0.15 : 0.02, 0.7);
+    // an open or rounded vowel's jaw is freer: the upper lip coming down over it has to be opened against
+    add(`${ph}.jaw`, s, 'jaw', s.jaw >= 0.25 || s.lips?.arch ? 0.3 : 0.15, s.tongue?.forward ? 0.15 : 0.02, 0.7);
     // a mouth that stays wide through open vowels and dentals
     if (s.lips && !s.lips.round && !s.lips.pucker && !s.lips.flare) s.lips.spread ??= 0;
-    for (const k of Object.keys(s.lips ?? {})) add(`${ph}.${k}`, s.lips!, k, 0.3, k === 'round' || k === 'pucker' ? 0.95 * (s.lips as Record<string, number>)[k]! : 0, 1);
+    for (const k of Object.keys(s.lips ?? {})) if (k !== 'arch') add(`${ph}.${k}`, s.lips!, k, 0.3, k === 'round' || k === 'pucker' ? 0.7 * (s.lips as Record<string, number>)[k]! : 0, 1);
   }
   for (const k of ['0', '2']) add(`stress${k}`, p.stressJaw, k, 0.2, 0.3, k === '0' ? 0.6 : 1.2);
   add('schwa', p, 'schwa', 0.2, 0.4, 1.2);
   const flow = p.flow!;
   add('jawSlow', flow, 'jawSlow', 0.2, 0.8, 1.15);
-  add('restDom', flow, 'restDom', 0.3, 0.2, 2);
+  add('restDom', flow, 'restDom', 0.3, 0.35, 2);
   add('jawShut', flow, 'jawShut', 0.2, 0, 0.6);
   add('loudMs', flow, 'loudMs', 20, 30, 60);
   add('settleMs', flow, 'settleMs', 100, 150, 450);
@@ -147,7 +161,7 @@ function parameters(p: LipProfile, o: LipSyncOptions, seen: Set<string>): Param[
   for (const k of ['jaw', 'upper', 'lower']) add(`parted.${k}`, flow.parted, k, 0.15, 0, 0.6);
   add('roundAhead', p, 'roundAhead', 0.5, 1, 4);
   // the limits keep what the sound asks for: closures in time, stressed syllables wider, no lag behind the voice
-  // (eval.ts); rounding stays as strong as the first fit's, because a front view can't see the lips push out
+  // (eval.ts); rounding keeps at least 0.7 of the first fit's, because a front view can't see the lips push out
   // not the overall lead: it can't be told from the phone's own sound-to-picture offset. How much earlier than the jaw he
   // rounds can (style.ts timing), and sets roundAhead by hand
   add('attackMs', o, 'attackMs', 20, 50, 85);
@@ -156,12 +170,18 @@ function parameters(p: LipProfile, o: LipSyncOptions, seen: Set<string>): Param[
   return out;
 }
 
-/** what the fit starts from and is held towards: the first fit's shapes, moved between continuously */
+/** the arch over the lower lip, by hand (a front view hardly shows the lips' depth): with the rounding */
+const ARCH: Record<string, number> = { OW: 1, UW: 1, AO: 0.8, OY: 0.8, UH: 0.7, W: 1, R: 0.35, ER: 0.3 };
+/** f/v: the upper lip comes down as far as the teeth still show (eval.ts) */
+const TUCKED = 0.15;
+/** where the lips' way down starts: what his contour does over ours in the reading (5.4) */
+const lowered = (s: Shape): LipShape =>
+  s.lips?.round || s.lips?.pucker ? { drop: 0.5, lower: 0.2 } : s.lips?.flare === 1 ? { drop: 0.06 } : s.jaw >= 0.25 ? { drop: 0.3, cover: 0.3 } : { drop: 0.1 };
+
+/** what the fit starts from and is held towards: the fit before the last three lip keys */
 const START: LipProfile = {
-  ...OWYN_1,
-  roundAhead: 2,
-  flow: { jawSlow: 1.1, closeMs: 45, loudMs: 45, restDom: 0.6, parted: { jaw: 0.12, upper: 0.2, lower: 0.2 }, settleMs: 400, breathMs: 350, jawShut: 0.2 },
-  options: { ...OWYN_1.options, attackMs: 80, releaseMs: 80 },
+  ...OWYN_2,
+  shapes: Object.fromEntries(Object.entries(OWYN_2.shapes).map(([ph, s]) => [ph, s.lips?.closed ? s : s.lips?.tuck ? { ...s, lips: { ...s.lips, drop: TUCKED } } : { ...s, lips: { ...s.lips, ...lowered(s), ...(ARCH[ph] ? { arch: ARCH[ph] } : {}) } }])),
 };
 export function fresh(): { p: LipProfile; o: LipSyncOptions } {
   // the bilabials etc. share objects in the table: every phoneme gets its own
@@ -182,10 +202,9 @@ export function fit(r: Reading, m: Response, use: boolean[], prior: number, log 
     const at = idx.filter((i) => r.rows[i]!.t >= s - 0.02 && r.rows[i]!.t <= e + 0.02);
     return at.length ? [at] : [];
   });
-  const extreme = (y: (i: number) => number[], at: number[], k: number) => {
-    const v = at.map((i) => y(i)[k]!);
-    return FEATURES[k] === 'width' || FEATURES[k] === 'up' ? Math.min(...v) : Math.max(...v);
-  };
+  // his is the frame furthest from rest, either way; ours the furthest in the same direction
+  const down = tokens.map((at) => FEATURES.map((_, k) => { const v = at.map((i) => r.his[i]![k]!); return -Math.min(...v) > Math.max(...v); }));
+  const extreme = (y: (i: number) => number[], n: number, k: number) => Math[down[n]![k] ? 'min' : 'max'](...tokens[n]!.map((i) => y(i)[k]!));
   const rate = (y: (i: number) => number[], i: number, k: number) => (y(i + 1)[k]! - y(i - 1)[k]!) / 2;
   const moves = idx.filter((i) => use[i - 1] && use[i + 1]);
   const sdv = SCORED.map((k) => Math.sqrt(moves.reduce((s, i) => s + rate((j) => r.his[j]!, i, k) ** 2, 0) / moves.length));
@@ -206,7 +225,7 @@ export function fit(r: Reading, m: Response, use: boolean[], prior: number, log 
       out[n++] = c * (spread(idx.map((i) => y[i]![k]!)) / spreadOf[j]! - 1);
       out[n++] = c * (spread(moves.map((i) => rate((q) => y[q]!, i, k))) / sdv[j]! - 1);
     });
-    for (const at of tokens) SCORED.forEach((k, j) => { out[n++] = (1.3 * WEIGHT[FEATURES[k]!]! * (extreme((i) => y[i]!, at, k) - extreme((i) => r.his[i]!, at, k))) / sd[j]!; });
+    tokens.forEach((_, q) => SCORED.forEach((k, j) => { out[n++] = (PEAKS * WEIGHT[FEATURES[k]!]! * (extreme((i) => y[i]!, q, k) - extreme((i) => r.his[i]!, q, k))) / sd[j]!; }));
     return out;
   };
   const priorCost = () => prior * params.reduce((s, q) => s + ((q.get() - q.prior) / q.scale) ** 2, 0);
@@ -258,7 +277,7 @@ if (process.argv[1]?.endsWith('fit.ts')) {
   const args = process.argv.slice(2);
   const prior = Number(args.includes('--prior') ? args[args.indexOf('--prior') + 1] : 10);
   const r = loadReading();
-  const m = loadResponse('response-b5');
+  const m = loadResponse('response-b11');
   const speech = r.line.map((l) => l >= 0);
   // with the breath before a line and the settling after it
   const around = speech.map((_, i) => speech.slice(Math.max(0, i - 9), i + 10).some(Boolean));
@@ -292,14 +311,17 @@ if (process.argv[1]?.endsWith('fit.ts')) {
     for (const k of Object.keys(shapes[to]!.lips!) as Array<keyof LipShape>) shapes[to]!.lips![k]! *= ratio(x.lips![k], g.lips![k]);
   };
   near('OY', 'AO');
+  // rest here is his shut mouth, a millimetre above where his lips are between phrases: on the overlay (which measures from
+  // there) the fitted drop took corners and upper lip 1.5 times as far as his
+  for (const x of Object.values(shapes)) if (x.lips?.drop && !isRule(x)) x.lips.drop *= 0.65;
   const n = (v: number) => +v.toFixed(2);
-  const rows = Object.entries(shapes).filter(([, x]) => !isRule(x) || x.lips?.closed).map(([ph, x]) =>
+  const rows = Object.entries(shapes).map(([ph, x]) =>
     `  ${ph}: { jaw: ${n(x.jaw)}, lips: { ${Object.entries(x.lips ?? {}).filter(([, v]) => v >= 0.03).map(([k, v]) => `${k}: ${n(v)}`).join(', ')} } },`);
   const f = s.p.flow!;
   const obj = (o: object): string => `{ ${Object.entries(o).map(([k, v]) => `${k}: ${typeof v === 'object' ? obj(v) : /Ms$/.test(k) ? Math.round(v) : n(v)}`).join(', ')} }`;
-  writeFileSync('src/owynflow.ts', `// Generated by tools/lipsync/fit.ts --write from Owyn's reference reading (docs/architecture/lipsync-spec.md 5.2): what his
+  writeFileSync('src/owynflow.ts', `// Generated by tools/lipsync/fit.ts --write from Owyn's reference reading (docs/architecture/lipsync-spec.md 5.4): what his
 // mouth does on each sound and how it moves between them. Tongue, dominance and the f/v and ch/sh rules come from
-// phonemeshapes.ts; owynshapes.ts is the first fit, kept for A/B.
+// phonemeshapes.ts; owynshapes.ts (the first fit) and owynflow2.ts (without the last three lip keys) are kept for A/B and older heads.
 import type { Flow } from './lipprofile';
 import type { Shape } from './phonemeshapes';
 

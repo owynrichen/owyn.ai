@@ -5,7 +5,7 @@ import { checkUrl, isPublicIp, safeLookup, site } from '../src/tools/net.ts';
 import { cleanUntrusted, wrapResult } from '../src/tools/untrusted.ts';
 import { ToolRegistry, validate, type Tool } from '../src/tools/registry.ts';
 import { nNumberToIcao } from '../src/tools/flights.ts';
-import { htmlToText, parseRobots, robotsAllows } from '../src/tools/fetch-page.ts';
+import { htmlToText, parseRobots, ROBOTS_LIMITS, robotsAllows } from '../src/tools/fetch-page.ts';
 import { fetchPageTool } from '../src/tools/fetch-page.ts';
 import { FixtureSearch, searchTools } from '../src/tools/search.ts';
 import { withoutMarkup } from '../src/engines/openai-llm.ts';
@@ -135,11 +135,30 @@ describe('fetch_page', () => {
   it('stays fast on pages and robots.txt written to stall it', () => {
     const size = 400_000;
     const fill = (s: string) => s.repeat(Math.ceil(size / s.length));
-    const started = performance.now();
+    const started = process.threadCpuUsage();
     for (const s of ['<a', '<a hidden ', '<a hidden>', '<script ', '<script>', '<!--', '<title>', '<article>', '<', '&', '&#', ' ', '\n', 'you ', 'you must ', '<|']) cleanUntrusted(htmlToText(fill(s)).text, 1500);
     for (const s of [' ', 'you ', 'ignore ', '. ', '<|', '# ', 'say ']) cleanUntrusted(fill(s), 1500);
     robotsAllows(parseRobots(`User-agent: *\nDisallow: /${'*a'.repeat(30_000)}b`), `/${'a'.repeat(2000)}`);
-    expect(performance.now() - started).toBeLessThan(5000);
+    const cpu = process.threadCpuUsage(started);
+    expect((cpu.user + cpu.system) / 1000).toBeLessThan(5000);
+  }, 20_000); // pathological inputs under coverage; CPU limit above still detects expensive parsing
+
+  it('bounds the robots.txt patterns a site can make it match', () => {
+    const long = 'a'.repeat(ROBOTS_LIMITS.patternChars);
+    const rules = parseRobots(`User-agent: *\nDisallow: /${long}zz$\nAllow: /${long}zz\nDisallow: /x${'*a'.repeat(20)}b\nDisallow: /y*****z`);
+    // over-long or over-wild Disallows are cut short (block more), such Allows are ignored
+    expect(rules.map((r) => r.allow)).toEqual([false, false, false]);
+    expect(rules[0]!.path).toHaveLength(ROBOTS_LIMITS.patternChars);
+    expect(rules[1]!.path.split('*')).toHaveLength(ROBOTS_LIMITS.wildcards + 1);
+    expect(rules[2]!.path).toBe('/y*z');
+    expect(parseRobots(`User-agent: *\n${'Disallow: /p\n'.repeat(ROBOTS_LIMITS.rules + 1)}`)).toEqual([{ allow: false, path: '/' }]);
+
+    const worst = parseRobots(`User-agent: *\n${`Disallow: /${'*aaaaaaaaaaaaaaaaaaaaaaaab'.repeat(10)}\n`.repeat(ROBOTS_LIMITS.rules)}`);
+    const started = process.threadCpuUsage();
+    expect(robotsAllows(worst, `/${'a'.repeat(2048)}`)).toBe(true);
+    parseRobots(`User-agent: *\nDisallow:${' '.repeat(60_000)}\u2028x`);
+    const cpu = process.threadCpuUsage(started);
+    expect((cpu.user + cpu.system) / 1000).toBeLessThan(1000);
   });
 
   it('opens only results from this turn, by number', async () => {

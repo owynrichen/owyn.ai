@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { settingsMarkdown } from '../src/settings/doc';
-import { runScript } from '../tools/test/script';
+import { runScript } from '../tools/test/run';
 
 const write = vi.hoisted(() => vi.fn());
 vi.mock('node:fs', async (original) => {

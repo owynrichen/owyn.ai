@@ -10,8 +10,8 @@ SPAN = 165   # mm: the frame's width and height, centred between nose bridge and
 
 
 def photo(path):
-    from PIL import Image, ImageOps
-    return np.asarray(ImageOps.exif_transpose(Image.open(path)).convert("RGB"))
+    from photo import open_rgb
+    return np.asarray(open_rgb(path))
 
 
 def photo_landmarks(pair, width):

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
 import { makeBrows } from './brows';
-import { beardAt, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook } from './hairlook';
+import { beardAt, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook, hairLengthAt, longestHair } from './hairlook';
+import { LONG_BY_TIER, LONG_FROM, makeLongHair } from './longhair';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
@@ -304,6 +305,19 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   const fineCards = facial?.geometry.index ? beardLast(facial.geometry) : 0;
   let applied = -1;
   let melanin0: Record<MelaninRegion, [number, number]> = HAIR_MELANIN;
+  // long curling hair (owyn-9ah.100): grown only once the length asks for it, per tier
+  let long: ReturnType<typeof makeLongHair> = null;
+  let longTier: 'high' | 'mid' | 'low' | 'off' = 'off';
+  function applyLong() {
+    const want = longTier !== 'off' && longestHair(look) > LONG_FROM ? LONG_BY_TIER[longTier] : null;
+    if (long && long.hair.tier !== want) {
+      long.dispose();
+      long = null;
+    }
+    if (!want || !headMesh?.isMesh) return;
+    long ??= makeLongHair(headMesh, want, uniforms);
+    long?.setLook(look);
+  }
   /** The hair look into uniforms and per-hair attributes; a few ms, only when it changed. */
   function applyLook() {
     applied = lookVersion;
@@ -315,6 +329,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     uniforms.hairGreyTone.value = look.greyTone;
     for (const c of cardLooks) c?.(look);
     strands?.setLook(look);
+    applyLong();
     brows?.setLook(look);
     if (shells?.mesh.visible) shells.setLook(look);
   }
@@ -331,6 +346,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     }
     if (!strands) n = 0;
     strands?.setCount(n);
+    longTier = tier;
     shells?.setCount(tier === 'off' || n ? 0 : SHELLS_BY_TIER[tier]);
     if (tier !== 'off' && brows === undefined) {
       const at = eyeNodes.flatMap((e) => (e && headMesh?.isMesh ? [headMesh.worldToLocal(e.getWorldPosition(new THREE.Vector3()))] : []));
@@ -375,7 +391,7 @@ function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D) {
   head.updateWorldMatrix(true, false);
   const eye = head.localToWorld(new THREE.Vector3(...eyeMid(head, root)));
   const axis = new Float32Array(3 * n);
-  const cards: Array<{ is: number[]; u: number; v: number; col: number; h: number }> = [];
+  const cards: Array<{ is: number[]; y: number; z: number; u: number; v: number; col: number; h: number }> = [];
   const mean = (is: number[]) => is.reduce((v, i) => v.add(new THREE.Vector3().fromBufferAttribute(pos, i)), new THREE.Vector3()).divideScalar(is.length);
   for (const [id, byRow] of rows) {
     const first = byRow.get(Math.min(...byRow.keys()))!;
@@ -386,16 +402,16 @@ function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D) {
     }
     const p = r.applyMatrix4(mesh.matrixWorld).sub(eye);
     const [u, v] = unroll(p.x, p.y, p.z);
-    cards.push({ is: [...byRow.values()].flat(), u, v, col: Math.floor(uv.getX(first[0]!) * 16), h: (((Math.sin(id * 78.233) * 43758.5453) % 1) + 1) % 1 });
+    cards.push({ is: [...byRow.values()].flat(), y: p.y, z: p.z, u, v, col: Math.floor(uv.getX(first[0]!) * 16), h: (((Math.sin(id * 78.233) * 43758.5453) % 1) + 1) % 1 });
   }
   const mod = new THREE.BufferAttribute(new Float32Array(2 * n), 2).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('hairAxis', new THREE.BufferAttribute(axis, 3));
   g.setAttribute('hairMod', mod);
   return (l: HairLook) => {
-    for (const { is, u, v, col, h } of cards) {
+    for (const { is, y, z, u, v, col, h } of cards) {
       let len = 1, grey = 0;
       // columns: scalp < 10, beard and grey beard 10-11 and 13, moustache 12, brows and lashes from 14 (left alone)
-      if (col < 10) len = l.hairLength;
+      if (col < 10) len = Math.min(hairLengthAt(l, y, z), LONG_FROM);
       else if (col < 14) {
         const at = beardAt(l, u, v, 0, NO_EDGE, col === 12);
         // the moustache was cleared against the lips at its own length

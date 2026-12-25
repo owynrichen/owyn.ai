@@ -18,26 +18,27 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-24 |
-| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-24 |
-| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-24 |
-| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy | 2026-12-24 |
-| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-24 |
-| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-24 |
-| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-24 |
-| [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-24 |
-| [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-24 |
-| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, questions for Owyn, expression library | 2026-12-24 |
+| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-25 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-25 |
+| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-25 |
+| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-25 |
+| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-25 |
+| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-25 |
+| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-25 |
+| [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-25 |
+| [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
+| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-25 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
-| [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-23 |
+| [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-25 |
+| [vision-spec.md](vision-spec.md) | Proposal, not built: "What do you see?" from one approved picture; consent, models, guardrails, decisions for Owyn | 2026-12-25 |
 
 ## Art
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-24 |
-| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-24 |
-| [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, and the spec for the improvement loop | 2026-12-24 |
+| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-25 |
+| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-25 |
+| [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-25 |
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |
