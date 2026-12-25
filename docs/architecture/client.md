@@ -903,6 +903,10 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
+  - *Just past 1.5* (the default is 1.55) the strands only add stray ends over the cards, so fewer are drawn
+    (`longBudget`): 15 % of the tier's strands, four times as wide (width by count^-0.75), with 6 segments; all of them
+    from 3.5 and all segments from 4. High at 1.55: 2,100 strands, 25,000 triangles instead of 1.1 million. Far fewer
+    left single strays standing off the head, which the realism smoke read as holes and sparkle.
   - *Cost*: frame rate on a dev Mac, headless Chrome, uncapped, 390x844@2, today's length against hair length 8: high
     147 to 30 fps, mid 173 to 52, low 269 to 148. Re-laying the guides takes about 90 ms there. No phone measured, and
     the automatic tier stepping down is the only protection for a slow device.

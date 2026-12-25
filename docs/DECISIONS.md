@@ -500,3 +500,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-25 — Message floods are cut by token buckets (audio and control separately, per connection and per visitor IP), generous enough for a stalled network's catch-up; robots.txt is bounded by rule caps that err towards not reading (owyn-ffm).
 
 - 2026-12-25 — Image signatures are verified in `promote.yml` (and weekly), not by an admission controller in the cluster; the Grafana dashboard has its own Argo CD project limited to ConfigMaps in `default`, rather than widening the app's project (owyn-clh.8.13, owyn-clh.9).
+
+- 2026-12-25: realism baseline refreshed for Owyn's hair values. `beard.edgeJagMm` 2.74 -> 3.43 follows beard density alone (0.45: 3.4; 0.55: 1.85; 0.75: 0.59; cheek line and length have no effect), so it is the sparser beard he chose, not the edge treatment. Long hair just past the card limit draws 15 % of the strands (render +1 call, +25k triangles, not +1.1 million).

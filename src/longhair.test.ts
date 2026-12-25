@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { setHairLook, setupHair, setWind, WIND_PRESETS } from './hair';
 import { HAIR_LOOK, hairLengthAt, longestHair, scalpRegion, type HairLook } from './hairlook';
-import { curlAmount, curlOffset, curlShrink, drawnPitch, growLongHair, HeadCollider, LONG_BY_TIER, makeLongHair, regionOf, settleGuides, TOP_LENGTH, type LongHair } from './longhair';
+import { curlAmount, curlOffset, curlShrink, drawnPitch, growLongHair, HeadCollider, longBudget, LONG_BY_TIER, makeLongHair, regionOf, settleGuides, TOP_LENGTH, type LongHair } from './longhair';
 import { synthHead } from './test/synth-head';
 
 /** The synthetic head with a scalp on top and behind, as `_shellscalp` marks it. */
@@ -141,6 +141,24 @@ describe('long hair', () => {
     expect(verts(LONG_BY_TIER.low)).toBeLessThan(3e4);
     expect(LONG_BY_TIER.low.cards && !LONG_BY_TIER.mid.cards).toBe(true);
     for (const t of Object.values(LONG_BY_TIER)) expect(t.guides * t.points * 2).toBeLessThan(256 * 256);
+  });
+
+  it('costs little just past the cards’ length and the whole tier when long', () => {
+    for (const t of Object.values(LONG_BY_TIER)) {
+      const near = longBudget(t, 1.55), long = longBudget(t, 8);
+      expect(long).toEqual({ strands: t.strands, segments: t.segments });
+      expect(near.strands).toBeLessThan(0.2 * t.strands);
+      expect(near.segments).toBe(6);
+    }
+    const long = makeLongHair(scalped().head, small, {})!;
+    const geo = long.mesh.geometry as THREE.InstancedBufferGeometry;
+    long.setLook(look({ hairLength: 1.55 }));
+    expect(geo.instanceCount).toBe(longBudget(small, 1.55).strands);
+    expect(geo.drawRange.count).toBe(36);
+    long.setLook(look({ hairLength: 1, hairSides: 6 }));
+    expect(geo.instanceCount).toBe(small.strands);
+    expect(geo.drawRange.count).toBe(6 * small.segments);
+    long.dispose();
   });
 
   it('is one draw that only re-lays the guides when the shape changes', () => {

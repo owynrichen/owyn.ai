@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HAIR_SPRING_GLSL } from './hair';
-import { hairLengthAt, scalpRegion, smooth, type HairLook } from './hairlook';
+import { hairLengthAt, longestHair, scalpRegion, smooth, type HairLook } from './hairlook';
 import { eyeMid, rng, STRAND_COLOUR, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
 import { WIND_GLSL } from './wind';
 
@@ -35,6 +35,18 @@ export const LONG_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
 };
 
 /** How curled a strand of `len` metres is: 0 up to the onset length, 1 from the full length (settings in cm). */
+/**
+ * What is drawn at a longest length factor: just past the cards' range the strands only add stray ends, so there are
+ * fewer (and thicker) with few segments; the whole tier's count from 3.5 and its segments from 4 (where curls begin).
+ */
+export function longBudget(t: LongTier, longest: number): { strands: number; segments: number } {
+  const few = Math.min(6, t.segments);
+  return {
+    strands: Math.round(t.strands * (0.15 + 0.85 * smooth(LONG_FROM, 3.5, longest))),
+    segments: Math.round(few + (t.segments - few) * smooth(LONG_FROM, 4, longest)),
+  };
+}
+
 export const curlAmount = (len: number, onsetCm: number, fullCm: number) => smooth(onsetCm / 100, Math.max(fullCm, onsetCm + 0.5) / 100, len);
 
 /** Axial length per arc length of a helix of this diameter and pitch (m): curly hair hangs shorter than it is. */
@@ -327,6 +339,8 @@ uniform float longUnit;
 uniform float hairGain;
 uniform vec4 longCurl; // diameter (m), pitch (m), clump, frizz
 uniform vec2 longMore; // volume, segments
+uniform float longStretch; // the ribbon's segments over the ones drawn
+uniform float longWide; // width factor: fewer strands are drawn thicker
 ${WIND_GLSL}
 attribute vec3 lRoot;
 attribute vec4 lInfo; // guide, length (m), curl, random
@@ -346,7 +360,7 @@ float longHash(float n) { return fract(sin(n) * 43758.5453); }
 `;
 
 const VERTEX = /* glsl */ `
-float strandS = position.y;
+float strandS = min(position.y * longStretch, 1.0);
 int gi = int(lInfo.x + 0.5);
 float f = strandS * float(LONG_POINTS - 1);
 int k = int(min(floor(f), float(LONG_POINTS - 2)));
@@ -402,7 +416,7 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   float sl = length(side);
   side = sl > 1e-3 ? side / sl : vec3(1.0, 0.0, 0.0);
   float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * longViewH);
-  float w = max(lLook.x * (1.0 - 0.6 * longSmooth(0.6, 1.0, strandS)), 0.5 * px);
+  float w = max(lLook.x * longWide * (1.0 - 0.6 * longSmooth(0.6, 1.0, strandS)), 0.5 * px);
   mvPosition.xyz += side * (position.x * 0.5 * w);
   vStrandT = T;
   vStrandAcross = position.x;
@@ -473,6 +487,8 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     longUnit: { value: hair.unit },
     longCurl: { value: new THREE.Vector4() },
     longMore: { value: new THREE.Vector2(1, tier.segments) },
+    longStretch: { value: 1 },
+    longWide: { value: 1 },
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
   mat.name = 'long-hair';
@@ -492,7 +508,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => `owyn-long-hair-1-${K}-${tier.cards}`;
+  mat.customProgramCacheKey = () => `owyn-long-hair-2-${K}-${tier.cards}`;
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';
@@ -520,6 +536,13 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     setLook(l: HairLook) {
       local.longCurl.value.set(l.curlSize / 1000, l.curlPitch / 1000, l.curlClump, l.curlFrizz);
       local.longMore.value.x = l.curlPoof;
+      // the roots are in random order, so the first of them are an even subset
+      const budget = longBudget(tier, longestHair(l));
+      geo.instanceCount = Math.min(budget.strands, n);
+      geo.setDrawRange(0, budget.segments * 6);
+      local.longMore.value.y = budget.segments;
+      local.longStretch.value = tier.segments / budget.segments;
+      local.longWide.value = (tier.strands / Math.max(budget.strands, 1)) ** 0.75;
       if (settleKey(l) === key) return;
       key = settleKey(l);
       settled = settleGuides(hair, l);
