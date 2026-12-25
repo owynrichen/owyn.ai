@@ -11,6 +11,10 @@
 export interface HairLook {
   /** length factors: 1 = as the head was built (scalp cards; beard 8.5 mm at its fullest); hair past 1.5 grows long strands */
   hairLength: number;
+  /** x hairLength by place on the scalp: the top, the sides, the back and nape */
+  hairTop: number;
+  hairSides: number;
+  hairBack: number;
   beardLength: number;
   beardMoustache: number;
   beardChin: number;
@@ -67,7 +71,7 @@ export interface HairLook {
 
 /** Owyn's own slider values (2026-12-25); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
-  hairLength: 1.55, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
+  hairLength: 1.55, hairTop: 1, hairSides: 1, hairBack: 1, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
   beardDensity: 0.45, beardCheekLine: 11,
   hairDark: 2.65, beardDark: 0.75, hairWarm: 0.3, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
   grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
@@ -94,6 +98,19 @@ export function noise2(x: number, y: number) {
 }
 
 // ---- places ------------------------------------------------------------------------------------------------------
+
+/** How much of the top, the back and the sides a scalp place is (they add up to 1); metres from between the eyes. */
+export function scalpRegion(y: number, z: number): { top: number; back: number; side: number } {
+  const top = smooth(0.035, 0.075, y);
+  const back = smooth(-0.07, -0.13, z) * (1 - top);
+  return { top, back, side: 1 - top - back };
+}
+/** The hair-length factor at a place: hairLength, times what the top, sides and back add. */
+export function hairLengthAt(L: HairLook, y: number, z: number): number {
+  const r = scalpRegion(y, z);
+  return L.hairLength * (r.top * L.hairTop + r.side * L.hairSides + r.back * L.hairBack);
+}
+export const longestHair = (L: HairLook) => L.hairLength * Math.max(L.hairTop, L.hairSides, L.hairBack);
 
 /** Values per place: u, v (mm), under the jaw 0..1, mm below the cheeks' painted beard edge (NO_EDGE elsewhere). */
 export const PLACE = 4;

@@ -876,6 +876,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
 - **Long, curling hair** (`src/longhair.ts`, owyn-9ah.100; heads with `_shellscalp`): the **Hair length** control runs
   from 0.5 to 16 (1 = about 2.5 cm on top). Up to 1.5 the scalp cards stretch, as before; past it real strands grow
   over them (the cards and the hairline fringe stop at 1.5 and stay as the base layer).
+  - **Top, sides, back**: `hairtop`, `hairsides` and `hairback` multiply the hair length by place (`scalpRegion`: the
+    top and forehead, the sides, the back and nape, blending between them; 1 = no change), for the cards and the strands.
+    Strands grow once the longest of them passes 1.5.
   - *Guides* (CPU, rebuilt only when a length, curl or volume setting changes): a few hundred curves combed back and
     down, bent by gravity, pushed out of the head (a distance estimate from its vertices and normals, ears and neck
     included), steered off the face and the front of the neck and behind the ears, and resting on an ellipsoid where

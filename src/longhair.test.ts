@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { setHairLook, setupHair, setWind, WIND_PRESETS } from './hair';
-import { HAIR_LOOK, type HairLook } from './hairlook';
+import { HAIR_LOOK, hairLengthAt, longestHair, scalpRegion, type HairLook } from './hairlook';
 import { curlAmount, curlOffset, curlShrink, drawnPitch, growLongHair, HeadCollider, LONG_BY_TIER, makeLongHair, regionOf, settleGuides, TOP_LENGTH, type LongHair } from './longhair';
 import { synthHead } from './test/synth-head';
 
@@ -90,6 +90,17 @@ describe('long hair', () => {
     expect(drawn(long, 3)).toBeLessThan(0.7 * drawn(straight, 3));
     const off = (p: ReturnType<typeof points>) => h.guides.reduce((a, _, g) => a + Math.max(p.s.data[8 * (g * small.points + 5) + 3]!, 0), 0);
     expect(off(points(h, look({ hairLength: 8, curlPoof: 2 })))).toBeGreaterThan(1.3 * off(points(h, look({ hairLength: 8, curlPoof: 0 }))));
+  });
+
+  it('lengthens the top, sides and back apart', () => {
+    const h = growLongHair(scalped().head, small)!;
+    const all = points(h, look({ hairLength: 6 })).s.length, sides = points(h, look({ hairLength: 6, hairSides: 2 })).s.length;
+    const weight = h.guides.map((g) => scalpRegion(g.p.y - h.eye[1]!, g.p.z - h.eye[2]!));
+    weight.forEach((w, g) => expect(sides[g]! / all[g]!).toBeCloseTo(1 + w.side, 5));
+    expect(weight.some((w) => w.side > 0.5)).toBe(true);
+    expect(longestHair(look({ hairLength: 1, hairBack: 3 }))).toBe(3);
+    expect(hairLengthAt(look({ hairLength: 2, hairTop: 2 }), 0.1, 0)).toBeCloseTo(4);
+    expect(hairLengthAt(look({ hairLength: 2, hairBack: 0.5 }), 0, -0.15)).toBeCloseTo(1);
   });
 
   it('never goes into the head, off the face and above the shoulders', () => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HAIR_SPRING_GLSL } from './hair';
-import { smooth, type HairLook } from './hairlook';
+import { hairLengthAt, scalpRegion, smooth, type HairLook } from './hairlook';
 import { eyeMid, rng, STRAND_COLOUR, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
 import { WIND_GLSL } from './wind';
 
@@ -54,8 +54,7 @@ export function curlOffset(arc: number, c: number, diameter: number, pitch: numb
 
 /** Length factor and curl factor by where the root is (metres from the midpoint between the eyes). */
 export function regionOf(x: number, y: number, z: number, nape: number): { length: number; curl: number; top: number } {
-  const top = smooth(0.035, 0.075, y);
-  const back = smooth(-0.07, -0.13, z) * (1 - top);
+  const { top, back } = scalpRegion(y, z);
   const front = smooth(-0.035, -0.005, z) * top;
   const side = (1 - top) * (1 - back);
   return { length: 1 - 0.2 * side - 0.12 * back - 0.25 * front, curl: 1 + (nape - 1) * (1 - top), top };
@@ -269,7 +268,7 @@ export function settleGuides(h: LongHair, look: HairLook): Settled {
   guides.forEach((root, g) => {
     const [x, y, z] = [root.p.x - eye[0]!, root.p.y - eye[1]!, root.p.z - eye[2]!];
     const region = regionOf(x, y, z, look.curlNape);
-    const len = TOP_LENGTH * look.hairLength * region.length * (0.9 + 0.2 * R());
+    const len = TOP_LENGTH * hairLengthAt(look, y, z) * region.length * (0.9 + 0.2 * R());
     const c = Math.min(curlAmount(len, look.curlOnset, look.curlFull) * region.curl, 1);
     const axial = len * curlShrink(c, look.curlSize / 1000, look.curlPitch / 1000);
     const layer = R();
@@ -439,7 +438,7 @@ function ribbon(segments: number) {
 }
 
 /** The look settings that move the guides (the rest only change uniforms). */
-const settleKey = (l: HairLook) => [l.hairLength, l.curlOnset, l.curlFull, l.curlSize, l.curlPitch, l.curlPoof, l.curlNape].join();
+const settleKey = (l: HairLook) => [l.hairLength, l.hairTop, l.hairSides, l.hairBack, l.curlOnset, l.curlFull, l.curlSize, l.curlPitch, l.curlPoof, l.curlNape].join();
 
 /** The long hair of one tier as a child of `head`. */
 export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>) {

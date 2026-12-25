@@ -423,7 +423,7 @@ export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float3
     const [u, v, neck, edge] = [set.place[PLACE * i]!, set.place[PLACE * i + 1]!, set.place[PLACE * i + 2]!, set.place[PLACE * i + 3]!];
     const kind = set.kind[i]!;
     // past the cards' range the long strands (src/longhair.ts) take over; the fine hairline stays short
-    const at = kind === KIND.fringe ? { density: 1, length: Math.min(look.hairLength, 1.5) } : beardAt(look, u, v, neck, edge, kind === KIND.moustache);
+    const at = kind === KIND.fringe ? { density: 1, length: Math.min(look.hairLength * look.hairTop, 1.5) } : beardAt(look, u, v, neck, edge, kind === KIND.moustache);
     const show = (i + 0.5) / n < at.density;
     if (show) last = i + 1;
     mod[3 * i] = Math.min(at.length, set.grow[i]!);
