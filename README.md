@@ -86,6 +86,8 @@ npm run review:index   # one page of everything waiting for Owyn's review, writt
 npm run rating:sheet -- --runs b4,a11   # blind A/B sheet of two or more heads for Owyn, on the art share
 npm run rating:import  # store his answers (numbers only) and score the heads
 npm test              # vitest: client, server, tools and docs checks
+npm run realism:smoke # the CI realism check: the committed head in clay vs data/art/realism-baseline.json
+npm run realism:baseline # refresh that baseline after an intended change
 npm run build         # production client in dist/
 ```
 
@@ -94,7 +96,8 @@ URL parameters for testing (for example `?debug=1`, `?clay=1`, `?camera=1`) are 
 
 ## Deploy
 
-1. Push to `main`: CI runs typecheck, tests and build, then publishes an image to GHCR.
+1. Push to `main`: CI runs typecheck, tests, build and the [realism smoke](docs/art/realism-loop.md#ci-smoke), then
+   publishes an image to GHCR.
 2. Run the **promote** workflow (Actions): it commits the image tag to the production overlay.
 3. Argo CD syncs the cluster. Rollback is reverting that commit.
 

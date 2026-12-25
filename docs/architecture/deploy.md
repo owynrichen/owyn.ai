@@ -46,7 +46,8 @@ and `http://localhost:8080/stats` through `kubectl -n searxng port-forward svc/s
 `node_modules/.bin/tsx server/src/main.ts`, serves `dist/` and `/api/health` on `PORT` 3000, and works with a
 read-only root filesystem (only `/tmp` is written, an emptyDir in the cluster).
 
-CI (`.github/workflows/ci.yml`): `check` (typecheck + unit tests + build) on PRs and pushes; on pushes to `main`, `image` pushes
+CI (`.github/workflows/ci.yml`): `check` (typecheck + unit tests + build) and `realism` (the committed head in clay against
+stored numbers, [CI smoke](../art/realism-loop.md#ci-smoke)) on PRs and pushes; on pushes to `main`, once both pass, `image` pushes
 `ghcr.io/owynrichen/owyn.ai:<short sha>` and `:main` (linux/amd64, provenance + SBOM) with `GITHUB_TOKEN`. The
 package must be public so the cluster pulls it without `imagePullSecrets`.
 

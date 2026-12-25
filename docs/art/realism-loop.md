@@ -366,9 +366,44 @@ npm run rating:import                           # after "Download answers": hist
 | Where | What | Trigger | Photos |
 | --- | --- | --- | --- |
 | CI, today | checklist and metric unit tests in `npm test` | every push | no |
-| CI, next (owyn-9ah.70) | clay smoke of `public/models/head.glb` in headless Chrome: beard structure, height and edge, coverage, sideburns, mouth holes, against stored baselines | changes to `src/{beard,hair,skin,eyes,head}.ts`, the head or the suite | no |
+| CI ([CI smoke](#ci-smoke)) | every committed head in clay: beard structure, height and edge, coverage, sideburns, mouth holes, lip sync, shader errors, against stored baselines | every push and pull request | no |
 | Mac with the share (owyn-9ah.71) | full `--realism` suite, noise from twin heads | new head; nightly only if inputs changed | yes, local |
 | Art PC (owyn-9ah.69) | VLM judge | loop rounds and checkpoints, only when `npm run art:check-pc` is clear | yes, local |
+
+### CI smoke
+
+Built (owyn-9ah.70, `tools/realism/`): the `realism` job in `.github/workflows/ci.yml` runs on every push to `main`
+and every pull request, beside `check`; the image is published only when both pass. No photos, no Python, no share, no
+secrets: Node, the runner's Chrome with SwiftShader, and what is committed.
+
+```sh
+npm run realism:smoke                                    # measure and compare; exit 1 on a regression
+npm run realism:baseline                                 # measure and rewrite data/art/realism-baseline.json
+npm run realism:baseline -- --from <ci artifact>/results.json   # or adopt the numbers CI measured
+```
+
+| Numbers | From | What is checked |
+| --- | --- | --- |
+| `beard.*` | `tools/realism/beard.ts`, the beard measures of `realism.py` ported | strand coherence, relief, parallax height, silhouette in profile and from below, cheek-edge width, specks and teeth, coverage, contact shadow (site light) |
+| `hairqa.*` | `tools/likeness/hairqa.ts` | scalp and beard coverage and gaps, sparkle, sideburns |
+| `mouth.*.holePx` | `tools/likeness/mouthholes.ts` | background through the open mouth |
+| `lipsync.*` | `tools/lipsync/eval.ts`, default profile | the [section 4](../architecture/lipsync-spec.md) metrics |
+| `render.*` | the render page and the client with `?clay=skin&tier=high` | draw calls and triangles, shader or page errors (none allowed), frame rate (only a floor) |
+
+- **Heads:** every `public/models/*.glb` in git. A head whose sha256 differs from its baseline fails until the baseline
+  is refreshed in the same commit.
+- **Bands:** `RULES` in `tools/realism/compare.ts`, about twice the twin noise of the checklist. Only a move in the bad
+  direction fails; a good one is printed, so the baseline can be tightened. Numbers without a rule are recorded only.
+  It is a regression test, not the quality checklist: a stored number need not meet the checklist's limit.
+- **Refresh** only when a change is meant to move a number, and say why in the commit. Look at the diff of the baseline.
+- **Privacy:** the skin's texture is removed from the GLB before anything loads it (`tools/realism/glb.ts`: only the
+  synthetic eye and hair images survive), so the uploaded `realism` artifact (numbers and clay renders, 14 days) can't
+  show Owyn's skin, even from a public repo.
+- **Anchors:** in place of face landmarks, fixed vertex numbers of the shared head template
+  (`data/art/realism-anchors.json`). If the topology changes, the smoke says so: run `npx tsx tools/realism/anchors.ts`
+  (needs the likeness suite's Python env, clay renders only), then refresh the baseline.
+- **Not the same numbers as the suite:** other renderer paths, camera targets and no OpenCV. Compare the smoke only with
+  its own baseline.
 
 **Stored in git:** run id, date, GLB sha256, client commit, renderer, metrics, noise, verdicts, ratings. **Never:** images,
 crops, landmarks, embeddings, or the judge's prose (it describes his face).
@@ -388,7 +423,7 @@ twice the noise on a blocking check fails; others warn.
 1. all blocking checks pass on the exact file (sha256) with current client code, or carry a written waiver;
 2. nothing that passed on the live head now fails;
 3. shape keys, budgets and lip-sync evaluation pass ([pipeline.md](pipeline.md));
-4. the clay smoke baseline is updated in the same commit;
+4. the [CI smoke](#ci-smoke) baseline is updated in the same commit;
 5. Owyn has seen it in the client, on a phone and a desktop, and approved it on the bead.
 
 The live a9 does not pass today, so the gate starts with "no worse than a9" and tightens as heads improve.
@@ -419,7 +454,7 @@ for the inner loop, with the full suite only for accepted rounds, is the first t
 | 1 | **Owyn:** controlled photo set; close-ups | owyn-9ah.10, owyn-9ah.43 | - |
 | 2 | Rating page (built); **Owyn:** first session | owyn-9ah.66, owyn-9ah.67 | - |
 | 2 | Repeatable suite job with stored noise | owyn-9ah.71 | - |
-| 2 | CI clay smoke | owyn-9ah.70 | - |
+| 2 | CI clay smoke | owyn-9ah.70 | done |
 | 2 | **Owyn:** higher-detail scan | owyn-9ah.74 | - |
 | 3 | Local VLM judge, calibrated | owyn-9ah.69 | .65, .67 |
 | 3 | Loop runner | owyn-9ah.72 | .64, .71 |

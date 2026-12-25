@@ -376,3 +376,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   ch/sh and stress stay hard limits in the fit.
 - **No corrective shapes**: measured, blending wasn't the problem.
 - **`owyn` is the new one and stays the default; `owyn-1` keeps the first fit** until he has compared them.
+
+## 2026-12-24: CI checks the head in clay against its own numbers (owyn-9ah.70)
+
+- **A regression baseline, not the checklist limits:** the live head fails several limits, so CI only fails on a move in
+  the bad direction beyond the noise band.
+- **The skin texture is cut out of the GLB before loading** instead of trusting the clay render path: the repo is public
+  and the run uploads images.
+- **Vertex numbers of the shared template replace face landmarks** (no MediaPipe or Python in CI).
+- **The image waits for the smoke**, so a regression is never published; it takes about 2 minutes beside the checks.
