@@ -99,6 +99,30 @@ def test_patches():
     assert r["clean"]["lips.bare"] < .05 and r["bare"]["lips.bare"] > .8
 
 
+def test_detail():
+    """Folds and spots on a skin against the same strength spread evenly, and against other folds."""
+    n, mm = 700, R.DETAIL_MM
+    yy, xx = np.mgrid[0:n, 0:n]
+    G = lambda x, s: cv2.GaussianBlur(x.astype(np.float32), (0, 0), s / mm)
+    unit = lambda x: x / x.std()
+    grain = lambda: .02 * unit(G(rng.normal(size=(n, n)), .3))
+
+    def folds():
+        a = np.zeros((n, n), np.float32)
+        for x, y, t in zip(rng.uniform(80, n - 80, 45), rng.uniform(80, 420, 45), rng.uniform(-.5, .5, 45)):
+            cv2.line(a, (int(x), int(y)), (int(x + 70 * np.cos(t)), int(y + 70 * np.sin(t))), -1, 4, cv2.LINE_AA)
+        return .5 * G(a, .3)
+    reg = {"eye": (yy > 80) & (yy < 420) & (xx > 80) & (xx < n - 80), "cheek": yy > 500}
+    lines = folds()
+    skin = lines + grain()
+    again = np.roll(lines, (4, -5), (0, 1)) + grain()
+    even = np.where(yy < 450, 2.5, 1) * grain()
+    a, b = R.skin_detail(skin, reg)["eye"], R.skin_detail(even, reg)["eye"]
+    m = {k: R.same_structure(skin, v, reg)["eye"] for k, v in {"moved": again, "other": folds() + grain(), "even": even}.items()}
+    print("detail folds", {k: round(v, 2) for k, v in a.items()}, "\n       even", {k: round(v, 2) for k, v in b.items()}, "\n       match", {k: round(v, 2) for k, v in m.items()})
+    assert a["spread"] > 1.4 * b["spread"] and b["pore"] > 2 and m["moved"] > .7 > .45 > max(m["other"], m["even"])
+
+
 if __name__ == "__main__":
     for k, t in list(globals().items()):
         if k.startswith("test_"):

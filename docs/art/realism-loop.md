@@ -134,6 +134,50 @@ Runs `b6-a9`, `b6-a10`, `b6-b5`, `b6-final` (2026-12-24, client with strand brow
 - b6 passes every skin check. Its one blocking failure is `beard.height` (2.0 mm, limit 3), which every head fails since the
   default beard was shortened. Eye aperture (0.19, limit 0.15) still fails, as on b5.
 
+### b8 result
+
+Owyn on b6 and b7: "less blocky, but now is a little too smooth and doesn't really look like me". The checklist had passed that
+skin. Two reasons (owyn-9ah.94): nothing measured whether the skin was *his*, and `block` allowed almost no detail stronger than
+plain cheek skin, while 23-54 % of the skin around his eyes in the photos is. The limit itself pushed b6 toward smooth.
+
+New checks compare the unlit base colour with the three front photos, region by region (`detail.*` in
+[likeness-tests.md](likeness-tests.md#realism-real)):
+
+| Check | Limit | Photos among themselves | a9 | b5 | b6 | b7 | b8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **`skin.lids.detail`** | ±0.6 | -1.45 to 0.56 | ✗ 1.11 | 0.42 | ✗ -1.03 | ✗ -1.03 | -0.37 |
+| **`skin.underEye.detail`** | ±0.6 | -0.13 to 0.08 | 0.33 | -0.05 | ✗ -1.13 | ✗ -1.12 | -0.12 |
+| **`skin.crowsFeet.detail`** | ±0.6 | -1.29 to 1.18 | 0.24 | -0.39 | ✗ -1.70 | ✗ -1.73 | -0.36 |
+| **`skin.canthus.detail`** | ±0.6 | -0.32 to 0.35 | 0.04 | -0.19 | ✗ -1.50 | ✗ -1.52 | -0.53 ~ |
+| **`skin.corners.detail`** | ±0.6 | -0.26 to 0.23 | ✗ 0.75 | ✗ -0.87 | ✗ -1.49 | ✗ -1.42 | -0.45 |
+| `skin.lips.detail` | ±0.6 | -1.10 to 0.95 | -0.04 | -0.20 | -0.60 ~ | ✗ -0.66 ~ | -0.46 ~ |
+| `skin.lipBorder.detail` | ±0.6 | -1.05 to 1.44 | ✗ 0.90 ~ | 0.24 | ✗ -0.69 ~ | ✗ -0.73 ~ | -0.46 ~ |
+| `skin.underBeard.detail` | ±0.6 | hidden by hair | ✗ 1.65 | -0.47 | -0.43 | -0.41 | -0.46 |
+| **`skin.eyes.even`** | ≥ -0.6 | worst photo -0.32 | -0.13 | -0.14 | ✗ -1.06 | ✗ -1.16 | -0.50 |
+| **`skin.eyes.match`** | ≥ 0.4 | 0.52 (mirrored 0.39) | 0.58 | 0.51 | ✗ 0.10 | ✗ 0.09 | 0.54 |
+| **`skin.canthus.match`** | ≥ 0.6 | 0.78 (mirrored 0.40) | 0.82 | 0.82 | ✗ -0.31 | ✗ -0.29 | 0.79 |
+
+Detail: 0 = as strong as in his photos, -1 = half. Runs `b6-*`, `detail-b7`, `detail-b8`.
+
+- **Blur doesn't set the target.** Each photo's detail is divided by its own cheek's, so sharpness, noise and exposure cancel.
+- **Match is scored without its best photo.** Every head is textured from one of the three, and must fit the other two as well as they
+  fit each other. Against only the two photos b8 was not built from, the eye regions score 0.52 and 0.57 (its own source: 0.82).
+- **How much of a likeness the photos can prove.** Two photos of him agree where folds are 1-6 mm wide, and hardly at all on
+  pores. A photo's mirror image scores almost as well as the photo itself except at the inner eye corners, so only that
+  region says "Owyn" by itself; the average over the eyes says "folds where real ones are". On the lips, lip border and mouth corners
+  the photos don't agree better than their mirror images (0.2-0.4 both ways), so `match` is recorded there but isn't a check. b8 matches
+  poorly at the mouth corners (about 0): that is Owyn's to judge.
+- **Hair in the way.** On the lids, lip border and mouth corners the target is the photos' least hairy quarter. Philtrum and chin
+  are covered completely, so they only have to be as detailed as his cheek.
+- **`block` around the eyes and on the lips** now counts strong detail only beyond the strongest of his photos. Flat patches, colour
+  steps and odd colours keep their limits; a9, a10 and b5 still fail.
+- **Noise:** b6 and b7 have the same skin. Their detail scores differ by at most 0.07 and `lips.outlier` by 0.08, because the
+  landmarks move.
+
+b8 passes every skin check (45 of 54 checks; b7 34). Its one blocking failure is `beard.height`, as on every head. Against b7 the suite
+also flags 11 metrics on lids, lip edge, hair and brows; geometry and hair are identical, so those come from the landmarks and the
+stronger skin lines. `eyes.aperture` (0.15) sits on its limit; b5 and b6 scored 0.18-0.19.
+
 ### Why the beard still reads as painted
 
 Baseline for the rebuild (owyn-9ah.62). Clay renders of b2 show the same: flat felt-like shells, dithered triangular
@@ -260,6 +304,7 @@ How it catches what Owyn saw:
 | Dithered, speckled edge | `beard.edgeSpecks`, `beard.edgeJag` (teeth along mesh triangles), `beard.edgeWidth` |
 | Beard floats on the face | `beard.contactShadow` |
 | Blocky, oddly coloured eyes and mouth | `skin.periocular.*`, `skin.perioral.*`, `skin.lips.*` |
+| Too smooth, not like him | `skin.<region>.detail`, `skin.eyes.even` (generated noise is spread too evenly), `skin.eyes.match`, `skin.canthus.match` |
 | "Terrible" skin | `skin.pores`, `skin.saturation`, `skin.redBlotch`, `skin.regionTone`, `skin.bakedShade`, `perc.*`, `hist.*` |
 
 ## Data needed

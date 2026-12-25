@@ -16,6 +16,7 @@ Keys (`real.*`, lower is better unless noted; signed values end in `.d`, `.log2`
   perc.{lpips,dists}.<area>        landmark-warped onto the photo, exposure and white balance matched
   beard.*, albedo.*, eyes.*        see measure_beard, measure_albedo, measure_eyes
   patch.*                          see measure_patches
+  detail.*                         see measure_detail
 """
 import json, os, sys, warnings
 import numpy as np
@@ -594,6 +595,111 @@ def measure_patches(eyes, mouth):
     return out
 
 
+DETAIL_V, DETAIL_MM = 1, .15   # bump when the photos' side of detail.* changes; mm per pixel of the common frame
+DETAIL_BANDS = {"fine": (.35, .7), "pore": (.7, 1.4), "mid": (1.4, 2.8)}
+HAIRY = ("lids", "lipBorder", "corners", "philtrum", "chin")   # lashes, moustache and beard cross the skin in the photos
+
+
+def skin_detail(x, reg):
+    """Per region of a log-luminance image: strength per band relative to the cheek of the same image (median of the local
+    RMS, so a few lashes don't count; blur and noise of the image drop out), the same in the quarter of the region with the
+    least, and `spread`: how unevenly the detail is laid out (p90 - p10 of log local energy)."""
+    G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s / DETAIL_MM)
+    loc = lambda a: np.sqrt(np.maximum(G(a * a, 1.0), 1e-10))
+    E = {b: loc(G(x, s0) - G(x, s1)) for b, (s0, s1) in DETAIL_BANDS.items()}
+    e = np.log(loc(G(x, .35) - G(x, 1.4)))
+    out = {}
+    for r, m in reg.items():
+        o = {b: float(np.median(v[m]) / np.median(v[reg["cheek"]])) for b, v in E.items()}
+        o |= {f"{b}.low": float(np.percentile(v[m], 25) / np.median(v[reg["cheek"]])) for b, v in E.items()}
+        out[r] = {**o, "spread": float(np.subtract(*np.percentile(e[m], [90, 10])))}
+    return out
+
+
+def same_structure(ref, x, reg):
+    """Correlation per region of the 1.2-3 mm structure (folds, creases, marks) after moving x onto ref; the contrast is
+    evened out over 3 mm first, so light and strength don't count, only where the lines are."""
+    import facemap as fm
+    G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s / DETAIL_MM)
+
+    def lines(a):
+        d = G(a, 1.2) - G(a, 3.0)
+        r = np.sqrt(G(d * d, 3.0))
+        return d / np.maximum(r, np.median(r))
+    a, b = lines(ref), lines(fm.shift(x, fm.align(ref, x, DETAIL_MM)))
+    return {r: float(np.corrcoef(a[m], b[m])[0, 1]) for r, m in reg.items()}
+
+
+def measure_detail(inp, cache):
+    """Is it his skin around the eyes and mouth (owyn-9ah.94)? The unlit base colour of the close-ups against the front photos
+    (within 15 deg), all in the frame of the first one. Per region:
+      level     detail strength against the photos' median (log2, mean of three bands from 0.35 to 2.8 mm; < 0 = too smooth);
+                where hair covers the skin, against the photos' least hairy quarter
+      even      spread of the detail over the region against the photos (log2; < 0 = more evenly spread than real skin is,
+                which is what generated noise looks like)
+      match     correlation of the 1.2-3 mm structure with the photos, without the photo it matches best: heads are textured
+                from one of these, and must match the others too. photo.*.match is what the photos score among themselves,
+                photo.*.mirror what a photo scores against the others' mirror images (any similar face)."""
+    import facemap as fm
+    names = [n for n, p in inp["pairs"].items() if abs(p["yaw"]) < 15]   # fixed order: the solved yaw moves with every head
+    if len(names) < 3:
+        return {}
+    X, flm = {}, None
+    for n in names:
+        im = fm.photo(os.path.join(inp["photoDir"], next(f for f in inp["photoFiles"] if f.startswith(n))))
+        lm, mm = fm.photo_landmarks(inp["pairs"][n], im.shape[1])
+        if flm is None:
+            flm, size = fm.frame(lm, mm, DETAIL_MM)
+        X[n] = fm.log_lum(fm.pull(im, fm.warp(flm, lm, size), DETAIL_MM / mm))
+    reg = fm.regions(flm, size, DETAIL_MM)
+    head = []
+    for v in (inp["fixed"]["cu-eyes"], inp["fixed"]["cu-mouth"]):
+        lm = np.array([p if p else [np.nan] * 2 for p in v["lm"][:468]], float)
+        lm[(lm < 0).any(1) | (lm > 900).any(1)] = np.nan   # beyond the picture
+        head.append(fm.log_lum(fm.pull(read(v["files"]["albedo"]), fm.warp(flm, lm, size), DETAIL_MM / v["mmPx"])))
+    eyes_half = np.mgrid[0:size, 0:size][0] < flm[4][1]
+    head = np.where(eyes_half, *head)
+    c = json.load(open(cache)) if os.path.exists(cache) else {}
+    if c.get("names") != names or c.get("v") != DETAIL_V:
+        m = fm.warp(flm, (flm * [-1, 1] + [size - 1, 0])[fm.mirror_ids(flm)], size)
+        mir = {n: cv2.remap(x[:, ::-1], m[..., 0], m[..., 1], cv2.INTER_LINEAR) for n, x in X.items()}
+        both = [(a, b) for a in names for b in names if a != b]
+        c = {"v": DETAIL_V, "names": names, "stats": {n: skin_detail(x, reg) for n, x in X.items()},
+             "match": [same_structure(X[a], X[b], reg) for a, b in both], "mirror": [same_structure(X[a], mir[b], reg) for a, b in both]}
+        json.dump(c, open(cache, "w"))
+    # share of each area with detail far stronger than the cheek's, as measure_patches counts it
+    G = lambda a, q: cv2.GaussianBlur(a, (0, 0), q / DETAIL_MM)
+    area = fm.patch_areas(flm, size, DETAIL_MM)
+
+    def strong(x):
+        e = np.sqrt(np.maximum(G((G(x, .15) - G(x, .6)) ** 2, .8), 1e-10))
+        e = e / np.median(e[reg["cheek"]])
+        return {r: float((e[m] > 2.5).mean()) for r, m in area.items()}
+    st = skin_detail(head, reg)
+    hits = [same_structure(X[n], head, reg) for n in names]
+    out = {f"{r}.strong": v for r, v in strong(head).items()}
+    for r in area:
+        out |= {f"photo.{r}.strong{i}": strong(x)[r] for i, x in enumerate(X.values())}
+    for r in reg:
+        P = [c["stats"][n][r] for n in names]
+        q = ".low" if r in HAIRY else ""
+        lv = [np.log2(st[r][b] / np.median([p[b + q] for p in P])) for b in DETAIL_BANDS]
+        out[f"{r}.level"] = float(np.mean(lv))
+        for b, x in zip(DETAIL_BANDS, lv):
+            out[f"{r}.{b}"] = float(x)
+        if r in ("philtrum", "chin"):   # nothing of the skin shows in the photos: at least as detailed as his cheek
+            out[f"{r}.bare"] = float(np.mean([np.log2(st[r][b]) for b in DETAIL_BANDS]))
+        out[f"{r}.even"] = float(np.log2(st[r]["spread"] / np.median([p["spread"] for p in P])))
+        out[f"{r}.match"] = float(np.mean(sorted(h[r] for h in hits)[:-1]))
+        out[f"photo.{r}.match"] = float(np.mean([h[r] for h in c["match"]]))
+        out[f"photo.{r}.mirror"] = float(np.mean([h[r] for h in c["mirror"]]))
+        # the photo furthest from the others' median, each way: what "like his photos" allows
+        dev = [np.mean([np.log2(p[b + q] / np.median([o[b + q] for o in P if o is not p])) for b in DETAIL_BANDS]) for p in P]
+        out[f"photo.{r}.levelMin"], out[f"photo.{r}.levelMax"] = float(min(dev)), float(max(dev))
+        out[f"photo.{r}.evenMin"] = float(min(np.log2(p["spread"] / np.median([o["spread"] for o in P if o is not p])) for p in P))
+    return out
+
+
 # ---- driver ----------------------------------------------------------------------------------------------------
 def med(v):
     v = [x for x in v if x is not None and np.isfinite(x)]
@@ -711,6 +817,8 @@ def main():
     if all(v and "albedo" in v["files"] for v in cu):   # runs from before owyn-9ah.90 lack these renders
         for k, v in measure_patches(*cu).items():
             out[f"patch.{k}"] = v
+        for k, v in measure_detail(inp, sys.argv[3].replace(".json", "-detail.json")).items():
+            out[f"detail.{k}"] = v
     for k, v in (inp.get("head") or {}).items():
         if isinstance(v, (int, float)):
             out[f"head.{k}"] = v

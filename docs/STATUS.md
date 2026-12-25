@@ -35,6 +35,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   before/after in `owyn.ai-assets/review/expressions-rig/`. Automatic expressions stay opt-in until he approves.
 - `head-owyn-b9` (b7 + a smile that pulls outward, owyn-vwb.31) and the scene editor's Face pulls: review owyn-7av; clay before/after in
   `owyn.ai-assets/review/face-pulls/`.
+- `head-owyn-b8` (b7 with his own skin detail around the eyes and mouth; owyn-9ah.94): review owyn-9ah.98.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
 - Persona: remaining gaps (owyn-vwb.6); knowledge corpus (owyn-5v7.13).
 - Kiosk shell (`kiosk/`): needs real hardware (owyn-jbm.10).
@@ -43,8 +44,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
-- Realism (`docs/art/realism-loop.md`): b6 passes every skin check, now including eyes and mouth; `beard.height` is its last blocking
-  failure (owyn-9ah.90).
+- Realism (`docs/art/realism-loop.md`): b8 passes every skin check, now including whether the eyes and mouth have his detail; `beard.height` is its last blocking
+  failure (owyn-9ah.94).
 
 ## Waiting on Owyn
 

@@ -18,6 +18,22 @@ describe('realism checklist', () => {
     for (const id of ['skin.periocular.block', 'skin.periocular.chroma', 'skin.perioral.block', 'skin.lips.bare']) expect(row(id, [m])).toMatchObject({ pass: false, check: { block: true } });
   });
 
+  // b6's own numbers (owyn-9ah.94): Owyn found it too smooth and not like him
+  it('fails the smooth, generated eye skin of b6', () => {
+    const m = {
+      'real.detail.underEye.level': -1.08, 'real.detail.canthus.level': -1.48, 'real.detail.underEye.even': -0.99, 'real.detail.crowsFeet.even': -1.11, 'real.detail.canthus.even': -1.4,
+      'real.detail.lids.match': 0.25, 'real.detail.underEye.match': 0.33, 'real.detail.crowsFeet.match': 0.13, 'real.detail.canthus.match': -0.32,
+    };
+    for (const id of ['skin.underEye.detail', 'skin.canthus.detail', 'skin.eyes.even', 'skin.eyes.match', 'skin.canthus.match']) expect(row(id, [m])).toMatchObject({ pass: false, check: { block: true } });
+  });
+
+  it('allows detail as strong as in his photos, not stronger', () => {
+    const m = { 'real.patch.periocular.block': 0.2, 'real.patch.periocular.flat': 0, 'real.detail.photo.periocular.strong0': 0.5, 'real.detail.photo.periocular.strong1': 0.23 };
+    expect(row('skin.periocular.block', [{ ...m, 'real.detail.periocular.strong': 0.3 }]).pass).toBe(true);
+    expect(row('skin.periocular.block', [{ ...m, 'real.detail.periocular.strong': 0.7 }]).pass).toBe(false);
+    expect(row('skin.periocular.block', [{ 'real.patch.periocular.block': 0.2 }]).pass).toBe(false);
+  });
+
   it('averages runs of one head and marks a value near its limit', () => {
     const r = row('beard.height', [{ 'real.beard.parallax.heightMm': 2.8 }, { 'real.beard.parallax.heightMm': 4.2 }]);
     expect(r).toMatchObject({ value: 3.5, pass: true, marginal: true });

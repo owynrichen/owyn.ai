@@ -29,6 +29,16 @@ const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
 const maxAbs = (v: number[]) => Math.max(...v.map(Math.abs));
 const cross = (rs: string[], ch: string, bs: string[]) => rs.flatMap((r) => bs.map((b) => `real.tex.${r}.${ch}.${b}.log2`));
 const PATCH = { periocular: 'around the eyes', perioral: 'around the mouth', lips: 'lips' };
+const DETAIL = { lids: 'upper lids', underEye: 'under the eyes', crowsFeet: "crow's feet", canthus: 'inner eye corners', corners: 'mouth corners', lips: 'lips', lipBorder: 'lip border' };
+const EYES = ['lids', 'underEye', 'crowsFeet', 'canthus'];
+/** Detail missing, plus what is strong beyond the strongest of his photos (real lid folds and lip lines are far stronger than
+ * cheek skin). Around the mouth, and in runs from before owyn-9ah.94, everything far stronger than the cheek counts. */
+const blocks = (r: string) => (m: Nums) => {
+  const flat = get(m, `real.patch.${r}.flat`), strong = get(m, `real.detail.${r}.strong`);
+  const photos = [0, 1, 2].map((i) => get(m, `real.detail.photo.${r}.strong${i}`)).filter((x): x is number => x !== null);
+  if (r === 'perioral' || flat === null || strong === null || !photos.length) return get(m, `real.patch.${r}.block`);
+  return flat + Math.max(0, strong - Math.max(...photos));
+};
 const BARE = ['cheek', 'nose', 'underEye'];
 
 /** Limits: log2 ratios to the photos allow what the photos differ by among themselves; perceptual and histogram scores
@@ -45,11 +55,21 @@ export const CHECKS: Check[] = [
   // eyes and mouth, base colour only (owyn-9ah.90); limits sit between his clean cheek (block and
   // outlier under 0.02, chroma 2.5 on a9, a10, b5) and what those heads score here; lips also get their own red border
   ...(['periocular', 'perioral', 'lips'] as const).flatMap((r): Check[] => [
-    { id: `skin.${r}.block`, what: `${PATCH[r]}: area with detail missing or far too strong (fill, blur, hair, hard edges)`, value: (m) => get(m, `real.patch.${r}.block`), max: r === 'lips' ? 0.15 : 0.05, block: true, noise: 0.01 },
+    { id: `skin.${r}.block`, what: `${PATCH[r]}: area with detail missing or far too strong (fill, blur, hair, hard edges)`, value: blocks(r), max: r === 'lips' ? 0.15 : 0.05, block: true, noise: 0.01 },
     { id: `skin.${r}.chroma`, what: `${PATCH[r]}: colour steps (a*b* gradient p95, per mm)`, value: (m) => get(m, `real.patch.${r}.chroma`), max: r === 'lips' ? 5.5 : 4, block: true, noise: 0.1 },
-    { id: `skin.${r}.outlier`, what: `${PATCH[r]}: area with odd colours`, value: (m) => get(m, `real.patch.${r}.outlier`), max: 0.05, block: true, noise: 0.01 },
+    { id: `skin.${r}.outlier`, what: `${PATCH[r]}: area with odd colours`, value: (m) => get(m, `real.patch.${r}.outlier`), max: 0.05, block: true, noise: r === 'lips' ? 0.08 : 0.01 },
   ]),
-  { id: 'skin.lips.bare', what: 'lips no redder than the cheek (share of area)', value: (m) => get(m, 'real.patch.lips.bare'), max: 0.1, block: true, noise: 0.01 },
+  { id: 'skin.lips.bare', what: 'lips no redder than the cheek (share of area)', value: (m) => get(m, 'real.patch.lips.bare'), max: 0.1, block: true, noise: 0.04 },
+  // is it his skin there (owyn-9ah.94)? Limits: the usual 0.6 for ratios to photos; `match` has to beat what a photo scores
+  // against the others' mirror images (0.39 over the eye regions, 0.40 at the inner corners; photos among themselves 0.52, 0.78)
+  ...Object.entries(DETAIL).map(([r, what]): Check => ({
+    id: `skin.${r}.detail`, what: `${what}: detail 0.35-2.8 mm vs photos (log2; < 0 = too smooth, > 0 = too rough)`, value: (m) => get(m, `real.detail.${r}.level`),
+    min: -0.6, max: 0.6, block: !r.startsWith('lip'), noise: r.startsWith('lip') ? 0.46 : 0.09,
+  })),
+  { id: 'skin.underBeard.detail', what: 'philtrum and chin: detail vs his cheek (log2; hair hides them in the photos)', value: over(['philtrum', 'chin'].map((r) => `real.detail.${r}.bare`), (v) => Math.min(...v)), min: -0.6, max: 0.6 },
+  { id: 'skin.eyes.even', what: 'around the eyes: detail spread as unevenly as real skin (log2 vs photos; < 0 = uniform, generated)', value: over(EYES.slice(1).map((r) => `real.detail.${r}.even`), mean), min: -0.6, block: true, noise: 0.05 },
+  { id: 'skin.eyes.match', what: 'around the eyes: folds and marks where his are (correlation with photos not used for the head)', value: over(EYES.map((r) => `real.detail.${r}.match`), mean), min: 0.4, block: true, noise: 0.02 },
+  { id: 'skin.canthus.match', what: 'inner eye corners: the same', value: (m) => get(m, 'real.detail.canthus.match'), min: 0.6, block: true, noise: 0.02 },
   { id: 'beard.strands', what: 'strand coherence, chin from the front', value: (m) => get(m, 'real.beard.neutral.front.strandCoh'), min: 0.45, block: true, noise: 0.013 },
   { id: 'beard.contrast', what: 'beard L* contrast 0.35-1.4 mm, chin and jaw, vs photos (log2; < 0 = flat)', value: over(cross(['chin', 'jaw'], 'L', ['fine', 'pore']), mean), min: -0.4, max: 0.6, block: true, noise: 0.052 },
   { id: 'beard.height', what: 'apparent height under a 6 deg turn (mm)', value: (m) => get(m, 'real.beard.parallax.heightMm'), min: 3, block: true, noise: 0.26 },

@@ -6,7 +6,7 @@ How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/
 
 **Current heads** (details in [STATUS](../STATUS.md)): `head-owyn-a9` is live as `public/models/head.glb`. b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig) and b9 (= b7 + a smile that pulls outward) are the current candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) and b9 (= b7 + a smile that pulls outward) are the current candidates. The per-head sections below are a history, written when each was a
 candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -437,3 +437,25 @@ rebuilds up to 11-15 mm around the eyes and 9-14 mm around the lips with feather
 Then `head_b5_build.py` with `SRC` head-owyn-b5 and `ASSET` head-owyn-b6, fix, optimise and check. GLB 3.60 MB; every other
 stream, the mouth holes and the lip-sync evaluation are identical to b5's. Scores:
 [realism-loop.md](realism-loop.md#b6-result).
+
+## head-owyn-b8: his own detail around the eyes and mouth (2026-12-24)
+
+b7 with only the skin image changed, inside b6's masks (extended to 2-4 mm from the nostrils, where b5's moustache hairs were left on the skin; owyn-9ah.94). All 364 geometry, key and attribute streams of the raw GLB are
+identical to b7's, and so are the mouth holes (0 px) and the lip-sync evaluation. b6 kept the photo's detail only where it was as weak as
+on the cheek, which removed lid folds, crow's feet and creases and put even noise in their place.
+
+`tools/blender/head_b8_texture.py <share root>` (Mac, 2.5 minutes) re-runs b6's script, checks that it reproduces b6, then:
+
+- **Source:** the front photo's HEIC, decoded losslessly to `Head/png/` on the share, instead of the JPEG crop, so there are no 16 px
+  colour blocks to hide. It is placed by the a2 projection, so it lines up with the rest of the face. A second photo of the same
+  session is averaged in (up to 35 %) where the two agree, which lowers noise. Nothing is mirrored or averaged left to right.
+- **Bands:** b6's colour stays above 6 mm. Below that the photo's lightness replaces b6's, plus part of its colour. Brightening is
+  limited more than darkening, because shine is light and folds are dark.
+- **Hair:** lashes, brow and beard hairs are found as thin dark lines, only where hair grows, and filled from the skin between them.
+  Generated grain is used only there. Around the lips, under the beard, b6's skin keeps half its share.
+- **Lips:** his lines come back as light and dark; the colour above 2.5 mm stays b6's.
+- The other two front photos are held out for the checks.
+
+Then `head_b5_build.py` with `SRC` head-owyn-b7 and `ASSET` head-owyn-b8, fix, optimise and check. GLB 3.79 MB, sha256 `01bebfba3817`.
+There is no separate b6 with this skin, since b7 is b6 plus the rig. The hidden faces that share texels with the lips and lids
+(owyn-9ah.92) still do: visible faces are painted last, as in b6. Scores: [realism-loop.md](realism-loop.md#b8-result).

@@ -435,3 +435,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   moustache and hairline are drawn as Owyn reviewed them. Owyn's look defaults are unchanged.
 - The contact-shadow check (1 L*) isn't reached: the metric counts anything darker than ~3 L* as hair, so only a wide
   halo would pass it. We kept a local shadow.
+
+## 2026-12-24: his real skin detail returns around the eyes and mouth (owyn-9ah.94)
+
+- **Replaces "no photo colour on lips and lids"** (owyn-9ah.90) for everything under 6 mm: Owyn found the generated skin too smooth and
+  not like him. The lossless photo and hair removal take care of what made it look blocky; broad colour stays b6's.
+- **One session's photos build the skin, the other front photos judge it.** Blending all of them would leave nothing independent to
+  check the likeness with.
+- **Detail is judged against his photos, not against his cheek**, and "too smooth" blocks publishing as well as "too rough".
