@@ -45,11 +45,28 @@ export function parseRobots(txt: string, agent = ROBOTS_AGENT): Array<{ allow: b
   return (mine.length ? mine : groups.filter((g) => g.agents.includes('*'))).flatMap((g) => g.rules);
 }
 
+/** robots.txt path match: `*` is any run of characters, a final `$` anchors the end. Linear: the site writes the pattern */
+function globMatches(pattern: string, path: string): boolean {
+  const anchored = pattern.endsWith('$');
+  const parts = (anchored ? pattern.slice(0, -1) : pattern).split('*');
+  const first = parts.shift()!;
+  if (!path.startsWith(first)) return false;
+  if (!parts.length) return !anchored || path.length === first.length;
+  const last = anchored ? parts.pop()! : '';
+  let at = first.length;
+  for (const p of parts) {
+    const i = path.indexOf(p, at);
+    if (i < 0) return false;
+    at = i + p.length;
+  }
+  return !anchored || (path.length - last.length >= at && path.endsWith(last));
+}
+
 export function robotsAllows(rules: Array<{ allow: boolean; path: string }>, path: string): boolean {
   let best: { allow: boolean; len: number } | null = null;
   for (const r of rules) {
-    const re = new RegExp('^' + r.path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\\\$$/, '$'));
-    if (re.test(path) && (!best || r.path.length > best.len || (r.path.length === best.len && r.allow))) best = { allow: r.allow, len: r.path.length };
+    if (best && (r.path.length < best.len || (r.path.length === best.len && !r.allow))) continue;
+    if (globMatches(r.path, path)) best = { allow: r.allow, len: r.path.length };
   }
   return best ? best.allow : true;
 }
@@ -74,20 +91,80 @@ async function allowedByRobots(url: URL, signal: AbortSignal, timeoutMs: number)
   return robotsAllows(entry.rules, url.pathname + url.search);
 }
 
-/** Readable text from HTML without a DOM: drops scripts, styles, navigation and markup; prefers <article>/<main>. */
+/** dropped with everything inside; the RAW ones hold text, not markup, so only their own end tag closes them */
+const DROP = new Set(['script', 'style', 'noscript', 'svg', 'template', 'iframe', 'head', 'nav', 'footer', 'header', 'aside', 'form', 'button', 'select']);
+const RAW = new Set(['script', 'style', 'title', 'textarea', 'iframe']);
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+/** hidden elements are a classic injection hiding place */
+const HIDDEN = /(?<!:\s*)(?<![\w-])hidden(?![\w-])|aria-hidden\s*=\s*["']?true|display\s*:\s*none|visibility\s*:\s*hidden/i;
+
+/**
+ * Readable text from HTML without a DOM: drops scripts, styles, navigation, hidden elements and markup; prefers
+ * <article>/<main>. One forward pass: a page is hostile input, and lazy regexes over it can take minutes.
+ */
 export function htmlToText(html: string): { title: string; text: string } {
-  const title = decode(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '').trim();
-  let body = html.replace(/<!--[\s\S]*?-->/g, ' ');
-  for (const tag of ['script', 'style', 'noscript', 'svg', 'template', 'iframe', 'head', 'nav', 'footer', 'header', 'aside', 'form', 'button', 'select'])
-    body = body.replace(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`, 'gi'), ' ');
-  // hidden elements are a classic injection hiding place
-  body = body.replace(/<(\w+)[^>]*(?:hidden|display\s*:\s*none|visibility\s*:\s*hidden|aria-hidden="true")[^>]*>[\s\S]*?<\/\1>/gi, ' ');
-  const main = /<article\b[\s\S]*?<\/article>/i.exec(body)?.[0] ?? /<main\b[\s\S]*?<\/main>/i.exec(body)?.[0] ?? body;
-  const text = decode(
-    main
-      .replace(/<(br|\/p|\/div|\/h\d|\/li|\/tr)[^>]*>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  )
+  let title = '';
+  const out: string[] = [];
+  /** the dropped element being skipped, and how many of the same name are open inside it */
+  let skip = '';
+  let depth = 0;
+  /** the first <article> and <main>: where their text starts and ends in `out` */
+  const areas: Record<string, { from: number; to: number; open: number }> = {};
+  const tag = /<(\/?)([a-z][\w:-]*)/iy;
+  for (let at = 0; at < html.length; ) {
+    const lt = html.indexOf('<', at);
+    if (!skip) out.push(html.slice(at, lt < 0 ? undefined : lt));
+    if (lt < 0) break;
+    if (html.startsWith('<!--', lt)) {
+      const end = html.indexOf('-->', lt + 4);
+      if (end < 0) break;
+      at = end + 3;
+      continue;
+    }
+    tag.lastIndex = lt;
+    const m = tag.exec(html);
+    if (!m && !/[!?/]/.test(html[lt + 1] ?? '')) {
+      if (!skip) out.push('<');
+      at = lt + 1;
+      continue;
+    }
+    const gt = html.indexOf('>', lt);
+    if (gt < 0) break;
+    at = gt + 1;
+    if (!m) continue;
+    const closing = !!m[1];
+    const name = m[2]!.toLowerCase();
+    if (!closing && RAW.has(name)) {
+      const close = new RegExp(`</${name}`, 'gi');
+      close.lastIndex = at;
+      const end = close.exec(html)?.index ?? html.length;
+      if (name === 'title' && !title) title = decode(html.slice(at, end)).trim();
+      at = end;
+      continue;
+    }
+    if (skip) {
+      if (name === skip) depth += closing ? -1 : 1;
+      if (!depth) skip = '';
+      continue;
+    }
+    const attributes = html.slice(lt + m[0].length, gt);
+    if (!closing && !VOID.has(name) && !attributes.endsWith('/') && (DROP.has(name) || HIDDEN.test(attributes))) {
+      skip = name;
+      depth = 1;
+      out.push(' ');
+      continue;
+    }
+    if (name === 'article' || name === 'main') {
+      const a = areas[name];
+      if (!closing) {
+        if (!a) areas[name] = { from: out.length, to: -1, open: 1 };
+        else a.open++;
+      } else if (a && a.to < 0 && !--a.open) a.to = out.length;
+    }
+    out.push(name === 'br' || (closing && /^(p|div|h\d|li|tr)$/.test(name)) ? '\n' : ' ');
+  }
+  const area = [areas.article, areas.main].find((a) => a && a.to >= 0);
+  const text = decode((area ? out.slice(area.from, area.to) : out).join(''))
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*/g, '\n')
     .trim();

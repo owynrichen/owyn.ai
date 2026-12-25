@@ -104,6 +104,44 @@ describe('fetch_page', () => {
     expect(text).not.toMatch(/menu|x\(\)|secret/);
   });
 
+  it('matches robots.txt wildcards and end anchors', () => {
+    const blocks = (rule: string, path: string) => !robotsAllows(parseRobots(`User-agent: *\nDisallow: ${rule}`), path);
+    expect(blocks('/*.pdf$', '/a/b.pdf')).toBe(true);
+    expect(blocks('/*.pdf$', '/a/b.pdf?x')).toBe(false);
+    expect(blocks('/a*b*c', '/a--b--c/d')).toBe(true);
+    expect(blocks('/a*b*c', '/a--c--b')).toBe(false);
+    expect(blocks('/ab*b$', '/ab')).toBe(false);
+    expect(blocks('/only$', '/only')).toBe(true);
+    expect(blocks('/only$', '/only/x')).toBe(false);
+    expect(blocks('/a.c', '/abc')).toBe(false);
+  });
+
+  it('reads awkward markup: comments, stray <, raw text, nesting, overflow and unclosed tags', () => {
+    const text = (html: string) => htmlToText(html).text;
+    expect(text('a <!-- <p>no</p> --> b')).toBe('a b');
+    expect(text('1 < 2 and 3<4 <!doctype html></p>ok')).toBe('1 < 2 and 3<4 \nok');
+    expect(text('<script>if (a<b) x("</div>")</SCRIPT>after')).toBe('after');
+    expect(text('<div hidden>a<div>b</div>c</div>d')).toBe('d');
+    expect(text('<div class="overflow-hidden" style="overflow: hidden">shown</div>')).toBe('shown');
+    expect(text('<p aria-hidden="true">x</p><p class="a hidden">y</p><p style="visibility: hidden">z</p>shown')).toBe('shown');
+    expect(text('<input type="hidden">shown<br hidden>too')).toBe('shown\ntoo');
+    expect(text('x<main>one<main>two</main>three</main>y')).toBe('one two three');
+    expect(text('<article>open, never closed')).toBe('open, never closed');
+    expect(text('kept<script>never closed')).toBe('kept');
+    expect(text('kept<!-- never closed')).toBe('kept');
+    expect(text('kept<a href="never closed')).toBe('kept');
+  });
+
+  it('stays fast on pages and robots.txt written to stall it', () => {
+    const size = 400_000;
+    const fill = (s: string) => s.repeat(Math.ceil(size / s.length));
+    const started = performance.now();
+    for (const s of ['<a', '<a hidden ', '<a hidden>', '<script ', '<script>', '<!--', '<title>', '<article>', '<', '&', '&#', ' ', '\n', 'you ', 'you must ', '<|']) cleanUntrusted(htmlToText(fill(s)).text, 1500);
+    for (const s of [' ', 'you ', 'ignore ', '. ', '<|', '# ', 'say ']) cleanUntrusted(fill(s), 1500);
+    robotsAllows(parseRobots(`User-agent: *\nDisallow: /${'*a'.repeat(30_000)}b`), `/${'a'.repeat(2000)}`);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it('opens only results from this turn, by number', async () => {
     const fx = new FixtureSearch('scripts/fixtures/tool-search.json');
     const [search] = searchTools(fx, { count: 3, maxResultChars: 800, perDay: { web_search: 9, news: 9 } });

@@ -82,8 +82,11 @@ export const safeLookup: Lookup = (hostname, options, cb) => {
 
 const agent = new Agent({ connect: { lookup: safeLookup as never }, keepAliveTimeout: 10_000, connections: 4 });
 
+const MAX_URL_CHARS = 2048;
+
 /** Checks a URL's shape before any network use; throws BlockedUrlError. */
 export function checkUrl(raw: string): URL {
+  if (raw.length > MAX_URL_CHARS) throw new BlockedUrlError('URL too long');
   let u: URL;
   try {
     u = new URL(raw);
@@ -93,9 +96,10 @@ export function checkUrl(raw: string): URL {
   if (u.protocol !== 'https:') throw new BlockedUrlError('https only');
   if (u.port && u.port !== '443') throw new BlockedUrlError('port 443 only');
   if (u.username || u.password) throw new BlockedUrlError('credentials in URL');
-  const host = u.hostname.replace(/^\[|\]$/g, '');
+  // a trailing dot is the same name to DNS
+  const host = u.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (isIP(host) && !isPublicIp(host)) throw new BlockedUrlError('private address');
-  if (!isIP(host) && (!host.includes('.') || /\.(local|localhost|internal|lan|home|arpa|corp)$/i.test(host) || host === 'localhost')) {
+  if (!isIP(host) && (!host.includes('.') || /\.(local|localhost|localdomain|internal|lan|home|arpa|corp|svc|cluster)$/i.test(host))) {
     throw new BlockedUrlError('not a public hostname');
   }
   return u;

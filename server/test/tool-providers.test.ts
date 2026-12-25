@@ -173,8 +173,13 @@ describe('fetch_page', () => {
     await expect(read('https://g.example.com/a')).rejects.toThrow('another site');
     net.respond = site(() => to('/loop'));
     await expect(read('https://h.example.com/a')).rejects.toThrow('too many redirects');
-    net.respond = site(() => to('https://127.0.0.1/'));
-    await expect(read('https://i.example.com/a')).rejects.toThrow('private address');
+    const refused = ['https://127.0.0.1/', 'https://169.254.169.254/latest/meta-data/', 'https://192.168.1.50/', 'https://[::1]/', 'http://i.example.com/', 'https://i.example.com:8443/', 'https://nas.local/', '//searxng.searxng.svc/'];
+    for (const target of refused) {
+      net.respond = site(() => to(target));
+      net.calls.length = 0;
+      await expect(read('https://i.example.com/a')).rejects.toThrow(/private address|https only|port 443 only|not a public hostname/);
+      expect(net.calls.filter((u) => !u.endsWith('/robots.txt'))).toEqual(['https://i.example.com/a']);
+    }
   });
 });
 
