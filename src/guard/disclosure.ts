@@ -38,7 +38,7 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
       <p><strong>This is an AI, not Owyn.</strong> You're talking to a synthetic likeness of Owyn Richen: a 3D model,
       a cloned voice and a language model. It can be wrong, and nothing it says is a promise or statement by the
       real Owyn.</p>
-      <p>What you type is sent to AI services (Cloudflare Workers AI, ElevenLabs) to answer you. Conversations
+      <p>What you type or say is sent to AI services (Cloudflare Workers AI, ElevenLabs) to answer you. Conversations
       aren't stored. The tone of the answer follows the words you use; nothing about your mood is kept.
       Please don't share personal information.</p>
       <p>The camera is off unless you turn it on. When it's on (red dot), faces are found on this device only, so the

@@ -15,12 +15,12 @@ export const DEFAULT_PRICES: PriceTable = {
   // llama-guard-3-8b $0.484/M input, $0.030/M output tokens
   'llm_in:@cf/meta/llama-guard-3-8b': { perUnit: 0.484e-6 },
   'llm_out:@cf/meta/llama-guard-3-8b': { perUnit: 0.03e-6 },
-  // fallback for other LLMs: roughly a 70B model's price ($0.293/M in, $2.253/M out)
   // llama-3.1-8b-instruct-fp8-fast (the mood reading) $0.045/M input, $0.384/M output tokens
   'llm_in:@cf/meta/llama-3.1-8b-instruct-fp8-fast': { perUnit: 0.045e-6 },
   'llm_out:@cf/meta/llama-3.1-8b-instruct-fp8-fast': { perUnit: 0.384e-6 },
   // embeddings for knowledge retrieval: bge-m3 $0.012/M input tokens
   'llm_in:@cf/baai/bge-m3': { perUnit: 0.012e-6 },
+  // fallback for other LLMs: roughly a 70B model's price ($0.293/M in, $2.253/M out)
   'llm_in:*': { perUnit: 0.3e-6 },
   'llm_out:*': { perUnit: 2.3e-6 },
   // whisper-large-v3-turbo $0.0005 per audio minute

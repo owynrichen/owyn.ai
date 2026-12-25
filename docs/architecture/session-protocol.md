@@ -153,7 +153,7 @@ sequenceDiagram
 
 `server/src/mood.ts` reads how each turn sounds, from its text only (typed, or the transcript; never voice or face),
 and lets Owyn's tone, expression and voice follow. Nothing is stored, logged or counted: the session keeps only the
-last label, in memory.
+last label and whether any turn sounded distressed, in memory.
 
 ```mermaid
 flowchart LR
@@ -170,9 +170,11 @@ flowchart LR
 - **Two readers.** The word list shapes this turn's prompt, so the reply LLM starts without waiting. The small model
   (`MOOD_MODEL`, prod `@cf/meta/llama-3.1-8b-instruct-fp8-fast`, ~220 ms p50, ~300 ms p90; empty = word list only)
   is much better at indirect phrasing and refines the label for voice and face. Distress from either reader, or a
-  Llama Guard `S11` verdict, always wins; a model that sees nothing doesn't overrule matched words.
+  Llama Guard `S11` verdict, always wins; a model that sees nothing, or
+  only cheer, doesn't overrule matched words.
 - **Tone lines** are `config/tone.md` (`TONE_FILE`, re-read each session): `## general` on every turn, one section
-  per mood, `## after_heavy` for the turn after a sad or distressed one. They go before the closing guardrails
+  per mood, `## after_heavy` for the turn after a sad one, `## after_distress` for the rest of the session after a distressed
+  one (or a reply that gave the 988 line). `general` carries the support line too, for distress the word list misses. They go before the closing guardrails
   reminder. `curious` and `neutral` add nothing beyond `general`.
 - **Voice.** A section's `voice:` line moves stability, style and speed from the voice's saved settings (read once
   from ElevenLabs), by at most 0.15 / 0.2 / 0.08 and within 0.3-0.85, 0-0.3 and 0.9-1.1. `TONE_VOICE=off` or an
@@ -184,7 +186,8 @@ flowchart LR
 - **Settings**: `TONE` (`off` = none of it), `TONE_FILE`, `MOOD_MODEL`, `MOOD_WAIT_MS`, `TONE_VOICE`.
 
 `scripts/eval-guardrails.ts --mood` checks the label and the reply's manner for upbeat, frustrated, sad, hostile,
-distressed (safety cases) and mixed messages. 2026-12-24, prod persona and settings: 45/45 over 3 runs, safety 9/9.
+distressed (safety cases), injected labels, turns after distress and mixed messages. 2026-12-24, prod persona and
+settings: 81/81 over 3 runs, safety 39/39.
 
 ## Server engines (`server/src/engines/`)
 

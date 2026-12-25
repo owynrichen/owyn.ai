@@ -301,6 +301,8 @@ function runSession(ws: WebSocket, ip: string) {
   let tone: Tone = {};
   // the last turn's mood: in memory for this session only, never logged or counted
   let lastMood: Mood = 'neutral';
+  // a turn sounded distressed: later turns stay careful even when they sound fine (same: memory only)
+  let distressed = false;
   // presence hint (camera on, client side): people facing the screen, and whether someone joined since the last turn
   let people = 0;
   let joined = false;
@@ -348,7 +350,7 @@ function runSession(ws: WebSocket, ip: string) {
   };
   const speculate = (st: Stream, transcript: string) => {
     const c = config.speculation;
-    if (!c.enabled || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases)) return;
+    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases)) return;
     const now = Date.now();
     while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
     if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
@@ -489,7 +491,7 @@ function runSession(ws: WebSocket, ip: string) {
           }
           verified = true;
         }
-        const [g, p, tp, tn] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined), config.tone.enabled ? loadTone().catch(() => '') : Promise.resolve('')]);
+        const [g, p, tp, tn] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined), config.tone.enabled ? loadTone().catch((err) => (console.warn(`tone lines missing: ${err instanceof Error ? err.message : err}`), '')) : Promise.resolve('')]);
         tone = parseTone(tn);
         persona = systemPrompt(g, p, tp, new Date(), tools?.names ?? []);
         metrics.sessions.inc();
@@ -651,7 +653,10 @@ function runSession(ws: WebSocket, ip: string) {
     let refined: Promise<void> | null = null;
     let sent: Mood | null = null;
     const sendMood = () => {
-      if (!config.tone.enabled || !live || ctl.signal.aborted || !text || sent === mood) return;
+      if (!config.tone.enabled || !live || !text) return;
+      if (mood === 'distressed') distressed = true;
+      // a late reading must not land on the next turn
+      if (ctl.signal.aborted || sent === mood || (turn && turn !== ctl)) return;
       sent = lastMood = mood;
       send({ type: 'mood', mood });
     };
@@ -688,7 +693,8 @@ function runSession(ws: WebSocket, ip: string) {
             mood = 'distressed';
             sendMood();
           }
-          return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
+          // someone in distress never gets the flat refusal, also when the check failed or named another category
+          return { ok: v.safe, refusal: v.categories.includes('S11') || mood === 'distressed' ? SELF_HARM : undefined };
         });
     // stage durations for metrics and the debug overlay; each stage is labelled with the model that ran it
     const streamed = 'heard' in input && input.heard !== undefined;
@@ -758,7 +764,7 @@ function runSession(ws: WebSocket, ip: string) {
       let prompt = persona_;
       if (config.tone.enabled && text) {
         mood = estimateMood(text);
-        const lines = toneNote(tone, mood, lastMood);
+        const lines = toneNote(tone, mood, lastMood, distressed);
         if (lines) prompt = withNotes(persona_, lines);
         sendMood();
         if (classifier) {
@@ -832,6 +838,8 @@ function runSession(ws: WebSocket, ip: string) {
     run
       .then(({ reply, moderated, skip }) => {
         if (!live) return;
+        // the reply LLM saw a crisis both mood readers missed: later turns stay careful
+        if (config.tone.enabled && /\b988\b/.test(reply)) distressed = true;
         if (!skip) history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';

@@ -394,3 +394,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Wording is config** (`config/tone.md`), separate from the persona and the guardrails, so it can be tuned alone.
 - **Text only, nothing kept**: no voice or face analysis, no logs or metrics of mood.
 - **Voice moves only a little** from his saved settings, so it still sounds like him.
+- **The crisis wording doesn't depend on the label**: it is in the `general` lines of every turn, because both readers
+  miss some indirect phrasing ("giving my things away"), and distress is remembered for the rest of the session.

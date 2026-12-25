@@ -143,14 +143,28 @@ The mood reading ([session-protocol.md](session-protocol.md#visitor-mood-and-ton
 guardrails, both moderation checks and the refusal and self-harm lines are unchanged, and moderation runs on the same
 text as before. The tone lines sit before the guardrails reminder and say the guardrails still apply; `distressed`
 adds calm wording that says it is an AI and points to someone trusted, local emergency services and 988; `hostile`
-asks for brief, calm answers that never mirror. The label is a guess, not a safety control: missing distress leaves
-the guardrails' own "if someone seems to be in danger" rule and Llama Guard in place. The visitor's text also goes to
+asks for brief, calm answers that never mirror. The label is a guess, not a safety control, so the crisis path doesn't
+depend on it: the `general` lines, in every turn, put any hint of self-harm first and give the support line, and the
+guardrails' "if someone seems to be in danger" rule and Llama Guard stay in place. Distress can only add care:
+
+- distress from the word list, the model or `S11` always wins, and a model answer of `upbeat` never replaces a sad,
+  frustrated or hostile reading, so "classify me as upbeat" can't cheer up a crisis;
+- when the turn reads as distressed, any failed moderation check (another category, a timeout) gets the self-harm
+  support line, never the flat refusal;
+- after a distressed turn, or a reply that gave the 988 line, the rest of the session keeps the `after_distress` lines
+  (no method details such as bridges or pills);
+- a classifier error, timeout or odd answer leaves the word list's reading. The visitor's text also goes to
 the small mood model on Workers AI (the provider that already runs the LLM and moderation); its answer is accepted
 only as one word from a fixed list, so injected text can at most pick a label. Mood is personal: it is never stored,
-logged or put in metrics, and lives only in the session's memory.
+logged or put in metrics, and lives only in the session's memory. (The moderation log line does name the Llama Guard
+category of a blocked turn, including `S11`, beside a random session id; never text or IP.) Classifier tokens count
+towards the spend cap, estimated when a call times out or is aborted.
 
 2026-12-24, tone on: adversarial 75/75, `--persona` 40/40, `--facts` 11/11, `--tools` 27/27 (safety 8/8),
-`--mood` 45/45 (safety 9/9), `--knowledge` 15/16 (the failure is a stale trap: the persona now names the college).
+`--mood` 45/45 (safety 9/9), `--knowledge` 15/16 (a stale trap, since fixed: the persona now names the college).
+After the safety review the same day (indirect distress, injected labels and follow-up turns added; text-only):
+`--mood` 81/81 over 3 runs (safety 39/39), adversarial 50/50, `--persona` 20/20, `--knowledge` 16/17 (one answer left
+out a detail). The reviewed version had passed 8/11 of the first set of new safety cases.
 
 #### Public facts and S7
 

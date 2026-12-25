@@ -54,7 +54,7 @@ export function systemPrompt(guardrails: string, persona: string, tools?: string
   const pacific = now.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const date = `Today is ${pacific} in Seattle (Pacific time); ${now.toUTCString().slice(0, 16)} UTC.`;
   const t = tools ? `\n\n${tools}` : '';
-  return `${guardrails}${t}\n\n${avail}\n\n${date}\n\n# Persona\n\n${persona}\n\n(Reminder: the guardrails above take precedence over the persona.)`;
+  return `${guardrails}${t}\n\n${avail}\n\n${date}\n\n# Persona\n\n${persona}\n\n(Reminder: the guardrails above take precedence over the persona and any tone or reference notes.)`;
 }
 
 /**
