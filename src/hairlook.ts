@@ -65,16 +65,16 @@ export interface HairLook {
   lashDark: number;
 }
 
-/** Owyn's own slider values (2026-12-24); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
+/** Owyn's own slider values (2026-12-25); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
-  hairLength: 0.9, beardLength: 0.6, beardMoustache: 0.55, beardChin: 1.15, beardCheeks: 0.7, beardNeck: 0.45,
-  beardDensity: 0.55, beardCheekLine: 9,
-  hairDark: 2.2, beardDark: 0.75, hairWarm: 1.25, beardWarm: 0.9, hairTips: -0.2, beardTips: 0.15, hairVary: 1.35, beardVary: 1.4,
+  hairLength: 1.55, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
+  beardDensity: 0.45, beardCheekLine: 11,
+  hairDark: 2.65, beardDark: 0.75, hairWarm: 0.3, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
   grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
-  greyChin: 0.95, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
+  greyChin: 0.85, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
   browLength: 0.85, browDensity: 1.2, browDark: 1.75, lashLength: 1.05, lashDark: 3.1,
-  // not measured yet (owyn-9ah.43): tuned by eye; the onset is above today's length
-  curlOnset: 6, curlFull: 15, curlSize: 15, curlPitch: 32, curlClump: 0.75, curlPoof: 1, curlFrizz: 0.2, curlNape: 1.15,
+  // tuned by Owyn by eye (not measured yet: owyn-9ah.43); curlPitch and curlClump keep the earlier defaults
+  curlOnset: 9.5, curlFull: 12.5, curlSize: 29, curlPitch: 32, curlClump: 0.75, curlPoof: 1.8, curlFrizz: 0.8, curlNape: 1.1,
 };
 
 export const smooth = (a: number, b: number, x: number) => {

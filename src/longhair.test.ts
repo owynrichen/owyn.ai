@@ -161,6 +161,7 @@ describe('long hair', () => {
     let frame = 0;
     const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
     const long = () => head.children.filter((o) => o.name === 'long-hair') as THREE.Mesh[];
+    setHairLook({ hairLength: 1 });
     hair.setBeard('high');
     expect(long()).toHaveLength(0);
     setHairLook({ hairLength: 8 });
