@@ -55,9 +55,9 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
-- Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac once installed, a loop tunes knobs and stops for Owyn, and
-  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b8 and b10 fail three blocking checks: beard height, and
-  two around the eyes that sit at their limits.
+- Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac, a loop tunes knobs and stops for Owyn, and
+  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b10 and b11 fail three blocking checks each: beard height, and
+  two of skin detail that sit near their limits.
 
 ## Waiting on Owyn
 

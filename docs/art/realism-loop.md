@@ -23,8 +23,8 @@ npm run head:publish -- <head> --bead <id>                      # the only way h
 ## Findings (current main, after the beard unit fix)
 
 All result tables below were made before the suite's 2026-12-25 fixes ([noise](likeness-tests.md#noise)); current numbers are on the
-nightly's page. With the fixed suite b8 and b10 fail three blocking checks: `beard.height` (1.1 mm, limit 3), `skin.eyes.even` (-0.65,
-limit -0.6) and `skin.canthus.detail` (at its limit of -0.6). a9 fails ten.
+nightly's page. With the fixed suite b10 and b11 fail three blocking checks each: `beard.height` (1.0-1.1 mm, limit 3), `skin.eyes.even` (-0.65
+and -0.62, limit -0.6), and one at its limit (b10 `skin.canthus.detail` -0.60, b11 `skin.pores` -0.40). a9 fails ten.
 
 Runs `real2-{a9,a10,b2,b3}-n1` on the share, 2026-12-24, client at e526711. ✗ = fails; ~ = the limit is within the
 check's noise, so the verdict could flip.
@@ -506,8 +506,8 @@ npm run realism:nightly -- install          # launchd job at 03:30; also: now, s
   the render page imports, the suite's scripts, its photo list and the three.js version.
 - **Its own checkout** of `main` in `~/.cache/owyn-ai/nightly`, cloned without credentials: macOS keeps background jobs out of
   `~/Documents`, and nobody's unfinished work gets measured. Candidates come from the share's `export/models`.
-- **Once, at the Mac:** macOS asks whether `node` may use files on a network volume. Until someone clicks Allow, the job
-  stops after 5 minutes with a message in `~/.cache/owyn-ai/nightly.log`.
+- **Share access:** macOS may ask once whether `node` may use files on a network volume, and again after a Node update. If nobody clicks
+  Allow, the job stops after 5 minutes with a message in `~/.cache/owyn-ai/nightly.log`. Installed and tested on Owyn's Mac 2026-12-25.
 - The last 3 runs per head keep their renders; older ones keep the numbers.
 
 ### CI smoke

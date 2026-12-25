@@ -69,7 +69,7 @@ export function judge(best: Row[], now: Row[], target: string, budget: string[] 
       continue;
     }
     const noise = noiseOf(check), worse = badness(check, r.value) - badness(check, b.value);
-    if (check.id === target && worse >= -2 * noise) reasons.push(`${check.id} improved by ${(-worse).toFixed(3)}, less than twice its noise (${noise})`);
+    if (check.id === target && worse >= -2 * noise) reasons.push(worse > 0 ? `${check.id} moved the wrong way` : `${check.id} improved by ${(-worse).toFixed(3)}, less than twice its noise (${noise})`);
     if (b.pass && !r.pass) reasons.push(`${check.id} passed and now fails`);
     else if (worse > 2 * noise && (check.block || GUARD.test(check.id))) reasons.push(`${check.id} got worse by ${worse.toFixed(3)} (noise ${noise})`);
     else continue;
