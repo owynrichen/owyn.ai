@@ -54,6 +54,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 ## Waiting on Owyn
 
+- Long hair with curls: curl onset, poof and length (owyn-4q4; try `?hairlength=8`).
 - Keys: `TURNSTILE_SECRET` and `NTFY_WEBHOOK_URL` in the prod secret, plus the Turnstile site key (owyn-clh.7); Cloudflare and
   GitHub settings and the tracker decision (owyn-clh.8.11, .12). Steps: `docs/architecture/security.md`, "For Owyn".
 - A promote, to put the security review's fixes live (owyn-clh.8).

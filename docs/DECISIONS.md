@@ -484,3 +484,15 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **One video with all layers side by side as tiles, drawn on a canvas.** Layers can't drift apart, and it plays from disk without a server
   or a video format with transparency.
 - **The repository gets averages only** (`tools/lipsync/owyn-video.json`), tied to the head file's hash so `eval.ts` can't show stale ones.
+
+## 2026-12-25: long, curling hair (owyn-9ah.100)
+
+- **One length control.** Hair length now runs 0.5-16: up to 1.5 the cards as before, past it strands grow over them. The defaults and
+  today's look don't change; curls start at 6 cm, above today's length.
+- **Grown in the client, not Blender:** guides settled on the CPU against the head, strands and curls in the vertex shader, so curl
+  settings are live and no head is rebuilt.
+- **Curl defaults are by eye** until Owyn's hair captures (owyn-9ah.43).
+- **Beard leftovers (owyn-9ah.96): no change.** Darker contact shade was tried and dropped: the clay measures count the shade as hair, so
+  it narrowed the measured cheek edge (4.2 to 3.1 mm) and barely moved the shadow number (0.60 to 0.66 L*). Height and chin coverage
+  follow from Owyn's own length and grey settings.
+

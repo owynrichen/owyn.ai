@@ -874,6 +874,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
+  - *Cost*: frame rate on a dev Mac, headless Chrome, uncapped, 390x844@2, today's length against hair length 8: high
+    147 to 30 fps, mid 173 to 52, low 269 to 148. Re-laying the guides takes about 90 ms there. No phone measured, and
+    the automatic tier stepping down is the only protection for a slow device.
 - **Brows and lashes** (`src/brows.ts`, every tier; owyn-9ah.81): strands too, in one extra instanced draw
   (`brow-strands`) through the beard's `RootMorph` and shader. The GLB's brow and lash cards only say where they belong,
   so every head with them works with no rebuild; the cards themselves are drawn only in clay (`?clay=1`) or if growing
