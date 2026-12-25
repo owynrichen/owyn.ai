@@ -1,0 +1,100 @@
+// Wiring smoke tests of the real client in headless Chrome (software GL) against e2e/mock-server.ts.
+// The committed head in clay (?clay=skin), so no run shows its photo textures.
+import { fileURLToPath } from 'node:url';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { createServer, type ViteDevServer } from 'vite';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { findChrome } from '../tools/lipsync/audio.ts';
+import { REPLY, startMockServer } from './mock-server.ts';
+
+const PORT = Number(process.env.OWYN_E2E_PORT ?? 8300);
+
+let mock: Awaited<ReturnType<typeof startMockServer>>;
+let vite: ViteDevServer;
+let browser: Browser;
+let base: string;
+let page: Page | undefined;
+let errors: string[] = [];
+
+beforeAll(async () => {
+  mock = await startMockServer();
+  process.env.API_PORT = String(mock.port); // read by vite.config.ts for the /api and /ws proxy
+  vite = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'silent', server: { port: PORT, host: '127.0.0.1' } });
+  await vite.listen();
+  base = vite.resolvedUrls!.local[0]!;
+  browser = await chromium.launch({
+    executablePath: findChrome(),
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+  });
+});
+
+afterEach(async () => {
+  await page?.close();
+  page = undefined;
+});
+
+afterAll(async () => {
+  await browser?.close();
+  await vite?.close();
+  await mock?.close();
+});
+
+/** Opens the client and waits for the head to load and the session to be ready. */
+async function open(query: string) {
+  errors = [];
+  const p = (page = await browser.newPage({ viewport: { width: 480, height: 480 } }));
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => {
+    if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(`${m.text()} ${m.location().url}`);
+  });
+  const head = p.waitForEvent('console', { predicate: (m) => /head\.glb loaded: \d+ morph targets/.test(m.text()), timeout: 90_000 });
+  await p.goto(`${base}?clay=skin&mode=off&tier=low&${query}`);
+  await head;
+  await p.waitForSelector('#start-btn:not([disabled])');
+  return p;
+}
+
+describe('client wiring', () => {
+  it('loads the head and shows only the first-run button and the AI label', async () => {
+    const p = await open('');
+    expect(await p.isVisible('#canvas-container canvas')).toBe(true);
+    expect(await p.isVisible('#ai-disclosure')).toBe(true);
+    expect(await p.isHidden('#panel')).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the panel and the settings menu, and a changed setting applies', async () => {
+    const p = await open('debug=1');
+    await p.click('#start-btn');
+    await p.click('#settings-link');
+    expect(await p.isVisible('#panel')).toBe(true);
+    await p.waitForSelector('#settings-host input', { state: 'attached' });
+    await p.click('#captions-toggle');
+    expect(await p.isVisible('#settings-host')).toBe(true);
+    await p.click('#panel-close');
+    expect(await p.isHidden('#panel')).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  it('a typed turn shows the captions and moves the mouth with the visemes', async () => {
+    const p = await open('debug=1&captions=1');
+    await p.click('#start-btn');
+    await p.waitForSelector('#intro', { state: 'detached' });
+    await p.keyboard.press('`');
+    await p.fill('#user-input', 'hi there');
+    await p.click('#ask-btn');
+    await p.waitForFunction((reply) => document.getElementById('caption')!.textContent!.includes(reply), REPLY);
+    await p.waitForFunction(() => Object.entries((window as any).__owynMouth()).some(([k, v]) => k !== 'viseme_sil' && (v as number) > 0.1));
+    expect(mock.received).toContainEqual({ type: 'text.input', text: 'hi there' });
+    await p.waitForFunction(() => (window as any).__owyn.state === 'idle', null, { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+
+  it('opens the scene editor with its panels', async () => {
+    const p = await open('scenedebug=1');
+    const panel = p.locator('.scenedebug-panel');
+    await panel.waitFor();
+    for (const text of ['Scene editor', 'key', 'Expressions']) expect(await panel.textContent()).toContain(text);
+    expect(errors).toEqual([]);
+  });
+});

@@ -1,7 +1,8 @@
 name: CI
 
 # check: typecheck + unit tests with coverage + build on every PR and push. realism: the committed head in clay against stored numbers
-# (docs/art/realism-loop.md "CI smoke"). image: on pushes to main, once both pass, publish ghcr.io/owynrichen/owyn.ai
+# (docs/art/realism-loop.md "CI smoke"). browser: client
+# wiring in headless Chrome (docs/architecture/testing.md). image: on pushes to main, once all pass, publish ghcr.io/owynrichen/owyn.ai
 # (:<short sha> and :main). Deploying is a separate, deliberate step: promote.yml (docs/architecture/deploy.md).
 on:
   pull_request:
@@ -61,9 +62,23 @@ jobs:
           path: realism-out
           retention-days: 14
 
+  browser:
+    name: browser smoke (client wiring)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # the runner's Chrome, software GL, a mock session server (e2e/); no secrets
+      - run: npm run -s test:browser
+
   image:
     name: publish image (GHCR)
-    needs: [check, realism]
+    needs: [check, realism, browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

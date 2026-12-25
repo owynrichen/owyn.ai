@@ -20,3 +20,14 @@ The CI `check` job runs it, fails below the floor, adds a table by area to the j
 
 The floor (`thresholds`) only goes up: when coverage rises, raise it to just under the new figure in the same commit.
 The target is 90% lines, statements and functions, and 85% branches.
+
+## Browser smoke tests
+
+`npm run test:browser` starts the Vite client and a mock session server (`e2e/mock-server.ts`), and drives headless
+Chrome (software GL; `CHROME_PATH` overrides the installed Chrome) through `e2e/client.e2e.ts`: the head loads in clay,
+the panel and Settings open, a typed turn shows captions and moves the mouth, the scene editor opens, and nothing logs
+a console error. Port 8300 (`OWYN_E2E_PORT`). The CI `browser` job runs it; `image` waits for it.
+
+To add one, add an `it` to `e2e/client.e2e.ts`: `open(query)` waits for the head and the session. Script new server
+behaviour in the mock using `shared/protocol.ts` types, and use `?debug=1` hooks (`window.__owyn`, `window.__owynMouth`)
+to observe the client.

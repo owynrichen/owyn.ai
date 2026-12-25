@@ -161,6 +161,7 @@ export function initApp(root: HTMLElement) {
     avatar.loadHead(url).catch((err) => toast(ui, `That head model couldn't be loaded (${err?.message ?? err}).`));
   });
   Object.assign(window, { __owynView: () => avatar.viewDebug() });
+  if (debug) Object.assign(window, { __owynMouth: avatar.mouthDebug }); // e2e/client.e2e.ts
   const applyWind = () => {
     const name = store.str('wind') ?? 'off';
     const p = WIND_PRESETS[name in WIND_PRESETS ? (name as keyof typeof WIND_PRESETS) : 'off'];
