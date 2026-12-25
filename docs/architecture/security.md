@@ -412,6 +412,11 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   the images prod runs. It reports; it doesn't block `image`.
 - **`ci.yml`** scans the built image with Trivy before publishing it (fixable high and critical fail the build).
 - **Dependabot** opens weekly update PRs. `@mediapipe/tasks-vision` and `three` are bumped by hand.
+- **PyTorch is held at 2.2.2** (`tools/likeness/requirements-realism.txt`), the last release with Intel macOS wheels,
+  so its advisories are dismissed by hand and Dependabot doesn't propose it. It isn't in the image or CI: it runs the
+  local realism metrics, on images we made, and loads only the weights that come with `lpips` and `DISTS-pytorch` and
+  torchvision's downloads from `download.pytorch.org`. Never load another checkpoint with it. Revisit if that env moves
+  off the Intel Mac.
 - **Signatures.** `ci.yml` signs the pushed digest with cosign, keyless: the certificate names this repo's `ci.yml` on
   `main` (GitHub's OIDC token), and no signing key is stored anywhere. The signature is also recorded in the public
   Rekor log.

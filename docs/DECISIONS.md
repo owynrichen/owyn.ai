@@ -529,3 +529,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Resting wrinkles are drawn, not photographed**: a third of the crow's feet and the fold is always on, in the client.
 
 - 2026-12-25 — Restore the default hair length to 1.5, the original cards without long strands (owyn-9ah.108) — Owyn found the inexpensive thicker long strands looked too thick. Long hair remains available above 1.5; thinner strands are later work (owyn-9ah.109).
+- 2026-12-25 — torch stays at 2.2.2 in the local realism env and its Dependabot alerts are dismissed (owyn-clh.10) — no newer Intel macOS build exists, the env is not shipped or run in CI, and it loads only the libraries' own weights.
