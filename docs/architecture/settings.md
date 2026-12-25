@@ -127,7 +127,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?beardlength=` | Beard length | number 0.2..1.8 (step 0.05) | `0.65` | live | advanced | All of the beard and moustache. 1 = 8.5 mm at its fullest. |
 | `?bearddensity=` | Beard thickness | number 0.1..1.5 (step 0.05) | `0.45` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
 | `?beardcheekline=` | Cheek line | number 0..25 (step 1, mm) | `11` | live | advanced | How far the upper edge of the beard sits below the painted one. |
-| `?beardneckline=` | Neckline | number 0..60 (step 1, mm) | `18` | live | advanced | How far back from the jawline the hair on the neck is kept; less = trimmed higher. |
+| `?beardneckline=` | Neckline | number 0..60 (step 1, mm) | `14` | live | advanced | How far back from the jawline the hair on the neck is kept; less = trimmed higher. |
 | `?moustachereach=` | Moustache reach to the lip | number 0..6 (step 0.5, mm) | `3` | live | advanced | The lower moustache hairs hang this much further down, toward the lip. |
 | `?beardpatchsize=` | Bare spots under the lip: size | number 0..9 (step 0.5, mm) | `4.5` | live | advanced | Radius of the two spots where nothing grows. 0 = none. |
 | `?beardpatchspread=` | Bare spots: from the middle | number 4..25 (step 0.5, mm) | `10` | live | advanced | Each spot, from the middle of the chin. |

@@ -334,7 +334,9 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
         f.copy(near.dir);
         floor = near.floor;
         L = 0.0085 * (0.7 + 0.35 * R());
-        [lift1, lift2, width] = [0.75, 0.15, WIDTH];
+        // the lower hairs lie down along the skin, so lengthening them reaches the lip instead of standing out
+        const low = root.y - floor < MOUSTACHE_BAND / unit;
+        [lift1, lift2, width] = [low ? 0.25 : 0.75, low ? -0.2 : 0.15, WIDTH];
       } else if (kind === KIND.beard) {
         L = mix(len) * (0.7 + 0.4 * R()) * (R() < 0.06 ? 1.2 : 1);
         [lift1, lift2, width] = [0.95, 0.3, WIDTH * (0.7 + 0.3 * smooth(0.1, 0.6, dens))];
@@ -435,9 +437,9 @@ export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float3
     let length = Math.min(at.length, set.grow[i]!), density = at.density;
     // the moustache's lower hairs can hang further down, onto the lip line: longer, and more of them
     const reach = look.moustacheReach / 1000;
-    if (kind === KIND.moustache && reach > 0 && set.room[i]! < MOUSTACHE_BAND && set.drop[i]! > 1e-4) {
-      length = Math.max(length, Math.min((Math.max(set.room[i]!, 0) + reach) / set.drop[i]!, 2));
-      density *= 1 + 0.2 * look.moustacheReach;
+    if (kind === KIND.moustache && reach > 0 && set.room[i]! < MOUSTACHE_BAND && set.drop[i]! > 0.001) {
+      length = Math.max(length, Math.min((Math.max(set.room[i]!, 0) + reach) / set.drop[i]!, 1.5));
+      density *= 1 + 0.1 * look.moustacheReach;
     }
     const show = (i + 0.5) / n < density;
     if (show) last = i + 1;

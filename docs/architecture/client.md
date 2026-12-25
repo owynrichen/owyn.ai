@@ -867,7 +867,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     brightness, gets wider, weaker highlight lobes and a flat round-fibre normal; the across coordinate is clamped,
     since MSAA pixel centres can fall outside the ribbon.
   - *Shape* (owyn-9ah.104, from Owyn's description; `beardAt`, all live settings):
-    - **Neckline** (`beardneckline`, mm, default 18): hair on the underside of the jaw is kept that far back from the
+    - **Neckline** (`beardneckline`, mm, default 14): hair on the underside of the jaw is kept that far back from the
       jawline (per 10 mm of jaw: the front-most underside vertex) and fades out over 8 mm with a ragged edge; 60 is the
       untrimmed neck. The low tier's cards aren't trimmed (its shells are).
     - **Moustache reach** (`moustachereach`, mm, default 3): the moustache's lower 8 mm of hairs hang that much further

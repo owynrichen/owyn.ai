@@ -86,8 +86,8 @@ describe('beard strands', () => {
     const before = count();
     expect(mod[0]).toBeLessThan(1);
     applyLook(set, { ...HAIR_LOOK, beardDensity: 0.3, moustacheReach: 3, beardPatchSize: 0 }, set.count, mod);
-    expect(mod[0]).toBeCloseTo(2);
-    expect(count()).toBeGreaterThan(1.3 * before);
+    expect(mod[0]).toBeCloseTo(1.5);
+    expect(count()).toBeGreaterThan(1.2 * before);
     set.room.fill(Infinity);
     applyLook(set, { ...HAIR_LOOK, beardDensity: 0.3, moustacheReach: 3, beardPatchSize: 0 }, set.count, mod);
     expect(mod[0]).toBeLessThan(1);

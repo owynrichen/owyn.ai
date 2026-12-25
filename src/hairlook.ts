@@ -80,7 +80,7 @@ export interface HairLook {
 /** Owyn's own slider values (2026-12-25); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
   hairLength: 1.5, hairTop: 1, hairSides: 1, hairBack: 1, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
-  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 18, moustacheReach: 3, beardPatchSize: 4.5, beardPatchSpread: 10, beardPatchHeight: -85,
+  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 14, moustacheReach: 3, beardPatchSize: 4.5, beardPatchSpread: 10, beardPatchHeight: -85,
   hairDark: 2.65, beardDark: 0.75, hairWarm: 0.3, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
   grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
   greyChin: 0.85, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
@@ -150,7 +150,9 @@ export function placeVertices(pos: ArrayLike<number>, nrm: ArrayLike<number>, un
   for (let i = 0; i < n; i++) {
     const [u, v] = unroll((pos[3 * i]! - eye[0]!) * unit, (pos[3 * i + 1]! - eye[1]!) * unit, (pos[3 * i + 2]! - eye[2]!) * unit);
     const down = -nrm[3 * i + 1]! / (Math.hypot(nrm[3 * i]!, nrm[3 * i + 1]!, nrm[3 * i + 2]!) || 1);
-    out.set([u, v, smooth(0.35, 0.7, down) * smooth(-80, -92, v), NO_EDGE, smooth(0.45, 0.75, down) * smooth(-85, -95, v)], PLACE * i);
+    // under the jaw, or (the throat faces forward again) low enough to be neck anyway
+    const under = Math.max(smooth(0.45, 0.75, down) * smooth(-85, -95, v), smooth(-112, -122, v));
+    out.set([u, v, smooth(0.35, 0.7, down) * smooth(-80, -92, v), NO_EDGE, under], PLACE * i);
     const k = Math.floor(Math.abs(u) / JAW_BIN);
     if (down >= 0.7 && v < -85 && beard[i]! >= 0.25 && k < JAW_BINS) jaw[u < 0 ? 0 : 1]![k] = Math.max(jaw[u < 0 ? 0 : 1]![k]!, zMm(i));
     if (beard[i]! < 0.25 || scalp[i]! > 0) continue;
@@ -215,7 +217,7 @@ export function beardAt(L: HairLook, u: number, v: number, neck: number, edge: n
   // the two spots under the lower lip where nothing grows
   if (L.beardPatchSize > 0) {
     const d = Math.hypot(Math.abs(u) - L.beardPatchSpread, v - L.beardPatchHeight) / L.beardPatchSize;
-    density *= smooth(0.6, 1.2, d + 0.35 * (noise2(u / 2.5, v / 2.5) - 0.5));
+    density *= smooth(0.6, 1.2, d + 0.6 * (noise2(u / 2.5, v / 2.5) - 0.5));
   }
   return { density, length: L.beardLength * length };
 }
