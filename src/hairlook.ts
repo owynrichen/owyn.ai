@@ -24,6 +24,14 @@ export interface HairLook {
   beardDensity: number;
   /** mm the beard's upper edge on the cheeks sits below the painted one */
   beardCheekLine: number;
+  /** mm the neck's hair is kept, back from the jawline (more = less trimmed) */
+  beardNeckline: number;
+  /** mm the moustache hangs further down than the head was built, toward the lip */
+  moustacheReach: number;
+  /** two small bare spots under the lower lip: their radius (mm; 0 = none), distance from the midline and height */
+  beardPatchSize: number;
+  beardPatchSpread: number;
+  beardPatchHeight: number;
   /** pigment factor: more = darker */
   hairDark: number;
   beardDark: number;
@@ -72,7 +80,7 @@ export interface HairLook {
 /** Owyn's own slider values (2026-12-25); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
   hairLength: 1.55, hairTop: 1, hairSides: 1, hairBack: 1, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
-  beardDensity: 0.45, beardCheekLine: 11,
+  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 18, moustacheReach: 3, beardPatchSize: 4.5, beardPatchSpread: 10, beardPatchHeight: -85,
   hairDark: 2.65, beardDark: 0.75, hairWarm: 0.3, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
   grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
   greyChin: 0.85, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
@@ -112,8 +120,9 @@ export function hairLengthAt(L: HairLook, y: number, z: number): number {
 }
 export const longestHair = (L: HairLook) => L.hairLength * Math.max(L.hairTop, L.hairSides, L.hairBack);
 
-/** Values per place: u, v (mm), under the jaw 0..1, mm below the cheeks' painted beard edge (NO_EDGE elsewhere). */
-export const PLACE = 4;
+/** Values per place: u, v (mm), under the jaw 0..1, mm below the cheeks' painted beard edge (NO_EDGE elsewhere), mm back
+ * from the jawline toward the neck (0 on the face). */
+export const PLACE = 5;
 export const NO_EDGE = 99;
 const RADIUS = 0.075; // m, of the unrolled head
 const AXIS = 0.0577; // m from the eyeballs' centres back to the head's axis
@@ -133,11 +142,17 @@ export function placeVertices(pos: ArrayLike<number>, nrm: ArrayLike<number>, un
   // the painted upper edge of the beard per side, every 4 mm around the head, then smoothed: single vertices would
   // leave tufts standing above a lowered edge
   const BIN = 4, BINS = 30;
+  // the jawline per side: how far forward the underside of the jaw begins
+  const JAW_BIN = 10, JAW_BINS = 14;
+  const jaw = [new Float32Array(JAW_BINS).fill(-1e9), new Float32Array(JAW_BINS).fill(-1e9)];
+  const zMm = (i: number) => 1000 * (pos[3 * i + 2]! - eye[2]!) * unit;
   const top = [new Float32Array(BINS).fill(-200), new Float32Array(BINS).fill(-200)];
   for (let i = 0; i < n; i++) {
     const [u, v] = unroll((pos[3 * i]! - eye[0]!) * unit, (pos[3 * i + 1]! - eye[1]!) * unit, (pos[3 * i + 2]! - eye[2]!) * unit);
     const down = -nrm[3 * i + 1]! / (Math.hypot(nrm[3 * i]!, nrm[3 * i + 1]!, nrm[3 * i + 2]!) || 1);
-    out.set([u, v, smooth(0.35, 0.7, down) * smooth(-80, -92, v), NO_EDGE], PLACE * i);
+    out.set([u, v, smooth(0.35, 0.7, down) * smooth(-80, -92, v), NO_EDGE, smooth(0.45, 0.75, down) * smooth(-85, -95, v)], PLACE * i);
+    const k = Math.floor(Math.abs(u) / JAW_BIN);
+    if (down >= 0.7 && v < -85 && beard[i]! >= 0.25 && k < JAW_BINS) jaw[u < 0 ? 0 : 1]![k] = Math.max(jaw[u < 0 ? 0 : 1]![k]!, zMm(i));
     if (beard[i]! < 0.25 || scalp[i]! > 0) continue;
     const t = top[u < 0 ? 0 : 1]!;
     for (let b = Math.max(Math.ceil((Math.abs(u) - 5) / BIN), 0); b < BINS && b * BIN <= Math.abs(u) + 5; b++) t[b] = Math.max(t[b]!, Math.min(v, -42));
@@ -152,6 +167,24 @@ export function placeVertices(pos: ArrayLike<number>, nrm: ArrayLike<number>, un
     }
     return w ? sum / w : NO_EDGE;
   }));
+  // smoothed over the neighbouring stretches of jaw, so one vertex can't notch it
+  const line = jaw.map((t) => t.map((_, b) => {
+    let sum = 0, w = 0;
+    for (let k = -2; k <= 2; k++) {
+      const x = t[b + k];
+      if (x === undefined || x < -1e8) continue;
+      sum += x * (3 - Math.abs(k));
+      w += 3 - Math.abs(k);
+    }
+    return w ? sum / w : -1e9;
+  }));
+  for (let i = 0; i < n; i++) {
+    const under = out[PLACE * i + 4]!, a = Math.abs(out[PLACE * i]!) / JAW_BIN - 0.5, b = Math.max(Math.floor(a), 0);
+    const side = line[out[PLACE * i]! < 0 ? 0 : 1]!;
+    const z0 = side[Math.min(b, JAW_BINS - 1)]!, z1 = side[Math.min(b + 1, JAW_BINS - 1)]!;
+    const edge = z0 < -1e8 ? z1 : z1 < -1e8 ? z0 : mix(z0, z1, Math.min(Math.max(a - b, 0), 1));
+    out[PLACE * i + 4] = edge < -1e8 ? 0 : under * Math.max(edge - zMm(i), 0);
+  }
   for (let i = 0; i < n; i++) {
     const u = out[PLACE * i]!, a = Math.abs(u) / BIN, b = Math.floor(a);
     const e0 = edge[u < 0 ? 0 : 1]![b], e1 = edge[u < 0 ? 0 : 1]![b + 1];
@@ -162,7 +195,7 @@ export function placeVertices(pos: ArrayLike<number>, nrm: ArrayLike<number>, un
 }
 
 /** What a hair at this place gets: how much of the grown density stays (0..1+) and its length factor. */
-export function beardAt(L: HairLook, u: number, v: number, neck: number, edge: number, moustache: boolean): { density: number; length: number } {
+export function beardAt(L: HairLook, u: number, v: number, neck: number, edge: number, moustache: boolean, back = 0): { density: number; length: number } {
   if (moustache) return { density: L.beardDensity, length: L.beardLength * L.beardMoustache };
   const side = smooth(-46, -34, v);
   const chin = (1 - side) * (1 - neck) * (1 - smooth(28, 42, Math.abs(u)));
@@ -176,6 +209,13 @@ export function beardAt(L: HairLook, u: number, v: number, neck: number, edge: n
     const m = mix(1, smooth(c - 14, c + 5, edge) ** 1.5, cheeks * Math.min(c / 2, 1));
     density *= m;
     length *= mix(0.5, 1, m);
+  }
+  // the neck is trimmed toward the jaw, with an uneven edge
+  if (back > 0) density *= 1 - smooth(L.beardNeckline - 4, L.beardNeckline + 4, back + 5 * (noise2(u / 9, v / 9) - 0.5));
+  // the two spots under the lower lip where nothing grows
+  if (L.beardPatchSize > 0) {
+    const d = Math.hypot(Math.abs(u) - L.beardPatchSpread, v - L.beardPatchHeight) / L.beardPatchSize;
+    density *= smooth(0.6, 1.2, d + 0.35 * (noise2(u / 2.5, v / 2.5) - 0.5));
   }
   return { density, length: L.beardLength * length };
 }

@@ -866,6 +866,15 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     (owyn-9ah.85), a beard hair thinner than a pixel (`vStrandFine`, its true width in pixels) carries less of its own
     brightness, gets wider, weaker highlight lobes and a flat round-fibre normal; the across coordinate is clamped,
     since MSAA pixel centres can fall outside the ribbon.
+  - *Shape* (owyn-9ah.104, from Owyn's description; `beardAt`, all live settings):
+    - **Neckline** (`beardneckline`, mm, default 18): hair on the underside of the jaw is kept that far back from the
+      jawline (per 10 mm of jaw: the front-most underside vertex) and fades out over 8 mm with a ragged edge; 60 is the
+      untrimmed neck. The low tier's cards aren't trimmed (its shells are).
+    - **Moustache reach** (`moustachereach`, mm, default 3): the moustache's lower 8 mm of hairs hang that much further
+      down, toward the lip line, and there are more of them. At 3 mm none enters the mouth in any face key
+      (`beard-clearance.ts`, at most 0.4 mm on head-owyn-b10; 3.5 gets to 0.8).
+    - **Two bare spots** under the lower lip either side of the soul patch: `beardpatchsize` (radius, 4.5; 0 = none),
+      `beardpatchspread` (from the middle, 10) and `beardpatchheight` (mm below the eyes, -85).
   - *Undercoat*: the skin under the hair gets one smooth blended tint that follows the density (`beard-undercoat`); it
     also replaces the scalp's shell undercoat at these tiers. On the cheeks, jaw and neck (`softBorder`) it fades out at
     the beard's border and breaks into ~1.5 mm blotches (value noise in head space, faded out where a pixel can't show

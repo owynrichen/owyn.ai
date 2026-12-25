@@ -215,7 +215,7 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
       for (const i of all) {
         if (dens.getX(i) <= 0) continue;
         const [u, v, neck, edge] = [place[PLACE * i]!, place[PLACE * i + 1]!, place[PLACE * i + 2]!, place[PLACE * i + 3]!];
-        const at = isScalp(i) ? { density: 1, length: 1 } : beardAt(l, u, v, neck, edge, false);
+        const at = isScalp(i) ? { density: 1, length: 1 } : beardAt(l, u, v, neck, edge, false, place[PLACE * i + 4]!);
         mod.setXYZ(i, at.length, at.density, greyAt(l, u, v));
       }
       mod.needsUpdate = true;
