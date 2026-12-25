@@ -1,0 +1,983 @@
+// @vitest-environment jsdom
+// The app wiring (src/App.ts) with the 3D avatar, audio devices, socket and camera faked: what a visitor's taps, voice,
+// typing and settings changes do, and what the server's messages do to the page. The voice input, settings, fillers,
+// attract controller and UI shell are the real ones.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ServerMessage } from '../../shared/protocol';
+import type { SessionEvents } from '../session';
+import { traceLine, vadKindFrom } from '../App';
+
+const h = vi.hoisted(() => ({
+  avatar: null as any,
+  player: null as any,
+  session: null as any,
+  mic: null as any,
+  micError: false,
+  camera: null as any,
+  camDebug: null as any,
+  marker: null as any,
+  calibrator: null as any,
+  env: null as any,
+  sceneDebug: null as any,
+  windViz: null as any,
+  scorer: null as any,
+  plot: null as any,
+}));
+
+vi.mock('../avatar', () => ({
+  createAvatar: vi.fn((el: HTMLElement, opts: unknown) => {
+    let frame = () => {};
+    const expressions = {
+      setAutomatic: vi.fn(), force: vi.fn(), interrupt: vi.fn(), visitorSaid: vi.fn(), visitorMood: vi.fn(), replyDelta: vi.fn(), newTurn: vi.fn(), fire: vi.fn(),
+      player: { reducedMotion: false },
+    };
+    h.avatar = {
+      el, opts, expressions,
+      frame: () => frame(),
+      onFrame: (f: () => void) => (frame = f),
+      ready: Promise.resolve(),
+      setState: vi.fn(), setOrbit: vi.fn(), setSpin: vi.fn(), loadHead: vi.fn(async () => {}), viewDebug: vi.fn(() => ({ orbit: false })),
+      addOverlay: vi.fn(), debugEyes: vi.fn(() => ({ eyes: [], lens: {} })), tier: vi.fn(() => 'high'), lookAt: vi.fn(), dragging: vi.fn(() => false),
+      screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(),
+      mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
+      thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
+      facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
+    };
+    return h.avatar;
+  }),
+}));
+
+vi.mock('../player', () => ({
+  SpeechPlayer: class {
+    playing = false;
+    fillerPlaying = false;
+    firstSampleDelayMs = 40;
+    lead = 0.08;
+    lip: any = { smoothMs: 10, latencyMs: 0, anticipationMs: 0, profile: null };
+    context: any = null;
+    unlock = vi.fn(() => {
+      this.context ??= { decodeAudioData: (_d: ArrayBuffer, ok: (b: unknown) => void) => ok({ duration: 0.5 }) };
+    });
+    setVolume = vi.fn();
+    stop = vi.fn(() => (this.playing = false));
+    stopFiller = vi.fn();
+    begin = vi.fn();
+    addAudio = vi.fn();
+    addVisemes = vi.fn();
+    playFiller = vi.fn();
+    weights = vi.fn(() => ({}));
+    prosody = vi.fn(() => ({ brow: 0, nod: 0 }));
+    debugInfo = vi.fn(() => ({ t: 0, env: null, outputLatencyMs: 0, baseLatencyMs: 0, source: 'none' }));
+    constructor() {
+      h.player = this;
+    }
+  },
+}));
+
+vi.mock('../session', () => ({
+  SessionClient: class {
+    sent: any[] = [];
+    audio: ArrayBuffer[] = [];
+    online = true;
+    wake = vi.fn();
+    constructor(public ev: SessionEvents) {
+      h.session = this;
+    }
+    send(m: unknown) {
+      if (!this.online) return false;
+      this.sent.push(m);
+      return true;
+    }
+    sendAudio(a: ArrayBuffer) {
+      this.audio.push(a);
+      return true;
+    }
+  },
+}));
+
+vi.mock('../mic', () => ({
+  Mic: class {
+    start = vi.fn(async () => {
+      if (h.micError) throw new Error('denied');
+    });
+    stop = vi.fn();
+    constructor(_ctx: unknown, public onFrame: (p: Int16Array) => void) {
+      h.mic = this;
+    }
+  },
+}));
+
+vi.mock('../silero-client', () => ({
+  SileroScorer: class {
+    ready = false;
+    failed = false;
+    onScore = null;
+    loadMs = 5;
+    inferMs = 1;
+    worstMs = 2;
+    lagMs = 3;
+    error = 'boom';
+    feed = vi.fn();
+    reset = vi.fn();
+    constructor() {
+      h.scorer = this;
+    }
+  },
+}));
+
+vi.mock('../lipplot', () => ({
+  LipPlot: class {
+    push = vi.fn();
+    draw = vi.fn();
+    constructor() {
+      h.plot = this;
+    }
+  },
+}));
+
+vi.mock('../windviz', () => ({
+  createWindViz: vi.fn(() => (h.windViz = { setVisible: vi.fn(), update: vi.fn() })),
+}));
+
+vi.mock('../scenedebug', () => ({
+  startSceneDebug: vi.fn(async () => (h.sceneDebug = { setPanel: vi.fn() })),
+}));
+
+vi.mock('../camera', async (actual) => {
+  const real = await actual<typeof import('../camera')>();
+  return {
+    ...real,
+    CameraGaze: class {
+      status = 'off';
+      active = false;
+      eyes: unknown = null;
+      onStatus: (s: string) => void = () => {};
+      faces: any[] = [];
+      target: unknown = null;
+      setConfig = vi.fn();
+      preferTrack = vi.fn();
+      tracks = () => this.faces;
+      people = () => this.faces.length;
+      update = vi.fn(() => this.target);
+      stats = () => ({ status: this.status, fps: 10, interval: 100, ms: 5, faces: this.faces.length, target: 'x' });
+      debugView = () => ({ cfg: this.cfg });
+      become(s: string) {
+        this.status = s;
+        this.active = s === 'on';
+        this.onStatus(s);
+      }
+      start = vi.fn(async () => this.become('on'));
+      stop = vi.fn(() => this.become('off'));
+      autoStart = vi.fn(async () => this.become('on'));
+      constructor(public cfg: any) {
+        h.camera = this;
+      }
+    },
+    CameraDebugWindow: class {
+      visible = false;
+      attachEnv = vi.fn();
+      draw = vi.fn();
+      constructor() {
+        h.camDebug = this;
+      }
+    },
+    GazeMarker: class {
+      group = { visible: true };
+      update = vi.fn();
+      constructor() {
+        h.marker = this;
+      }
+    },
+    Calibrator: class {
+      eyeContact = vi.fn(async () => 'calibrated');
+      constructor(_c: unknown, public geometry: () => unknown) {
+        h.calibrator = this;
+      }
+    },
+    CameraEnvControl: class {
+      tick = vi.fn();
+      debugLine = () => 'camenv on';
+      constructor() {
+        h.env = this;
+      }
+    },
+  };
+});
+
+const clip = (id: string, kind: string) => ({ id, text: id, kind, early: true, file: `${id}.mp3`, bytes: 1, duration: 0.2, visemes: [], hash: id });
+const MANIFEST = {
+  clips: [clip('hmm', 'short'), clip('second', 'long')],
+  greetings: [{ id: 'hi', text: 'hi', audience: 'any', file: 'hi.mp3', bytes: 1, duration: 0.5, visemes: [], hash: 'hi' }, { id: 'nudge', text: 'n', audience: 'nudge', file: 'n.mp3', bytes: 1, duration: 0.5, visemes: [], hash: 'n' }],
+};
+
+let now = 1000;
+let voiceConfig: Record<string, unknown> | undefined;
+let manifestOk = true;
+let models: unknown = [{ name: 'other', bytes: 2_000_000 }];
+let listeners: Array<[EventTarget, string, any, any]> = [];
+let coarse = false;
+let reducedQuery: any;
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  now = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  vi.spyOn(console, 'info').mockImplementation(() => {});
+  Object.assign(h, { camDebug: null, marker: null, env: null, windViz: null, scorer: null, plot: null, sceneDebug: null, mic: null, micError: false });
+  voiceConfig = undefined;
+  manifestOk = true;
+  coarse = false;
+  localStorage.clear();
+  document.body.innerHTML = '';
+  document.body.className = '';
+  delete document.body.dataset.state;
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.stubGlobal('matchMedia', (q: string) => {
+    const m = { matches: q.includes('pointer') ? coarse : false, addEventListener: vi.fn() };
+    if (q.includes('reduced-motion')) reducedQuery = m;
+    return m;
+  });
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url === '/api/config') return Response.json({ turnstileSiteKey: null, voice: voiceConfig });
+    if (url === '/api/models') return Response.json({ models });
+    if (url.endsWith('manifest.json')) return manifestOk ? Response.json(MANIFEST) : new Response('', { status: 500 });
+    return new Response(new Uint8Array(4));
+  });
+  // each test builds a new app on the same window: take its global listeners down afterwards
+  for (const target of [window, document.documentElement]) {
+    const add = target.addEventListener.bind(target);
+    vi.spyOn(target, 'addEventListener').mockImplementation((type: string, fn: any, o?: any) => {
+      listeners.push([target, type, fn, o]);
+      add(type, fn, o);
+    });
+  }
+});
+
+afterEach(() => {
+  for (const [t, type, fn, o] of listeners) t.removeEventListener(type, fn, o);
+  listeners = [];
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+async function start(query = '') {
+  history.replaceState(null, '', `/${query}`);
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = await import('../App');
+  const { settings } = await import('../settings');
+  app.initApp(root);
+  await tick();
+  return { store: settings() };
+}
+
+const server = (m: ServerMessage) => h.session.ev.onMessage(m);
+const ready = () => h.session.ev.onStatus('ready');
+const sentTypes = () => h.session.sent.map((m: any) => m.type);
+const state = () => window.__owyn!.state;
+const frame = async (ms = 20) => {
+  now += ms;
+  h.avatar.frame();
+  await tick();
+};
+/** the first tap, connected, mic running */
+async function begin(query = '') {
+  const app = await start(query);
+  ready();
+  $('start-btn').click();
+  await tick();
+  return app;
+}
+/** resolves once the filler clips are decoded (call before the app starts) */
+async function fillersLoaded() {
+  const { FillerScheduler } = await import('../fillers');
+  const set = vi.spyOn(FillerScheduler.prototype, 'setClips');
+  return () => vi.waitFor(() => expect(set).toHaveBeenCalled());
+}
+const LOUD = () => new Int16Array(320).fill(8000);
+const QUIET = () => new Int16Array(320);
+function speak(frames: number, make = LOUD) {
+  for (let i = 0; i < frames; i++) {
+    now += 20;
+    h.mic.onFrame(make());
+  }
+}
+/** a whole hands-free utterance, ending in audio.end */
+function utterance() {
+  speak(30);
+  speak(60, QUIET);
+}
+const key = (k: string, init: KeyboardEventInit = {}, target: EventTarget = window, type = 'keydown') => {
+  const e = new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(e);
+  return e;
+};
+const change = (el: HTMLInputElement | HTMLSelectElement, value: string | boolean, type = 'change') => {
+  if (typeof value === 'boolean') (el as HTMLInputElement).checked = value;
+  else el.value = value;
+  el.dispatchEvent(new Event(type, { bubbles: true }));
+};
+function typed(text: string) {
+  $<HTMLTextAreaElement>('user-input').value = text;
+  $('ask-form').dispatchEvent(new Event('submit', { cancelable: true }));
+}
+
+describe('helpers', () => {
+  it('writes the trace from the end of speech', () => {
+    const t = { speechEnd: 0, pause: 0, thinking: 0, audioEnd: 0, endpoint: 0, slow: 0, transcript: 0, firstText: 0, audioStart: 0, firstSample: 0, fillerAt: 0 };
+    expect(traceLine(t)).toBe('-');
+    expect(traceLine({ ...t, speechEnd: 100, pause: 260.4, firstSample: 900 })).toBe('pause 160  firstSample 800');
+  });
+  it('picks the speech detector: URL, then the server, then the device tier', () => {
+    expect(vadKindFrom('energy', 1, 'high')).toBe('energy');
+    expect(vadKindFrom('silero', 0, 'low')).toBe('silero');
+    expect(vadKindFrom(null, 0, 'high')).toBe('energy');
+    expect(vadKindFrom(null, undefined, 'low')).toBe('energy');
+    expect(vadKindFrom(null, 1, 'mid')).toBe('silero');
+  });
+});
+
+describe('startup', () => {
+  it('renders the shell with defaults: no debug overlay, captions hidden, buttons waiting for the server', async () => {
+    await start();
+    expect($<HTMLButtonElement>('start-btn').disabled).toBe(true);
+    expect($<HTMLButtonElement>('ask-btn').disabled).toBe(true);
+    expect($('debug').hidden).toBe(true);
+    expect($('caption').hidden).toBe(true);
+    expect($('settings-link').hidden).toBe(true);
+    expect(h.avatar.opts).toMatchObject({ clay: false, headUrl: '/models/head.glb', skin: 'v2', tier: 'auto' });
+    expect(h.avatar.expressions.setAutomatic).toHaveBeenCalledWith(false);
+    ready();
+    expect($<HTMLButtonElement>('start-btn').disabled).toBe(false);
+  });
+
+  it('passes URL settings to the avatar and resolves ?head= against the server list', async () => {
+    await start('?debug=1&head=other&clay=skin&tone=aces&sss=0&mic=ptt&motion=reduce&volume=0.5');
+    expect(h.avatar.opts).toMatchObject({ clay: 'skin', tone: 'aces', features: { sss: false } });
+    expect(await h.avatar.opts.headUrl).toBe('/models/other.glb');
+    expect(h.avatar.expressions.player.reducedMotion).toBe(true);
+    expect(document.documentElement.classList.contains('reduce-motion')).toBe(true);
+    expect(h.player.setVolume).toHaveBeenCalledWith(0.5);
+    expect($('ptt-btn').hidden).toBe(false);
+    expect((window as any).__owynSettings).toBeDefined();
+    expect((window as any).__owynView()).toEqual({ orbit: false });
+  });
+
+  it('applies view, motion and expression settings live', async () => {
+    const { store } = await start('?clay=1&debug=1');
+    expect(h.avatar.opts.clay).toBe(true);
+    store.set('orbit', true);
+    store.set('spin', 30);
+    expect(h.avatar.setOrbit).toHaveBeenLastCalledWith(true);
+    expect(h.avatar.setSpin).toHaveBeenLastCalledWith(30);
+    store.set('expressions', true);
+    expect(h.avatar.expressions.setAutomatic).toHaveBeenLastCalledWith(true);
+    store.set('expr', 'warm');
+    expect(h.avatar.expressions.force).toHaveBeenLastCalledWith('warm');
+    store.set('motion', 'full');
+    expect(h.avatar.expressions.player.reducedMotion).toBe(false);
+    reducedQuery.matches = true;
+    store.set('motion', null);
+    expect(h.avatar.expressions.player.reducedMotion).toBe(true);
+    store.set('captions', true);
+    expect($('caption').hidden).toBe(false);
+  });
+
+  it('loads another head live and says so when it cannot', async () => {
+    const { store } = await start();
+    store.set('head', 'other');
+    await tick();
+    expect(h.avatar.loadHead).toHaveBeenLastCalledWith('/models/other.glb');
+    h.avatar.loadHead.mockRejectedValueOnce(new Error('404'));
+    store.set('head', 'head');
+    await tick();
+    expect($('toast').textContent).toContain("couldn't be loaded (404)");
+  });
+
+  it('sets the wind from the preset and sliders; a slider moved while off switches to custom', async () => {
+    const { store } = await start('?debug=1');
+    const { getWind } = await import('../hair');
+    expect(getWind().strength).toBe(0);
+    store.set('windstrength', 0.7);
+    expect(store.str('wind')).toBe('custom');
+    expect(getWind().strength).toBeCloseTo(0.7);
+    store.set('winddir', 90);
+    expect(getWind().dir).toBe(90);
+    store.set('wind', 'off');
+    expect(getWind().strength).toBe(0);
+    store.set('browLength', 1.4);
+  });
+
+  it('shows the wind overlay with the debug overlay, and hides it on request', async () => {
+    const { store } = await start('?debug=1');
+    await vi.waitFor(() => expect(h.windViz).not.toBeNull());
+    expect(h.windViz.setVisible).toHaveBeenLastCalledWith(true);
+    expect((window as any).__owynWind).toBe(h.windViz);
+    await frame();
+    expect(h.windViz.update).toHaveBeenCalled();
+    store.set('windviz', false);
+    await tick();
+    expect(h.windViz.setVisible).toHaveBeenLastCalledWith(false);
+  });
+
+  it('opens the scene editor from the URL or the setting', async () => {
+    const { startSceneDebug } = await import('../scenedebug');
+    const { store } = await start('?debug=1&scene=window');
+    await vi.waitFor(() => expect(startSceneDebug).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(startSceneDebug).mock.calls[0]![3]).toBe(false);
+    store.set('scenedebug', true);
+    await vi.waitFor(() => expect(h.sceneDebug.setPanel).toHaveBeenCalledWith(true));
+  });
+});
+
+describe('first tap and the microphone', () => {
+  it('unlocks audio, hides the intro and starts hands-free once', async () => {
+    await begin();
+    expect(state()).toBe('idle');
+    expect(document.body.dataset.state).toBe('idle');
+    expect(h.player.unlock).toHaveBeenCalled();
+    expect(h.mic.start).toHaveBeenCalledTimes(1);
+    expect(h.scorer).not.toBeNull();
+    $('start-btn').click();
+    expect(h.mic.start).toHaveBeenCalledTimes(1);
+    await tick(900);
+    expect($('intro')).toBeNull();
+  });
+
+  it('falls back to typing when the microphone is refused', async () => {
+    h.micError = true;
+    await begin();
+    expect($<HTMLSelectElement>('mode-select').value).toBe('off');
+    expect($('toast').textContent).toContain('No microphone');
+    expect($('panel').hidden).toBe(false);
+  });
+
+  it('follows the mode setting and the panel select', async () => {
+    const { store } = await begin('?vad=energy');
+    expect(h.scorer).toBeNull();
+    change($<HTMLSelectElement>('mode-select'), 'off');
+    await tick();
+    expect(h.mic.stop).toHaveBeenCalled();
+    expect(store.str('mode')).toBe('off');
+    store.set('mode', 'ptt');
+    await tick();
+    expect($('ptt-btn').hidden).toBe(false);
+    expect($<HTMLSelectElement>('mode-select').value).toBe('ptt');
+  });
+
+  it('records a setting change before the first tap without opening the mic', async () => {
+    const { store } = await start();
+    store.set('mode', 'ptt');
+    expect($<HTMLSelectElement>('mode-select').value).toBe('ptt');
+    expect(h.mic).toBeNull();
+  });
+
+  it('push to talk: the button and space bar send one utterance each', async () => {
+    await begin('?mic=ptt');
+    const btn = $('ptt-btn');
+    btn.dispatchEvent(new Event('pointerdown'));
+    expect(h.session.sent[0]).toEqual({ type: 'audio.mode', mode: 'ptt' });
+    speak(20);
+    btn.dispatchEvent(new Event('pointerup'));
+    expect(sentTypes()).toContain('audio.end');
+    expect(state()).toBe('thinking');
+    server({ type: 'turn.end', reason: 'complete' });
+    h.session.sent = [];
+    expect(key(' ', { code: 'Space' }).defaultPrevented).toBe(true);
+    speak(20);
+    key(' ', { code: 'Space' }, window, 'keyup');
+    expect(sentTypes()).toEqual(['audio.mode', 'audio.end']);
+    // typing a space, or a repeat, is not talking
+    h.session.sent = [];
+    key(' ', { code: 'Space' }, $('user-input'));
+    key(' ', { code: 'Space', repeat: true });
+    btn.dispatchEvent(new Event('pointerleave'));
+    expect(h.session.sent).toEqual([]);
+  });
+
+  it('asks the visitor to repeat when the utterance cannot be sent', async () => {
+    await begin('?mic=ptt');
+    $('ptt-btn').dispatchEvent(new Event('pointerdown'));
+    speak(20);
+    h.session.online = false;
+    $('ptt-btn').dispatchEvent(new Event('pointerup'));
+    expect($('toast').textContent).toContain('say that again');
+    expect(state()).toBe('idle');
+  });
+
+  it('wakes a paused session when the visitor starts talking', async () => {
+    await begin('?vad=energy');
+    h.session.ev.onStatus('closed');
+    speak(15);
+    expect(h.session.wake).toHaveBeenCalled();
+  });
+});
+
+describe('a voice turn', () => {
+  it('shows the heard reaction, takes it back if they go on, and times the reply', async () => {
+    await begin('?vad=energy&captions=1&debug=1');
+    speak(30);
+    expect(state()).toBe('hearing');
+    expect(h.session.audio.length).toBeGreaterThan(0);
+    speak(10, QUIET);
+    expect(state()).toBe('thinking'); // provisional
+    speak(10);
+    expect(state()).toBe('hearing');
+    speak(60, QUIET);
+    expect(sentTypes()).toContain('audio.end');
+    expect(state()).toBe('thinking');
+    const m = window.__owyn!;
+    expect(m.turn.speechEnd).toBeGreaterThan(0);
+    expect(m.turn.pause).toBeGreaterThan(0);
+    expect(m.sttSeconds).toBeGreaterThan(0);
+
+    now += 100;
+    server({ type: 'transcript.final', text: 'how are you' });
+    server({ type: 'mood', mood: 'happy' as never });
+    server({ type: 'reply.text.delta', text: 'Fine, ' });
+    server({ type: 'reply.text.delta', text: 'thanks.' });
+    expect($('caption').querySelector('.you')!.textContent).toBe('how are you');
+    expect($('caption').querySelector('.owyn')!.textContent).toBe('Fine, thanks.');
+    expect(m.lastTranscriptMs).toBeGreaterThanOrEqual(100);
+    expect(h.avatar.expressions.visitorSaid).toHaveBeenCalledWith('how are you');
+    expect(h.avatar.expressions.visitorMood).toHaveBeenCalledWith('happy');
+    expect(h.avatar.expressions.replyDelta).toHaveBeenCalledWith('thanks.');
+
+    server({ type: 'audio.start', mimeType: 'audio/pcm', sampleRate: 16000 });
+    server({ type: 'visemes', items: [] });
+    now += 200;
+    h.session.ev.onAudio(new ArrayBuffer(4));
+    h.session.ev.onAudio(new ArrayBuffer(4));
+    expect(h.player.begin).toHaveBeenCalledWith(16000);
+    expect(h.player.addVisemes).toHaveBeenCalled();
+    expect(h.player.addAudio).toHaveBeenCalledTimes(2);
+    expect(state()).toBe('speaking');
+    expect(m.lastFirstSampleMs).toBe(m.lastFirstAudioMs + 40);
+
+    h.player.playing = true;
+    server({ type: 'turn.end', reason: 'complete', timings: { stt: 120, firstAudio: 900 } as never });
+    await frame(300);
+    expect(state()).toBe('speaking'); // playback ends it, not the server
+    const debug = $('debug').textContent!;
+    expect(debug).toContain('state speaking');
+    expect(debug).toContain('server stt 120  firstAudio 900');
+    expect(debug).toContain('camera off');
+    expect(h.plot.push).toHaveBeenCalled();
+    expect(h.plot.draw).toHaveBeenCalled();
+    h.player.playing = false;
+    await frame(300);
+    expect(state()).toBe('idle');
+  });
+
+  it('a new utterance while Owyn talks barges in and drops the rest of the old turn', async () => {
+    await begin('?vad=energy');
+    utterance();
+    server({ type: 'audio.start', mimeType: 'audio/pcm', sampleRate: 16000 });
+    h.player.playing = true;
+    h.session.sent = [];
+    speak(40);
+    expect(sentTypes()).toContain('interrupt');
+    expect(h.player.stop).toHaveBeenCalled();
+    expect(h.avatar.expressions.interrupt).toHaveBeenCalled();
+    h.player.addAudio.mockClear();
+    h.session.ev.onAudio(new ArrayBuffer(4));
+    server({ type: 'reply.text.delta', text: 'stale' });
+    expect(h.player.addAudio).not.toHaveBeenCalled();
+    expect($('caption').textContent).toBe('');
+    server({ type: 'turn.end', reason: 'interrupted' });
+    server({ type: 'reply.text.delta', text: 'fresh' });
+    expect($('caption').textContent).toBe('fresh');
+  });
+
+  it("acknowledges the server's end of turn with audio.end", async () => {
+    await begin('?vad=energy');
+    speak(30);
+    server({ type: 'input.endpoint' });
+    expect(sentTypes()).toContain('audio.end');
+    expect(window.__owyn!.turn.endpoint).toBe(now);
+  });
+
+  it('cancels a false start', async () => {
+    await begin('?vad=energy');
+    speak(8);
+    speak(80, QUIET);
+    expect(sentTypes()).toContain('audio.cancel');
+    expect(state()).toBe('idle');
+  });
+
+  it('plays fillers while the reply is late, sooner once the server says it is slow', async () => {
+    const loaded = await fillersLoaded();
+    await begin('?vad=energy&debug=1');
+    await loaded();
+    utterance();
+    server({ type: 'turn.slow', reason: 'pending' });
+    server({ type: 'transcript.final', text: 'hello' });
+    await frame(800);
+    expect(h.player.playFiller).toHaveBeenCalledTimes(1);
+    expect(window.__owyn!.lastFiller).toBe('hmm');
+    expect(window.__owyn!.lastFillerMs).toBeGreaterThanOrEqual(750);
+    expect(window.__owyn!.turn.slow).toBeGreaterThan(0);
+    server({ type: 'turn.slow', reason: 'tool' });
+  });
+
+  it('remembers a slow hint that arrives while the visitor is still talking', async () => {
+    const loaded = await fillersLoaded();
+    await begin('?vad=energy');
+    await loaded();
+    speak(30);
+    server({ type: 'turn.slow', reason: 'pending' });
+    speak(60, QUIET);
+    server({ type: 'transcript.final', text: 'hello' });
+    await frame(800);
+    expect(h.player.playFiller).toHaveBeenCalled();
+  });
+
+  it('plays no fillers when they are off', async () => {
+    await begin('?vad=energy&fillers=0');
+    utterance();
+    server({ type: 'transcript.final', text: 'hello' });
+    await frame(3000);
+    expect(h.player.playFiller).not.toHaveBeenCalled();
+  });
+
+  it('plays no fillers when the service is degraded', async () => {
+    const loaded = await fillersLoaded();
+    await begin('?vad=energy');
+    await loaded();
+    server({ type: 'service.status', state: 'text_only' });
+    utterance();
+    server({ type: 'transcript.final', text: 'hello' });
+    await frame(3000);
+    expect(h.player.playFiller).not.toHaveBeenCalled();
+  });
+
+  it('carries on without fillers when they cannot be fetched', async () => {
+    manifestOk = false;
+    await begin('?vad=energy');
+    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('fillers unavailable:', expect.anything()));
+    utterance();
+    await frame(3000);
+    expect(h.player.playFiller).not.toHaveBeenCalled();
+  });
+});
+
+describe('typed input and the stop button', () => {
+  it('sends trimmed text once, unlocking audio and dismissing the intro itself', async () => {
+    await start('?mic=off');
+    ready();
+    typed('   ');
+    expect(h.session.sent).toEqual([]);
+    typed('  hello  ');
+    expect(h.session.sent).toEqual([{ type: 'text.input', text: 'hello' }]);
+    expect($<HTMLTextAreaElement>('user-input').value).toBe('');
+    expect(state()).toBe('thinking');
+    expect(window.__owyn!.started).toBe(true);
+    expect(h.avatar.expressions.newTurn).toHaveBeenCalled();
+  });
+
+  it('Enter sends, Shift+Enter is a new line', async () => {
+    await begin('?mic=off');
+    const input = $<HTMLTextAreaElement>('user-input');
+    input.value = 'hi';
+    expect(key('Enter', { shiftKey: true }, input).defaultPrevented).toBe(false);
+    expect(h.session.sent).toEqual([]);
+    expect(key('Enter', {}, input).defaultPrevented).toBe(true);
+    expect(sentTypes()).toEqual(['text.input']);
+  });
+
+  it('keeps the text when offline', async () => {
+    await begin('?mic=off');
+    h.session.online = false;
+    typed('hello');
+    expect($<HTMLTextAreaElement>('user-input').value).toBe('hello');
+    expect(state()).toBe('idle');
+  });
+
+  it('Stop interrupts the turn', async () => {
+    await begin('?mic=off');
+    typed('hello');
+    $('stop-btn').click();
+    expect(sentTypes()).toEqual(['text.input', 'interrupt']);
+    expect(state()).toBe('idle');
+  });
+});
+
+describe('server errors and reconnects', () => {
+  it('shows an error and ends the turn, except for busy', async () => {
+    await begin('?mic=off');
+    typed('hello');
+    server({ type: 'error', code: 'busy', message: 'still answering' });
+    expect($('log').textContent).toBe('still answering');
+    expect(state()).toBe('thinking');
+    server({ type: 'error', code: 'internal' as never, message: 'broke' });
+    expect(state()).toBe('idle');
+    expect(h.player.stopFiller).toHaveBeenCalled();
+  });
+
+  it('resets on disconnect and says it is reconnecting', async () => {
+    await begin('?mic=off');
+    typed('hello');
+    h.session.ev.onStatus('closed');
+    expect($('toast').textContent).toBe('Reconnecting...');
+    expect(state()).toBe('idle');
+    expect($<HTMLButtonElement>('ask-btn').disabled).toBe(true);
+    ready();
+    expect($('toast').textContent).toBe('');
+  });
+
+  it('turn.end without audio returns to idle', async () => {
+    await begin('?mic=off');
+    typed('show controls');
+    server({ type: 'ui.command', command: 'reveal' });
+    expect($('panel').hidden).toBe(false);
+    server({ type: 'turn.end', reason: 'complete' });
+    expect(state()).toBe('idle');
+    server({ type: 'ui.command', command: 'hide' as never });
+    expect($('panel').hidden).toBe(true);
+  });
+});
+
+describe('server voice tuning', () => {
+  it("applies /api/config values, and the visitor's own settings win", async () => {
+    voiceConfig = { hangoverMs: 900, playerLeadMs: 200, vadNeural: 0 };
+    const { store } = await begin('?debug=1');
+    expect(h.player.lead).toBeCloseTo(0.2);
+    await frame(300);
+    expect($('debug').textContent).toContain('hangover 900+');
+    expect($('debug').textContent).toContain('vad energy');
+    store.set('hangover', 400);
+    store.set('lead', 100);
+    await frame(300);
+    expect($('debug').textContent).toContain('hangover 400+');
+    expect(h.player.lead).toBeCloseTo(0.1);
+    // switching the detector while hands-free
+    store.set('vad', 'silero');
+    expect(h.scorer).not.toBeNull();
+    store.set('vad', 'energy');
+    store.set('fillers', 0);
+    store.set('fillers', 800);
+    await frame(300);
+    expect($('debug').textContent).toContain('load 5 ms');
+  });
+});
+
+describe('panel, settings menu and keys', () => {
+  it('reveals with the hotspot and ` key, hides with Escape and close', async () => {
+    await start();
+    $('hotspot').click();
+    expect($('panel').hidden).toBe(false);
+    key('Escape');
+    expect($('panel').hidden).toBe(true);
+    key('`');
+    expect($('panel').hidden).toBe(false);
+    $('panel-close').click();
+    expect($('panel').hidden).toBe(true);
+    key('`', {}, $('user-input'));
+    expect($('panel').hidden).toBe(true);
+  });
+
+  it('reveals on a triple tap on the face', async () => {
+    const { store } = await start();
+    const stage = $('stage');
+    for (let i = 0; i < 3; i++) {
+      stage.dispatchEvent(new MouseEvent('pointerdown'));
+      stage.dispatchEvent(new MouseEvent('pointerup'));
+    }
+    expect($('panel').hidden).toBe(false);
+    store.set('orbit', true);
+  });
+
+  it('keeps the quick controls and settings in step', async () => {
+    const { store } = await start();
+    change($<HTMLInputElement>('captions-toggle'), true);
+    expect(store.bool('captions')).toBe(true);
+    change($<HTMLInputElement>('volume'), '0.25', 'input');
+    expect(store.num('volume')).toBe(0.25);
+    expect(h.player.setVolume).toHaveBeenLastCalledWith(0.25);
+    store.set('volume', 0.75);
+    expect($<HTMLInputElement>('volume').value).toBe('0.75');
+  });
+
+  it('offers debug actions and live values in the settings menu', async () => {
+    const { store } = await start('?debug=1');
+    $('settings-link').click();
+    expect($('panel').hidden).toBe(false);
+    expect($<HTMLDetailsElement>('settings-section').open).toBe(true);
+    const host = $('settings-host');
+    host.querySelector<HTMLButtonElement>('[data-action="reset-view"]')!.click();
+    expect(h.avatar.resetView).toHaveBeenCalled();
+    host.querySelector<HTMLButtonElement>('[data-action^="expr-"]')!.click();
+    expect(h.avatar.expressions.fire).toHaveBeenCalled();
+    await vi.waitFor(() => expect(host.textContent).toContain('other (2.0 MB)'));
+    // every "auto" slider shows what is in effect
+    const out = (k: string) => host.querySelector(`[data-key="${k}"]`)!.parentElement!.querySelector('output')!.textContent;
+    expect(out('hangover')).toBe('auto (500 ms)');
+    expect(out('lead')).toBe('auto (80 ms)');
+    expect(out('attractdwell')).toContain('auto (1.2');
+    expect(out('lipSmooth')).toMatch(/^auto \(\d+ ms\)/);
+    store.set('wind', 'breeze');
+    expect(out('windstrength')).toMatch(/^auto \(0\.\d+/);
+  });
+
+  it('falls back to the default head in the menu when the server lists none', async () => {
+    models = null;
+    await start('?debug=1');
+    await vi.waitFor(() => expect($('settings-host').querySelector('select[data-key="head"]')!.textContent).toBe('head'));
+    models = [{ name: 'other', bytes: 2_000_000 }];
+  });
+});
+
+describe('gaze', () => {
+  it('follows the pointer, then returns to the viewer', async () => {
+    await start();
+    h.avatar.lookAt.mockClear();
+    window.dispatchEvent(new MouseEvent('pointermove', { clientX: innerWidth, clientY: 0 }));
+    expect(h.avatar.lookAt).toHaveBeenLastCalledWith({ x: 1, y: 1, z: 0 });
+    await tick(2500);
+    expect(h.avatar.lookAt).toHaveBeenLastCalledWith(null);
+    h.avatar.dragging.mockReturnValue(true);
+    h.avatar.lookAt.mockClear();
+    window.dispatchEvent(new MouseEvent('pointermove'));
+    expect(h.avatar.lookAt).not.toHaveBeenCalled();
+    document.documentElement.dispatchEvent(new Event('pointerleave'));
+    expect(h.avatar.lookAt).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('camera', () => {
+  const face = { id: 1, box: { x: 0.4, y: 0.3, w: 0.2, h: 0.2, score: 1 } };
+
+  it('toggles from the panel, explains a refusal, and reports a failure', async () => {
+    await start();
+    const toggle = $<HTMLInputElement>('camera-toggle');
+    change(toggle, true);
+    expect(h.camera.start).toHaveBeenCalled();
+    expect(toggle.checked).toBe(true);
+    change(toggle, false);
+    expect(h.camera.stop).toHaveBeenCalled();
+    h.camera.become('denied');
+    expect($('camera-help').hidden).toBe(false);
+    expect($('camera-help').textContent).toContain('follows your pointer');
+    h.camera.become('error');
+    expect($('toast').textContent).toContain("couldn't start");
+    expect($('camera-help').hidden).toBe(true);
+  });
+
+  it('starts itself with ?camera=1, looks at the visitor and tells the server how many are there', async () => {
+    const { store } = await begin('?camera=1&mic=off');
+    expect(h.camera.autoStart).toHaveBeenCalled();
+    h.camera.faces = [face];
+    h.camera.target = { x: 1, y: 2, z: 3 };
+    await frame(100);
+    expect(h.avatar.lookAt).toHaveBeenLastCalledWith({ x: 1, y: 2, z: 3 });
+    expect(h.camera.eyes).toBeTruthy();
+    expect(sentTypes()).not.toContain('presence');
+    h.avatar.lookAt.mockClear();
+    window.dispatchEvent(new MouseEvent('pointermove'));
+    expect(h.avatar.lookAt).not.toHaveBeenCalled(); // the camera wins over the pointer
+    await frame(1600);
+    expect(h.session.sent).toContainEqual({ type: 'presence', people: 1 });
+    h.camera.target = null;
+    await frame(100);
+    expect(h.avatar.lookAt).toHaveBeenLastCalledWith(null);
+    h.camera.faces = [];
+    await frame(100);
+    expect(h.session.sent.at(-1)).toEqual({ type: 'presence', people: 0 });
+    h.camera.become('off');
+    await frame();
+    expect(h.env.tick).toHaveBeenCalled();
+    store.set('camfov', 90);
+  });
+
+  it('shows the debug window and gaze marker only when asked', async () => {
+    const { store } = await start('?debug=1');
+    expect($('camera-debug-link').textContent).toBe('camera: off, enable');
+    $('camera-debug-link').click();
+    expect(h.camDebug.visible).toBe(true);
+    expect(h.camDebug.attachEnv).toHaveBeenCalledWith(h.env);
+    h.camera.target = { x: 0, y: 0, z: 1 };
+    await frame(300);
+    expect(h.marker.update).toHaveBeenCalled();
+    expect(h.camDebug.draw).toHaveBeenCalled();
+    expect(document.body.dataset.gazeMarker).toBe('1');
+    expect($('debug').textContent).toContain('camenv on');
+    expect($('debug').textContent).toContain('faces 0');
+    store.set('camdebug', false);
+    expect(h.camDebug.visible).toBe(false);
+    expect(h.marker.group.visible).toBe(false);
+    $('camera-debug-link').click();
+    expect(h.camera.stop).toHaveBeenCalled();
+    store.set('camfov', 90);
+    expect(h.camera.setConfig).toHaveBeenLastCalledWith(expect.objectContaining({ hfovDeg: 90 }));
+  });
+
+  it('calibrates on eye contact', async () => {
+    await start();
+    $('calibrate-btn').click();
+    await tick();
+    expect($('toast').textContent).toBe('calibrated');
+    expect(h.calibrator.geometry()).toMatchObject({ eyes: expect.any(Object), left: expect.any(Object), right: expect.any(Object) });
+  });
+});
+
+describe('attract mode', () => {
+  const face = { id: 7, box: { x: 0.4, y: 0.3, w: 0.2, h: 0.2, score: 1 } };
+
+  async function walkUp() {
+    h.camera.faces = [face];
+    for (let i = 0; i < 20; i++) await frame(200);
+  }
+
+  it('greets someone who walks up', async () => {
+    await begin('?mic=off&camera=0');
+    const toggle = $<HTMLInputElement>('attract-toggle');
+    expect(toggle.checked).toBe(false);
+    change(toggle, true);
+    expect(h.camera.start).toHaveBeenCalled();
+    await vi.waitFor(async () => {
+      await walkUp();
+      expect(h.player.playFiller).toHaveBeenCalled();
+    });
+    expect(h.avatar.greet).toHaveBeenCalledWith('greet');
+    expect(h.camera.preferTrack).toHaveBeenCalledWith(7);
+  });
+
+  it('the kiosk starts without a tap when autoplay is allowed and opens the mic after greeting', async () => {
+    const close = vi.fn(async () => {});
+    vi.stubGlobal('AudioContext', class { state = 'running'; close = close; });
+    const { store } = await start('?attract=1&camera=1&mic=off&debug=1');
+    ready();
+    await tick();
+    expect(window.__owyn!.started).toBe(true);
+    expect(close).toHaveBeenCalled();
+    await tick();
+    await walkUp();
+    for (let i = 0; i < 10; i++) await frame(200);
+    await vi.waitFor(() => expect(store.str('mode')).toBe('handsfree'));
+    expect((window as any).__owynAttract).toBeDefined();
+    expect($('debug').textContent).toContain('attract');
+    store.set('attractdwell', 3);
+    store.set('attract', false);
+    expect($<HTMLInputElement>('attract-toggle').checked).toBe(false);
+  });
+
+  it('the kiosk waits for a tap when autoplay is blocked', async () => {
+    vi.stubGlobal('AudioContext', class { state = 'suspended'; close = async () => {}; });
+    await start('?attract=1&camera=1');
+    ready();
+    expect(window.__owyn!.started).toBe(false);
+  });
+
+  it('stays quiet when the greetings cannot be loaded', async () => {
+    manifestOk = false;
+    await begin('?attract=1&mic=off');
+    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('greetings unavailable:', expect.anything()));
+    h.camera.become('on');
+    await walkUp();
+    expect(h.player.playFiller).not.toHaveBeenCalled();
+  });
+});
