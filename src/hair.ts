@@ -23,8 +23,9 @@ import { WIND_GLSL, windDirWorld, windTime } from './wind';
  * (tapered, lighter toward the tips); brows fade in at the root.
  *
  * Motion: a few damped springs at reference points around the hair (crown, front, sides, back, chin). Each spring's
- * tip lags its point on the moving head in world space; the lag, in head space and clamped, bends the cards in the
- * vertex shader (weighted by distance to each point, region and (along the card)^2). Semi-implicit fixed-step
+ * tip lags its point on the moving head; the lag, in world metres and clamped, bends the cards in the vertex shader
+ * (weighted by distance to each point, region and (along the card)^2; never into the scalp). Positions, falloff and
+ * clamp are all world metres, however the mesh is quantised or the head turned (owyn-9ah.77). Semi-implicit fixed-step
  * integration: stable, no explosions; resets after a stall. Off with prefers-reduced-motion.
  * Wind (setWind, src/wind.ts) adds a stateless gust field in the same vertex shader, weighted per card (addWindWeights).
  */
@@ -32,8 +33,32 @@ import { WIND_GLSL, windDirWorld, windTime } from './wind';
 const N_SPRINGS = 6;
 const FREQ = 3.2; // Hz, short hair
 const ZETA = 0.38;
-const GAIN = 2.2; // exaggeration over the physical lag (short hair barely moves otherwise)
+const GAIN = 0.3; // of the physical lag: idle life barely moves it, a nod or a quick turn of the head 1-2 mm (short hair)
 const MAX_LAG = 0.005; // m
+const SPREAD = 0.06; // m, how far each spring's point reaches
+
+/**
+ * The springs in the vertex shader: `f` is the vertex's frame (src/wind.ts hairWindFrame), `hairCentre` the points on
+ * the head (world), `hairBend` their lag (world, m). The object-space offset at full weight, the part into the scalp
+ * dropped.
+ */
+export const HAIR_SPRING_GLSL = `
+uniform vec3 hairBend[${N_SPRINGS}];
+uniform vec3 hairCentre[${N_SPRINGS}];
+vec3 hairSpringOffset(HairWindFrame f, float weight) {
+  vec3 bend = vec3(0.0);
+  float wsum = 1e-4;
+  for (int i = 0; i < ${N_SPRINGS}; i++) {
+    vec3 dd = f.pos - hairCentre[i];
+    float wi = exp(-dot(dd, dd) / ${SPREAD * SPREAD});
+    bend += wi * hairBend[i];
+    wsum += wi;
+  }
+  bend *= weight / wsum;
+  bend -= f.nrm * min(dot(bend, f.nrm), 0.0);
+  return f.toObject * bend;
+}
+`;
 
 /**
  * Melanin per hair region as [eumelanin, pheomelanin] concentrations on Chiang et al.'s absorption basis (fibre colour
@@ -158,7 +183,6 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     new THREE.Vector3(c.x, c.y, b.min.z), // back
     new THREE.Vector3(c.x, b.min.y - 0.25 * s.y, b.max.z), // chin
   ];
-  refs.forEach((r, i) => uniforms.hairCentre.value[i]!.copy(r));
   const springs: Spring[] = refs.map((ref) => ({ ref, p: new THREE.Vector3(), v: new THREE.Vector3(), init: false }));
 
   for (const m of meshes) addFlow(m.geometry);
@@ -218,7 +242,6 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   const STEP = 1 / 120;
   const w = new THREE.Vector3();
   const d = new THREE.Vector3();
-  const inv = new THREE.Matrix4();
   let last = -1;
   let acc = 0;
   let fixedTime: number | null = null;
@@ -241,9 +264,9 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     if (dt > 0.25) for (const sp of springs) sp.init = false; // tab was hidden: don't fling the hair
     dt = Math.min(dt, 0.1);
     acc += dt;
-    inv.copy(world).invert();
     springs.forEach((sp, i) => {
       w.copy(sp.ref).applyMatrix4(world);
+      uniforms.hairCentre.value[i]!.copy(w);
       if (!sp.init) {
         sp.p.copy(w);
         sp.v.set(0, 0, 0);
@@ -254,8 +277,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
         sp.v.addScaledVector(d, STEP);
         sp.p.addScaledVector(sp.v, STEP);
       }
-      // lag in mesh space (direction only through the inverse world matrix, so scale is accounted for)
-      d.copy(sp.p).applyMatrix4(inv).sub(sp.ref).multiplyScalar(GAIN);
+      d.subVectors(sp.p, w).multiplyScalar(GAIN);
       if (d.length() > MAX_LAG) d.setLength(MAX_LAG);
       uniforms.hairBend.value[i]!.copy(d);
     });
@@ -539,15 +561,13 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-9' : 'owyn-hair-9');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-10' : 'owyn-hair-10');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-uniform vec3 hairBend[${N_SPRINGS}];
-uniform vec3 hairCentre[${N_SPRINGS}];
 uniform float hairGain;
 uniform vec3 hairEyes[2];
 attribute vec3 hairFlow;
@@ -556,6 +576,7 @@ attribute vec3 hairAxis;
 attribute vec2 hairMod; // length factor, grey
 varying float vHairGrey;
 ${WIND_GLSL}
+${HAIR_SPRING_GLSL}
 varying vec3 vHairFlow;
 varying float vHairLash;
 varying float vHairLow;`,
@@ -571,17 +592,10 @@ varying float vHairLow;`,
   vHairFlow = normalize((modelViewMatrix * vec4(hairFlow, 0.0)).xyz);
   float along = 1.0 - fract(4.0 * uv.y);
   float region = uv.x < 0.3125 ? 0.6 : uv.x < 0.5 ? 1.0 : uv.x < 0.625 ? 1.4 : uv.x < 0.875 ? 0.12 : 0.0;
-  vec3 bend = vec3(0.0);
-  float wsum = 1e-4;
-  for (int i = 0; i < ${N_SPRINGS}; i++) {
-    vec3 dd = transformed - hairCentre[i];
-    float wi = exp(-dot(dd, dd) / 0.0036);
-    bend += wi * hairBend[i];
-    wsum += wi;
-  }
-  transformed += bend / wsum * (region * along * along * hairGain);
+  HairWindFrame hf = hairWindFrame(modelMatrix, transformed, objectNormal);
+  transformed += hairSpringOffset(hf, region * along * along * hairGain);
   // wind (owyn-9ah.46), fixed in the room (src/wind.ts): per-card weight (region) x along^2
-  transformed += hairCardWind(hairWindFrame(modelMatrix, transformed, objectNormal), hairWindW.x * hairGain, along, hairWindW.y);
+  transformed += hairCardWind(hf, hairWindW.x * hairGain, along, hairWindW.y);
   // lashes: atlas column 15, rows 0-1 (head_a4_hairtex.py; row 0 is at the top, uv.y near 1), on cards around an eye (not brows higher up)
   vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
   vec3 eye = distance(wp, hairEyes[0]) < distance(wp, hairEyes[1]) ? hairEyes[0] : hairEyes[1];

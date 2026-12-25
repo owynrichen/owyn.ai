@@ -900,12 +900,16 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   alpha stepping). The two-pass split is the usual real-time hair approach and costs one extra draw per hair mesh.
   The low tier keeps the single alpha-to-coverage pass.
 - **Motion**: six damped springs (3.2 Hz, damping ratio 0.38) at points around the hair (crown, front, sides,
-  back, chin). Each spring's tip lags its point on the moving head in world space; the lag in head space (x2.2,
-  clamped to 5 mm) bends the cards in the vertex shader, weighted by distance to each point, by region (base layer
-  0.6, mid 1, flyaways 1.4, beard 0.12, brows/lashes 0) and by (along the card)^2. Fixed 1/120 s semi-implicit steps,
+  back, chin). Each spring's tip lags its point on the moving head in world space; the lag (x0.3, clamped to 5 mm)
+  bends the cards in the vertex shader (`hairSpringOffset` in `HAIR_SPRING_GLSL`), weighted by distance to each point
+  (6 cm Gaussian, so hair sways together), by region (base layer 0.6, mid 1, flyaways 1.4, beard 0.12, brows/lashes 0)
+  and by (along the card)^2; the part pointing into the scalp is dropped. Points, distances and lag are world metres
+  taken from `modelMatrix`, like the wind, so quantised meshes (node scale ~0.11-0.13) and a turned head behave the same
+  (owyn-9ah.77; before, they were in each mesh's own units, so the 5 mm limit was ~0.65 mm and only hair within ~2 cm
+  of a point moved). Idle life sways about 0.1 mm, a nod or a quick turn 1-2 mm. Fixed 1/120 s semi-implicit steps,
   reset after a stall (hidden tab). Driven from the scalp mesh's `onBeforeRender` once per frame, so idle motion,
   thinking gestures and gaze/look-at all move it without any coupling to `avatar.ts`. `prefers-reduced-motion`
-  turns it off. Unit-tested in `src/hair.test.ts` (bounded, settles, reduced motion).
+  turns it off. Unit-tested in `src/hair.test.ts` (bounded, settles, reduced motion, units and rotation).
 - **Wind** (owyn-9ah.46, `src/wind.ts`): a stateless gust field in the same vertex shaders, added to the springs.
   Settings `wind` (off / breeze / fan), `windstrength` (1 = 8 mm at the longest scalp tips), `winddir` (degrees the
   wind comes from, 0 = the front), `windgust`; applied live through `setWind()` (App.ts). **The wind is fixed in the
@@ -1034,7 +1038,7 @@ types, bad colours, duplicate ids and unknown HDRIs):
 - `npx tsx scripts/check-wind.ts http://127.0.0.1:<port> [--shot prefix]` (running server, built client): no wind
   visual by default; with `?debug=1&wind=fan&clay=1` the fan and streamlines are in the scene, the HUD reads the fan
   preset, blades and lines move between frames; a slider moved while Off switches Wind to Custom; `WIND_GLSL` run on
-  the GPU with the model turned 90° and 180° moves the same world points the same way, and the fan stays put while
+  the GPU (with `HAIR_SPRING_GLSL`) with the model turned 90° and 180° moves the same world points the same way, and the fan stays put while
   `?clay=skin&wind=fan&orbit=1` is turned 90°. Clay only.
 - `npx tsx scripts/check-settings.ts http://127.0.0.1:<port> [--shot out.png]` (Chrome; no server needed): the menu
   shows only public settings to visitors, Advanced reveals the rest, changes persist across a reload, a URL param

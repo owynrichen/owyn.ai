@@ -2,11 +2,12 @@
 //   npx tsx scripts/check-wind.ts [http://127.0.0.1:3000] [--shot <prefix>]
 // 1. Plain page: no wind visual or HUD. 2. ?debug=1&wind=fan&clay=1: the fan and streamlines are in the scene, the
 // HUD reads the fan preset, and the blades and lines move between frames. 3. Moving a slider while Wind is Off
-// switches it to Custom. 4. The wind is fixed in the room: the real WIND_GLSL, run on the GPU (transform feedback)
+// switches it to Custom. 4. Wind and springs are fixed in the room: the real GLSL, run on the GPU (transform feedback)
 // with the model turned and quantised, moves the same world points the same way; and ?clay=skin&wind=fan&orbit=1
 // turned 90 degrees renders without shader errors (--shot saves before/after). Screenshots are clay only (privacy).
 import { chromium } from 'playwright-core';
 import * as THREE from 'three';
+import { HAIR_SPRING_GLSL } from '../src/hair';
 import { WIND_GLSL } from '../src/wind';
 
 const args = process.argv.slice(2);
@@ -100,10 +101,12 @@ uniform mat4 model;
 ${glsl}
 out vec3 card;
 out vec3 skin;
+out vec3 spring;
 void main() {
   HairWindFrame f = hairWindFrame(model, p, n);
   card = mat3(model) * hairCardWind(f, 1.0, 1.0, 0.3);
   skin = mat3(model) * hairSkinWind(f, 0.4, 0.003);
+  spring = mat3(model) * hairSpringOffset(f, 1.0);
 }`],
         [gl.FRAGMENT_SHADER, '#version 300 es\nprecision mediump float;\nout vec4 c;\nvoid main() { c = vec4(0.0); }'],
       ] as const) {
@@ -113,12 +116,15 @@ void main() {
         if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return gl.getShaderInfoLog(s)!;
         gl.attachShader(prog, s);
       }
-      gl.transformFeedbackVaryings(prog, ['card', 'skin'], gl.INTERLEAVED_ATTRIBS);
+      gl.transformFeedbackVaryings(prog, ['card', 'skin', 'spring'], gl.INTERLEAVED_ATTRIBS);
       gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return gl.getProgramInfoLog(prog)!;
       gl.useProgram(prog);
       gl.uniform4f(gl.getUniformLocation(prog, 'hairWind'), -0.0056, 0, 0, 0.7);
       gl.uniform1f(gl.getUniformLocation(prog, 'hairTime'), 12.3);
+      // springs: points around the world points, 3 mm of lag
+      gl.uniform3fv(gl.getUniformLocation(prog, 'hairCentre'), [0, 0.27, 0.02, 0, 0.2, 0.1, 0.1, 0.18, 0, -0.1, 0.18, 0, 0, 0.18, -0.1, 0, 0.08, 0.08]);
+      gl.uniform3fv(gl.getUniformLocation(prog, 'hairBend'), Array.from({ length: 6 }, () => [0.002, -0.001, 0.002]).flat());
       return cases.map((c) => {
         gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'model'), false, c.model);
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -128,7 +134,7 @@ void main() {
           gl.enableVertexAttribArray(loc);
           gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 24, 12 * i);
         }
-        const res = new Float32Array(6 * n);
+        const res = new Float32Array(9 * n);
         const tf = gl.createBuffer();
         gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, tf);
         gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, res.byteLength, gl.STATIC_READ);
@@ -141,14 +147,15 @@ void main() {
         return Array.from(res);
       });
     },
-    { glsl: WIND_GLSL, cases, n: world.length },
+    { glsl: WIND_GLSL + HAIR_SPRING_GLSL, cases, n: world.length },
   );
   if (typeof out === 'string') fail(`wind GLSL: ${out}`);
   else {
     const max = Math.max(...out[0]!.map(Math.abs));
     const diff = Math.max(...out.slice(1).flatMap((o) => o.map((v, i) => Math.abs(v - out[0]![i]!))));
     const mm = (v: number) => (v * 1000).toFixed(4);
-    if (max > 0.001 && diff < 1e-6) ok(`GPU: turned 90/180 deg, same world displacement (up to ${mm(max)} mm, differs by ${mm(diff)} mm)`);
+    const sway = Math.max(...out[0]!.filter((_, i) => i % 9 >= 6).map(Math.abs));
+    if (sway > 0.001 && sway < 0.005 && max > 0.001 && diff < 1e-6) ok(`GPU: turned 90/180 deg, same world displacement (up to ${mm(max)} mm, spring ${mm(sway)} mm, differs by ${mm(diff)} mm)`);
     else fail(`GPU wind moved with the head: max ${mm(max)} mm, differs by ${mm(diff)} mm`);
   }
   await page.close();

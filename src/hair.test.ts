@@ -46,12 +46,44 @@ describe('hair', () => {
     const h = setupHair(head(), { reducedMotion: false })!;
     expect(run(h, 0.5, () => 0)).toBe(0);
     const turning = run(h, 0.6, (t) => (t < 0.3 ? 2 : -2)); // a quick nod-like turn and back
-    expect(turning).toBeGreaterThan(0.0003);
+    expect(turning).toBeGreaterThan(0.001);
     expect(turning).toBeLessThanOrEqual(0.005 + 1e-9);
     run(h, 3, () => 0);
     expect(run(h, 0.1, () => 0)).toBeLessThan(0.0002);
     // violent motion never exceeds the clamp
     expect(run(h, 2, (t) => 40 * Math.sin(t * 30))).toBeLessThanOrEqual(0.005 + 1e-9);
+    vi.useRealTimers();
+  });
+
+  it('works in world metres however the mesh is quantised and the head turned', () => {
+    vi.useFakeTimers();
+    const q = 0.13; // as the GLBs' meshopt dequantisation scale
+    const quantised = (turn: THREE.Matrix4) => {
+      const root = head();
+      for (const n of ['hair', 'facial-hair']) (root.getObjectByName(n) as THREE.Mesh).geometry.scale(1 / q, 1 / q, 1 / q);
+      return { h: setupHair(root, { reducedMotion: false })!, m: turn.clone().scale(new THREE.Vector3(q, q, q)) };
+    };
+    // the same swing of the head in the room, seen with the whole room turned: the sway turns with it
+    const swing = (s: { h: NonNullable<ReturnType<typeof setupHair>>; m: THREE.Matrix4 }, turn: THREE.Matrix4) => {
+      const out: THREE.Vector3[] = [];
+      for (let i = 0; i < 40; i++) {
+        vi.setSystemTime(1000 + (i * 1000) / 60);
+        const x = 0.004 * Math.sin(i / 4);
+        s.h.update(turn.clone().multiply(new THREE.Matrix4().makeTranslation(x, 0, 0)).multiply(s.m));
+        out.push(...s.h.uniforms.hairBend.value.map((v) => v.clone()), ...s.h.uniforms.hairCentre.value.map((v) => v.clone()));
+      }
+      return out;
+    };
+    const id = new THREE.Matrix4();
+    const plain = (() => {
+      const h = setupHair(head(), { reducedMotion: false })!;
+      return swing({ h, m: id }, id);
+    })();
+    for (const turn of [id, new THREE.Matrix4().makeRotationY(2)]) {
+      const a = swing(quantised(id), turn);
+      a.forEach((v, i) => expect(v.distanceTo(plain[i]!.clone().applyMatrix4(turn))).toBeLessThan(1e-6));
+    }
+    expect(Math.max(...plain.filter((_, i) => i % 12 < 6).map((v) => v.length()))).toBeGreaterThan(0.0001);
     vi.useRealTimers();
   });
 
