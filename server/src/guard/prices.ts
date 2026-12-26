@@ -36,6 +36,8 @@ export const DEFAULT_PRICES: PriceTable = {
   'tts:eleven_turbo_v2_5': { perUnit: 0.04e-3 },
   'tts:eleven_multilingual_v2': { perUnit: 0.08e-3 },
   'tts:*': { perUnit: 0.08e-3 },
+  // the fallback voice runs on our own nodes (deploy/k8s/components/pocket-tts)
+  'tts:pocket-tts': { perUnit: 0 },
   // tools, per call (server/src/tools). Brave Search API, https://api-dashboard.search.brave.com/documentation/pricing
   // (checked 2026-12-23): $5 per 1,000 requests (web and news), $5 of free credit a month. Tavily (SEARCH_PROVIDER=
   // tavily): $8 per 1,000 basic searches after 1,000 free credits a month; override with PRICE_OVERRIDES. The page

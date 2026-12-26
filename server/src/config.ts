@@ -138,6 +138,21 @@ export const config = {
     wsChunkSchedule: list(env('TTS_WS_CHUNK_SCHEDULE', '50,120,160,250')).map(Number).filter((n) => n >= 50 && n <= 500),
     // ws: flush after the first piece only (later pieces follow the schedule) or after every piece
     wsFlush: (env('TTS_WS_FLUSH', 'first') === 'each' ? 'each' : 'first') as 'first' | 'each',
+    // the second voice (server/src/engines/failover-tts.ts): used on primary errors and timeouts and past the spend soft
+    // cap. Empty provider = no fallback; http = an HTTP TTS service (Pocket TTS, deploy/k8s/components/pocket-tts)
+    fallback: {
+      provider: env('TTS_FALLBACK_PROVIDER'),
+      url: env('TTS_FALLBACK_URL'),
+      voice: env('TTS_FALLBACK_VOICE', 'george'),
+      model: env('TTS_FALLBACK_MODEL', 'pocket-tts'),
+      // the fallback generates one sentence at a time, so a queued request may wait
+      firstAudioTimeoutMs: Number(env('TTS_FALLBACK_TIMEOUT_MS', '10000')),
+    },
+    // with a fallback: the primary's first audio must arrive within this, later audio within the stall timeout
+    firstAudioTimeoutMs: Number(env('TTS_FIRST_AUDIO_TIMEOUT_MS', '4000')),
+    stallTimeoutMs: Number(env('TTS_STALL_TIMEOUT_MS', '5000')),
+    // consecutive primary failures that open the circuit breaker, and how long it stays open before one retry
+    breaker: { failures: Number(env('TTS_BREAKER_FAILURES', '3')), cooldownMs: Number(env('TTS_BREAKER_COOLDOWN_MS', '60000')) },
   },
   // public-site limits (docs/architecture/security.md)
   limits: {

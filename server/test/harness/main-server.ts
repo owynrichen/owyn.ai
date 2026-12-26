@@ -42,6 +42,9 @@ export function createFakes() {
     web: ((_url: string) => undefined) as (url: string) => Response | undefined,
     voiceSettings: 0,
     prewarms: 0,
+    /** the fallback voice (null = none), and whether the primary fails */
+    fallback: null as TTS | null,
+    ttsDown: false,
   };
   const llm: LLM = {
     model: 'fake-llm',
@@ -56,6 +59,7 @@ export function createFakes() {
     sampleRate: 24000,
     async *speak(text): AsyncIterable<SpeechChunk> {
       f.spoken.push(text);
+      if (f.ttsDown) throw new Error('TTS HTTP 503');
       yield { audio: Buffer.alloc(480) };
     },
     async voiceSettings() {
@@ -209,6 +213,7 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
     const { config } = await import('../../src/config.ts');
     return {
       createTTS: () => fakes.tts,
+      createFallbackTTS: () => fakes.fallback,
       createEngine: () => {
         const engine = new CascadeEngine(fakes.llm, fakes.tts, { maxReplyChars: config.limits.maxReplyChars });
         return Object.assign(engine, { prewarm: () => void fakes.prewarms++ });

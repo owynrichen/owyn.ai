@@ -109,6 +109,10 @@ export function createMetrics() {
     llmFailures: registry.add(
       new Counter('owyn_llm_failures_total', 'LLM failures by model and reason (timeout = no first token in time, error, mid_reply); timeout/error hand over to the fallback'),
     ),
+    ttsFallback: registry.add(
+      new Counter('owyn_tts_fallback_total', 'Turns that used the fallback voice, by reason (spend, breaker, error, timeout)'),
+    ),
+    ttsFailures: registry.add(new Counter('owyn_tts_failures_total', 'TTS failures by engine (primary, fallback) and reason (error, timeout)')),
     spendUsd: registry.add(new Counter('owyn_spend_usd_total', 'Estimated spend in USD since process start, by kind and model')),
     units: registry.add(new Counter('owyn_usage_units_total', 'Metered units (tokens, characters, audio seconds) by kind and model')),
     turnSeconds: registry.add(new Histogram('owyn_turn_duration_seconds', 'Turn duration', SECONDS)),

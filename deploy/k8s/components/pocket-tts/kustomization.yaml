@@ -1,0 +1,22 @@
+# The fallback voice: Pocket TTS in the cluster (docs/architecture/tts.md, "Turning it on"). Not part of any overlay
+# until it is added to overlays/prod's `components`, together with the image's tag and digest under `images`.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+patches:
+  - patch: |-
+      - op: add
+        path: /data/TTS_FALLBACK_PROVIDER
+        value: http
+      - op: add
+        path: /data/TTS_FALLBACK_URL
+        value: http://pocket-tts:8000
+      - op: add
+        path: /data/TTS_FALLBACK_VOICE
+        value: george
+    target:
+      kind: ConfigMap
+      name: owyn-ai-env

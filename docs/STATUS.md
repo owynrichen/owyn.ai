@@ -23,6 +23,10 @@ b13 is to bring jaw jerk back in band. `head-owyn-b11` is superseded (nose and u
 
 ## In review (built, not live)
 
+- Fallback voice (owyn-jbm.6): Pocket TTS on the k3s nodes takes over when ElevenLabs fails or past the spend soft cap.
+  On `main`; to turn on, follow `docs/architecture/tts.md`, "Turning it on" (GHCR visibility, overlay, promote). It is
+  a stock voice (`george`), not Owyn's.
+
 - Face pull presets (Owyn, b9 default, Video match, Midpoint), hair length for top, sides and back, and the beard's shape
   from Owyn's description (neckline, moustache to the lip, two bare spots): owyn-88y, clay renders in
   `owyn.ai-assets/review/beard-shape-presets/` (`docs/architecture/client.md`).

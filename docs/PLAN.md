@@ -62,7 +62,7 @@ Snapshot 2026-12-24; detail in `docs/STATUS.md` and beads.
 | 2. Voice in | streaming mic, VAD, barge-in, push-to-talk | done, live; phone tests open |
 | 3. Likeness | photos and scan to a rigged head with visemes; page design | largely done (a9 live); scan-based head and groom in progress |
 | 4. Public hardening | limits, Turnstile, spend cap, guardrails, moderation, disclosure | done, live; optional keys pending |
-| 5. Local / installation | kiosk shell; local STT, LLM and TTS | kiosk built (needs hardware); local engines pending (`docs/architecture/local-engines.md`) |
+| 5. Local / installation | kiosk shell; local STT, LLM and TTS | kiosk built (needs hardware); CPU TTS fallback built, not yet on (`docs/architecture/tts.md`); other local engines pending (`docs/architecture/local-engines.md`) |
 | 6. Body, scenes, installation piece | torso, environments, wardrobe, window/painting display | started (scene editor, hair wind) |
 | 7. Perception and tools | camera input, research and current events | started (attention, attract, tools, search, knowledge) |
 

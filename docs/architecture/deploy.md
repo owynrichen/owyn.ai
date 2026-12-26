@@ -39,6 +39,12 @@ Check after a sync: `kubectl -n searxng get pods`, then from the app's pod
 `kubectl -n owyn-ai exec deploy/owyn-ai -- node -e "fetch('http://searxng.searxng.svc:8080/search?q=test&format=json').then(r=>r.json()).then(j=>console.log(j.results.length, j.unresponsive_engines))"`
 and `http://localhost:8080/stats` through `kubectl -n searxng port-forward svc/searxng 8080` for per-engine errors.
 
+### Pocket TTS (`deploy/k8s/components/pocket-tts`)
+
+The fallback voice: a component for the prod overlay, not included until it is
+[turned on](tts.md#turning-it-on). Its image (`deploy/pocket-tts/Dockerfile`) is built, scanned and signed by CI's
+`image-tts` job on every push to `main`; the overlay pins it by tag and digest (the promote workflow doesn't).
+
 ## Monitoring
 
 The cluster's kube-prometheus-stack (Helm release `prometheus-stack` in `default`, not managed from this repo) scrapes

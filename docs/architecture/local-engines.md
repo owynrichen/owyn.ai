@@ -6,8 +6,9 @@ Options for running the voice pipeline on hardware Owyn owns: for the art instal
 no provider in the loop) and as a fallback for the public site (provider outage, the daily spend cap). Bead
 `owyn-jbm.3`; follow-ups are beads under `owyn-jbm` (end of this page). Latency terms as in [latency](latency.md).
 
-Status: research plus one CPU measurement on the Mac. Nothing was installed on the art PC (it is shared with wiz-war;
-see the measurement plan).
+Status: research plus one CPU measurement on the Mac, except the TTS fallback, which is built: `HttpStreamTTS`, a
+Pocket TTS service and the failover are described in [tts.md](tts.md) (stock voice; not yet turned on). Nothing was
+installed on the art PC (it is shared with wiz-war; see the measurement plan).
 
 ## How local engines plug in
 
@@ -28,7 +29,7 @@ flowchart LR
 | LLM | `OpenAICompatLLM` (Workers AI) | the same class: set `LLM_BASE_URL` to llama.cpp `llama-server`, vLLM or Ollama (all serve `/v1/chat/completions` with SSE and `stream_options.include_usage`) | config only (`owyn-jbm.2`) |
 | STT | `WorkersAISTT`, `WorkersAIDeepgramSTT` | new `OpenAICompatSTT`: multipart `POST /v1/audio/transcriptions` (served by speaches/faster-whisper-server, whisper.cpp `server`, NVIDIA Parakeet via NeMo or sherpa-onnx wrappers). `STT_PROVIDER=openai-compat`, `STT_BASE_URL` | small adapter |
 | Moderation | `WorkersAIModerator` (Llama Guard 3 8B) | Llama Guard 3 8B (or 1B) GGUF on the same llama.cpp server; a `ChatModerator` that calls `/v1/chat/completions` and reuses `parseVerdict` | small adapter; keeps the fail-closed rule in [security](security.md) |
-| TTS | `ElevenLabsTTS` | new `HttpStreamTTS`: POST text (+ previous text), stream PCM16 back with word or character times. Visemes from `alignmentToVisemes` when times come back; otherwise none, and the client falls back to amplitude lip-sync (`player.ts`) | adapter plus a small Python service around the model |
+| TTS | `ElevenLabsTTS` | `HttpStreamTTS` (built, [tts.md](tts.md)): POST text, stream PCM16 back; visemes estimated from the text. A model with word times would feed `alignmentToVisemes` instead | built for Pocket TTS |
 | Speech to speech | none | `SpeechToSpeechEngine` (`owyn-jbm.1`, latency.md section 2) | larger; moderation is the hard part |
 
 Pricing (`server/src/guard/prices.ts`): local models cost nothing per call, so add `PRICE_OVERRIDES` entries with

@@ -2,6 +2,7 @@
 import { config } from '../config.ts';
 import { CascadeEngine } from './cascade.ts';
 import { ElevenLabsTTS } from './elevenlabs-tts.ts';
+import { HttpStreamTTS } from './http-stream-tts.ts';
 import { FallbackLLM } from './fallback-llm.ts';
 import { OpenAICompatLLM } from './openai-llm.ts';
 import { WorkersAISTT } from './workers-ai-stt.ts';
@@ -15,6 +16,17 @@ export function createTTS(): TTS {
     return new ElevenLabsTTS({ apiKey: t.apiKey, voiceId: t.voiceId, modelId: t.modelId, sampleRate: t.sampleRate, chunkSchedule: t.wsChunkSchedule, flush: t.wsFlush });
   }
   throw new Error(`Unknown TTS_PROVIDER: ${t.provider}`);
+}
+
+/** The fallback voice, or null when TTS_FALLBACK_PROVIDER is empty. */
+export function createFallbackTTS(sampleRate: number): TTS | null {
+  const f = config.tts.fallback;
+  if (!f.provider) return null;
+  if (f.provider === 'http') {
+    if (!f.url) throw new Error('TTS_FALLBACK_PROVIDER=http needs TTS_FALLBACK_URL');
+    return new HttpStreamTTS({ url: f.url, voice: f.voice, model: f.model, sampleRate });
+  }
+  throw new Error(`Unknown TTS_FALLBACK_PROVIDER: ${f.provider}`);
 }
 
 export function createEngine(tts: TTS = createTTS()): ConversationEngine {

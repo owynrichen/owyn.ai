@@ -59,7 +59,7 @@ The day's total (UTC day, as Workers AI) drives one state for everyone:
 | State | When | Effect |
 | --- | --- | --- |
 | `normal` | spend < soft cap | full voice |
-| `text_only` | spend >= `DAILY_BUDGET_USD` x `SPEND_SOFT_CAP_FRACTION` (default $3 x 0.7) | replies are text only (TTS is most of the cost) |
+| `text_only` | spend >= `DAILY_BUDGET_USD` x `SPEND_SOFT_CAP_FRACTION` (default $3 x 0.7) | replies are text only (TTS is most of the cost), or spoken by the [fallback voice](tts.md) when one is configured |
 | `closed` | spend >= `DAILY_BUDGET_USD` | no turns; a friendly message until 00:00 UTC |
 
 The state reaches clients as `service.status` (session protocol) and the disclosure label shows it. The counters
@@ -70,6 +70,21 @@ deadline or lost to a forced kill cannot be recorded. The Deployment therefore u
 grace period. With no state file the counters are in memory only (startup warns).
 
 A turn already running when a cap is crossed finishes; the cap can overshoot by at most one reply per open session.
+
+### Pocket TTS
+
+The fallback voice's service ([tts.md](tts.md)) is internal only, once deployed:
+
+- **Network**: ingress only from the owyn-ai pod on 8000; **no egress at all**, DNS included. No Ingress object. The
+  server has no authentication and would fetch a `voice_url` given as a link; the app only sends a configured stock
+  voice name, and the policy stops any fetch.
+- **Pod**: non-root (65532), read-only root, no capabilities, no service-account token, CPU and memory limits, no
+  secrets. Distroless image with the binary and weights; nothing is downloaded at run time.
+- **Data**: it receives reply sentences that already passed moderation, over plain HTTP inside the cluster. It logs
+  timings and the voice name, not the text.
+- **Voice**: stock voices only. It holds no voice-cloning weights and nothing of Owyn's.
+- **Supply chain**: source pinned by commit with `Cargo.lock`, bases by digest (Dependabot), weights by revision; CI
+  smoke-tests, scans and signs the image, and the weekly scan verifies it once prod pins it.
 
 ### Limits (`server/src/guard/limits.ts`, `client-ip.ts`)
 

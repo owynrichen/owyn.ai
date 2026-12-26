@@ -29,5 +29,5 @@ updates:
       actions:
         patterns: ['*']
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /deploy/pocket-tts]
     schedule: { interval: weekly }

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAX_INPUT_CHARS, PROTOCOL_VERSION, type ServerMessage } from '../../shared/protocol.ts';
 import { createFakes, held, startServer, until, type TestServer } from './harness/main-server.ts';
+import type { TTS } from '../src/engines/types.ts';
 
 let s: TestServer;
 afterEach(() => s.stop());
@@ -198,6 +199,15 @@ describe('rate limits', () => {
   });
 });
 
+const fallbackVoice = (heard: string[]): TTS => ({
+  model: 'fake-fallback',
+  sampleRate: 24000,
+  async *speak(text) {
+    heard.push(text);
+    yield { audio: Buffer.alloc(480) };
+  },
+});
+
 describe('spend caps', () => {
   it('past the soft cap replies in text only', async () => {
     s = await startServer({ SPEND_STATE_FILE: spent(0.8), DAILY_BUDGET_USD: '1', SPEND_SOFT_CAP_FRACTION: '0.5' });
@@ -209,6 +219,42 @@ describe('spend caps', () => {
     expect(got.some((m) => m.type === 'audio.start')).toBe(false);
     expect(c.binary).toHaveLength(0);
     expect(s.fakes.spoken).toEqual([]);
+  });
+
+  it('past the soft cap keeps speaking with the fallback voice', async () => {
+    const fakes = createFakes();
+    const heard: string[] = [];
+    fakes.fallback = fallbackVoice(heard);
+    s = await startServer({ SPEND_STATE_FILE: spent(0.8), DAILY_BUDGET_USD: '1', SPEND_SOFT_CAP_FRACTION: '0.5', PROMETHEUS_METRICS_TOKEN: 'test-metrics-token' }, fakes);
+    expect(await (await fetch(`${s.http}/api/config`)).json()).toMatchObject({ serviceState: 'normal' });
+    const c = await s.connect();
+    c.send({ type: 'session.start', protocol: PROTOCOL_VERSION });
+    expect(await c.next('service.status')).toMatchObject({ state: 'normal' });
+    const got = await c.turn('hi');
+    expect(got.some((m) => m.type === 'audio.start')).toBe(true);
+    expect(fakes.spoken).toEqual([]);
+    expect(heard).toHaveLength(1);
+    const metrics = await s.metrics();
+    expect(metrics).toContain('owyn_tts_fallback_total{reason="spend"} 1');
+    expect(metrics).toContain('owyn_service_state 1');
+    expect(metrics).toContain('owyn_usage_units_total{kind="tts",model="fake-fallback"}');
+  });
+
+  it('switches to the fallback voice when the primary fails, and opens the breaker', async () => {
+    const fakes = createFakes();
+    const heard: string[] = [];
+    fakes.fallback = fallbackVoice(heard);
+    fakes.ttsDown = true;
+    s = await startServer({ TTS_BREAKER_FAILURES: '2', PROMETHEUS_METRICS_TOKEN: 'test-metrics-token' }, fakes);
+    const c = await s.session();
+    for (const text of ['one', 'two', 'three']) expect((await c.turn(text)).some((m) => m.type === 'audio.start')).toBe(true);
+    expect([fakes.spoken.length, heard.length]).toEqual([2, 3]);
+    const metrics = await s.metrics();
+    expect(metrics).toContain('owyn_tts_failures_total{engine="primary",reason="error"} 2');
+    expect(metrics).toContain('owyn_tts_fallback_total{reason="breaker"} 1');
+    expect(metrics).toContain('owyn_tts_breaker_open 1');
+    expect(s.logs.join('\n')).toMatch(/tts fallback: error/);
+    expect(s.logs.join('\n')).not.toContain('Hello there');
   });
 
   it('at the hard cap refuses turns, text or voice, without calling a provider', async () => {

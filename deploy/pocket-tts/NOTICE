@@ -1,0 +1,5 @@
+This image contains Kyutai's Pocket TTS (https://github.com/kyutai-labs/pocket-tts, MIT licence, ./pocket-tts) and
+its English model and voice embeddings (https://huggingface.co/kyutai/pocket-tts-without-voice-cloning, CC-BY 4.0).
+The voices derive from recordings listed at https://huggingface.co/kyutai/tts-voices with their licences: VCTK
+(george, michael; CC-BY 4.0), voice-zero (bill_boerst, stuart_bell) and Kyutai's voice donations (marius).
+Use must follow the model's prohibited-use terms: no impersonation or voice cloning without consent.

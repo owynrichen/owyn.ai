@@ -62,16 +62,17 @@ class SpeechJob {
 export class CascadeEngine implements ConversationEngine {
   constructor(private llm: LLM, private tts: TTS, private o: CascadeOptions) {}
 
-  private get streaming() {
-    return this.o.ttsTransport === 'ws' && !!this.tts.openStream;
+  private streaming(tts: TTS) {
+    return this.o.ttsTransport === 'ws' && !!tts.openStream;
   }
 
   prewarm() {
-    if (this.streaming) this.tts.prewarm?.();
+    if (this.streaming(this.tts)) this.tts.prewarm?.();
   }
 
   async runTextTurn(input: string, ctx: TurnContext, out: TurnOutput) {
     const { signal } = ctx;
+    const tts = ctx.tts ?? this.tts;
     const voice = ctx.voice !== false;
     const usage = out.usage ?? (() => {});
     const marked = new Set<string>();
@@ -254,7 +255,7 @@ export class CascadeEngine implements ConversationEngine {
         while (!llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
         return;
       }
-      const sr = this.tts.sampleRate;
+      const sr = tts.sampleRate;
       let samples = 0;
       let started = false;
       let settings: VoiceSettings | undefined;
@@ -263,18 +264,18 @@ export class CascadeEngine implements ConversationEngine {
         if (!asked) settings = await ctx.voiceSettings?.().catch(() => undefined);
         asked = true;
       };
-      if (this.streaming) {
+      if (this.streaming(tts)) {
         // one stream for the whole reply: cleared sentences are pushed as they come, audio is already gapless
         while (sentences[0] === undefined && !llmDone) await new Promise<void>((r) => (wakeSpeaker = r));
         if (signal.aborted || sentences[0] === undefined) return;
         await voiceSettings();
-        const stream = this.tts.openStream!(signal, settings);
+        const stream = tts.openStream!(signal, settings);
         let fed = 0;
         const feeder = (async () => {
           for (;;) {
             while (fed < sentences.length) {
               const text = sentences[fed++]!;
-              usage('tts', this.tts.model, text.length);
+              usage('tts', tts.model, text.length);
               stream.push(text);
             }
             if (llmDone || signal.aborted) break;
@@ -302,8 +303,8 @@ export class CascadeEngine implements ConversationEngine {
       const jobs: SpeechJob[] = [];
       const startJob = (i: number) => {
         if (!jobs[i] && sentences[i] !== undefined) {
-          usage('tts', this.tts.model, sentences[i]!.length);
-          jobs[i] = new SpeechJob(this.tts, sentences[i]!, signal, sentences[i - 1], settings);
+          usage('tts', tts.model, sentences[i]!.length);
+          jobs[i] = new SpeechJob(tts, sentences[i]!, signal, sentences[i - 1], settings);
         }
       };
       for (let i = 0; ; i++) {

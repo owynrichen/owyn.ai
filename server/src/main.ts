@@ -17,7 +17,8 @@ import { estimateMood, mergeMood, MoodClassifier, moodVoice, parseTone, toneNote
 import { createTools } from './tools/index.ts';
 import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
 import { WorkersAiEmbedder } from './knowledge/embed.ts';
-import { createEngine, createSTT, createStreamingSTT, createTTS } from './engines/index.ts';
+import { createEngine, createFallbackTTS, createSTT, createStreamingSTT, createTTS } from './engines/index.ts';
+import { FailoverTTS } from './engines/failover-tts.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
@@ -130,10 +131,31 @@ const STATE_MESSAGES: Record<ServiceState, string | undefined> = {
 };
 const stateCode: Record<ServiceState, number> = { normal: 0, text_only: 1, closed: 2 };
 
+// a second voice (TTS_FALLBACK_PROVIDER) takes over from a failing primary and past the soft cap
+const primaryTts = createTTS();
+const fallbackTts = createFallbackTTS(primaryTts.sampleRate);
+const failover = fallbackTts
+  ? new FailoverTTS(primaryTts, fallbackTts, {
+      firstAudioTimeoutMs: config.tts.firstAudioTimeoutMs,
+      stallTimeoutMs: config.tts.stallTimeoutMs,
+      fallbackTimeoutMs: config.tts.fallback.firstAudioTimeoutMs,
+      breaker: config.tts.breaker,
+      onFailure: (engine, reason) => {
+        metrics.ttsFailures.inc({ engine, reason });
+        console.warn(`tts ${engine} failed: ${reason}`);
+      },
+      onBreaker: (open) => console.warn(open ? 'tts breaker open: new turns use the fallback voice' : 'tts breaker closed: primary voice is back'),
+    })
+  : null;
+if (failover) metrics.registry.add(new Gauge('owyn_tts_breaker_open', 'Primary TTS circuit breaker: 1 open (turns use the fallback voice)', () => [[{}, failover.breaker.open ? 1 : 0]]));
+console.log(`tts: ${primaryTts.model}${failover ? `, fallback ${fallbackTts!.model}` : ''}`);
+/** what visitors are told: past the soft cap a fallback voice means replies are still spoken */
+const shownState = (state: ServiceState): ServiceState => (state === 'text_only' && failover ? 'normal' : state);
+
 const statusListeners = new Set<(state: ServiceState) => void>();
 spend.onChange((state, prev) => {
   console.warn(`spend state ${prev} -> ${state}: $${spend.spentUsd.toFixed(4)} of $${spend.budgetUsd}`);
-  for (const l of statusListeners) l(state);
+  for (const l of statusListeners) l(shownState(state));
 });
 
 function meter(kind: UsageKind, model: string, units: number) {
@@ -224,7 +246,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   }
   if (path === '/api/config') {
     // public, non-secret client config
-    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: spend.state, voice: config.voice };
+    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: shownState(spend.state), voice: config.voice };
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
     return;
   }
@@ -336,7 +358,7 @@ function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
   });
 }
 
-const tts = createTTS();
+const tts = failover ?? primaryTts;
 const engine = createEngine(tts);
 const classifier =
   config.tone.enabled && config.tone.model && config.stt.accountId && config.stt.apiKey
@@ -680,7 +702,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           sessionId,
           limits: { maxSessionSeconds: config.limits.maxSessionSeconds, idleSeconds: config.limits.idleSeconds },
         });
-        onState(spend.state);
+        onState(shownState(spend.state));
       })()
         .catch((err) => {
           console.error('session start failed', err);
@@ -949,6 +971,14 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       return answer();
     })();
     function answer() {
+      const turnVoice = failover?.forTurn({
+        preferFallback: state !== 'normal',
+        onFallback: (reason) => {
+          models.tts = fallbackTts!.model;
+          metrics.ttsFallback.inc({ reason });
+          console.warn(`session ${sessionId.slice(0, 8)} tts fallback: ${reason}`);
+        },
+      });
       let prompt = persona_;
       if (config.tone.enabled && text) {
         mood = estimateMood(text);
@@ -973,7 +1003,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           persona: prompt,
           history: history.slice(),
           signal: ctl.signal,
-          voice: state === 'normal',
+          voice: shownState(state) === 'normal',
+          tts: turnVoice,
           refusal: REFUSAL,
           commit,
           knowledge: recall(text, ctl.signal, tmeter),

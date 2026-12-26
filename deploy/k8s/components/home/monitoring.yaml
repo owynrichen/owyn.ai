@@ -43,13 +43,18 @@ spec:
           for: 1m
           labels: { severity: warning, service: owyn-ai }
           annotations:
-            summary: owyn.ai passed its soft spend cap; replies are text-only until 00:00 UTC (see owyn_spend_today_usd).
+            summary: owyn.ai passed its soft spend cap; replies are text-only (or in the fallback voice) until 00:00 UTC (see owyn_spend_today_usd).
         - alert: OwynAiSpendHardCap
           expr: owyn_service_state{namespace="owyn-ai"} >= 2
           for: 1m
           labels: { severity: critical, service: owyn-ai }
           annotations:
             summary: owyn.ai hit its daily budget and is closed until 00:00 UTC.
+        - alert: OwynAiTtsFailing
+          expr: sum by (engine) (increase(owyn_tts_failures_total{namespace="owyn-ai"}[15m])) > 5
+          labels: { severity: warning, service: owyn-ai }
+          annotations:
+            summary: 'owyn.ai speech is failing ({{ $labels.engine }} voice); replies use the fallback voice or are text only.'
         - alert: OwynAiContainedErrors
           expr: sum by (scope) (increase(owyn_contained_errors_total{namespace="owyn-ai"}[15m])) > 0
           labels: { severity: warning, service: owyn-ai }

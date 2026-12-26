@@ -45,6 +45,7 @@ flowchart LR
   end
   S --> AI[Workers AI<br/>STT, LLM, moderation]
   S --> EL[ElevenLabs<br/>voice clone TTS]
+  S -.->|fallback, when turned on| PT[Pocket TTS<br/>stock voice on CPU]
 ```
 
 Start at [docs/architecture/README.md](docs/architecture/README.md) for the detail.
@@ -141,6 +142,7 @@ Privacy rules:
 | [docs/architecture/client.md](docs/architecture/client.md) | The page: voice, face, camera, settings, rendering |
 | [docs/architecture/settings.md](docs/architecture/settings.md) | Every client setting (generated) |
 | [docs/architecture/security.md](docs/architecture/security.md) | Threats, limits, moderation, privacy, review findings, key rotation, monthly checklist |
+| [docs/architecture/tts.md](docs/architecture/tts.md) | Speech output and the self-hosted fallback voice |
 | [docs/architecture/tools.md](docs/architecture/tools.md) | Tool calling, search, weather, flights |
 | [docs/architecture/knowledge.md](docs/architecture/knowledge.md) | Retrieval over Owyn's writing |
 | [docs/architecture/latency.md](docs/architecture/latency.md) | Voice latency budget and tuning knobs |

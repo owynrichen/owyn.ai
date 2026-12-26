@@ -91,6 +91,8 @@ export type TurnContext = {
   signal: AbortSignal;
   /** false = text-only turn (spend soft cap): no TTS */
   voice?: boolean;
+  /** this turn's voice, when it differs from the engine's (FailoverTTS.forTurn) */
+  tts?: TTS;
   /**
    * speculative turn: the LLM starts now, but nothing (text, TTS) is released until this resolves true; false = the
    * speculation was dropped (the caller also aborts `signal`)

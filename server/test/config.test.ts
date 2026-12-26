@@ -66,6 +66,15 @@ describe('engine factory', () => {
     expect(g.createStreamingSTT()!.model).toBe('@cf/deepgram/flux');
   });
 
+  it('builds the fallback voice only when configured', async () => {
+    expect((await factory()).createFallbackTTS(24000)).toBeNull();
+    const f = await factory({ TTS_FALLBACK_PROVIDER: 'http', TTS_FALLBACK_URL: 'http://tts.test' });
+    expect(f.createFallbackTTS(24000)!.model).toBe('pocket-tts');
+    expect((await load()).tts.fallback).toMatchObject({ voice: 'george', firstAudioTimeoutMs: 10000 });
+    expect((await factory({ TTS_FALLBACK_PROVIDER: 'http' })).createFallbackTTS.bind(null, 24000)).toThrow('TTS_FALLBACK_URL');
+    expect((await factory({ TTS_FALLBACK_PROVIDER: 'x' })).createFallbackTTS.bind(null, 24000)).toThrow('Unknown TTS_FALLBACK_PROVIDER: x');
+  });
+
   it('rejects unknown providers', async () => {
     const f = await factory({ TTS_PROVIDER: 'x', STT_PROVIDER: 'y', STT_MODE: 'stream' });
     expect(() => f.createTTS()).toThrow('Unknown TTS_PROVIDER: x');

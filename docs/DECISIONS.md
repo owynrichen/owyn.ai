@@ -548,3 +548,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   boundary is now an angle from straight up, so the top stays on top and tapers into the sides.
 - 2026-12-26 — The smoke baseline's `hairqa.beard.gapMm2` went from 13.9 to 30.2 mm² (owyn-9ah.111): it is the larger
   bare spots under the lip set with b12 (`beardPatchSize` 4.5 to 7), not the hair-length change.
+- 2026-12-25 — The fallback voice is Pocket TTS's standalone Rust server, built from source for `x86-64-v2`, with the ungated weights and stock voices in the image (owyn-jbm.6) — no Python or token at run time, and the k3s VMs' CPU has no AVX2, which upstream's binaries need. Cloning Owyn needs the gated weights and stays out of the public image.
+- 2026-12-25 — Failover is per turn and past the soft cap visitors see `normal` with the fallback voice (owyn-jbm.6) — one voice per reply where possible, and speech is what the soft cap turned off. Visemes for it are estimated from the text, since it reports no timings.

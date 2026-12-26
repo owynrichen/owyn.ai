@@ -1,0 +1,40 @@
+# Internal only: Pocket TTS takes requests from the owyn-ai pod and nothing else, and may connect nowhere (the
+# namespace's default-deny covers egress; no DNS either). Its server would fetch a `voice_url` given as a link, which
+# this stops too. The second policy lets the app reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pocket-tts
+  namespace: owyn-ai
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pocket-tts
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: owyn-ai
+      ports:
+        - port: 8000
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: owyn-ai-to-pocket-tts
+  namespace: owyn-ai
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: owyn-ai
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: pocket-tts
+      ports:
+        - port: 8000
+          protocol: TCP
