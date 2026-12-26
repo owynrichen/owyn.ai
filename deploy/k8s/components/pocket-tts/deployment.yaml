@@ -43,7 +43,7 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 768Mi
+              memory: 896Mi
             limits:
               # RAYON_NUM_THREADS (the image: 2) matches
               cpu: '2'

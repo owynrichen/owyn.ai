@@ -90,15 +90,15 @@ CI (`image-tts`) smoke-tests, scans, publishes and signs `ghcr.io/owynrichen/owy
   image's `/licenses`) and stock voices. Nothing of Owyn's and no gated weights; no token in the cluster.
 - **CPU target.** The k3s VMs have a virtual CPU with SSE4.2 and no AVX2, so the image is built for `x86-64-v2`
   (upstream's binaries need AVX2 and would crash there). `--quantize` is much slower on this build: don't use it.
-- **Manifests** (`deploy/k8s/components/pocket-tts`): Deployment (1 replica, uid 65532, 100m / 768 Mi requests,
+- **Manifests** (`deploy/k8s/components/pocket-tts`): Deployment (1 replica, uid 65532, 100m / 896 Mi requests,
   2 CPU / 1536 Mi limits), ClusterIP Service `pocket-tts:8000`, NetworkPolicies ([security](security.md#pocket-tts)), and the
   [volume](#the-cluster-volume), mounted read-only over `/models`; it starts with
   `--default-voice /models/owyn.safetensors` and uses the `Recreate` strategy (the volume is ReadWriteOnce).
 
 ## Measured (2026-12-25)
 
-On the development Mac (Intel i7-9750H, 6 cores), busy with other work; the cluster nodes' virtual CPUs are not yet
-measured.
+On the development Mac (Intel i7-9750H, 6 cores), busy with other work, with a stock voice. The cluster
+is [measured below](#measured-on-the-cluster-2026-12-26).
 
 | Build and limits | First audio from the service | Speed |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ measured.
 | this image, 1 CPU | 170-260 ms | 1.5x |
 | this image, 2 CPUs, `--quantize` | 0.3-1.4 s | 1.4x |
 
-Through `HttpStreamTTS` (which drops the leading silence) the first audible audio took 280-370 ms. Memory: 460-730 MB.
+Through `HttpStreamTTS` (which drops the leading silence) the first audible audio took 280-370 ms. Memory: 460-730 MB with a stock voice.
 
 **Node sizing:** 2 vCPUs and 1 GB free on one node. Generation is serial, so one pod keeps up with about two visitors
 speaking at once at 2x real time; below 1x real time playback would stutter. If the nodes prove too slow, pass the
@@ -198,8 +198,8 @@ runs as a control. First audio is the median over the five sentences.
 | `x86-64-v3` (AVX2), 2 | 2.5x, 0.14 / 0.23 s | 2.6x, 0.12 / 0.26 s |
 | `x86-64-v3`, 4 | 2.6x, 0.10 / 0.19 s | 2.2x, 0.12 / 0.21 s |
 
-The clone costs about the same as a stock voice, and AVX2 made no clear difference here. The k3s nodes are still
-unmeasured. Owyn's verdict on D is open (`owyn-jbm.12`).
+The clone costs about the same as a stock voice, and AVX2 made no clear difference here. Owyn approved D as the backup voice
+(`owyn-jbm.12`); [the nodes' speed](#measured-on-the-cluster-2026-12-26) is below.
 
 ### The cluster volume
 
@@ -233,6 +233,17 @@ the fallback up at its next rollout:
 
 For a new image of the service itself: verify it, then edit its tag and digest in the overlay (the promote workflow
 doesn't).
+
+### Measured on the cluster (2026-12-26)
+
+On `ubuntu-k3s-agent1`, 2 CPUs, his cloned voice: 1.6x real time (1.61-1.66 per request), first audio 0.39 s and first
+audible sound 0.59 s (median, through a port-forward from the dev Mac), 870 MiB after use. Above the 1.3x floor, so the
+`x86-64-v2` build and the VMs' virtual CPU are enough for one visitor speaking at a time.
+
+A forced failover was checked end to end without touching the public app: a local session server with prod settings,
+`TTS_FIRST_AUDIO_TIMEOUT_MS=1`, `TTS_FALLBACK_VOICE=` and the cluster's service through
+`kubectl -n owyn-ai port-forward svc/pocket-tts 8765:8000`. The turn logged `tts fallback: timeout` and spoke 10.5 s
+in the clone with 137 visemes, first audio 1.7 s after the typed question.
 
 ## Local use
 
