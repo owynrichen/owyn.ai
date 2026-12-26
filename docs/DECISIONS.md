@@ -543,3 +543,8 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-25 — Painting looks (owyn-wkk.10): the light's shape comes from the preset's directional key (Poly Haven's
   dark interiors are mostly daylight, 5000-8000 K, so warmth is set on the key); the HDRI gives fill and reflections.
   Four of the six new HDRIs are 256×128 to stay inside the 12 MB budget.
+- 2026-12-26 — Card hair now reaches length factor 3 (was 1.5) and thick long strands grow only past it, only where the
+  hair is that long (owyn-9ah.111) — Owyn found lengthening just the top switched to the thick strands. The top/side
+  boundary is now an angle from straight up, so the top stays on top and tapers into the sides.
+- 2026-12-26 — The smoke baseline's `hairqa.beard.gapMm2` went from 13.9 to 30.2 mm² (owyn-9ah.111): it is the larger
+  bare spots under the lip set with b12 (`beardPatchSize` 4.5 to 7), not the hair-length change.

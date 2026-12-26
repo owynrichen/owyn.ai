@@ -19,7 +19,7 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-25 |
-| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-25 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-26 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-25 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-25 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-25 |
@@ -37,7 +37,7 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-25 |
-| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-25 |
+| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-26 |
 | [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-25 |
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |

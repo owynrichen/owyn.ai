@@ -9,7 +9,7 @@
  */
 
 export interface HairLook {
-  /** length factors: 1 = as the head was built (scalp cards; beard 8.5 mm at its fullest); hair past 1.5 grows long strands */
+  /** length factors: 1 = as the head was built (scalp cards; beard 8.5 mm at its fullest); hair past CARD_MAX grows long strands */
   hairLength: number;
   /** x hairLength by place on the scalp: the top, the sides, the back and nape */
   hairTop: number;
@@ -107,15 +107,23 @@ export function noise2(x: number, y: number) {
 
 // ---- places ------------------------------------------------------------------------------------------------------
 
-/** How much of the top, the back and the sides a scalp place is (they add up to 1); metres from between the eyes. */
-export function scalpRegion(y: number, z: number): { top: number; back: number; side: number } {
-  const top = smooth(0.035, 0.075, y);
+/** Longest length factor the hair cards reach; only hair longer than this grows long strands (src/longhair.ts). */
+export const CARD_MAX = 3;
+const CROWN_Y = 0.03, CROWN_Z = -0.085; // m from between the eyes: the point the top is measured around
+const TOP_FULL = (20 * Math.PI) / 180, TOP_NONE = (70 * Math.PI) / 180;
+/**
+ * How much of the top, the back and the sides a scalp place is (they add up to 1); metres from between the eyes.
+ * The top fades out with the angle from straight up, toward the sides and the back of the crown, over ~7 cm of
+ * scalp, so different lengths taper into each other.
+ */
+export function scalpRegion(x: number, y: number, z: number): { top: number; back: number; side: number } {
+  const top = 1 - smooth(TOP_FULL, TOP_NONE, Math.atan2(Math.hypot(x, Math.max(CROWN_Z - z, 0)), y - CROWN_Y));
   const back = smooth(-0.07, -0.13, z) * (1 - top);
   return { top, back, side: 1 - top - back };
 }
 /** The hair-length factor at a place: hairLength, times what the top, sides and back add. */
-export function hairLengthAt(L: HairLook, y: number, z: number): number {
-  const r = scalpRegion(y, z);
+export function hairLengthAt(L: HairLook, x: number, y: number, z: number): number {
+  const r = scalpRegion(x, y, z);
   return L.hairLength * (r.top * L.hairTop + r.side * L.hairSides + r.back * L.hairBack);
 }
 export const longestHair = (L: HairLook) => L.hairLength * Math.max(L.hairTop, L.hairSides, L.hairBack);

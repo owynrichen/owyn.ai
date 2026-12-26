@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { setHairLook, setupHair, setWind, WIND_PRESETS } from './hair';
-import { HAIR_LOOK, hairLengthAt, longestHair, scalpRegion, type HairLook } from './hairlook';
-import { curlAmount, curlOffset, curlShrink, drawnPitch, growLongHair, HeadCollider, longBudget, LONG_BY_TIER, makeLongHair, regionOf, settleGuides, TOP_LENGTH, type LongHair } from './longhair';
+import { CARD_MAX, HAIR_LOOK, hairLengthAt, longestHair, scalpRegion, type HairLook } from './hairlook';
+import { curlAmount, curlOffset, curlShrink, drawnPitch, grownAt, growLongHair, HeadCollider, longBudget, LONG_BY_TIER, makeLongHair, regionOf, settleGuides, TOP_LENGTH, type LongHair } from './longhair';
 import { synthHead } from './test/synth-head';
 
 /** The synthetic head with a scalp on top and behind, as `_shellscalp` marks it. */
@@ -61,6 +61,57 @@ describe('curls', () => {
   });
 });
 
+describe('top, sides and back', () => {
+  /** The scalp from the crown down to above the ear, 4.5 cm behind the eyes, a degree apart on a 7 cm radius. */
+  const profile = (l: HairLook) =>
+    Array.from({ length: 101 }, (_, d) => hairLengthAt(l, 0.07 * Math.sin((d * Math.PI) / 180), 0.035 + 0.07 * Math.cos((d * Math.PI) / 180), -0.045));
+  const degree = (0.07 * Math.PI) / 180; // m
+
+  it('tapers from a longer top into shorter sides over several cm, with no step', () => {
+    const p = profile(look({ hairTop: 1.4, hairSides: 0.7 }));
+    expect(p[0]).toBeCloseTo(2.1);
+    expect(p[100]).toBeCloseTo(1.05);
+    const perCm = p.slice(1).map((v, i) => Math.abs(v - p[i]!) / (degree / 0.01));
+    expect(Math.max(...perCm)).toBeLessThan(0.3);
+    expect(p.filter((v) => v < 2 && v > 1.15).length * degree).toBeGreaterThan(0.035);
+  });
+
+  it('keeps the top on top: the crown and forehead, not the side of the head', () => {
+    expect(scalpRegion(0, 0.11, -0.085).top).toBe(1);
+    expect(scalpRegion(0, 0.085, 0).top).toBe(1); // the hairline over the forehead
+    expect(scalpRegion(0.063, 0.055, -0.045).top).toBeLessThan(0.05); // above the ear
+  });
+
+  it('leaves the default look alone', () => {
+    for (const [x, y, z] of [[0, 0.11, -0.08], [0.06, 0.07, -0.02], [0, 0, -0.17]] as const) expect(hairLengthAt(HAIR_LOOK, x, y, z)).toBeCloseTo(HAIR_LOOK.hairLength);
+  });
+
+  it('lengthens the cards, and grows strands only past their range and only there', () => {
+    expect(grownAt(look({ hairTop: 1.6 }), 0, 0.11, -0.085)).toBe(0);
+    expect(grownAt(look({ hairTop: 3 }), 0, 0.11, -0.085)).toBe(1);
+    expect(grownAt(look({ hairTop: 3 }), 0.07, 0, -0.045)).toBe(0);
+    const { root, head } = scalped();
+    const hair = setupHair(root, { reducedMotion: false })!;
+    const scalp = root.getObjectByName('hair') as THREE.Mesh;
+    const draw = (frame: number) => scalp.onBeforeRender({ info: { render: { frame } } } as never, null as never, null as never, null as never, null as never, null as never);
+    const longest = () => {
+      const m = scalp.geometry.getAttribute('hairMod');
+      return Math.max(...Array.from({ length: m.count }, (_, i) => m.getX(i)));
+    };
+    setHairLook(HAIR_LOOK);
+    hair.setBeard('high');
+    setHairLook({ hairTop: 1.6, hairSides: 1.6, hairBack: 1.6 });
+    draw(1);
+    expect(head.getObjectByName('long-hair')).toBeUndefined();
+    expect(longest()).toBeCloseTo(2.4);
+    setHairLook({ hairTop: 3, hairSides: 3, hairBack: 3 });
+    draw(2);
+    expect(longest()).toBeCloseTo(CARD_MAX);
+    hair.setBeard('off');
+    setHairLook(HAIR_LOOK);
+  }, 30000);
+});
+
 describe('long hair', () => {
   it('needs the scalp maps, and works in metres whatever the node scale', () => {
     expect(growLongHair(synthHead().getObjectByName('head') as THREE.Mesh, small)).toBeNull();
@@ -95,12 +146,12 @@ describe('long hair', () => {
   it('lengthens the top, sides and back apart', () => {
     const h = growLongHair(scalped().head, small)!;
     const all = points(h, look({ hairLength: 6 })).s.length, sides = points(h, look({ hairLength: 6, hairSides: 2 })).s.length;
-    const weight = h.guides.map((g) => scalpRegion(g.p.y - h.eye[1]!, g.p.z - h.eye[2]!));
+    const weight = h.guides.map((g) => scalpRegion(g.p.x - h.eye[0]!, g.p.y - h.eye[1]!, g.p.z - h.eye[2]!));
     weight.forEach((w, g) => expect(sides[g]! / all[g]!).toBeCloseTo(1 + w.side, 5));
     expect(weight.some((w) => w.side > 0.5)).toBe(true);
     expect(longestHair(look({ hairLength: 1, hairBack: 3 }))).toBe(3);
-    expect(hairLengthAt(look({ hairLength: 2, hairTop: 2 }), 0.1, 0)).toBeCloseTo(4);
-    expect(hairLengthAt(look({ hairLength: 2, hairBack: 0.5 }), 0, -0.15)).toBeCloseTo(1);
+    expect(hairLengthAt(look({ hairLength: 2, hairTop: 2 }), 0, 0.11, -0.08)).toBeCloseTo(4);
+    expect(hairLengthAt(look({ hairLength: 2, hairBack: 0.5 }), 0, 0, -0.17)).toBeCloseTo(1);
   });
 
   it('never goes into the head, off the face and above the shoulders', () => {
@@ -145,15 +196,15 @@ describe('long hair', () => {
 
   it('costs little just past the cards’ length and the whole tier when long', () => {
     for (const t of Object.values(LONG_BY_TIER)) {
-      const near = longBudget(t, 1.55), long = longBudget(t, 8);
+      const near = longBudget(t, 3.05), long = longBudget(t, 8);
       expect(long).toEqual({ strands: t.strands, segments: t.segments });
       expect(near.strands).toBeLessThan(0.2 * t.strands);
       expect(near.segments).toBe(6);
     }
     const long = makeLongHair(scalped().head, small, {})!;
     const geo = long.mesh.geometry as THREE.InstancedBufferGeometry;
-    long.setLook(look({ hairLength: 1.55 }));
-    expect(geo.instanceCount).toBe(longBudget(small, 1.55).strands);
+    long.setLook(look({ hairLength: 3.05 }));
+    expect(geo.instanceCount).toBe(longBudget(small, 3.05).strands);
     expect(geo.drawRange.count).toBe(36);
     long.setLook(look({ hairLength: 1, hairSides: 6 }));
     expect(geo.instanceCount).toBe(small.strands);
@@ -194,7 +245,7 @@ describe('long hair', () => {
     hair.setBeard('high');
     expect(HAIR_LOOK.hairLength).toBe(1.5);
     expect(long()).toHaveLength(0);
-    setHairLook({ hairLength: 1.55 });
+    setHairLook({ hairLength: 3.05 });
     draw();
     expect(long()).toHaveLength(1);
     setHairLook({ hairLength: 8 });

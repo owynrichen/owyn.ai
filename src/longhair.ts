@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { HAIR_SPRING_GLSL } from './hair';
-import { hairLengthAt, longestHair, scalpRegion, smooth, type HairLook } from './hairlook';
+import { CARD_MAX, hairLengthAt, longestHair, scalpRegion, smooth, type HairLook } from './hairlook';
 import { eyeMid, rng, STRAND_COLOUR, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
 import { WIND_GLSL } from './wind';
 
 /*
- * Long, curling scalp hair (owyn-9ah.100; docs/architecture/client.md § Hair). Above LONG_FROM on the hair-length
+ * Long, curling scalp hair (owyn-9ah.100; docs/architecture/client.md § Hair). Above CARD_MAX on the hair-length
  * control the scalp grows real strands over the cards: a few hundred guide curves are settled on the CPU (gravity,
  * collision with the head, ears, neck, face and a shoulder proxy) whenever length or volume change, and thousands of
  * strands follow them in the vertex shader, which adds the curl (helix around the guide), clumping and frizz from
@@ -13,8 +13,6 @@ import { WIND_GLSL } from './wind';
  * (src/hair.ts, src/wind.ts) move the tips; the part of any offset that would enter the head is dropped.
  */
 
-/** Length factor of the cards where the strands start (the cards' own range ends here). */
-export const LONG_FROM = 1.5;
 /** Strand length on top at hair length 1, metres. */
 export const TOP_LENGTH = 0.025;
 
@@ -34,16 +32,19 @@ export const LONG_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
   low: { strands: 750, segments: 16, guides: 200, points: 12, width: 0.0045, cards: true },
 };
 
+/** Share of the strands drawn at a place: none where the cards reach its length, all from half a factor past that. */
+export const grownAt = (l: HairLook, x: number, y: number, z: number) => smooth(CARD_MAX, CARD_MAX + 0.5, hairLengthAt(l, x, y, z));
+
 /** How curled a strand of `len` metres is: 0 up to the onset length, 1 from the full length (settings in cm). */
 /**
  * What is drawn at a longest length factor: just past the cards' range the strands only add stray ends, so there are
- * fewer (and thicker) with few segments; the whole tier's count from 3.5 and its segments from 4 (where curls begin).
+ * fewer (and thicker) with few segments; the whole tier's count and segments from 4.
  */
 export function longBudget(t: LongTier, longest: number): { strands: number; segments: number } {
   const few = Math.min(6, t.segments);
   return {
-    strands: Math.round(t.strands * (0.15 + 0.85 * smooth(LONG_FROM, 3.5, longest))),
-    segments: Math.round(few + (t.segments - few) * smooth(LONG_FROM, 4, longest)),
+    strands: Math.round(t.strands * (0.15 + 0.85 * smooth(CARD_MAX, 4, longest))),
+    segments: Math.round(few + (t.segments - few) * smooth(CARD_MAX, 4, longest)),
   };
 }
 
@@ -66,7 +67,7 @@ export function curlOffset(arc: number, c: number, diameter: number, pitch: numb
 
 /** Length factor and curl factor by where the root is (metres from the midpoint between the eyes). */
 export function regionOf(x: number, y: number, z: number, nape: number): { length: number; curl: number; top: number } {
-  const { top, back } = scalpRegion(y, z);
+  const { top, back } = scalpRegion(x, y, z);
   const front = smooth(-0.035, -0.005, z) * top;
   const side = (1 - top) * (1 - back);
   return { length: 1 - 0.2 * side - 0.12 * back - 0.25 * front, curl: 1 + (nape - 1) * (1 - top), top };
@@ -280,7 +281,7 @@ export function settleGuides(h: LongHair, look: HairLook): Settled {
   guides.forEach((root, g) => {
     const [x, y, z] = [root.p.x - eye[0]!, root.p.y - eye[1]!, root.p.z - eye[2]!];
     const region = regionOf(x, y, z, look.curlNape);
-    const len = TOP_LENGTH * hairLengthAt(look, y, z) * region.length * (0.9 + 0.2 * R());
+    const len = TOP_LENGTH * hairLengthAt(look, x, y, z) * region.length * (0.9 + 0.2 * R());
     const c = Math.min(curlAmount(len, look.curlOnset, look.curlFull) * region.curl, 1);
     const axial = len * curlShrink(c, look.curlSize / 1000, look.curlPitch / 1000);
     const layer = R();
@@ -345,6 +346,7 @@ ${WIND_GLSL}
 attribute vec3 lRoot;
 attribute vec4 lInfo; // guide, length (m), curl, random
 attribute vec4 lLook; // width (m), brightness, layer, how much the top thins
+attribute float lGrown; // 0 where the cards still reach the hair's length, 1 well past it
 varying vec3 vStrandT;
 varying float vStrandAo;
 varying float vStrandShade;
@@ -405,7 +407,7 @@ if (hairGain > 0.0) {
   strandP += hairCardWind(hf, tipW > 0.0 ? hairGain : 0.0, strandS, guideSeed) * (1.0 + min(len / 0.08, 2.0));
 }
 vec3 objectNormal = outN;
-float hidden = lLook.w * c > h2 ? 1.0 : 0.0;
+float hidden = lLook.w * c > h2 || lGrown <= h1 ? 1.0 : 0.0;
 `;
 
 const PROJECT = /* glsl */ `
@@ -479,6 +481,8 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
   geo.setAttribute('lRoot', new THREE.InstancedBufferAttribute(root, 3));
   geo.setAttribute('lInfo', infoAttr);
   geo.setAttribute('lLook', new THREE.InstancedBufferAttribute(looks, 4));
+  const grown = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('lGrown', grown);
   geo.instanceCount = n;
 
   const local = {
@@ -554,6 +558,9 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
         info[4 * i + 2] = settled.curl[g]!;
       }
       infoAttr.needsUpdate = true;
+      const [ex, ey, ez] = hair.eye as [number, number, number];
+      hair.roots.forEach((s, i) => (grown.array[i] = grownAt(l, s.p.x - ex, s.p.y - ey, s.p.z - ez)));
+      grown.needsUpdate = true;
     },
     dispose() {
       mesh.removeFromParent();

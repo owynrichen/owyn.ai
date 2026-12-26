@@ -1,6 +1,6 @@
 # Likeness tests
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 `npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
 last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
@@ -214,7 +214,7 @@ Result for Owyn, 9 photos and 68 video frames (2026-12-24). Before and after are
 - His beard's upper edge on the cheek is about 8 mm lower than the one painted on the heads.
 - Limits: photos and videos disagree by up to 20 L* (light and beard length on the day), so lightness is a range, not a
   target. Beard length can't be measured from these; the default is an estimate.
-- The shipped defaults (`HAIR_LOOK` in `src/hairlook.ts`) are Owyn's own slider values (2026-12-24, updated 2026-12-25 with darker, cooler scalp hair, card hair at length 1.5, his curl settings, and a thinner beard), starting from
+- The shipped defaults (`HAIR_LOOK` in `src/hairlook.ts`) are Owyn's own slider values (2026-12-24, updated 2026-12-25 with darker, cooler scalp hair, card hair at length 1.5 (card hair reaches 3; long strands only past that), his curl settings, and a thinner beard), starting from
   these measurements: shorter, thinner beard; darker, warmer scalp hair; lighter grey that also reaches the moustache,
   jaw, sides and temples a little; denser, darker brows and darker lashes. The "after" column is the measured default.
 
