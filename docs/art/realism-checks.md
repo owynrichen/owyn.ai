@@ -153,7 +153,7 @@ Clay renders of the front and both three-quarter views, with and without hair; t
 
 | Check | Limit (noise) | What it measures | If it fails, you see | Weak spots and history |
 | --- | --- | --- | --- | --- |
-| `hair.scalpGap` | at most 15 (±32) | The largest patch of scalp with almost no hair within 1 mm, front view, in mm². | A visible bald spot. | **Unreliable:** it counts forehead skin between the fringe hairs (owyn-9ah.86), moves by about 32 mm² between equal heads (more than its limit) and depends on the random draw of the strands. It fails on the current live head for that reason. |
+| `hair.scalpGap` | at most 15 (±32) | The largest patch of scalp with almost no hair within 1 mm, front view, in mm². | A visible bald spot. | **Unreliable:** it counts forehead skin between the fringe hairs (owyn-9ah.86) and moves by about 32 mm² between equal heads (more than its limit). On the current live head (58 mm², a fail) the gap is where the hair cards end at the shorter hair length (likeness-tests.md, Noise). |
 | `hair.sideburn` | at most 0.25 (±0) | Along a line from the temple down past the ear: how deep the thinnest point is compared with the typical hair cover (0 = even, 1 = bare skin across). The worse of the two sides. | A bare band between the hair and the beard. | The measure was changed on 2026-12-25 (owyn-9ah.96); older values do not compare. |
 
 ### Eyes, mouth and shape
