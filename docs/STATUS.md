@@ -75,7 +75,8 @@ b13 is to bring jaw jerk back in band. `head-owyn-b11` is superseded (nose and u
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
-- "What do you see?" (owyn-5v7.1): ten decisions in `docs/architecture/vision-spec.md`, section 15. Nothing is built.
+- Seeing people (owyn-5v7.17) and recognising those who signed up (owyn-5v7.23): decisions in `docs/architecture/vision-spec.md`,
+  section 16, some needing a lawyer (owyn-5v7.24, .28). Nothing is built.
 - Reviews: the heads and corpus above.
 - Later: a voice reference recording and the local inference hardware choice (owyn-jbm.4, .8).
 

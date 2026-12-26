@@ -550,3 +550,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   bare spots under the lip set with b12 (`beardPatchSize` 4.5 to 7), not the hair-length change.
 - 2026-12-25 — The fallback voice is Pocket TTS's standalone Rust server, built from source for `x86-64-v2`, with the ungated weights and stock voices in the image (owyn-jbm.6) — no Python or token at run time, and the k3s VMs' CPU has no AVX2, which upstream's binaries need. Cloning Owyn needs the gated weights and stays out of the public image.
 - 2026-12-25 — Failover is per turn and past the soft cap visitors see `normal` with the fallback voice (owyn-jbm.6) — one voice per reply where possible, and speech is what the soft cap turned off. Visemes for it are estimated from the text, since it reports no timings.
+- 2026-12-25 — Vision direction (Owyn, owyn-5v7.1): lead with people rather than objects, and do both: describe whoever is in an
+  approved picture (never sensitive traits), and name only people who opted in, mainly at the installation. This drops the
+  spec's earlier "always cover faces" for descriptions. How it's done is still a proposal (`docs/architecture/vision-spec.md`, section 16).

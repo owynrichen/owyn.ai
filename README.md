@@ -150,7 +150,7 @@ Privacy rules:
 | [docs/architecture/deploy.md](docs/architecture/deploy.md) | Cluster, image, GitOps, secrets |
 | [docs/architecture/kiosk.md](docs/architecture/kiosk.md) | Installation kiosk design |
 | [docs/architecture/local-engines.md](docs/architecture/local-engines.md) | Options for running STT, LLM and TTS locally |
-| [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Proposal: "What do you see?" from one approved picture |
+| [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Proposal: describing the people in one approved picture, and recognising those who signed up at the installation |
 | [docs/art/pipeline.md](docs/art/pipeline.md) | Photos and scan to web head |
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
 | [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, nightly job, improvement loop and publish gate |
