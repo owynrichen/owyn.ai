@@ -18,7 +18,8 @@ Read before doing anything:
 - The persona is a replaceable Markdown file (`PERSONA_FILE`, the `owyn-persona` ConfigMap in the cluster). Never
   hard-code persona text in code.
 - Secrets: SOPS-encrypted in `deploy/k8s/**/secret.enc.yaml` or a gitignored `.env`; never in code, logs or docs.
-- Never print the environment (`env`, `printenv`, `export -p`, `set`, `ps e`) or a decrypted secret, not even filtered:
+- Never print the environment (`env`, `printenv`, `export -p`, `set`, `ps e`, `pgrep -l`/`-a`; to find processes use
+  plain `pgrep -f`) or a decrypted secret, not even filtered:
   session logs keep it. Run anything that might show one through `npm run -s redact -- <command>`. Beads are published
   with this repo, so describe open security findings there neutrally. Details: `docs/architecture/security.md`, "Agents
   and secrets".
