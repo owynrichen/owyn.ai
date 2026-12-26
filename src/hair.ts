@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
 import { makeBrows } from './brows';
-import { beardAt, CARD_MAX, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook, hairLengthAt, longestHair } from './hairlook';
+import { beardAt, CARD_BUILT, CARD_MAX, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook, hairLengthAt, longestHair } from './hairlook';
 import { LONG_BY_TIER, makeLongHair } from './longhair';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
@@ -577,7 +577,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-11' : 'owyn-hair-11');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-12' : 'owyn-hair-12');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -605,7 +605,7 @@ varying float vHairLow;`,
   transformed += hairAxis * (hairMod.x - 1.0);
   if (uv.x < 0.625) transformed += objectNormal * dot(hairAxis, hairAxis) * hairMod.x * (1.0 - hairMod.x) * length(modelMatrix[0].xyz) / 0.18;
   // past the built length the extra stands off the scalp, most on top, so longer card hair reads as longer
-  if (uv.x < 0.625) transformed += objectNormal * max(hairMod.x - ${HAIR_LOOK.hairLength.toFixed(2)}, 0.0) * length(hairAxis) * (0.15 + 0.55 * max(objectNormal.y, 0.0));
+  if (uv.x < 0.625) transformed += objectNormal * max(hairMod.x - ${CARD_BUILT.toFixed(2)}, 0.0) * length(hairAxis) * (0.15 + 0.55 * max(objectNormal.y, 0.0));
   vHairGrey = hairMod.y;
   vHairFlow = normalize((modelViewMatrix * vec4(hairFlow, 0.0)).xyz);
   float along = 1.0 - fract(4.0 * uv.y);

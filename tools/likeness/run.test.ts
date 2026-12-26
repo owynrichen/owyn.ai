@@ -103,6 +103,7 @@ vi.mock('playwright-core', () => {
     render: url,
     // landmark 3 misses the head; the others face the camera
     skinPoints: (v: { R: number[][] }, pts: number[][]) => pts.map((_, i) => (i === 3 ? null : [(i % 20) / 1000, (i % 13) / 1000, 0.1, ...v.R[2]!.map((x) => -x)])),
+    vertices: (ids: number[]) => ({ count: 1, points: ids.map(() => [0, 0, 0]) }),
     gpuName: () => 'Test GPU',
     headStats: () => ({ shells: 3 }),
   };

@@ -79,14 +79,14 @@ export interface HairLook {
 
 /** Owyn's own slider values (2026-12-25); docs/art/likeness-tests.md § Hair colour has the measured starting point. */
 export const HAIR_LOOK: Readonly<HairLook> = {
-  hairLength: 1.5, hairTop: 1, hairSides: 1, hairBack: 1, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
-  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 14, moustacheReach: 3, beardPatchSize: 7, beardPatchSpread: 11, beardPatchHeight: -85,
-  hairDark: 2.65, beardDark: 0.75, hairWarm: 0.3, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
-  grey: 0.75, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
+  hairLength: 2.5, hairTop: 1.3, hairSides: 0.65, hairBack: 0.6, beardLength: 0.65, beardMoustache: 0.65, beardChin: 1.2, beardCheeks: 0.9, beardNeck: 0.45,
+  beardDensity: 0.45, beardCheekLine: 11, beardNeckline: 14, moustacheReach: 3, beardPatchSize: 9, beardPatchSpread: 13.5, beardPatchHeight: -81,
+  hairDark: 2.35, beardDark: 0.75, hairWarm: 0.35, beardWarm: 0.9, hairTips: -0.2, beardTips: -0.25, hairVary: 1.35, beardVary: 1.45,
+  grey: 0.15, greyTone: 0.3, greySize: 1.45, greySpeckle: 0.2, greySpread: 19, greyHeight: -96,
   greyChin: 0.85, greyMoustache: 0.35, greyJaw: 0.25, greySides: 0.25, greyTemples: 0.35,
   browLength: 0.85, browDensity: 1.2, browDark: 1.75, lashLength: 1.05, lashDark: 3.1,
-  // tuned by Owyn by eye (not measured yet: owyn-9ah.43); curlPitch and curlClump keep the earlier defaults
-  curlOnset: 9.5, curlFull: 12.5, curlSize: 29, curlPitch: 32, curlClump: 0.75, curlPoof: 1.8, curlFrizz: 0.8, curlNape: 1.1,
+  // tuned by Owyn by eye (not measured yet: owyn-9ah.43)
+  curlOnset: 4, curlFull: 15, curlSize: 5, curlPitch: 34, curlClump: 0, curlPoof: 1.8, curlFrizz: 0.15, curlNape: 0,
 };
 
 export const smooth = (a: number, b: number, x: number) => {
@@ -108,7 +108,9 @@ export function noise2(x: number, y: number) {
 // ---- places ------------------------------------------------------------------------------------------------------
 
 /** Longest length factor the hair cards reach; only hair longer than this grows long strands (src/longhair.ts). */
-export const CARD_MAX = 3;
+export const CARD_MAX = 3.5;
+/** The length factor the cards were reviewed at: past it they also stand off the scalp. */
+export const CARD_BUILT = 1.5;
 const CROWN_Y = 0.03, CROWN_Z = -0.085; // m from between the eyes: the point the top is measured around
 const TOP_FULL = (20 * Math.PI) / 180, TOP_NONE = (70 * Math.PI) / 180;
 /**

@@ -242,7 +242,14 @@ async function main() {
       await render({ ...mouthView(mc, yaw, pitch), w: 768, h: 768, fullW: 768, fullH: 768, fy: (768 * 0.4) / 0.09, clayHair: true }, path.join(work, `clayhair-${nm}.png`));
     }
     // hair quality (owyn-9ah.42): coverage uniformity, highlights, sparkle, sideburns, flicker; renders only
-    const hairQa = await hairQuality({ render, readPng, camView, model3d, work, frames: args.includes('--no-temporal') ? 0 : undefined });
+    // the sideburn path takes the template's own vertices (the CI smoke's anchors): landmarks on the face's outline
+    // can land on the ear or the eye (owyn-9ah.96)
+    const anchors: { vertexCount: number; vertex: Record<string, number> } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/art/realism-anchors.json'), 'utf8'));
+    const oval = [162, 127, 234, 172, 389, 356, 454, 397];
+    const got: { count: number; points: number[][] } = await page.evaluate((v) => (window as any).likeness.vertices(v), oval.map((i) => anchors.vertex[i]!));
+    const onTemplate = [...model3d];
+    if (got.count === anchors.vertexCount) oval.forEach((id, k) => (onTemplate[id] = got.points[k]!));
+    const hairQa = await hairQuality({ render, readPng, camView, model3d: onTemplate, work, frames: args.includes('--no-temporal') ? 0 : undefined });
     if (args.includes('--hair-qa-only')) {
       writeJson(path.join(out, 'hairqa.json'), { runId, glb: path.basename(glb), glbSha256: hash, hairQa });
       console.log(Object.entries(hairQa).map(([k, v]) => `${k.padEnd(34)} ${v}`).join('\n'));

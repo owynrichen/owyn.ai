@@ -56,6 +56,16 @@ describe('beard measures', () => {
     expect(jagged.edgeJagMm).toBeGreaterThan(straight.edgeJagMm! + 0.5);
     expect(straight.edgeSpecks).toBe(0);
   });
+  it('reads teeth on the cheek, not the step from moustache to cheek at the mouth corner', () => {
+    const mask = (edge: (x: number) => number) => Uint8Array.from({ length: 300 * 200 }, (_, k) => (Math.floor(k / 300) > edge(k % 300) ? 1 : 0));
+    const lm: Array<number[] | null> = [];
+    lm[61] = [80, 100];
+    const step = mask((x) => (x < 90 ? 60 : 130));
+    expect(edgeQuality(step, 300, 200, 0.2).edgeJagMm).toBeGreaterThan(1.5);
+    expect(edgeQuality(step, 300, 200, 0.2, lm).edgeJagMm).toBeLessThan(0.1);
+    const teeth = mask((x) => (x < 90 ? 60 : 130 + ((x % 40) < 20 ? 8 : -8)));
+    expect(edgeQuality(teeth, 300, 200, 0.2, lm).edgeJagMm).toBeGreaterThan(1);
+  });
   it('traces a contour once round', () => {
     const m = new Uint8Array(100);
     for (let y = 2; y < 6; y++) m.fill(1, y * 10 + 2, y * 10 + 6);

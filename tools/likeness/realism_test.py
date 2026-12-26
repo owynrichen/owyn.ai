@@ -38,6 +38,13 @@ def test_edge():
     a, b, c = R.edge_quality(dither, v), R.edge_quality(strand > 0, v), R.edge_quality(teeth, v)
     print("edge dither", a, "\n     strands", b, "\n     teeth", c)
     assert a["edgeSpecks"] > 3 * max(b["edgeSpecks"], 1) and c["edgeJagMm"] > .6 > a["edgeJagMm"] and 4 < a["edgeWidthMm"] < 9
+    # the step from the moustache down to the cheek edge at the mouth corner is no tooth; teeth on the cheek still are
+    lm = [None] * 292
+    lm[61] = [int(.3 * N), N // 2]
+    step = yy * MM > np.where(xx < .32 * N, 15, 30)
+    s0, s1 = R.edge_quality(step, v)["edgeJagMm"], R.edge_quality(step, {**v, "lm": lm})["edgeJagMm"]
+    assert s0 > 1.5 > .2 > s1, (s0, s1)
+    assert R.edge_quality(teeth, {**v, "lm": lm})["edgeJagMm"] > .6
 
 
 def test_parallax():

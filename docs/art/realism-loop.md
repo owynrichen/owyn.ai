@@ -1,6 +1,6 @@
 # Realism loop: measure, compare, iterate until it looks real
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 Spec for owyn-9ah.61. Owyn, 2026-12-24: "the textures of b2 and b3 are terrible and the beard looks painted on still in
 all 3 ... establish a quality pass and a comparison pass against the pictures, and draft a spec for how to build an AI
@@ -337,6 +337,20 @@ publishing. Where the limits come from:
   photos of Owyn, warped onto each other, score that badly just from light and camera.
 - *Geometry limits* (height, edge specks, teeth, shadow) are engineering targets, checked on synthetic images with known
   answers (`tools/likeness/realism_test.py`). Owyn's ratings should move them.
+
+**Set to Owyn's approved beard** (2026-12-25, owyn-9ah.96). The tables above show the limits of their day. These advisory
+checks failed on the beard he chose (b12 with `HAIR_LOOK`), not on a fault:
+
+| Check | Was | Now | b12 | What it still catches |
+| --- | --- | --- | --- | --- |
+| `beard.height` | ≥ 3 mm | ≥ 0.7 | 1.07 | a painted or skin-tight beard (about 0); his is 0.65 of the built length |
+| `beard.contactShadow` | ≥ 1 L* | ≥ 0.5 | 0.68 | a beard that floats (0.02-0.03 on the painted ones); shade much past 3 L* counts as hair, so 1 was out of reach |
+| `beard.coverage` | ≤ 0.15 | ≤ 0.2 | 0.17 | b2 and b3 (0.24, 0.26); the rest is his density and grey settings |
+
+Two measures were wrong, and were fixed with their limits unchanged: `beard.edgeJag` read the step from the moustache down
+to the cheek's edge at the mouth corner as a 10-18 mm tooth (it now starts 5 mm past the corner), and `hair.sideburn`
+followed a line that ran over the ear and, below it, across the face (its lower part now goes straight down, and it takes the best hair within 6 mm to either side of it, so only skin
+all the way across is a gap).
 
 How it catches what Owyn saw:
 

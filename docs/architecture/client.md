@@ -896,15 +896,15 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
 - **Long, curling hair** (`src/longhair.ts`, owyn-9ah.100; heads with `_shellscalp`): the **Hair length** control runs
-  from 0.5 to 16 (1 = about 2.5 cm on top). Up to 3 (`CARD_MAX`) the scalp cards stretch,
-  and past the built 1.5 they also stand off the scalp (most on top), so longer card hair reads as longer; past 3 real
-  strands grow over them (the cards stop at 3 and the hairline fringe at 1.5; both stay as the base layer).
+  from 0.5 to 16 (1 = about 2.5 cm on top). Up to 3.5 (`CARD_MAX`) the scalp cards stretch,
+  and past the built 1.5 they also stand off the scalp (most on top), so longer card hair reads as longer; past 3.5 real
+  strands grow over them (the cards stop at 3.5 and the hairline fringe at 1.5; both stay as the base layer).
   - **Top, sides, back**: `hairtop`, `hairsides` and `hairback` multiply the hair length by place (1 = no change), for
     the cards and the strands. `scalpRegion` measures the top as the angle from straight up, around a point 3 cm above
     and 8.5 cm behind the eyes: all top within 20°, none past 70°, so a longer top tapers into shorter sides over about
     4 cm of scalp (10-90 %; at top 1.4, sides 0.7 at most 0.24 length factors per cm). Lengthening one place keeps card
-    hair up to 3 in all (at the default length: up to 2x); strands grow only where that place is past 3 (`grownAt`,
-    all of them from 3.5).
+    hair up to 3.5 in all; strands grow only where that place is past 3.5 (`grownAt`,
+    all of them from 4).
   - *Guides* (CPU, rebuilt only when a length, curl or volume setting changes): a few hundred curves combed back and
     down, bent by gravity, pushed out of the head (a distance estimate from its vertices and normals, ears and neck
     included), steered off the face and the front of the neck and behind the ears, and resting on an ellipsoid where
@@ -920,9 +920,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
-  - *Just past 3* the strands only add stray ends over the cards, so fewer are drawn
+  - *Just past 3.5* the strands only add stray ends over the cards, so fewer are drawn
     (`longBudget`): 15 % of the tier's strands, four times as wide (width by count^-0.75), with 6 segments; all of them,
-    with all segments, from 4. High just past 3: 2,100 strands, 25,000 triangles instead of 1.1 million. Far fewer
+    with all segments, from 4.5. High just past 3.5: 2,100 strands, 25,000 triangles instead of 1.1 million. Far fewer
     left single strays standing off the head, which the realism smoke read as holes and sparkle.
   - *Cost*: frame rate on a dev Mac, headless Chrome, uncapped, 390x844@2, today's length against hair length 8: high
     147 to 30 fps, mid 173 to 52, low 269 to 148. Re-laying the guides takes about 90 ms there. No phone measured, and

@@ -38,8 +38,8 @@ describe('realism checklist', () => {
   });
 
   it('averages runs of one head and marks a value near its limit', () => {
-    const r = row('beard.height', [{ 'real.beard.parallax.heightMm': 2.8 }, { 'real.beard.parallax.heightMm': 4.2 }]);
-    expect(r).toMatchObject({ value: 3.5, pass: true, marginal: true });
+    const r = row('beard.height', [{ 'real.beard.parallax.heightMm': 0.5 }, { 'real.beard.parallax.heightMm': 1.1 }]);
+    expect(r).toMatchObject({ value: 0.8, pass: true, marginal: true });
   });
 
   it('keeps an unmeasured check apart from a pass', () => expect(row('skin.pores', [{}]).pass).toBeNull());

@@ -151,7 +151,7 @@ colour doesn't matter. All of these are safe to view; no photo pixels are used. 
 | `hairqa.<r>.gapMm2` | Largest connected bald patch inside the interior (skin with < 10 % hair within 1 mm), mm². Spec: ≤ 4 (beard), ≤ 15 (scalp). |
 | `hairqa.<r>.hiRatio`, `.hiFrac2x`, `.peakMean` | Highlight energy of the hair pixels (linear luminance): p99 / median, the share above 2 × median, max / mean. Absolute here; the photo comparison is `hair.real.<r>.hiEnergy`. |
 | `hairqa.<r>.sparkle` | Isolated highlight specks per cm² of hair: connected hair pixels ≥ 12 L* above their 1.5 mm neighbourhood and above the hair's 80th percentile, ≤ 1 mm² each (a highlight band is not sparkle). |
-| `hairqa.sideburn<L\|R>.mean`, `.dip`, `.gaps` | Coverage along the near side of each 3/4 view (±30°), on the face oval from the temple to the jaw (landmarks 162-127-234-93-132-58 / 389-356-454-323-361-288) moved 4 mm toward the ear, in 3 mm discs every 0.5 mm: mean (higher is better), dip = 1 − min / median of the 2 mm-smoothed profile (spec: ≤ 0.25), gaps = runs below half the median longer than 2 mm. |
+| `hairqa.sideburn<L\|R>.mean`, `.dip`, `.gaps` | Coverage along the near side of each 3/4 view (±30°), on the face oval from the temple to ear level (landmarks 162-127-234 / 389-356-454), then straight down to halfway to the jaw point (172 / 397), moved 4 mm toward the ear. The points are fixed vertices of the head template (`data/art/realism-anchors.json`), not landmarks (since owyn-9ah.96; the oval below the ear landed on the ear or across the face from a 3/4 view), in 3 mm discs every 0.5 mm, each step taking its best disc within 6 mm to either side (since 2026-12-25, owyn-9ah.96: the line runs partly over the ear; older values don't compare): mean (higher is better), dip = 1 − min / median of the 2 mm-smoothed profile (spec: ≤ 0.25), gaps = runs below half the median longer than 2 mm. |
 | `hairqa.<orbit\|wind>.flicker`, `.motion`, `.ratio` | Temporal stability over 12 frames: `orbit` turns the camera 26 → 31.5° in 0.5° steps; `wind` holds 30° with the fan (strength 1, gust 0.7) at 30 fps on a fixed wind clock. L* split into a 1.5 mm box low-pass and the high-pass rest; `flicker` is the mean frame-to-frame \|Δ high-pass\| over pixels that are hair in both frames (L*), `motion` the same for the low-pass (coherent movement), `ratio` = flicker / (flicker + motion) (1 = all shimmer). Absolute, for comparing heads under the same sequences; in the orbit, genuine parallax also adds to flicker. |
 
 ### Realism (`real.*`)
@@ -173,7 +173,7 @@ npx tsx tools/likeness/checklist.ts <run> [<run> ...]     # --json for machine-r
 | `real.albedo.*` | The base colour alone: leftover shading, left-right difference, steepest gradients. |
 | `real.patch.<region>.*` | Base colour in unlit close-ups of the skin around the eyes (`periocular`), around the mouth (`perioral`), the `lips`, and the `cheek` as control: `block` (share of the area with detail missing, `flat`, or far too strong, `harsh`), `chroma` (colour steps), `outlier` (share with odd colours), `lips.bare` (lips no redder than the cheek). Runs from before owyn-9ah.90 lack the renders. |
 | `real.detail.<region>.*` | Is it his skin (owyn-9ah.94): the unlit base colour of the close-ups against the front photos, moved onto each other by landmarks and local matching (`facemap.py`). `level` = detail strength 0.35-2.8 mm relative to the same image's cheek, log2 against the photos' median; `even` = how unevenly it is spread, log2 against the photos; `match` = correlation of the 1.2-3 mm structure, best photo left out; `strong` = share far stronger than the cheek; `bare` = philtrum and chin against the cheek. `real.detail.photo.*` = the photos among themselves (`mirror` = against mirror images). |
-| `real.beard.*` | Strand coherence, contrast, apparent height from parallax in a 6° turn, outline roughness, edge width, specks and teeth, contact shadow. |
+| `real.beard.*` | Strand coherence, contrast, apparent height from parallax in a 6° turn, outline roughness, edge width, specks and teeth (from 5 mm past the mouth corner; since 2026-12-25), contact shadow. |
 | `real.eyes.*` | Lid edge hardness against the photos. |
 
 It has its own Python env, `~/.cache/owyn-ai/realism-py` (`tools/likeness/requirements-realism.txt`: PyTorch, LPIPS BSD-2,
@@ -214,9 +214,10 @@ Result for Owyn, 9 photos and 68 video frames (2026-12-24). Before and after are
 - His beard's upper edge on the cheek is about 8 mm lower than the one painted on the heads.
 - Limits: photos and videos disagree by up to 20 L* (light and beard length on the day), so lightness is a range, not a
   target. Beard length can't be measured from these; the default is an estimate.
-- The shipped defaults (`HAIR_LOOK` in `src/hairlook.ts`) are Owyn's own slider values (2026-12-24, updated 2026-12-25 with darker, cooler scalp hair, card hair at length 1.5 (card hair reaches 3; long strands only past that), his curl settings, and a thinner beard), starting from
-  these measurements: shorter, thinner beard; darker, warmer scalp hair; lighter grey that also reaches the moustache,
-  jaw, sides and temples a little; denser, darker brows and darker lashes. The "after" column is the measured default.
+- The shipped defaults (`HAIR_LOOK` in `src/hairlook.ts`) are Owyn's own slider values (latest 2026-12-25, evening): card
+  hair at length 2.5, longer on top (x1.3) and shorter at the sides (x0.65) and back (x0.6), all inside the cards' range of
+  3.5; a short, thin beard with two 9 mm bare spots under the lip; darker hair; little grey (0.15). The measurements above
+  were the starting point. The "after" column is the measured default of 2026-12-24.
 
 ## Long hair
 

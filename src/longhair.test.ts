@@ -27,12 +27,13 @@ function scalped(scale = 1) {
   return { root, head };
 }
 const small = { ...LONG_BY_TIER.mid, strands: 600, guides: 60 };
-const look = (o: Partial<HairLook>): HairLook => ({ ...HAIR_LOOK, ...o });
+/** The look as the cards were built (length 1.5 everywhere), whatever Owyn's defaults are. */
+const BUILT: Partial<HairLook> = { hairLength: 1.5, hairTop: 1, hairSides: 1, hairBack: 1, curlOnset: 9.5, curlFull: 12.5, curlSize: 29, curlPitch: 32, curlClump: 0.75, curlFrizz: 0.8, curlNape: 1.1 };
+const look = (o: Partial<HairLook>): HairLook => ({ ...HAIR_LOOK, ...BUILT, ...o });
 
 describe('curls', () => {
   it('stay away at today’s length and set in past the onset', () => {
-    expect(curlAmount(TOP_LENGTH * HAIR_LOOK.hairLength, HAIR_LOOK.curlOnset, HAIR_LOOK.curlFull)).toBe(0);
-    expect(curlAmount(TOP_LENGTH * 1.5, HAIR_LOOK.curlOnset, HAIR_LOOK.curlFull)).toBe(0);
+    expect(curlAmount(TOP_LENGTH * 1.5, 9.5, 12.5)).toBe(0);
     const mid = curlAmount(0.1, 6, 15);
     expect(mid).toBeGreaterThan(0.1);
     expect(mid).toBeLessThan(0.9);
@@ -82,8 +83,9 @@ describe('top, sides and back', () => {
     expect(scalpRegion(0.063, 0.055, -0.045).top).toBeLessThan(0.05); // above the ear
   });
 
-  it('leaves the default look alone', () => {
-    for (const [x, y, z] of [[0, 0.11, -0.08], [0.06, 0.07, -0.02], [0, 0, -0.17]] as const) expect(hairLengthAt(HAIR_LOOK, x, y, z)).toBeCloseTo(HAIR_LOOK.hairLength);
+  it('keeps the default look on the cards everywhere', () => {
+    expect(longestHair(HAIR_LOOK)).toBeLessThanOrEqual(CARD_MAX);
+    for (const [x, y, z] of [[0, 0.11, -0.08], [0.06, 0.07, -0.02], [0, 0, -0.17]] as const) expect(grownAt(HAIR_LOOK, x, y, z)).toBe(0);
   });
 
   it('lengthens the cards, and grows strands only past their range and only there', () => {
@@ -98,7 +100,7 @@ describe('top, sides and back', () => {
       const m = scalp.geometry.getAttribute('hairMod');
       return Math.max(...Array.from({ length: m.count }, (_, i) => m.getX(i)));
     };
-    setHairLook(HAIR_LOOK);
+    setHairLook(look({}));
     hair.setBeard('high');
     setHairLook({ hairTop: 1.6, hairSides: 1.6, hairBack: 1.6 });
     draw(1);
@@ -196,15 +198,15 @@ describe('long hair', () => {
 
   it('costs little just past the cards’ length and the whole tier when long', () => {
     for (const t of Object.values(LONG_BY_TIER)) {
-      const near = longBudget(t, 3.05), long = longBudget(t, 8);
+      const near = longBudget(t, CARD_MAX + 0.05), long = longBudget(t, 8);
       expect(long).toEqual({ strands: t.strands, segments: t.segments });
       expect(near.strands).toBeLessThan(0.2 * t.strands);
       expect(near.segments).toBe(6);
     }
     const long = makeLongHair(scalped().head, small, {})!;
     const geo = long.mesh.geometry as THREE.InstancedBufferGeometry;
-    long.setLook(look({ hairLength: 3.05 }));
-    expect(geo.instanceCount).toBe(longBudget(small, 3.05).strands);
+    long.setLook(look({ hairLength: CARD_MAX + 0.05 }));
+    expect(geo.instanceCount).toBe(longBudget(small, CARD_MAX + 0.05).strands);
     expect(geo.drawRange.count).toBe(36);
     long.setLook(look({ hairLength: 1, hairSides: 6 }));
     expect(geo.instanceCount).toBe(small.strands);
@@ -243,9 +245,8 @@ describe('long hair', () => {
     const long = () => head.children.filter((o) => o.name === 'long-hair') as THREE.Mesh[];
     setHairLook(HAIR_LOOK);
     hair.setBeard('high');
-    expect(HAIR_LOOK.hairLength).toBe(1.5);
     expect(long()).toHaveLength(0);
-    setHairLook({ hairLength: 3.05 });
+    setHairLook(look({ hairLength: CARD_MAX + 0.05 }));
     draw();
     expect(long()).toHaveLength(1);
     setHairLook({ hairLength: 8 });
@@ -263,7 +264,7 @@ describe('long hair', () => {
     }
     hair.setBeard('off');
     expect(long()).toHaveLength(0);
-    setHairLook({ hairLength: HAIR_LOOK.hairLength });
+    setHairLook(HAIR_LOOK);
     setWind(WIND_PRESETS.off);
     vi.useRealTimers();
   }, 30000); // builds three tiers' strands: slow under coverage

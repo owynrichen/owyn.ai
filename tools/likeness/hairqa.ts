@@ -185,8 +185,10 @@ export interface Continuity {
   gaps: number; // runs below half the median coverage longer than 2 mm
 }
 
-/** Hair coverage along a polyline (px) in discs of `rMm`, every 0.5 mm: the sideburn from the temple to the jaw. */
-export function pathContinuity(hair: Uint8Array, w: number, h: number, path: Pt[], mmPx: number, rMm = 3): Continuity | null {
+/** Hair coverage along a polyline (px) in discs of `rMm`, every 0.5 mm: the sideburn from the temple to the jaw. Each
+ * step takes its best disc within `reachMm` to either side: a band of skin all the way across is a gap, hair that runs
+ * a few mm beside the line (which follows the face's outline, partly over the ear) is not. */
+export function pathContinuity(hair: Uint8Array, w: number, h: number, path: Pt[], mmPx: number, rMm = 3, reachMm = 0): Continuity | null {
   const B = boxMean(hair, w, h, rMm / mmPx);
   const prof: number[] = [];
   const stepPx = 0.5 / mmPx;
@@ -195,7 +197,13 @@ export function pathContinuity(hair: Uint8Array, w: number, h: number, path: Pt[
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let s = 0; s < len; s += stepPx) {
       const x = Math.round(a[0] + ((b[0] - a[0]) * s) / len), y = Math.round(a[1] + ((b[1] - a[1]) * s) / len);
-      if (x >= 0 && y >= 0 && x < w && y < h) prof.push(B[y * w + x]!);
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      let best = B[y * w + x]!;
+      for (let o = -reachMm; o <= reachMm; o++) {
+        const u = x + Math.round(o / mmPx);
+        if (u >= 0 && u < w) best = Math.max(best, B[y * w + u]!);
+      }
+      prof.push(best);
     }
   }
   if (prof.length < 10) return null;

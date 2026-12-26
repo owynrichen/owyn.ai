@@ -38,13 +38,13 @@ export const grownAt = (l: HairLook, x: number, y: number, z: number) => smooth(
 /** How curled a strand of `len` metres is: 0 up to the onset length, 1 from the full length (settings in cm). */
 /**
  * What is drawn at a longest length factor: just past the cards' range the strands only add stray ends, so there are
- * fewer (and thicker) with few segments; the whole tier's count and segments from 4.
+ * fewer (and thicker) with few segments; the whole tier's count and segments from one factor past them.
  */
 export function longBudget(t: LongTier, longest: number): { strands: number; segments: number } {
   const few = Math.min(6, t.segments);
   return {
-    strands: Math.round(t.strands * (0.15 + 0.85 * smooth(CARD_MAX, 4, longest))),
-    segments: Math.round(few + (t.segments - few) * smooth(CARD_MAX, 4, longest)),
+    strands: Math.round(t.strands * (0.15 + 0.85 * smooth(CARD_MAX, CARD_MAX + 1, longest))),
+    segments: Math.round(few + (t.segments - few) * smooth(CARD_MAX, CARD_MAX + 1, longest)),
   };
 }
 

@@ -414,7 +414,8 @@ def coherence(L, m, mmpx):
 def edge_quality(m, v):
     """The beard's cheek edge in a close-up: transition width (mm between 10 and 90 % local coverage), specks per cm2 in
     the transition (separate hair blobs under 0.15 mm2: dither, not strands) and jaggedness (RMS deviation of the half-coverage
-    contour from its 10 mm average, mm: mesh-triangle teeth)."""
+    contour from its 10 mm average, mm: mesh-triangle teeth). Teeth are read on the cheek only, 5 mm and more past the
+    mouth corner: beside it the contour jumps from the moustache's top down to the cheek's edge."""
     mm = v["mmPx"]
     c = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.0 / mm)
     h, w = m.shape
@@ -440,6 +441,11 @@ def edge_quality(m, v):
     specks = (st[1:, cv2.CC_STAT_AREA] * mm * mm < .15).sum()
     y = np.array(y50, float) * mm
     k = max(3, int(10 / (3 * mm)) | 1)
+    corners = [p for p in (v["lm"][i] for i in (61, 291)) if p and 0 <= p[0] < w] if "lm" in v else []
+    if corners:
+        cx = max(corners, key=lambda p: abs(p[0] - w / 2))[0]
+        x = np.array(xs)
+        y = y[x > cx + 5 / mm] if cx < w / 2 else y[x < cx - 5 / mm]
     lo = np.convolve(np.pad(y, k // 2, mode="edge"), np.ones(k) / k, "valid")
     return {"edgeWidthMm": float(np.median(np.subtract(w90, w10)) * mm), "edgeSpecks": float(specks / (band.sum() * mm * mm / 100)),
             "edgeJagMm": float(np.sqrt(np.mean((y - lo) ** 2)))}

@@ -497,6 +497,17 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   it narrowed the measured cheek edge (4.2 to 3.1 mm) and barely moved the shadow number (0.60 to 0.66 L*). Height and chin coverage
   follow from Owyn's own length and grey settings.
 
+## 2026-12-25: beard leftovers are the checks, not the beard (owyn-9ah.96)
+
+- **No client change for the checks**: the clay renders show a continuous sideburn and a soft cheek edge, and the rest is the beard Owyn
+  chose.
+- **Two measures were wrong** (edge teeth at the mouth corner, a sideburn line over the ear and across the face) and are fixed; **three advisory limits**
+  are set to his approved beard ([table](art/realism-loop.md#quality-checklist)). No blocking check or limit changes.
+- **Owyn's new hair and beard values became the defaults** (evening): top x1.3 of 2.5 is 3.25, past the cards' old limit of 3, so
+  `CARD_MAX` went to 3.5 to keep his look free of the thick long strands he dislikes. The stand-off of longer cards is still
+  measured from the built 1.5 (`CARD_BUILT`), not from the default. The CI baseline moved with the look: more scalp sparkle, and
+  a larger "scalp gap" (10 to 40 mm², forehead below the lifted fringe, owyn-9ah.86).
+
 - 2026-12-25 — On shutdown, close sessions immediately but wait the full 5 s before the final spend flush and exit (owyn-w6f): provider usage can arrive after a WebSocket has closed, so HTTP server closure alone is not a safe signal that metering is finished.
 - 2026-12-25 — Message floods are cut by token buckets (audio and control separately, per connection and per visitor IP), generous enough for a stalled network's catch-up; robots.txt is bounded by rule caps that err towards not reading (owyn-ffm).
 

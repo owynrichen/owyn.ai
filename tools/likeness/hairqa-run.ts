@@ -9,7 +9,9 @@ import { lightness, type Img, type Pt } from './metrics';
 type View = { w: number; h: number; fy: number; R: number[][]; t: number[] } & Record<string, unknown>;
 type Render = (view: object, file: string) => Promise<void>;
 
-const SIDE = { L: [162, 127, 234, 93, 132, 58], R: [389, 356, 454, 323, 361, 288] }; // face-oval points, temple -> jaw
+// face-oval points from the temple to ear level, then the jaw point: the path ends halfway down to it. The oval below
+// the ear is not used: from a 3/4 view those points land on the ear or across the face (owyn-9ah.96)
+const SIDE = { L: { down: [162, 127, 234], jaw: 172 }, R: { down: [389, 356, 454], jaw: 397 } };
 const FAN = { strength: 1, dir: 0, gust: 0.7 };
 
 export async function hairQuality(opts: {
@@ -84,20 +86,23 @@ export async function hairQuality(opts: {
     }
   }
 
-  // sideburns: the near side of each 3/4 view, along the face oval from the temple to the jaw, 4 mm toward the ear
+  // sideburns: the near side of each 3/4 view, along the face oval from the temple to ear level and straight down from
+  // there to halfway to the jaw point, 4 mm toward the ear
   for (const yaw of [30, -30]) {
     const { v, mask, img } = views[yaw]!;
     const xs = (ids: number[]) => ids.map((i) => model3d[i]?.[0] ?? 0).reduce((a, b) => a + b, 0) / ids.length;
-    const side = Math.sign(xs(SIDE.L) - xs(SIDE.R)) === Math.sign(yaw) ? SIDE.L : SIDE.R;
+    const side = Math.sign(xs(SIDE.L.down) - xs(SIDE.R.down)) === Math.sign(yaw) ? SIDE.L : SIDE.R;
     const nose = model3d[1] ? project(v, model3d[1]) : null;
-    const pts = side.map((i) => (model3d[i] ? project(v, model3d[i]!) : null)).filter((p): p is Pt => !!p);
-    if (!nose || pts.length < 4) continue;
+    const pts = side.down.map((i) => (model3d[i] ? project(v, model3d[i]!) : null)).filter((p): p is Pt => !!p);
+    const jaw = model3d[side.jaw] ? project(v, model3d[side.jaw]!) : null;
+    if (!nose || !jaw || pts.length < 3) continue;
+    pts.push([pts[2]![0], (pts[2]![1] + jaw[1]) / 2]);
     const off = 4 / mmPx(v);
     const path2 = pts.map((p): Pt => {
       const d = Math.hypot(p[0] - nose[0], 1e-6);
       return [p[0] + (off * (p[0] - nose[0])) / d, p[1]];
     });
-    const c = pathContinuity(mask, img.w, img.h, path2, mmPx(v));
+    const c = pathContinuity(mask, img.w, img.h, path2, mmPx(v), 3, 6);
     const k = yaw > 0 ? 'sideburnR' : 'sideburnL';
     if (c) {
       put(`${k}.mean`, c.mean);

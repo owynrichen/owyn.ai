@@ -167,7 +167,7 @@ export const SETTINGS: readonly SettingDef[] = [
   look('beardChin', 'Chin length', 'Times the beard length.', 0.3, 2, 0.05),
   look('beardCheeks', 'Cheek and sideburn length', 'Times the beard length.', 0.3, 2, 0.05),
   look('beardNeck', 'Neck length', 'Under the jaw, times the beard length.', 0.3, 2, 0.05),
-  look('hairLength', 'Hair length', 'Head hair. 1 = as modelled (about 2.5 cm on top); past 3 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders).', 0.5, 16, 0.05),
+  look('hairLength', 'Hair length', 'Head hair. 1 = as modelled (about 2.5 cm on top); past 3.5 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders).', 0.5, 16, 0.05),
   look('hairTop', 'Hair length: top', 'Times the hair length, on top and over the forehead.', 0.25, 4, 0.05),
   look('hairSides', 'Hair length: sides', 'Times the hair length, at the sides.', 0.25, 4, 0.05),
   look('hairBack', 'Hair length: back and nape', 'Times the hair length, at the back and nape.', 0.25, 4, 0.05),

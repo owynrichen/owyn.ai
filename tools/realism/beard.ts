@@ -88,8 +88,10 @@ export function coherence(L: Field, m: Uint8Array, w: number, h: number, mmPx: n
   return n < 500 ? null : num / Math.max(den, 1e-6);
 }
 
-/** The beard's cheek edge in a close-up: transition width (mm), separate specks per cm2 in it, teeth (mm RMS). */
-export function edgeQuality(m: Uint8Array, w: number, h: number, mmPx: number): Record<string, number> {
+/** The beard's cheek edge in a close-up: transition width (mm), separate specks per cm2 in it, teeth (mm RMS). Teeth are
+ * read on the cheek only, 5 mm and more past the mouth corner (`lm` 61 / 291): beside it the contour jumps from the
+ * moustache's top down to the cheek's edge. */
+export function edgeQuality(m: Uint8Array, w: number, h: number, mmPx: number, lm?: Array<number[] | null>): Record<string, number> {
   const c = gaussian(m, w, h, 1 / mmPx);
   const xs: number[] = [], w10: number[] = [], w90: number[] = [], y50: number[] = [];
   for (let x = Math.floor(0.1 * w); x < Math.floor(0.9 * w); x += 3) {
@@ -111,7 +113,11 @@ export function edgeQuality(m: Uint8Array, w: number, h: number, mmPx: number): 
   // 8-connected blobs, as the Python measure
   const blobs = sizes8(m.map((v, k) => v & band[k]!), w, h);
   const specks = blobs.filter((s) => s * mmPx * mmPx < 0.15).length;
-  const y = y50.map((v) => v * mmPx);
+  const corner = [lm?.[61], lm?.[291]]
+    .filter((p): p is number[] => !!p && p[0]! >= 0 && p[0]! < w)
+    .sort((a, b) => Math.abs(b[0]! - w / 2) - Math.abs(a[0]! - w / 2))[0];
+  const cheek = (x: number) => !corner || (corner[0]! < w / 2 ? x > corner[0]! + 5 / mmPx : x < corner[0]! - 5 / mmPx);
+  const y = y50.filter((_, i) => cheek(xs[i]!)).map((v) => v * mmPx);
   const k = Math.max(3, Math.floor(10 / (3 * mmPx)) | 1);
   const rough = y.map((v, i) => {
     let s = 0;
@@ -228,14 +234,14 @@ export function silhouette(s: FixedShot, name: 'profile' | 'below'): Record<stri
 }
 
 /** The beard inside a cheek-edge close-up: coverage, strand coherence, relief, edge and the shadow beside it. */
-export function closeUp({ a, b, mmPx }: Shot): Record<string, number> {
+export function closeUp({ a, b, mmPx, lm }: Shot & { lm?: FixedShot['lm'] }): Record<string, number> {
   const { w, h } = a;
   const m = hairMask(a, b);
   const L = lightness(a), Lb = lightness(b);
   const core = morph(close(m, w, h, 4), w, h, 7, 'min');
   const jaw = core.map((v, k) => (k > w * h * 0.5 ? v : 0));
   if (count(jaw) < 2000) return {};
-  const out: Record<string, number> = { coverage: meanIn(m, jaw), lumVsClay: meanIn(L, jaw) - meanIn(Lb, jaw), ...edgeQuality(m, w, h, mmPx) };
+  const out: Record<string, number> = { coverage: meanIn(m, jaw), lumVsClay: meanIn(L, jaw) - meanIn(Lb, jaw), ...edgeQuality(m, w, h, mmPx, lm) };
   for (const [k, v] of Object.entries(bands(L, jaw, w, h, mmPx))) out[`relief.${k}`] = v;
   const coh = coherence(L, jaw, w, h, mmPx);
   if (coh !== null) out.strandCoh = coh;

@@ -94,10 +94,10 @@ describe('hair on a full head', () => {
     h.setBeard('off');
     const mod = get(root, 'facial-hair').geometry.getAttribute('hairMod');
     const scalp = get(root, 'hair').geometry.getAttribute('hairMod');
-    expect(scalp.getX(0)).toBeCloseTo(Math.min(HAIR_LOOK.hairLength, 1.5)); // cards stop at 1.5; long strands take over
+    expect(scalp.getX(0)).toBeCloseTo(HAIR_LOOK.hairLength * HAIR_LOOK.hairSides); // the synthetic card sits at the side
     setHairLook({ hairLength: 0.3, grey: 0 });
     h.setBeard('off');
-    expect(scalp.getX(0)).toBeCloseTo(0.3);
+    expect(scalp.getX(0)).toBeCloseTo(0.3 * HAIR_LOOK.hairSides);
     expect(Array.from({ length: mod.count }, (_, i) => mod.getY(i)).every((g) => g === 0)).toBe(true);
     expect(h.shells).toBe(false);
   });

@@ -129,34 +129,34 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?beardcheekline=` | Cheek line | number 0..25 (step 1, mm) | `11` | live | advanced | How far the upper edge of the beard sits below the painted one. |
 | `?beardneckline=` | Neckline | number 0..60 (step 1, mm) | `14` | live | advanced | How far back from the jawline the hair on the neck is kept; less = trimmed higher. |
 | `?moustachereach=` | Moustache reach to the lip | number 0..6 (step 0.5, mm) | `3` | live | advanced | The lower moustache hairs hang this much further down, toward the lip. |
-| `?beardpatchsize=` | Bare spots under the lip: size | number 0..9 (step 0.5, mm) | `7` | live | advanced | Radius of the two spots where nothing grows. 0 = none. |
-| `?beardpatchspread=` | Bare spots: from the middle | number 4..25 (step 0.5, mm) | `11` | live | advanced | Each spot, from the middle of the chin. |
-| `?beardpatchheight=` | Bare spots: height | number -105..-72 (step 1, mm) | `-85` | live | advanced | Below the eyes; the lips meet near -67, the chin tip is near -110. |
+| `?beardpatchsize=` | Bare spots under the lip: size | number 0..9 (step 0.5, mm) | `9` | live | advanced | Radius of the two spots where nothing grows. 0 = none. |
+| `?beardpatchspread=` | Bare spots: from the middle | number 4..25 (step 0.5, mm) | `13.5` | live | advanced | Each spot, from the middle of the chin. |
+| `?beardpatchheight=` | Bare spots: height | number -105..-72 (step 1, mm) | `-81` | live | advanced | Below the eyes; the lips meet near -67, the chin tip is near -110. |
 | `?beardmoustache=` | Moustache length | number 0.3..1.5 (step 0.05) | `0.65` | live | advanced | Times the beard length. It never grows past the line above the lip. |
 | `?beardchin=` | Chin length | number 0.3..2 (step 0.05) | `1.2` | live | advanced | Times the beard length. |
 | `?beardcheeks=` | Cheek and sideburn length | number 0.3..2 (step 0.05) | `0.9` | live | advanced | Times the beard length. |
 | `?beardneck=` | Neck length | number 0.3..2 (step 0.05) | `0.45` | live | advanced | Under the jaw, times the beard length. |
-| `?hairlength=` | Hair length | number 0.5..16 (step 0.05) | `1.5` | live | advanced | Head hair. 1 = as modelled (about 2.5 cm on top); past 3 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders). |
-| `?hairtop=` | Hair length: top | number 0.25..4 (step 0.05) | `1` | live | advanced | Times the hair length, on top and over the forehead. |
-| `?hairsides=` | Hair length: sides | number 0.25..4 (step 0.05) | `1` | live | advanced | Times the hair length, at the sides. |
-| `?hairback=` | Hair length: back and nape | number 0.25..4 (step 0.05) | `1` | live | advanced | Times the hair length, at the back and nape. |
-| `?curlonset=` | Curls start at | number 1..25 (step 0.5, cm) | `9.5` | live | advanced | Strand length where the hair starts to wave. Long hair only. |
-| `?curlfull=` | Fully curled at | number 2..35 (step 0.5, cm) | `12.5` | live | advanced | Strand length from which it curls fully. |
-| `?curlsize=` | Curl width | number 4..40 (step 1, mm) | `29` | live | advanced | Across one coil; smaller = tighter. |
-| `?curlpitch=` | Curl spacing | number 10..70 (step 1, mm) | `32` | live | advanced | Length of hair per turn; smaller = tighter. |
-| `?curlclump=` | Curl clumping | number 0..1 (step 0.05) | `0.75` | live | advanced | How strongly neighbouring hairs gather into the same lock. |
+| `?hairlength=` | Hair length | number 0.5..16 (step 0.05) | `2.5` | live | advanced | Head hair. 1 = as modelled (about 2.5 cm on top); past 3.5 it grows long strands: 6 = 15 cm, 16 = 40 cm (curly, to the shoulders). |
+| `?hairtop=` | Hair length: top | number 0.25..4 (step 0.05) | `1.3` | live | advanced | Times the hair length, on top and over the forehead. |
+| `?hairsides=` | Hair length: sides | number 0.25..4 (step 0.05) | `0.65` | live | advanced | Times the hair length, at the sides. |
+| `?hairback=` | Hair length: back and nape | number 0.25..4 (step 0.05) | `0.6` | live | advanced | Times the hair length, at the back and nape. |
+| `?curlonset=` | Curls start at | number 1..25 (step 0.5, cm) | `4` | live | advanced | Strand length where the hair starts to wave. Long hair only. |
+| `?curlfull=` | Fully curled at | number 2..35 (step 0.5, cm) | `15` | live | advanced | Strand length from which it curls fully. |
+| `?curlsize=` | Curl width | number 4..40 (step 1, mm) | `5` | live | advanced | Across one coil; smaller = tighter. |
+| `?curlpitch=` | Curl spacing | number 10..70 (step 1, mm) | `34` | live | advanced | Length of hair per turn; smaller = tighter. |
+| `?curlclump=` | Curl clumping | number 0..1 (step 0.05) | `0` | live | advanced | How strongly neighbouring hairs gather into the same lock. |
 | `?curlpoof=` | Volume | number 0..2.5 (step 0.05) | `1.8` | live | advanced | How far long, curly hair stands off the head. |
-| `?curlfrizz=` | Frizz | number 0..1.5 (step 0.05) | `0.8` | live | advanced | Stray waves and flyaways. |
-| `?curlnape=` | Curl at sides and nape | number 0..2 (step 0.05) | `1.1` | live | advanced | Times the curl on top. |
-| `?hairdark=` | Hair darkness | number 0.1..4 (step 0.05) | `2.65` | live | advanced | Pigment. 1 = measured, higher = darker. |
-| `?hairwarm=` | Hair warmth | number 0..1.6 (step 0.05) | `0.3` | live | advanced | 0 = ash, 1 = measured, higher = more golden. |
+| `?curlfrizz=` | Frizz | number 0..1.5 (step 0.05) | `0.15` | live | advanced | Stray waves and flyaways. |
+| `?curlnape=` | Curl at sides and nape | number 0..2 (step 0.05) | `0` | live | advanced | Times the curl on top. |
+| `?hairdark=` | Hair darkness | number 0.1..4 (step 0.05) | `2.35` | live | advanced | Pigment. 1 = measured, higher = darker. |
+| `?hairwarm=` | Hair warmth | number 0..1.6 (step 0.05) | `0.35` | live | advanced | 0 = ash, 1 = measured, higher = more golden. |
 | `?hairtips=` | Hair tips | number -0.8..0.8 (step 0.05) | `-0.2` | live | advanced | Tips lighter (+) or darker (-) than the roots. |
 | `?hairvary=` | Hair variation | number 0..2 (step 0.05) | `1.35` | live | advanced | Brightness differences from strand to strand. |
 | `?bearddark=` | Beard darkness | number 0.1..4 (step 0.05) | `0.75` | live | advanced | Pigment. 1 = measured, higher = darker. |
 | `?beardwarm=` | Beard warmth | number 0..1.6 (step 0.05) | `0.9` | live | advanced | 0 = ash, 1 = measured, higher = redder. |
 | `?beardtips=` | Beard tips | number -0.8..0.8 (step 0.05) | `-0.25` | live | advanced | Tips lighter (+) or darker (-) than the roots. |
 | `?beardvary=` | Beard variation | number 0..2 (step 0.05) | `1.45` | live | advanced | Brightness differences from hair to hair. |
-| `?grey=` | Grey | number 0..1 (step 0.05) | `0.75` | live | advanced | How grey the middle of a grey patch is. 0 = no grey anywhere. |
+| `?grey=` | Grey | number 0..1 (step 0.05) | `0.15` | live | advanced | How grey the middle of a grey patch is. 0 = no grey anywhere. |
 | `?greytone=` | Grey lightness | number 0.3..1.6 (step 0.05) | `0.3` | live | advanced | 1 = light grey, higher = whiter. |
 | `?greysize=` | Grey patch size | number 0.3..3 (step 0.05) | `1.45` | live | advanced | 1 = measured (about 25 mm across). |
 | `?greyspeckle=` | Grey speckle | number 0..1 (step 0.05) | `0.2` | live | advanced | 0 = every hair in a patch equally grey, 1 = salt and pepper. |
