@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -824,6 +824,45 @@ By the numbers **b9 default** is the nearest without overdoing it: Video match i
 Owyn chose his own pulls after seeing them (2026-12-25), so b12 has those. No preset opens the smiles.
 
 One preset is measured with `npm run overlay -- --clips expressions --heads b12 --preset b9 --numbers` (clay only, nothing written to the share).
+
+### 5.6 Rounder lips, a calmer jaw (owyn-9ah.112)
+
+The publish gate found two scores that the fit of 5.4 had made worse than a9's: the jaw shook (rms jerk 91 m/s3 against 82) and rounded
+sounds came less far forward (1.9 mm against 2.2). Owyn waived both for b12. Two changes to the `owyn` table fix them, made in `fit.ts --write`
+too so a refit keeps them:
+
+- `flow.loudMs` 39 to 50: the jaw follows loudness averaged over a little longer. Nothing else in section 4 moves.
+- `pucker` +0.1 on every rounded sound. MediaPipe sees a front view, so the fit can't tell how far lips come forward.
+
+| 32 clips, b12's rig | a9 | before | now |
+|---|---|---|---|
+| jaw jerk, rms m/s3 | 82 | 91.2 | 81.3 |
+| rounded protrusion, mm | 2.2 | 1.86 | 2.11 |
+| rounded width, % of neutral | 85.7 | 81.7 | 80.2 |
+| jaw r / aperture r | 0.72 / 0.69 | 0.75 / 0.71 | 0.75 / 0.71 |
+
+Against his reading (`flow.ts`) the lips' roundness follows him a little better (r 0.57 to 0.58, range 86 to 92 % of his), the lip gap as before (0.66).
+It applies to every head with the three lip keys, b11 and b12 included; `owyn-2` and older heads don't change.
+
+**b13 against his two videos** (`npm run overlay -- --heads b12,b13`, method of 5.3; both heads with this lip-sync; mean error in mm, b12 / b13):
+
+| | reading, our lip-sync | expressions, our lip-sync | expressions, his own curves |
+|---|---|---|---|
+| lip gap | 2.92 / 2.46 | 3.06 / 3.12 | 2.60 / 2.60 |
+| lower lip | 3.03 / 2.94 | 3.19 / 2.99 | 3.32 / 3.49 |
+| upper lip | 1.49 / 1.46 | 2.25 / 2.28 | 2.49 / 2.44 |
+| mouth width | 2.99 / 2.73 | 4.35 / 4.51 | 4.82 / 4.54 |
+| corners, height | 1.54 / 1.60 | 2.73 / 2.81 | 2.82 / 2.83 |
+| chin | 2.09 / 1.97 | 2.56 / 2.48 | 2.68 / 2.56 |
+| cheeks, height | 0.77 / 0.76 | 1.26 / 1.16 | 1.17 / 1.11 |
+| fold | 0.83 / 0.84 | 1.15 / 1.14 | 1.13 / 1.04 |
+| brows, inner | 1.27 / 1.25 | 1.91 / 1.89 | 1.20 / 1.18 |
+| lids | 0.67 / 0.70 | 1.02 / 1.02 | 0.81 / 0.84 |
+
+Error score per note (0 = same as him): big grin 0.58 / 0.57, amused 0.45 / 0.44, proud 0.40 / 0.39, interested 0.34 / 0.35, gentle disagreement 0.32 / 0.29,
+agreement 0.29 / 0.29, warm smile 0.29 / 0.29, sheepish 0.21 / 0.20, polite smile 0.20 / 0.20, skeptical 0.19 / 0.18, considering 0.18 / 0.19,
+encouraging listener 0.18 / 0.17. The two heads move alike, so most of these differences are how MediaPipe reads the new nose. Slightly worse:
+mouth width, lip gap and corner height in the expressions clip (0.06 to 0.16 mm). The large gap is still b12's: big smiles open and widen a third to a half as far as his.
 
 ## 6. Steps (beads under owyn-vwb)
 

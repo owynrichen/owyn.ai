@@ -66,15 +66,14 @@ def match(ref, src, MM, reach=2.4, win=5.0, band=(.5, 3.0), smooth=3.0):
     sa = box(a * a) - box(a) ** 2
     r = int(round(reach / m))
     n = 2 * r + 1
-    cost = np.full((n, n, *a.shape), -1, np.float32)
+    ma, i, peak = box(a), np.zeros(a.shape, np.int32), np.full(a.shape, -np.inf, np.float32)
     for dy in range(n):
         for dx in range(n):
             t = cv2.warpAffine(b, np.float32([[1, 0, r - dx], [0, 1, r - dy]]), a.shape[::-1], borderMode=cv2.BORDER_REPLICATE)
             mb = box(t)
-            cost[dy, dx] = (box(a * t) - box(a) * mb) / np.sqrt(np.maximum(sa * (box(t * t) - mb ** 2), 1e-14)) - .02 * np.hypot(dx - r, dy - r) * m
-    flat = cost.reshape(n * n, *a.shape)
-    i = flat.argmax(0)
-    peak = flat.max(0)
+            c = ((box(a * t) - ma * mb) / np.sqrt(np.maximum(sa * (box(t * t) - mb ** 2), 1e-14)) - .02 * np.hypot(dx - r, dy - r) * m).astype(np.float32)
+            better = c > peak
+            i[better], peak[better] = dy * n + dx, c[better]
     w = np.clip(peak, .02, 1) ** 3
     q = lambda x: g(x * w, smooth / m) / g(w, smooth / m)
     d = np.stack([q((i % n - r).astype(np.float32)), q((i // n - r).astype(np.float32))], -1) * ds

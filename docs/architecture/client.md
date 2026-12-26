@@ -713,6 +713,9 @@ flowchart LR
   as depth and tilts the normal, more so towards the crow's feet and when he squeezes his eyes. The lines are where his are, and nothing
   photo-derived is in the code. More of the drawn lines made his eyes less like him by the numbers ([pipeline](../art/pipeline.md)).
   Cost within noise (390×844 @2x, three passes, uncapped: b6 125-144 fps, b7 124-134, b7 without wrinkles 122-130; low tier 156-200 and 168-199).
+- **The head's own relief** (owyn-9ah.112): a head may bring a glTF normal map on its skin (head-owyn-b13: pores and lines read from his photos,
+  [pipeline](../art/pipeline.md)). It shows wherever the `detail` feature is on (high and mid tiers), under the micro-detail tile. Clay never shows it,
+  and the CI smoke strips it with the skin image. It leaves out the lids, where the client makes its own from the skin image.
 - **Lip line** (`lipline.ts`, with `ao`): contact shade where the lips meet, which the bake's 3 mm grid can't hold. The seam is found
   once per head from its lip keys; per frame the shade follows how nearly the lips touch, stays under an arched upper lip, and never
   leaves the corners.
@@ -895,6 +898,8 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     shadow, `contactNeighbours`). The scalp, hairline and mouth are left out.
   - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
+  Which hairs grow is one random draw over the head's triangles, so any change of its shape redraws them all. A head can keep the draw it was reviewed
+  with: `strandSeed` in the head mesh's glTF extras (default 62; written by `tools/realism/texture.py`).
 - **Long, curling hair** (`src/longhair.ts`, owyn-9ah.100; heads with `_shellscalp`): the **Hair length** control runs
   from 0.5 to 16 (1 = about 2.5 cm on top). Up to 3.5 (`CARD_MAX`) the scalp cards stretch,
   and past the built 1.5 they also stand off the scalp (most on top), so longer card hair reads as longer; past 3.5 real

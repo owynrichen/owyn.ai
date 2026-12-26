@@ -1,5 +1,5 @@
 {
  "_doc": "Heads the realism job measures (npm run realism:full): the live one, and the candidates it is compared with.",
  "live": "head",
- "candidates": ["head-owyn-b10", "head-owyn-b11"]
+ "candidates": ["head-owyn-b10", "head-owyn-b11", "head-owyn-b13"]
 }

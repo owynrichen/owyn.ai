@@ -47,6 +47,14 @@ Why each flag (checked against `@gltf-transform/cli` 4.5):
 - Leave `--sparse` at its default (true): morph deltas are mostly zero, so sparse accessors shrink them a lot.
 - Target names live in `mesh.extras.targetNames`; `optimize` keeps extras, but always verify (step 5).
 
+`optimize` squeezes the skin to about 160 KB, which costs pores and lip lines, and a normal map to almost nothing. From head-owyn-b13 on, put
+both back from the raw file afterwards (webp quality 90 and 95, about 0.2 MB more; `strandSeed` only if the head's shape changed, see client.md,
+"Beard strands"):
+
+```sh
+~/.cache/owyn-ai/realism-py/bin/python tools/realism/texture.py <id>.glb <id>.raw.glb <out>.glb [strandSeed=<n>]
+```
+
 No Draco or KTX2: both need extra decoder files (WASM/JS) loaded at runtime, usually from a CDN or extra hosted files. owyn.ai has no CSP yet, but meshopt's decoder ships inside three.js (`MeshoptDecoder` from `three/examples/jsm/libs/meshopt_decoder.module.js`) and WebP decodes natively in every browser, so nothing extra to host or allow-list when a CSP lands. Only `<id>.glb` is synced; the `.raw.glb` stays on the share.
 
 ## 4. Bring into the repo

@@ -149,8 +149,9 @@ export function eyeMid(head: THREE.Mesh, root: THREE.Object3D | null = head.pare
   return [c.x, c.y + 0.1 * s.y, box.max.z];
 }
 
-/** Grows the strands of a head from its maps (rest pose). Null for heads without `_beard` / `_beardflow`. */
-export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number = STRANDS_BY_TIER.high, seed = 62, eye = eyeMid(head)): StrandSet | null {
+/** Grows the strands of a head from its maps (rest pose). Null for heads without `_beard` / `_beardflow`. Any change of the head's
+ * shape draws every hair anew, so a head may name the draw it was reviewed with (`strandSeed` in the head mesh's glTF extras). */
+export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number = STRANDS_BY_TIER.high, seed = Number(head.userData.strandSeed ?? 62), eye = eyeMid(head)): StrandSet | null {
   const g = head.geometry;
   const dA = g.getAttribute('_beard'), fA = g.getAttribute('_beardflow'), idx = g.index;
   const pA = g.getAttribute('position'), nA = g.getAttribute('normal');

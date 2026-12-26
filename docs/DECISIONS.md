@@ -571,3 +571,9 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   full-screen lookup). The camera-lit environment still lights the face when the camera is on, and CI's realism smoke
   stays on `plain` so its numbers remain comparable.
 - 2026-12-25 — Voice clone inputs (owyn-jbm.4): reference audio comes from the reading video (cleaner than the expressions one), gently denoised. Chatterbox and Turbo (MIT) were cloned locally but are 10x/4x slower than real time on CPU, so the CPU fallback still depends on Pocket TTS's gated cloning weights. Speaker-similarity scores favour clones made from the same session as the held-out audio; the choice is by ear (owyn-jbm.12).
+- 2026-12-26 — head-owyn-b13's nose follows Owyn's description, and the scans only where they agree with him (owyn-9ah.112) — they back the sharper bridge and
+  smaller tip, not a narrower root or a shorter nose.
+- 2026-12-26 — The scans count for a quarter of the skin's colour above 5 mm and for nothing finer — that is how well they agree with his photos there.
+- 2026-12-26 — Skin images are encoded at webp quality 90 after `gltf-transform optimize` — its default threw away the pores; 0.2 MB more.
+- 2026-12-26 — A head can carry its own strand draw (`strandSeed`) — any change of shape redraws every hair, and b12's reviewed beard stays hair for hair.
+- 2026-12-26 — A skin score in the realism suite isn't chased past the photos' own detail — on the forehead that gave grit, not likeness.

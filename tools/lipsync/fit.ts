@@ -314,6 +314,10 @@ if (process.argv[1]?.endsWith('fit.ts')) {
   // rest here is his shut mouth, a millimetre above where his lips are between phrases: on the overlay (which measures from
   // there) the fitted drop took corners and upper lip 1.5 times as far as his
   for (const x of Object.values(shapes)) if (x.lips?.drop && !isRule(x)) x.lips.drop *= 0.65;
+  // MediaPipe can't see depth: with arched lips the fit left rounding 0.3 mm flatter than before them, and its jaw followed
+  // loudness closely enough to shake (rms jerk 91 m/s3, 82 before). Both outside the publish gate's bands (owyn-9ah.112)
+  for (const x of Object.values(shapes)) if (x.lips?.round || x.lips?.pucker) x.lips.pucker = Math.min(1, (x.lips.pucker ?? 0) + 0.1);
+  s.p.flow!.loudMs = Math.max(50, s.p.flow!.loudMs);
   const n = (v: number) => +v.toFixed(2);
   const rows = Object.entries(shapes).map(([ph, x]) =>
     `  ${ph}: { jaw: ${n(x.jaw)}, lips: { ${Object.entries(x.lips ?? {}).filter(([, v]) => v >= 0.03).map(([k, v]) => `${k}: ${n(v)}`).join(', ')} } },`);

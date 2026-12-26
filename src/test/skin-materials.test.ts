@@ -58,6 +58,17 @@ describe('skin material', () => {
     expect(low.customProgramCacheKey()).not.toBe(high.customProgramCacheKey());
   });
 
+  it("wears the head's own relief wherever it shows detail, never on clay", () => {
+    const base = head.material.clone();
+    base.normalMap = new THREE.Texture();
+    base.normalScale.set(0.5, 0.5);
+    const m = makeSkinMaterial(base, TIER_FEATURES.high, frame, detail);
+    expect(m.normalMap).toBe(base.normalMap);
+    expect(m.normalScale.x).toBe(0.5);
+    expect(makeSkinMaterial(base, TIER_FEATURES.low, frame, null).normalMap).toBeNull();
+    expect(makeSkinMaterial(base, TIER_FEATURES.high, frame, detail, new THREE.Color()).normalMap).toBeNull();
+  });
+
   it('drives the wrinkles from the face weights, only on a wrinkled skin', () => {
     const m = makeSkinMaterial(head.material, TIER_FEATURES.high, frame, detail);
     setWrinkles(m, { browInnerUp: 1, mouthSmileLeft: 1 });

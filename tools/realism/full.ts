@@ -5,7 +5,7 @@
 //   npm run realism:full -- --if-changed       only heads whose file or measuring code changed since their last run
 //   npm run realism:full -- --report           no runs: takes over the share's history (the nightly's), rewrites the page
 // Exit code 1 if a head got worse than its last run. Renders stay on the share; the last KEEP runs per head keep theirs.
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { readdirSync, rmSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { readJson, reviewDir, root } from '../rating/share.ts';
@@ -21,11 +21,18 @@ const heads = readJson<{ live: string; candidates: string[] }>(join(root, 'data/
 const review = reviewDir();
 const shared = shareHistory(review);
 
-/** the job's own older runs lose their renders (about 170 MB each); the numbers stay */
+/** The job's own older runs lose their renders (about 170 MB each); the numbers stay. The share sometimes still lists files it has
+ * just deleted, so a folder that won't go is left for the next run. */
 function tidy(name: string) {
   const tests = join(review, 'likeness-tests');
   const mine = readdirSync(tests).filter((d) => /^full-\d{12}-/.test(d) && d.slice(18) === name).sort();
-  for (const d of mine.slice(0, -KEEP)) for (const sub of ['work', 'sheets']) if (existsSync(join(tests, d, sub))) rmSync(join(tests, d, sub), { recursive: true });
+  for (const d of mine.slice(0, -KEEP)) for (const sub of ['work', 'sheets']) {
+    try {
+      rmSync(join(tests, d, sub), { recursive: true, force: true, maxRetries: 3, retryDelay: 500 });
+    } catch (e) {
+      console.warn(`left ${d}/${sub}: ${(e as Error).message}`);
+    }
+  }
 }
 
 if (!o.report) {

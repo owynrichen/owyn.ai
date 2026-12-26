@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-25._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2026-12-26._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -19,7 +19,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 `head-owyn-b12` (b10's shape, b11's lips, his lip and eye lines) is on `main`, approved on owyn-9ah.110; it reaches
 owyn.ai with the next promote. Two lip-sync numbers are waived (jaw jerk, rounded protrusion; `data/art/live-head.json`);
-b13 is to bring jaw jerk back in band. `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
+`head-owyn-b13` (slimmer nose, skin from all his photos and both scans; the lip-sync fix
+brings both numbers back in band, for b12 too) waits for his review. `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
 
 ## In review (built, not live)
 

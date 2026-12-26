@@ -2,11 +2,13 @@
 (owyn-vwb.37; docs/art/likeness-tests.md "Scans"). Numbers only: the scans' textures are never read here.
 
   ~/.cache/owyn-ai/realism-py/bin/python tools/likeness/scans.py <share root> [head id ...]
+  ... scans.py <share root> --surface <placed.npz> head id ...   distance from each head's skin to each scan's surface, per area
   ... scans.py --self-test
 
 The first scan is placed by b1's wrap.json; the second is registered to it by ICP on the bare face (forehead, brows, nose, cheeks:
 not lids, mouth or beard), scale included. Then every surface is compared in face mm (origin between the eyes, 60 mm apart):
-depth per region, nose width by height, how far the skin under the eyes stands out. Writes nothing.
+depth per region, nose width by height, how far the skin under the eyes stands out. Writes nothing, but --surface keeps both
+scans' placed surfaces (no texture) in placed.npz, for tools/blender/head_b13_nose.py.
 """
 import glob, itertools, json, os, sys
 import numpy as np
@@ -21,6 +23,11 @@ BASE = "head-owyn-b10"
 REGIONS = {"nose bridge": (0, 9, -8, 8), "beside the bridge": (9, 16, -10, 6), "brow": (12, 45, 10, 20), "between the brows": (0, 11, 9, 24),
            "under the eyes": (16, 42, -24, -12), "cheek": (22, 46, -40, -26), "beside the fold": (14, 24, -46, -32),
            "forehead": (0, 40, 26, 46), "nose tip and wings": (0, 18, -44, -24), "lips": (0, 24, -76, -56)}
+
+# the same for --surface, finer and further down; chin, jaw and the lip's surroundings are his beard's surface on the scans
+AREAS = {"forehead": (0, 40, 26, 46), "brow": (12, 45, 10, 20), "radix and bridge": (0, 9, -24, 8), "nose tip": (0, 8, -46, -28), "alae": (9, 18, -46, -30),
+         "under the eyes": (16, 42, -24, -12), "cheeks": (24, 50, -46, -26), "nasolabial fold": (18, 30, -60, -42), "lips": (0, 24, -76, -56),
+         "chin": (0, 18, -106, -84), "jaw": (30, 62, -96, -66)}
 
 
 def rigid_face(p):
@@ -178,6 +185,47 @@ def compare(p, q):
     return {r: [round(float(np.nanmean(d[box(r)])), 2), round(float(np.nanstd(d[box(r)])), 2)] for r in REGIONS}
 
 
+def distances(head, scan):
+    """per area: median and 90th percentile distance from the head's skin to the scan's surface, and how far the skin stands
+    out from it on average (+ = in front); mm, points facing the same way"""
+    p, n = head
+    q, m = scan
+    d, j = cKDTree(q).query(p, 24, distance_upper_bound=12, workers=-1)
+    ok = np.isfinite(d)
+    j = np.where(ok, j, 0)
+    d = np.where(ok & ((m[j] * n[:, None]).sum(-1) > .5), d, np.inf)
+    k = d.argmin(1)
+    r = np.arange(len(p))
+    d, j = d[r, k], j[r, k]
+    side = ((p - q[j]) * m[j]).sum(1)
+    x, o = np.abs(p[:, 0]), {}
+    for a, (x0, x1, y0, y1) in AREAS.items():
+        t = (x >= x0) & (x <= x1) & (p[:, 1] >= y0) & (p[:, 1] <= y1) & (n[:, 2] > .15) & (p[:, 2] > -25) & np.isfinite(d)
+        o[a] = [round(float(v), 2) for v in (np.median(d[t]), np.percentile(d[t], 90), side[t].mean())]
+    return o
+
+
+def surface(share, out, heads):
+    _, reg, (a, b, *_) = place(share, [])
+    np.savez(out, a=a.vertices, af=a.faces, b=b.vertices, bf=b.faces)
+    h = read_glb(f"{share}/export/models/{BASE}.raw.glb")
+    eyes = [h[k][0].mean(0) for k in ("eye-L", "eye-R")]
+    mid, mm = (eyes[0] + eyes[1]) / 2, np.linalg.norm(eyes[0] - eyes[1]) / 60
+    pts = {}
+    for name, m in (("scan 1", a), ("scan 2", b)):
+        t = np.abs(m.vertices[m.faces]).max((1, 2)) < 130
+        pts[name] = sample(trimesh.Trimesh(m.vertices, m.faces[t], process=False), 1500000)
+    skin = {}
+    for name in heads:
+        v, f = read_glb(f"{share}/export/models/{name}.raw.glb")["head"]
+        skin[name] = sample(trimesh.Trimesh((v - mid) / mm, f, process=False), 200000)
+    print(json.dumps({"registration": reg}))
+    print("| mm: median / 90th / mean side (+ = in front) | " + " | ".join(f"{n} to {k}" for k in pts for n in heads) + " |\n|" + "---|" * (1 + 2 * len(heads)))
+    d = {(n, k): distances(skin[n], pts[k]) for k in pts for n in heads}
+    for r in AREAS:
+        print(f"| {r} | " + " | ".join("{} / {} / {:+}".format(*d[n, k][r]) for k in pts for n in heads) + " |")
+
+
 def self_test():
     """a made-up bumpy face, moved, turned and shrunk by a third, comes back"""
     gx, gy = np.meshgrid(np.arange(-60, 61, 2.), np.arange(-60, 61, 2.))
@@ -193,6 +241,9 @@ def self_test():
     assert np.abs(got - M).max() < .05 and rms < .05, (got, rms)
     X0 = np.where(np.abs(X) < 60, -np.abs(X) * .5, np.nan)
     assert abs(nose_width(np.tile(X0, (len(Y), 1)), 0, 4) - 16) < .1
+    flat = np.stack([*np.meshgrid(np.arange(-60, 61, .5), np.arange(-110, 50, .5)), np.zeros((320, 242))], -1).reshape(-1, 3)
+    up = np.tile([0., 0, 1], (len(flat), 1))
+    assert all(np.allclose(v, [2, 2, 2], atol=.01) for v in distances((flat + [0, 0, 2], up), (flat, up)).values())
     print("ok")
 
 
@@ -200,6 +251,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
     share, *heads = sys.argv[1:]
+    if heads[:1] == ["--surface"]:
+        sys.exit(surface(share, heads[1], heads[2:]))
     maps, reg, (a, b, *_) = place(share, heads or [BASE])
     both = np.nanmean(np.stack([np.where(np.isfinite(maps[k]), maps[k], np.nan) for k in ("scan 1", "scan 2")]), 0)
     reg["mm per texel on the face"] = [texel(a), texel(b)]

@@ -112,6 +112,14 @@ and with finished heads, from geometry only: depth per face region, nose width a
 stand out. The first scan sits where b1's wrap put it; later ones are registered to it on bare skin (ICP, size included). Where the scans agree,
 they are a target; where they don't, the difference is the scan's noise. Results: [pipeline](pipeline.md), head-owyn-b12.
 
+`scans.py <share root> --surface <placed.npz> <head id ...>` gives the distance from each head's skin to each scan's surface in eleven areas: median,
+90th percentile, and which side the skin is on. Chin, jaw and the skin round the lips are his beard's surface on the scans. Results: head-owyn-b13.
+
+**`hair.scalpGap` depends on the strands' random draw** (owyn-9ah.112): b12 with four other seeds gives 13 to 30 mm2 (11 as published). A head whose
+shape changed gets a new draw; pick a seed for it (`strandSeed`, [client.md](../architecture/client.md)) before reading anything into this number.
+That was with the hair at its first default length. With Owyn's shorter hair of 2026-12-25 the seed no longer matters: the gap is where the cards end (b12 58 mm2,
+b13 104 on the same hair mesh, coverage 90 and 89 %; both fail the limit of 15).
+
 ## Metrics
 
 Per photo, then averaged over photos (`aggregate`). Lower is better except `ovalIou` and `ssim`.

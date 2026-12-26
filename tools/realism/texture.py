@@ -18,7 +18,7 @@ import numpy as np
 
 KNOBS = {"detail": 1.0, "relief": 1.0, "mottle": 1.0, "chroma": 1.0, "even": 0.0, "delight": 0.0, "eyes": 1.0}
 LUM = np.array([.2126, .7152, .0722], np.float32)
-QUALITY = 90   # webp
+QUALITY, NORMAL_QUALITY = 90, 95   # webp
 
 
 def to_lin(s):
@@ -45,6 +45,15 @@ def skin_view(j):
     """Index of the buffer view that holds the skin image."""
     m = next(m for m in j["materials"] if m["name"].endswith("-skin") or m["name"] == "skin")
     t = j["textures"][m["pbrMetallicRoughness"]["baseColorTexture"]["index"]]
+    return j["images"][t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"]]["bufferView"]
+
+
+def normal_view(j):
+    """Index of the buffer view that holds the skin's normal map, or None (heads before head-owyn-b13)."""
+    m = next(m for m in j["materials"] if m["name"].endswith("-skin") or m["name"] == "skin")
+    if "normalTexture" not in m:
+        return None
+    t = j["textures"][m["normalTexture"]["index"]]
     return j["images"][t["source"] if "source" in t else t["extensions"]["EXT_texture_webp"]["source"]]["bufferView"]
 
 
@@ -159,12 +168,16 @@ def edit(rgb, pos, nrm, hit, eyes, k):
 def main(src, raw, out, args):
     from PIL import Image
     k = dict(KNOBS)
+    seed = None
     for a in args:
         n, v = a.split("=")
+        if n == "strandSeed":   # not a knob: which draw of beard and fringe strands the client grows (src/strands.ts)
+            seed = int(v)
+            continue
         if n not in k:
             sys.exit(f"unknown knob {n}: {', '.join(k)}")
         k[n] = float(v)
-    j, B = split(open(raw, "rb").read())
+    jr, Br = j, B = split(open(raw, "rb").read())
     v = j["bufferViews"][skin_view(j)]
     im = np.asarray(Image.open(io.BytesIO(B[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGB"))
     if k != KNOBS:
@@ -181,6 +194,13 @@ def main(src, raw, out, args):
     Image.fromarray(im).save(f, "WEBP", quality=QUALITY, method=6)
     j, B = split(open(src, "rb").read())
     j, B = replace_view(j, B, skin_view(j), f.getvalue())
+    if normal_view(j) is not None:   # `gltf-transform optimize` squeezes the pores out of it
+        v = jr["bufferViews"][normal_view(jr)]
+        g = io.BytesIO()
+        Image.open(io.BytesIO(Br[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGB").save(g, "WEBP", quality=NORMAL_QUALITY, method=6)
+        j, B = replace_view(j, B, normal_view(j), g.getvalue())
+    if seed is not None:
+        next(m for m in j["meshes"] if m["name"].endswith("-head") or m["name"] == "head").setdefault("extras", {})["strandSeed"] = seed
     b = join(j, B)
     open(out, "wb").write(b)
     print(json.dumps({"bytes": len(b), "imageBytes": len(f.getvalue()), "knobs": {n: v for n, v in k.items() if v != KNOBS[n]}}))

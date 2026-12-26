@@ -210,6 +210,17 @@ describe('strand drawing', () => {
     expect(Math.max(...set.coatScalp)).toBe(1);
   }, 30000);
 
+  it('grows the draw a head asks for, and always the same one', () => {
+    const roots = (seed?: number) => {
+      const head = headMesh();
+      if (seed !== undefined) head.userData.strandSeed = seed;
+      return [...growStrands(head, undefined, 300)!.bary];
+    };
+    expect(roots()).toEqual(roots(62));
+    expect(roots(2)).toEqual(roots(2));
+    expect(roots(2)).not.toEqual(roots());
+  });
+
   it('says nothing to grow when the maps are all zero', () => {
     const head = headMesh();
     (head.geometry.getAttribute('_beard') as THREE.BufferAttribute).array.fill(0);

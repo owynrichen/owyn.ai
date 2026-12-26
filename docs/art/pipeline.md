@@ -1,6 +1,6 @@
 # Likeness art pipeline
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) is the next one. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -358,6 +358,111 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b13: his nose, and a skin from everything known about it (2026-12-26)
+
+b12 with three changes (owyn-9ah.112). Lips and jaw: [lipsync-spec 5.6](../architecture/lipsync-spec.md#56-rounder-lips-a-calmer-jaw-owyn-9ah112)
+(in the client, for b12 too). Nose and skin: below. Every shape key moves as in b12.
+
+`PY=~/.cache/owyn-ai/realism-py/bin/python`, `S` = the share:
+
+1. `$PY tools/likeness/scans.py $S --surface $S/source/head-owyn-b13/scans-placed.npz head-owyn-b12`: both scans in the head's place.
+2. `$PY tools/blender/head_b13_nose.py $S`: writes `nose.npz`, prints the nose table below.
+3. `$PY tools/blender/head_b13_sources.py $S` (15 minutes): eight photos and both scans on the head's surface, `sources.npz`. It needs the renders
+   (`work/`) of b12's suite run, which the job deletes after three newer runs of the same head.
+4. `$PY tools/blender/head_b13_texture.py $S` (1 minute): `skin-lines.png` (2048²) and `normal.png` (1024²), and a table per area.
+5. Copy `head_b13_build.py` to the share's `scripts/`, exec it in an **empty** Blender file, load an empty file.
+6. Fix → optimise → `texture.py <b13.glb> <b13.raw.glb> <out> strandSeed=5` (owyn-export §3) → `art-glb.mjs check`.
+
+GLB 4.01 MB, 71 210 triangles, sha256 `3eb51a2ed39b`.
+
+**Nose.** Owyn on b12: still a bit big; his is big too, but narrower where it meets the brow, with a sharper bridge, a less bulbous tip and nostrils a little
+more arched. mm, eyes 60 mm apart; heights from the eye line:
+
+| | b12 | b13 | scan 1 | scan 2 |
+|---|---|---|---|---|
+| width 6 mm above, 3 mm behind the ridge | 23.0 | 21.1 | 24.3 | 29.6 |
+| 2 mm above | 17.4 | 14.4 | 15.8 | 19.8 |
+| 2 mm below | 14.9 | 11.4 | 13.6 | 14.9 |
+| bridge, 18 mm below | 13.7 | 11.1 | 9.0 | 10.8 |
+| radius of the bridge's crest | 7.1 | 3.9 | 4.0 | 4.6 |
+| tip width, 3 / 6 mm behind its front | 14.4 / 19.8 | 13.0 / 18.0 | 12.6 / 17.9 | 12.5 / 19.3 |
+| tip volume, cm3 | 1.82 | 1.67 | 1.64 | 2.22 |
+| tip in front of the bridge's root | 14.7 | 13.9 | 15.3 | 13.9 |
+| width at the wings | 30.1 | 29.1 | 29.3 | 29.7 |
+| arch of the nostril rims, left / right | 3.9 / 2.0 | 3.9 / 3.8 | - | - |
+
+- The scans agree with him on the bridge and the tip. At the root of the nose they don't ask for it to be narrower; there his word counts.
+- A first version also pulled the tip and wings in. It left both scans by up to 1 mm, and he had not asked for a shorter nose, so it was dropped.
+
+**Skin.** Outside b12's eye and mouth areas, on bare skin (38 % of the front):
+
+| band | from |
+|---|---|
+| < 1.4 mm: pores, fine lines | one photo per place, the one that looks straightest at it: 5707 34 %, F66C 21 %, 4632 17 %, 8CC2 13 %, BCB6 12 %, E5AF 2 % |
+| 1.4-5 mm | mean of the photos |
+| 5-14 mm and hue | photos 75 %, scan 1 13 %, scan 2 12 %, shading taken off each |
+| lids, lips, corners | b12's (photos 5707 and 8CC2), lips and corners 1.25 times as strong, eyes 1.2; most of it on the lines he has there; dark or light patches wider than 2.5 mm are evened out |
+
+- **What the scans are good for:** with the photos' mean they correlate 0.25 / 0.21 (scan 1 / 2) in lightness and 0.37 / 0.22 in redness from 5 to 14 mm; one photo
+  with the others 0.22-0.55 and 0.46-0.78. So they count for a quarter there and not at all in detail.
+- 5C52 and A89B are not used: the suite scores against them too, so they show whether the gain is real.
+- **The encoder was the largest single loss.** `gltf-transform optimize` left 155 KB of b12's skin; at quality 90 (296 KB) lids, corners and lips gain 0.25 to 0.4 log2.
+- **Around the eyes, evening out costs likeness.** Real skin has strong lines with plain skin between. A first fix for off-colour spots lightened his
+  creases too and `skin.eyes.even` fell below its limit (-0.67); it now leaves everything finer than 2.5 mm alone (`EYE_ODD`, `EYE_LINES`).
+- **The forehead stays below the photos in the suite** on purpose. Raising the image until the number fitted gave it two to four times the
+  photos' own detail, which would read as grit. What is missing is shine on pores and lines, so its relief is twice as deep instead.
+
+**In the likeness suite** (`full-202612260728-head-owyn-b13` against the live b12's `full-202612260831-head`, same code): 53 of 54 checks pass on both, none blocking.
+Both fail `hair.scalpGap` (Owyn's shorter hair). log2 against the photos unless noted, 0 = the same:
+
+| | b12 | b13 |
+|---|---|---|
+| pores | -0.31 | -0.11 |
+| red blotches | -0.49 | -0.18 |
+| saturation | -0.12 | -0.02 |
+| tone of the areas, dE | 2.8 | 2.3 |
+| shading left in the skin | 1.18 | 1.14 |
+| lids / under the eyes | -0.44 / -0.02 | -0.29 / 0.03 |
+| crow's feet / inner corners | -0.25 / -0.12 | -0.22 / -0.02 |
+| lips / lip border / mouth corners | -0.38 / -0.41 / -0.38 | -0.39 / -0.35 / -0.34 |
+| evenness round the eyes (limit -0.6) | -0.51 | -0.53 |
+| DISTS cheek / face (less is closer) | 0.191 / 0.215 | 0.178 / 0.210 |
+| **worse, inside the limits:** left-right difference (2.5) | 1.03 | 1.45 |
+| lip colour (5.5) / bare lip specks (0.1) | 4.0 / 0.01 | 5.0 / 0.07 |
+| inner corners' match (at least 0.6) | 0.74 | 0.69 |
+| lid edge (0.3; jumps between runs) | 0.17 | 0.27 |
+
+**Against the scans' surface** (`scans.py --surface`; median mm). Lips, chin and jaw are his beard and another expression on the scans:
+
+| | b12 / b13 to scan 1 | to scan 2 |
+|---|---|---|
+| forehead | 0.46 / 0.46 | 0.63 / 0.63 |
+| brow | 0.86 / 0.85 | 0.66 / 0.67 |
+| radix and bridge | 0.86 / 0.91 | 0.83 / 0.92 |
+| nose tip | 0.81 / 1.13 | 1.11 / 1.03 |
+| alae | 0.42 / 0.95 | 0.71 / 0.93 |
+| under the eyes | 0.40 / 0.40 | 0.74 / 0.73 |
+| cheeks | 0.41 / 0.41 | 0.60 / 0.59 |
+| nasolabial fold | 1.31 / 1.31 | 0.43 / 0.41 |
+| lips | 1.85 / 1.73 | 4.55 / 4.48 |
+| chin | 1.98 / 1.98 | 2.37 / 2.23 |
+| jaw | 3.43 / 3.44 | 1.86 / 1.84 |
+
+**Colour and detail per area**: dE to the source (light taken off both, face means equal), then log2 of the detail against it (photos < 1.4 mm, scans 1.4-5 mm):
+
+| | photos: b12 / b13 | scan 1 | scan 2 |
+|---|---|---|---|
+| forehead | 1.6 / 0.7, 0.44 / 0.72 | 2.0 / 0.6, 0.13 / 0.08 | 2.5 / 1.1, 0.54 / 0.49 |
+| brow (bare part) | 0.8 / 1.8, 1.43 / 0.48 | 3.3 / 4.5, 0.75 / -0.70 | 5.0 / 6.3, 0.85 / -0.60 |
+| radix and bridge | 5.8 / 3.9, 0.11 / 0.07 | 3.9 / 2.1, -0.20 / -0.12 | 1.5 / 1.7, -0.16 / -0.08 |
+| nose tip | 5.7 / 3.0, -0.18 / 0.07 | 4.1 / 4.0, -0.94 / -0.57 | 5.1 / 6.3, -0.85 / -0.49 |
+| alae | 9.9 / 4.2, -0.98 / -0.11 | 5.8 / 2.4, -1.22 / -0.67 | 2.1 / 4.4, -1.04 / -0.49 |
+| under the eyes | 2.8 / 2.1, 0.27 / 0.62 | 9.1 / 8.5, -1.60 / -1.23 | 6.8 / 6.2, -0.96 / -0.62 |
+| cheeks | 1.6 / 0.9, 0.40 / 0.76 | 4.8 / 3.4, -0.03 / 0.10 | 7.6 / 6.2, -0.02 / 0.10 |
+| nasolabial fold | 1.9 / 1.2, 0.53 / 0.57 | 10.5 / 8.4, -1.85 / -1.17 | 16.3 / 13.9, -1.60 / -0.92 |
+
+The photo column is a mean of six photos, which is softer than any one of them, so its detail reads high by about 0.4.
 
 ## head-owyn-b12: b10's shape, b11's lips, more of his lines (2026-12-25)
 

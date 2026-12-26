@@ -354,6 +354,9 @@ function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null, look: Skin
 export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatures, frame: SkinFrame, detail: THREE.Texture | null, clay?: THREE.Color, look: SkinLook = SKIN_LOOK) {
   const m = new THREE.MeshPhysicalMaterial({
     map: clay ? null : base.map,
+    // the head's own fine relief (from his photos); clay shows the mesh alone
+    normalMap: f.detail && !clay ? base.normalMap : null,
+    normalScale: base.normalScale,
     color: clay ?? base.color,
     roughness: Math.min(1, base.roughness * look.rough),
     metalness: 0,
