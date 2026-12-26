@@ -577,3 +577,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — Skin images are encoded at webp quality 90 after `gltf-transform optimize` — its default threw away the pores; 0.2 MB more.
 - 2026-12-26 — A head can carry its own strand draw (`strandSeed`) — any change of shape redraws every hair, and b12's reviewed beard stays hair for hair.
 - 2026-12-26 — A skin score in the realism suite isn't chased past the photos' own detail — on the forehead that gave grit, not likeness.
+- 2026-12-26 — Pocket TTS clone (owyn-jbm.13): the 23 s reference beats the 10 s one; it runs as fast as a stock voice on the k3s build. Cluster packaging proposed (tts.md): voice file and gated weights on a hand-filled PVC, never in git or a public image; not built until Owyn accepts the voice.

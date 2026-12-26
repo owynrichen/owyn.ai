@@ -24,13 +24,13 @@ date.
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-25 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-25 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-25 |
-| [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-25 |
+| [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-26 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-25 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-25 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-26 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
-| [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-25 |
+| [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
 | [vision-spec.md](vision-spec.md) | Proposal, not built: describing people from one approved picture, and recognising people who signed up (installation only); consent, models, guardrails, legal questions, decisions for Owyn | 2026-12-25 |
 
 ## Art

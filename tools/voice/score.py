@@ -1,4 +1,4 @@
-import json, subprocess, tempfile, numpy as np, soundfile as sf, librosa, torch
+import glob, json, subprocess, tempfile, numpy as np, soundfile as sf, librosa, torch
 from speechbrain.inference.speaker import EncoderClassifier
 from transformers import Wav2Vec2FeatureExtractor, WavLMForXVector
 from common import *
@@ -27,7 +27,7 @@ def score(name, files):
         r[f'{k}_mean'] = round((r[f'{k}_reading'] + r[f'{k}_expressions'])/2, 3)
     res[name] = r
     print(name, r)
-for n in ['elevenlabs', 'chatterbox', 'turbo']:
+for n in ['elevenlabs', 'chatterbox', 'turbo'] + sorted({Path(p).name.rsplit('-', 1)[0] for p in glob.glob(f'{OUT}/pocket*.wav')}):
     score(n, [f'{OUT}/{n}-{i}.wav' for i in range(1, 6)])
 score('real: reference clip', [f'{V}/ref-23s.wav'])
 score('floor: other speaker (macOS Daniel)', [f'{TMP}/other-{i}.wav' for i in range(1, 6)])

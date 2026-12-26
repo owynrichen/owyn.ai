@@ -1,10 +1,10 @@
 # Speech output and the fallback voice
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 Owyn speaks with his ElevenLabs voice clone. A second, self-hosted voice (Kyutai's
 [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), on CPU) can take over when ElevenLabs fails or the day's spend
-reaches the soft cap. It is a **stock voice, not Owyn's**: local clones of him are made and waiting for his verdict
+reaches the soft cap. It is a **stock voice, not Owyn's**: local clones of him, Pocket TTS included, are waiting for his verdict
 ([Cloning Owyn](#cloning-owyn), bead `owyn-jbm.4`).
 
 Status: built and tested; **not turned on** in the cluster until the steps in [Turning it on](#turning-it-on).
@@ -168,14 +168,57 @@ speed on the dev Mac (i7-9750H, 6 threads, other work running).
   box ([local engines](local-engines.md)). Chatterbox outputs carry Resemble's inaudible watermark.
 - All fifteen samples transcribe back to the intended words. "Owyn" is spelled "Owen" in the test text for every voice.
 
-### Pocket TTS clone: blocked on a token
+In the first blind round (2026-12-26) Owyn preferred **A, original Chatterbox**, over ElevenLabs (B) and Turbo (C).
 
-Pocket TTS is the only one of these fast enough on CPU, and its cloning weights
-([kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts)) are gated (automatic approval). Owyn:
+### Pocket TTS clone (2026-12-26)
 
-1. Sign in on Hugging Face, accept the terms on that page, and create a **read** token.
-2. In `tools/voice/`, run `sops secret.enc.yaml` and enter `stringData:` with `HF_TOKEN: <token>` under it. This file is for local
-   cloning only and is not part of any deploy manifest.
+Its cloning weights ([kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts)) are gated: accept the terms, create
+a read token and keep it in `tools/voice/secret.enc.yaml` (`stringData.HF_TOKEN`, local cloning only, in no deploy
+manifest). The token stays in the fetch process's environment:
+
+```bash
+c=$(podman create owyn-pocket-tts) && podman cp $c:/models ~/.cache/owyn-voice/pocket-models && podman rm $c
+HF_TOKEN="$(sops -d --extract '["stringData"]["HF_TOKEN"]' tools/voice/secret.enc.yaml)" py pocket_fetch
+py pocket export ref-23s                                   # voice file: <share>/voice/pocket/ref-23s.safetensors
+py pocket run localhost/owyn-pocket-tts ref-23s 2 pocket-ref-23s   # serve, time, keep the samples
+py score; py page <review bead id>                         # added to the page as D
+```
+
+The voice file from the 23 s clip (14 MB) scored better than the one from the 10 s clip (6 MB): ECAPA 0.66 against
+0.59, WavLM-SV 0.950 against 0.939 (the table's measures; Chatterbox 0.65 / 0.939, ElevenLabs 0.46 / 0.944). All samples
+transcribe back to the intended words.
+
+Speed on the dev Mac, in a podman VM with a 1-minute load of 4.5-9 from other work; the stock `george` in the same
+runs as a control. First audio is the median over the five sentences.
+
+| Build, CPUs | Owyn's clone: speed, first audio / first audible | `george` |
+| --- | --- | --- |
+| this image (`x86-64-v2`, as on k3s), 2 | 2.5x, 0.17 / 0.28 s | 2.6x, 0.12 / 0.26 s |
+| this image, 4 | 2.6x, 0.11 / 0.19 s | 2.6x, 0.10 / 0.20 s |
+| `x86-64-v3` (AVX2), 2 | 2.5x, 0.14 / 0.23 s | 2.6x, 0.12 / 0.26 s |
+| `x86-64-v3`, 4 | 2.6x, 0.10 / 0.19 s | 2.2x, 0.12 / 0.21 s |
+
+The clone costs about the same as a stock voice, and AVX2 made no clear difference here. The k3s nodes are still
+unmeasured. Owyn's verdict on D is open (`owyn-jbm.12`).
+
+### Packaging the clone for the cluster (plan, not done)
+
+The voice file and the reference audio are derived from his voice: never in git, a public image or CI. The gated
+weights don't go in the public image either.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **A small PVC (1 GiB), filled once by hand** (recommended) | no token in the cluster, no NAS dependency at run time, the exact layout tested locally | a manual copy step; redo it if the volume or the pinned weights change |
+| NFS volume from the NAS share | no copy step | the fallback depends on the NAS; the pod gets a path into the share |
+| Secret / ConfigMap | declarative | the 14 MB voice file is over the 1 MiB limit (a 10 s WAV would fit, but clones worse) and it would still need the gated weights |
+| Private image or OCI artifact | versioned | a private registry and pull secret for one file |
+
+With the PVC: it holds `~/.cache/owyn-voice/pocket-models` plus the voice file, copied with `kubectl cp` through a
+short-lived pod, mounted read-only at `/models`; the container starts with `--default-voice /models/owyn.safetensors`.
+The service rejects a file path in `voice_url`, so `HttpStreamTTS` must leave that field out when
+`TTS_FALLBACK_VOICE` is empty (small code change, with a test). Also needed: check the Argo CD project allows a
+PersistentVolumeClaim, and update [security](security.md#pocket-tts) (the pod then holds his voice; it keeps having no
+Ingress).
 
 ## Turning it on
 

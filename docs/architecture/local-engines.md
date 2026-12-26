@@ -1,12 +1,12 @@
 # Local engines: STT, LLM and TTS on owned hardware
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 Options for running the voice pipeline on hardware Owyn owns: for the art installation (offline, no per-minute cost,
 no provider in the loop) and as a fallback for the public site (provider outage, the daily spend cap). Bead
 `owyn-jbm.3`; follow-ups are beads under `owyn-jbm` (end of this page). Latency terms as in [latency](latency.md).
 
-Status: research plus CPU measurements on the Mac (Pocket TTS, Chatterbox clones), except the TTS fallback, which is built: `HttpStreamTTS`, a
+Status: research plus CPU measurements on the Mac (Pocket TTS and its clone of Owyn, Chatterbox clones), except the TTS fallback, which is built: `HttpStreamTTS`, a
 Pocket TTS service and the failover are described in [tts.md](tts.md) (stock voice; not yet turned on). Nothing was
 installed on the art PC (it is shared with wiz-war; see the measurement plan).
 
@@ -66,7 +66,7 @@ The ElevenLabs clone cannot be exported, so a local voice is a new clone from a 
 the NAS share, never in git, like his photos). It needs an A/B listening test against the ElevenLabs voice before it
 speaks to anyone. The first one is made: Chatterbox and Chatterbox Turbo clones against ElevenLabs, with numbers
 in [tts.md](tts.md#cloning-owyn). On the Mac's CPU they run 10x and 4x slower than real time, so they need a GPU;
-the Pocket TTS clone waits for a Hugging Face token.
+the Pocket TTS clone runs on CPU at about 2.5x real time.
 
 | Model | Licence (weights) | Cloning | Speed | Fit |
 | --- | --- | --- | --- | --- |
