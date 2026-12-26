@@ -13,6 +13,13 @@ describe('scene presets', () => {
     }
   });
 
+  it('defaults to the music hall, and keeps the old look as plain', () => {
+    const { default: d, plain } = BUILTIN_PRESETS;
+    expect(d).toMatchObject({ env: { source: 'hdri', hdri: 'music_hall_01', rotation: -130, intensity: 0.4 }, scene: { background: { type: 'env', blur: 0.3 } } });
+    expect(plain).toMatchObject({ env: { source: 'studio', intensity: 0.32 }, scene: { background: { type: 'css' } } });
+    expect(d!.lights).toEqual(plain!.lights);
+  });
+
   it('fills defaults for a minimal preset', () => {
     const p = parsePreset(minimal);
     expect(p.env).toEqual({ source: 'studio', rotation: 0, intensity: 0.32 });

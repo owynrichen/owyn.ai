@@ -299,16 +299,25 @@ const base = (name: string, lights: LightSpec[], rest: Partial<Omit<Preset, 'lig
   ...rest,
 });
 
-/** The v2 portrait rig as src/lighting.ts builds it (the editor's "reset" uses a live snapshot instead). */
-const DEFAULT = base('default', [
+/** The v2 portrait rig as src/lighting.ts builds it, in the procedural studio over the page's gradient. */
+const PLAIN = base('plain', [
   { id: 'key', type: 'directional', enabled: true, color: '#ffe9d6', intensity: 2.7, position: dir(-0.95, 0.8, 1.6), target: [0, 0, 0], castShadow: true, shadow: KEY_SHADOW },
   { id: 'fill', type: 'directional', enabled: true, color: '#d2dfff', intensity: 0.5, position: dir(1.6, 0.1, 1.1), target: [0, 0, 0], castShadow: false },
   { id: 'rim', type: 'directional', enabled: true, color: '#f2f6ff', intensity: 2.0, position: dir(0.6, 0.8, -1.6), target: [0, 0, 0], castShadow: false },
   { id: 'rim2', type: 'directional', enabled: true, color: '#ffe2c8', intensity: 1.1, position: dir(-0.8, 0.5, -1.4), target: [0, 0, 0], castShadow: false },
 ]);
 
+/** What visitors see (Owyn's export, 2026-12-25): the rig's lights in front of a blurred gilded hall that also reflects. */
+const DEFAULT: Preset = {
+  ...PLAIN,
+  name: 'default',
+  env: { source: 'hdri', hdri: 'music_hall_01', rotation: -130, intensity: 0.4 },
+  scene: { background: { type: 'env', blur: 0.3, intensity: 1 }, backdrops: [] },
+};
+
 export const BUILTIN_PRESETS: Record<string, Preset> = {
   default: DEFAULT,
+  plain: PLAIN,
   // a big soft source camera-left at eye height (a window), cool daylight, low contrast; the lebombo room reflects
   window: base(
     'window',

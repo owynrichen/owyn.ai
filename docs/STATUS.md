@@ -44,7 +44,8 @@ b13 is to bring jaw jerk back in band. `head-owyn-b11` is superseded (nose and u
 - `head-owyn-b5` (b4's shape with a rebuilt skin texture): owyn-9ah.88. `head-owyn-b6` repairs its blocky eyes and mouth:
   owyn-9ah.91.
 - `head-owyn-b7` and `head-owyn-a12` (b6 / a11 + upper-face rig, wrinkles, retuned expressions; owyn-vwb.25; review owyn-jle): clay
-  before/after in `owyn.ai-assets/review/expressions-rig/`. Automatic expressions stay opt-in until he approves.
+  before/after in `owyn.ai-assets/review/expressions-rig/`. Automatic expressions are on for visitors since 2026-12-25 (owyn-cfg.14), which also made
+  Owyn's music-hall scene the default (`?preset=plain`: the old look).
 - `head-owyn-b9` (b7 + a smile that pulls outward, owyn-vwb.31) and the scene editor's Face pulls: review owyn-7av; clay before/after in
   `owyn.ai-assets/review/face-pulls/`.
 - `head-owyn-b8` (b7 with his own skin detail around the eyes and mouth; owyn-9ah.94): review owyn-9ah.98. b9 doesn't have

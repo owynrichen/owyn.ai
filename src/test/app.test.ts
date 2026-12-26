@@ -354,7 +354,7 @@ describe('startup', () => {
     expect($('caption').hidden).toBe(true);
     expect($('settings-link').hidden).toBe(true);
     expect(h.avatar.opts).toMatchObject({ clay: false, headUrl: '/models/head.glb', skin: 'v2', tier: 'auto' });
-    expect(h.avatar.expressions.setAutomatic).toHaveBeenCalledWith(false);
+    expect(h.avatar.expressions.setAutomatic).toHaveBeenCalledWith(true);
     ready();
     expect($<HTMLButtonElement>('start-btn').disabled).toBe(false);
   });

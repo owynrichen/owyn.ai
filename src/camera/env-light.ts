@@ -119,6 +119,7 @@ export class CameraEnvLight {
   private keyBase: THREE.Color;
   private fillBase: THREE.Color;
   private baseIntensity: number;
+  private baseRotation = 0;
   private mean: RGB = [0, 0, 0];
   private stats_: CameraEnvStats = { on: false, updates: 0, ms: 0, mean: [0, 0, 0], gain: [1, 1, 1] };
   enabled = false;
@@ -211,8 +212,9 @@ export class CameraEnvLight {
     this.mats.env.uniforms.strength!.value = s;
   }
 
-  /** Replaces the environment restored when the camera is off, and its intensity (the scene debug editor). */
-  setBase(env: THREE.Texture, intensity: number) {
+  /** Replaces the environment restored when the camera is off, its intensity and turn about +y (scene presets). */
+  setBase(env: THREE.Texture, intensity: number, rotation = 0) {
+    this.baseRotation = rotation;
     this.host.baseEnv = env;
     this.baseIntensity = intensity;
     if (this.live) this.host.scene.environmentIntensity = intensity;
@@ -234,6 +236,7 @@ export class CameraEnvLight {
     if (this.live) return;
     const { scene, key, fill, baseEnv } = this.host;
     scene.environment = baseEnv;
+    scene.environmentRotation.set(0, this.baseRotation, 0);
     scene.environmentIntensity = this.baseIntensity;
     key.color.copy(this.keyBase);
     fill.color.copy(this.fillBase);
@@ -280,6 +283,7 @@ export class CameraEnvLight {
     renderer.autoClear = prevAutoClear;
     renderer.shadowMap.autoUpdate = prevShadow;
     scene.environment = this.pmremRT.texture;
+    scene.environmentRotation.set(0, 0, 0); // the camera's picture stays where the camera sees it
     scene.environmentIntensity = this.baseIntensity;
     this.first = false;
     this.stats_.on = true;

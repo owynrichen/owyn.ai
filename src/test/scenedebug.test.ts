@@ -85,7 +85,7 @@ describe('?env=', () => {
     const w = world();
     const api = await startSceneDebug(w.host, Promise.resolve(), new URLSearchParams('env=hotel_room'), false);
     expect(console.warn).toHaveBeenCalledWith('environment not applied:', expect.any(Error));
-    expect(api.runtime.env.source).toBe('studio');
+    expect(api.runtime.env.hdri).toBe('music_hall_01'); // the default scene stays
   });
 });
 
@@ -205,13 +205,34 @@ describe('scene runtime', () => {
     const { rt, host } = runtime({ camEnv: camEnv as unknown as CameraEnvControl });
     await rt.setEnv({ source: 'camera', rotation: 0, intensity: 0.4 });
     expect(camEnv.wanted).toBe(true);
-    expect(camEnv.light.setBase).toHaveBeenLastCalledWith(host.lighting.baseEnv, 0.4);
+    expect(camEnv.light.setBase).toHaveBeenLastCalledWith(host.lighting.baseEnv, 0.4, 0);
     rt.setLight({ ...rt.lights.get('key')!.spec, color: '#00ff00' });
     expect(camEnv.light.rebaseColours).toHaveBeenCalled();
   });
 });
 
 describe('scene debug entry', () => {
+  it('shows the default scene without touching the rig or the camera env; plain has no HDRI; v1 keeps its rig', async () => {
+    const camEnv = { ...camEnvStub(), wanted: true };
+    const w = world({ camEnv: camEnv as unknown as CameraEnvControl });
+    w.renderer.toneMappingExposure = 1.3;
+    w.host.lighting.key.shadow.mapSize.set(512, 512);
+    const api = await startSceneDebug(w.host, Promise.resolve(), new URLSearchParams(), false);
+    expect(api.runtime.env.hdri).toBe('music_hall_01');
+    expect(api.runtime.initial).toEqual(BUILTIN_PRESETS.default);
+    expect(camEnv.wanted).toBe(true);
+    expect(camEnv.light.setBase).toHaveBeenLastCalledWith(expect.anything(), 0.4, THREE.MathUtils.degToRad(-130));
+    expect(w.scene.backgroundBlurriness).toBe(0.3);
+    expect(w.host.lighting.key.shadow.mapSize.x).toBe(512);
+    expect(w.renderer.toneMappingExposure).toBe(1.3);
+
+    const plain = await startSceneDebug(world().host, Promise.resolve(), new URLSearchParams('preset=plain'), false);
+    expect(plain.runtime.env.source).toBe('studio');
+    const v1 = await startSceneDebug(world({ version: 'v1' }).host, Promise.resolve(), new URLSearchParams(), false);
+    expect(v1.runtime.env.source).toBe('studio');
+    expect(v1.runtime.initial.env.source).toBe('studio');
+  });
+
   it('applies ?scene and ?preset, inline or from /scenes/, without the panel', async () => {
     const run = async (q: Record<string, string>) => {
       const w = world();

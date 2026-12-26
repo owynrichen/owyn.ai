@@ -41,7 +41,7 @@ async function fps(browser: Browser, url: string): Promise<Record<string, number
     for (const [name, length] of [['today', 0.9], ['long', 8]] as const) {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
       const loaded = page.waitForEvent('console', { predicate: (m) => /morph targets/.test(m.text()), timeout: 120000 });
-      await page.goto(`${url}?clay=skin&tier=${tier}&hairlength=${length}`);
+      await page.goto(`${url}?clay=skin&preset=plain&tier=${tier}&hairlength=${length}`);
       await loaded;
       await page.waitForTimeout(2000);
       out[`fps.${tier}.${name}`] = Math.round(await page.evaluate<number>(`new Promise((done) => {

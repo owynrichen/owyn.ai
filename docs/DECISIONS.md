@@ -553,3 +553,9 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-25 — Vision direction (Owyn, owyn-5v7.1): lead with people rather than objects, and do both: describe whoever is in an
   approved picture (never sensitive traits), and name only people who opted in, mainly at the installation. This drops the
   spec's earlier "always cover faces" for descriptions. How it's done is still a proposal (`docs/architecture/vision-spec.md`, section 16).
+- 2026-12-25 — Automatic expressions are on for visitors (owyn-cfg.14) — Owyn approved them; `?expressions=0` or the
+  setting turns them off.
+- 2026-12-25 — The default scene is Owyn's music-hall export (owyn-cfg.14); the old look is the `plain` preset. The
+  107 KB HDRI loads after the head, and every tier gets the same one (no phone fallback: the cost is one blurred
+  full-screen lookup). The camera-lit environment still lights the face when the camera is on, and CI's realism smoke
+  stays on `plain` so its numbers remain comparable.

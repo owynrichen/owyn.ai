@@ -18,7 +18,7 @@ Live at <https://owyn.ai>.
   ([tools](docs/architecture/tools.md)).
 
 **The face**
-- A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are opt-in for now ([client](docs/architecture/client.md#expressions)). The scene editor shows and adjusts [where each face movement pulls](docs/architecture/client.md#face-pulls).
+- A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are on ([client](docs/architecture/client.md#expressions)). The scene editor shows and adjusts [where each face movement pulls](docs/architecture/client.md#face-pulls).
 - Tone that follows what the visitor says (glad, gentle, calm), in words, voice and expression; text only, nothing stored ([mood and tone](docs/architecture/session-protocol.md#visitor-mood-and-tone)).
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
 - Optional camera look-at, on-device: eye contact, attention across several people, and an attract mode that greets

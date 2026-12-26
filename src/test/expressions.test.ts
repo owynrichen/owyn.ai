@@ -143,7 +143,7 @@ describe('expression director', () => {
 
   it('resolves the automatic setting from defaults, URL and live changes', () => {
     const defaults = new Settings({ storage: null });
-    expect(defaults.bool('expressions')).toBe(false);
+    expect(defaults.bool('expressions')).toBe(true);
     const enabled = new Settings({ search: '?expressions=1', storage: null });
     expect(enabled.bool('expressions')).toBe(true);
     const disabled = new Settings({ search: '?expressions=0', storage: null });

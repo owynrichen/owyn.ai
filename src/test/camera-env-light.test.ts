@@ -106,10 +106,12 @@ describe('camera-lit environment', () => {
     env.setVideo(video());
     env.setEnabled(true);
     env.update(1000);
-    env.setBase(other, 0.5);
+    env.setBase(other, 0.5, 1.5);
     expect(h.scene.environmentIntensity).toBe(0.5);
     expect(h.scene.environment).not.toBe(other);
+    expect(h.scene.environmentRotation.y).toBe(0); // the camera's picture isn't turned with the scene's HDRI
     env.setEnabled(false);
+    expect(h.scene.environmentRotation.y).toBe(1.5);
     expect(h.key.color.getHex()).toBe(0x123456);
     env.setStrength(0.1);
     expect(env.opts.strength).toBe(0.1);

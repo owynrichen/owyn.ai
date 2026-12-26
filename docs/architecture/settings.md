@@ -43,7 +43,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `?expressions=` | Automatic expressions | bool | off | live | advanced | Enable automatic expression-library reactions. Off until the upper-face rig is ready; debug expression controls still work. |
+| `?expressions=` | Automatic expressions | bool | on | live | advanced | Automatic expression-library reactions; debug expression controls work either way. |
 | `?lipProfile=` | Way of speaking | `owyn` / `owyn-2` / `owyn-1` / `generic` | auto | live | advanced, debug-only | Whose mouth: fitted to how Owyn's own moves, the same without the lip arch and drop, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn. |
 | `?lipAhead=` | Anticipation | number 0..300 (step 5, ms) | auto | live | advanced, debug-only | How early the mouth moves before the sound. Auto: the server's LIP_* value. |
 | `?lipAttack=` | Attack | number 0..500 (step 5, ms) | auto | live | advanced, debug-only | Time to reach a viseme. Auto: the server's LIP_* value. |
@@ -181,9 +181,9 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?camdebug=` | Camera debug window | bool | auto | live | advanced | Auto: on with the debug overlay. |
 | `?expr=` | Expression | string | auto | live | advanced, debug-only | Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once. |
 | `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |
-| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (window, gallery, dramatic, rembrandt, royal, vandyck). |
+| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (plain, window, gallery, dramatic, rembrandt, royal, vandyck). Unset: the default scene. |
 | `?preset=` | Preset (JSON or /scenes/ path) | string | auto | reload | advanced | Wins over the scene preset. |
-| `?env=` | Environment | `studio` / `studio_small_09` / `soft` / `study` / `music` / `hangar` / `airfield` / `golden` / `kloofendal_overcast` / `lebombo` / `hotel_room` / `museum_of_ethnography` / `christmas_photo_studio_01` / `church_museum_table` / `church_stairway` / `ballroom` / `music_hall_01` / `lythwood_terrace` | auto | reload | advanced | What lights and reflects on the face (HDRIs from Poly Haven). Auto: the studio, or the scene preset's. |
+| `?env=` | Environment | `studio` / `studio_small_09` / `soft` / `study` / `music` / `hangar` / `airfield` / `golden` / `kloofendal_overcast` / `lebombo` / `hotel_room` / `museum_of_ethnography` / `christmas_photo_studio_01` / `church_museum_table` / `church_stairway` / `ballroom` / `music_hall_01` / `lythwood_terrace` | auto | reload | advanced | What lights and reflects on the face (HDRIs from Poly Haven). Auto: the scene preset's (the default scene's is the music hall). |
 | `?envbg=` | Environment as background: blur | number 0..1 (step 0.05) | auto | reload | advanced | Shows the environment behind the head with this blur. Auto: the page background. |
 | `?envrot=` | Environment rotation | number -180..180 (step 5, °) | auto | reload | advanced | Turns the environment about the head. |
 | `?envint=` | Environment intensity | number 0..3 (step 0.05) | auto | reload | advanced | How strongly the environment lights the face. Auto: the environment's own default. |

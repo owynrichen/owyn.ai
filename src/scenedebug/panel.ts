@@ -3,6 +3,7 @@
 // positions are out of frame); drag one with TransformControls to move the light around the head (its distance is a
 // slider), or switch to rotate (R) to re-aim it. See docs/architecture/client.md "Scene debug editor".
 import * as THREE from 'three';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
 import { BUILTIN_PRESETS, HDRIS, kelvinToHex, parsePreset, PresetError, serialisePreset, type LightSpec, type LightType, type Preset, type ToneMap, type Vec3 } from './preset';
 import { SETTINGS, type NumberDef } from '../settings/registry';
@@ -26,6 +27,7 @@ export class ScenePanel {
   private pulls: PullsPanel | null = null;
 
   constructor(private rt: SceneRuntime) {
+    RectAreaLightUniformsLib.init(); // for rect lights added here
     const { scene, camera, renderer } = rt.host;
     // first: a grabbed face pull keeps the pointer from the lights and the orbit
     if (rt.host.facePulls) this.pulls = new PullsPanel(rt.host, (msg, err) => this.say(msg, err), () => this.syncGizmos());

@@ -90,6 +90,18 @@ describe('client wiring', () => {
     expect(errors).toEqual([]);
   });
 
+  it('shows the default scene once the head is up, and the plain one without its HDRI', async () => {
+    for (const [query, hdri] of [['', 'music_hall_01'], ['preset=plain', null]] as const) {
+      const p = await open(query);
+      await p.waitForFunction(() => (window as any).__owynScene);
+      expect(await p.evaluate(() => (window as any).__owynScene.runtime.env.hdri ?? null)).toBe(hdri);
+      expect(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => r.name.endsWith('.hdr')))).toBe(!!hdri);
+      expect(await p.$('.scenedebug-panel')).toBeNull();
+      expect(errors).toEqual([]);
+      await p.close();
+    }
+  });
+
   it('opens the scene editor with its panels', async () => {
     const p = await open('scenedebug=1');
     const panel = p.locator('.scenedebug-panel');

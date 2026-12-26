@@ -1,6 +1,6 @@
-// Scene debug editor entry: loaded with a dynamic import only for ?scenedebug=1, ?scene=<name>, ?preset=<json|path>,
-// ?env= (and envrot, envint, envbg) or the "Scene editor" toggle in the ?debug=1 panel, so it costs nothing otherwise. ?scene/?preset apply a preset
-// without the editor UI (the kiosk). See docs/architecture/client.md "Scene debug editor".
+// Scene presets and debug editor entry: a dynamic import after the page starts (the default scene), for ?scenedebug=1, ?scene=<name>, ?preset=<json|path>,
+// ?env= (and envrot, envint, envbg) or the "Scene editor" toggle in the ?debug=1 panel; the editor itself is only loaded for
+// those last. ?scene/?preset apply a preset without the editor UI (the kiosk). See docs/architecture/client.md "Scene debug editor".
 import { BUILTIN_PRESETS, envOverride, parsePreset, presetSource, type Preset } from './preset';
 import { SceneRuntime, type SceneDebugHost } from './runtime';
 import type { ScenePanel } from './panel';
@@ -21,9 +21,17 @@ export async function startSceneDebug(host: SceneDebugHost, ready: Promise<unkno
   await ready.catch(() => {});
   const runtime = new SceneRuntime(host);
   runtime.capture();
+  // the default scene is v2's; ?skin=v1 keeps its own rig
+  const v2 = host.version === 'v2';
+  if (v2) runtime.initial = structuredClone(BUILTIN_PRESETS.default!);
   try {
     const p = await loadPreset(params);
     if (p) await runtime.apply(p);
+    else if (v2) {
+      // only what differs from the rig: its lights keep the tier's shadow map, and ?tone= stays
+      const { env, scene } = BUILTIN_PRESETS.default!;
+      await runtime.setEnv(env, scene.background, true);
+    }
   } catch (e) {
     console.warn('scene preset not applied:', e);
   }

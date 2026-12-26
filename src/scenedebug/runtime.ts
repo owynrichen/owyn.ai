@@ -3,7 +3,6 @@
 // ?preset=. See docs/architecture/client.md "Scene debug editor".
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import type { Lighting } from '../lighting';
 import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
@@ -25,6 +24,11 @@ export type SceneDebugHost = {
   /** the page's settings, for the hair and beard sliders */
   settings?: Settings;
 };
+
+let rectLights: Promise<void> | null = null;
+/** the rect-area lights' lookup tables: big, so only fetched once something needs them */
+export const initRectLights = () =>
+  (rectLights ??= import('three/examples/jsm/lights/RectAreaLightUniformsLib.js').then((m) => m.RectAreaLightUniformsLib.init()));
 
 const TONE: Record<ToneMap, THREE.ToneMapping> = {
   agx: THREE.AgXToneMapping,
@@ -57,7 +61,6 @@ export class SceneRuntime {
   private hdris = new Map<string, Promise<{ equirect: THREE.Texture; pmrem: THREE.Texture }>>();
   private backdropGroup = new THREE.Group();
   private gradient: THREE.CanvasTexture | null = null;
-  private rectInit = false;
   private envSeq = 0;
 
   constructor(readonly host: SceneDebugHost) {
@@ -131,6 +134,7 @@ export class SceneRuntime {
       if (e.builtin) this.setLight({ ...e.spec, enabled: false, castShadow: false });
       else this.removeLight(id);
     }
+    if (p.lights.some((l) => l.type === 'rect')) await initRectLights();
     for (const l of p.lights) this.setLight(l);
     this.backdrops = p.scene.backdrops;
     this.syncBackdrops();
@@ -226,10 +230,6 @@ export class SceneRuntime {
       l.shadow.camera.near = 0.02;
       light = l;
     } else if (spec.type === 'rect') {
-      if (!this.rectInit) {
-        RectAreaLightUniformsLib.init();
-        this.rectInit = true;
-      }
       light = new THREE.RectAreaLight();
     } else light = new THREE.HemisphereLight();
     light.name = `scenedebug:${spec.id}`;
@@ -285,7 +285,8 @@ export class SceneRuntime {
     return p;
   }
 
-  async setEnv(env: EnvSpec, background: Background = this.background) {
+  /** `keepCamera`: leave the camera-lit env as the visitor has it (the startup scene); otherwise the preset decides */
+  async setEnv(env: EnvSpec, background: Background = this.background, keepCamera = false) {
     const seq = ++this.envSeq;
     const { scene, camEnv } = this.host;
     let tex = this.studioEnv;
@@ -299,15 +300,15 @@ export class SceneRuntime {
     this.env = env;
     this.background = background;
     const intensity = this.solo && this.solo !== 'env' ? 0 : env.intensity;
+    const rot = THREE.MathUtils.degToRad(env.rotation);
     if (camEnv) {
-      camEnv.wanted = env.source === 'camera';
-      camEnv.light.setBase(tex, intensity);
+      if (!keepCamera) camEnv.wanted = env.source === 'camera';
+      camEnv.light.setBase(tex, intensity, rot);
     } else {
       scene.environment = tex;
       scene.environmentIntensity = intensity;
+      scene.environmentRotation.set(0, rot, 0);
     }
-    const rot = THREE.MathUtils.degToRad(env.rotation);
-    scene.environmentRotation.set(0, rot, 0);
     scene.backgroundRotation.set(0, rot, 0);
     scene.backgroundBlurriness = 0;
     scene.backgroundIntensity = 1;

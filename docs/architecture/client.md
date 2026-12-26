@@ -32,7 +32,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `silero.ts`, `silero.worker.ts`, `silero-client.ts` | Neural VAD: Silero v5 on onnxruntime-web (WASM SIMD, 1 thread) in a worker. |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
-| `scenedebug/` | Scene debug editor and presets (lazy chunk; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
+| `scenedebug/` | Scene presets (the default scene) and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
@@ -218,9 +218,9 @@ from his reference video and `tools/lipsync/flow.ts` compares the movement with 
 [Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases). `expressions.json` is data: per expression,
 ARKit weights, onset / hold / release, head pose, nods and a default level (measured from Owyn, or marked
 `provisional`). `ExpressionPlayer` runs one at a time (plus any held in the [Expressions panel](#expressions-panel)), adds it on top of idle life, gaze and prosody, and fades the
-previous one out (300 ms). Automatic library expressions are off by default until Owyn approves the
-upper-face rig (head-owyn-b7); `?expressions=1` or the live Settings switch opts in. This does not disable `life.ts`'s separate
-baseline state faces, thinking motion, attract gestures, blinks or speech prosody. When enabled,
+previous one out (300 ms). Automatic library expressions are on by default (Owyn approved them for visitors,
+2026-12-25); `?expressions=0` or the live Settings switch turns them off, which does not disable `life.ts`'s separate
+baseline state faces, thinking motion, attract gestures, blinks or speech prosody. When on,
 `ExpressionDirector` decides when:
 
 | trigger | expression |
@@ -554,7 +554,7 @@ flowchart LR
   15% of one core in the worker; the main thread only grabs the downscaled bitmap. No effect on the 60 fps render.
 
 - **Camera-lit environment** (`env-light.ts`, `env-control.ts`, maths in `env-math.ts`): while the camera is on, the
-  webcam image also lights the face (v2 shading). On the GPU, every 0.5 s (high tier; 1 s on mid; off on low unless
+  webcam image also lights the face (v2 shading; over any scene preset's environment, unturned). On the GPU, every 0.5 s (high tier; 1 s on mid; off on low unless
   `?camenv=1`): the `<video>` is box-filtered into a 32x24 target (sRGB decoded in the shader), averaged into a 1x1
   mean, and drawn into a 128x64 half-float equirect. The front hemisphere maps directions through the same pinhole
   model as the look-at (`camfov`, `camflip`; outside the frame the edge pixels extend, fading out toward the side
@@ -1020,11 +1020,22 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
 
 ### Scene debug editor (`src/scenedebug/`)
 
-A debug-only editor for lights, environment, background and tone mapping, plus the preset format the kiosk loads.
-It's a separate chunk (≈ 270 KB: TransformControls, the HDR loader and the rect-light LUTs), dynamically imported
-only for `?scenedebug=1`, `?scene=`, `?preset=` or the "Scene editor" toggle in the `?debug=1` panel; otherwise the
-only cost is the hook in `App.ts`, the light names in `lighting.ts` and a flag check in the orbit drag handler.
-Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbit=1` to turn the head under the lights.
+The preset format, the default scene every visitor gets, and a debug-only editor for lights, environment, background
+and tone mapping. Presets are one small chunk (`index.ts`, `runtime.ts`, `preset.ts`, the HDR loader), dynamically
+imported after the page starts; the editor (TransformControls, the rect-light LUTs) is another, loaded only for
+`?scenedebug=1` or the "Scene editor" toggle in the `?debug=1` panel. A preset with a rect light fetches the LUTs too.
+
+**The default scene** (`default`, Owyn's export of 2026-12-25): the v2 rig's lights, the `music_hall_01` HDRI (turned
+-130°, intensity 0.4, 107 KB) reflecting on the face and blurred (0.3) behind it, Neutral tone mapping. It is applied
+once the head has loaded, so the head appears first, over the page's CSS gradient, and the hall follows; if the file
+can't be fetched, that first look stays. At startup only the environment and background are set: the rig's lights keep
+the quality tier's shadow map, and `?tone=` holds. One file for every tier. Cost against
+`plain` (headless Chrome with the GPU on a dev Mac, uncapped): 86 to 83 fps desktop high (1280x800@2), 218 to 216 phone
+mid and 289 to 286 phone low (390x844@3); no real phone measured. The camera-lit environment still takes over
+the lighting while the camera is on (unturned; the hall stays as the background). `?preset=plain` is the look from
+before (procedural studio, CSS gradient), which the realism smoke also uses; `?skin=v1` has no default scene.
+
+Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbit=1` to turn the head under the lights.
 
 - **Lights**: the rig's lights (`key`, `fill`, `rim`, `rim2`; v1 adds `hemi`) plus extra directional, point, spot
   and rect-area lights. Each has a gizmo on a small sphere around the head (the real positions, about 2 m away, are
@@ -1082,18 +1093,18 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
   size; they receive shadows).
 - **Hair and beard**: the settings group of that name as sliders. They are settings, saved with the others and not part
   of a preset.
-- **Presets**: built-in `default`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
+- **Presets**: built-in `default` (above), `plain`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
   fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
   daylight). Copy JSON / Download / Copy URL; paste and
-  Import or upload a file. "Reset to default" restores the rig as captured when the editor loaded.
+  Import or upload a file. "Reset to default" loads the default scene (with `?skin=v1`, the rig as captured).
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
 `?scene=<built-in name>` applies a built-in preset; `?preset=<URL-encoded JSON>` applies an inline preset;
 `?env=<name>` (`studio` or an HDRI), `?envrot=`, `?envint=` and `?envbg=<blur 0-1>` (the environment as
 background) are applied on top of whatever preset is in effect (settings in the Debug group);
 `?preset=<built-in name>` is the same as `?scene=`; any other `?preset=<name>`, or `?preset=/scenes/<path>.json`, fetches a same-origin file under `/scenes/` (anything else is
-refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the default rig.
+refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the plain rig.
 
 **Preset format** (`src/scenedebug/preset.ts`, validated by `parsePreset`, which clamps numbers and rejects unknown
 types, bad colours, duplicate ids and unknown HDRIs):
@@ -1173,7 +1184,7 @@ types, bad colours, duplicate ids and unknown HDRIs):
 - `src/test/pullpresets.test.ts`: the built-in presets, midpoint, saving, renaming, deleting, export and import per head.
 - `npx tsx scripts/check-pulls.ts http://127.0.0.1:<port> [head] [--shot <prefix>]`: opens the section on clay, drags a ball and a
   tip, holds, copies, reloads, resets and imports. Needs a head in `public/models`.
-- `npx tsx scripts/check-scenedebug.ts http://127.0.0.1:<port> [--shot <prefix>]`: the editor chunk isn't fetched
-  without a flag; `?scenedebug=1&clay=1` shows the panel with the rig's lights, loading `gallery` adds the spot,
+- `npx tsx scripts/check-scenedebug.ts http://127.0.0.1:<port> [--shot <prefix>]`: a plain visit gets
+  the default scene without the editor chunk, `?preset=plain` fetches no HDRI; `?scenedebug=1&clay=1` shows the panel with the rig's lights, loading `gallery` adds the spot,
   backdrop and HDRI, reset restores the rig, a bad import is reported; `?scene=dramatic`, an inline `?preset=` (light
   count and world positions checked) and a `/scenes/` file apply without the panel. Screenshots are clay.

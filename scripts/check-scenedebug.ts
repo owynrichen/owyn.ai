@@ -1,6 +1,6 @@
 // Headless check of the scene debug editor (src/scenedebug/) against a running server (built client):
 //   npx tsx scripts/check-scenedebug.ts [http://127.0.0.1:3000] [--shot <prefix>]
-// 1. Without ?scenedebug/?scene/?preset the editor module is never fetched.
+// 1. A plain visit applies the default scene (its HDRI) without the editor; ?preset=plain fetches no HDRI.
 // 2. ?scenedebug=1&clay=1: the panel appears, lists the rig's lights, and loading the "gallery" preset adds its spot
 //    light and a backdrop, disables the key, and loads the gallery HDRI; reset restores the rig.
 // 3. ?scene=dramatic applies a preset without the panel (the kiosk path); ?preset=<inline JSON> applies its lights at
@@ -30,7 +30,7 @@ async function open(query: string) {
   const chunks: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => {
-    if (/scenedebug|\/scenes\//.test(r.url())) chunks.push(r.url());
+    if (/panel|\/scenes\//.test(r.url())) chunks.push(r.url());
   });
   await page.goto(`${base}/?clay=1&${query}`);
   return { page, errors, chunks };
@@ -48,12 +48,14 @@ async function state(page: Page): Promise<State> {
 
 const waitScene = (page: Page) => page.waitForFunction(() => !!(window as unknown as { __owynScene?: unknown }).__owynScene, null, { timeout: 60000 });
 
-// 1. off by default
-{
-  const { page, chunks, errors } = await open('');
-  await page.waitForTimeout(3000);
-  if (chunks.length) fail(`editor loaded without a flag: ${chunks.join(', ')}`);
-  else ok('no scenedebug chunk without a flag');
+// 1. a plain visit: the default scene, no editor; ?preset=plain: no HDRI
+for (const [query, hdri] of [['', 'music_hall_01'], ['preset=plain', undefined]] as const) {
+  const { page, chunks, errors } = await open(query);
+  await waitScene(page);
+  const s = await state(page);
+  if (s.env.hdri !== hdri) fail(`?${query}: hdri ${s.env.hdri}, expected ${hdri}`);
+  else if (chunks.some((u) => /panel/.test(u)) || (!hdri && chunks.some((u) => /\.hdr/.test(u)))) fail(`?${query} fetched ${chunks.join(', ')}`);
+  else ok(`?${query}: ${hdri ?? 'plain studio'}, no editor`);
   if (await page.$('.scenedebug-panel')) fail('panel without a flag');
   if (errors.length) fail(`page errors: ${errors.join('; ')}`);
   await page.close();
@@ -87,8 +89,8 @@ const waitScene = (page: Page) => page.waitForFunction(() => !!(window as unknow
   await page.click('.scenedebug-panel button:text("Reset to default")');
   await page.waitForTimeout(500);
   s = await state(page);
-  if (s.lights.some((l) => l.id === 'spot') || s.env.source !== 'studio' || s.backdrops || !s.lights.find((l) => l.id === 'key')?.enabled) fail('reset did not restore the rig');
-  else ok('reset restores the rig');
+  if (s.lights.some((l) => l.id === 'spot') || s.env.hdri !== 'music_hall_01' || s.backdrops || !s.lights.find((l) => l.id === 'key')?.enabled) fail('reset did not restore the rig');
+  else ok('reset restores the default scene');
 
   // export -> import round trip through the paste box
   await page.click('.scenedebug-panel button:text("Copy JSON")');
