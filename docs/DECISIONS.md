@@ -559,3 +559,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   107 KB HDRI loads after the head, and every tier gets the same one (no phone fallback: the cost is one blurred
   full-screen lookup). The camera-lit environment still lights the face when the camera is on, and CI's realism smoke
   stays on `plain` so its numbers remain comparable.
+- 2026-12-25 — Voice clone inputs (owyn-jbm.4): reference audio comes from the reading video (cleaner than the expressions one), gently denoised. Chatterbox and Turbo (MIT) were cloned locally but are 10x/4x slower than real time on CPU, so the CPU fallback still depends on Pocket TTS's gated cloning weights. Speaker-similarity scores favour clones made from the same session as the held-out audio; the choice is by ear (owyn-jbm.12).

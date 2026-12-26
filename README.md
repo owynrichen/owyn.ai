@@ -61,7 +61,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `config/` | Guardrails, tool prompt and default persona |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |
-| `tools/` | Art, lip-sync, likeness, rating, VAD, filler and knowledge tooling |
+| `tools/` | Art, lip-sync, likeness, rating, VAD, voice-clone, filler and knowledge tooling |
 | `deploy/` | Kubernetes and Argo CD manifests, SOPS-encrypted secrets |
 | `kiosk/` | Installation kiosk: installer, agent, units, policy ([guide](kiosk/README.md)) |
 | `docs/` | Plan, status, decisions, architecture and art docs |

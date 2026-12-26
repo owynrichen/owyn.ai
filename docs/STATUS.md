@@ -79,7 +79,7 @@ b13 is to bring jaw jerk back in band. `head-owyn-b11` is superseded (nose and u
 - Seeing people (owyn-5v7.17) and recognising those who signed up (owyn-5v7.23): decisions in `docs/architecture/vision-spec.md`,
   section 16, some needing a lawyer (owyn-5v7.24, .28). Nothing is built.
 - Reviews: the heads and corpus above.
-- Later: a voice reference recording and the local inference hardware choice (owyn-jbm.4, .8).
+- Voice: reference audio cut from Owyn's videos and Chatterbox clones made; waiting for his listening verdict (owyn-jbm.12) and an HF token for the Pocket TTS clone ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
 
 ## Next
 

@@ -4,8 +4,8 @@ Last reviewed: 2026-12-25
 
 Owyn speaks with his ElevenLabs voice clone. A second, self-hosted voice (Kyutai's
 [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), on CPU) can take over when ElevenLabs fails or the day's spend
-reaches the soft cap. It is a **stock voice, not Owyn's**: cloning him locally waits for a reference recording
-(bead `owyn-jbm.4`).
+reaches the soft cap. It is a **stock voice, not Owyn's**: local clones of him are made and waiting for his verdict
+([Cloning Owyn](#cloning-owyn), bead `owyn-jbm.4`).
 
 Status: built and tested; **not turned on** in the cluster until the steps in [Turning it on](#turning-it-on).
 
@@ -113,6 +113,69 @@ Through `HttpStreamTTS` (which drops the leading silence) the first audible audi
 **Node sizing:** 2 vCPUs and 1 GB free on one node. Generation is serial, so one pod keeps up with about two visitors
 speaking at once at 2x real time; below 1x real time playback would stutter. If the nodes prove too slow, pass the
 host CPU through to the VMs (`cpu: host`) and build with `TARGET_CPU=x86-64-v3`, or raise the limit to 3-4 CPUs.
+
+## Cloning Owyn
+
+The reference audio comes from the two videos Owyn shared (`owyn.ai-assets/videos/`). Audio, transcripts, samples and
+scores stay on the share (`owyn.ai-assets/voice/`, listening page `review/voice-clone/`), never in git. Everything runs
+locally on the dev Mac except the ElevenLabs reference samples, which send only the test text.
+
+```bash
+tools/voice/setup.sh                        # venv in ~/.cache/owyn-voice (chatterbox-tts 0.1.7, torch 2.2.2)
+py() { ~/.cache/owyn-voice/.venv/bin/python tools/voice/$1.py "${@:2}"; }
+py extract                                  # WAV, mono, 44.1 kHz (ffmpeg 7.1 from imageio-ffmpeg 0.6.0)
+py transcribe <share>/voice/*.wav           # faster-whisper large-v3-turbo, local
+KMP_DUPLICATE_LIB_OK=TRUE py analyse        # VAD, SNR, clipping, speaker consistency, sound tags
+py refs                                     # reference and held-out clips, room decay estimate
+tools/voice/elevenlabs.sh                   # same sentences with the ElevenLabs clone
+py render_cb chatterbox; py render_cb turbo
+py score                                    # speaker similarity
+py page <review bead id>                    # blind A/B/C page; then npm run review:index
+```
+
+### The source audio (2026-12-25)
+
+Both are AAC 64 kb/s mono 44.1 kHz from a phone video, so the WAVs keep that loss. No music and no second voice found
+(audio tagger and per-segment speaker embeddings); the tagger hears some dog or animal-like sounds in the expressions
+clip. No clipped samples. Room decay (RT60, rough upper bound) 0.5-0.6 s: a small untreated room.
+
+| Clip | Length | Speech (VAD) | Speech / noise floor | SNR |
+| --- | --- | --- | --- | --- |
+| lip-sync reading | 52.7 s | 34.6 s (66%) | -28 / -49 dBFS | 21 dB |
+| facial expressions | 87.5 s | 32.0 s (37%) | -33 / -50 dBFS | 18 dB |
+
+The reference is cut from the reading clip: `ref-23s.wav` (23 s) and `ref-10s.wav`, lightly denoised (ffmpeg
+`highpass=f=60,afftdn=nr=8:nf=-49`), -23 LUFS; `ref-23s-raw.wav` is the same without denoise. Held out for scoring: the
+tongue twisters of the reading (14 s) and the speech of the expressions clip (38 s).
+
+### A/B, five sentences
+
+Cosine similarity to the held-out real audio (two speaker-verification models, mean over both held-out clips), and CPU
+speed on the dev Mac (i7-9750H, 6 threads, other work running).
+
+| Voice | ECAPA | WavLM-SV | Generation time / audio length | First audio |
+| --- | --- | --- | --- | --- |
+| ElevenLabs clone (`eleven_flash_v2_5`) | 0.46 | 0.944 | cloud | ~0.3 s (0.5 s first request) |
+| Chatterbox (0.5B, MIT) | 0.65 | 0.939 | ~10x | 27-47 s (whole sentence) |
+| Chatterbox Turbo (350M, MIT) | 0.71 | 0.942 | ~4x | 12-20 s (whole sentence) |
+| Real: the reference clip itself | 0.85 | 0.984 | | |
+| Real: held-out reading vs expressions | 0.76 | 0.971 | | |
+| Another speaker (macOS `Daniel`) | 0.01 | 0.667 | | |
+
+- The scores favour the local clones: they copy the room and microphone of the reference, which the held-out audio
+  shares. ElevenLabs' clone was made elsewhere. Owyn's ear decides.
+- **Neither Chatterbox can be the CPU fallback**: far slower than real time, no streaming. They are candidates for a GPU
+  box ([local engines](local-engines.md)). Chatterbox outputs carry Resemble's inaudible watermark.
+- All fifteen samples transcribe back to the intended words. "Owyn" is spelled "Owen" in the test text for every voice.
+
+### Pocket TTS clone: blocked on a token
+
+Pocket TTS is the only one of these fast enough on CPU, and its cloning weights
+([kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts)) are gated (automatic approval). Owyn:
+
+1. Sign in on Hugging Face, accept the terms on that page, and create a **read** token.
+2. `sops tools/voice/secret.enc.yaml` and enter `stringData:` with `HF_TOKEN: <token>` under it. This file is for local
+   cloning only and is not part of any deploy manifest.
 
 ## Turning it on
 
