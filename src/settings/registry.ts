@@ -209,7 +209,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'camdebug', url: ['camdebug'], group: 'debug', type: 'bool', default: null, label: 'Camera debug window', help: 'Auto: on with the debug overlay.', apply: 'live' },
   { key: 'expr', url: ['expr'], group: 'debug', type: 'string', default: null, pattern: /^[a-z]+(:[0-9]+(\.[0-9]+)?)?$/i, label: 'Expression', help: 'Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once.', apply: 'live', debugOnly: true },
   { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },
-  { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (e.g. window, gallery, dramatic).', apply: 'reload' },
+  { key: 'scene', url: ['scene'], group: 'debug', type: 'string', default: null, pattern: /^[a-z0-9_-]{1,40}$/i, label: 'Scene preset', help: 'A built-in lighting preset by name (window, gallery, dramatic, rembrandt, royal, vandyck).', apply: 'reload' },
   { key: 'preset', url: ['preset'], group: 'debug', type: 'string', default: null, maxLength: 20000, label: 'Preset (JSON or /scenes/ path)', help: 'Wins over the scene preset.', apply: 'reload' },
 
   { key: 'env', url: ['env'], group: 'debug', type: 'enum', default: null, options: [{ value: 'studio', label: 'Procedural studio' }, ...Object.entries(hdris).map(([value, e]) => ({ value, label: e.label }))], label: 'Environment', help: 'What lights and reflects on the face (HDRIs from Poly Haven). Auto: the studio, or the scene preset\'s.', apply: 'reload' },

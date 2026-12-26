@@ -540,3 +540,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-25 — HDRI set from Poly Haven (owyn-wkk.7): web files are committed (hermetic builds, no third-party call at
   build or run time) and originals stay on the share; RGBE `.hdr`, not KTX2/UASTC HDR (no encoder or transcoder in the
   build). Places that may be shown as backgrounds are 1024×512 (≈ 1.5 MB), lighting-only ones 512×256.
+- 2026-12-25 — Painting looks (owyn-wkk.10): the light's shape comes from the preset's directional key (Poly Haven's
+  dark interiors are mostly daylight, 5000-8000 K, so warmth is set on the key); the HDRI gives fill and reflections.
+  Four of the six new HDRIs are 256×128 to stay inside the 12 MB budget.

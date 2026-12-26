@@ -58,6 +58,7 @@ describe('scene presets', () => {
 
   it('reads ?scene= and ?preset= (same-origin /scenes/ paths only)', () => {
     expect(presetSource(new URLSearchParams('scene=gallery'))).toEqual({ kind: 'builtin', name: 'gallery' });
+    expect(presetSource(new URLSearchParams('preset=rembrandt'))).toEqual({ kind: 'builtin', name: 'rembrandt' });
     expect(presetSource(new URLSearchParams('preset=kiosk'))).toEqual({ kind: 'path', url: '/scenes/kiosk.json' });
     expect(presetSource(new URLSearchParams('preset=/scenes/a/b.json'))).toEqual({ kind: 'path', url: '/scenes/a/b.json' });
     const json = JSON.stringify(minimal);

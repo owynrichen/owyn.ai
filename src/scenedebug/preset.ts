@@ -347,6 +347,39 @@ export const BUILTIN_PRESETS: Record<string, Preset> = {
       scene: { background: { type: 'color', color: '#3a3a3c' }, backdrops: [{ id: 'wall', color: '#6b6b6e', roughness: 0.95, position: [0, 0, -0.6], rotation: [0, 0, 0], size: [4, 3], receiveShadow: true }] },
     },
   ),
+  // chiaroscuro: one warm high key about 50 deg to screen left (the lit triangle on the far cheek), no fill, dark
+  rembrandt: base(
+    'rembrandt',
+    [
+      { id: 'key', type: 'directional', enabled: true, color: kelvinToHex(3600), kelvin: 3600, intensity: 3.8, position: dir(-0.64, 0.68, 0.36), target: [0, 0, 0], castShadow: true, shadow: { ...KEY_SHADOW, radius: 4 } },
+      { id: 'fill', type: 'directional', enabled: true, color: kelvinToHex(3000), kelvin: 3000, intensity: 0.08, position: dir(1.6, 0.1, 1.1), target: [0, 0, 0], castShadow: false },
+      { id: 'rim', type: 'directional', enabled: false, color: '#f2f6ff', intensity: 2.0, position: dir(0.6, 0.8, -1.6), target: [0, 0, 0], castShadow: false },
+      { id: 'rim2', type: 'directional', enabled: true, color: kelvinToHex(2800), kelvin: 2800, intensity: 0.35, position: dir(-0.8, 0.5, -1.4), target: [0, 0, 0], castShadow: false },
+    ],
+    { env: { source: 'hdri', hdri: 'christmas_photo_studio_01', rotation: -90, intensity: 0.1 }, scene: { background: { type: 'gradient', top: '#1c130c', bottom: '#070504' }, backdrops: [] } },
+  ),
+  // state portrait: warm directional key about 3:1 over a rich ambient, a gilded hall in the reflections
+  royal: base(
+    'royal',
+    [
+      { id: 'key', type: 'directional', enabled: true, color: kelvinToHex(4300), kelvin: 4300, intensity: 2.6, position: dir(-0.5, 0.5, 0.7), target: [0, 0, 0], castShadow: true, shadow: { ...KEY_SHADOW, radius: 6 } },
+      { id: 'fill', type: 'directional', enabled: true, color: kelvinToHex(3800), kelvin: 3800, intensity: 0.45, position: dir(1.6, 0.1, 1.1), target: [0, 0, 0], castShadow: false },
+      { id: 'rim', type: 'directional', enabled: true, color: kelvinToHex(5000), kelvin: 5000, intensity: 0.9, position: dir(0.6, 0.8, -1.6), target: [0, 0, 0], castShadow: false },
+      { id: 'rim2', type: 'directional', enabled: true, color: kelvinToHex(3000), kelvin: 3000, intensity: 0.7, position: dir(-0.8, 0.5, -1.4), target: [0, 0, 0], castShadow: false },
+    ],
+    { env: { source: 'hdri', hdri: 'music_hall_01', rotation: -130, intensity: 0.4 }, scene: { background: { type: 'gradient', top: '#4a1512', bottom: '#170906' }, backdrops: [] } },
+  ),
+  // Van Dyck's terrace: soft, nearly neutral daylight under an open sky
+  vandyck: base(
+    'vandyck',
+    [
+      { id: 'key', type: 'directional', enabled: true, color: kelvinToHex(5200), kelvin: 5200, intensity: 2.0, position: dir(-0.55, 0.6, 0.6), target: [0, 0, 0], castShadow: true, shadow: { ...KEY_SHADOW, radius: 10 } },
+      { id: 'fill', type: 'directional', enabled: true, color: kelvinToHex(6500), kelvin: 6500, intensity: 0.45, position: dir(1.6, 0.1, 1.1), target: [0, 0, 0], castShadow: false },
+      { id: 'rim', type: 'directional', enabled: true, color: kelvinToHex(6000), kelvin: 6000, intensity: 0.8, position: dir(0.6, 0.8, -1.6), target: [0, 0, 0], castShadow: false },
+      { id: 'rim2', type: 'directional', enabled: false, color: '#ffe2c8', intensity: 1.1, position: dir(-0.8, 0.5, -1.4), target: [0, 0, 0], castShadow: false },
+    ],
+    { env: { source: 'hdri', hdri: 'lythwood_terrace', rotation: -140, intensity: 0.45 }, scene: { background: { type: 'gradient', top: '#5d6a70', bottom: '#2c241b' }, backdrops: [] } },
+  ),
 };
 
 /** What ?scene=<name> / ?preset=<json | /scenes/<path>.json> asks for (the URL value is already decoded). */
@@ -357,6 +390,7 @@ export function presetSource(params: URLSearchParams): PresetSource | null {
   if (p) {
     const v = p.trim();
     if (v.startsWith('{')) return { kind: 'inline', json: v };
+    if (Object.hasOwn(BUILTIN_PRESETS, v)) return { kind: 'builtin', name: v };
     // same-origin files under /scenes/ only
     const path = v.startsWith('/') ? v : `/scenes/${v}`;
     if (!/^\/scenes\/[a-z0-9_\-/]+(\.json)?$/i.test(path) || path.includes('..')) throw new PresetError(`preset: a JSON object or a path under /scenes/ (got "${v}")`);

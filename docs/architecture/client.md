@@ -1054,6 +1054,22 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
   | `kloofendal_overcast` | overcast outdoor | 512×256, ~0.4 MB |
   | `lebombo`, `hotel_room`, `museum_of_ethnography` | living room, warm interior, gallery | 512×256, ~0.4 MB |
 
+  The painting looks (owyn-wkk.10; used by the `rembrandt`, `royal` and `vandyck` presets). Each has a default
+  rotation that puts its main light to screen left. Measured from the 1k originals: elevation of the brightest
+  lobe, its share of all energy (25° cone), how much more light a surface facing it gets than one facing away, and
+  the lobe's colour temperature (whole sphere in brackets).
+
+  | `env` | What | Light | Size |
+  | --- | --- | --- | --- |
+  | `christmas_photo_studio_01` | warm dark lounge | 41°, 66%, 14:1, 6500 K (5000) | 256×128 |
+  | `church_museum_table` | dark hall with a high rose window | 38°, 85%, 21:1, 8100 K (7400) | 256×128 |
+  | `church_stairway` | tall arched window, dark wood ceiling | 27°, 62%, 12:1, 6400 K (6000) | 512×256 |
+  | `ballroom` | palace gallery, gold drapes, chandelier | 4°, 31%, 2.4:1, 7200 K (5200) | 512×256 |
+  | `music_hall_01` | gilded crimson hall | 41°, 22%, 1.4:1, 4600 K (4500) | 256×128 |
+  | `lythwood_terrace` | garden terrace, overcast | 41°, 21%, 2:1, 7500 K (7100) | 256×128 |
+
+  The 256×128 ones only light and reflect (a preset puts its own backdrop behind), which keeps the set in budget.
+
   They are committed rather than fetched at build, so builds and CI need no third-party service and the files are the
   ones reviewed; the browser fetches one only when it is picked. KTX2/UASTC HDR was left out: it needs an encoder and
   a transcoder this build doesn't have, and RGBE is small enough.
@@ -1063,14 +1079,16 @@ Use it with `?clay=1` or `?clay=skin` for screenshots (privacy), and with `?orbi
 - **Hair and beard**: the settings group of that name as sliders. They are settings, saved with the others and not part
   of a preset.
 - **Presets**: built-in `default`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
-  fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall). Copy JSON / Download / Copy URL; paste and
+  fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
+  fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
+  daylight). Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" restores the rig as captured when the editor loaded.
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
 `?scene=<built-in name>` applies a built-in preset; `?preset=<URL-encoded JSON>` applies an inline preset;
 `?env=<name>` (`studio` or an HDRI), `?envrot=`, `?envint=` and `?envbg=<blur 0-1>` (the environment as
 background) are applied on top of whatever preset is in effect (settings in the Debug group);
-`?preset=<name>` or `?preset=/scenes/<path>.json` fetches a same-origin file under `/scenes/` (anything else is
+`?preset=<built-in name>` is the same as `?scene=`; any other `?preset=<name>`, or `?preset=/scenes/<path>.json`, fetches a same-origin file under `/scenes/` (anything else is
 refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the default rig.
 
 **Preset format** (`src/scenedebug/preset.ts`, validated by `parsePreset`, which clamps numbers and rejects unknown

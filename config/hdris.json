@@ -9,5 +9,11 @@
   "kloofendal_overcast": { "asset": "kloofendal_overcast", "label": "Overcast outdoor (Kloofendal)", "width": 512 },
   "lebombo": { "asset": "lebombo", "label": "Living room (Lebombo)", "width": 512 },
   "hotel_room": { "asset": "hotel_room", "label": "Warm interior (Hotel Room)", "width": 512 },
-  "museum_of_ethnography": { "asset": "museum_of_ethnography", "label": "Gallery (Museum of Ethnography)", "width": 512 }
+  "museum_of_ethnography": { "asset": "museum_of_ethnography", "label": "Gallery (Museum of Ethnography)", "width": 512 },
+  "christmas_photo_studio_01": { "asset": "christmas_photo_studio_01", "label": "Rembrandt: warm dark lounge, one high side light", "width": 256, "rotation": -90 },
+  "church_museum_table": { "asset": "church_museum_table", "label": "Rembrandt: dark hall, high rose window (cool)", "width": 256, "rotation": -100 },
+  "church_stairway": { "asset": "church_stairway", "label": "Rembrandt: tall arched window, dark wood ceiling", "width": 512, "rotation": -105 },
+  "ballroom": { "asset": "ballroom", "label": "Royal: palace gallery, gold drapes and chandelier", "width": 512, "rotation": -60 },
+  "music_hall_01": { "asset": "music_hall_01", "label": "Royal: gilded crimson hall", "width": 256, "rotation": -130 },
+  "lythwood_terrace": { "asset": "lythwood_terrace", "label": "Royal outdoors: garden terrace, soft overcast (Van Dyck)", "width": 256, "rotation": -140 }
 }
