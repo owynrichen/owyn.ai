@@ -65,7 +65,8 @@ and compared with the current head (`-- --compare <runA> <runB>`): the shipped G
 three.js loader in headless Chrome at each photo's pose, then landmark, outline, colour, hard-edge and open-mouth
 metrics. Details, metric meanings and limits: `docs/art/likeness-tests.md`. Images stay on the share
 (`review/likeness-tests/<run id>/`); only aggregate numbers go to `data/art/likeness-history.jsonl`.
-For realism (skin, beard, edges) add `--realism` and read the pass/fail table: [realism-loop.md](realism-loop.md).
+For realism (skin, beard, edges) add `--realism` and read the pass/fail table: [realism-loop.md](realism-loop.md);
+what each row means: [realism-checks.md](realism-checks.md).
 
 ## head-owyn-a2 (fix candidate, 2026-12-22)
 

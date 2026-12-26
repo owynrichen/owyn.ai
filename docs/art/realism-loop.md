@@ -7,6 +7,8 @@ all 3 ... establish a quality pass and a comparison pass against the pictures, a
 loop to iterate on it until things look real, what data is needed to compare against, and how to automate tests to ensure
 realism is maintained."
 
+What each check measures, in plain words: [realism-checks.md](realism-checks.md).
+
 **Built:** the quality pass, the comparison pass and the checklist (`--realism` in the likeness suite), the CI smoke,
 [the nightly job](#the-nightly-job), [the loop runner](#running-the-loop), the blind rating sheet and
 [the publish gate](#publish-checklist). **Specified only:** the local judge and the captures. Metric definitions live in

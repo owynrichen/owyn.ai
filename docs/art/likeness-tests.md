@@ -165,7 +165,8 @@ colour doesn't matter. All of these are safe to view; no photo pixels are used. 
 ### Realism (`real.*`)
 
 Added by `--realism` (owyn-9ah.61): `realism-run.ts` renders, `realism.py` measures, `checklist.ts` gives pass or fail.
-Limits, findings and the plan are in [realism-loop.md](realism-loop.md).
+What each check means is in [realism-checks.md](realism-checks.md); findings and the plan are in
+[realism-loop.md](realism-loop.md).
 
 ```sh
 npm run art:likeness-test -- --glb <head.glb> --label <id> --shading v2 --realism --gpu --no-temporal
