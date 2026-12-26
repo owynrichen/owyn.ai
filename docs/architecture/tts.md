@@ -174,7 +174,7 @@ Pocket TTS is the only one of these fast enough on CPU, and its cloning weights
 ([kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts)) are gated (automatic approval). Owyn:
 
 1. Sign in on Hugging Face, accept the terms on that page, and create a **read** token.
-2. `sops tools/voice/secret.enc.yaml` and enter `stringData:` with `HF_TOKEN: <token>` under it. This file is for local
+2. In `tools/voice/`, run `sops secret.enc.yaml` and enter `stringData:` with `HF_TOKEN: <token>` under it. This file is for local
    cloning only and is not part of any deploy manifest.
 
 ## Turning it on
