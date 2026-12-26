@@ -1,5 +1,6 @@
-# One replica, stateless: the model and voices are in the image (deploy/pocket-tts/Dockerfile), nothing is downloaded or
-# written. CPU only; generation is one sentence at a time, about 2x real time on 2 CPUs.
+# One replica. It speaks in Owyn's cloned voice: the cloning weights and his voice file are on a volume (pvc.yaml),
+# mounted read-only over the image's stock-voice models; nothing is downloaded or written. CPU only; generation is one
+# sentence at a time, about 2.5x real time on 2 CPUs.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -11,6 +12,9 @@ metadata:
 spec:
   replicas: 1
   revisionHistoryLimit: 5
+  # the volume is ReadWriteOnce
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: pocket-tts
@@ -26,11 +30,13 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: pocket-tts
           image: ghcr.io/owynrichen/owyn.ai-pocket-tts
+          args: [serve, --host, 0.0.0.0, --port, '8000', --default-voice, /models/owyn.safetensors]
           ports:
             - name: http
               containerPort: 8000
@@ -69,7 +75,13 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: voice
+              mountPath: /models
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        - name: voice
+          persistentVolumeClaim:
+            claimName: pocket-tts-voice

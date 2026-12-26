@@ -45,7 +45,7 @@ flowchart LR
   end
   S --> AI[Workers AI<br/>STT, LLM, moderation]
   S --> EL[ElevenLabs<br/>voice clone TTS]
-  S -.->|fallback, when turned on| PT[Pocket TTS<br/>stock voice on CPU]
+  S -.->|fallback| PT[Pocket TTS<br/>his cloned voice, CPU]
 ```
 
 Start at [docs/architecture/README.md](docs/architecture/README.md) for the detail.

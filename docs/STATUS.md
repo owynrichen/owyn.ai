@@ -24,9 +24,8 @@ brings both numbers back in band, for b12 too) waits for his review. `head-owyn-
 
 ## In review (built, not live)
 
-- Fallback voice (owyn-jbm.6): Pocket TTS on the k3s nodes takes over when ElevenLabs fails or past the spend soft cap.
-  On `main`; to turn on, follow `docs/architecture/tts.md`, "Turning it on" (GHCR visibility, overlay, promote). It is
-  a stock voice (`george`), not Owyn's.
+- Fallback voice (owyn-jbm.11): Pocket TTS in Owyn's cloned voice (approved, owyn-jbm.12) is in the prod overlay; the
+  app uses it from its next promoted image (`docs/architecture/tts.md`, "Turning it on").
 
 - Face pull presets (Owyn, b9 default, Video match, Midpoint), hair length for top, sides and back, and the beard's shape
   from Owyn's description (neckline, moustache to the lip, two bare spots): owyn-88y, clay renders in
@@ -80,7 +79,7 @@ brings both numbers back in band, for b12 too) waits for his review. `head-owyn-
 - Seeing people (owyn-5v7.17) and recognising those who signed up (owyn-5v7.23): decisions in `docs/architecture/vision-spec.md`,
   section 16, some needing a lawyer (owyn-5v7.24, .28). Nothing is built.
 - Reviews: the heads and corpus above.
-- Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, the verdict on Pocket as backup is open (owyn-jbm.12) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
+- Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, he approved Pocket TTS as the backup; it is in the prod overlay with his voice on a cluster volume, active once the app image is promoted (owyn-jbm.11) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
 
 ## Next
 

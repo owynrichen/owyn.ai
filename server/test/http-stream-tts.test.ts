@@ -37,7 +37,7 @@ function pcm(...parts: Array<[number, boolean]>) {
 let server: Server | undefined;
 afterEach(() => void server?.close());
 
-async function serve(body: Buffer, status = 200, piece = 1000) {
+async function serve(body: Buffer, status = 200, piece = 1000, voice = 'george') {
   const requests: URLSearchParams[] = [];
   server = createServer((req, res) => {
     let data = '';
@@ -50,7 +50,7 @@ async function serve(body: Buffer, status = 200, piece = 1000) {
     });
   });
   await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
-  const tts = new HttpStreamTTS({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, voice: 'george', model: 'pocket-tts', sampleRate: 24000 });
+  const tts = new HttpStreamTTS({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, voice, model: 'pocket-tts', sampleRate: 24000 });
   return { tts, requests };
 }
 
@@ -61,6 +61,12 @@ async function all(it: AsyncIterable<SpeechChunk>) {
 }
 
 describe('HttpStreamTTS', () => {
+  it('names no voice when none is configured, so the service uses its default', async () => {
+    const { tts, requests } = await serve(wav(pcm([0.3, true])), 200, 1000, '');
+    await all(tts.speak('Hi.', new AbortController().signal));
+    expect(Object.fromEntries(requests[0]!)).toEqual({ text: 'Hi.' });
+  });
+
   it('streams the PCM with the outer silence trimmed and visemes on the audio’s clock', async () => {
     const speech = pcm([0.4, false], [0.6, true], [0.3, false], [0.7, true], [0.6, false]);
     const { tts, requests } = await serve(wav(speech), 200, 777);

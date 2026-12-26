@@ -7,7 +7,7 @@ no provider in the loop) and as a fallback for the public site (provider outage,
 `owyn-jbm.3`; follow-ups are beads under `owyn-jbm` (end of this page). Latency terms as in [latency](latency.md).
 
 Status: research plus CPU measurements on the Mac (Pocket TTS and its clone of Owyn, Chatterbox clones), except the TTS fallback, which is built: `HttpStreamTTS`, a
-Pocket TTS service and the failover are described in [tts.md](tts.md) (stock voice; not yet turned on). Nothing was
+Pocket TTS service and the failover are described in [tts.md](tts.md) (in Owyn's cloned voice). Nothing was
 installed on the art PC (it is shared with wiz-war; see the measurement plan).
 
 ## How local engines plug in

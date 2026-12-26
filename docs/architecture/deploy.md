@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -41,9 +41,10 @@ and `http://localhost:8080/stats` through `kubectl -n searxng port-forward svc/s
 
 ### Pocket TTS (`deploy/k8s/components/pocket-tts`)
 
-The fallback voice: a component for the prod overlay, not included until it is
-[turned on](tts.md#turning-it-on). Its image (`deploy/pocket-tts/Dockerfile`) is built, scanned and signed by CI's
-`image-tts` job on every push to `main`; the overlay pins it by tag and digest (the promote workflow doesn't).
+The fallback voice, in Owyn's cloned voice: a component of the prod overlay. Its image (`deploy/pocket-tts/Dockerfile`)
+is built, scanned and signed by CI's `image-tts` job on every push to `main`; the overlay pins it by tag and digest
+(the promote workflow doesn't). Its volume `pocket-tts-voice` is filled by hand with `tools/voice/fill-volume.sh`
+([tts.md](tts.md#the-cluster-volume)); do that before or right after the first sync, or the pod crash-loops.
 
 ## Monitoring
 

@@ -1,5 +1,5 @@
 // TTS adapter for an HTTP TTS service that streams a PCM16 mono WAV: POST <url>/tts with form fields `text` and
-// `voice_url` (Pocket TTS's own server, deploy/k8s/components/pocket-tts). The service gives no timings, so visemes
+// optionally `voice_url` (Pocket TTS's own server, deploy/k8s/components/pocket-tts). The service gives no timings, so visemes
 // are estimated from the text and the audio's pauses (./estimated-visemes.ts); leading and trailing silence is trimmed.
 import type { SpeechChunk, TTS } from './types.ts';
 import { EstimatedVisemes } from './estimated-visemes.ts';
@@ -51,7 +51,8 @@ export class HttpStreamTTS implements TTS {
     const res = await fetch(`${this.o.url.replace(/\/+$/, '')}/tts`, {
       method: 'POST',
       signal,
-      body: new URLSearchParams({ text, voice_url: this.o.voice }),
+      // no voice: the service's default (a cloned voice file, which it won't take by name)
+      body: new URLSearchParams({ text, ...(this.o.voice ? { voice_url: this.o.voice } : {}) }),
     });
     if (!res.ok || !res.body) {
       await res.body?.cancel();

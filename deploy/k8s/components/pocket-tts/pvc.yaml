@@ -1,0 +1,14 @@
+# The gated cloning weights and Owyn's voice file, neither of which may be in git or the public image. Filled once by
+# hand (tools/voice/fill-volume.sh, docs/architecture/tts.md). Never pruned: deleting it means filling it again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pocket-tts-voice
+  namespace: owyn-ai
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

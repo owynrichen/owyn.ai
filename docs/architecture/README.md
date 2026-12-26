@@ -21,8 +21,8 @@ date.
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-25 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-26 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-25 |
-| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-25 |
-| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-25 |
+| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-26 |
+| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-26 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-25 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-26 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-25 |

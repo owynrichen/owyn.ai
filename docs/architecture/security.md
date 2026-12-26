@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -73,16 +73,21 @@ A turn already running when a cap is crossed finishes; the cap can overshoot by 
 
 ### Pocket TTS
 
-The fallback voice's service ([tts.md](tts.md)) is internal only, once deployed:
+The fallback voice's service ([tts.md](tts.md)) is internal only:
 
 - **Network**: ingress only from the owyn-ai pod on 8000; **no egress at all**, DNS included. No Ingress object. The
-  server has no authentication and would fetch a `voice_url` given as a link; the app only sends a configured stock
-  voice name, and the policy stops any fetch.
+  server has no authentication and would fetch a `voice_url` given as a link; the app sends none (or a configured
+  stock voice name), and the policy stops any fetch.
 - **Pod**: non-root (65532), read-only root, no capabilities, no service-account token, CPU and memory limits, no
-  secrets. Distroless image with the binary and weights; nothing is downloaded at run time.
+  secrets. Distroless image with the binary and public weights; nothing is downloaded at run time.
 - **Data**: it receives reply sentences that already passed moderation, over plain HTTP inside the cluster. It logs
   timings and the voice name, not the text.
-- **Voice**: stock voices only. It holds no voice-cloning weights and nothing of Owyn's.
+- **Owyn's voice**: the service speaks in his clone. The voice file (derived from his recordings) and the gated
+  cloning weights are only on the `pocket-tts-voice` volume, mounted read-only, filled by hand
+  ([tts.md](tts.md#the-cluster-volume)); never in git, an image, CI or a Secret, and no Hugging Face token in the
+  cluster. The volume is not encrypted: cluster or node admin access can read it. Anything that can reach port 8000
+  could make it say anything in his voice, which the ingress policy limits to the app, and the app only sends
+  moderated reply sentences.
 - **Supply chain**: source pinned by commit with `Cargo.lock`, bases by digest (Dependabot), weights by revision; CI
   smoke-tests, scans and signs the image, and the weekly scan verifies it once prod pins it.
 

@@ -3,16 +3,18 @@
 Last reviewed: 2026-12-26
 
 Owyn speaks with his ElevenLabs voice clone. A second, self-hosted voice (Kyutai's
-[Pocket TTS](https://github.com/kyutai-labs/pocket-tts), on CPU) can take over when ElevenLabs fails or the day's spend
-reaches the soft cap. It is a **stock voice, not Owyn's**: local clones of him, Pocket TTS included, are waiting for his verdict
-([Cloning Owyn](#cloning-owyn), bead `owyn-jbm.4`).
+[Pocket TTS](https://github.com/kyutai-labs/pocket-tts), on CPU) takes over when ElevenLabs fails or the day's spend
+reaches the soft cap. It is also his voice: a Pocket TTS clone he approved on 2026-12-26
+([Cloning Owyn](#cloning-owyn)).
 
-Status: built and tested; **not turned on** in the cluster until the steps in [Turning it on](#turning-it-on).
+Status: the service is in the prod overlay with his voice on a [cluster volume](#the-cluster-volume); the app uses it
+once it runs an image that omits the voice name (see [Turning it on](#turning-it-on)).
 
 ```mermaid
 flowchart LR
   S[session server<br/>FailoverTTS] -->|HTTPS 443| EL[ElevenLabs<br/>primary]
-  S -->|HTTP :8000, in-cluster| P[pocket-tts pod<br/>stock voice, CPU]
+  S -->|HTTP :8000, in-cluster| P[pocket-tts pod<br/>Owyn's clone, CPU]
+  V[(volume: weights<br/>and his voice file)] -->|read-only| P
 ```
 
 ## The adapters (`server/src/engines/`)
@@ -59,7 +61,7 @@ Server environment (`server/src/config.ts`); none of them is a client setting.
 | --- | --- | --- |
 | `TTS_FALLBACK_PROVIDER` | empty | empty = no fallback (the soft cap means text only); `http` = an HTTP TTS service |
 | `TTS_FALLBACK_URL` | empty | e.g. `http://pocket-tts:8000`; required with `http` |
-| `TTS_FALLBACK_VOICE` | `george` | the stock voice asked for; the image holds `george`, `bill_boerst`, `michael`, `stuart_bell`, `marius` |
+| `TTS_FALLBACK_VOICE` | `george` | the stock voice asked for (the image holds `george`, `bill_boerst`, `michael`, `stuart_bell`, `marius`); empty = name none, so the service uses its `--default-voice`: Owyn's clone in the cluster |
 | `TTS_FALLBACK_MODEL` | `pocket-tts` | the id in metrics and the price table |
 | `TTS_FALLBACK_TIMEOUT_MS` | 10000 | first audio and stall limit for the fallback (it generates one sentence at a time, so requests queue) |
 | `TTS_FIRST_AUDIO_TIMEOUT_MS` | 4000 | the primary's first audio, when there is a fallback |
@@ -67,9 +69,6 @@ Server environment (`server/src/config.ts`); none of them is a client setting.
 | `TTS_BREAKER_FAILURES` / `TTS_BREAKER_COOLDOWN_MS` | 3 / 60000 | circuit breaker |
 
 `TTS_SAMPLE_RATE` must stay 24000 (Pocket TTS's rate) when a fallback is set.
-
-`george` was picked as the stock voice closest to the clone by median pitch (126 Hz, the clone's fillers 169 Hz) and
-long-term spectrum among ten male voices; `bill_boerst` scores about the same. Nobody has listened and chosen yet.
 
 ## Lip-sync with the fallback
 
@@ -87,13 +86,14 @@ with `Cargo.lock`, on a distroless non-root base pinned by digest, with the mode
 that release pins (295 MB image). It runs with a read-only root filesystem and downloads nothing (`HF_HUB_OFFLINE=1`).
 CI (`image-tts`) smoke-tests, scans, publishes and signs `ghcr.io/owynrichen/owyn.ai-pocket-tts`.
 
-- **No Hugging Face token.** The stock voices use the ungated weights without voice cloning (CC-BY 4.0; attribution in
-  the image's `/licenses`). Cloning (`owyn-jbm.4`) needs the gated weights Owyn has accepted the terms for: a token in a
-  SOPS secret and an init step that fetches them, never weights or his voice baked into the public image.
+- **The image holds only public material:** the ungated weights without voice cloning (CC-BY 4.0; attribution in the
+  image's `/licenses`) and stock voices. Nothing of Owyn's and no gated weights; no token in the cluster.
 - **CPU target.** The k3s VMs have a virtual CPU with SSE4.2 and no AVX2, so the image is built for `x86-64-v2`
   (upstream's binaries need AVX2 and would crash there). `--quantize` is much slower on this build: don't use it.
 - **Manifests** (`deploy/k8s/components/pocket-tts`): Deployment (1 replica, uid 65532, 100m / 768 Mi requests,
-  2 CPU / 1536 Mi limits), ClusterIP Service `pocket-tts:8000`, NetworkPolicies ([security](security.md#pocket-tts)).
+  2 CPU / 1536 Mi limits), ClusterIP Service `pocket-tts:8000`, NetworkPolicies ([security](security.md#pocket-tts)), and the
+  [volume](#the-cluster-volume), mounted read-only over `/models`; it starts with
+  `--default-voice /models/owyn.safetensors` and uses the `Recreate` strategy (the volume is ReadWriteOnce).
 
 ## Measured (2026-12-25)
 
@@ -201,38 +201,38 @@ runs as a control. First audio is the median over the five sentences.
 The clone costs about the same as a stock voice, and AVX2 made no clear difference here. The k3s nodes are still
 unmeasured. Owyn's verdict on D is open (`owyn-jbm.12`).
 
-### Packaging the clone for the cluster (plan, not done)
+### The cluster volume
 
-The voice file and the reference audio are derived from his voice: never in git, a public image or CI. The gated
-weights don't go in the public image either.
+PVC `pocket-tts-voice` (1 GiB, Longhorn, ReadWriteOnce, never pruned by Argo CD) holds the model cache with the gated
+cloning weights, and `owyn.safetensors`, the voice file exported from the 23 s clip. The voice file is derived from his
+voice: it is never in git, an image or CI. A volume was chosen over a Secret (14 MB is over the 1 MiB limit), an NFS
+mount of the share (the fallback would depend on the NAS) and a private image.
 
-| Option | For | Against |
-| --- | --- | --- |
-| **A small PVC (1 GiB), filled once by hand** (recommended) | no token in the cluster, no NAS dependency at run time, the exact layout tested locally | a manual copy step; redo it if the volume or the pinned weights change |
-| NFS volume from the NAS share | no copy step | the fallback depends on the NAS; the pod gets a path into the share |
-| Secret / ConfigMap | declarative | the 14 MB voice file is over the 1 MiB limit (a 10 s WAV would fit, but clones worse) and it would still need the gated weights |
-| Private image or OCI artifact | versioned | a private registry and pull secret for one file |
+It is filled once, by hand, from the dev machine:
 
-With the PVC: it holds `~/.cache/owyn-voice/pocket-models` plus the voice file, copied with `kubectl cp` through a
-short-lived pod, mounted read-only at `/models`; the container starts with `--default-voice /models/owyn.safetensors`.
-The service rejects a file path in `voice_url`, so `HttpStreamTTS` must leave that field out when
-`TTS_FALLBACK_VOICE` is empty (small code change, with a test). Also needed: check the Argo CD project allows a
-PersistentVolumeClaim, and update [security](security.md#pocket-tts) (the pod then holds his voice; it keeps having no
-Ingress).
+```bash
+tools/voice/fill-volume.sh    # needs the local model cache (above), the share and kubectl
+```
+
+The script creates the PVC, runs a short-lived pod that mounts it, streams the files in, compares checksums and removes
+the pod. Run it again after new weights (a new pinned Pocket TTS release) or a new voice file, then
+`kubectl -n owyn-ai rollout restart deploy/pocket-tts`. If the volume is lost, refill it; until then the fallback fails
+and replies stay text.
 
 ## Turning it on
 
-1. Wait for CI's `image-tts` job, then make the GHCR package `owyn.ai-pocket-tts` **public** (new packages are private).
-2. In `deploy/k8s/overlays/prod/kustomization.yaml` add `- ../../components/pocket-tts` under `components`, and under
-   `images` the name, tag and digest
-   (`kustomize edit set image ghcr.io/owynrichen/owyn.ai-pocket-tts:<sha>@sha256:...`), after
-   `scripts/verify-image.sh ghcr.io/owynrichen/owyn.ai-pocket-tts@sha256:...`.
-3. Promote an owyn.ai image that has this code ([deploy](deploy.md#gitops-flow)), then commit and push the overlay.
-4. Check: `kubectl -n owyn-ai get pods`, the startup log line `tts: eleven_flash_v2_5, fallback pocket-tts`, and the
-   service's speed on the node: `kubectl -n owyn-ai logs deploy/pocket-tts` prints `...x faster than real-time` per
-   request. To hear it on the site, set `SPEND_SOFT_CAP_FRACTION` to `0` for a test and put it back.
+Done on 2026-12-26: image verified (`scripts/verify-image.sh`), component and image pin in
+`deploy/k8s/overlays/prod`, volume filled. A change to the `owyn-ai-env` ConfigMap doesn't restart the app, so it picks
+the fallback up at its next rollout:
 
-No new secret and no Argo CD project change are needed (Deployment, Service and NetworkPolicy are already allowed).
+1. Promote an owyn.ai image that omits the voice name when `TTS_FALLBACK_VOICE` is empty
+   ([deploy](deploy.md#gitops-flow)). An older image sends an empty name, which the service refuses, and replies that
+   needed the fallback stay text.
+2. Check the startup log line `tts: eleven_flash_v2_5, fallback pocket-tts`, and the service's speed:
+   `kubectl -n owyn-ai logs deploy/pocket-tts` prints `...x faster than real-time` per request.
+
+For a new image of the service itself: verify it, then edit its tag and digest in the overlay (the promote workflow
+doesn't).
 
 ## Local use
 

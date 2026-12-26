@@ -578,3 +578,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — A head can carry its own strand draw (`strandSeed`) — any change of shape redraws every hair, and b12's reviewed beard stays hair for hair.
 - 2026-12-26 — A skin score in the realism suite isn't chased past the photos' own detail — on the forehead that gave grit, not likeness.
 - 2026-12-26 — Pocket TTS clone (owyn-jbm.13): the 23 s reference beats the 10 s one; it runs as fast as a stock voice on the k3s build. Cluster packaging proposed (tts.md): voice file and gated weights on a hand-filled PVC, never in git or a public image; not built until Owyn accepts the voice.
+- 2026-12-26 — The fallback speaks in Owyn's Pocket TTS clone (owyn-jbm.11, approved in owyn-jbm.12). Voice file and gated weights live on a hand-filled PVC, not in git, images or Secrets; the app names no voice so the service uses its default.

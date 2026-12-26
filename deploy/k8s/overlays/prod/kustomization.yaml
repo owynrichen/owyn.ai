@@ -14,6 +14,7 @@ resources:
 - ../../base
 components:
 - ../../components/home
+- ../../components/pocket-tts
 generators:
 - secret-generator.yaml
 configMapGenerator:
@@ -24,6 +25,9 @@ configMapGenerator:
 images:
 - digest: sha256:160f3bc635f3098968ab0b6fc6e7226ae0ccdf18531b3fc48e8e45769b85dd58
   name: ghcr.io/owynrichen/owyn.ai
+  newTag: 2d8ed67
+- digest: sha256:034a54dcfd4799146f14708cfe076e714fa5fe0811f1c69762dbc1b780a71f59
+  name: ghcr.io/owynrichen/owyn.ai-pocket-tts
   newTag: 2d8ed67
     # Cloudflare account id (not secret; also used for Workers AI STT). REPLACE the placeholder in both values.
     # Workers AI OpenAI-compatible endpoint (developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility)
