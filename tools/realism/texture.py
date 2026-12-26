@@ -168,11 +168,11 @@ def edit(rgb, pos, nrm, hit, eyes, k):
 def main(src, raw, out, args):
     from PIL import Image
     k = dict(KNOBS)
-    seed = None
+    extras = {}
     for a in args:
         n, v = a.split("=")
-        if n == "strandSeed":   # not a knob: which draw of beard and fringe strands the client grows (src/strands.ts)
-            seed = int(v)
+        if n in ("strandSeed", "eyeLines"):   # not knobs: which draw of beard and fringe strands the client grows (src/strands.ts);
+            extras[n] = int(v)                # 1 = the normal map has the lines round the eyes (src/wrinkles.ts)
             continue
         if n not in k:
             sys.exit(f"unknown knob {n}: {', '.join(k)}")
@@ -199,8 +199,8 @@ def main(src, raw, out, args):
         g = io.BytesIO()
         Image.open(io.BytesIO(Br[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])).convert("RGB").save(g, "WEBP", quality=NORMAL_QUALITY, method=6)
         j, B = replace_view(j, B, normal_view(j), g.getvalue())
-    if seed is not None:
-        next(m for m in j["meshes"] if m["name"].endswith("-head") or m["name"] == "head").setdefault("extras", {})["strandSeed"] = seed
+    if extras:
+        next(m for m in j["meshes"] if m["name"].endswith("-head") or m["name"] == "head").setdefault("extras", {}).update(extras)
     b = join(j, B)
     open(out, "wb").write(b)
     print(json.dumps({"bytes": len(b), "imageBytes": len(f.getvalue()), "knobs": {n: v for n, v in k.items() if v != KNOBS[n]}}))

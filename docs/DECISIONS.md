@@ -576,6 +576,12 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — The scans count for a quarter of the skin's colour above 5 mm and for nothing finer — that is how well they agree with his photos there.
 - 2026-12-26 — Skin images are encoded at webp quality 90 after `gltf-transform optimize` — its default threw away the pores; 0.2 MB more.
 - 2026-12-26 — A head can carry its own strand draw (`strandSeed`) — any change of shape redraws every hair, and b12's reviewed beard stays hair for hair.
+- 2026-12-26 — head-owyn-b14's nose top follows Owyn again, now with an audit behind it (owyn-9ah.116) — b13's table skipped the upper bridge, where he was right.
+- 2026-12-26 — Heads carry their own nostril depth (`_hollow`) and eye lines (`eyeLines`) — the client's light bake is too coarse for a nostril, and
+  reading relief from the skin image turned pores into pits.
+- 2026-12-26 — The suite measures the lips inside the head's own border, not the face detector's (owyn-9ah.116) — that one is up to 3 mm off and failed b14 for beard below
+  lips it hadn't changed; the limits stay.
+- 2026-12-26 — The smoke's anchors are places, not only vertex numbers — face landmarks put them on the cheek after a mesh change.
 - 2026-12-26 — A skin score in the realism suite isn't chased past the photos' own detail — on the forehead that gave grit, not likeness.
 - 2026-12-26 — Pocket TTS clone (owyn-jbm.13): the 23 s reference beats the 10 s one; it runs as fast as a stock voice on the k3s build. Cluster packaging proposed (tts.md): voice file and gated weights on a hand-filled PVC, never in git or a public image; not built until Owyn accepts the voice.
 - 2026-12-26 — The fallback speaks in Owyn's Pocket TTS clone (owyn-jbm.11, approved in owyn-jbm.12). Voice file and gated weights live on a hand-filled PVC, not in git, images or Secrets; the app names no voice so the service uses its default.

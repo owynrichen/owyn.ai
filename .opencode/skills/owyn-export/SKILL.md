@@ -52,8 +52,11 @@ both back from the raw file afterwards (webp quality 90 and 95, about 0.2 MB mor
 "Beard strands"):
 
 ```sh
-~/.cache/owyn-ai/realism-py/bin/python tools/realism/texture.py <id>.glb <id>.raw.glb <out>.glb [strandSeed=<n>]
+~/.cache/owyn-ai/realism-py/bin/python tools/realism/texture.py <id>.glb <id>.raw.glb <out>.glb [strandSeed=<n>] [eyeLines=1]
 ```
+
+`eyeLines=1` from head-owyn-b14 on: the normal map has the lines round his eyes, so the client doesn't make its own from the skin image. Check
+afterwards that the head still has `_HOLLOW` (nostril depth).
 
 No Draco or KTX2: both need extra decoder files (WASM/JS) loaded at runtime, usually from a CDN or extra hosted files. owyn.ai has no CSP yet, but meshopt's decoder ships inside three.js (`MeshoptDecoder` from `three/examples/jsm/libs/meshopt_decoder.module.js`) and WebP decodes natively in every browser, so nothing extra to host or allow-list when a CSP lands. Only `<id>.glb` is synced; the `.raw.glb` stays on the share.
 

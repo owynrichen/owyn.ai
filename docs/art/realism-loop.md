@@ -135,7 +135,7 @@ Runs `b6-a9`, `b6-a10`, `b6-b5`, `b6-final` (2026-12-24, client with strand brow
 | `skin.lips.block` | ≤ 0.15 | ✗ 0.65 | ✗ 0.80 | ✗ 0.57 | 0.06 |
 | `skin.lips.chroma` | ≤ 5.5 | ✗ 7.00 | ✗ 5.76 | ✗ 7.45 | 4.81 |
 | `skin.lips.outlier` | ≤ 0.05 | 0.00 | 0.01 | 0.00 | 0.00 |
-| `skin.lips.bare` lips no redder than the cheek | ≤ 0.1 | ✗ 0.72 | ✗ 0.91 | ✗ 0.31 | 0.00 |
+| `skin.lips.bare` lips no redder than the cheek (since owyn-9ah.116 inside the head's own lip border) | ≤ 0.1 | ✗ 0.72 | ✗ 0.91 | ✗ 0.31 | 0.00 |
 | Passed of 43 (blocking failures) | | 26 (10) | 26 (10) | 27 (8) | 35 (1) |
 
 - **Limits:** a9 and a10 carry the same photo patchwork, so they are no clean baseline. The limits sit between what clean
@@ -557,8 +557,9 @@ npm run realism:baseline -- --from <ci artifact>/results.json   # or adopt the n
   synthetic eye and hair images survive), so the uploaded `realism` artifact (numbers and clay renders, 14 days) can't
   show Owyn's skin, even from a public repo.
 - **Anchors:** in place of face landmarks, fixed vertex numbers of the shared head template
-  (`data/art/realism-anchors.json`). If the topology changes, the smoke says so: run `npx tsx tools/realism/anchors.ts`
-  (needs the likeness suite's Python env, clay renders only), then refresh the baseline.
+  and their places (`data/art/realism-anchors.json`). If the topology changes, the smoke says so: run `npx tsx tools/realism/anchors.ts`,
+  which moves each to the vertex nearest to its place, then refresh the baseline. For a new template `--landmarks` finds
+  them afresh (needs the likeness suite's Python env, clay renders only).
 - **Not the same numbers as the suite:** other renderer paths, camera targets and no OpenCV. Compare the smoke only with
   its own baseline.
 

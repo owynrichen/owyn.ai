@@ -5,7 +5,7 @@
 // MeshPhysicalMaterial via onBeforeCompile, so morph targets, shadows and three's lights keep working.
 import * as THREE from 'three';
 import { LIP_LINE_SURFACE, lipLine, lipsMeet } from './lipline';
-import { mouthPlace, WRINKLE_LINES, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
+import { BAKED_EYE_LINES, mouthPlace, WRINKLE_LINES, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
 
 export type SkinVersion = 'v1' | 'v2';
 export type Tier = 'low' | 'mid' | 'high';
@@ -188,9 +188,10 @@ const openPose = (head: THREE.Mesh): Pose =>
     : { jawOpen: 0.3, mouthUpperUpLeft: 0.7, mouthUpperUpRight: 0.7, mouthLowerDownLeft: 0.7, mouthLowerDownRight: 0.7 };
 
 /**
- * Bakes a `skinBake` vertex attribute (ao, curvature, thickness; 0..1) and `lipLine` (src/lipline.ts) onto the head and an `aoBake` (ao) onto the
+ * Bakes a `skinBake` vertex attribute (ao, curvature, thickness, open; 0..1) and `lipLine` (src/lipline.ts) onto the head and an `aoBake` (ao) onto the
  * eyes, teeth and tongue, from the rest pose; the teeth and tongue with the mouth open, the only time they're seen (at
- * rest the lips cover them, which would bake them black), and darker towards the throat. Roughly 30-80 ms on a phone for the 5k-vertex head.
+ * rest the lips cover them, which would bake them black), and darker towards the throat. `open` is how much light gets into a nostril: the
+ * grid is too coarse for one, so the head says how deep each point is (`_hollow`, head-owyn-b14 on). Roughly 30-80 ms on a phone for the 5k-vertex head.
  */
 export function bakeHead(root: THREE.Object3D) {
   const t0 = performance.now();
@@ -210,14 +211,17 @@ export function bakeHead(root: THREE.Object3D) {
   const AO_DIST = 0.06, THICK_DIST = 0.04;
 
   const { P, N, curv } = curvature(head);
-  const bake = new Float32Array(P.length * 3);
+  const bake = new Float32Array(P.length * 4);
+  const hollow = head.geometry.getAttribute('_hollow');
   for (let i = 0; i < P.length; i++) {
-    bake[i * 3] = occlusion(all, P[i]!, N[i]!, AO_DIST);
+    const inside = THREE.MathUtils.clamp(hollow?.getX(i) ?? 0, 0, 1);
+    bake[i * 4] = occlusion(all, P[i]!, N[i]!, AO_DIST);
     // curvature -> LUT row: 1/r with r in mm, x2 (row 1 = 2 mm radius); the low-poly mesh underestimates it
-    bake[i * 3 + 1] = Math.min(1, (curv[i]! / 1000) * 2 * 3);
-    bake[i * 3 + 2] = Math.min(1, thickness(solid, P[i]!, N[i]!, THICK_DIST) / THICK_DIST);
+    bake[i * 4 + 1] = Math.min(1, (curv[i]! / 1000) * 2 * 3);
+    bake[i * 4 + 2] = Math.max(inside, Math.min(1, thickness(solid, P[i]!, N[i]!, THICK_DIST) / THICK_DIST));
+    bake[i * 4 + 3] = Math.max(0.04, (1 - inside) ** 1.5);
   }
-  head.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 3));
+  head.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 4));
   const eyes = ['eye-L', 'eye-R'].map((k) => meshes.find((m) => m.name === k)?.getWorldPosition(new THREE.Vector3()));
   const line = eyes[0] && eyes[1] ? lipLine(head, eyes[0].distanceTo(eyes[1]) / head.getWorldScale(new THREE.Vector3()).x) : null;
   head.geometry.setAttribute('lipLine', new THREE.BufferAttribute(line ?? new Float32Array(P.length * 2), 2));
@@ -249,7 +253,7 @@ export function bakeHead(root: THREE.Object3D) {
     m.geometry.setAttribute('aoBake', new THREE.BufferAttribute(ao, 1));
   }
   const front = Array.from({ length: P.length }, (_, i) => i).filter((i) => N[i]!.z > 0.6);
-  const aoFront = front.reduce((a, i) => a + bake[i * 3]!, 0) / Math.max(1, front.length);
+  const aoFront = front.reduce((a, i) => a + bake[i * 4]!, 0) / Math.max(1, front.length);
   return { ms: Math.round(performance.now() - t0), vertices: P.length, aoFront: +aoFront.toFixed(3) };
 }
 
@@ -303,7 +307,12 @@ export function skinLut(size = 64) {
 
 // ---- materials -------------------------------------------------------------------------------------------
 
-export type SkinFrame = { eyeMid: THREE.Vector3; ipd: number; wrinkles?: THREE.Texture }; // in the head mesh's local space
+export type SkinFrame = {
+  eyeMid: THREE.Vector3; // in the head mesh's local space, like ipd
+  ipd: number;
+  wrinkles?: THREE.Texture;
+  eyeLines?: boolean; // the head's normal map has the lines round his eyes (`eyeLines` in the head mesh's glTF extras)
+};
 
 /** Eye midpoint and interocular distance in the head mesh's local space (face regions are measured in these). */
 export function faceFrame(root: THREE.Object3D): SkinFrame | null {
@@ -314,7 +323,7 @@ export function faceFrame(root: THREE.Object3D): SkinFrame | null {
   const inv = head.matrixWorld.clone().invert();
   const a = l.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
   const b = r.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
-  return { eyeMid: a.clone().add(b).multiplyScalar(0.5), ipd: a.distanceTo(b) };
+  return { eyeMid: a.clone().add(b).multiplyScalar(0.5), ipd: a.distanceTo(b), eyeLines: !!head.userData.eyeLines };
 }
 
 /** The wrinkle map for this head, once (kept in `frame`; free it with the head). */
@@ -376,6 +385,7 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   if (f.detail && detail) defines.SKIN_DETAIL = '';
   const wrinkle = f.wrinkle && !!frame.wrinkles;
   if (wrinkle) defines.SKIN_WRINKLE = '';
+  if (wrinkle && frame.eyeLines && m.normalMap) defines.SKIN_EYE_LINES_BAKED = '';
   if (f.ao) defines.SKIN_AO = '';
   if (f.dual) defines.SKIN_DUAL = '';
   if (f.trans) defines.SKIN_TRANS = '';
@@ -383,14 +393,14 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 skinBake;\nattribute vec2 lipLine;\nvarying vec2 vLipLine;\nvarying vec3 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}`)
+      .replace('#include <common>', `#include <common>\nattribute vec4 skinBake;\nattribute vec2 lipLine;\nvarying vec2 vLipLine;\nvarying vec4 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}`)
       .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvLipLine = lipLine;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;${wrinkle ? '\nvSkinRest = position;' : ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${SKIN_PARS}${wrinkle ? WRINKLE_PARS : ''}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_DIRECT}`)
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${wrinkle ? WRINKLE_LINES : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}${LIP_LINE_SURFACE}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}`)
+      .replace('#include <normal_fragment_maps>', `${defines.SKIN_EYE_LINES_BAKED === undefined ? '#include <normal_fragment_maps>' : BAKED_EYE_LINES}\n${SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}`)
       .replace('#include <lights_fragment_begin>', shadowTint(THREE.ShaderChunk.lights_fragment_begin))
       .replace('#include <aomap_fragment>', SKIN_AO_FRAGMENT)
       .replace(/RE_Direct\(/g, 'RE_Direct_Skin(');
@@ -417,7 +427,7 @@ uniform float skinDetailScale;
 uniform float skinDetailStrength;
 uniform float skinLipsMeet;
 uniform mat3 normalMatrix;
-varying vec3 vSkinBake;
+varying vec4 vSkinBake;
 varying vec2 vLipLine;
 varying vec3 vSkinPos;
 varying vec3 vSkinNrm;
@@ -509,14 +519,14 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
   #endif
   float specOcc = skinCavity;
   #ifdef SKIN_AO
-    specOcc *= mix( 1.0, vSkinBake.x, 0.6 );
+    specOcc *= mix( 1.0, vSkinBake.x, 0.6 ) * vSkinBake.w;
   #endif
   reflectedLight.directSpecular += irradiance * spec * material.multiScatteringCompensation * specOcc;
   vec3 halfDir = normalize( directLight.direction + geometryViewDir );
   vec3 F = F_Schlick( material.specularColor, material.specularF90, saturate( dot( geometryViewDir, halfDir ) ) );
   float diffOcc = 1.0;
   #ifdef SKIN_AO
-    diffOcc = mix( 1.0, vSkinBake.x, 0.25 ); // creases lower than the shadow map resolves
+    diffOcc = mix( 1.0, vSkinBake.x, 0.25 ) * vSkinBake.w; // creases lower than the shadow map resolves
   #endif
   diffOcc *= skinGroove;
   reflectedLight.directDiffuse += diffIrr * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - F ) * diffOcc;
@@ -533,7 +543,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
 const SKIN_AO_FRAGMENT = /* glsl */ `
 #ifdef SKIN_AO
 {
-  float ambientOcclusion = mix( 1.0, vSkinBake.x, 0.85 ) * mix( 1.0, skinCavity, 0.5 );
+  float ambientOcclusion = mix( 1.0, vSkinBake.x, 0.85 ) * vSkinBake.w * mix( 1.0, skinCavity, 0.5 );
   vec3 aoTint = mix( vec3( ambientOcclusion ), pow( vec3( ambientOcclusion ), vec3( 0.75, 1.0, 1.1 ) ), 0.3 ); // occluded skin bleeds red
   reflectedLight.indirectDiffuse *= aoTint;
   #if defined( USE_SHEEN )

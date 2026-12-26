@@ -69,6 +69,21 @@ describe('skin material', () => {
     expect(makeSkinMaterial(base, TIER_FEATURES.high, frame, detail, new THREE.Color()).normalMap).toBeNull();
   });
 
+  it("leaves the lines round the eyes to the head's own relief where that has them", () => {
+    const base = head.material.clone();
+    base.normalMap = new THREE.Texture();
+    const own = makeSkinMaterial(base, TIER_FEATURES.high, frame, detail);
+    const baked = makeSkinMaterial(base, TIER_FEATURES.high, { ...frame, eyeLines: true }, detail);
+    expect(own.defines).not.toHaveProperty('SKIN_EYE_LINES_BAKED');
+    expect(baked.defines).toHaveProperty('SKIN_EYE_LINES_BAKED');
+    expect(compile(baked).fragmentShader).toContain('normalScale * ( 1.0 + skinEyeLines )');
+    expect(compile(own).fragmentShader).not.toContain('normalScale * ( 1.0 + skinEyeLines )');
+    expect(makeSkinMaterial(base, TIER_FEATURES.high, { ...frame, eyeLines: true }, detail, new THREE.Color()).defines).not.toHaveProperty('SKIN_EYE_LINES_BAKED');
+    head.userData.eyeLines = 1;
+    expect(faceFrame(root)!.eyeLines).toBe(true);
+    delete head.userData.eyeLines;
+  });
+
   it('drives the wrinkles from the face weights, only on a wrinkled skin', () => {
     const m = makeSkinMaterial(head.material, TIER_FEATURES.high, frame, detail);
     setWrinkles(m, { browInnerUp: 1, mouthSmileLeft: 1 });

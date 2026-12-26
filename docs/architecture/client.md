@@ -689,7 +689,8 @@ flowchart LR
   corners. Rest pose only; morphs move the geometry but not the bake. The exceptions are the teeth and tongue: they are
   baked with the mouth open, on a finer grid of their own (closed lips would bake them black), get darker towards the
   throat, and the teeth take no shadow map (the lips' shadow blacked them out); 80 % of their AO applies to the direct
-  light instead.
+  light instead. A nostril is smaller than the grid: heads from b14 on carry `_hollow` per vertex (0 on the skin, 1 inside), which
+  becomes the bake's fourth channel and darkens direct, reflected and ambient light there.
 - **Subsurface scattering** (`sss`): Penner's pre-integrated skin diffuse. A 64×32 LUT (N·L × curvature) is
   integrated at startup from d'Eon's six-Gaussian skin profile; the curvature row is per vertex. Shadowed key light
   keeps a little more red in the penumbra. The low tier falls back to per-channel wrap lighting.
@@ -712,6 +713,8 @@ flowchart LR
   Around the eyes the skin image's own lines get relief too (`EYE_LINES`): a crease is darker than the skin beside it, so its darkness is read
   as depth and tilts the normal, more so towards the crow's feet and when he squeezes his eyes. The lines are where his are, and nothing
   photo-derived is in the code. More of the drawn lines made his eyes less like him by the numbers ([pipeline](../art/pipeline.md)).
+  Heads with `eyeLines` in the head mesh's glTF extras (b14 on) have those lines in their normal map; there this step is off, since it also
+  took pores for grooves, and a squeeze only deepens the map's lines (`BAKED_EYE_LINES`).
   Cost within noise (390×844 @2x, three passes, uncapped: b6 125-144 fps, b7 124-134, b7 without wrinkles 122-130; low tier 156-200 and 168-199).
 - **The head's own relief** (owyn-9ah.112): a head may bring a glTF normal map on its skin (head-owyn-b13: pores and lines read from his photos,
   [pipeline](../art/pipeline.md)). It shows wherever the `detail` feature is on (high and mid tiers), under the micro-detail tile. Clay never shows it,

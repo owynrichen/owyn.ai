@@ -46,6 +46,8 @@ const PARALLAX_VIEWS = [['front', [17, 152], 0], ['cheekR', [434, 397], 35], ['c
 
 export async function realismRenders(o: {
   render: Render; skinPoints: (v: object, pts: number[][]) => Promise<Array<Vec | null>>; site: Render | null; model3d: Array<Vec | null>; photos: Record<string, any>; poses: Record<string, any>; work: string; px?: number;
+  /** The lips' true border (data/art/lip-border.json): landmark id -> place on the head. */
+  lipBorder?: Record<string, Vec>;
 }) {
   const { render, model3d, photos, poses, work } = o;
   const px = o.px ?? 900;
@@ -72,6 +74,7 @@ export async function realismRenders(o: {
     fixed[name] = {
       mmPx: (field * 1000) / px,
       lm: model3d.map((p) => (p ? project(v, p) : null)),
+      ...(name === 'cu-mouth' && o.lipBorder ? { lipBorder: Object.fromEntries(Object.entries(o.lipBorder).map(([i, p]) => [i, project(v, p)])) } : {}),
       files: await set(name, v, render, passes),
       site: o.site ? await set(`site-${name}`, v, o.site, ['clayhair', 'claybald']) : null,
     };

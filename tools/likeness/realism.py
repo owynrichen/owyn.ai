@@ -544,8 +544,9 @@ BROWS = ([70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 2
 def measure_patches(eyes, mouth):
     """Blocks, patches and odd colours in the base colour around the eyes and mouth (owyn-9ah.90), from the unlit close-ups;
     bare cheek in the eye close-up is the reference, so exposure and tone drop out. Per region (periocular: 1-11 mm around
-    the eye openings without the brows; perioral: 3.5-10 mm around the lips below the nose; lips: 1.8 mm inside their
-    outline and 1.5 mm off the seam (read from the normals), since the landmarks of a render are off by up to 2-3 mm; cheek = control):
+    the eye openings without the brows; perioral: 3.5-10 mm around the lips below the nose; lips: inside their
+    outline and 1.5 mm off the seam (read from the normals); the outline is the head's own lip border (`lipBorder`), 1 mm in, or in runs
+    without it the landmarks', 1.8 mm in, though they are off by up to 3 mm; cheek = control):
       block     share of the area where detail under 0.6 mm is missing or far too strong (outside 0.4-2.5x the cheek's:
                 flat fill, blurred or upsampled patches, lashes, lip and beard hair, hard patch edges)
       chroma    95th percentile of the a*b* gradient at 0.3 mm (per mm): compression blocks and colour bleeding
@@ -583,7 +584,14 @@ def measure_patches(eyes, mouth):
     turn = np.roll(ny, -k, 0) - np.roll(ny, k, 0)
     turn[np.abs(yy - y0) > 5 / mm] = -9
     row = cv2.medianBlur(turn.argmax(0).astype(np.float32)[None], 5)[0]
-    M["lips"] = ("mouth", ok & (d < -1.8) & (np.abs(yy - row) * mm > 1.5))
+    if mouth.get("lipBorder"):
+        lb = np.zeros_like(lm)
+        for i, p in mouth["lipBorder"].items():
+            lb[int(i)] = p
+        inner = sd(lb, LIPS_OUT, mm, sh) < -1
+    else:
+        inner = d < -1.8
+    M["lips"] = ("mouth", ok & inner & (np.abs(yy - row) * mm > 1.5))
     if min(M[k][1].sum() for k in M) < 200:
         return {}
     G = lambda x, s: cv2.GaussianBlur(x, (0, 0), s)

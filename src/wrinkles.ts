@@ -108,6 +108,10 @@ export const RESTING = { forehead: 0.1, eyes: 0.35, fold: 0.35 };
 /** Relief of the lines around his eyes that the skin image holds, mm per unit of log brightness: at rest, and added when he
  * squeezes them. Measured on lit renders against his photos (docs/art/pipeline.md, head-owyn-b12). */
 const EYE_LINES = { rest: 1.3, squeezed: 0.6 };
+const EYE_LINES_REST = EYE_LINES.rest + EYE_LINES.squeezed * RESTING.eyes;
+
+/** Heads whose normal map has these lines (head-owyn-b14 on: only long ones, so pores stay shallow) just deepen them for a squeeze. */
+export const BAKED_EYE_LINES = THREE.ShaderChunk.normal_fragment_maps.replace(/mapN\.xy \*= normalScale;/g, 'mapN.xy *= normalScale * ( 1.0 + skinEyeLines );');
 
 const onset = (w: number | undefined, from: number, to: number) => THREE.MathUtils.smoothstep(w ?? 0, from, to);
 
@@ -130,7 +134,7 @@ uniform vec4 skinWrinkleR;
 uniform vec3 skinWrinkleM;
 varying vec3 vSkinRest;
 vec2 skinWrinkleSlope = vec2( 0.0 );
-float skinEyeLines = 0.0; // depth of the lines around the eyes: face mm per unit of log brightness
+float skinEyeLines = 0.0; // depth of the lines around the eyes: face mm per unit of log brightness; baked: times the depth at rest
 `;
 
 /** after the skin image's declaration */
@@ -158,6 +162,9 @@ if ( dot( skinWrinkleL + skinWrinkleR, vec4( 1.0 ) ) + skinWrinkleM.x + skinWrin
     vec2 eyeAt = vec2( ( abs( wp.x ) - 32.0 ) / 32.0, ( wp.y + 1.0 ) / 17.0 );
     skinEyeLines = ( 1.0 - smoothstep( 0.8, 1.15, length( eyeAt ) ) ) * ( 1.0 + 1.4 * smoothstep( 41.0, 50.0, abs( wp.x ) ) )
       * ( ${EYE_LINES.rest.toFixed(2)} + ${EYE_LINES.squeezed.toFixed(2)} * ww.z );
+    #ifdef SKIN_EYE_LINES_BAKED
+      skinEyeLines = ( 1.0 - smoothstep( 0.8, 1.15, length( eyeAt ) ) ) * ${(EYE_LINES.squeezed / EYE_LINES_REST).toFixed(3)} * ( ww.z - ${RESTING.eyes.toFixed(2)} );
+    #endif
     vec2 e = vec2( 1.0 / ${SIZE.toFixed(1)}, 0.0 );
     float w0 = dot( texture2D( skinWrinkle, wuv ), ww );
     float wx = dot( texture2D( skinWrinkle, wuv + e.xy ), ww );
@@ -171,7 +178,7 @@ if ( dot( skinWrinkleL + skinWrinkleR, vec4( 1.0 ) ) + skinWrinkleM.x + skinWrin
 
 export const WRINKLE_NORMAL = /* glsl */ `
 normal = normalize( normal - normalMatrix * vec3( skinWrinkleSlope, 0.0 ) * faceDirection );
-#ifdef USE_MAP
+#if defined( USE_MAP ) && ! defined( SKIN_EYE_LINES_BAKED )
 if ( skinEyeLines > 0.001 ) {
   // three's bump mapping (perturbNormalArb), with the height read from the skin image
   vec2 du = dFdx( vMapUv ), dv = dFdy( vMapUv );

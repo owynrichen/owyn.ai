@@ -37,7 +37,7 @@ export function sources(from = root): string[] {
   };
   for (const f of ['run.ts', 'render.ts']) visit(join(from, 'tools/likeness', f));
   for (const f of ['realism.py', 'facemap.py', 'mp.py', 'hair.py', 'photo.py']) found.add(join(from, 'tools/likeness', f));
-  for (const f of ['data/art/likeness-photos.json', 'public/textures/skin-detail.webp']) found.add(join(from, f));
+  for (const f of ['data/art/likeness-photos.json', 'data/art/lip-border.json', 'public/textures/skin-detail.webp']) found.add(join(from, f));
   return [...found].sort();
 }
 

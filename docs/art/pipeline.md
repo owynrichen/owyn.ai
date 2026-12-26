@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) is the next one. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes) are the next ones. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -360,6 +360,85 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
+## head-owyn-b14: nose top, nostrils, pores round the eyes (2026-12-26)
+
+Owyn on b13: the top of the nose a bit narrower (could the measurements be off?), the nostril arch a little higher, the nostrils deeper, the
+pores under and around the eyes too deep; "the rest looks great". So b14 is b13 with those four changes (owyn-9ah.116).
+
+1. `$PY tools/likeness/nose_audit.py $S $S/source/head-owyn-b13/scans-placed.npz head-owyn-b12 head-owyn-b13`: the audit below.
+2. `$PY tools/blender/head_b14_texture.py $S`: skin and normal map, and a table of pore depth per area.
+3. Copy `head_b14_nose.py` and `head_b14_build.py` to the share's `scripts/`, exec the build in an **empty** Blender file, load an empty file.
+4. Fix → optimise → `texture.py <b14.glb> <b14.raw.glb> <out> eyeLines=1 strandSeed=3` → `art-glb.mjs check`.
+5. `$PY tools/blender/head_b14_nose.py $S`: the tables below from the finished head.
+
+**Were the measurements off? Yes, b13's table missed the place he means.** It cut the nose at 2 mm below the eye line and then at 18 mm; the upper
+bridge between them was never listed, and there b13 was up to 3.6 mm wider than scan 1. `nose_audit.py` cuts across the nose's own axis instead, from the
+deepest point of the root (0) to the tip (1). Width 4 mm under the crest, mm, eyes 60 mm apart:
+
+| along the nose | b12 | b13 | b14 | scan 1 | scan 2 |
+|---|---|---|---|---|---|
+| 0, the root | 16.7 | 13.4 | 11.6 | 15.0 | 16.2 |
+| 0.15 | 16.8 | 13.8 | 11.9 | 14.0 | 16.6 |
+| 0.30 | 16.5 | 13.8 | 12.0 | 10.2 | 15.6 |
+| 0.45 | 15.8 | 13.4 | 11.9 | 12.1 | 13.8 |
+| 0.60 | 16.6 | 14.2 | 13.5 | 14.9 | 13.5 |
+| angle between the side walls at 0.15 | 133° | 113° | 98° | 107° | 129° |
+
+What each doubt is worth:
+
+| doubt | finding |
+|---|---|
+| height relative to the eye line | ±2 mm changes the width by 0.8 mm at most, 1.6 on scan 1 at 0.15 |
+| scan 2's scale | fitted again without the nose: 0.3 % different. Not off |
+| scan smoothing | triangles of 2.2-2.9 mm there make both scans read 0.3-1.0 mm too **wide** |
+| brow hair | above the root the scans include it (side walls at 136-140°), so they can't speak for the width there |
+| the scans themselves | they differ by 5 mm at 0.30, so neither is the truth |
+| face landmarks | useless for this: from b12 to b13 the root got 20 % narrower and they moved 0.2-1.5 % |
+| photos | in the two evenly lit ones the shading of the side walls is about 1 mm closer together than b13's at the top, the same lower down |
+
+So about 2 mm narrower (0.15 of the width), most of it on the upper bridge, where scan 1 and the photos agree with him. At the root itself b14 is
+narrower than both scans; there his word counts, as with b13.
+
+**Nostrils.** b13 had dimples about 2 mm deep and no opening. b14 has cavities 7 mm deep, on a mesh refined only there; the
+rims rise in the middle and keep their ends: arch left / right 1.3 / 0.4 mm in b13, 2.3 / 1.6 in b14. The client's light bake is too coarse
+for a nostril, so the head says how deep each point is (`_hollow`, [client.md](../architecture/client.md#skin-shading-and-lighting)).
+
+**Pores round the eyes: yes, the relief was off, but not by a wrong normal map.** Green channel and tangents are right, and compression only flattens. The
+client also read every dark speck in the skin image there as a groove, on top of the normal map (both act from 5 to 17 mm off the lids).
+b14's normal map has his lines, found by their length, and the head tells the client to skip its own relief (`eyeLines`). Mean slope at 0.2-1 mm, and depth of the clearest
+5 % of the lines:
+
+| | slope: b13 / b14 | lines, mm: b13 / b14 |
+|---|---|---|
+| lids, to 5 mm | 0.274 / 0.129 | 0.31 / 0.34 |
+| under the eyes, 5-9 mm | 0.179 / 0.050 | 0.06 / 0.10 |
+| under the eyes, 9-15 mm | 0.113 / 0.042 | - |
+| crow's feet | 0.769 / 0.240 | 0.49 / 0.59 |
+| cheek, for comparison | 0.044 / 0.044 | - |
+
+**Two traps.** Triangulating the whole head for the refinement changed its shading everywhere and frayed the beard's edge (0.71 to 0.86 mm, on every strand
+seed), so only the cut faces are triangulated. And a new vertex count moved the sideburn check onto the cheek; the anchors now keep their
+places ([realism-loop](realism-loop.md)).
+
+**The lip checks measured beard.** The first suite run failed b14 on `skin.lips.bare` (0.107, limit 0.1) and `skin.lips.outlier` (0.064, limit 0.05), though its lips
+are b13's, vertex for vertex and texel for texel. The face detector draws the lower lip up to 3 mm too low on his left, and the new nose moved that line by another
+0.35 mm. 83 % of the "pale lip" was beard and skin below it; on the real lips it is 0.3 % for both heads. So the lips are now measured inside the head's own lip border
+(`data/art/lip-border.json`, traced from the skin map), closer to the edge than before (1 mm instead of 1.8) and with the same limits.
+
+**In the likeness suite** (`full-202612261922-head-owyn-b14` against b13's `full-202612261932-head-owyn-b13`, same code): 53 of 54 checks pass on both, none
+blocking; both fail `hair.scalpGap`, b14 by less (41 against 104 mm², limit 15). GLB 4.18 MB, 77,486 triangles, sha256 `0b17ca00efcb`.
+
+| log2 against the photos unless noted | b13 | b14 |
+|---|---|---|
+| lids / under the eyes / crow's feet | -0.29 / 0.03 / -0.22 | -0.23 / 0.00 / -0.20 |
+| odd spots round the eyes (limit 0.05) / evenness (at least -0.6) | 0.043 / -0.53 | 0.031 / -0.52 |
+| DISTS face (less is closer) | 0.210 | 0.202 |
+| **worse, inside the limits:** left-right difference (2.5) | 1.45 | 1.56 |
+| eyes, LPIPS (no limit) | 0.319 | 0.328 |
+| lips' detail | -0.39 | -0.44 |
+
+These come from unlit colour and whole-picture scores; the pores' depth is in the slope table above.
+
 ## head-owyn-b13: his nose, and a skin from everything known about it (2026-12-26)
 
 b12 with three changes (owyn-9ah.112). Lips and jaw: [lipsync-spec 5.6](../architecture/lipsync-spec.md#56-rounder-lips-a-calmer-jaw-owyn-9ah112)
@@ -391,7 +470,7 @@ more arched. mm, eyes 60 mm apart; heights from the eye line:
 | tip volume, cm3 | 1.82 | 1.67 | 1.64 | 2.22 |
 | tip in front of the bridge's root | 14.7 | 13.9 | 15.3 | 13.9 |
 | width at the wings | 30.1 | 29.1 | 29.3 | 29.7 |
-| arch of the nostril rims, left / right | 3.9 / 2.0 | 3.9 / 3.8 | - | - |
+| arch of the nostril rims, left / right (corrected with b14: first measured on the skin between the nostrils) | 0.6 / -0.1 | 1.3 / 0.4 | - | - |
 
 - The scans agree with him on the bridge and the tip. At the root of the nose they don't ask for it to be narrower; there his word counts.
 - A first version also pulled the tip and wings in. It left both scans by up to 1 mm, and he had not asked for a shorter nose, so it was dropped.

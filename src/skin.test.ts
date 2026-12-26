@@ -74,5 +74,17 @@ describe('bake', () => {
     }
     expect(front).toBeLessThan(back - 0.2);
     expect(back).toBeGreaterThan(0.85);
+    expect(bake.getW(0)).toBe(1);
+  });
+  it('lets no light into the nostrils a head marks as hollow', () => {
+    const root = new THREE.Group();
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16));
+    head.name = 'head';
+    const n = head.geometry.getAttribute('position').count;
+    head.geometry.setAttribute('_hollow', new THREE.BufferAttribute(new Float32Array(n).map((_, i) => (i === 5 ? 1 : 0)), 1));
+    root.add(head);
+    bakeHead(root);
+    const bake = head.geometry.getAttribute('skinBake');
+    expect([bake.getW(5), bake.getZ(5), bake.getW(6)]).toEqual([expect.closeTo(0.04), 1, 1]);
   });
 });

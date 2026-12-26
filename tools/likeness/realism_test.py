@@ -75,14 +75,14 @@ def test_patches():
     d = tempfile.mkdtemp()
     ring = lambda ids, cx, cy, rx, ry: {i: (cx + rx * np.cos(a), cy + ry * np.sin(a)) for i, a in zip(ids, np.linspace(np.pi, 3 * np.pi, len(ids), False))}
 
-    def view(name, mm, pts, damage):
+    def view(name, mm, pts, damage, border=None):
         lm = [None] * 478
         for i, (x, y) in pts.items():
             lm[i] = [float(x / mm + N / 2), float(y / mm + N / 2)]
         yy, xx = np.mgrid[0:N, 0:N]
         n = lambda sig, amp: (lambda g: amp * g / g.std())(cv2.GaussianBlur(rng.normal(size=(N, N)).astype(np.float32), (0, 0), sig / mm))
         im = np.array([188, 142, 122]) + n(.25, 5)[..., None] + np.stack([n(.25, .7) for _ in range(3)], -1)
-        if name == "mouth" and damage != "bare":
+        if name == "mouth" and damage != "bare" and not border:
             lip = cv2.fillPoly(np.zeros((N, N), np.uint8), [np.round([lm[i] for i in R.LIPS_OUT]).astype(np.int32)], 1) > 0
             im[lip] += [-25, -40, -25]
         cell = (yy * mm // 2.3).astype(int), (xx * mm // 2.3).astype(int)
@@ -92,6 +92,13 @@ def test_patches():
             r = rng.normal(0, 7, (80, 80, 1)) * [1, -.6, .5]
             im += r[cell]
         f = lambda k, a: (cv2.imwrite(os.path.join(d, f"{name}-{k}.png"), np.clip(a, 0, 255).astype(np.uint8)[..., ::-1]), os.path.join(d, f"{name}-{k}.png"))[1]
+        if border:
+            over = 3.5 if damage == "strip" else 0                                # beard over the lower lip's edge
+            low = cv2.fillPoly(np.zeros((N, N), np.uint8), [np.round([[x / mm + N / 2, y / mm + N / 2] for x, y in border.values()]).astype(np.int32)], 1)
+            im = np.array([188, 142, 122]) + n(.25, 5)[..., None]
+            im[(low > 0) & ~((yy - N / 2) * mm > 8 - over)] += [-25, -40, -25]
+            return {"mmPx": mm, "lm": lm, "lipBorder": {str(i): [float(x / mm + N / 2), float(y / mm + N / 2)] for i, (x, y) in border.items()},
+                    "files": {"albedo": f("a", im), "normal": f("n", np.full((N, N, 3), 250.0))}}
         return {"mmPx": mm, "lm": lm, "files": {"albedo": f("a", im), "normal": f("n", np.full((N, N, 3), 250.0))}}
     eyes = {**ring(R.EYE["R"], -32, 0, 15, 6), **ring(R.EYE["L"], 32, 0, 15, 6), 50: (-35, 38), 280: (35, 38)}
     for ids, x in zip(R.BROWS, (-32, 32)):
@@ -104,6 +111,13 @@ def test_patches():
         assert r["clean"][f"{q}.block"] < .02 and r["clean"][f"{q}.outlier"] < .02 and r["flat"][f"{q}.block"] > .1
         assert r["chroma"][f"{q}.chroma"] > 2 * r["clean"][f"{q}.chroma"]
     assert r["clean"]["lips.bare"] < .05 and r["bare"]["lips.bare"] > .8
+    # landmarks 3 mm too low: the head's own border finds the lips clean, and still sees beard over their edge
+    low = {**mouth, **{i: (x, y + 3 * (y > 0)) for i, (x, y) in ring(R.LIPS_OUT, 0, 0, 24, 8).items()}}
+    border = ring(R.LIPS_OUT, 0, 0, 24, 8)
+    e = view("eyes", .144, eyes, "clean")
+    off, strip = (R.measure_patches(e, view("mouth", .1, low, k, border))["lips.bare"] for k in ("clean", "strip"))
+    print("lips by their own border: clean %.3f, beard over the edge %.3f" % (off, strip))
+    assert off < .02 and strip > .1
 
 
 def test_detail():
