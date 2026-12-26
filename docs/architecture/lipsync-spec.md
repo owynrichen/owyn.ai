@@ -721,8 +721,8 @@ the overlay (5.3).
 
 **Brows** (`src/prosody.ts`). His brows ignore single stresses. Seven times in the 52 s they go right up (5-9 mm, forehead creased) in
 0.15-0.2 s, stay 0.3-0.8 s and come down slower: on the first word after a pause of 0.15-0.8 s inside a line, once late in a long stretch,
-never at the start of a line. The rule does that from the track's pauses, so it works live. It finds all seven raises and adds nine he
-didn't make ("jumps", "picked", "or" ...). From one take, so treat it as his manner, not his script.
+never at the start of a line. The rule does that from the track's pauses, so it works live. It found all seven raises and added nine he
+didn't make ("jumps", "picked", "or" ...); since b12 most of those are gone (5.5). From one take, so treat it as his manner, not his script.
 
 **Lips** (`tools/blender/lip_keys.py`), three keys for what the others couldn't do:
 
@@ -775,6 +775,54 @@ jaw jerk 80 and 91 m/s3, rounded protrusion 2.5 and 1.9 mm (he rounds less than 
 **Lines and shade.** The brow ridge and the cheek beside the fold come from his scan ([pipeline](../art/pipeline.md)). A third of the
 crow's feet and the fold now shows at rest, they deepen with a wide or lifted lip, and a contact shade follows the lip line
 ([client.md](client.md#skin-shading-and-lighting)).
+
+### 5.5 head-owyn-b12, the head for publishing (owyn-vwb.37)
+
+b10's shape, b11's lip keys, new skin ([pipeline](../art/pipeline.md)). Everything measured again on 2026-12-25 with the same code, except that
+b10 and b11 ran before the two changes here. mm from rest, over the whole reading (b10, b11, b12):
+
+| | rmse | bias | r | range, % of his |
+|---|---|---|---|---|
+| inner brows | 1.88, 1.82, **1.26** | 0.5, 0.5, 0.1 | 0.42, 0.43, **0.59** | 122, 121, 87 |
+| outer brows | 2.08, 2.07, **1.53** | 0.5, 0.5, 0.0 | 0.46, 0.47, **0.64** | 93, 91, 69 |
+| lip gap | 2.47, 3.28, 2.70 | -0.4, -2.1, -1.2 | 0.53, 0.50, 0.53 | 103, 111, 96 |
+| corners up | 1.54, 1.50, 1.56 | 0.2, -0.1, -0.3 | 0.31, 0.47, 0.48 | 54, 87, 85 |
+| upper lip | 1.57, 1.44, 1.48 | 0.5, 0.1, -0.1 | 0.22, 0.31, 0.30 | 120, 132, 126 |
+| lower lip | 3.16, 3.01, 2.94 | 1.5, 1.0, 0.9 | 0.51, 0.53, 0.57 | 78, 97, 89 |
+| chin | 2.48, 2.18, 2.05 | 1.4, 0.9, 0.9 | 0.34, 0.40, 0.44 | 88, 101, 82 |
+| width | 2.43, 2.66, 2.77 | 0, -1.0, -1.0 | 0.53, 0.52, 0.54 | 94, 96, 104 |
+
+- **Fewer brow raises.** A raise now needs its word said with weight: loudness over the first 0.3 s from 0.32 (none) to 0.42 (all) of full. Of the nine he didn't
+  make, "bob", "or", "let" and "oh" stay; of his seven, "chose" (0:37) is lost. The thresholds come from this one reading.
+- **"h"** takes 0.75 of the next vowel's shape, not 0.5: lip gap on "h" -5.6 to -3.5 mm off his. At 1 the mouth opened too early (clips within 20 ms 86 to 83 %).
+- **Not moved, and why:** changing the table for "oh", the open vowels or ch/sh by hand (jaw, drop, lower, spread, cover) made the reading's total error larger in
+  every case tried on the response model: the fit already sits at the best compromise, so what is left needs something the table can't say.
+- **Section 4** is unchanged from b11: p/b/m 100 %, f/v 95.5 %, ch/sh 95.2 %, clips within 20 ms 86 %.
+
+**Largest gaps left** (his, ours): "judge" upper lip (-0.5, 2.9); "for" lower lip (-0.7, 6.5); "five" lip gap (6.7, 2.7) and width (3.3, -1.2); "oh" lip gap (5.1, -0.4);
+"chose" lower lip (-5.2, -0.5). In the expressions: open smiles (below), and raised inner brows go too high (encouraging listener 6.3, 8.1; confused 5.2, 7.3;
+sheepish 4.3, 6.2).
+
+**Smile presets on b12** ([Face pulls](client.md#face-pulls)), corner out / up at the strongest moment, and the lip gap:
+
+| | Owyn, in his video | Owyn's pulls (in b12) | b9 default | Video match | Midpoint |
+|---|---|---|---|---|---|
+| warm | 5.2 / 7.7, -0.5 | 2.0 / 2.8, 0.2 | 4.3 / 5.4, -0.2 | 5.2 / 10.3, 1.6 | 4.3 / 5.5, -0.3 |
+| polite | 2.5 / 4.6, -0.7 | 1.4 / 1.9, -0.4 | 2.2 / 3.3, -0.2 | 2.4 / 4.6, 0 | 1.9 / 2.8, -0.3 |
+| amused | 7.2 / 9.3, 6.0 | 2.6 / 3.0, -0.8 | 6.1 / 8.3, -0.5 | 6.3 / 11.0, 1.1 | 4.6 / 5.1, -0.7 |
+| grin | 7.0 / 7.4, 10.5 | 1.1 / 2.0, 3.9 | 5.8 / 6.8, 1.6 | 6.7 / 8.9, 2.3 | 3.3 / 3.7, 1.8 |
+| interested | 2.3 / 4.4, -0.7 | 1.1 / 1.3, -0.2 | 1.4 / 2.0, -0.1 | 1.3 / 2.0, 0.9 | 1.5 / 1.6, 0 |
+| sheepish | 1.9 / 3.4, -0.5 | 1.8 / 2.0, -0.7 | 2.5 / 3.0, -0.6 | 1.6 / 1.9, -0.7 | 2.2 / 2.0, -0.7 |
+| proud | 7.6 / 7.8, 7.7 | 2.7 / 2.5, -0.6 | 6.1 / 6.7, -0.3 | 6.0 / 9.7, 0.6 | 5.3 / 4.8, -0.7 |
+| agreement | 3.7 / 6.8, -0.6 | 1.4 / 2.4, 0 | 3.4 / 4.3, -0.1 | 4.2 / 8.5, 0.3 | 2.9 / 4.2, 0.2 |
+| listening | 0.9 / 0.8, -0.4 | 0.3 / 0.7, -0.4 | 0.8 / 0.8, -0.4 | 0.1 / 0.5, -0.4 | 0.6 / 0.8, -0.5 |
+| **mean miss of the corners, mm** | | 4.7 | 1.7 | 1.7 | 3.0 |
+| range out / up, % of his | | 50 / 45 | 85 / 85 | 102 / 120 | 74 / 65 |
+
+By the numbers **b9 default** is the nearest without overdoing it: Video match is as close on average but lifts warm, amused and agreement 2 to 3 mm too far and parts the lips.
+Owyn chose his own pulls after seeing them (2026-12-25), so b12 has those. No preset opens the smiles.
+
+One preset is measured with `npm run overlay -- --clips expressions --heads b12 --preset b9 --numbers` (clay only, nothing written to the share).
 
 ## 6. Steps (beads under owyn-vwb)
 

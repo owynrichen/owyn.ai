@@ -43,8 +43,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   this skin; b10 does.
 - `head-owyn-b10` (b9 + Owyn's own face pulls, on b8's skin; owyn-vwb.32): review owyn-8yo; clay before/after in
   `owyn.ai-assets/review/head-owyn-b10/`.
-- `head-owyn-b11` (b10 + arched and lowered lips, raised brows on phrases, brow ridge and fold from the scan; owyn-vwb.35): review owyn-259,
-  b10 against b11 in `owyn.ai-assets/review/video-overlay/`.
+- **`head-owyn-b12`, the candidate to go live** (b10's shape, b11's lips, his lip and eye lines; owyn-vwb.37): review owyn-9ah.110, over his videos in
+  `owyn.ai-assets/review/video-overlay/`. Passes every blocking realism check. `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
 - His head over his own videos, with notes and gaps in mm (owyn-vwb.30, `docs/architecture/lipsync-spec.md` 5.3): review owyn-vwb.33 in
   `owyn.ai-assets/review/video-overlay/`. The gaps to fix are owyn-vwb.34.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
@@ -56,8 +56,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
 - Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac, a loop tunes knobs and stops for Owyn, and
-  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b10 and b11 fail three blocking checks each: beard height, and
-  two of skin detail that sit near their limits.
+  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b12 passes every blocking check;
+  b10 and b11 fail two each, on skin detail.
 
 ## Waiting on Owyn
 
