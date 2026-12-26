@@ -381,7 +381,7 @@ then refined on the loudness envelope (live) or taken from MFA (pre-baked).
 |---|---|---|---|
 | mean abs, ms (bias) | 47.8 (+44) | 21.5 (-1) | 19.5 (-4) |
 
-**Tier A (owyn-vwb.10, .12-.15).** `head.glb` is a9 (ARKit mouth keys); a10 has the separate lip and tongue keys of
+**Tier A (owyn-vwb.10, .12-.15).** `head.glb` was then a9 (ARKit mouth keys); a10 has the separate lip and tongue keys of
 owyn-vwb.11. Each cell is all / live.
 
 | metric | target | baseline, a9 | after timing, a9 | tier A, a9 | tier A, a10 |
@@ -436,7 +436,8 @@ Old and new keys and client on the same 32 clips (`she-judge` is new), all / liv
 
 The misses are next to a bilabial, which wins: "of pickled" and "give me" (V before P and M) and "I'm just" (JH after M).
 Slightly worse: the jaw follows loudness a little less (it holds still for f/v and ch/sh), and fewer pre-baked clips are
-within 20 ms. a9 (`head.glb`) has no tuck key, so its f/v doesn't change.
+within 20 ms. a9 (`head.glb` until b12) has no tuck key, so its f/v doesn't change. The live head b12 has one; against a9 the CI smoke
+waives two numbers: jaw jerk rms 82 → 91.2 m/s^3 and rounded protrusion 2.2 → 1.86 mm (`data/art/live-head.json`).
 
 **Fitted to Owyn (owyn-vwb.18).** The per-sound table now comes from his reading (5.1); the old one stays as
 `lipProfile=generic`, and this first fit as `owyn-1` (4.3). Geometry on the same 32 clips, all / live:

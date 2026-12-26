@@ -4,13 +4,13 @@ Last reviewed: 2026-12-25
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-<!-- live-head -->Live head: `head-owyn-a9` (sha256 `13fa74d6192a`, since 2026-12-23), as `public/models/head.glb`.<!-- /live-head -->
+<!-- live-head -->Live head: `head-owyn-b12` (sha256 `cf21247c6797`, since 2026-12-26), as `public/models/head.glb`.<!-- /live-head -->
 Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)).
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; the publish candidate) are the current candidates. The per-head sections below are a history, written when each was a
-candidate. a9 is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates. The per-head sections below are a history, written when each was a
+candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
 Head/*.HEIC (NAS, read-only) → sips → Head/jpg/ → Blender on the art PC (free landmark-fit head now, Scaniverse scan + MPFB2 wrap next, FaceBuilder as paid fallback; ARKit/viseme shape keys)
@@ -374,7 +374,7 @@ Owyn on b11: a better mouth, but the nose too wide at the top and the skin under
 
 The client adds relief to those lines ([client.md](../architecture/client.md#skin-shading-and-lighting)). GLB 3.82 MB, sha256 `cf21247c6797`.
 
-**Suite** (`realism:full`, 54 checks, same code; a9 is the live head):
+**Suite** (`realism:full`, 54 checks, same code; a9 was the live head then):
 
 | | a9 | b10 | b12 |
 |---|---|---|---|

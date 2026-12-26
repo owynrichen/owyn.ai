@@ -584,8 +584,8 @@ file changes; CI fails when head, record, baseline and docs don't belong togethe
    lines in [STATUS](../STATUS.md) and [pipeline.md](pipeline.md). If anything fails, everything goes back.
 5. Read the diff and commit all of it together. The command never commits, pushes or deploys.
 
-a9 was published before the gate, so its record has no checks. It fails blocking checks today; a new head must pass them or
-carry waivers, and must not lose anything a9 passes.
+a9 was published before the gate. b12, the first head published through it, passes every blocking check; its two waivers
+are CI smoke lip-sync numbers (jaw jerk, rounded protrusion), accepted by Owyn.
 
 ## Compute and cost
 

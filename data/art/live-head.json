@@ -1,12 +1,235 @@
 {
- "head": "head-owyn-a9",
- "sha256": "13fa74d6192a48db641d1ee6b7699a79d24f37b8a8512af36c52b8718f8ed7ff",
- "date": "2026-12-23T00:00:00.000Z",
- "run": null,
- "suite": 0,
- "checks": {},
- "waivers": {},
+ "head": "head-owyn-b12",
+ "sha256": "cf21247c6797e2995eafb5b9333e796be9534c974a9eed544569a332069c227f",
+ "date": "2026-12-26T01:29:46.770Z",
+ "run": "full-202612252310-head-owyn-b12",
+ "suite": 2,
+ "checks": {
+  "skin.pores": [
+   -0.3003,
+   true
+  ],
+  "skin.modelling": [
+   -0.1535,
+   true
+  ],
+  "skin.redBlotch": [
+   -0.4877,
+   true
+  ],
+  "skin.saturation": [
+   -0.126,
+   true
+  ],
+  "skin.regionTone": [
+   2.6949,
+   true
+  ],
+  "skin.bakedShade": [
+   1.1835,
+   true
+  ],
+  "skin.asymmetry": [
+   1.0309,
+   true
+  ],
+  "skin.seams": [
+   2.8174,
+   true
+  ],
+  "skin.periocular.block": [
+   0.0154,
+   true
+  ],
+  "skin.periocular.chroma": [
+   2.343,
+   true
+  ],
+  "skin.periocular.outlier": [
+   0.0435,
+   true
+  ],
+  "skin.perioral.block": [
+   0.0086,
+   true
+  ],
+  "skin.perioral.chroma": [
+   1.9772,
+   true
+  ],
+  "skin.perioral.outlier": [
+   0,
+   true
+  ],
+  "skin.lips.block": [
+   0,
+   true
+  ],
+  "skin.lips.chroma": [
+   3.9886,
+   true
+  ],
+  "skin.lips.outlier": [
+   0.0159,
+   true
+  ],
+  "skin.lips.bare": [
+   0.0112,
+   true
+  ],
+  "skin.lids.detail": [
+   -0.4355,
+   true
+  ],
+  "skin.underEye.detail": [
+   -0.0201,
+   true
+  ],
+  "skin.crowsFeet.detail": [
+   -0.2453,
+   true
+  ],
+  "skin.canthus.detail": [
+   -0.118,
+   true
+  ],
+  "skin.corners.detail": [
+   -0.377,
+   true
+  ],
+  "skin.lips.detail": [
+   -0.3785,
+   true
+  ],
+  "skin.lipBorder.detail": [
+   -0.4128,
+   true
+  ],
+  "skin.underBeard.detail": [
+   -0.3352,
+   true
+  ],
+  "skin.eyes.even": [
+   -0.5108,
+   true
+  ],
+  "skin.eyes.match": [
+   0.4949,
+   true
+  ],
+  "skin.canthus.match": [
+   0.7433,
+   true
+  ],
+  "beard.strands": [
+   0.5413,
+   true
+  ],
+  "beard.contrast": [
+   -0.2507,
+   true
+  ],
+  "beard.height": [
+   1.0659,
+   false
+  ],
+  "beard.outline": [
+   0.3407,
+   true
+  ],
+  "beard.edgeWidth": [
+   4.1778,
+   true
+  ],
+  "beard.edgeSpecks": [
+   5.6781,
+   true
+  ],
+  "beard.edgeJag": [
+   3.7163,
+   false
+  ],
+  "beard.contactShadow": [
+   0.6757,
+   false
+  ],
+  "beard.coverage": [
+   0.1734,
+   false
+  ],
+  "hair.scalpGap": [
+   11.4441,
+   true
+  ],
+  "hair.sideburn": [
+   1,
+   false
+  ],
+  "eyes.aperture": [
+   0.0309,
+   true
+  ],
+  "eyes.lidEdge": [
+   0.2041,
+   true
+  ],
+  "mouth.hole": [
+   0,
+   true
+  ],
+  "mouth.innerLift": [
+   0,
+   true
+  ],
+  "shape.nme": [
+   0.0627,
+   true
+  ],
+  "perc.lpips.skin": [
+   0.2231,
+   true
+  ],
+  "perc.lpips.beard": [
+   0.4384,
+   true
+  ],
+  "perc.lpips.eyes": [
+   0.3147,
+   true
+  ],
+  "perc.dists.face": [
+   0.2112,
+   true
+  ],
+  "perc.dists.beard": [
+   0.2522,
+   true
+  ],
+  "perc.dists.cheek": [
+   0.1886,
+   true
+  ],
+  "hist.cheek": [
+   0.6112,
+   true
+  ],
+  "hist.jaw": [
+   3.2971,
+   true
+  ],
+  "hist.moustache": [
+   4.5929,
+   true
+  ]
+ },
+ "waivers": {
+  "lipsync.jaw jerk rms m/s3": "Owyn accepted on 2026-12-25 (owyn-9ah.110); b13 brings it back in band",
+  "lipsync.rounded protrusion mm": "Owyn accepted on 2026-12-25 (owyn-9ah.110); flatter rounded lips come from the b11 mouth he chose"
+ },
  "override": null,
- "approval": null,
- "note": "Published before the gate (375f391)."
+ "approval": {
+  "bead": "owyn-9ah.110",
+  "date": "2026-12-26T01:08:44Z",
+  "reason": "approved (Owyn 2026-12-25): publish b12"
+ }
 }

@@ -8,7 +8,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - Voice and typed conversation, session protocol 3: Flux streaming STT with a Nova-3 fallback, Gemma 4 with a DeepSeek
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
-- <!-- live-head -->Live head: `head-owyn-a9` (sha256 `13fa74d6192a`, since 2026-12-23), as `public/models/head.glb`.<!-- /live-head -->
+- <!-- live-head -->Live head: `head-owyn-b12` (sha256 `cf21247c6797`, since 2026-12-26), as `public/models/head.glb`.<!-- /live-head -->
 - Lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
@@ -16,6 +16,10 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - Persona v2, knowledge retrieval, tools with SearXNG search (`docs/architecture/tools.md`, `knowledge.md`).
 - Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile and ntfy
   alerts are off until their keys are added (`docs/architecture/security.md`).
+
+`head-owyn-b12` (b10's shape, b11's lips, his lip and eye lines) is on `main`, approved on owyn-9ah.110; it reaches
+owyn.ai with the next promote. Two lip-sync numbers are waived (jaw jerk, rounded protrusion; `data/art/live-head.json`);
+b13 is to bring jaw jerk back in band. `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
@@ -43,8 +47,6 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
   this skin; b10 does.
 - `head-owyn-b10` (b9 + Owyn's own face pulls, on b8's skin; owyn-vwb.32): review owyn-8yo; clay before/after in
   `owyn.ai-assets/review/head-owyn-b10/`.
-- **`head-owyn-b12`, the candidate to go live** (b10's shape, b11's lips, his lip and eye lines; owyn-vwb.37): review owyn-9ah.110, over his videos in
-  `owyn.ai-assets/review/video-overlay/`. Passes every blocking realism check. `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
 - His head over his own videos, with notes and gaps in mm (owyn-vwb.30, `docs/architecture/lipsync-spec.md` 5.3): review owyn-vwb.33 in
   `owyn.ai-assets/review/video-overlay/`. The gaps to fix are owyn-vwb.34.
 - `head-owyn-b1` (scan-based): owyn-9ah.55.
