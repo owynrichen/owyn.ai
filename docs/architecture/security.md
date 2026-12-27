@@ -173,6 +173,9 @@ a Permissions-Policy (camera and microphone for this origin only) and `Cross-Ori
 - **Connections**: this origin, `blob:`/`data:` and `http://127.0.0.1:*` (the kiosk agent).
 - **The two camera workers are the one exception** (look-at and face covering): MediaPipe's loader is run as text, so each worker's own file is served with
   a policy that allows `unsafe-eval` but nothing outside this origin.
+- **The asset cache's service worker** (`/sw.js`) is served with `default-src 'none'; connect-src 'self'`. It keeps only
+  public files the server marked immutable, never an API answer, the socket or anything about a visitor
+  ([client.md, "Asset caching"](client.md#asset-caching)).
 - **Plain http** that arrives through Cloudflare is redirected to https (308), for our own hosts only.
 
 After changing the headers or anything the client loads, run `npx tsx scripts/check-csp.ts http://127.0.0.1:3000` against a

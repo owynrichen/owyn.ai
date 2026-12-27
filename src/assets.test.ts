@@ -16,7 +16,7 @@ describe('asset URLs', () => {
 
   it('is used by every module that loads a file from public/', () => {
     const dirs = readdirSync('public', { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
-    const path = new RegExp(`(['"\`]/|\\$\\{(m\\.)?base\\})(${dirs.join('|')}|wasm)/|_URL\\b|info\\.url|src\\.url`);
+    const path = new RegExp(`(['"\`]/|\\$\\{(m\\.)?base\\})(${dirs.join('|')}|wasm)/|_URL\\b|\\broomUrl\\(|info\\.url|src\\.url`);
     const load = /\b(fetch|loadAsync|createFromOptions)\(/;
     const missing = (readdirSync('src', { recursive: true }) as string[])
       // head.ts only names head URLs; avatar.ts loads them

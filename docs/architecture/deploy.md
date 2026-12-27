@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -72,6 +72,19 @@ scan of the built image passes, then signs the pushed digest with cosign
 ([security.md](security.md#supply-chain-githubworkflows)). `security.yml` scans for secrets and vulnerable packages
 ([security.md](security.md#supply-chain-githubworkflows)). The
 package must be public so the cluster pulls it without `imagePullSecrets`.
+
+## Edge caching (Cloudflare)
+
+The origin sets the cache headers ([client.md, "Asset caching"](client.md#asset-caching)). Cloudflare caches only some
+file types by default, not `.glb`, `.hdr`, `.wasm`, `.onnx`, `.tflite` or `.task`, so those come from home on every
+first visit until the zone has a Cache Rule (dashboard: Caching > Cache Rules; nothing in this repo can set it, the
+cluster's token is for Workers AI only):
+
+- When: `(http.host eq "owyn.ai" and (starts_with(http.request.uri.path, "/assets/") or starts_with(http.request.uri.query, "v=")) and not starts_with(http.request.uri.path, "/api/"))`
+- Then: **Eligible for cache**; Edge TTL "Use cache-control header if present, bypass cache if not"; Browser TTL
+  "Respect origin"; leave the cache key as it is (it includes the query string).
+
+Check with `curl -sI 'https://owyn.ai/<path>?v=<hash from /asset-manifest.json>'`: `cf-cache-status: HIT` the second time.
 
 ## GitOps flow
 

@@ -681,6 +681,43 @@ them to talk; when nobody is there he idles naturally.
 Privacy: face presence only (box size, position, a rough yaw), no identification, nothing stored or sent
 ([security.md](security.md#camera-srccamera-client-only)).
 
+## Asset caching
+
+Everything under `public/` (heads, body, HDRIs, rooms, fillers, textures, VAD and vision models) and the MediaPipe WASM
+is versioned by content, so a returning visitor downloads none of it again and a changed file is fetched at once.
+
+- **Build** (`server/src/asset-build.ts`, run by `vite.config.ts`): a hash of every file goes into the client
+  (`__ASSET_MANIFEST__`) and into `dist/asset-manifest.json`; files that shrink get a `.br` copy.
+- **Client**: every load goes through `asset(url)` (`src/assets.ts`), which adds `?v=<hash>`. A new file under `public/`
+  needs nothing else; a new loader must call it (`src/assets.test.ts` looks for ones that don't). Dev has no versions.
+- **Server** (`server/src/static.ts`):
+
+  | Request | `Cache-Control` |
+  | --- | --- |
+  | `?v=` matching the file, and `/assets/` (Vite's hashed names) | `public, max-age=31536000, immutable` |
+  | `?v=` not matching (a page from before or after a deploy) | `no-cache` |
+  | HTML, `/sw.js`, `/asset-manifest.json` | `no-cache` |
+  | anything else without `?v=` (old URLs keep working) | `public, max-age=300` |
+
+  Every file has an `ETag` and `Last-Modified` and answers 304; `.br` copies are sent to browsers that accept brotli.
+- **Service worker** (`src/sw.ts`, built to `/sw.js`): keeps versioned files and `/assets/*.wasm` in Cache Storage, so they
+  survive the HTTP cache's eviction. It stores only answers marked immutable, never pages, `/api/`, `/ws` or
+  `/metrics`; a new version replaces the old one, versions the build no longer lists are pruned, and past 200 MB the
+  oldest go. `src/asset-cache.ts` registers it.
+- **Kill switch**: `?nosw=1` unregisters the worker and empties its cache. To remove it from everyone, ship an `sw.js`
+  that unregisters itself (it is never cached).
+
+Measured in headless Chrome over a 20 Mbit/s proxy, `?camera=1` (2026-12-27):
+
+| | Before | After |
+| --- | --- | --- |
+| First visit, downloaded | 15.7 MB | 6.1 MB |
+| First visit, head loaded | 3.9 s | 2.6 s |
+| Second visit, downloaded | 4.5 MB | 0 MB (page revalidated, 304) |
+| Second visit, head loaded | 2.3 s | 0.4-0.7 s |
+
+After a deploy with a changed `head.glb`, the next visit fetched only the new head and the new script (3.1 MB).
+
 ## Debug and privacy
 
 All parameters below are settings ([settings.md](settings.md)): also saved per device from the menu.

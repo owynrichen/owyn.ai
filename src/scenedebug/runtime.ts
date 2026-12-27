@@ -346,7 +346,7 @@ export class SceneRuntime {
   private loadPlate(id: string) {
     let p = this.plates.get(id);
     if (!p) {
-      p = new THREE.TextureLoader().loadAsync(roomUrl(id)).then((t) => {
+      p = new THREE.TextureLoader().loadAsync(asset(roomUrl(id))).then((t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         return t;
       });

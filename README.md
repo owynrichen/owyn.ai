@@ -58,7 +58,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `src/` | Browser client (Vite, TypeScript, three.js) |
 | `server/` | Session server (`server/src`) and its tests |
 | `shared/` | Session protocol and types used by both |
-| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and room pictures (`npm run rooms:bake`) |
+| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and room pictures (`npm run rooms:bake`); all versioned and cached ([Asset caching](docs/architecture/client.md#asset-caching)) |
 | `config/` | Guardrails, tool prompt and default persona |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |
