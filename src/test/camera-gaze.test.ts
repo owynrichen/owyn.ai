@@ -5,6 +5,7 @@ import { loadCalibration } from '../camera/calibration';
 import type { FaceSample } from '../camera/camera';
 import { CameraGaze } from '../camera/camera';
 import { CameraEnvControl } from '../camera/env-control';
+import type { FaceCover } from '../vision';
 import { CameraDebugWindow, DEFAULT_CAMERA_CONFIG, GazeMarker } from '../camera';
 import type { WorkerIn, WorkerOut } from '../camera/detector.worker';
 import { fakeContext } from './fake-webgl';
@@ -426,6 +427,21 @@ describe('camera debug window', () => {
     expect(w.el.style.left).toBe(`${innerWidth - 40}px`);
     new CameraDebugWindow((await open()).cam, new Calibrator(await started(), () => null!));
     expect(document.querySelectorAll('#camdbg-css')).toHaveLength(1);
+  });
+
+  it('runs the covered picture preview only while the window is open and unfolded', async () => {
+    const { $, w } = await open();
+    const cover = { state: 'ready', error: '', load: vi.fn(), take: vi.fn(async () => ({ url: 'blob:x', width: 1, height: 1, ms: 1, gone: false, areas: [], discard: vi.fn() })) };
+    w.attachCover(cover as unknown as FaceCover, () => ({ video: {} as ImageBitmapSource, recent: [] }));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(cover.take).not.toHaveBeenCalled();
+    w.visible = true;
+    await vi.advanceTimersByTimeAsync(1);
+    expect(cover.take).toHaveBeenCalledTimes(1);
+    $('[data-collapse]').click();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(cover.take).toHaveBeenCalledTimes(1);
+    w.visible = false;
   });
 
   it('shows the camera env controls and thumbnail', async () => {

@@ -754,6 +754,10 @@ export function initApp(root: HTMLElement) {
   });
   // camera debug window + viewport gaze marker: only with ?debug=1, ?camdebug=1 or the panel's explicit toggle
   // camdebug: auto = on with ?debug=1
+  // the camera debug window's preview of what would be sent (src/camera/cover-panel.ts), and checks: a FaceCover of its
+  // own, the visitor's is in startLooking
+  const faceCover = store.bool('vision') ? new FaceCover({ enabled: true }) : null;
+  if (debug && faceCover) Object.assign(window, { __owynCover: faceCover }); // checks
   let camWin: CameraDebugWindow | null = null;
   let gazeMarker: GazeMarker | null = null;
   const camDebugOn = () => (store.bool('camdebug') ?? debug) && camera.status === 'on';
@@ -761,6 +765,7 @@ export function initApp(root: HTMLElement) {
     if (camDebugOn() && !camWin) {
       camWin = new CameraDebugWindow(camera, calibrator);
       if (camEnv) camWin.attachEnv(camEnv);
+      if (faceCover) camWin.attachCover(faceCover, () => (look?.open ? null : camera.forPicture()), avatar.tier() === 'low' || matchMedia('(pointer: coarse)').matches);
       gazeMarker = new GazeMarker();
       avatar.addOverlay(gazeMarker.group);
     }
@@ -872,8 +877,6 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynGestures: avatar.gestures }); // tools/body/gestures.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
-  // a FaceCover of its own for checks; the visitor's is in startLooking
-  if (debug && store.bool('vision')) Object.assign(window, { __owynCover: new FaceCover({ enabled: true }) });
   if (camCfg.autoStart) void camera.autoStart();
 
   function startLooking() {

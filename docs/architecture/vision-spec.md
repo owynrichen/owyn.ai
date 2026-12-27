@@ -7,7 +7,7 @@ people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (rec
 
 **Status: phases 1a, 1b and 2 are built and off.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and meets
 its release threshold; real phones are still to be timed. 1b is the server part of describing people (`VISION=off`): [protocol](session-protocol.md#looking-at-a-picture),
-[controls and eval results](security.md#pictures-serversrcvision). 2 is the web page: [notice, covered preview, sending and indicators](client.md#what-do-you-see-srcvisionlookts), also behind a client setting, not yet tried on real phones. Everything else here is still a proposal. While it is off, no camera image leaves the device and there is no face recognition
+[controls and eval results](security.md#pictures-serversrcvision). 2 is the web page: [notice, covered preview, sending and indicators](client.md#what-do-you-see-srcvisionlookts), also behind a client setting, not yet tried on real phones. With `?debug=1&vision=1` the camera debug window [previews the covered picture](client.md#covered-picture-preview). Everything else here is still a proposal. While it is off, no camera image leaves the device and there is no face recognition
 ([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
 (section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
 

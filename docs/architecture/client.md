@@ -679,7 +679,7 @@ flowchart LR
   6 ms" line, and a red crosshair where the eyes aim (`projectToImage`, the
   inverse of the mapping: on the target's eyes when the maths is right). Stats: detections/s, ms per detection,
   faces, target and state, its distance from the camera, the config, the eyes' on-screen position and the target's
-  off-axis angle. Sliders for fov/x/y/z and a flip toggle change the config live; "copy URL params" copies the
+  off-axis angle. With `?vision=1`, the [covered picture preview](#covered-picture-preview). Sliders for fov/x/y/z and a flip toggle change the config live; "copy URL params" copies the
   `?camera=1&camfov=...` query for the kiosk (`cameraQuery`). With it, the 3D view shows a ring 0.3 m in front of the
   eyes on the gaze line plus a ray from each eye (`viewport-marker.ts`). All drawn in the page only.
 - **Cost**: in headless Chrome on the dev Mac, ~12 ms per detection on the CPU at 320x240, 11-12 detections/s: about
@@ -710,6 +710,7 @@ flowchart LR
 
 Phase 1a of [vision-spec.md](vision-spec.md#4-what-is-sent) (owyn-5v7.29): takes one frame and covers every face in it, on the device. It sends nothing
 itself; [What do you see?](#what-do-you-see-srcvisionlookts) does. `?debug=1&vision=1` puts an unloaded `FaceCover` of its own on `window.__owynCover` for checks.
+The camera debug window has a [preview](#covered-picture-preview) with a `FaceCover` of its own.
 
 ```mermaid
 flowchart LR
@@ -784,6 +785,20 @@ stateDiagram-v2
   does (`data-pictures`, `allowPictures`).
 
 Nothing is stored or logged. To try it, run a server with `VISION=on` on your own machine and open `?vision=1`; prod stays off.
+
+#### Covered picture preview
+
+With the `vision` setting on, the camera debug window has a "what would be sent" panel (`src/camera/cover-panel.ts`, owyn-5v7.39): the JPEG `FaceCover`
+made from the current frame, shown as it would be sent (not mirrored like the feed above it), with what was covered outlined by kind: face found, face
+the camera tracked in the last second, whole head (from the person outline, for anyone without a clearly found face) and tapped spot. The person
+outline itself isn't drawn: the public API only gives the areas covered. Below: detector state, size, find-and-cover and total time, or why there is no
+picture ("too dark" included). If the detectors fail there is no picture and only "take" loads them again.
+
+- **Refresh**: "auto" takes a new one 1.5 s after the last (5 s on phones and the low tier), and never less than twice the last run's time; "take" takes
+  one now. Runs never overlap. Tapping the picture covers that spot and turns "auto" off so it stays.
+- **Local only**: nothing is sent or stored. A picture lives only while on screen and is discarded on the next one, and when the window is closed or
+  collapsed, the panel unticked or the tab hidden; then nothing runs. It also takes none while the visitor's "What do you see?"
+  dialog is open.
 
 Privacy: apart from that one approved picture, frames, images, detections and the camera environment map never leave the browser (see
 [security.md](security.md#camera-srccamera-client-only)). The disclosure panel and the About text say so.

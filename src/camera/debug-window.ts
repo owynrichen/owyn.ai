@@ -7,6 +7,8 @@ import { cameraQuery, projectToImage } from './debug-math';
 import { offAxisDeg } from './calibration';
 import type { Calibrator } from './calibrate-flow';
 import type { CameraEnvControl } from './env-control';
+import { CoverPanel, type CoverSource } from './cover-panel';
+import type { FaceCover } from '../vision';
 
 const CSS = `
 .camdbg { position: fixed; left: 8px; bottom: 8px; width: 320px; z-index: 70; background: rgba(10, 12, 14, 0.88); color: #dfe; font: 11px/1.35 ui-monospace, Menlo, monospace; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.5); user-select: none; }
@@ -15,7 +17,10 @@ const CSS = `
 .camdbg header button, .camdbg .row button { font: inherit; color: inherit; background: rgba(255,255,255,.12); border: 0; border-radius: 4px; padding: 1px 6px; cursor: pointer; }
 .camdbg header button[aria-pressed="true"] { background: #2a6; }
 .camdbg canvas { display: block; width: 100%; }
-.camdbg .body { padding: 4px 6px 6px; }
+.camdbg .shot { position: relative; overflow: hidden; margin-top: 4px; }
+.camdbg .shot img { display: block; width: 100%; cursor: crosshair; }
+.camdbg .areas i { position: absolute; box-sizing: border-box; border: 1px solid; pointer-events: none; }
+.camdbg .body { padding: 4px 6px 6px; max-height: calc(100vh - 80px); overflow-y: auto; }
 .camdbg.collapsed .body { display: none; }
 .camdbg pre { margin: 4px 0; white-space: pre-wrap; }
 .camdbg label { display: grid; grid-template-columns: 44px 1fr 44px; gap: 4px; align-items: center; }
@@ -118,7 +123,10 @@ export class CameraDebugWindow {
         el.querySelectorAll('[data-size]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       }),
     );
-    el.querySelector('[data-collapse]')!.addEventListener('click', () => el.classList.toggle('collapsed'));
+    el.querySelector('[data-collapse]')!.addEventListener('click', () => {
+      el.classList.toggle('collapsed');
+      this.syncCover();
+    });
     this.draggable(el.querySelector('header')!);
   }
 
@@ -139,6 +147,19 @@ export class CameraDebugWindow {
       env.light.setStrength(Number(k.value));
       (k.nextElementSibling as HTMLOutputElement).value = Number(k.value).toFixed(2);
     });
+  }
+
+  private cover: CoverPanel | null = null;
+
+  /** Adds the "what would be sent" panel (the `vision` setting). `slow`: a phone, so pictures come less often. */
+  attachCover(cover: FaceCover, source: CoverSource, slow = false) {
+    this.cover = new CoverPanel(cover, source, slow);
+    this.el.querySelector('.body')!.append(this.cover.el);
+    this.syncCover();
+  }
+
+  private syncCover() {
+    if (this.cover) this.cover.active = this.visible && !this.el.classList.contains('collapsed');
   }
 
   private drawEnv() {
@@ -184,6 +205,7 @@ export class CameraDebugWindow {
 
   set visible(v: boolean) {
     this.el.hidden = !v;
+    this.syncCover();
   }
   get visible() {
     return !this.el.hidden;

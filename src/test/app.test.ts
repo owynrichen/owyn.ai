@@ -208,6 +208,7 @@ vi.mock('../camera', async (actual) => {
     CameraDebugWindow: class {
       visible = false;
       attachEnv = vi.fn();
+      attachCover = vi.fn();
       draw = vi.fn();
       constructor() {
         h.camDebug = this;
@@ -382,6 +383,21 @@ describe('startup', () => {
     Reflect.deleteProperty(window, '__owynCover');
     await start(query);
     expect(w.__owynCover?.state).toBe(state);
+  });
+
+  it.each([
+    ['?debug=1', 0],
+    ['?debug=1&vision=1', 1],
+  ])('gives the camera debug window the covered picture preview with vision on: %s', async (query, calls) => {
+    await start(query);
+    h.camera.become('on');
+    expect(h.camDebug.attachCover).toHaveBeenCalledTimes(calls);
+    if (!calls) return;
+    const [cover, source, slow] = h.camDebug.attachCover.mock.calls[0];
+    expect(cover.state).toBe('idle');
+    h.camera.forPicture = () => null;
+    expect(source()).toBeNull();
+    expect(slow).toBe(false);
   });
 
   it('renders the shell with defaults: no debug overlay, captions hidden, buttons waiting for the server', async () => {
