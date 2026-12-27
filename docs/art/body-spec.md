@@ -177,8 +177,8 @@ points as a rigid object with shape keys. Bones on the whole head would mean cha
 body needs no photo or scan colour: the colour along the ring, taken from the approved head, carried down smoothly, plus the
 shared pore tile. The ring's colours are written into the head file at build, so a new head brings its own.
 
-**Beard.** The neckline stays 14 mm behind the jawline, so the visible neck between beard and collar is bare skin. The low tier's beard
-cards aren't trimmed there; they need the same cut before the body shows on that tier.
+**Beard.** The neckline stays 14 mm behind the jawline, so the visible neck between beard and collar is bare skin. Every tier draws the beard as
+strands (low since owyn-9ah.124), which follow that neckline.
 
 ## 6. Clothes
 
