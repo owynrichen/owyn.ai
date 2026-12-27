@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HAIR_LOOK } from './hairlook';
-import { applyLook, growStrands, makeStrands, RootMorph } from './strands';
+import { loadMeshes } from '../tools/lipsync/geom';
+import { applyLook, atlasCards, eyeMid, growStrands, HIDDEN, KIND, makeStrands, NOSE_HALF, RootMorph, STRANDS_BY_TIER } from './strands';
 
 /** A 10 x 10 cm patch facing +z in quantised-style local units, full beard on the left half, with a jaw-like morph. */
 function patch(scale = 0.16) {
@@ -106,5 +107,40 @@ describe('beard strands', () => {
     expect(s.mesh.visible || s.under.visible).toBe(false);
     s.dispose();
     expect(head.children).toHaveLength(0);
+  });
+});
+
+describe('the moustache under the nose (owyn-9ah.122)', () => {
+  it('draws no hair rooted or ending above its cards, or sticking out, under the tip of the nose', async () => {
+    const meshes = await loadMeshes('public/models/head.glb');
+    const head = meshes.get('head')!, unit = head.scale.x, mid = eyeMid(head)[0]!;
+    const set = growStrands(head, meshes.get('facial-hair'), STRANDS_BY_TIER.high)!;
+    // the moustache line: the highest card root near the midline
+    const line = Math.max(...atlasCards(meshes.get('facial-hair'), head, (col) => col === 12).filter((c) => Math.abs(c.root.x - mid) * unit < NOSE_HALF).map((c) => c.root.y));
+    const mod = new Float32Array(3 * set.count);
+    // the longest, densest moustache the sliders allow: nothing hidden comes back
+    applyLook(set, { ...HAIR_LOOK, beardLength: 2, beardMoustache: 2, beardDensity: 1, moustacheReach: 8 }, set.count, mod);
+    const morph = new RootMorph(head, set);
+    let drawn = 0, hidden = 0, ahead = 0, high = -Infinity;
+    for (let i = 0; i < set.count; i++) {
+      if (set.kind[i] !== KIND.moustache) continue;
+      const root = morph.point(i, 0);
+      if (Math.abs(root.x - mid) * unit >= NOSE_HALF) continue;
+      if (set.grow[i] === HIDDEN) {
+        hidden++;
+        expect(mod[3 * i + 1]).toBe(0);
+        continue;
+      }
+      if (!mod[3 * i + 1]) continue;
+      drawn++;
+      high = Math.max(high, root.y);
+      // tips at the reviewed look (longer sliders only push hairs further down)
+      for (const s of [0.5, 1]) ahead = Math.max(ahead, (morph.point(i, s, undefined, Math.min(set.grow[i]!, 0.42)).z - root.z) * unit);
+      high = Math.max(high, morph.point(i, 1, undefined, Math.min(set.grow[i]!, 0.42)).y);
+    }
+    expect(hidden).toBeGreaterThan(50); // the strays this head had
+    expect(drawn).toBeGreaterThan(100); // the moustache itself is still there
+    expect((high - line) * unit).toBeLessThan(0.0002);
+    expect(ahead).toBeLessThan(0.003);
   });
 });

@@ -923,6 +923,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     it), ±25 %; direction from `_beardflow` combed down (the painted flow parts on the chin); 2.8 mm tufts that share a
     lean, length and tone. The moustache takes its density, direction and trim line from the GLB's moustache cards,
     which were cleared against the lips when the head was built.
+    Under the nose tip (6 mm either side of the midline) no moustache hair is drawn where the skin faces down, or that
+    starts or ends above the highest card root (owyn-9ah.122): the cards' density reaches a few mm past them, and "down"
+    along a downward-facing surface points forward, which made long hairs stick out under the tip.
     Heads without a sideburn band (before b1) get one bridged from the temple hair to the beard. Left bare: the inside
     of the mouth (the maps cover it), the ears, and lip skin that `jawOpen` drags into the opening.
     Sparse short hairs run 9 mm past the painted edge on the cheeks and neck (`BEARD_FEATHER`), clear of the mouth.

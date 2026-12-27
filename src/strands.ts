@@ -30,6 +30,9 @@ const FRINGE_BAND = 0.013; // m of scalp behind the hairline that gets fringe st
 const CLUMP = 0.0028; // m, tufts of a few hairs
 const CONTACT_REACH = 0.008; // m the contact shadow reaches past the hair
 const MOUSTACHE_BAND = 0.008; // m above the line over the lip whose hairs can be lengthened toward it
+export const HIDDEN = -1; // `grow` of a strand that is never drawn
+export const NOSE_HALF = 0.006; // m either side of the midline: under the tip and columella
+export const NOSE_UNDER = -0.6; // normal y below which skin there is the nose's underside (or the crease right under it)
 const CONTACT = 0.07; // share of the light it takes where hair is right beside the skin
 const TEX_W = 128; // texels per row of the root texture (position, normal pairs)
 
@@ -234,16 +237,17 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
   const cards = atlasCards(facial, head, (col) => col === 12);
   const mr = 0.003 / unit;
   const cardsNear = (p: THREE.Vector3) => {
-    let w = 0, floor = Infinity;
+    let w = 0, floor = Infinity, top = -Infinity;
     const dir = new THREE.Vector3();
     for (const c of cards) {
       const k = Math.exp(-p.distanceToSquared(c.root) / (mr * mr));
+      if (Math.abs(Math.abs(c.root.x - eye[0]!) - Math.abs(p.x - eye[0]!)) * unit < 0.003) top = Math.max(top, c.root.y);
       if (Math.abs(c.tip.x - p.x) * unit < 0.0055) floor = Math.min(floor, c.tip.y);
       if (k < 0.01) continue;
       w += k;
       dir.addScaledVector(c.dir, k);
     }
-    return { w, dir: dir.normalize(), floor };
+    return { w, dir: dir.normalize(), floor, top };
   };
   const moust = new Float32Array(nv);
   let ref = 1; // the cards' typical density
@@ -328,12 +332,13 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
       n.copy(N[ids[0]]!).multiplyScalar(1 - u - v).addScaledVector(N[ids[1]]!, u).addScaledVector(N[ids[2]]!, v).normalize();
       f.copy(F[ids[0]]!).multiplyScalar(1 - u - v).addScaledVector(F[ids[1]]!, u).addScaledVector(F[ids[2]]!, v);
       const dens = mix(D);
-      let L: number, lift1: number, lift2: number, width: number, floor = -Infinity;
+      let L: number, lift1: number, lift2: number, width: number, floor = -Infinity, top = Infinity;
       if (kind === KIND.moustache) {
         const near = cardsNear(root);
         if (near.w < 0.25 * ref) continue; // a triangle can reach up under the nose
         f.copy(near.dir);
         floor = near.floor;
+        top = near.top;
         L = 0.0085 * (0.7 + 0.35 * R());
         // the lower hairs lie down along the skin, so lengthening them reaches the lip instead of standing out
         const low = root.y - floor < MOUSTACHE_BAND / unit;
@@ -381,6 +386,10 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
         rm = room * unit;
         drp = Math.max(-o2.y, 0) * unit;
       }
+      // the cards' density reaches a few mm past their roots, up onto the underside of the nose, where "down" along the
+      // skin points forward: those hairs stick out under the tip (owyn-9ah.122). They are grown but never drawn, so every
+      // other hair stays as reviewed
+      if (kind === KIND.moustache && Math.abs(root.x - eye[0]!) * unit < NOSE_HALF && (n.y < NOSE_UNDER || Math.max(root.y, root.y + o2.y) > top)) grow = HIDDEN;
       basis.set(e1.x, e2.x, n.x, e1.y, e2.y, n.y, e1.z, e2.z, n.z);
       if (Math.abs(basis.determinant()) < 1e-14) continue;
       basis.invert();
@@ -442,7 +451,7 @@ export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float3
       length = Math.max(length, Math.min((Math.max(set.room[i]!, 0) + reach) / set.drop[i]!, 1.5));
       density *= 1 + 0.1 * look.moustacheReach;
     }
-    const show = (i + 0.5) / n < density;
+    const show = set.grow[i] !== HIDDEN && (i + 0.5) / n < density;
     if (show) last = i + 1;
     mod[3 * i] = length;
     mod[3 * i + 1] = show ? Math.max(density, 1) : 0;
