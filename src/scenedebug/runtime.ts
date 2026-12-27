@@ -1,6 +1,7 @@
 // The scene debug editor's live model: applies a Preset to the running three.js scene (lights, environment, background,
 // backdrops, tone mapping) and reads the current state back. Loaded lazily, only with ?scenedebug=1, ?scene= or
 // ?preset=. See docs/architecture/client.md "Scene debug editor".
+import { asset } from '../assets';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import type { Lighting } from '../lighting';
@@ -284,7 +285,7 @@ export class SceneRuntime {
     if (!p) {
       const info = HDRIS[name];
       if (!info) return Promise.reject(new Error(`unknown HDRI ${name}`));
-      p = new HDRLoader().loadAsync(info.url).then((equirect) => {
+      p = new HDRLoader().loadAsync(asset(info.url)).then((equirect) => {
         equirect.mapping = THREE.EquirectangularReflectionMapping;
         const pmrem = new THREE.PMREMGenerator(this.host.renderer);
         const tex = pmrem.fromEquirectangular(equirect).texture;

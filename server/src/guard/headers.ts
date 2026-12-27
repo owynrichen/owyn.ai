@@ -39,8 +39,12 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 const DETECTOR_WORKER = /^\/assets\/(?:detector|cover)\.worker-[\w-]+\.js$/;
 const DETECTOR_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
 
+/** the asset cache (src/sw.ts) only ever loads from this origin */
+const SW_CSP = "default-src 'none'; connect-src 'self'";
+
 export function securityHeaders(path: string): Readonly<Record<string, string>> {
-  return DETECTOR_WORKER.test(path) ? { ...SECURITY_HEADERS, 'content-security-policy': DETECTOR_CSP } : SECURITY_HEADERS;
+  const csp = DETECTOR_WORKER.test(path) ? DETECTOR_CSP : path === '/sw.js' ? SW_CSP : null;
+  return csp ? { ...SECURITY_HEADERS, 'content-security-policy': csp } : SECURITY_HEADERS;
 }
 
 /**

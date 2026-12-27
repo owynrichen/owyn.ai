@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
+import { hashAssets, precompress } from './server/src/asset-build.ts';
+import { ASSET_MANIFEST_FILE, type AssetManifest } from './shared/assets.ts';
 
 // API_PORT lets parallel checkouts run their own session server
 const api = `127.0.0.1:${process.env.API_PORT ?? '3000'}`;
@@ -25,9 +27,33 @@ const mediapipeWasm = (): Plugin => ({
   },
 });
 
+// Asset caching (docs/architecture/client.md): content hashes baked into the client (src/assets.ts) and written beside it
+// for the server, then brotli copies of what shrinks.
+const versionedAssets = (): Plugin => {
+  let manifest: AssetManifest = {};
+  let outDir = 'dist';
+  return {
+    name: 'owyn-versioned-assets',
+    apply: 'build',
+    config() {
+      manifest = hashAssets('public', Object.fromEntries(WASM.map((n) => [`/camera/wasm/${n}`, join(wasmDir, n)])));
+      return { define: { __ASSET_MANIFEST__: JSON.stringify(manifest) } };
+    },
+    configResolved(c) {
+      outDir = c.build.outDir;
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: ASSET_MANIFEST_FILE, source: JSON.stringify(manifest) });
+    },
+    async closeBundle() {
+      await precompress(outDir);
+    },
+  };
+};
+
 export default defineConfig({
   root: '.',
-  plugins: [mediapipeWasm()],
+  plugins: [mediapipeWasm(), versionedAssets()],
   server: {
     proxy: {
       '/api': `http://${api}`,
@@ -38,6 +64,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // the service worker keeps a fixed name at the root, so its scope is the whole site
+    rolldownOptions: {
+      input: { index: 'index.html', sw: 'src/sw.ts' },
+      output: { entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js') },
+    },
     // the mic AudioWorklet must be a real file (a data: URL would need a looser CSP)
     assetsInlineLimit: (file) => (file.includes('worklet') ? false : undefined),
   },

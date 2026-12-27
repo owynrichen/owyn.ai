@@ -1,6 +1,7 @@
 // Covers the faces in one frozen picture, off the main thread (docs/architecture/vision-spec.md, "Covering faces on the
 // device"). The uncovered picture is dropped here as soon as it is covered; only the finished JPEG goes back. After
 // loading, this worker has no network at all. Any error is 'failed': the page then has no picture.
+import { asset } from '../assets';
 import { MAX_PICTURE_BYTES, MAX_PICTURE_SIDE } from '../../shared/protocol';
 import { guardNetwork } from '../camera/worker-net';
 import type { Box } from './boxes';
@@ -74,7 +75,7 @@ async function post(id: number, t0: number) {
 
 /** Each detector must find the person in a known picture, so one that loads but sees nothing can't pass for "nobody there". */
 async function selfTest(d: Detectors, base: string) {
-  const res = await fetch(`${base}vision/selftest.jpg`);
+  const res = await fetch(asset(`${base}vision/selftest.jpg`));
   if (!res.ok) throw new Error(`self-test ${res.status}`);
   const c = canvasOf(await createImageBitmap(await res.blob()));
   const face = { x: TEST_FACE.x * c.width, y: TEST_FACE.y * c.height, w: TEST_FACE.w * c.width, h: TEST_FACE.h * c.height };

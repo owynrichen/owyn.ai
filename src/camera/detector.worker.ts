@@ -4,6 +4,7 @@
 // With several people in view the main thread asks for mouth movement on some frames (`mouths`): the Face Landmarker
 // (loaded on first use, up to 3 faces) runs on the same frame and only a centre and a mouth-openness number per face
 // come back (speaker.ts); no landmarks, no blendshapes, nothing that identifies anyone.
+import { asset } from '../assets';
 import { FaceDetector, FaceLandmarker } from '@mediapipe/tasks-vision';
 import { mouthOpenness } from './speaker';
 import { guardNetwork } from './worker-net';
@@ -26,8 +27,8 @@ let landmarkerFailed = false;
 
 function loadLandmarker() {
   landmarkerLoading ??= FaceLandmarker.createFromOptions(
-    { wasmLoaderPath: `${base}wasm/vision_wasm_internal.js`, wasmBinaryPath: `${base}wasm/vision_wasm_internal.wasm` },
-    { baseOptions: { modelAssetPath: `${base}face_landmarker.task`, delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 3, minFaceDetectionConfidence: 0.5 },
+    { wasmLoaderPath: asset(`${base}wasm/vision_wasm_internal.js`), wasmBinaryPath: asset(`${base}wasm/vision_wasm_internal.wasm`) },
+    { baseOptions: { modelAssetPath: asset(`${base}face_landmarker.task`), delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 3, minFaceDetectionConfidence: 0.5 },
   ).then(
     (l) => void (landmarker = l),
     (err) => {
@@ -43,9 +44,9 @@ scope.onmessage = async (e) => {
     base = m.base;
     try {
       detector = await FaceDetector.createFromOptions(
-        { wasmLoaderPath: `${m.base}wasm/vision_wasm_internal.js`, wasmBinaryPath: `${m.base}wasm/vision_wasm_internal.wasm` },
+        { wasmLoaderPath: asset(`${m.base}wasm/vision_wasm_internal.js`), wasmBinaryPath: asset(`${m.base}wasm/vision_wasm_internal.wasm`) },
         {
-          baseOptions: { modelAssetPath: `${m.base}blaze_face_short_range.tflite`, delegate: 'CPU' },
+          baseOptions: { modelAssetPath: asset(`${m.base}blaze_face_short_range.tflite`), delegate: 'CPU' },
           runningMode: 'VIDEO',
           minDetectionConfidence: 0.6,
         },

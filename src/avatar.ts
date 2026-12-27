@@ -2,6 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
+import { asset } from './assets';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import { rigOf, type Rig, type VisemeWeights } from './lipsync';
@@ -264,7 +265,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   /** Loads a head GLB and swaps it in (the old one is disposed): re-frames, re-bakes the skin and AO, re-binds eyes and hair. */
   async function loadHead(url: string) {
     const seq = ++loadSeq;
-    const res = await fetch(url);
+    const res = await fetch(asset(url));
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
     if (version === 'v2') detailTex ??= loadDetail();
     const saved = pullStore.get(modelOf(url));
@@ -416,7 +417,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   function loadDetail() {
-    return new THREE.TextureLoader().loadAsync(DETAIL_URL).then(
+    return new THREE.TextureLoader().loadAsync(asset(DETAIL_URL)).then(
       (t) => {
         detailLoaded = t;
         t.wrapS = t.wrapT = THREE.RepeatWrapping;

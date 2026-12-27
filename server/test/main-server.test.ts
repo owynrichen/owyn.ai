@@ -36,10 +36,10 @@ describe('HTTP', () => {
       const r = await fetch(`${s.http}${path}`, init);
       return { status: r.status, type: r.headers.get('content-type'), cache: r.headers.get('cache-control'), body: await r.text() };
     };
-    expect(await get('/')).toMatchObject({ status: 200, type: 'text/html; charset=utf-8', cache: null, body: '<h1>owyn</h1>' });
+    expect(await get('/')).toMatchObject({ status: 200, type: 'text/html; charset=utf-8', cache: 'no-cache', body: '<h1>owyn</h1>' });
     expect(await get('/some/client/route?x=1')).toMatchObject({ status: 200, body: '<h1>owyn</h1>' });
     expect(await get('/assets/app-abc.js')).toMatchObject({ type: 'text/javascript', cache: 'public, max-age=31536000, immutable' });
-    expect(await get('/vad/model.onnx')).toMatchObject({ type: 'application/octet-stream', cache: 'public, max-age=86400' });
+    expect(await get('/vad/model.onnx')).toMatchObject({ type: 'application/octet-stream', cache: 'public, max-age=300' });
     expect((await get('/assets/missing.js')).status).toBe(404);
     expect((await get('/', { method: 'POST' })).status).toBe(404);
     expect((await get('/%2e%2e%2f%2e%2e%2fpackage.json')).status).toBe(404);

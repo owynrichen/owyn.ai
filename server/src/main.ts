@@ -3,12 +3,10 @@
 // at a time. Abuse and cost controls (server/src/guard, docs/architecture/security.md): per-IP and global limits,
 // Turnstile, the daily spend cap, guardrails and moderation. /metrics serves Prometheus metrics behind a token.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { stat } from 'node:fs/promises';
-import { createReadStream, existsSync } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
+import { existsSync } from 'node:fs';
 import type { Duplex } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { extname, join, normalize } from 'node:path';
+import { join } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { config } from './config.ts';
@@ -37,6 +35,7 @@ import { decodePicture } from './vision/jpeg.ts';
 import { LINES, loadPrompts, look, type Prompts } from './vision/look.ts';
 import { lookRequest } from './vision/phrases.ts';
 import { configureHttp, prewarm } from './http.ts';
+import { loadManifest, serveStatic } from './static.ts';
 import { listModels } from './models.ts';
 import {
   CLOSE_CODES,
@@ -53,20 +52,6 @@ import {
   VISION_CANCEL_REASONS,
 } from '../../shared/protocol.ts';
 
-const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.glb': 'model/gltf-binary',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.wasm': 'application/wasm',
-  '.mp3': 'audio/mpeg',
-};
-
 /** the decoded path of a request URL, or null when it is malformed (`/%`, a NUL byte) */
 function decodePath(url: string): string | null {
   try {
@@ -77,24 +62,12 @@ function decodePath(url: string): string | null {
   }
 }
 
-async function findStatic(decoded: string): Promise<{ path: string; size: number; type: string } | null> {
-  const path = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
-  // only extensionless paths (client routes) fall back to index.html; a missing asset is a 404
-  const candidates = [join(config.staticDir, path)];
-  if (!extname(path)) candidates.push(join(config.staticDir, 'index.html'));
-  for (const candidate of candidates) {
-    if (!candidate.startsWith(config.staticDir)) continue;
-    const s = await stat(candidate).catch(() => null);
-    if (s?.isFile()) return { path: candidate, size: s.size, type: TYPES[extname(candidate)] ?? 'application/octet-stream' };
-  }
-  return null;
-}
-
 // head models: the served ones, plus the repo's public/models when running from a checkout (with `npm run dev`
 // Vite serves those, and its /api proxy comes here); the container has no public/ at runtime
 const localModels = fileURLToPath(new URL('../../public/models', import.meta.url));
 const modelDirs = [join(config.staticDir, 'models'), ...(existsSync(localModels) ? [localModels] : [])];
 
+const assetManifest = loadManifest(config.staticDir);
 configureHttp(config.http);
 const metrics = createMetrics();
 // a series that only appears with its first error would hide that error from the alert's increase()
@@ -288,21 +261,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(400).end();
     return;
   }
-  const file = await findStatic(decoded);
-  if (!file) {
-    res.writeHead(404).end();
-    return;
-  }
-  // Vite's /assets/ are content-hashed (incl. the 15 MB onnxruntime WASM); the self-hosted models (/vad/, /camera/)
-  // aren't, so a day
-  const url = req.url ?? '';
-  const cache = url.startsWith('/assets/') ? { 'cache-control': 'public, max-age=31536000, immutable' } : /^\/(vad|camera)\//.test(url) ? { 'cache-control': 'public, max-age=86400' } : {};
-  // streamed, so slow or stalled downloads don't each hold a whole file in memory
-  const body = createReadStream(file.path);
-  res.writeHead(200, { 'content-type': file.type, 'content-length': file.size, ...cache });
-  await pipeline(body, res).catch((err) => {
-    if (err?.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw err; // else the visitor went away
-  });
+  await serveStatic(req, res, decoded, config.staticDir, assetManifest);
 }
 
 const server = createServer((req, res) => {

@@ -191,6 +191,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?envbg=` | Environment as background: blur | number 0..1 (step 0.05) | auto | reload | advanced | Shows the environment behind the head with this blur. Auto: the page background. |
 | `?envrot=` | Environment rotation | number -180..180 (step 5, °) | auto | reload | advanced | Turns the environment about the head. |
 | `?envint=` | Environment intensity | number 0..3 (step 0.05) | auto | reload | advanced | How strongly the environment lights the face. Auto: the environment's own default. |
+| `?nosw=` | No asset cache | bool | off | reload | advanced | Removes the service worker that keeps models and other large files between visits, and empties its cache. |
 
 ## Kiosk
 

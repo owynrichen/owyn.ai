@@ -1,5 +1,6 @@
 // Silero VAD off the main thread (src/silero.ts). Self-hosted: the WASM (a hashed asset) and model (/vad/) come from this origin,
 // and only the 16 kHz frames the voice input already captures come in; probabilities go back. Nothing leaves the device.
+import { asset } from './assets';
 import * as ort from 'onnxruntime-web/wasm';
 // emitted by Vite as a content-hashed asset on this origin (no CDN); the JS glue is bundled into this worker
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
@@ -35,7 +36,7 @@ async function init(base: string) {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.proxy = false;
     ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, location.href).href };
-    const res = await fetch(`${base}silero_vad_v5.onnx`);
+    const res = await fetch(asset(`${base}silero_vad_v5.onnx`));
     if (!res.ok) throw new Error(`model ${res.status}`);
     model = await SileroModel.create(ort, new Uint8Array(await res.arrayBuffer()));
     // warm up (the first run compiles kernels), then start clean

@@ -1,5 +1,6 @@
 // The three detectors that find what to cover: BlazeFace (faces), YuNet (faces) and a person segmenter (outlines).
 // Self-hosted, on the CPU. Loading throws if any of them can't load: there is no partial set.
+import { asset } from '../assets';
 import { FaceDetector, ImageSegmenter } from '@mediapipe/tasks-vision';
 import * as ort from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
@@ -19,24 +20,24 @@ export interface Detectors {
 export type Scores = { blaze: number; yunet: number };
 
 export async function loadDetectors(base: string, scores: Scores): Promise<Detectors> {
-  const wasm = { wasmLoaderPath: `${base}camera/wasm/vision_wasm_internal.js`, wasmBinaryPath: `${base}camera/wasm/vision_wasm_internal.wasm` };
+  const wasm = { wasmLoaderPath: asset(`${base}camera/wasm/vision_wasm_internal.js`), wasmBinaryPath: asset(`${base}camera/wasm/vision_wasm_internal.wasm`) };
   // single-threaded: no SharedArrayBuffer (the site isn't cross-origin isolated)
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.proxy = false;
   ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, location.href).href };
-  const model = fetch(`${base}vision/face_detection_yunet_2026may.onnx`).then((r) => {
+  const model = fetch(asset(`${base}vision/face_detection_yunet_2026may.onnx`)).then((r) => {
     if (!r.ok) throw new Error(`yunet ${r.status}`);
     return r.arrayBuffer();
   });
   model.catch(() => {}); // reported where it is awaited, below
   // one after the other: MediaPipe's loader hands its module over through a global
   const face = await FaceDetector.createFromOptions(wasm, {
-    baseOptions: { modelAssetPath: `${base}camera/blaze_face_short_range.tflite`, delegate: 'CPU' },
+    baseOptions: { modelAssetPath: asset(`${base}camera/blaze_face_short_range.tflite`), delegate: 'CPU' },
     runningMode: 'IMAGE',
     minDetectionConfidence: scores.blaze,
   });
   const person = await ImageSegmenter.createFromOptions(wasm, {
-    baseOptions: { modelAssetPath: `${base}vision/selfie_segmenter.tflite`, delegate: 'CPU' },
+    baseOptions: { modelAssetPath: asset(`${base}vision/selfie_segmenter.tflite`), delegate: 'CPU' },
     runningMode: 'IMAGE',
     outputCategoryMask: false,
     outputConfidenceMasks: true,

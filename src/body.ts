@@ -6,6 +6,7 @@
 //    meshes as one surface. The points of the head's open edge have the same place, share, bones and normal on both sides,
 //    so they cannot separate.
 // Everything here is plain geometry; src/avatar.ts loads, poses and lights it.
+import { asset } from './assets';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -13,7 +14,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 export const BODY_URL = '/models/body.glb';
 
 export async function fetchBody(url = BODY_URL): Promise<ArrayBuffer> {
-  const res = await fetch(url);
+  const res = await fetch(asset(url));
   if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error('no GLB at ' + url);
   return res.arrayBuffer();
 }

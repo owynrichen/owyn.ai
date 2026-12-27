@@ -221,6 +221,8 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'envrot', url: ['envrot'], group: 'debug', type: 'number', default: null, min: -180, max: 180, step: 5, unit: '°', label: 'Environment rotation', help: 'Turns the environment about the head.', apply: 'reload' },
   { key: 'envint', url: ['envint'], group: 'debug', type: 'number', default: null, min: 0, max: 3, step: 0.05, label: 'Environment intensity', help: 'How strongly the environment lights the face. Auto: the environment\'s own default.', apply: 'reload' },
 
+  { key: 'nosw', url: ['nosw'], group: 'debug', type: 'bool', default: false, label: 'No asset cache', help: 'Removes the service worker that keeps models and other large files between visits, and empties its cache.', apply: 'reload' },
+
   // kiosk
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },
   { key: 'kioskport', url: ['kioskport'], group: 'kiosk', type: 'number', default: null, min: 1024, max: 65535, step: 1, label: 'Kiosk agent port', help: 'On 127.0.0.1 (9333).', apply: 'reload' },

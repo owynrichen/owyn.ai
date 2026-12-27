@@ -1,6 +1,7 @@
 // Filler policy: while a voice reply is being prepared, a short pre-baked clip in Owyn's voice ("hmm", "so...") covers
 // the wait if the real audio is late, and a longer one ("give me a second...") if it is very late. Client-side so it
 // can act with zero network delay; the server's turn messages gate it (docs/architecture/client.md, Fillers).
+import { asset } from './assets';
 import type { FillerClip, FillerManifest } from '../shared/fillers';
 import type { ServiceState } from '../shared/protocol';
 
@@ -129,14 +130,14 @@ export class FillerScheduler {
 
 /** Fetches the manifest and every clip's bytes (small: about 70 KB in all); can run before the first tap. */
 export async function fetchFillers(base = '/fillers/'): Promise<{ manifest: FillerManifest; data: Map<string, ArrayBuffer> }> {
-  const res = await fetch(`${base}manifest.json`);
+  const res = await fetch(asset(`${base}manifest.json`));
   if (!res.ok) throw new Error(`fillers: HTTP ${res.status}`);
   const manifest = (await res.json()) as FillerManifest;
   const data = new Map<string, ArrayBuffer>();
   await Promise.all(
     manifest.clips.map(async (c) => {
       try {
-        const r = await fetch(base + c.file);
+        const r = await fetch(asset(base + c.file));
         if (r.ok) data.set(c.id, await r.arrayBuffer());
       } catch (err) {
         console.info('filler unavailable:', c.id, err);

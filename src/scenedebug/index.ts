@@ -1,6 +1,7 @@
 // Scene presets and debug editor entry: a dynamic import after the page starts (the default scene), for ?scenedebug=1, ?scene=<name>, ?preset=<json|path>,
 // ?env= (and envrot, envint, envbg) or the "Scene editor" toggle in the ?debug=1 panel; the editor itself is only loaded for
 // those last. ?scene/?preset apply a preset without the editor UI (the kiosk). See docs/architecture/client.md "Scene debug editor".
+import { asset } from '../assets';
 import { BUILTIN_PRESETS, envOverride, parsePreset, presetSource, type Preset } from './preset';
 import { SceneRuntime, type SceneDebugHost } from './runtime';
 import type { ScenePanel } from './panel';
@@ -12,7 +13,7 @@ async function loadPreset(params: URLSearchParams): Promise<Preset | null> {
   if (!src) return null;
   if (src.kind === 'builtin') return BUILTIN_PRESETS[src.name]!;
   if (src.kind === 'inline') return parsePreset(src.json);
-  const res = await fetch(src.url);
+  const res = await fetch(asset(src.url));
   if (!res.ok) throw new Error(`${src.url}: HTTP ${res.status}`);
   return parsePreset(await res.text());
 }

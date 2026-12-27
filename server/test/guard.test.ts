@@ -106,6 +106,7 @@ describe('browser headers', () => {
 
   it('lets only the camera workers evaluate their loader, and keeps them on this origin', () => {
     for (const worker of ['detector', 'cover']) expect(securityHeaders(`/assets/${worker}.worker-gFkIiLcr.js`)['content-security-policy']).toBe("default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'");
+    expect(securityHeaders('/sw.js')['content-security-policy']).toBe("default-src 'none'; connect-src 'self'");
     for (const path of ['/', '/assets/index-a.js', '/x/assets/detector.worker-a.js', '/assets/detector.worker-a.js/..']) expect(securityHeaders(path)['content-security-policy']).not.toContain("'unsafe-eval'");
   });
 

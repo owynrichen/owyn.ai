@@ -2,6 +2,7 @@
 // stay, Owyn greets them with a pre-baked clip in his voice and a greeting face, looks at them, and (kiosk only) opens
 // the mic; one gentle nudge if nobody speaks, then back to idle. Nobody there: the slower "waiting" idle.
 // Face presence only, from the camera's face boxes: no identification, nothing stored (docs/architecture/security.md).
+import { asset } from '../assets';
 import type { GreetingClip, FillerManifest } from '../../shared/fillers';
 import type { ConvState } from '../state';
 import type { FaceBox } from '../camera/mapping';
@@ -153,14 +154,14 @@ export class AttractController {
 
 /** Fetches and decodes the greeting clips (about 85 KB); only when attract mode is on. */
 export async function loadGreetings(ctx: AudioContext, base = '/fillers/'): Promise<{ clips: GreetingClip[]; buffers: Map<string, AudioBuffer> }> {
-  const res = await fetch(`${base}manifest.json`);
+  const res = await fetch(asset(`${base}manifest.json`));
   if (!res.ok) throw new Error(`greetings: HTTP ${res.status}`);
   const m = (await res.json()) as FillerManifest;
   const buffers = new Map<string, AudioBuffer>();
   await Promise.all(
     (m.greetings ?? []).map(async (c) => {
       try {
-        const r = await fetch(base + c.file);
+        const r = await fetch(asset(base + c.file));
         if (!r.ok) return;
         const data = await r.arrayBuffer();
         const buf = await new Promise<AudioBuffer>((ok, fail) => {
