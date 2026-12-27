@@ -1,6 +1,6 @@
 // Player timing with a fake Web Audio clock: gapless scheduling, the jitter lead, re-anchoring after an underrun,
 // the audible clock lip-sync uses (output latency compensation), and the filler hand-off.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_DELAY, SpeechPlayer, wordGap } from '../player';
 import type { Viseme } from '../../shared/protocol';
 
@@ -204,6 +204,19 @@ describe('SpeechPlayer filler hand-off', () => {
 });
 
 describe('SpeechPlayer edges', () => {
+  it('makes a shutter sound at the set volume once audio is unlocked', () => {
+    new SpeechPlayer().shutter();
+    const data = new Float32Array(100_000);
+    const create = vi.spyOn(ctx, 'createBuffer').mockReturnValue({ duration: 1, sampleRate: 48000, length: data.length, getChannelData: () => data });
+    player.setVolume(0);
+    player.shutter();
+    expect(data.every((v) => v === 0)).toBe(true);
+    player.setVolume(1);
+    player.shutter();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(data.some((v) => v !== 0)).toBe(true);
+  });
+
   const track: Viseme[] = [{ t: 0, viseme: 'viseme_aa', weight: 1, stress: 1 }, { t: 1, viseme: 'sil', weight: 0 }];
 
   it('is silent before unlock()', () => {

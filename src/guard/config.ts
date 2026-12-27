@@ -2,7 +2,7 @@
 // latency knobs.
 import type { ServiceState, VoiceTuning } from '../../shared/protocol';
 
-export type ClientConfig = { turnstileSiteKey: string | null; serviceState?: ServiceState; voice?: VoiceTuning };
+export type ClientConfig = { turnstileSiteKey: string | null; serviceState?: ServiceState; voice?: VoiceTuning; /** "what do you see?" is on */ vision?: boolean };
 
 let cached: Promise<ClientConfig> | null = null;
 

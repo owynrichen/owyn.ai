@@ -1,6 +1,6 @@
 # Testing and coverage
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
@@ -63,7 +63,9 @@ to the figures. Shader code is checked for what it injects, not for what it draw
 Chrome (software GL; `CHROME_PATH` overrides the installed Chrome) through `e2e/client.e2e.ts`: the head loads in clay,
 the panel and Settings open, a typed turn shows captions and moves the mouth, the scene editor opens, and nothing logs
 a console error. `e2e/vision.e2e.ts` runs the real face-covering models on a generated face: the face is gone, the bytes shown are the bytes approved, nothing goes to another
-site, and each missing model means no picture. Ports 8300 (`OWYN_E2E_PORT`) and the next one. The CI `browser` job runs it; `image` waits for it.
+site, and each missing model means no picture. `e2e/look.e2e.ts` goes from "What do you see?" to the answer: the real page, face
+covering and server with fake models (`server/test/harness`), and a camera that shows the generated face. The picture that arrives is the one shown, with the face covered. Its page draws no 3D: software
+WebGL would keep the detectors waiting. Ports 8300 (`OWYN_E2E_PORT`) and the next two. The CI `browser` job runs it; `image` waits for it.
 
 To add one, add an `it` to `e2e/client.e2e.ts`: `open(query)` waits for the head and the session. Script new server
 behaviour in the mock using `shared/protocol.ts` types, and use `?debug=1` hooks (`window.__owyn`, `window.__owynMouth`)

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onRevealGesture, renderShell, setPanel, toast, type Shell } from './ui';
+import { allowPictures, onRevealGesture, renderShell, setPanel, toast, type Shell } from './ui';
+import { mountDisclosure } from './guard';
 import { MAX_INPUT_CHARS } from '../shared/protocol';
 
 let coarse = false;
@@ -53,6 +54,19 @@ describe('shell', () => {
     toast(ui, 'c');
     toast(ui, '');
     expect(ui.toast.classList.contains('show')).toBe(false);
+  });
+});
+
+describe('pictures', () => {
+  it('says that nothing leaves the browser until pictures are possible, then says what does', () => {
+    mountDisclosure();
+    const visible = () => [...document.querySelectorAll<HTMLElement>('[data-pictures]')].filter((e) => !e.hidden).map((e) => e.textContent).join(' ');
+    expect(visible().match(/ever leave your browser|images leave\s+your browser/g)).toHaveLength(2);
+    expect(visible()).not.toContain('exception');
+    allowPictures();
+    expect(visible()).not.toMatch(/leave\s+your browser/);
+    expect(visible().match(/with one exception/g)).toHaveLength(2);
+    expect(visible()).toContain('Your data');
   });
 });
 

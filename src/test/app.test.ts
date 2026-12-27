@@ -26,6 +26,7 @@ const h = vi.hoisted(() => ({
   windViz: null as any,
   scorer: null as any,
   plot: null as any,
+  cover: null as any,
 }));
 
 vi.mock('../avatar', () => ({
@@ -57,6 +58,7 @@ vi.mock('../player', () => ({
     fillerPlaying = false;
     firstSampleDelayMs = 40;
     lead = 0.08;
+    shutter = vi.fn();
     lip: any = { smoothMs: 10, latencyMs: 0, anticipationMs: 0, profile: null };
     context: any = null;
     unlock = vi.fn(() => {
@@ -84,7 +86,7 @@ vi.mock('../session', () => ({
     audio: ArrayBuffer[] = [];
     online = true;
     wake = vi.fn();
-    constructor(public ev: SessionEvents) {
+    constructor(public ev: SessionEvents, _url?: string, public vision?: boolean) {
       h.session = this;
     }
     send(m: unknown) {
@@ -147,6 +149,18 @@ vi.mock('../scenedebug', () => ({
   startSceneDebug: vi.fn(async () => (h.sceneDebug = { setPanel: vi.fn() })),
 }));
 
+vi.mock('../vision', async (actual) => ({
+  ...(await actual<typeof import('../vision')>()),
+  FaceCover: class {
+    state = 'idle';
+    load = vi.fn(async () => void (this.state = 'ready'));
+    take = vi.fn(async () => ({ url: 'blob:x/1', areas: [{}], discard: vi.fn(), approve: () => new Uint8Array([1, 2, 3]) }));
+    constructor() {
+      h.cover = this;
+    }
+  },
+}));
+
 vi.mock('../camera', async (actual) => {
   const real = await actual<typeof import('../camera')>();
   return {
@@ -160,6 +174,7 @@ vi.mock('../camera', async (actual) => {
       target: unknown = null;
       setConfig = vi.fn();
       preferTrack = vi.fn();
+      forPicture = vi.fn(() => (this.status === 'on' ? { video: {}, recent: [] } : null));
       tracks = () => this.faces;
       people = () => this.faces.length;
       update = vi.fn(() => this.target);
@@ -216,6 +231,7 @@ const MANIFEST = {
 
 let now = 1000;
 let voiceConfig: Record<string, unknown> | undefined;
+let visionOn = false;
 let manifestOk = true;
 let models: unknown = [{ name: 'other', bytes: 2_000_000 }];
 let listeners: Array<[EventTarget, string, any, any]> = [];
@@ -232,6 +248,7 @@ beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => {});
   Object.assign(h, { camDebug: null, marker: null, env: null, windViz: null, scorer: null, plot: null, sceneDebug: null, mic: null, micError: false });
   voiceConfig = undefined;
+  visionOn = false;
   manifestOk = true;
   coarse = false;
   localStorage.clear();
@@ -245,7 +262,7 @@ beforeEach(() => {
     return m;
   });
   vi.stubGlobal('fetch', async (url: string) => {
-    if (url === '/api/config') return Response.json({ turnstileSiteKey: null, voice: voiceConfig });
+    if (url === '/api/config') return Response.json({ turnstileSiteKey: null, voice: voiceConfig, ...(visionOn ? { vision: true } : {}) });
     if (url === '/api/models') return Response.json({ models });
     if (url.endsWith('manifest.json')) return manifestOk ? Response.json(MANIFEST) : new Response('', { status: 500 });
     return new Response(new Uint8Array(4));
@@ -1004,5 +1021,151 @@ describe('attract mode', () => {
     h.camera.become('on');
     await walkUp();
     expect(h.player.playFiller).not.toHaveBeenCalled();
+  });
+});
+
+describe('"what do you see?"', () => {
+  const lookButton = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('#look button')].find((b) => b.textContent === label)!;
+  const request = () => {
+    server({ type: 'vision.request', id: 'r1', expiresMs: 120_000 });
+    server({ type: 'turn.end', reason: 'complete' });
+  };
+  beforeEach(() => {
+    HTMLImageElement.prototype.decode = vi.fn(async () => {});
+    visionOn = true;
+  });
+
+  it.each([['', true], ['?vision=1', false], ['?vision=1&kiosk=1', true]])('is absent without both the setting and the server, and on the kiosk (%s, server %s)', async (query, on) => {
+    visionOn = on;
+    await begin(query);
+    expect(h.session.vision).toBe(query === '?vision=1');
+    expect($('look-btn').closest<HTMLElement>('.row')!.hidden).toBe(true);
+    expect($('your-data').hidden).toBe(true);
+    expect($('look')).toBeNull();
+    server({ type: 'vision.request', id: 'r1', expiresMs: 1000 });
+    server({ type: 'vision.status', id: 'r1', state: 'deleted' });
+    expect(sentTypes()).not.toContain('vision.frame');
+  });
+
+  it('the button asks, the approved picture starts his turn, and he hears nothing meanwhile', async () => {
+    const loaded = await fillersLoaded();
+    await begin('?vision=1&camera=1');
+    await loaded();
+    expect($('look-btn').closest<HTMLElement>('.row')!.hidden).toBe(false);
+    h.session.online = false;
+    $('look-btn').click();
+    expect($('toast').textContent).toContain('Reconnecting');
+    h.session.online = true;
+    $('look-btn').click();
+    expect(sentTypes()).toContain('vision.ask');
+    expect(state()).toBe('thinking');
+    request();
+    expect(state()).toBe('idle');
+    const frames = h.session.audio.length;
+    utterance();
+    key(' ', { code: 'Space' });
+    key('`');
+    expect(h.session.audio).toHaveLength(frames);
+    expect($('panel').hidden).toBe(true);
+    const asked = h.session.sent.length;
+    $('look-btn').click();
+    expect(h.session.sent).toHaveLength(asked);
+
+    lookButton('Take a picture').click();
+    await tick(3000);
+    expect(h.player.shutter).toHaveBeenCalled();
+    lookButton('Send this picture').click();
+    expect(h.session.sent.at(-1)).toMatchObject({ type: 'vision.frame', id: 'r1', data: 'AQID', shown: [] });
+    expect(state()).toBe('thinking');
+    server({ type: 'vision.status', id: 'r1', state: 'received' });
+    server({ type: 'turn.slow', reason: 'vision' });
+    await frame(800);
+    expect(h.player.playFiller).toHaveBeenCalled();
+    server({ type: 'vision.status', id: 'r1', state: 'deleted' });
+    server({ type: 'reply.text.delta', text: 'You are waving.' });
+    server({ type: 'audio.start', mimeType: 'x', sampleRate: 24000 });
+    expect(state()).toBe('speaking');
+    expect($('caption').textContent).toBe('You are waving.');
+    utterance();
+    expect(h.session.audio.length).toBeGreaterThan(frames);
+  });
+
+  it('starts the conversation when the button is the first thing pressed', async () => {
+    await start('?vision=1');
+    ready();
+    $('look-btn').click();
+    expect(window.__owyn!.started).toBe(true);
+    expect(sentTypes()).toContain('vision.ask');
+  });
+
+  it('Escape cancels, also with the focus elsewhere; a refused picture ends the wait', async () => {
+    await begin('?vision=1&camera=1');
+    request();
+    key('Escape');
+    expect(h.session.sent.at(-1)).toEqual({ type: 'vision.cancel', id: 'r1', reason: 'declined' });
+    expect($('look').hidden).toBe(true);
+    request();
+    lookButton('Take a picture').click();
+    await tick(3000);
+    lookButton('Send this picture').click();
+    server({ type: 'vision.status', id: 'r1', state: 'refused' });
+    expect(state()).toBe('idle');
+    expect($('toast').textContent).toContain("didn't look");
+  });
+
+  it('declines a request from a turn the visitor interrupted', async () => {
+    await begin('?vision=1');
+    typed('what do you see');
+    $('stop-btn').click();
+    server({ type: 'vision.request', id: 'r1', expiresMs: 1000 });
+    expect(h.session.sent.at(-1)).toEqual({ type: 'vision.cancel', id: 'r1', reason: 'declined' });
+    expect($('look').hidden).toBe(true);
+  });
+
+  it('shows the camera light for its own camera, explains a refusal, and says when the connection drops', async () => {
+    const { mountDisclosure } = await import('../guard');
+    mountDisclosure();
+    const light = document.querySelector<HTMLElement>('#ai-disclosure .cam')!;
+    const track = { stop: vi.fn() };
+    const getUserMedia = vi.fn(async (): Promise<unknown> => ({ getTracks: () => [track] }));
+    vi.stubGlobal('navigator', { ...navigator, userAgent: 'Chrome/1', mediaDevices: { getUserMedia } });
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    await begin('?vision=1');
+    request();
+    lookButton('Take a picture').click();
+    await tick(10);
+    expect(light.hidden).toBe(false);
+    h.session.ev.onStatus('closed');
+    expect(track.stop).toHaveBeenCalled();
+    expect(light.hidden).toBe(true);
+    expect($('toast').textContent).toContain('no picture was sent');
+    ready();
+    expect($('toast').textContent).toContain('no picture was sent');
+
+    getUserMedia.mockRejectedValue(Object.assign(new Error(), { name: 'NotAllowedError' }));
+    request();
+    await tick();
+    expect($('toast').textContent).toContain('Camera blocked');
+    expect(h.session.sent.at(-1)).toMatchObject({ type: 'vision.cancel', reason: 'no_camera' });
+    expect(state()).toBe('thinking');
+    getUserMedia.mockRejectedValue(new Error());
+    server({ type: 'turn.end', reason: 'complete' });
+    request();
+    await tick();
+    expect($('toast').textContent).toContain("couldn't start");
+  });
+
+  it('"Your data" opens from the first screen and from its address', async () => {
+    await start('?vision=1');
+    const link = document.querySelector<HTMLAnchorElement>('#intro a')!;
+    expect(link.hidden).toBe(false);
+    link.click();
+    expect($('panel').hidden).toBe(false);
+    expect($<HTMLDetailsElement>('about-section').open).toBe(true);
+    expect(document.activeElement?.textContent).toBe('Your data');
+    $('panel-close').click();
+    history.replaceState(null, '', '/?vision=1#your-data');
+    window.dispatchEvent(new Event('hashchange'));
+    expect($('panel').hidden).toBe(false);
   });
 });

@@ -212,8 +212,8 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   `grep -c odml.pa.googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs` must print 0.
 - **Debug window**: `?debug=1`, `?camdebug=1` or the panel's explicit "Show camera debug" toggle draws the camera
   image in the page itself; it is not sent anywhere and never shows without one of those.
-- **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?", **off by default and not connected to
-  anything that sends**. A worker covers every face in one frame with a flat colour before it is shrunk, and gives back only the covered JPEG, without metadata.
+- **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?", **off by default**.
+  It sends nothing itself. A worker covers every face in one frame with a flat colour before it is shrunk, and gives back only the covered JPEG, without metadata.
   Once its models are loaded the worker has no network at all. If a detector is missing, sees nothing in a known test picture, fails or is slow, there is no picture. Detectors
   still miss some faces ([measured](vision-spec.md#miss-rate)), so a covered picture isn't anonymous. A picture [too dark to check](vision-spec.md#too-dark-to-check) is refused.
 - **Attract mode** (`src/attract/`, `?attract=1` or the panel's "Greet me when I walk up"): uses the same face boxes
@@ -248,11 +248,13 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
 
 ### Pictures (`server/src/vision/`)
 
-"What do you see?" ([vision-spec.md](vision-spec.md), [protocol](session-protocol.md#looking-at-a-picture)). **Off** (`VISION=off`, also in prod), and
-nothing in the page sends a picture yet. It also stays off without moderation.
+"What do you see?" ([vision-spec.md](vision-spec.md), [protocol](session-protocol.md#looking-at-a-picture)). **Off** (`VISION=off`, also in prod, and the page's
+`vision` setting). It also stays off without moderation.
 
 - **Only when asked.** A picture is accepted once, for an open request the server made after a visitor's own words or the button. The
   reply model has no way to ask for one.
+- **Approved, every time** ([the page's side](client.md#what-do-you-see-srcvisionlookts)). A first-use notice, then the covered picture on screen; only the send button sends, and only the bytes shown.
+  The page keeps and logs nothing, doesn't listen while the visitor decides, and never sends a picture again. This protects visitors from mistakes, not the server from an edited client.
 - **No shown faces.** A frame that lists a shown face is refused, because no permission can be stored yet. The server doesn't decode
   pictures, so it can't tell whether the pixels are really covered; the client has to do that, and the rules below assume a face might be visible.
 - **Only the picture itself.** JPEG, 200 KB and 512 px at most. Metadata, comments, thumbnails and bytes after the end are refused.

@@ -24,7 +24,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
-| `vision/` | One camera picture with every face covered on the device. Off, not wired to a button or the server yet. |
+| `vision/` | "What do you see?": one camera picture with every face covered on the device, sent once the visitor approves it. Off. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
 | `attract/` | Attract mode: presence from face tracks, greeting clips, hand-off to conversation (pure state machines + `AttractController`). |
 | `state.ts` | Conversation state machine (pure). |
@@ -593,9 +593,8 @@ flowchart LR
 
 ### Covered pictures (`src/vision/`)
 
-Phase 1a of [vision-spec.md](vision-spec.md#4-what-is-sent) (owyn-5v7.29): takes one frame and covers every face in it, on the device. **Off by default,
-no button yet, and it sends nothing.** `?debug=1&vision=1` only puts an unloaded `FaceCover` on `window.__owynCover` for checks; the visitor
-flow is owyn-5v7.20.
+Phase 1a of [vision-spec.md](vision-spec.md#4-what-is-sent) (owyn-5v7.29): takes one frame and covers every face in it, on the device. It sends nothing
+itself; [What do you see?](#what-do-you-see-srcvisionlookts) does. `?debug=1&vision=1` puts an unloaded `FaceCover` of its own on `window.__owynCover` for checks.
 
 ```mermaid
 flowchart LR
@@ -632,7 +631,46 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
   (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
 - **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `detectors.ts` or a model.
 
-Privacy: frames, images, detections and the camera environment map never leave the browser (see
+### What do you see? (`src/vision/look.ts`)
+
+Phase 2 of [vision-spec.md](vision-spec.md#2-describing-people-visitor-flows) (owyn-5v7.20). **Off by default:** it needs the `vision` setting (`?vision=1`) and a server with
+`VISION=on`, and never runs on the kiosk, which needs spoken consent first. Only then does `session.start` say `vision: true`, and do the button, the "Your data" part and
+its link show; otherwise nothing loads and "what do you see?" is an ordinary question.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Notice: vision.request (spoken phrase, typed, or Show Owyn)
+  Notice --> Taking: Take a picture
+  [*] --> Taking: later requests, same page
+  Taking --> Preview: camera, 3-2-1, one frame, covered
+  Taking --> Problem: too dark, or not checked
+  Problem --> Taking: Try again
+  Preview --> Preview: tap or Enter covers a spot
+  Preview --> Taking: Retake
+  Preview --> Sent: Send this picture (vision.frame)
+  Sent --> [*]: his answer, an ordinary turn
+  Notice --> [*]: No thanks
+  Preview --> [*]: Cancel, 20 s, connection lost
+  Problem --> [*]: Cancel, 20 s, second failed check
+```
+
+- **What goes is what is shown.** Send works only once the current version has been decoded on screen, and hands over that version's bytes. Every other way out
+  (cancel, Escape, time, retake, a failed tap, a lost connection) discards the picture. It is never sent again after a reconnect.
+- **Camera**: the look-at's if that is on, else its own, open from "Take a picture" until the frame is covered, with the "camera on" light. The countdown also lets it adjust to the light.
+- **Time**: 20 s to decide, shown, and any key or touch starts it again. The whole request ends 3 s before the server's `expiresMs` (`VISION_REQUEST_MS`, 2 minutes). The models start loading when the request arrives.
+- **While it is open** the mic isn't listened to, push to talk and the panel key do nothing, attract mode doesn't greet, and the rest of the page is `inert`. The AI label stays in view.
+- **After sending**, next to the AI label and for screen readers: "Picture sent", "looking", "still looking" after 4 s, "Picture deleted" once the server says so. The face thinks and a `lookup` filler
+  covers the wait (`turn.slow` `vision`); times count from the send button. After 15 s without a word from the server it stops waiting.
+- **No picture**: too dark shows `TOO_DARK` and offers another go. A failed or slow check gets one more try, then `vision.cancel` `no_detector`; no camera is `no_camera`. For both he
+  says so himself, and it is on screen too. Limits are his to explain: they arrive as an ordinary spoken turn.
+- **Keyboard and screen reader** (`look-dialog.ts`): a modal dialog. Focus goes to its heading, never to a button, so a held key can't send. The picture takes the arrow keys (Shift: smaller steps) and Enter to cover
+  a spot; what was covered, or that no face was found, is announced. Phones get a bottom sheet with 48 px buttons; phones on their side get the picture next to the text.
+- **"Your data"** (`#your-data`, linked from the first screen) is a section of About. With it, the sentences in About and in the AI label's panel that say no image leaves the browser change to say which one
+  does (`data-pictures`, `allowPictures`).
+
+Nothing is stored or logged. To try it, run a server with `VISION=on` on your own machine and open `?vision=1`; prod stays off.
+
+Privacy: apart from that one approved picture, frames, images, detections and the camera environment map never leave the browser (see
 [security.md](security.md#camera-srccamera-client-only)). The disclosure panel and the About text say so.
 
 ## Attract mode (`src/attract/`)
@@ -1336,6 +1374,7 @@ types, bad colours, duplicate ids and unknown HDRIs):
 - `src/test/camera.test.ts`: coordinate mapping, URL config, One Euro smoothing, the tracker, and the attention
   policy (holds, glances, newcomers, speaker, nobody) on synthetic detections with a seeded random.
 - `src/test/vision-*.test.ts`, `e2e/vision.e2e.ts`: [covered pictures](#covered-pictures-srcvision), the second with the real models in Chrome.
+- `src/test/vision-look.test.ts`, `e2e/look.e2e.ts`: [What do you see?](#what-do-you-see-srcvisionlookts), the second from question to answer with the real server and fake picture models.
 - `npx tsx scripts/check-camera.ts http://127.0.0.1:<port>`: the camera is off by default (no video request, no
   indicator, no `/camera/` files loaded); with `?camera=1` a stubbed camera (it films the page's own clay head, which
   BlazeFace detects) starts, the indicator shows, the detector runs and finds a face, the panel toggle turns it off,

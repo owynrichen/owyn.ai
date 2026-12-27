@@ -82,6 +82,9 @@ describe('disclosure', () => {
     expect(cam.hidden).toBe(false);
     guard.showCameraOn(false);
     expect(cam.hidden).toBe(true);
+    guard.showPicture('Picture sent');
+    expect(btn.textContent).toContain('Picture sent');
+    expect(root.querySelector('[role=status]')!.textContent).toBe('Picture sent');
   });
 });
 

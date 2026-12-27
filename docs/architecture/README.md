@@ -23,7 +23,7 @@ date.
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-27 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-27 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching | 2026-12-27 |
-| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-26 |
+| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-27 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-26 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-25 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-27 |
@@ -31,7 +31,7 @@ date.
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-26 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
-| [vision-spec.md](vision-spec.md) | Server part and face covering built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-27 |
+| [vision-spec.md](vision-spec.md) | Server, face covering and web page built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-27 |
 
 ## Art
 

@@ -15,15 +15,15 @@ import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
-import { onRevealGesture, renderShell, setPanel, toast } from './ui';
+import { allowPictures, onRevealGesture, renderShell, setPanel, showYourData, toast } from './ui';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
 import { getWind, setHairLook, setReducedMotion, setWind, WIND_PRESETS } from './hair';
 import { HAIR_LOOK, type HairLook } from './hairlook';
 import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
-import { FaceCover } from './vision';
+import { FaceCover, LookFlow } from './vision';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
-import { showCameraOn } from './guard';
+import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 import { bodyForPreset, loadPreset } from './scenedebug/preset';
@@ -259,6 +259,12 @@ export function initApp(root: HTMLElement) {
   let endpointAt = 0; // input.endpoint arrival for the utterance in progress
   let pauseAt = 0; // its provisional pause (0: none, or speech resumed)
 
+  // "what do you see?" (src/vision/look.ts): the setting here, VISION=on at the server. The kiosk needs spoken consent first
+  const canLook = store.bool('vision') === true && params.get('kiosk') !== '1';
+  let look: LookFlow | null = null;
+  let lookCamera = false;
+  const lightCamera = () => showCameraOn(camera.active || lookCamera);
+
   const refresh = () => {
     ui.askBtn.disabled = !connected;
     ui.startBtn.disabled = !connected && !metrics.started;
@@ -336,8 +342,10 @@ export function initApp(root: HTMLElement) {
         voice.cancel();
         dispatch({ type: 'error' });
       }
-      if (s === 'closed') toast(ui, 'Reconnecting...');
-      if (s === 'ready') toast(ui, '');
+      const picture = s === 'closed' ? look?.lost() : null;
+      if (picture) toast(ui, picture, 6000);
+      else if (s === 'closed') toast(ui, 'Reconnecting...');
+      if (s === 'ready' && ui.toast.textContent === 'Reconnecting...') toast(ui, '');
       refresh();
       if (s === 'ready') kioskStart();
     },
@@ -352,7 +360,10 @@ export function initApp(root: HTMLElement) {
       }
     },
     onMessage(m: ServerMessage) {
+      // also from a turn that was interrupted: what happened to the picture is always shown
+      if (m.type === 'vision.status') return look?.message(m);
       if (discarding) {
+        if (m.type === 'vision.request') session.send({ type: 'vision.cancel', id: m.id, reason: 'declined' });
         if (m.type === 'turn.end') {
           discarding = false;
           serverBusy = false;
@@ -378,10 +389,14 @@ export function initApp(root: HTMLElement) {
         case 'turn.slow':
           if (speechEndAt) metrics.turn.slow ||= performance.now();
           if (fillers.active) {
-            if (m.reason === 'tool') fillers.lookupHint();
+            if (m.reason === 'tool' || m.reason === 'vision') fillers.lookupHint();
             else fillers.slowHint();
           }
           else if (voice.listening) slowEarly = true;
+          break;
+        case 'vision.request':
+          fillers.cancel();
+          look?.message(m);
           break;
         case 'ui.command':
           fillers.cancel();
@@ -423,7 +438,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  });
+  }, undefined, canLook);
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -463,7 +478,8 @@ export function initApp(root: HTMLElement) {
   }
   const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipProfile', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLips', 'lipAsym', 'lipVary', 'lipRefine', 'lipProsody', 'lipLatency'];
   for (const k of VOICE_KEYS) store.on(k, applyVoice);
-  void clientConfig().then(({ voice: t = {} }) => {
+  void clientConfig().then(({ voice: t = {}, vision }) => {
+    if (vision && canLook) startLooking();
     serverVoice = t;
     applyVoice();
     menu?.sync();
@@ -492,7 +508,9 @@ export function initApp(root: HTMLElement) {
     }
     try {
       player.unlock();
-      mic ??= new Mic(player.context!, (pcm) => voice.frame(pcm));
+      mic ??= new Mic(player.context!, (pcm) => {
+        if (!look?.open) voice.frame(pcm);
+      });
       await mic.start();
       voice.setMode(mode);
       if (mode === 'handsfree') applyVad();
@@ -546,6 +564,19 @@ export function initApp(root: HTMLElement) {
       ask();
     }
   });
+  ui.lookBtn.addEventListener('click', () => {
+    if (look?.open) return;
+    player.unlock();
+    if (!metrics.started) ui.startBtn.click();
+    interrupt();
+    voice.cancel();
+    ui.caption.textContent = '';
+    if (!session.send({ type: 'vision.ask' })) return toast(ui, 'Reconnecting... try that again in a moment?');
+    serverBusy = true;
+    speechEndAt = 0;
+    avatar.expressions.newTurn();
+    dispatch({ type: 'textSent' });
+  });
   ui.stopBtn.addEventListener('click', () => {
     voice.cancel();
     interrupt();
@@ -583,7 +614,9 @@ export function initApp(root: HTMLElement) {
   ui.panelClose.addEventListener('click', () => setPanel(ui, false));
   const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !ui.panel.hidden) setPanel(ui, false);
+    if (look?.open) {
+      if (e.key === 'Escape') look.cancel('declined');
+    } else if (e.key === 'Escape' && !ui.panel.hidden) setPanel(ui, false);
     else if (e.key === '`' && !typing(e.target)) {
       e.preventDefault();
       setPanel(ui, Boolean(ui.panel.hidden));
@@ -663,7 +696,7 @@ export function initApp(root: HTMLElement) {
   store.on('camdebug', syncCamDebug);
   ui.cameraDebugLink.addEventListener('click', () => (camera.active ? camera.stop() : void camera.start()));
   camera.onStatus = (s) => {
-    showCameraOn(s === 'on' || s === 'starting');
+    lightCamera();
     ui.cameraToggle.checked = s === 'on' || s === 'starting';
     ui.cameraHelp.hidden = s !== 'denied';
     ui.cameraHelp.textContent = s === 'denied' ? cameraHelp(navigator.userAgent, location.host || 'owyn.ai') + ' Until then Owyn follows your pointer.' : '';
@@ -679,9 +712,53 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
-  // covered pictures (src/vision): no button and no sending yet (owyn-5v7.20); ?debug=1&vision=1 is for checks only
-  if (store.bool('vision')) Object.assign(window, { __owynCover: new FaceCover({ enabled: true }) });
+  // a FaceCover of its own for checks; the visitor's is in startLooking
+  if (debug && store.bool('vision')) Object.assign(window, { __owynCover: new FaceCover({ enabled: true }) });
   if (camCfg.autoStart) void camera.autoStart();
+
+  function startLooking() {
+    allowPictures();
+    const toYourData = () => location.hash === '#your-data' && showYourData(ui);
+    window.addEventListener('hashchange', toYourData);
+    // again after closing the panel, when the address already has it
+    ui.intro.querySelector('a')!.addEventListener('click', () => showYourData(ui));
+    toYourData();
+    look = new LookFlow(root, new FaceCover({ enabled: true }), {
+      send: (m) => session.send(m),
+      live: () => camera.forPicture(),
+      busy: () => serverBusy,
+      answering() {
+        serverBusy = true;
+        // timed like a voice turn, from the moment the picture went; that also gives it fillers
+        speechEndAt = performance.now();
+        metrics.turn = { ...emptyTrace(), speechEnd: speechEndAt, audioEnd: speechEndAt };
+        metrics.lastTranscriptMs = metrics.lastFirstAudioMs = metrics.lastFirstSampleMs = metrics.lastFillerMs = metrics.lastEndpointMs = 0;
+        metrics.lastTimings = null;
+        metrics.lastFiller = '';
+        fillers.begin(speechEndAt, { voice: true, service });
+        fillers.transcript('look');
+        ui.caption.textContent = '';
+        avatar.expressions.newTurn();
+        dispatch({ type: 'textSent' });
+      },
+      refused() {
+        serverBusy = discarding = false;
+        fillers.cancel();
+        dispatch({ type: 'turnEnd' });
+      },
+      opened(open) {
+        if (open) voice.cancel();
+      },
+      shutter: () => player.shutter(),
+      camera(on) {
+        lookCamera = on;
+        lightCamera();
+      },
+      noCamera: (denied) => toast(ui, denied ? cameraHelp(navigator.userAgent, location.host || 'owyn.ai') : "The camera couldn't start, so no picture was taken.", 9000),
+      indicate: showPicture,
+      say: (text) => toast(ui, text, 6000),
+    });
+  }
 
   // attract mode (src/attract): greets people who walk up; ?attract=1, or the panel toggle, with the camera on
   const attractCfg = attractConfigFrom(params);
@@ -700,7 +777,7 @@ export function initApp(root: HTMLElement) {
     greetFace: (kind) => avatar.greet(kind),
     setWaiting: (on) => avatar.setWaiting(on),
     state: () => state,
-    busy: () => serverBusy || player.playing,
+    busy: () => serverBusy || player.playing || !!look?.open,
     // kiosk only (the web never opens the mic by itself)
     openMic: () => {
       if (voice.mode !== 'handsfree') void setMode('handsfree');

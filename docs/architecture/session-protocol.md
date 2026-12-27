@@ -198,7 +198,7 @@ settings: 81/81 over 3 runs, safety 39/39.
 
 ## Looking at a picture
 
-Off by default (`VISION=off`), and no client sends pictures yet. The rules and their reasons are in [vision-spec.md](vision-spec.md); the
+Off by default (`VISION=off`, and the client's `vision` setting; [the page's side](client.md#what-do-you-see-srcvisionlookts)). The rules and their reasons are in [vision-spec.md](vision-spec.md); the
 security side is in [security.md](security.md#pictures-serversrcvision).
 
 ```mermaid

@@ -5,9 +5,9 @@ Last reviewed: 2026-12-27
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
 
-**Status: phases 1a and 1b are built and off.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and meets
+**Status: phases 1a, 1b and 2 are built and off.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and meets
 its release threshold; real phones are still to be timed. 1b is the server part of describing people (`VISION=off`): [protocol](session-protocol.md#looking-at-a-picture),
-[controls and eval results](security.md#pictures-serversrcvision). Everything else here is still a proposal. Today no camera image leaves the device and there is no face recognition
+[controls and eval results](security.md#pictures-serversrcvision). 2 is the web page: [notice, covered preview, sending and indicators](client.md#what-do-you-see-srcvisionlookts), also behind a client setting, not yet tried on real phones. Everything else here is still a proposal. While it is off, no camera image leaves the device and there is no face recognition
 ([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
 (section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
 
@@ -59,7 +59,9 @@ never a sent picture.
    **Cancel**, and asks "Is every face covered?" Tapping anywhere covers a spot the detector missed.
 4. Optional: someone who wants their face seen taps it and gives permission (section 3). Most people never need this step.
 5. On send, a "Picture sent" mark shows until the answer starts. Owyn plays a `lookup` filler, then answers.
-6. No choice within 20 s cancels and discards the picture.
+6. No choice within 20 s cancels and discards the picture. Any key or touch starts the 20 s again, for people who need longer.
+
+As built: a 3-2-1 countdown comes before the picture, step 4 waits for phase 3b, and he doesn't listen while the dialog is open.
 
 ### Installation
 
@@ -273,8 +275,8 @@ use also downloads about 0.5 MB of models, plus MediaPipe's and onnxruntime's WA
 #### Too dark to check
 
 `src/vision/light.ts` refuses a picture when **no person's outline is found and there is hardly any contrast anywhere** (standard deviation of brightness in 8 px tiles of a 128 px copy, 90th
-percentile, below 12). `FaceCover.take()` then throws `too-dark`, nothing is searched for or kept, and the page says so and asks for more light (`TOO_DARK`; the button and texts are
-`owyn-5v7.20`). An empty, dim room is refused too. Overall brightness was a poor guide: at a level that caught most misses it also refused many good pictures.
+percentile, below 12). `FaceCover.take()` then throws `too-dark`, nothing is searched for or kept, and the page says so and asks for more light (`TOO_DARK`),
+with a button to try again. An empty, dim room is refused too. Overall brightness was a poor guide: at a level that caught most misses it also refused many good pictures.
 
 The trigger was set on the tuning people only (7,068 frames): it refused none of 2,356 in their own light, and left 2 misses of 179 in those dimmed or washed out at random.
 
@@ -982,7 +984,7 @@ Generated faces can test the software but not prove wrong-match rates for real p
 | 1a. Cover faces on the device (built, off; [release threshold met](#miss-rate), phones still to be timed) | Two detectors, covered preview, fail-closed, miss-rate test. Sends nothing | Miss rate shown; can't be bypassed in tests |
 | 1b. Server, off | Adapter, people description, picture check, protocol, limits, metering, evals; Workers AI prototype | Evals pass on both models with covered faces; latency with 50+ calls; what covering costs reported to Owyn |
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
-| 2. Web, off | Request, notice, covered preview, indicators. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
+| 2. Web, off (built; phones and Owyn's own try still to come) | Request, notice, covered preview, indicators, and the "Your data" draft. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
 | 3. **Web, on: people description, all faces covered** | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
 | 3b. Permission to show a face | Spoken permission, encrypted records, removal by asking or by code | Permission and removal tests pass; Owyn approves |
 | 4. Installation: people description | Spoken consent, countdown, crop, sign, local model | Hardware exists; venue agrees; tried with a small group |

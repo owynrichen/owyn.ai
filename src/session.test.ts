@@ -52,6 +52,15 @@ afterEach(() => {
 });
 
 describe('session client', () => {
+  it('says it can send a picture only when asked to', async () => {
+    for (const vision of [false, true]) {
+      new SessionClient(events(), 'ws://x', vision);
+      ws().open();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(JSON.parse(ws().sent[0] as string).vision).toBe(vision ? true : undefined);
+    }
+  });
+
   it('connects to /ws on this host and says hello with the guard extras', async () => {
     const ev = events();
     new SessionClient(ev);

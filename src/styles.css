@@ -99,3 +99,39 @@ html.kiosk * {
 .set-status { margin: 0; font-size: 12px; color: var(--muted); }
 .settings :focus-visible { outline: 2px solid #9cf; outline-offset: 2px; }
 html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+
+/* "What do you see?" (src/vision/look-dialog.ts): a card on wide screens, a bottom sheet on phones. Below it stays room for the AI label */
+.hint { color: var(--muted); font-size: 12px; flex: 1; }
+a.intro-note { min-height: 32px; display: inline-flex; align-items: center; }
+#your-data h3 { margin: 12px 0 4px; font-size: 14px; color: var(--ink); }
+#your-data ul { margin: 0; padding-left: 18px; }
+#your-data[hidden], .row[hidden], a.intro-note[hidden] { display: none; }
+.look { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: max(48px, env(safe-area-inset-top)) 12px calc(max(12px, env(safe-area-inset-bottom)) + 40px); background: rgba(0, 0, 0, 0.55); }
+.look[hidden] { display: none; }
+.look-card { box-sizing: border-box; width: min(560px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: #171513; font-size: 15px; line-height: 1.45; }
+.look-card h2 { margin: 0; font-size: 18px; }
+.look-card p { margin: 0 0 6px; }
+.look-shot { position: relative; align-self: center; line-height: 0; border: 3px solid var(--accent); border-radius: 6px; cursor: crosshair; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.look-shot[hidden] { display: none; }
+.look-shot img { max-width: 100%; max-height: 46vh; max-height: 46dvh; }
+.look-marker { display: none; position: absolute; width: 16%; aspect-ratio: 1; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #000; transform: translate(-50%, -50%); }
+.look-shot:focus-visible .look-marker { display: block; }
+.look-note { font-size: 14px; }
+.look-clock { color: var(--muted); font-size: 12px; }
+/* the buttons stay put when the text above them changes */
+.look-shot:not([hidden]) ~ .look-note, .look-shot:not([hidden]) ~ .look-clock { min-height: 1.5em; }
+.look-actions { position: sticky; bottom: -16px; margin-bottom: -16px; padding-bottom: 16px; background: #171513; display: flex; flex-wrap: wrap; gap: 8px; }
+.look-actions button { flex: 1 1 auto; min-height: 48px; padding: 8px 14px; font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; touch-action: manipulation; }
+.look-actions .main { background: var(--accent); color: #17140f; font-weight: 600; }
+.look-actions button:disabled { opacity: 0.45; cursor: default; }
+.look-card :focus-visible { outline: 2px solid #9cf; outline-offset: 2px; }
+/* focused by the page, not by the visitor */
+.look-card h2:focus, #your-data h3:focus { outline: none; }
+@media (max-width: 640px) { .look { place-items: end center; } .look-actions .main { flex-basis: 100%; } }
+@media (max-height: 480px) and (orientation: landscape) {
+  .look { padding-top: 8px; }
+  .look-card { width: min(760px, 100%); }
+  .look-card:has(.look-shot:not([hidden])) { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; }
+  .look-shot { grid-column: 1; grid-row: 1 / span 5; align-self: start; }
+  .look-shot img { max-width: 45vw; max-height: 62dvh; }
+}

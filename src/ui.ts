@@ -23,6 +23,7 @@ export function renderShell(root: HTMLElement) {
       </button>
       <div id="turnstile-host" class="turnstile-host"></div>
       <p class="intro-note">Uses your microphone. Speak whenever you like.</p>
+      <a class="intro-note" href="#your-data" data-pictures="on" hidden>Your data</a>
     </div>
 
     <aside id="panel" class="panel" hidden aria-label="Controls">
@@ -37,6 +38,10 @@ export function renderShell(root: HTMLElement) {
       <div class="row">
         <button id="ptt-btn" class="ptt" hidden>Hold to talk</button>
         <button id="stop-btn">Stop</button>
+      </div>
+      <div class="row" data-pictures="on" hidden>
+        <button id="look-btn" type="button" aria-describedby="look-hint">Show Owyn</button>
+        <span id="look-hint" class="hint">One picture, faces covered. Or ask "what do you see?"</span>
       </div>
       <label class="row">Microphone
         <select id="mode-select">
@@ -55,14 +60,30 @@ export function renderShell(root: HTMLElement) {
         <summary>Settings</summary>
         <div id="settings-host"></div>
       </details>
-      <details class="about">
+      <details id="about-section" class="about">
         <summary>About</summary>
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
         It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
-        are found on this device only and the camera image also lights Owyn's face there; no video or images leave
-        your browser. With several people in view it also watches, on this device, whose mouth is moving, to look at
+        are found on this device only and the camera image also lights Owyn's face there; <span data-pictures="off">no video or images leave
+        your browser.</span><span data-pictures="on" hidden>images stay on your device, with one exception: a picture you
+        approve when you ask Owyn what he sees (below).</span> With several people in view it also watches, on this device, whose mouth is moving, to look at
         whoever is talking, and tells the server only how many people are there. With "greet me when I walk up" on, the camera only notices that a face is there and getting
         closer, so Owyn can say hi: nobody is identified and nothing is stored.</p>
+        <section id="your-data" data-pictures="on" hidden>
+          <h3 tabindex="-1">Your data</h3>
+          <ul>
+            <li><strong>What you say or type</strong> goes to Cloudflare Workers AI, which turns speech into text and writes the
+            answer. ElevenLabs gets the answer and speaks it. If he looks something up, the search goes out to the web.</li>
+            <li><strong>A picture</strong> goes only if you ask Owyn what he sees and approve it. Your device covers every face
+            first. Cloudflare Workers AI describes that one picture; nobody is identified. Covering can miss a face, so check it.</li>
+            <li><strong>Kept:</strong> we keep no recordings, transcripts or pictures. He forgets the conversation when you leave.
+            To stop overuse, the server counts requests per internet address for about an hour, in memory.</li>
+            <li><strong>On this device:</strong> settings you change here stay in this browser.</li>
+            <li><strong>Deleting:</strong> there is nothing of yours to delete. A picture is wiped as soon as it has been looked at.</li>
+            <li><strong>Responsible:</strong> Owyn Richen, who made this site. Cloudflare and ElevenLabs handle what they get under
+            their own terms.</li>
+          </ul>
+        </section>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
         <p>Lighting environments and rooms from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</p>
@@ -90,6 +111,7 @@ export function renderShell(root: HTMLElement) {
     askBtn: $<HTMLButtonElement>('ask-btn'),
     pttBtn: $<HTMLButtonElement>('ptt-btn'),
     stopBtn: $<HTMLButtonElement>('stop-btn'),
+    lookBtn: $<HTMLButtonElement>('look-btn'),
     modeSelect: $<HTMLSelectElement>('mode-select'),
     captionsToggle: $<HTMLInputElement>('captions-toggle'),
     volume: $<HTMLInputElement>('volume'),
@@ -97,6 +119,8 @@ export function renderShell(root: HTMLElement) {
     cameraHelp: $('camera-help'),
     attractToggle: $<HTMLInputElement>('attract-toggle'),
     calibrateBtn: $<HTMLButtonElement>('calibrate-btn'),
+    aboutSection: $<HTMLDetailsElement>('about-section'),
+    yourData: $('your-data'),
     settingsSection: $<HTMLDetailsElement>('settings-section'),
     settingsHost: $('settings-host'),
     settingsLink: $<HTMLButtonElement>('settings-link'),
@@ -107,6 +131,19 @@ export function renderShell(root: HTMLElement) {
 }
 
 export type Shell = ReturnType<typeof renderShell>;
+
+/** Pictures can be sent ("what do you see?"): the button, "Your data" and the texts that say so, here and in the AI label's panel. */
+export function allowPictures() {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-pictures]')) el.hidden = el.dataset.pictures === 'off';
+}
+
+/** Opens the panel at "Your data" (#your-data). */
+export function showYourData(ui: Shell) {
+  setPanel(ui, true);
+  ui.aboutSection.open = true;
+  ui.yourData.scrollIntoView({ block: 'start' });
+  ui.yourData.querySelector('h3')!.focus({ preventScroll: true });
+}
 
 /** Shows/hides the control panel. */
 export function setPanel(ui: Shell, open: boolean) {

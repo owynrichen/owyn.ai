@@ -13,7 +13,8 @@ export class SessionClient {
   private retry = 0;
   private ready = false;
 
-  constructor(private ev: SessionEvents, private url = defaultUrl()) {
+  /** `vision`: this page can ask for consent, cover faces and send one picture (src/vision/look.ts) */
+  constructor(private ev: SessionEvents, private url = defaultUrl(), private vision = false) {
     this.connect();
   }
 
@@ -47,7 +48,7 @@ export class SessionClient {
     this.ws = ws;
     ws.onopen = () =>
       void sessionStartExtras().then((extra) => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION, inputSampleRate: INPUT_SAMPLE_RATE, ...extra } satisfies ClientMessage));
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'session.start', protocol: PROTOCOL_VERSION, inputSampleRate: INPUT_SAMPLE_RATE, ...(this.vision ? { vision: true } : {}), ...extra } satisfies ClientMessage));
       });
     ws.onmessage = (e) => {
       if (e.data instanceof ArrayBuffer) return this.ev.onAudio(e.data);

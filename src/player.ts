@@ -76,6 +76,22 @@ export class SpeechPlayer {
   }
   private volume = 1;
 
+  /** The sound of a picture being taken: two soft clicks. */
+  shutter() {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * 0.12), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) {
+      const t = i / ctx.sampleRate;
+      d[i] = (Math.random() * 2 - 1) * 0.4 * this.volume * (Math.exp(-t * 250) + (t > 0.07 ? Math.exp(-(t - 0.07) * 250) : 0));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start();
+  }
+
   /** Starts a new turn's audio (audio.start). */
   begin(sampleRate: number) {
     this.stopTurn();

@@ -279,7 +279,7 @@ export const config = {
     timeoutMs: Number(env('VISION_TIMEOUT_MS', '3000')),
     totalMs: Number(env('VISION_TOTAL_MS', '8000')),
     // how long a request waits for the visitor's picture (camera prompt, covering, preview)
-    requestMs: Number(env('VISION_REQUEST_MS', '60000')),
+    requestMs: Number(env('VISION_REQUEST_MS', '120000')),
     perSession: Number(env('VISION_PER_SESSION', '3')),
     gapMs: Number(env('VISION_GAP_MS', '20000')),
     perIpPerHour: Number(env('VISION_PER_IP_PER_HOUR', '10')),
