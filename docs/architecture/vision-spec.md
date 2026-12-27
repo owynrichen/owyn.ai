@@ -490,7 +490,7 @@ a scrambled form of the removal code. **It doesn't hold** the picture, the face 
 that answer is recorded, and only while "Recording your answer" shows.
 
 The recording is personal data too, and a voice can identify someone. Keeping only the text, time and wording would be lighter and might be proof enough:
-an open question for Owyn (D14). We never make a voiceprint from it.
+an open question for Owyn (F1). We never make a voiceprint from it.
 
 ### Can faces be encrypted?
 
@@ -676,7 +676,7 @@ advice we also won't know whether a spoken yes is enough, how long we may keep i
 3. **Launch with every face covered and nobody shown** (phase 3). It stores nothing.
 4. Keep only the text and time of a permission instead of the voice.
 
-Items 1 to 3 are the recommendation. They are planned as part of the disclosure text, which must change anyway; item 2 is for Owyn to confirm (D17). Recognition needs its own published
+Items 1 to 3 are the recommendation. They are planned as part of the disclosure text, which must change anyway; item 2 is for Owyn to confirm (F4). Recognition needs its own published
 keeping-and-deleting rules before the first person is enrolled.
 
 ### Legal questions on record
@@ -769,7 +769,7 @@ Generated faces can test the software but not prove wrong-match rates for real p
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
 | 2. Web, off | Request, notice, covered preview, indicators. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
 | 3. **Web, on: people description, all faces covered** | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
-| 3b. Permission to show a face | Spoken permission, encrypted records, removal by voice, code and address | Permission and removal tests pass; D14 and D15 answered; Owyn approves |
+| 3b. Permission to show a face | Spoken permission, encrypted records, removal by voice, code and address | Permission and removal tests pass; F1 and F2 answered; Owyn approves |
 | 4. Installation: people description | Spoken consent, countdown, crop, sign, local model | Hardware exists; venue agrees; tried with a small group |
 | R0. Decide | K1 to K8 | Owyn says go. Legal advice recommended before anyone else is enrolled |
 | R1. Greeting by pass or spoken name | No face data. `visitor.name`, printed passes | Works at the installation, with recognition absent |
@@ -781,7 +781,7 @@ Generated faces can test the software but not prove wrong-match rates for real p
 
 The two tracks are independent: recognition never holds up the web launch. R1 doesn't wait for R2.
 
-Beads: open decisions are `owyn-5v7.17` (describe) and `owyn-5v7.23` (recognise), legal questions on recognition `owyn-5v7.28`. Describe: `owyn-5v7.29` (1a), `owyn-5v7.18` and
+Beads: describing is decided (`owyn-5v7.17`), with follow-ups in `owyn-5v7.33`; recognising is open (`owyn-5v7.23`), legal questions on recognition `owyn-5v7.28`. Describe: `owyn-5v7.29` (1a), `owyn-5v7.18` and
 `.19` (1b), `owyn-5v7.30` (1c), `owyn-5v7.20` (2), `.21` (3), `owyn-5v7.31` and `owyn-5v7.32` (3b), `.22` (4). Recognise: `owyn-5v7.25` (R1), `.26` and `.27` (R2),
 `owyn-5v7.3` (R3 and R4). `owyn-5v7.4` waits for phase 3. Rollback is `VISION=off`, `VISION_REVEAL=off`, and the recogniser's own switch. Turning a feature off doesn't
 delete records or stop removal requests from working.
@@ -798,22 +798,24 @@ delete records or stop removal requests from working.
 | D4 | Build it, ending "no image leaves your device"? | Yes |
 | D5 | One approved picture to Workers AI? | Yes. His question on Cloudflare's terms: section 5 |
 | D6 | Cover faces before sending? | Yes, on the device (section 4) |
+| D7 | Approve every picture before it goes? | Yes, every picture for now, and he wants a local mode too (section 5) |
 | D8 | Installation: local model only? | Yes |
+| D9 | Mention clothing and held objects when asked? | Yes, plainly |
 | D10 | Read short signs aloud when asked? | Yes. Never documents, cards or screens |
 | D11 | A lawyer before the web launch? | **No.** Consequences in section 13 |
 | D12 | A privacy page? | **No.** Consequences and a smaller alternative in section 13 |
 | D13 | 3 pictures a session, 100 a day? | Yes, a good start |
 
-### Describing people: open
+### Describing people: follow-ups
+
+His thirteen questions are all answered. These four came out of the answers and he hasn't been asked yet (`owyn-5v7.33`). Building doesn't wait for them; launch does.
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| D7 | Approve every picture before it goes? He answered that he'd like a local mode, which is now in the plan | Yes, every picture, in local mode too. To confirm |
-| D9 | May he mention clothing and held objects? | Yes, plainly. With faces covered this is most of what he can say |
-| D14 | Permissions: keep the voice recording, or only its text and time? For how long? | The recording, as he asked, for 12 months. Text only is the lighter choice |
-| D15 | Which contact address for removal requests? | A separate address, not his personal one |
-| D16 | Launch with every face covered first, and add "show my face" later? | Yes: the first version stores nothing |
-| D17 | A short "Your data" part in the About panel instead of a page? | Yes |
+| F1 | Permissions: keep the voice recording, or only its text and time? For how long? | The recording, as he asked, for 12 months. Text only is the lighter choice |
+| F2 | Which contact address for removal requests? | A separate address, not his personal one |
+| F3 | Launch with every face covered first, and add "show my face" later? | Yes: the first version stores nothing |
+| F4 | A short "Your data" part in the About panel instead of a page? | Yes |
 
 ### Recognising people: all open (`owyn-5v7.23`)
 

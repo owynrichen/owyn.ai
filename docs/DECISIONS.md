@@ -589,5 +589,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   installation. **Every face is covered on the device before sending**, and shown only with that person's spoken, recorded permission; anyone can have
   their data removed at any time. This replaces "faces visible with a cover button" and "nothing stored". Smiling, laughing and glasses are fine, always
   "person"; short signs when asked; 3 pictures a session, 100 a day.
+  Clothing and held objects when asked; the visitor approves every picture, for now.
 - 2026-12-26 — No lawyer before the web launch and no separate privacy page (Owyn, owyn-5v7.17). Some laws may ask for a published notice anyway once voice recordings
   or uncovered faces are involved; the consequences and a smaller alternative are in `docs/architecture/vision-spec.md`, section 13.
