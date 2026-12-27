@@ -1,15 +1,21 @@
-// Where to cover: every face either detector finds, faces the camera tracked in the last second, and the top of anyone
-// whose face wasn't found. Finding too much is cheap, missing a face isn't, so the scores are low and nothing here
+// Where to cover: every face either detector finds, faces the camera tracked in the last second, and the head of anyone
+// whose face wasn't clearly found. Finding too much is cheap, missing a face isn't, so the scores are low and nothing here
 // votes a face out. Tuned and measured with tools/vision (docs/architecture/vision-spec.md, "Miss rate").
 import { clampBox, grow, nms, tiles, type Box, type Found } from './boxes';
 import type { Detectors, Mask, Scores } from './detectors';
 
 /** The lowest score each detector reports. */
 export const SCORES: Scores = { blaze: 0.3, yunet: 0.4 };
-/** BlazeFace needs a little more on the plain picture, where its false finds would hide clothes and held things. */
-const BLAZE_PLAIN = 0.4;
+/** Some passes need more, because their false finds hide clothes and held things without finding more faces. */
+const BLAZE_WHOLE = 0.5;
+const BLAZE_PARTS = 0.4;
+const SIDEWAYS = 0.6;
+/** A face this certain accounts for the person around it; anyone else gets their whole head covered. */
+const CERTAIN = 0.7;
 /** How much wider and taller than the found face the cover is. */
 export const GROW = 0.4;
+/** Extra height above that, as a share of the face: with a mask on, the found box sits low. */
+export const GROW_UP = 0.2;
 /** YuNet sees faces of about 10 to 300 px, so it looks at the picture in several sizes (long side, px). */
 export const YUNET_SIDES = [320, 1280];
 const EVEN_SIDE = 640;
@@ -17,6 +23,10 @@ const SIDEWAYS_SIDE = 480;
 const PERSON = 0.5;
 /** a person smaller than this share of the picture is left to the face detectors */
 const MIN_PERSON = 0.01;
+/** the top of a person this many times as tall as it is wide holds the head */
+const HEAD_TALL = 1.25;
+/** a face narrower than this share of the head it is in may be a false find, or one of several people */
+const FACE_WIDE = 0.3;
 
 export type Area = Box & { by: 'face' | 'recent' | 'person' | 'tap' };
 
@@ -86,10 +96,14 @@ export async function findFaces(frame: OffscreenCanvas, d: Detectors): Promise<F
   const { width: W, height: H } = frame;
   const found: Found[] = [];
   // BlazeFace's input is 128 px: the whole picture for near faces, then overlapping parts of it for far ones
-  for (const t of [{ x: 0, y: 0, w: W, h: H }, ...tiles(W, H, Math.min(W, H) / 2)]) {
-    const c = shrink(frame, 256, t);
-    found.push(...d.blaze(c).filter((b) => b.score >= BLAZE_PLAIN).map((b) => withForehead(place(b, t.w / c.width, t))));
-  }
+  const blaze = (src: OffscreenCanvas, part: Box, min: number) => {
+    const c = shrink(src, 256, part);
+    const k = W / src.width;
+    found.push(...d.blaze(c).filter((b) => b.score >= min).map((b) => withForehead(place(b, (part.w / c.width) * k, { x: part.x * k, y: part.y * k }))));
+  };
+  const whole = (c: OffscreenCanvas): Box => ({ x: 0, y: 0, w: c.width, h: c.height });
+  const parts = (c: OffscreenCanvas) => tiles(c.width, c.height, Math.min(c.width, c.height) / 2);
+  blaze(frame, whole(frame), BLAZE_WHOLE);
   for (const side of YUNET_SIDES) {
     const c = shrink(frame, side);
     found.push(...(await d.yunet(c)).map((b) => place(b, W / c.width)));
@@ -100,20 +114,39 @@ export async function findFaces(frame: OffscreenCanvas, d: Detectors): Promise<F
   const p = g.getImageData(0, 0, even.width, even.height);
   evenLight(p);
   g.putImageData(p, 0, 0);
-  const half = shrink(even, EVEN_SIDE / 2);
-  found.push(...(await d.yunet(even)).map((b) => place(b, W / even.width)), ...d.blaze(half).map((b) => withForehead(place(b, W / half.width))));
+  found.push(...(await d.yunet(even)).map((b) => place(b, W / even.width)));
+  blaze(even, whole(even), SCORES.blaze);
+  for (const t of parts(even)) blaze(even, t, BLAZE_PARTS);
   // someone lying down, or a phone held sideways
   const small = shrink(frame, SIDEWAYS_SIDE);
   for (const clockwise of [true, false]) {
     const { turned, back } = quarterTurn(small, clockwise);
-    found.push(...(await d.yunet(turned)).map((b) => place(back(b), W / small.width)));
+    found.push(...(await d.yunet(turned)).filter((b) => b.score >= SIDEWAYS).map((b) => place(back(b), W / small.width)));
   }
   return nms(found, 0.7);
 }
 
+/** The value `share` of the way up the sorted list. */
+const quantile = (list: number[], share: number) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(share * list.length))]!;
+
 /**
- * People in the outline whose face wasn't found: the top of each, as wide as they are and nearly as tall as that, which
- * holds the head whether they fill the picture or stand far back. `faces` are in mask cells.
+ * The head at the top of one outline, hair included, given where each of its rows starts and ends: down to HEAD_TALL
+ * times the usual width of the rows so far, so it works for someone filling the picture and for someone far back.
+ */
+function headOf(rows: Array<[number, number]>, top: number): Box {
+  const widths: number[] = [];
+  for (const [x0, x1] of rows) {
+    widths.push(x1 - x0);
+    if (widths.length >= 4 && widths.length >= HEAD_TALL * quantile(widths, 0.5)) break;
+  }
+  const head = rows.slice(0, widths.length);
+  const x = quantile(head.map((r) => r[0]), 0.1);
+  return { x, y: top, w: quantile(head.map((r) => r[1]), 0.9) - x, h: head.length };
+}
+
+/**
+ * The heads of the people in the outline who aren't accounted for by `faces` (in mask cells). People whose outlines
+ * touch are one shape: a face takes only its own body out of it, and what is left counts as someone else.
  */
 export function headsWithoutFaces(mask: Mask, faces: Box[]): Box[] {
   const { w, h } = mask;
@@ -122,17 +155,29 @@ export function headsWithoutFaces(mask: Mask, faces: Box[]): Box[] {
     if (Number.isNaN(mask.data[i]!)) throw new Error('people: bad output');
     on[i] = mask.data[i]! > PERSON ? 1 : 0;
   }
+  const all = headsIn(on.slice(), w, h);
+  const known = faces.filter((f) => {
+    const [x, y] = [f.x + f.w / 2, f.y + f.h / 2];
+    return all.some((b) => f.w >= FACE_WIDE * b.w && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h);
+  });
+  if (!known.length) return all;
   // a found face accounts for the body under and around it
-  for (const f of faces) {
+  for (const f of known) {
     const x0 = Math.max(0, Math.floor(f.x - f.w));
     const x1 = Math.min(w, Math.ceil(f.x + 2 * f.w));
     for (let y = Math.max(0, Math.floor(f.y - f.h * 0.5)); y < h; y++) on.fill(0, y * w + x0, y * w + Math.max(x0, x1));
   }
+  return headsIn(on, w, h);
+}
+
+/** The head of every shape in the outline. Clears `on`. */
+function headsIn(on: Uint8Array, w: number, h: number): Box[] {
   const heads: Box[] = [];
   const stack: number[] = [];
   for (let s = 0; s < on.length; s++) {
     if (!on[s]) continue;
-    let [n, x0, x1, y0, y1] = [0, w, 0, h, 0];
+    const rows = Array.from({ length: h }, (): [number, number] => [w, 0]);
+    let [n, y0, y1] = [0, h, 0];
     on[s] = 0;
     stack.push(s);
     while (stack.length) {
@@ -140,8 +185,9 @@ export function headsWithoutFaces(mask: Mask, faces: Box[]): Box[] {
       const x = i % w;
       const y = (i - x) / w;
       n++;
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
+      const row = rows[y]!;
+      row[0] = Math.min(row[0], x);
+      row[1] = Math.max(row[1], x + 1);
       y0 = Math.min(y0, y);
       y1 = Math.max(y1, y);
       for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
@@ -152,8 +198,7 @@ export function headsWithoutFaces(mask: Mask, faces: Box[]): Box[] {
       }
     }
     if (n < MIN_PERSON * w * h) continue;
-    const width = x1 - x0 + 1;
-    heads.push({ x: x0, y: y0, w: width, h: Math.min(y1 - y0 + 1, width * 0.9) });
+    heads.push(headOf(rows.slice(y0, y1 + 1), y0));
   }
   return heads;
 }
@@ -165,8 +210,8 @@ export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Bo
   const small = shrink(frame, 256);
   const mask = d.people(small);
   const [kx, ky] = [W / mask.w, H / mask.h];
-  const known = [...faces, ...recent].map((b) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky }));
+  const known = [...faces.filter((f) => f.score >= CERTAIN), ...recent].map((b) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky }));
   const heads = headsWithoutFaces(mask, known).map((b) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky }));
   const area = (by: Area['by'], by2: number) => (b: Box): Area => ({ ...clampBox(grow(b, by2), W, H), by });
-  return [...faces.map(area('face', GROW)), ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.2))].filter((a) => a.w > 0 && a.h > 0);
+  return [...faces.map((b) => area('face', GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) })), ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15))].filter((a) => a.w > 0 && a.h > 0);
 }

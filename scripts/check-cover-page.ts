@@ -1,6 +1,9 @@
 // Runs in the page for scripts/check-cover.ts: builds test frames from the evaluation pictures and covers them with the
 // client's own code (src/vision). Pictures stay in this browser.
+import { FloatType } from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
+import { reach } from '../src/vision/fill';
 import { findAreas, SCORES, shrink } from '../src/vision/find';
 import type { YunetFace } from '../src/vision/yunet';
 import type { Box } from '../src/vision/boxes';
@@ -10,7 +13,23 @@ let d: Detectors;
 const W = 1280;
 const H = 720;
 
+// real rooms and places (Poly Haven, CC0; public/scenes), empty and out of focus, as backgrounds
+const PLACES = ['study', 'lebombo', 'music', 'hangar', 'hotel_room', 'music_hall_01', 'airfield', 'church_stairway'];
+const rooms: OffscreenCanvas[] = [];
+async function room(name: string): Promise<OffscreenCanvas> {
+  const t = await new HDRLoader().setDataType(FloatType).loadAsync(`/scenes/hdri/${name}.hdr`);
+  const { width, height, data } = t.image as unknown as { width: number; height: number; data: Float32Array };
+  const c = new OffscreenCanvas(width, height);
+  const g = c.getContext('2d')!;
+  const p = g.createImageData(width, height);
+  const light = [...data].filter((_, i) => i % 4 === 1).sort((a, b) => a - b)[Math.floor(width * height * 0.5)]!;
+  for (let i = 0; i < data.length; i++) p.data[i] = i % 4 === 3 ? 255 : 255 * ((data[i]! / light) * 0.6 / (1 + (data[i]! / light) * 0.6)) ** (1 / 2.2);
+  g.putImageData(p, 0, 0);
+  return c;
+}
+
 export async function start() {
+  rooms.push(...(await Promise.all(PLACES.map(room))));
   d = await loadDetectors('/', SCORES);
 }
 
@@ -47,14 +66,18 @@ export async function truth(url: string): Promise<Truth> {
 /** A 1280x720 frame with the picture placed so its face is `size` px wide, plus the conditions of the case. */
 export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: OffscreenCanvas; face: Box; points: number[]; behind: Box | null } {
   const f = t.face!;
+  if (!k.size) {
+    const whole = shrink(c, W);
+    const q = whole.width / c.width;
+    return { frame: whole, face: { x: f.x * q, y: f.y * q, w: f.w * q, h: f.h * q }, points: t.points.map((v) => v * q), behind: null };
+  }
   const scale = k.size / f.w;
   const out = new OffscreenCanvas(W, H);
   const g = out.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
-  // a blurred room round the picture
-  g.filter = 'blur(40px)';
-  g.drawImage(c, -80, -80, W + 160, H + 160);
-  g.filter = 'none';
+  // a room round the picture: a hundred degrees of it, at eye height
+  const place = rooms[Math.floor(k.room * rooms.length)]!;
+  g.drawImage(place, ((k.room * 97) % 0.72) * place.width, 0.32 * place.height, 0.28 * place.width, 0.315 * place.height, 0, 0, W, H);
   // the face near the middle, moved about by the case
   const [cx, cy] = [f.x + f.w / 2, f.y + f.h / 2];
   const px = W * (0.5 + 0.25 * k.at[0]!);
@@ -142,11 +165,31 @@ export async function load(url: string) {
   return pictures.get(url)!;
 }
 
+/** Share of the clothes (three faces wide, two high, under the chin) and of everything but the head that got covered. */
+function hiddenBy(areas: Box[], face: Box, w: number, h: number) {
+  const within = (b: Box, x: number, y: number) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
+  const clothes = { x: face.x - face.w, y: face.y + face.h * 1.45, w: face.w * 3, h: face.h * 2 };
+  const head = { x: face.x - face.w * 0.5, y: face.y - face.h * 0.6, w: face.w * 2, h: face.h * 1.8 };
+  const share = (b: Box, skip?: Box) => {
+    let [n, covered] = [0, 0];
+    for (let i = 0; i < 1600; i++) {
+      const x = b.x + (((i % 40) + 0.5) / 40) * b.w;
+      const y = b.y + ((Math.floor(i / 40) + 0.5) / 40) * b.h;
+      if (x < 0 || y < 0 || x >= w || y >= h || (skip && within(skip, x, y))) continue;
+      n++;
+      if (areas.some((a) => reach(a, x, y) <= 1)) covered++;
+    }
+    return n ? covered / n : 0;
+  };
+  return { clothes: share(clothes), rest: share({ x: 0, y: 0, w, h }, head) };
+}
+
 export async function run(url: string, t: Truth, k: Case) {
   const f = frame(await load(url), t, k);
   const t0 = performance.now();
   const areas = await findAreas(f.frame, d);
-  return { areas, face: f.face, points: f.points, behind: f.behind, ms: performance.now() - t0 };
+  const ms = performance.now() - t0;
+  return { areas, face: f.face, points: f.points, behind: f.behind, ms, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
 }
 
 export { d as detectors };

@@ -107,12 +107,29 @@ describe('cover', () => {
   });
 });
 
+const none = (): Detectors => ({ blaze: () => [], yunet: async () => [], people: (c) => maskOf(c.width, c.height), close() {} });
+const frame = () => new FakeCanvas(1280, 720) as unknown as OffscreenCanvas;
+
 describe('people without a face', () => {
-  it('covers the top of someone whose face was not found, and nobody twice', () => {
+  it('covers the head of someone whose face was not found, and nobody twice', () => {
     const m = maskOf(100, 60, [10, 10, 20, 50], [60, 5, 30, 55]);
-    expect(headsWithoutFaces(m, [])).toEqual([{ x: 10, y: 10, w: 20, h: 18 }, { x: 60, y: 5, w: 30, h: 27 }].sort((a, b) => a.y - b.y));
+    expect(headsWithoutFaces(m, [])).toEqual([{ x: 60, y: 5, w: 30, h: 38 }, { x: 10, y: 10, w: 20, h: 25 }]);
     expect(headsWithoutFaces(m, [{ x: 16, y: 12, w: 8, h: 10 }]).map((b) => b.x)).toEqual([60]);
     expect(headsWithoutFaces(m, [{ x: 16, y: 12, w: 8, h: 10 }, { x: 69, y: 7, w: 12, h: 12 }])).toEqual([]);
+  });
+
+  it('takes in the whole head of someone with shoulders, and not much below', () => {
+    const [head, ...rest] = headsWithoutFaces(maskOf(100, 80, [40, 10, 20, 24], [20, 34, 60, 46]), []);
+    expect(rest).toEqual([]);
+    expect(head).toMatchObject({ x: 40, y: 10, w: 20, h: 25 });
+  });
+
+  it('covers the whole head as well unless the face is a certain one', async () => {
+    const seen = (score: number) => findAreas(frame(), { ...none(), people: (c) => maskOf(c.width, c.height, [100, 20, 60, 124]), yunet: async (c) => (c.width === 320 ? [{ x: 145, y: 45, w: 30, h: 40, score, points: [] }] : []) });
+    expect((await seen(0.9)).map((a) => a.by)).toEqual(['face']);
+    const unsure = await seen(0.5);
+    expect(unsure.map((a) => a.by).sort()).toEqual(['face', 'person']);
+    expect(inside(unsure, 105 * 5, 60 * 5)).toBe(true);
   });
 
   it('separates two people whose outlines touch', () => {
@@ -129,9 +146,6 @@ describe('people without a face', () => {
 });
 
 describe('finding areas', () => {
-  const none = (): Detectors => ({ blaze: () => [], yunet: async () => [], people: (c) => maskOf(c.width, c.height), close() {} });
-  const frame = () => new FakeCanvas(1280, 720) as unknown as OffscreenCanvas;
-
   it('either detector alone is enough, and the cover is bigger than the face', async () => {
     const blaze = await findAreas(frame(), { ...none(), blaze: (c) => (c.width > c.height ? [{ x: 100, y: 50, w: 40, h: 40, score: 0.8 }] : []) });
     // 256 px wide canvas of a 1280 px frame: five times larger

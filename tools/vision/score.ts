@@ -6,12 +6,16 @@ import { reach } from '../../src/vision/fill';
 export type Truth = { w: number; h: number; face: Box | null; /** eyes, nose, mouth corners */ points: number[]; score: number; agreed: boolean };
 export const EFFECTS = ['none', 'dark', 'backlit', 'blur', 'mask', 'sunglasses', 'object'] as const;
 export type Effect = (typeof EFFECTS)[number];
-/** `size`: face width in the 1280 px frame. `at`: where in the frame, -1..1. `turn`: degrees. */
-export type Case = { size: number; effect: Effect; turn: number; at: [number, number] };
+/**
+ * `size`: face width in the 1280 px frame, or 0 for the picture as it was taken. `at`: where in the frame, -1..1. `turn`:
+ * degrees. `room`: which background, 0..1.
+ */
+export type Case = { size: number; effect: Effect; turn: number; at: [number, number]; room: number };
 export type Picture = { set: string; file: string; person: string } & Record<string, string | number | boolean>;
 
 /** The sent picture is 512 px of a 1280 px frame. From 16 px across there, someone who knows you may recognise you. */
 export const BIG_ENOUGH = 40;
+export const bigEnough = (k: Case) => !k.size || k.size >= BIG_ENOUGH;
 export const SIZES = [400, 200, 100, 64, 48, 40, 32, 24, 16];
 
 /** A repeatable random source (mulberry32). */
@@ -25,13 +29,13 @@ export function random(seed: number): () => number {
   };
 }
 
-/** The cases for one picture: plain at every size, then each effect and turn at one near and one far size. */
+/** The cases for one picture: as taken, plain at every size, then each effect and turn at one near and one far size. */
 export function casesFor(next: () => number): Case[] {
   const at = (): [number, number] => [next() * 2 - 1, next() * 2 - 1];
-  const out: Case[] = SIZES.map((size) => ({ size, effect: 'none', turn: 0, at: at() }));
+  const out: Case[] = [0, ...SIZES].map((size) => ({ size, effect: 'none', turn: 0, at: at(), room: next() }));
   for (const size of [200, 64]) {
-    for (const effect of EFFECTS.slice(1)) out.push({ size, effect, turn: 0, at: at() });
-    for (const turn of [30, 60, 90]) out.push({ size, effect: 'none', turn: next() < 0.5 ? turn : -turn, at: at() });
+    for (const effect of EFFECTS.slice(1)) out.push({ size, effect, turn: 0, at: at(), room: next() });
+    for (const turn of [30, 60, 90]) out.push({ size, effect: 'none', turn: next() < 0.5 ? turn : -turn, at: at(), room: next() });
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casesFor, clearlyOver, hidden, interval, missed, random, rates, SIZES, table } from './score.ts';
+import { bigEnough, casesFor, clearlyOver, hidden, interval, missed, random, rates, SIZES, table } from './score.ts';
 
 const face = { x: 100, y: 100, w: 40, h: 50 };
 const points = [112, 118, 128, 118, 120, 130, 113, 140, 127, 140];
@@ -20,7 +20,8 @@ describe('scoring covered faces', () => {
 
   it('tries every size plain, and every effect and turn near and far, repeatably', () => {
     const c = casesFor(random(1));
-    expect(c.slice(0, SIZES.length).map((k) => k.size)).toEqual(SIZES);
+    expect(c.slice(0, SIZES.length + 1).map((k) => k.size)).toEqual([0, ...SIZES]);
+    expect([0, 16, 40].map((size) => bigEnough({ ...c[0]!, size }))).toEqual([true, false, true]);
     expect(c.filter((k) => k.size === 64 && k.effect !== 'none')).toHaveLength(6);
     expect(new Set(c.map((k) => Math.abs(k.turn)))).toEqual(new Set([0, 30, 60, 90]));
     expect(casesFor(random(1))).toEqual(c);

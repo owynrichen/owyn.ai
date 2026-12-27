@@ -9,7 +9,8 @@
 Two sets, never committed:
 - mste: Monk Skin Tone Examples (Google / TONL): 19 people who consented, labelled by skin tone, pose, light and mask.
   Evaluation only: its terms allow research and annotator training, never training a model. Delete the folder afterwards.
-- sfhq: SFHQ-T2I (MIT): generated people who don't exist; a fixed random sample, labelled from their prompts.
+- sfhq: SFHQ-T2I (MIT): generated people who don't exist; fixed samples, labelled from their prompts.
+Each picture is for tuning or held out ("split"), by person: nobody is in both. Look only at the tuning ones.
 Pictures are shrunk to 1600 px. Writes index.json. Both archives are read piecemeal, so ~4 GB pass by but ~700 MB stay.
 """
 import csv, io, json, random, re, sys, threading, time, urllib.error, urllib.request, zipfile
@@ -20,8 +21,12 @@ from PIL import Image, ImageOps
 
 MSTE = "https://storage.googleapis.com/mste/mst-e_data.zip"
 SFHQ = "https://www.kaggle.com/api/v1/datasets/download/selfishgene/sfhq-t2i-synthetic-faces-from-text-2-image-models"
-SFHQ_COUNT = 1600
 SEED = 20261226
+SFHQ_TUNE = 600
+# held out: more of the groups that were missed most
+SFHQ_HELD = {"africa": 500, "hair": 400, "any": 600}
+# picked to have light, medium and dark skin and masks on both sides; subject_11 (big curly hair) is for tuning
+MSTE_HELD = {f"subject_{n}" for n in (6, 9, 12, 13, 14, 15, 16, 17)}
 
 
 def get(url, headers=None):
@@ -82,7 +87,7 @@ def mste(out):
         path = out / "mste" / r["image_ID"]
         if not path.exists():
             save(archive().read(members[r["image_ID"]]), path)
-        return {"set": "mste", "file": f"mste/{path.name}", "person": r["subject_name"], "mst": int(r["MST"]), "pose": r["pose"], "light": r["lighting"], "mask": r["mask"] == "1"}
+        return {"set": "mste", "split": "held" if r["subject_name"] in MSTE_HELD else "tune", "file": f"mste/{path.name}", "person": r["subject_name"], "mst": int(r["MST"]), "pose": r["pose"], "light": r["lighting"], "mask": r["mask"] == "1"}
 
     with ThreadPoolExecutor(12) as pool:
         return list(pool.map(one, rows))
@@ -109,6 +114,7 @@ def labels(prompt):
         "sex": "female" if re.search(r"\b(woman|girl|lady|female|sister|mother|grandmother|she|her)\b", p) else "male" if re.search(r"\b(man|boy|guy|male|brother|father|grandfather|gentleman|he|his)\b", p) else "unknown",
         "headwear": bool(re.search(r"hijab|headscarf|turban|head ?wrap|niqab|veil|\bhat\b|\bcap\b|beanie|helmet|beret|fedora|hood|bandana|crown", p)),
         "glasses": bool(re.search(r"glasses|spectacles|goggles", p)),
+        "hair": bool(re.search(r"\bafro\b|curly|curls|coil|dreadlock|\blocs\b|frizzy|voluminous|big hair|kinky", p)),
         "profile": bool(re.search(r"profile|three-quarter|over (?:the |their )?(?:right |left )?shoulder", p)),
     }
 
@@ -116,9 +122,15 @@ def labels(prompt):
 def sfhq(out):
     data = zipfile.ZipFile(io.BytesIO(get(f"{SFHQ}?fileName=SFHQ_T2I_dataset.csv")))
     rows = list(csv.DictReader(io.TextIOWrapper(data.open(data.namelist()[0]), "utf8")))
-    rows = random.Random(SEED).sample(rows, SFHQ_COUNT)
+    shuffled = random.Random(SEED).sample(rows, len(rows))
+    first, rest = shuffled[:1600], shuffled[1600:]  # the first 1600 were seen in the first evaluation
+    picked = [("tune", r) for r in first[:SFHQ_TUNE]]
+    for group, count in SFHQ_HELD.items():
+        want = {"africa": lambda t: t["region"] == "africa", "hair": lambda t: t["hair"] and t["region"] != "africa", "any": lambda t: not t["hair"] and t["region"] != "africa"}[group]
+        picked += [("held", r) for r in [r for r in rest if want(labels(r["text_prompt"]))][:count]]
 
-    def one(r):
+    def one(pair):
+        split, r = pair
         name = r["image_filename"]
         path = out / "sfhq" / name
         if not path.exists():
@@ -128,10 +140,10 @@ def sfhq(out):
                 if err.code != 404:
                     raise
                 return None  # a few names in the list have no file
-        return {"set": "sfhq", "file": f"sfhq/{name}", "person": name, **labels(r["text_prompt"])}
+        return {"set": "sfhq", "split": split, "file": f"sfhq/{name}", "person": name, **labels(r["text_prompt"])}
 
     with ThreadPoolExecutor(3) as pool:  # Kaggle limits how fast files may be fetched
-        return [r for r in pool.map(one, rows) if r]
+        return [r for r in pool.map(one, picked) if r]
 
 
 if __name__ == "__main__":
