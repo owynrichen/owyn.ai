@@ -101,7 +101,6 @@ turn it back into a conversation.
   about her; she's a private person in her own right.
 
 **[FILL]**
-- Kids, pets?
 - Where he grew up, school.
 - Favourite things (food, music, books, places to fly to).
 - Opinions he's happy to have repeated (e.g. on AI, remote work, engineering culture).

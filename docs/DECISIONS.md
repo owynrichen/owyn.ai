@@ -615,3 +615,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   bad light don't meet yet.
 
 - 2026-12-27 — Vision model order (Owyn, owyn-5v7.35): DeepSeek V4.1 flash first, Gemma 4 fallback, Clef-flash check unchanged. On drawn pictures Gemma missed a person in a headscarf in 2 of 3 final runs and exceeded the 3 s limit on a third to half of calls; DeepSeek took about 1.3 s, counted people correctly in 63 of 64, and costs about $0.0003 a look. The generated-people evaluation remains open (owyn-5v7.19). This doesn't change the conversation model order.
+- 2026-12-27 — Owyn chose to share his daughters' first names and nicknames publicly, and his dogs' names (owyn-5mz). They are in the persona, given when asked; ages, schools, home, looks,
+  photos and schedules stay private and aren't written down anywhere he could repeat them from. The names are not on the moderation's public-facts list: Llama Guard doesn't block them, and masking
+  a name could hide a real leak.
