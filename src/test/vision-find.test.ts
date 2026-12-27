@@ -3,6 +3,7 @@ import { clampBox, grow, iou, nms, tiles } from '../vision/boxes';
 import type { Detectors, Mask } from '../vision/detectors';
 import { cover, reach, RIM } from '../vision/fill';
 import { evenLight, findAreas, findFaces, headsWithoutFaces } from '../vision/find';
+import { tooDark } from '../vision/light';
 import { bareJpeg } from '../vision/jpeg';
 import { yunetFaces, yunetInput } from '../vision/yunet';
 import { FakeCanvas, jpegOf, picture } from './fake-canvas';
@@ -210,6 +211,27 @@ describe('evening out the light', () => {
     };
     expect(contrast(20)).toBeGreaterThan(80);
     expect(Math.abs(contrast(20) - contrast(160))).toBeLessThan(10);
+  });
+});
+
+describe('too dark to check', () => {
+  const checks = (low: number, high: number) => {
+    const p = picture(640, 360);
+    for (let i = 0; i < 640 * 360; i++) p.data.fill(((i % 640) >> 4) % 2 ? high : low, i * 4, i * 4 + 3);
+    const c = new FakeCanvas(640, 360);
+    c.data.set(p.data);
+    return c as unknown as OffscreenCanvas;
+  };
+  it('refuses an empty-looking picture without contrast, dim or washed out, but not a dark one with contrast', () => {
+    const nobody = maskOf(64, 36);
+    expect(tooDark(checks(10, 18), nobody)).toBe(true);
+    expect(tooDark(checks(225, 235), nobody)).toBe(true);
+    expect(tooDark(checks(5, 80), nobody)).toBe(false);
+  });
+
+  it('goes by the outline when there is one: no contrast alone is no reason', () => {
+    expect(tooDark(checks(10, 18), maskOf(64, 36, [20, 10, 20, 26]))).toBe(false);
+    expect(tooDark(checks(10, 18), maskOf(64, 36, [20, 10, 4, 4]))).toBe(true);
   });
 });
 

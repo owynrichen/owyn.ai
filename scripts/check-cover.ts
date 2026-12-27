@@ -1,6 +1,7 @@
 // Miss rate of the on-device face covering, by group (docs/architecture/vision-spec.md, "Miss rate"):
 //   uv run tools/vision/fetch.py <folder>       # ~4 GB pass by, ~700 MB stay; never commit them, delete afterwards
 //   npx tsx scripts/check-cover.ts <folder> [frames per picture, default 4; twice that for real people] [out.md]
+// FHIBE (tools/vision/fhibe.py) is scored the same way, against its own hand-drawn faces: as taken, dimmed and backlit.
 // Drives the client's own detectors (src/vision) in Chrome on frames made from the pictures. Only the held-out
 // ones are scored: nobody in them was used for tuning, and their misses aren't looked at. SPLIT=tune scores the others. Exits 1 above the release threshold, overall or for a group.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,8 @@ if (!folder) throw new Error('usage: check-cover.ts <folder> [frames per picture
 const PORT = Number(process.env.OWYN_COVER_PORT ?? 8310);
 const all = JSON.parse(readFileSync(`${folder}/index.json`, 'utf8')) as Picture[];
 const fixes = JSON.parse(readFileSync(new URL('../tools/vision/truth-fixes.json', import.meta.url), 'utf8')) as Record<string, [number, number, number, number]>;
-const pictures = all.filter((p) => p.split === (process.env.SPLIT ?? 'held'));
+const pictures = all.filter((p) => p.split === 'fhibe' || p.split === (process.env.SPLIT ?? 'held'));
+const fhibe = pictures.some((p) => p.split === 'fhibe');
 
 const vite = await createServer({ configFile: 'vite.config.ts', logLevel: 'error', server: { port: PORT, host: '127.0.0.1', hmr: false, watch: null, fs: { allow: ['.', folder] } } });
 await vite.listen();
@@ -30,6 +32,7 @@ const pages = await Promise.all(Array.from({ length: Math.max(1, Math.floor(cpus
 
 /** The face in the clean picture; the ones the reference got wrong were boxed by hand (truth-fixes.json). */
 async function truthOf(page: Page, p: Picture, url: string): Promise<Truth> {
+  if (p.truth) return p.truth;
   const t = (await page.evaluate(`m.truth(${JSON.stringify(url)})`)) as Truth;
   const fix = fixes[p.file];
   if (!fix) return t;
@@ -38,7 +41,7 @@ async function truthOf(page: Page, p: Picture, url: string): Promise<Truth> {
   return { ...t, face, points };
 }
 
-type Result = Case & { p: Picture; person: string; missed: boolean; ms: number; hidden: { clothes: number; rest: number } };
+type Result = Case & { p: Picture; person: string; missed: boolean; refused: boolean; ms: number; hidden: { clothes: number; rest: number } };
 const results: Result[] = [];
 const noFace: string[] = [];
 let next = 0;
@@ -54,10 +57,12 @@ await Promise.all(pages.map(async (page) => {
     }
     const pick = random(1000 + i);
     const cases = casesFor(pick);
-    for (let n = 0; n < Number(perPicture) * (p.set === 'mste' ? 2 : 1); n++) {
-      const k = cases.splice(Math.floor(pick() * cases.length), 1)[0]!;
-      const r = (await page.evaluate(`m.run(${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)})`)) as { areas: Array<{ x: number; y: number; w: number; h: number }>; face: { x: number; y: number; w: number; h: number }; points: number[]; behind: { x: number; y: number; w: number; h: number } | null; ms: number; hidden: Result['hidden'] };
-      results.push({ ...k, p, person: p.person, missed: missed(r.face, r.points, r.areas, r.behind), ms: r.ms, hidden: r.hidden });
+    const chosen = fhibe
+      ? (['none', 'dark', 'backlit'] as const).map((effect): Case => ({ ...cases[0]!, effect }))
+      : Array.from({ length: Number(perPicture) * (p.set === 'mste' ? 2 : 1) }, () => cases.splice(Math.floor(pick() * cases.length), 1)[0]!);
+    for (const k of chosen) {
+      const r = (await page.evaluate(`m.run(${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)})`)) as { areas: Array<{ x: number; y: number; w: number; h: number }>; face: { x: number; y: number; w: number; h: number }; points: number[]; behind: { x: number; y: number; w: number; h: number } | null; ms: number; refused: boolean; hidden: Result['hidden'] };
+      results.push({ ...k, p, person: p.person, missed: missed(r.face, r.points, r.areas, r.behind, t.skin), refused: r.refused, ms: r.ms, hidden: r.hidden });
     }
     if (i % 200 === 0) console.error(`${i}/${pictures.length}`);
   }
@@ -71,7 +76,18 @@ const real = big.filter((r) => r.p.set === 'mste');
 const made = big.filter((r) => r.p.set === 'sfhq');
 const tone = (r: Result) => (Number(r.p.mst) <= 3 ? 'light (1 to 3)' : Number(r.p.mst) <= 6 ? 'medium (4 to 6)' : 'dark (7 to 10)');
 const total = (rs: Result[]) => rates(rs, () => 'all')[0]!;
-const checks: Array<[string, Row[]]> = [
+/** Groups of fewer than ten people go together: too few to say anything, and too close to pointing at someone. */
+const grouped = (rs: Result[], title: string) => {
+  const of = (r: Result) => r.p.groups?.[title] ?? [];
+  const few = new Set(rates(rs, of).filter((r) => r.people < 10).map((r) => r.group));
+  return rates(rs, (r) => [...new Set(of(r).map((g) => (few.has(g) ? 'fewer than 10 people' : g)))]);
+};
+const taken = results.filter((r) => r.effect === 'none');
+const relit = results.filter((r) => r.effect !== 'none');
+const checks: Array<[string, Row[]]> = fhibe ? [
+  ['Light', rates(results, (r) => (r.effect === 'none' ? 'as taken' : r.effect))],
+  ...Object.keys(pictures[0]!.groups!).flatMap((title): Array<[string, Row[]]> => [[`As taken: ${title}`, grouped(taken, title)], [`Light changed: ${title}`, grouped(relit, title)]]),
+] : [
   ['Real: skin tone (Monk scale)', rates(real, (r) => String(r.p.mst))],
   ['Real: skin tone group', rates(real, tone)],
   ['Real: skin tone group in the dark or against light', rates(real.filter((r) => r.effect === 'dark' || r.effect === 'backlit'), tone)],
@@ -87,7 +103,7 @@ const checks: Array<[string, Row[]]> = [
   ['Generated: big or curly hair', rates(made, (r) => (r.p.hair ? 'yes' : 'no'))],
   ['Generated: glasses', rates(made, (r) => (r.p.glasses ? 'yes' : 'no'))],
 ];
-const lines = [
+const lines = fhibe ? checks.map(([title, rows]) => table(title, rows)) : [
   table('Every condition, big enough to recognise', [{ ...total(real), group: 'real people (MST-E)' }, { ...total(made), group: 'generated (SFHQ-T2I)' }, { ...total(plain), group: 'both, good conditions' }]),
   table('Face width in the sent picture, px (good conditions)', rates(results.filter((r) => r.size && r.effect === 'none' && !r.turn), (r) => String(Math.round(r.size * 0.4)))),
   table('Condition', rates(big, (r) => (!r.size ? 'as taken' : r.turn ? `turned ${Math.abs(r.turn)}°` : r.effect))),
@@ -96,11 +112,11 @@ const lines = [
 const ms = results.map((r) => r.ms).sort((a, b) => a - b);
 const share = (rs: Result[], of: 'clothes' | 'rest') => `${((100 * rs.reduce((n, r) => n + r.hidden[of], 0)) / rs.length).toFixed(1)}%`;
 const hidden = (name: string, rs: Result[]) => `| ${name} | ${share(rs, 'clothes')} | ${share(rs, 'rest')} |`;
-lines.push(`Covered without need\n\n| Pictures | Clothes | Everything but the head |\n| --- | --- | --- |\n${[hidden('as taken, real', real.filter((r) => !r.size)), hidden('as taken, generated', made.filter((r) => !r.size)), hidden('small in a room', results.filter((r) => r.size))].join('\n')}`);
+if (!fhibe) lines.push(`Covered without need\n\n| Pictures | Clothes | Everything but the head |\n| --- | --- | --- |\n${[hidden('as taken, real', real.filter((r) => !r.size)), hidden('as taken, generated', made.filter((r) => !r.size)), hidden('small in a room', results.filter((r) => r.size))].join('\n')}`);
 lines.push(`${results.length} frames; median ${Math.round(ms[ms.length >> 1]!)} ms with ${pages.length} at once; no reference face in ${noFace.length}`);
 console.log(lines.join('\n\n'));
 if (out) writeFileSync(out, lines.join('\n\n') + '\n');
-writeFileSync(`${folder}/missed.json`, JSON.stringify(results.filter((r) => r.missed).map(({ p, ...r }) => ({ file: p.file, ...r }))));
-const over = [real, made].filter((rs) => total(rs).missed / total(rs).n > LIMIT).map((rs) => rs[0]!.p.set).concat(checks.flatMap(([title, rows]) => clearlyOver(rows).map((r) => `${title}: ${r.group}`)));
+if (!fhibe) writeFileSync(`${folder}/missed.json`, JSON.stringify(results.filter((r) => r.missed).map(({ p, ...r }) => ({ file: p.file, ...r }))));
+const over = [real, made, fhibe ? results : []].filter((rs) => rs.length && total(rs).missedTaken / total(rs).taken > LIMIT).map((rs) => rs[0]!.p.set).concat(checks.flatMap(([title, rows]) => clearlyOver(rows).map((r) => `${title}: ${r.group}`)));
 console.log(over.length ? `\nNOT READY, over ${LIMIT * 100}%:\n${over.join('\n')}` : '\nwithin the release threshold');
 if (over.length) process.exitCode = 1;

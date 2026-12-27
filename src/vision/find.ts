@@ -203,12 +203,12 @@ function headsIn(on: Uint8Array, w: number, h: number): Box[] {
   return heads;
 }
 
+export const findPeople = (frame: OffscreenCanvas, d: Detectors): Mask => d.people(shrink(frame, 256));
+
 /** Everything to cover in a picture, already grown. `recent`: faces tracked in the last second, in picture pixels. */
-export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = []): Promise<Area[]> {
+export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], mask = findPeople(frame, d)): Promise<Area[]> {
   const { width: W, height: H } = frame;
   const faces = await findFaces(frame, d);
-  const small = shrink(frame, 256);
-  const mask = d.people(small);
   const [kx, ky] = [W / mask.w, H / mask.h];
   const known = [...faces.filter((f) => f.score >= CERTAIN), ...recent].map((b) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky }));
   const heads = headsWithoutFaces(mask, known).map((b) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky }));

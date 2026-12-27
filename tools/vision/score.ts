@@ -3,7 +3,8 @@
 import type { Box } from '../../src/vision/boxes';
 import { reach } from '../../src/vision/fill';
 
-export type Truth = { w: number; h: number; face: Box | null; /** eyes, nose, mouth corners */ points: number[]; score: number; agreed: boolean };
+/** `skin`: outlines of the face's skin, where a set has them drawn by hand. */
+export type Truth = { skin?: Array<Array<[number, number]>>; w: number; h: number; face: Box | null; /** eyes, nose, mouth corners */ points: number[]; score: number; agreed: boolean };
 export const EFFECTS = ['none', 'dark', 'backlit', 'blur', 'mask', 'sunglasses', 'object'] as const;
 export type Effect = (typeof EFFECTS)[number];
 /**
@@ -11,7 +12,7 @@ export type Effect = (typeof EFFECTS)[number];
  * degrees. `room`: which background, 0..1.
  */
 export type Case = { size: number; effect: Effect; turn: number; at: [number, number]; room: number };
-export type Picture = { set: string; file: string; person: string } & Record<string, string | number | boolean>;
+export type Picture = { set: string; file: string; person: string; split: string; truth?: Truth; groups?: Record<string, string[]> } & Partial<Record<'mst' | 'pose' | 'light' | 'mask' | 'age' | 'sex' | 'region' | 'headwear' | 'hair' | 'glasses', string | number | boolean>>;
 
 /** The sent picture is 512 px of a 1280 px frame. From 16 px across there, someone who knows you may recognise you. */
 export const BIG_ENOUGH = 40;
@@ -42,13 +43,23 @@ export function casesFor(next: () => number): Case[] {
 
 const within = (b: Box | null, x: number, y: number) => !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
+const inOutline = (outline: ReadonlyArray<[number, number]>, x: number, y: number) => {
+  let inside = false;
+  for (let i = 0; i < outline.length; i++) {
+    const [ax, ay] = outline[i]!;
+    const [bx, by] = outline.at(i - 1)!;
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside;
+  }
+  return inside;
+};
+
 /** Share of a face that solid cover hides. What is `behind` something held up doesn't show anyway, so it isn't counted. */
-export function hidden(face: Box, areas: readonly Box[], behind: Box | null = null): number {
+export function hidden(face: Box, areas: readonly Box[], behind: Box | null = null, skin?: Truth['skin']): number {
   let [n, all] = [0, 0];
   for (let i = 0; i < 400; i++) {
     const x = face.x + (((i % 20) + 0.5) / 20) * face.w;
     const y = face.y + ((Math.floor(i / 20) + 0.5) / 20) * face.h;
-    if (within(behind, x, y)) continue;
+    if (within(behind, x, y) || (skin && !skin.some((o) => inOutline(o, x, y)))) continue;
     all++;
     if (areas.some((a) => reach(a, x, y) <= 1)) n++;
   }
@@ -56,12 +67,12 @@ export function hidden(face: Box, areas: readonly Box[], behind: Box | null = nu
 }
 
 /** Missed: an eye, the nose or a mouth corner shows, or more than a fifth of the face does. */
-export function missed(face: Box, points: readonly number[], areas: readonly Box[], behind: Box | null = null): boolean {
+export function missed(face: Box, points: readonly number[], areas: readonly Box[], behind: Box | null = null, skin?: Truth['skin']): boolean {
   for (let i = 0; i < points.length; i += 2) {
     const [x, y] = [points[i]!, points[i + 1]!];
     if (!within(behind, x, y) && !areas.some((a) => reach(a, x, y) <= 1)) return true;
   }
-  return hidden(face, areas, behind) < 0.8;
+  return hidden(face, areas, behind, skin) < 0.8;
 }
 
 /** 95% Wilson interval for `k` of `n`. */
@@ -75,18 +86,21 @@ export function interval(k: number, n: number): [number, number] {
   return [Math.max(0, (mid - half) / d), Math.min(1, (mid + half) / d)];
 }
 
-export type Row = { group: string; n: number; missed: number; people: number };
-/** Miss rate per value of `by`, in order of value. */
-export function rates<T extends { missed: boolean; person: string }>(results: readonly T[], by: (r: T) => string | null): Row[] {
+/** `taken`: pictures not refused for bad light. `missed` counts all of them, `missedTaken` only those. */
+export type Row = { group: string; n: number; missed: number; people: number; taken: number; missedTaken: number };
+/** Miss rate per value of `by` (several: counts for each), in order of value. */
+export function rates<T extends { missed: boolean; refused: boolean; person: string }>(results: readonly T[], by: (r: T) => string | readonly string[] | null): Row[] {
   const rows = new Map<string, Row & { who: Set<string> }>();
   for (const r of results) {
-    const group = by(r);
-    if (group === null) continue;
-    let row = rows.get(group);
-    if (!row) rows.set(group, (row = { group, n: 0, missed: 0, people: 0, who: new Set() }));
-    row.n++;
-    row.missed += +r.missed;
-    row.who.add(r.person);
+    for (const group of [by(r) ?? []].flat()) {
+      let row = rows.get(group);
+      if (!row) rows.set(group, (row = { group, n: 0, missed: 0, people: 0, taken: 0, missedTaken: 0, who: new Set() }));
+      row.n++;
+      row.missed += +r.missed;
+      row.taken += +!r.refused;
+      row.missedTaken += +(r.missed && !r.refused);
+      row.who.add(r.person);
+    }
   }
   return [...rows.values()].map(({ who, ...r }) => ({ ...r, people: who.size })).sort((a, b) => a.group.localeCompare(b.group, 'en', { numeric: true }));
 }
@@ -94,9 +108,10 @@ export function rates<T extends { missed: boolean; person: string }>(results: re
 /** Release threshold: the most that may be missed of the faces big enough to recognise. */
 export const LIMIT = 0.01;
 /** Groups clearly over the limit: even the low end of their interval is above it. */
-export const clearlyOver = (rows: readonly Row[], limit = LIMIT) => rows.filter((r) => interval(r.missed, r.n)[0] > limit);
+export const clearlyOver = (rows: readonly Row[], limit = LIMIT) => rows.filter((r) => r.taken && interval(r.missedTaken, r.taken)[0] > limit);
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+const rate = (k: number, n: number) => (n ? `${pct(k / n)} (${interval(k, n).map(pct).join(' to ')})` : 'none');
 export function table(title: string, rows: readonly Row[]): string {
-  return [`| ${title} | People | Frames | Missed | Rate (95%) |`, '| --- | --- | --- | --- | --- |', ...rows.map((r) => `| ${r.group} | ${r.people} | ${r.n} | ${r.missed} | ${pct(r.missed / r.n)} (${interval(r.missed, r.n).map(pct).join(' to ')}) |`)].join('\n');
+  return [`| ${title} | People | Frames | Missed | Rate, nothing refused (95%) | Refused (95%) | Missed in the rest | Rate (95%) |`, '| --- | --- | --- | --- | --- | --- | --- | --- |', ...rows.map((r) => `| ${r.group} | ${r.people} | ${r.n} | ${r.missed} | ${rate(r.missed, r.n)} | ${rate(r.n - r.taken, r.n)} | ${r.missedTaken} of ${r.taken} | ${rate(r.missedTaken, r.taken)} |`)].join('\n');
 }

@@ -3,7 +3,7 @@
 //
 //   const cover = new FaceCover({ enabled: settings.bool('vision') });
 //   await cover.load();                              // models and self-test
-//   const pic = await cover.take(video, recent);     // throws CoverError: then there is no picture
+//   const pic = await cover.take(video, recent);     // throws CoverError: then there is no picture ('too-dark': say TOO_DARK)
 //   img.src = pic.url;                               // exactly the bytes approve() returns
 //   await pic.cover(x, y);                           // a missed spot, 0..1; pic.url changes
 //   const jpeg = pic.approve(img.src);               // only for the version on screen; ends the picture
@@ -15,7 +15,11 @@ import type { Box } from './boxes';
 import type { Area } from './find';
 import type { CoverIn, CoverOut } from './cover.worker';
 
-export type CoverReason = 'off' | 'not-ready' | 'busy' | 'no-frame' | 'failed' | 'timeout' | 'gone' | 'not-shown';
+/** What to tell the visitor when a picture is refused as 'too-dark': dim, or washed out by a light behind them. */
+export const TOO_DARK = "It's too dark to see people clearly, so I didn't take the picture. Try with more light on you, and none behind you.";
+
+/** After 'too-dark' the next picture may work; after 'failed' or 'timeout', `load()` again. */
+export type CoverReason = 'too-dark' | 'off' | 'not-ready' | 'busy' | 'no-frame' | 'failed' | 'timeout' | 'gone' | 'not-shown';
 export class CoverError extends Error {
   constructor(readonly reason: CoverReason, detail = '') {
     super(`no picture: ${reason}${detail && ` (${detail})`}`);
@@ -167,7 +171,8 @@ export class FaceCover {
 
   private message(m: CoverOut) {
     if (m.type === 'failed') return void this.fail('failed', m.message);
-    this.waiting.get(m.id)?.resolve(m);
+    if (m.type === 'refused') this.waiting.get(m.id)?.reject(new CoverError(m.reason));
+    else this.waiting.get(m.id)?.resolve(m);
     this.waiting.delete(m.id);
   }
 

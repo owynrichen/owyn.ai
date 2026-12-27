@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CoverIn, CoverOut } from '../vision/cover.worker';
-import { CoverError, FaceCover, openPictureCamera, type CoverReason, type FaceCoverOptions } from '../vision';
+import { TOO_DARK, CoverError, FaceCover, openPictureCamera, type CoverReason, type FaceCoverOptions } from '../vision';
 
 class FakeWorker {
   static all: FakeWorker[] = [];
@@ -141,6 +141,19 @@ describe('FaceCover', () => {
     await c.load();
     expect(FakeWorker.all).toHaveLength(2);
     expect((await c.take(video)).width).toBe(512);
+  });
+
+  it('a refused picture is no picture, but the next one needs no new start', async () => {
+    const c = await ready();
+    FakeWorker.auto = false;
+    const refused = reason(c.take(video));
+    await vi.waitFor(() => expect(last().posted.at(-1)!.type).toBe('take'));
+    last().onmessage!({ data: { type: 'refused', id: (last().posted.at(-1) as { id: number }).id, reason: 'too-dark' } });
+    expect(await refused).toBe('too-dark');
+    expect([c.state, last().terminated]).toEqual(['ready', false]);
+    FakeWorker.auto = true;
+    expect((await c.take(video)).width).toBe(512);
+    expect(TOO_DARK).toContain('more light');
   });
 
   it('an error in the worker ends everything, including the picture on screen', async () => {

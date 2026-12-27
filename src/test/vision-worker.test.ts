@@ -21,7 +21,7 @@ class XHR {
 
 /** Detectors that see the self-test face, and `d.face` (0..1) in other pictures. */
 function detectors() {
-  const state = { face: null as null | typeof FACE, test: true, blind: '' };
+  const state = { face: null as null | typeof FACE, test: true, blind: '', outline: false };
   const at = (c: OffscreenCanvas, who: string) => {
     if (state.blind === who || c.width <= c.height) return [];
     const f = state.test ? FACE : state.face;
@@ -33,6 +33,8 @@ function detectors() {
     people: (c) => {
       const data = new Float32Array(c.width * c.height);
       if (state.test && state.blind !== 'people') data.fill(1, c.width * 10);
+      // somebody at the bottom edge
+      if (!state.test && state.outline) data.fill(1, c.width * Math.floor(c.height * 0.97));
       return { data, w: c.width, h: c.height };
     },
     close() {},
@@ -49,6 +51,12 @@ const send = async (data: CoverIn) => {
   return posted.at(-1)!;
 };
 const init = () => send({ type: 'init', id: 1, base: '/' });
+/** a grey picture with stripes, so there is enough contrast */
+const lit = (...a: Parameters<typeof picture>) => {
+  const p = picture(...a);
+  for (let i = 0; i < p.data.length; i += 4) if (p.data[i] === 100 && ((i / 4) % p.width >> 3) % 2) p.data.fill(20, i, i + 3);
+  return p;
+};
 const take = (p: ReturnType<typeof picture>, recent: Array<typeof FACE> = []) => send({ type: 'take', id: 2, bitmap: p as unknown as ImageBitmap, recent });
 
 beforeEach(async () => {
@@ -82,7 +90,7 @@ describe('cover worker', () => {
   it.each(['blaze', 'yunet', 'people'])('fails when %s loads but sees nothing', async (who) => {
     seen.blind = who;
     expect(await init()).toEqual({ type: 'failed', message: `self-test: ${who}` });
-    expect(await take(picture(640, 480))).toMatchObject({ type: 'failed', message: 'not ready' });
+    expect(await take(lit(640, 480))).toMatchObject({ type: 'failed', message: 'not ready' });
   });
 
   it('fails when a detector or the self-test picture does not load', async () => {
@@ -98,7 +106,7 @@ describe('cover worker', () => {
     seen.test = false;
     seen.face = { x: 0.4, y: 0.3, w: 0.2, h: 0.3 };
     FakeCanvas.made = [];
-    const p = picture(1280, 720, { x: 512, y: 216, w: 256, h: 216 });
+    const p = lit(1280, 720, { x: 512, y: 216, w: 256, h: 216 });
     const close = vi.spyOn(p, 'close');
     const r = (await take(p)) as Extract<CoverOut, { type: 'picture' }>;
     expect(r).toMatchObject({ type: 'picture', id: 2, width: 512, height: 288 });
@@ -114,10 +122,22 @@ describe('cover worker', () => {
     }
   });
 
+  it('refuses a picture that is too dark to check, looks for nobody in it, and takes the next one', async () => {
+    await init();
+    seen.test = false;
+    const dark = picture(640, 480); // one flat grey
+    const look = vi.spyOn(made.d, 'yunet');
+    expect(await take(dark)).toEqual({ type: 'refused', id: 2, reason: 'too-dark' });
+    expect(look).not.toHaveBeenCalled();
+    expect(await send({ type: 'tap', id: 3, x: 0.5, y: 0.5 })).toMatchObject({ type: 'failed', message: 'no picture' });
+    seen.outline = true;
+    expect(await take(dark)).toMatchObject({ type: 'picture' });
+  });
+
   it('covers a tapped spot and a recently tracked face too', async () => {
     await init();
     seen.test = false;
-    const a = (await take(picture(640, 480), [{ x: 0.1, y: 0.1, w: 0.1, h: 0.1 }])) as Extract<CoverOut, { type: 'picture' }>;
+    const a = (await take(lit(640, 480), [{ x: 0.1, y: 0.1, w: 0.1, h: 0.1 }])) as Extract<CoverOut, { type: 'picture' }>;
     expect(a.areas.map((x) => x.by)).toEqual(['recent']);
     const b = (await send({ type: 'tap', id: 3, x: 0.75, y: 0.5 })) as Extract<CoverOut, { type: 'picture' }>;
     expect(b.id).toBe(3);
@@ -131,19 +151,19 @@ describe('cover worker', () => {
     await init();
     seen.test = false;
     FakeCanvas.size = (q) => (q > 0.5 ? 150_000 : 50_000);
-    expect(((await take(picture(640, 480))) as Extract<CoverOut, { type: 'picture' }>).jpeg.byteLength).toBeLessThan(51_000);
+    expect(((await take(lit(640, 480))) as Extract<CoverOut, { type: 'picture' }>).jpeg.byteLength).toBeLessThan(51_000);
     FakeCanvas.size = () => 150_000;
-    expect(await take(picture(640, 480))).toMatchObject({ type: 'picture' });
+    expect(await take(lit(640, 480))).toMatchObject({ type: 'picture' });
     FakeCanvas.size = () => 250_000;
-    expect(await take(picture(640, 480))).toEqual({ type: 'failed', message: 'picture too large' });
+    expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'picture too large' });
   });
 
   it('gives no picture when a detector breaks, or for an empty frame', async () => {
     await init();
-    expect(await take(picture(0, 0))).toEqual({ type: 'failed', message: 'empty picture' });
+    expect(await take(lit(0, 0))).toEqual({ type: 'failed', message: 'empty picture' });
     made.d.yunet = async () => {
       throw 'gone';
     };
-    expect(await take(picture(640, 480))).toEqual({ type: 'failed', message: 'gone' });
+    expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'gone' });
   });
 });

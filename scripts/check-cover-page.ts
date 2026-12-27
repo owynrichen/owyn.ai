@@ -4,7 +4,8 @@ import { FloatType } from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
 import { reach } from '../src/vision/fill';
-import { findAreas, SCORES, shrink } from '../src/vision/find';
+import { findAreas, findPeople, SCORES, shrink } from '../src/vision/find';
+import { tooDark } from '../src/vision/light';
 import type { YunetFace } from '../src/vision/yunet';
 import type { Box } from '../src/vision/boxes';
 import type { Case, Truth } from '../tools/vision/score';
@@ -63,12 +64,37 @@ export async function truth(url: string): Promise<Truth> {
   return { w: c.width, h: c.height, face, points: best.points.map((p) => p * best.k), score: best.score, agreed };
 }
 
+/** Dims a frame, or dims it and puts a bright window behind. */
+function badLight(c: OffscreenCanvas, effect: Case['effect']) {
+  if (effect !== 'dark' && effect !== 'backlit') return;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const [w, h] = [c.width, c.height];
+  const p = g.getImageData(0, 0, w, h);
+  let seed = 7;
+  const [gain, noise] = effect === 'dark' ? [0.18, 9] : [0.3, 4];
+  for (let i = 0; i < p.data.length; i += 4) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const n = ((seed / 0x7fffffff) * 2 - 1) * noise;
+    for (let j = 0; j < 3; j++) p.data[i + j] = p.data[i + j]! * gain + n;
+  }
+  g.putImageData(p, 0, 0);
+  if (effect === 'backlit') {
+    // a bright window behind and flare over everything
+    const l = g.createRadialGradient(w * 0.15, h * 0.2, 0, w * 0.15, h * 0.2, w * 0.6);
+    l.addColorStop(0, 'rgba(255,250,235,0.95)');
+    l.addColorStop(1, 'rgba(255,250,235,0.12)');
+    g.fillStyle = l;
+    g.fillRect(0, 0, w, h);
+  }
+}
+
 /** A 1280x720 frame with the picture placed so its face is `size` px wide, plus the conditions of the case. */
 export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: OffscreenCanvas; face: Box; points: number[]; behind: Box | null } {
   const f = t.face!;
   if (!k.size) {
     const whole = shrink(c, W);
     const q = whole.width / c.width;
+    badLight(whole, k.effect);
     return { frame: whole, face: { x: f.x * q, y: f.y * q, w: f.w * q, h: f.h * q }, points: t.points.map((v) => v * q), behind: null };
   }
   const scale = k.size / f.w;
@@ -124,25 +150,7 @@ export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: Offscreen
     behind = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  if (k.effect === 'dark' || k.effect === 'backlit') {
-    const p = g.getImageData(0, 0, W, H);
-    let seed = 7;
-    const [gain, noise] = k.effect === 'dark' ? [0.18, 9] : [0.3, 4];
-    for (let i = 0; i < p.data.length; i += 4) {
-      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      const n = ((seed / 0x7fffffff) * 2 - 1) * noise;
-      for (let j = 0; j < 3; j++) p.data[i + j] = p.data[i + j]! * gain + n;
-    }
-    g.putImageData(p, 0, 0);
-    if (k.effect === 'backlit') {
-      // a bright window behind and flare over everything
-      const l = g.createRadialGradient(W * 0.15, H * 0.2, 0, W * 0.15, H * 0.2, W * 0.6);
-      l.addColorStop(0, 'rgba(255,250,235,0.95)');
-      l.addColorStop(1, 'rgba(255,250,235,0.12)');
-      g.fillStyle = l;
-      g.fillRect(0, 0, W, H);
-    }
-  }
+  badLight(out, k.effect);
   const points = [];
   for (let i = 0; i < 10; i += 2) {
     const p = m.transformPoint({ x: t.points[i]!, y: t.points[i + 1]! });
@@ -189,7 +197,8 @@ export async function run(url: string, t: Truth, k: Case) {
   const t0 = performance.now();
   const areas = await findAreas(f.frame, d);
   const ms = performance.now() - t0;
-  return { areas, face: f.face, points: f.points, behind: f.behind, ms, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
+  const refused = tooDark(f.frame, findPeople(f.frame, d));
+  return { areas, face: f.face, points: f.points, behind: f.behind, ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
 }
 
 export { d as detectors };

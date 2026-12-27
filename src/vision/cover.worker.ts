@@ -8,8 +8,9 @@ import type { Box } from './boxes';
 import { iou } from './boxes';
 import { loadDetectors, type Detectors } from './detectors';
 import { cover } from './fill';
-import { findAreas, findFaces, SCORES, shrink, type Area } from './find';
+import { findAreas, findFaces, findPeople, SCORES, shrink, type Area } from './find';
 import { bareJpeg } from './jpeg';
+import { tooDark } from './light';
 
 /** `id` comes back on the answer. */
 export type CoverIn =
@@ -22,6 +23,8 @@ export type CoverIn =
 export type CoverOut =
   | { type: 'ready'; id: number; ms: number }
   | { type: 'picture'; id: number; jpeg: ArrayBuffer; width: number; height: number; /** 0..1 */ areas: Area[]; ms: number }
+  /** no picture this time, but the next one may work */
+  | { type: 'refused'; id: number; reason: 'too-dark' }
   | { type: 'failed'; message: string };
 
 /** Size to aim for; the server's limits are MAX_PICTURE_SIDE and MAX_PICTURE_BYTES (vision-spec.md, section 4). */
@@ -107,7 +110,9 @@ async function handle(m: CoverIn) {
     const c = canvasOf(m.bitmap);
     if (!detectors) throw new Error('not ready');
     if (!c.width || !c.height) throw new Error('empty picture');
-    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })));
+    const people = findPeople(c, detectors);
+    if (tooDark(c, people)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
+    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })), people);
     coverAll(c, areas);
     covered = c;
     return post(m.id, t0);
