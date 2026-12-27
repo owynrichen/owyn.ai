@@ -1223,7 +1223,7 @@ default is unchanged.
 | `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 260 KB mesh + 330 KB atlas |
 | `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
 | `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 240 KB atlas |
-| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 240 KB atlas |
+| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 200 KB mesh + 240 KB atlas |
 | `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, a fire in an oil drum, wet ground, the city's lights | 80 KB mesh + 130 KB atlas + 360 KB HDRI |
 
 Each is a set modelled and light-baked in Blender (`tools/blender/rooms.py`, on the art PC):
@@ -1248,7 +1248,8 @@ flowchart LR
   `node tools/art-glb.mjs room <share>/rooms/<set> <out>` with `<out>` = the path of `public/scenes/rooms/<set>.glb` without its extension (`GLTF_TRANSFORM_DIR`, `cwebp`).
 
 - A shiny set (the hangar: `glossy`) bakes its reflections as the camera sees them.
-- The script saves the Blender file as `source/rooms.blend` (the bridge: `source/room-bridge.blend`) on the share and switches back to the scene that was open.
+- The script saves its scene alone to `source/room-<room>.blend` on the share and switches back to the scene that was
+  open; the open file is not saved or renamed. Set `SCENE` when another agent is building in `owyn-rooms`.
   The Mac's NAS mount can serve the previous bake for a minute after Blender writes it: check `atlas.png`'s time before
   packing.
 

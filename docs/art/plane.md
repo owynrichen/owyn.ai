@@ -16,6 +16,12 @@ Owyn's 1968 Piper PA-32-260 Cherokee Six (serial 32-1029) stands in the [hangar 
   spinner, three whip antennas, **no wheel fairings**.
 - No third-party 3D model or drawing is in it.
 
+## Windows
+
+A two-pane wrap-around windshield with a centre post, from the cowl to the roof. Each side stops at a painted pillar
+parallel to the slanted front of the first of three side windows, each with its own frame. The front door is on the
+right, over the wing; its front seam runs up that pillar (owyn-wkk.38; Owyn approved the model with this fix).
+
 ## Registration
 
 14 CFR 45.29(b)(1) asks for marks at least 12 in high on the sides of the fuselage between the wing and the
