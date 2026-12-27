@@ -577,6 +577,8 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — Skin images are encoded at webp quality 90 after `gltf-transform optimize` — its default threw away the pores; 0.2 MB more.
 - 2026-12-26 — A head can carry its own strand draw (`strandSeed`) — any change of shape redraws every hair, and b12's reviewed beard stays hair for hair.
 - 2026-12-26 — head-owyn-b14's nose top follows Owyn again, now with an audit behind it (owyn-9ah.116) — b13's table skipped the upper bridge, where he was right.
+- 2026-12-26 — A spot on the skin round the eyes counts as Owyn's only if two photo sessions show it (owyn-9ah.119) — most of b14's false pocks came from one
+  photo. How dark a spot is says nothing about its depth, so only long lines are carved.
 - 2026-12-26 — Heads carry their own nostril depth (`_hollow`) and eye lines (`eyeLines`) — the client's light bake is too coarse for a nostril, and
   reading relief from the skin image turned pores into pits.
 - 2026-12-26 — The suite measures the lips inside the head's own border, not the face detector's (owyn-9ah.116) — that one is up to 3 mm off and failed b14 for beard below

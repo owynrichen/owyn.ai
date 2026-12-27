@@ -43,7 +43,7 @@ def move(p, P=P0):
 def opening(p):
     """How far each point is from the middle of its nostril's opening: 0 there, 1 at the rim; big away from the nose's underside."""
     x, y, z = p.T
-    b, t = np.abs(x - MID) - OPEN["x"], np.radians(OPEN["turn"])
+    b, t = np.abs(x - MID) - np.where(x > MID, OPEN["x"], OPEN.get("x_right", OPEN["x"])), np.radians(OPEN["turn"])
     u = z - OPEN["z"]
     r = np.hypot((b * np.cos(t) + u * np.sin(t)) / OPEN["across"], (u * np.cos(t) - b * np.sin(t)) / OPEN["along"])
     return np.where((y > -52) & (y < -38.5), r, 99.)
@@ -54,14 +54,17 @@ def _inside(p, down, start, end):
     return (1 - smooth(start, end, opening(p))) * smooth(-.45, -.1, down) * smooth(-50, -47, p[:, 1])
 
 
-def hollow(p, down):
-    """How little light gets there: 0 on the skin, 1 inside, from just behind the rim on. down: how much the skin faces down (-normal y)."""
+def hollow(p, down, P=P0):
+    """How little light gets there: 0 on the skin, 1 inside, from just behind the rim on. down: how much the skin faces down (-normal y).
+    With OPEN["deep"] (head-owyn-b15 on) it grows with the depth in the nose, from .. to mm, so one looks at lit skin under the rim first."""
+    if "deep" in OPEN:
+        return smooth(*OPEN["deep"], _inside(p, down, *OPEN["wall"]) * P["DEPTH"])
     return _inside(p, down, .72, 1.02)
 
 
 def cavity(p, down, P=P0):
     """Displacement into the nose: a tube with a round end."""
-    k = _inside(p, down, .5, 1.0)
+    k = _inside(p, down, *OPEN.get("wall", (.5, 1.0)))
     side = np.sign(p[:, 0] - MID)
     return (k * P["DEPTH"])[:, None] * np.c_[-side * .12, np.full(len(p), .94), np.full(len(p), -.3)]
 

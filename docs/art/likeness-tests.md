@@ -119,6 +119,13 @@ they are a target; where they don't, the difference is the scan's noise. Results
 `scans.py <share root> --surface <placed.npz> <head id ...>` gives the distance from each head's skin to each scan's surface in eleven areas: median,
 90th percentile, and which side the skin is on. Chin, jaw and the skin round the lips are his beard's surface on the scans. Results: head-owyn-b13.
 
+### Nostrils and pits
+
+`tools/likeness/nostrils.py <share root> <head id ...>` (same Python): how much of each nostril one sees, in mm², from the front to profile and from each photo's
+direction, on heads and scans; next to it how much very dark skin that photo has there. `tools/likeness/pocks.py <share root> <head id ...>`: round dark spots and
+pits of 0.5-3 mm round the eyes, in the skin image and in the relief as the page shows it, and which of the eight photos show each one at the same
+place. Both print numbers only and have a `--self-test`. Findings: [pipeline.md, b15](pipeline.md#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26).
+
 **`hair.scalpGap` depends on the strands' random draw** (owyn-9ah.112): b12 with four other seeds gives 13 to 30 mm2 (11 as published). A head whose
 shape changed gets a new draw; pick a seed for it (`strandSeed`, [client.md](../architecture/client.md)) before reading anything into this number.
 That was with the hair at its first default length. With Owyn's shorter hair of 2026-12-25 the seed no longer matters: the gap is where the cards end (b12 58 mm2,

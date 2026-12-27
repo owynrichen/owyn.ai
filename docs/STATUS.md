@@ -21,7 +21,8 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 owyn.ai with the next promote. Two lip-sync numbers are waived (jaw jerk, rounded protrusion; `data/art/live-head.json`);
 `head-owyn-b13` (slimmer nose, skin from all his photos and both scans; the lip-sync fix
 brings both numbers back in band, for b12 too) is superseded by `head-owyn-b14` (b13 with a narrower nose top, real
-nostrils and shallower pores round the eyes), which waits for his review (owyn-9ah.118). `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
+nostrils and shallower pores round the eyes), and that by `head-owyn-b15` (smaller nostril openings, no false pits
+round the eyes), which waits for his review (owyn-9ah.120). `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
 
 ## In review (built, not live)
 

@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes) are the next ones. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes) and b15 (= b14 + smaller nostril openings, no false pits round the eyes) are the next ones. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -360,6 +360,62 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
+## head-owyn-b15: smaller nostril openings, no false pits round the eyes (2026-12-26)
+
+Owyn on b14: adjust the nostril opening, and some really deep pocks under the eyes look like texture, not him. b15 is b14 with those two changes
+(owyn-9ah.119). It is built from b13 again, since b14's cavities can't be undone.
+
+1. `$PY tools/likeness/nostrils.py $S head-owyn-b14` and `$PY tools/likeness/pocks.py $S head-owyn-b14`: what is wrong
+   ([likeness-tests](likeness-tests.md#nostrils-and-pits)).
+2. `$PY tools/blender/head_b15_texture.py $S` (5-10 minutes): skin and normal map.
+3. Copy `head_b14_nose.py`, `head_b14_build.py`, `head_b15_nose.py` and `head_b15_build.py` to the share's `scripts/`, exec the b15 build in an
+   **empty** Blender file, load an empty file.
+4. Fix → optimise → `texture.py <b15.glb> <b15.raw.glb> <out> eyeLines=1 strandSeed=11` → `art-glb.mjs check`.
+
+**Nostrils.** From the side b14's were too large and too round. What the page draws dark, mm² left / right:
+
+| seen from | b14 | b15 |
+|---|---|---|
+| profile, 90° | 35 / 30 | 25 / 25 |
+| 45° | 23 / 18 | 14 / 15 |
+| straight ahead | 0 / 0 | 0 / 0 |
+| 20° below | 6 / 4 | 5 / 6 |
+
+The target is his photos' colour: about 24 mm² of very dark skin in profile, the median of three photos and two scans that spread from 11 to 45. The scans' shape can't help: their
+nostrils are smoothed shut (0 mm²). In near profile his is a slanted slit. The inner edge moved off the partition, the opening is narrower, its walls fall more gently, and it gets dark with depth instead of at the
+edge. Still 7 mm deep. The arch, measured on the finished rims, is 2.5 / 2.6 mm (b14 2.8 / 2.9 in the same measure, b13 1.3 / 0.4).
+
+**Pits.** Two causes, over 34.6 cm² of skin round the eyes:
+
+- *Relief, b14's own mistake.* Short dark marks got the depth of a crease. A groove now has to be dark over 3 mm too, a round pit is at most 0.06 mm
+  deep (0.22 on a crease), and brow hairs carve nothing.
+- *Skin image, since b12.* Of 316 round dark spots, 148 are in only one photo (110 of those in 5707, or in 5707 and 8CC2, which are one session) and 45 in none: brought
+  down to an ordinary pore. 57 are his but were darker than in the photos: now as dark as there. 37 are his and right, 29 lie on his lines.
+
+| | b14 | b15 |
+|---|---|---|
+| pits in the relief / over 0.15 mm / deepest | 99 / 25 / 0.69 mm | 48 / 2 / 0.20 mm |
+| round dark spots in the skin image / over 0.3 (log light) | 373 / 25 | 240 / 9 |
+| the same under the eyes and on the lower lids, over 0.15 | 122 | 36 |
+| his lines, darkness over 3 mm: lids / under the eyes / crow's feet | 0.102 / 0.089 / 0.112 | 0.101 / 0.078 / 0.111 |
+| his lines, depth in mm: the same places | 0.17 / 0.14 / 0.37 | 0.20 / 0.12 / 0.28 |
+
+What is left and dark is mostly in the photos too; a photo shows a spot by chance 5 % of the time. The crow's feet lost depth partly because pits had counted as lines.
+
+**In the likeness suite** (`full-202612270634-head-owyn-b15` against b14's `full-202612270647-head-owyn-b14`, same code): 53 of 54 checks pass on both, none
+blocking; both fail `hair.scalpGap`, b15 by more (104 against 41 mm², limit 15; b13 104). GLB 4.16 MB, sha256 `0587622f48e8`.
+
+| log2 against the photos unless noted | b14 | b15 |
+|---|---|---|
+| lids / crow's feet | -0.23 / -0.20 | -0.24 / -0.29 |
+| evenness round the eyes (at least -0.6) | -0.52 | -0.42 |
+| DISTS face (less is closer) | 0.202 | 0.199 |
+| **worse, inside the limits:** detail under the eyes (at least -0.6) | 0.00 | -0.24 |
+| left-right difference (2.5) | 1.56 | 1.86 |
+| odd spots round the eyes (0.05) | 0.031 | 0.036 |
+
+Part of b14's detail under the eyes was the false spots. The strand seed is 11: with b14's (3) the beard had gaps.
+
 ## head-owyn-b14: nose top, nostrils, pores round the eyes (2026-12-26)
 
 Owyn on b13: the top of the nose a bit narrower (could the measurements be off?), the nostril arch a little higher, the nostrils deeper, the
@@ -405,7 +461,7 @@ for a nostril, so the head says how deep each point is (`_hollow`, [client.md](.
 
 **Pores round the eyes: yes, the relief was off, but not by a wrong normal map.** Green channel and tangents are right, and compression only flattens. The
 client also read every dark speck in the skin image there as a groove, on top of the normal map (both act from 5 to 17 mm off the lids).
-b14's normal map has his lines, found by their length, and the head tells the client to skip its own relief (`eyeLines`). Mean slope at 0.2-1 mm, and depth of the clearest
+b14's normal map has his lines, found by their length (not only them: short dark marks at the crow's feet got a crease's depth too, corrected in b15), and the head tells the client to skip its own relief (`eyeLines`). Mean slope at 0.2-1 mm, and depth of the clearest
 5 % of the lines:
 
 | | slope: b13 / b14 | lines, mm: b13 / b14 |

@@ -26,6 +26,7 @@ obj = {o.name.split(".")[0]: o for o in bpy.data.collections[ASSET].objects if o
 c3, nose = {}, {"__name__": "nose", "__file__": f"{SHARE}/scripts/head_b14_nose.py"}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), c3)
 exec(open(f"{SHARE}/scripts/head_b14_nose.py").read(), nose)
+nose["OPEN"].update(globals().get("OPEN", {}))            # head_b15_build.py: other openings
 
 
 def co(data, n):
