@@ -3,6 +3,8 @@
 #   g = {"SHARE": "<art:paths blender root>", "ROOM": "studio", "STEP": "build" | "bake" | "preview"}
 #   exec(open(f"{g['SHARE']}/scripts/rooms.py").read(), g)
 # Writes <SHARE>/rooms/<room>/{atlas.png, room.raw.glb, preview.png}. Then `npm run rooms:pack` on the dev machine.
+# SCENE (default "owyn-rooms") names the scene used, when another agent is building in that one. Each run saves that
+# scene alone to source/room-<room>.blend; the open file is not saved or renamed.
 # Metres; the origin is between his eyes, +Y is away from the viewer, Z up. Only its own scene ("owyn-rooms") is
 # touched and the scene that was open is put back, so others can work in the same Blender between runs. Poly Haven models are CC0, downloaded once into <SHARE>/rooms/polyhaven/.
 import json
@@ -20,6 +22,7 @@ SHARE = globals()["SHARE"]
 ROOM = globals().get("ROOM", "studio")
 STEP = globals().get("STEP", "build")
 OUT = f"{SHARE}/rooms/{ROOM}"
+SCENE = globals().get("SCENE", "owyn-rooms")
 os.makedirs(OUT, exist_ok=True)
 AGENT = {"User-Agent": "owyn.ai-hdri-fetch/1.0 (+https://owyn.ai)"}
 FLOOR = -1.15  # he sits
@@ -65,7 +68,7 @@ def hdri(asset):
 # ---- scene ----
 
 def room_scene():
-    sc = bpy.data.scenes.get("owyn-rooms") or bpy.data.scenes.new("owyn-rooms")
+    sc = bpy.data.scenes.get(SCENE) or bpy.data.scenes.new(SCENE)
     bpy.context.window.scene = sc
     return sc
 
@@ -933,7 +936,7 @@ BUILDERS = {"bridge": bridge, "studio": studio, "study": study, "rembrandt": rem
 
 
 def world(sc, cfg):
-    w = bpy.data.worlds.get("owyn-rooms") or bpy.data.worlds.new("owyn-rooms")
+    w = bpy.data.worlds.get(SCENE) or bpy.data.worlds.new(SCENE)
     sc.world = w
     w.use_nodes = True
     nt = w.node_tree
@@ -1132,12 +1135,14 @@ def bake(size=2048, samples=192):
     return {"triangles": sum(len(p.vertices) - 2 for p in me.polygons), "atlas": f"{OUT}/atlas.png"}
 
 
-# the rooms' own file, whatever was open (nothing here may live only in someone else's)
-OWN = f"{SHARE}/source/{'room-bridge' if ROOM == 'bridge' else 'rooms'}.blend"
 was = bpy.context.window.scene
-bpy.ops.wm.save_as_mainfile(filepath=OWN)
 try:
     result = {"build": build, "preview": lambda: (build(), preview())[1], "bake": bake}[STEP]()
 finally:
     bpy.context.window.scene = was
-    bpy.ops.wm.save_mainfile()
+    # nothing here may live only in someone else's file
+    own = f"{SHARE}/source/room-{ROOM}.blend"
+    if os.path.normcase(os.path.normpath(bpy.data.filepath or ".")) == os.path.normcase(os.path.normpath(own)):
+        bpy.ops.wm.save_mainfile()  # this room's own file is the open one
+    else:
+        bpy.data.libraries.write(own, {bpy.data.scenes[SCENE]})
