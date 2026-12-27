@@ -1199,7 +1199,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
 - **Presets**: built-in `default` (above), `plain`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
   fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
-  daylight), and the rooms `musichall`, `study`, `hangar`. Copy JSON / Download / Copy URL; paste and
+  daylight), and the rooms `musicstudio`, `study`, `hangar`. Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" loads the default scene (with `?skin=v1`, the rig as captured).
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
@@ -1211,30 +1211,43 @@ refused). Presets apply once the head has loaded; an invalid one logs a warning 
 
 #### Rooms
 
-Real surroundings behind him instead of a blurred environment: `?preset=musichall | study | hangar` (or the editor's
-**room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from the HDRI it is
-made of, turned the same way, so the light matches by construction. The live default is unchanged.
+Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | hangar` (or the editor's
+**room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
+default is unchanged.
 
-| Room | HDRI (Poly Haven) | Behind him | Picture |
-| --- | --- | --- | --- |
-| `musichall` | `music_hall_01`, turned as the default scene | chairs, red curtains, doorway | 45 KB |
-| `study` | `study` (`wooden_lounge`) | windows, fireplace, lounge furniture | 34 KB |
-| `hangar` | `hangar` (`small_hangar_02`) | a small plane (not N563VW), tall windows | 58 KB |
+| Room | Kind | HDRI (reflections, fill) | Behind him | Download |
+| --- | --- | --- | --- | --- |
+| `musicstudio` | modelled | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
+| `study` | projected (interim) | `study` | the lounge photograph | 34 KB |
+| `hangar` | projected (interim) | `hangar` | the hangar photograph and its plane | 58 KB |
 
-- **Proxy geometry with the HDRI projected on it** (`rooms.ts`): a 112x72 grid (16k triangles, one draw), each point
-  pushed out to a floor, ceiling, walls or a few furniture "cards" from the capture point, which is where the camera
-  sits at rest. From there it looks exactly as the HDRI does; when the view moves, near and far part.
-- **Picture** (`npm run rooms:bake`, `tools/rooms/`): the visible part of the 4k original (±55° by -40..30°, 1280x800
-  WebP, about 5 MB of GPU memory), blurred by a disk in linear light (a portrait lens: windows and lamps open into
-  bokeh), exposed and Neutral tone mapped as the page does. Committed in `public/scenes/rooms/` (credits in `NOTICE`);
-  at most 200 KB each. Needs `cwebp`.
-- **Loading**: after the head, with the preset; only the chosen room's picture and HDRI are fetched.
-- **Parallax**: in a room the camera drifts a few cm, idle and toward the pointer (setting `parallax`; off with reduced
-  motion). Orbit zoom shows it too. `roomlight` dims or brightens the room without touching the light on his face.
-- **Limits**: depth is coarse (cards, not furniture), so only small view moves hold up; the picture doesn't turn with
-  Orbit, which turns the head.
-- **Cost** (headless Chrome, `tier=mid`, uncapped on a busy dev Mac, 2026-12-27): 1280x720 room 120-140 fps against
-  126-182 for the default scene; 390x844@3 room 86-96 against 88-102. No real phone measured.
+**Modelled rooms** (`tools/blender/rooms.py`, on the art PC):
+
+```mermaid
+flowchart LR
+  S[rooms.py: geometry, CC0 Poly Haven props, lamps, HDRI fill] --> B[Cycles: lighting baked into one 2048 atlas, tone mapped]
+  B --> P[art-glb.mjs room: meshopt .glb + .webp]
+  P --> R[roomview.ts: draw at half size, disk blur, scene background]
+```
+
+- The origin is between his eyes. About 30,000 triangles, one draw, no lights or shadows at run time (22 MB of GPU
+  memory for the atlas). Only what the narrow lens can see takes atlas space; the floor, side walls and ceiling just
+  bounce light in the bake.
+- `roomview.ts` draws the room with the page's camera into a half-size target, blurs it (40-tap disk, `blur` degrees in
+  `config/rooms.json`) and uses that as `scene.background`, so the depth of field and the parallax are live.
+- Rebuild: copy `rooms.py` to the share's `scripts/`, run it with `STEP` `preview` or `bake` (see its header), then
+  `node tools/art-glb.mjs room <share>/rooms/studio <out>` with `<out>` = the path of `public/scenes/rooms/studio.glb` without its extension (`GLTF_TRANSFORM_DIR`, `cwebp`).
+
+**Projected rooms** (`rooms.ts`, `npm run rooms:bake`, `tools/rooms/`): the HDRI's 4k original cropped, blurred and
+tone mapped into a picture (at most 200 KB), put on a coarse floor/walls/cards grid. They look like the photograph;
+they go when their sets are modelled.
+
+Both: loaded after the head, only when chosen. In a room the camera drifts a little, idle and toward the pointer
+(setting `parallax`; off with reduced motion); `roomlight` dims the room without touching the light on his face. A phone
+in portrait sees only a narrow strip around the head. Credits: `public/scenes/rooms/NOTICE`.
+
+**Cost** (headless Chrome, `tier=mid`, uncapped on a busy dev Mac, 2026-12-27, two runs): the studio 147-176 fps at
+1280x720 against 196-273 for `plain`; 185-199 against 152-192 at 390x844@3. No real phone measured.
 
 **Preset format** (`src/scenedebug/preset.ts`, validated by `parsePreset`, which clamps numbers and rejects unknown
 types, bad colours, duplicate ids and unknown HDRIs):

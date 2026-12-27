@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROOMS } from '../../src/scenedebug/rooms';
+import { PROJECTED as ROOMS } from '../../src/scenedebug/rooms';
 import { crop, diskBlur, encode, neutral } from './plate';
 
 describe('room plate', () => {

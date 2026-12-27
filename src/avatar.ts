@@ -226,14 +226,15 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let roomShown = false;
   let parallax = true;
   let framingHook: () => void = () => {};
+  let renderHook: () => void = () => {};
   const onPointer = (ev: PointerEvent) => pointer.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2).clampScalar(-1, 1);
   window.addEventListener('pointermove', onPointer, { passive: true });
   function stepSway(dt: number, t: number) {
     const on = roomShown && parallax;
     if (!on && !sway.lengthSq()) return;
     const k = 1 - Math.exp(-dt * 3);
-    const x = on ? pointer.x * 0.05 + Math.sin(t * 0.23) * 0.012 : 0;
-    const y = on ? pointer.y * 0.025 + Math.sin(t * 0.17) * 0.006 : 0;
+    const x = on ? pointer.x * 0.022 + Math.sin(t * 0.23) * 0.006 : 0;
+    const y = on ? pointer.y * 0.012 + Math.sin(t * 0.17) * 0.003 : 0;
     sway.set(sway.x + (x - sway.x) * k, sway.y + (y - sway.y) * k);
     if (!on && sway.length() < 1e-4) sway.set(0, 0);
     camera.position.set(framed.x + sway.x, framed.y + sway.y, framed.z);
@@ -659,6 +660,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     frameHook?.(dt);
     stepSway(dt, now / 1000);
     apply(dt);
+    renderHook();
     renderer.render(scene, camera);
   });
 
@@ -752,6 +754,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         restCamera: () => rest,
         onFraming: (fn: () => void) => void (framingHook = fn),
         setRoomShown: (on: boolean) => void (roomShown = on),
+        eyePoint: () => eyeMid,
+        onRender: (fn: () => void) => void (renderHook = fn),
       };
     },
     /** View > Room parallax (off with reduced motion) */

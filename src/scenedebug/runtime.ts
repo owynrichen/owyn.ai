@@ -7,7 +7,8 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import type { Lighting } from '../lighting';
 import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
-import { ROOMS, roomGeometry, roomUrl } from './rooms';
+import { ROOMS, roomGeometry, roomUrl, type Room } from './rooms';
+import { loadModel, RoomView } from './roomview';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
 
 export type SceneDebugHost = {
@@ -29,6 +30,9 @@ export type SceneDebugHost = {
   restCamera?: () => THREE.Vector3;
   onFraming?: (fn: () => void) => void;
   setRoomShown?: (on: boolean) => void;
+  /** for modelled rooms: the point between his eyes, and a call before each frame is drawn */
+  eyePoint?: () => THREE.Vector3;
+  onRender?: (fn: () => void) => void;
 };
 
 let rectLights: Promise<void> | null = null;
@@ -72,6 +76,7 @@ export class SceneRuntime {
   private roomSeq = 0;
   private roomMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
   private plates = new Map<string, Promise<THREE.Texture>>();
+  private roomView: RoomView | null = null;
 
   constructor(readonly host: SceneDebugHost) {
     this.studioEnv = host.lighting.baseEnv;
@@ -79,6 +84,7 @@ export class SceneRuntime {
     host.scene.add(this.backdropGroup);
     host.onFraming?.(() => this.placeRoom());
     host.settings?.on('roomlight', () => this.lightRoom());
+    host.onRender?.(() => this.roomView?.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre()));
   }
 
   /** the head's centre (world) and a radius around it */
@@ -356,12 +362,16 @@ export class SceneRuntime {
     return p;
   }
 
-  /** puts the room behind him (null = none); what was there stays until its picture has loaded */
+  /** puts the room behind him (null = none); what was there stays until its files have loaded */
   async setRoom(id: string | null) {
     const seq = ++this.roomSeq;
-    if (id && !ROOMS[id]) throw new Error(`unknown room ${id}`);
-    const map = id ? await this.loadPlate(id) : null;
+    const room = id ? ROOMS[id] : null;
+    if (id && !room) throw new Error(`unknown room ${id}`);
+    const model = room?.model ? await loadModel(id!) : null;
+    const map = room && !room.model ? await this.loadPlate(id!) : null;
     if (seq !== this.roomSeq) return;
+    this.roomView?.dispose(this.host.scene);
+    this.roomView = null;
     if (this.roomMesh) {
       this.roomMesh.removeFromParent();
       this.roomMesh.geometry.dispose();
@@ -369,8 +379,12 @@ export class SceneRuntime {
       this.roomMesh = null;
     }
     this.room = id;
+    if (model) {
+      this.roomView = new RoomView(model, room!.blur);
+      this.lightRoom();
+    }
     if (id && map) {
-      const g = roomGeometry(ROOMS[id]!);
+      const g = roomGeometry(room as Room);
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
       geometry.setAttribute('uv', new THREE.BufferAttribute(g.uvs, 2));
@@ -392,7 +406,9 @@ export class SceneRuntime {
   }
 
   private lightRoom() {
-    this.roomMesh?.material.color.setScalar(this.host.settings?.num('roomlight') ?? 1);
+    const light = this.host.settings?.num('roomlight') ?? 1;
+    this.roomMesh?.material.color.setScalar(light);
+    this.roomView?.material.color.setScalar(light);
   }
 
   // ---- backdrops ----

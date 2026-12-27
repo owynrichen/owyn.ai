@@ -60,7 +60,7 @@ describe('rooms:bake', () => {
     expect((await run('attic')).err).toMatch(/unknown room: attic/);
     expect((await run('--out', out, 'hangar')).err).toMatch(/no 4k/);
     h.bytes = 1e6;
-    expect((await run('--out', out, 'musichall')).err).toMatch(/budget/);
+    expect((await run('--out', out, 'study')).err).toMatch(/budget/);
     md5 = 'bad';
     expect((await run('--out', out, '--originals', path.join(h.mount, 'o'), 'study')).err).toMatch(/checksum/);
     h.mount = path.join(tmp, 'none');

@@ -2,7 +2,7 @@ import { statSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import hdris from '../../config/hdris.json';
 import { BUILTIN_PRESETS, parsePreset, serialisePreset } from './preset';
-import { depthAt, direction, equirectAt, PLATE, ROOMS, roomGeometry, roomUrl } from './rooms';
+import { depthAt, direction, equirectAt, PLATE, PROJECTED, ROOMS, roomGeometry, roomUrl } from './rooms';
 
 describe('rooms', () => {
   it('each has a preset that lights from the same HDRI, turned as its picture, and a small picture', () => {
@@ -11,8 +11,9 @@ describe('rooms', () => {
       const p = BUILTIN_PRESETS[id]!;
       expect(p.env).toEqual({ source: 'hdri', hdri: r.hdri, rotation: r.rotation, intensity: r.intensity });
       expect(parsePreset(serialisePreset(p)).scene.room).toBe(id);
-      expect(statSync(`public${roomUrl(id)}`).size).toBeLessThan(200_000);
-      expect(readFileSync('public/scenes/rooms/NOTICE', 'utf8')).toContain(`${id}.webp`);
+      expect(statSync(`public${roomUrl(id)}`).size).toBeLessThan(r.model ? 700_000 : 200_000);
+      if (r.model) expect(statSync(`public${roomUrl(id, 'glb')}`).size).toBeLessThan(600_000);
+      expect(readFileSync('public/scenes/rooms/NOTICE', 'utf8')).toContain(`${r.model ?? id}.webp`);
     }
     expect(() => parsePreset({ ...BUILTIN_PRESETS.plain, scene: { room: 'attic' } })).toThrow('scene.room');
   });
@@ -27,7 +28,7 @@ describe('rooms', () => {
   });
 
   it('puts floor, ceiling, walls and furniture at their distances', () => {
-    const r = { ...ROOMS.study!, floor: 1.5, ceil: 2, wall: 5, cards: [[-10, 10, -5, 5, 2]] };
+    const r = { ...PROJECTED.study!, floor: 1.5, ceil: 2, wall: 5, cards: [[-10, 10, -5, 5, 2]] };
     expect(depthAt(r, 40, 0)).toBe(5);
     expect(depthAt(r, 40, -30)).toBeCloseTo(3);
     expect(depthAt(r, 40, 30)).toBeCloseTo(4);
@@ -35,7 +36,7 @@ describe('rooms', () => {
   });
 
   it('builds a grid over the picture', () => {
-    const r = ROOMS.hangar!;
+    const r = PROJECTED.hangar!;
     const g = roomGeometry(r, 4, 2);
     expect(g.positions.length).toBe(5 * 3 * 3);
     expect(g.index.length).toBe(4 * 2 * 6);

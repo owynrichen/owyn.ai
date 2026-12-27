@@ -16,6 +16,22 @@ import { fakeContext, fakeRenderer } from './fake-webgl';
 import { synthHead } from './synth-head';
 
 vi.mock('three', async (load) => ({ ...(await load<typeof THREE>()), PMREMGenerator: (await import('./fake-webgl')).FakePMREM }));
+vi.mock('three/examples/jsm/loaders/GLTFLoader.js', async () => {
+  const { BoxGeometry, Group, Mesh } = await import('three');
+  return {
+    GLTFLoader: class {
+      setMeshoptDecoder() {
+        return this;
+      }
+      async loadAsync() {
+        const scene = new Group();
+        const wall = scene.add(new Mesh(new BoxGeometry()));
+        wall.children[0]!.name = 'wall';
+        return { scene };
+      }
+    },
+  };
+});
 vi.mock('three/examples/jsm/loaders/HDRLoader.js', () => ({
   HDRLoader: class {
     async loadAsync(url: string) {
@@ -120,6 +136,36 @@ describe('rooms', () => {
     await expect(rt.setRoom('attic')).rejects.toThrow('unknown room');
   });
 
+  it('draws a modelled room into a blurred background before each frame, and takes it away again', async () => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
+    const settings = new Settings();
+    let frame = () => {};
+    const eye = new THREE.Vector3(0, 0.13, 0.1);
+    const w = world({ settings, eyePoint: () => eye, onRender: (f) => (frame = f) });
+    w.renderer.setSize(800, 600);
+    const rt = new SceneRuntime(w.host);
+    rt.capture();
+    frame(); // no room yet
+    await rt.apply(BUILTIN_PRESETS.musicstudio!);
+    const before = w.scene.background;
+    w.renderer.renders.length = 0;
+    frame();
+    frame();
+    const [sharp, blur] = w.renderer.renders;
+    expect(sharp!.scene.position).toEqual(eye);
+    expect([sharp!.target!.width, sharp!.target!.height]).toEqual([400, 300]);
+    expect(blur!.target!.texture).toBe(w.scene.background);
+    expect((w.scene.background as THREE.Texture).colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(w.renderer.target).toBeNull();
+    const mesh = sharp!.scene.getObjectByName('wall') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    expect(mesh.material.map!.flipY).toBe(false);
+    settings.set('roomlight', 0.6);
+    expect(mesh.material.color.r).toBeCloseTo(0.6);
+    await rt.setRoom(null);
+    expect(w.scene.background).toBe(before);
+    expect(rt.room).toBeNull();
+  });
+
   it('is picked in the editor\'s Scene section', async () => {
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
     const w = world();
@@ -132,9 +178,9 @@ describe('rooms', () => {
       select().dispatchEvent(new Event('change'));
       await tick();
     };
-    await pick('musichall');
-    expect(rt.room).toBe('musichall');
-    expect(select().value).toBe('musichall');
+    await pick('hangar');
+    expect(rt.room).toBe('hangar');
+    expect(select().value).toBe('hangar');
     await pick('');
     expect(rt.room).toBeNull();
     vi.spyOn(rt, 'setRoom').mockRejectedValue(new Error('no picture'));

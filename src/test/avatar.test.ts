@@ -100,8 +100,13 @@ describe('avatar', { timeout: 30000 }, () => {
     expect(host.camera.position).toEqual(framed);
     host.setRoomShown(true);
     frames(120);
-    expect(host.camera.position.x - framed.x).toBeGreaterThan(0.03);
+    expect(host.camera.position.x - framed.x).toBeGreaterThan(0.012);
     expect(host.restCamera().x).toBe(framed.x);
+    const drawn = vi.fn();
+    host.onRender(drawn);
+    frames(1);
+    expect(drawn).toHaveBeenCalled();
+    expect(host.eyePoint().z).toBeGreaterThan(0);
     a.setParallax(false);
     frames(400);
     expect(host.camera.position).toEqual(framed);

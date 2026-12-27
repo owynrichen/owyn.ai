@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 // @ts-expect-error plain .mjs without types
 import { SHARE_ART, SHARE_MOUNT } from '../artpc.mjs';
-import { PLATE, ROOMS } from '../../src/scenedebug/rooms';
+import { PLATE, PROJECTED } from '../../src/scenedebug/rooms';
 import { readHdr } from '../hdri/rgbe';
 import { crop, diskBlur, encode } from './plate';
 
@@ -43,7 +43,7 @@ async function main(argv: string[]) {
   };
   const given = option('--originals');
   const out = option('--out') ?? join(root, 'public/scenes/rooms');
-  const unknown = args.filter((id) => !(id in ROOMS));
+  const unknown = args.filter((id) => !(id in PROJECTED));
   if (unknown.length) throw new Error(`unknown room: ${unknown.join(', ')} (config/rooms.json)`);
   if (!given && !existsSync(SHARE_MOUNT)) throw new Error(`share not found at ${SHARE_MOUNT}; mount it or pass --originals <dir>`);
   const dir = given ?? join(SHARE_ART, 'hdri');
@@ -51,8 +51,8 @@ async function main(argv: string[]) {
   mkdirSync(out, { recursive: true });
   const tmp = mkdtempSync(join(tmpdir(), 'rooms-'));
   try {
-    for (const id of args.length ? args : Object.keys(ROOMS)) {
-      const room = ROOMS[id]!;
+    for (const id of args.length ? args : Object.keys(PROJECTED)) {
+      const room = PROJECTED[id]!;
       const src = readHdr(await original(hdris[room.hdri]!.asset, dir));
       const plate = diskBlur(crop(src, room), (room.blur * PLATE.width) / (2 * PLATE.yaw));
       const png = new PNG({ width: plate.width, height: plate.height });

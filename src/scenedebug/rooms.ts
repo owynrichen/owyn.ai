@@ -4,16 +4,25 @@
 // Pure (no three.js), so both use it and it is unit-tested. See docs/architecture/client.md "Rooms".
 import rooms from '../../config/rooms.json';
 
-export type Room = {
+type Lit = {
   label: string;
   /** name in config/hdris.json: what lights and reflects on the face */
   hdri: string;
-  /** degrees about +y, for the environment and the plate alike */
+  /** degrees about +y, for the environment and the room alike */
   rotation: number;
   intensity: number;
-  /** plate: exposure before tone mapping, blur disk radius in degrees */
-  exposure: number;
+  /** blur disk radius in degrees: live for a modelled room, baked into a projected one's picture */
   blur: number;
+};
+
+/** modelled and baked in Blender (tools/blender/rooms.py): `model` names its files */
+export type Modelled = Lit & { model: string };
+
+/** the HDRI itself on proxy geometry (an interim until its set is modelled) */
+export type Room = Lit & {
+  model?: undefined;
+  /** plate: exposure before tone mapping */
+  exposure: number;
   /** metres from the capture point (eye level) to the floor, the ceiling and the walls */
   floor: number;
   ceil: number;
@@ -22,12 +31,13 @@ export type Room = {
   cards: number[][];
 };
 
-export const ROOMS = rooms as Record<string, Room>;
+export const ROOMS = rooms as Record<string, Room | Modelled>;
+export const PROJECTED = Object.fromEntries(Object.entries(ROOMS).filter((e): e is [string, Room] => !e[1].model));
 
 /** what the plate covers, degrees: yaw ±, pitch from / to (0 = straight behind his head at eye level) */
 export const PLATE = { yaw: 55, down: -40, up: 30, width: 1280, height: 800 };
 
-export const roomUrl = (id: string) => `/scenes/rooms/${id}.webp`;
+export const roomUrl = (id: string, kind: 'webp' | 'glb' = 'webp') => `/scenes/rooms/${ROOMS[id]?.model ?? id}.${kind}`;
 
 const rad = Math.PI / 180;
 

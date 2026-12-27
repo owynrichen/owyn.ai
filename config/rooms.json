@@ -1,9 +1,8 @@
 {
-  "musichall": {
-    "label": "Music hall (the live default's hall, as a room)",
-    "hdri": "music_hall_01", "rotation": -130, "intensity": 0.4,
-    "exposure": 0.65, "blur": 0.55,
-    "floor": 1.5, "ceil": 6, "wall": 9, "cards": []
+  "musicstudio": {
+    "label": "Music studio (modelled): guitars, keyboard, acoustic panels",
+    "hdri": "music", "rotation": 0, "intensity": 0.7,
+    "model": "studio", "blur": 0.3
   },
   "study": {
     "label": "Study: warm wooden lounge",

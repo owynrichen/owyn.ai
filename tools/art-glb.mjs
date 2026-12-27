@@ -3,8 +3,11 @@
 //   node tools/art-glb.mjs fix   <in.glb> <out.glb> [sceneName]   keep one scene, strip Blender ".NNN" suffixes and asset-id prefixes,
 //                                                                  hair materials -> alpha MASK (cutoff 0.4), double-sided
 //   node tools/art-glb.mjs check <file.glb>                        list meshes/targets, verify the 67 required names
+//   node tools/art-glb.mjs room  <dir> <out>                       a room of tools/blender/rooms.py: <dir>/room.raw.glb ->
+//                                                                  <out>.glb (meshopt), <dir>/atlas.png -> <out>.webp (cwebp)
 // gltf-transform and meshoptimizer aren't repo deps: point GLTF_TRANSFORM_DIR at a folder where
 // `npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer` was run.
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -43,7 +46,7 @@ tongueTipUp tongueTipForward tongueBack`.split(/\s+/);
 const strip = (n) => n.replace(/\.\d{3}$/, '').replace(/^head-owyn-[a-z0-9]+-/, '');
 
 const [cmd, file, out, sceneName] = process.argv.slice(2);
-const doc = await io.read(file);
+const doc = await io.read(cmd === 'room' ? path.join(file, 'room.raw.glb') : file);
 const root = doc.getRoot();
 
 if (cmd === 'fix') {
@@ -60,6 +63,12 @@ if (cmd === 'fix') {
   }
   await io.write(out, doc);
   console.log(`wrote ${out}: scene "${keep.getName()}", nodes ${root.listNodes().map((n) => n.getName()).join(', ')}`);
+} else if (cmd === 'room') {
+  const { meshopt, weld } = await load('@gltf-transform/functions');
+  await doc.transform(weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  await io.write(`${out}.glb`, doc);
+  execFileSync('cwebp', ['-quiet', '-q', '82', path.join(file, 'atlas.png'), '-o', `${out}.webp`]);
+  console.log(`wrote ${out}.glb and ${out}.webp`);
 } else if (cmd === 'check') {
   let ok = true;
   for (const m of root.listMeshes()) {
@@ -78,6 +87,6 @@ if (cmd === 'fix') {
   console.log(ok ? 'OK: head has all 52 ARKit + 15 viseme targets' : 'FAIL');
   process.exit(ok ? 0 : 1);
 } else {
-  console.error('usage: art-glb.mjs fix|check ...');
+  console.error('usage: art-glb.mjs fix|check|room ...');
   process.exit(2);
 }

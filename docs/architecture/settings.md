@@ -185,7 +185,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?camdebug=` | Camera debug window | bool | auto | live | advanced | Auto: on with the debug overlay. |
 | `?expr=` | Expression | string | auto | live | advanced, debug-only | Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once. |
 | `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |
-| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (plain, window, gallery, dramatic, rembrandt, royal, vandyck; rooms: musichall, study, hangar). Unset: the default scene. |
+| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (plain, window, gallery, dramatic, rembrandt, royal, vandyck; rooms: musicstudio, study, hangar). Unset: the default scene. |
 | `?preset=` | Preset (JSON or /scenes/ path) | string | auto | reload | advanced | Wins over the scene preset. |
 | `?env=` | Environment | `studio` / `studio_small_09` / `soft` / `study` / `music` / `hangar` / `airfield` / `golden` / `kloofendal_overcast` / `lebombo` / `hotel_room` / `museum_of_ethnography` / `christmas_photo_studio_01` / `church_museum_table` / `church_stairway` / `ballroom` / `music_hall_01` / `lythwood_terrace` | auto | reload | advanced | What lights and reflects on the face (HDRIs from Poly Haven). Auto: the scene preset's (the default scene's is the music hall). |
 | `?envbg=` | Environment as background: blur | number 0..1 (step 0.05) | auto | reload | advanced | Shows the environment behind the head with this blur. Auto: the page background. |

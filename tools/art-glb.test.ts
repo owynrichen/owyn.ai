@@ -21,7 +21,7 @@ beforeAll(() => {
     async write(f) { globalThis.__gltf.written.push(f); }
   }`);
   pkg('@gltf-transform/extensions', 'export const ALL_EXTENSIONS = [];');
-  pkg('@gltf-transform/functions', 'export const prune = () => "prune";');
+  pkg('@gltf-transform/functions', 'export const prune = () => "prune"; export const weld = () => "weld"; export const meshopt = () => "meshopt";');
   pkg('meshoptimizer', 'export const MeshoptDecoder = { ready: Promise.resolve() }; export const MeshoptEncoder = { ready: Promise.resolve() };');
 });
 afterAll(() => {
@@ -71,7 +71,17 @@ beforeEach(() => {
   vi.stubEnv('GLTF_TRANSFORM_DIR', tmp);
 });
 
+vi.mock('node:child_process', () => ({ execFileSync: (...a: any[]) => void g.written.push(a[1].at(-1)) }));
+
 describe('art-glb', () => {
+  it('room compresses the mesh and converts the atlas', async () => {
+    const d = (g.doc = doc([mesh('room')]));
+    const r = await run('room', 'share/studio', 'public/x');
+    expect(r.code).toBe(0);
+    expect(d.transform).toHaveBeenCalledWith('weld', 'meshopt');
+    expect(g.written).toEqual(['public/x.glb', 'public/x.webp']);
+  });
+
   it('fix keeps one scene, strips Blender suffixes and alpha-tests the hair', async () => {
     const d = (g.doc = doc([mesh('head-owyn-a2-head.001')]));
     const r = await run('fix', 'in.glb', 'out.glb', 'Head');

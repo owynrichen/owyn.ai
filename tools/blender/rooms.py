@@ -1,0 +1,577 @@
+# Modelled rooms behind the head (owyn-wkk.2): builds a set, bakes its lighting into one atlas and exports it.
+# Run on the art PC (copy to the share's scripts/):
+#   g = {"SHARE": "<art:paths blender root>", "ROOM": "studio", "STEP": "build" | "bake" | "preview"}
+#   exec(open(f"{g['SHARE']}/scripts/rooms.py").read(), g)
+# Writes <SHARE>/rooms/<room>/{atlas.png, room.raw.glb, preview.png}. Then `npm run rooms:pack` on the dev machine.
+# Metres; the origin is between his eyes, +Y is away from the viewer, Z up. Only its own scene ("owyn-rooms") is
+# touched and the scene that was open is put back, so others can work in the same Blender between runs. Poly Haven models are CC0, downloaded once into <SHARE>/rooms/polyhaven/.
+import json
+import math
+import os
+import urllib.request
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Vector
+
+SHARE = globals()["SHARE"]
+ROOM = globals().get("ROOM", "studio")
+STEP = globals().get("STEP", "build")
+OUT = f"{SHARE}/rooms/{ROOM}"
+os.makedirs(OUT, exist_ok=True)
+AGENT = {"User-Agent": "owyn.ai-hdri-fetch/1.0 (+https://owyn.ai)"}
+FLOOR = -1.15  # he sits
+
+# per room: HDRI (Poly Haven asset), its turn as the page turns it, strength as fill, exposure of the atlas
+ROOMS = {
+    "studio": {"hdri": "wooden_studio_01", "rotation": 0, "fill": 0.35, "exposure": 2.4},
+}
+
+rng = np.random.default_rng(7)
+
+
+def get(url):
+    return urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=120).read()
+
+
+def fetch(url, path):
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(get(url))
+    return path
+
+
+def poly_model(asset):
+    files = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))["gltf"]["1k"]["gltf"]
+    base = f"{SHARE}/rooms/polyhaven/{asset}"
+    for rel, f in files.get("include", {}).items():
+        fetch(f["url"], f"{base}/{rel}")
+    return fetch(files["url"], f"{base}/{asset}.gltf")
+
+
+def hdri(asset):
+    f = json.loads(get(f"https://api.polyhaven.com/files/{asset}"))["hdri"]["1k"]["hdr"]
+    return fetch(f["url"], f"{SHARE}/rooms/polyhaven/{asset}_1k.hdr")
+
+
+# ---- scene ----
+
+def room_scene():
+    sc = bpy.data.scenes.get("owyn-rooms") or bpy.data.scenes.new("owyn-rooms")
+    bpy.context.window.scene = sc
+    return sc
+
+
+def clear(sc):
+    """only what this scene's own objects used: other scenes' data, used or not, stays"""
+    objects = list(sc.collection.all_objects)
+    data = [o.data for o in objects if o.data]
+    materials = {m for d in data for m in getattr(d, "materials", []) if m}
+    for o in objects:
+        bpy.data.objects.remove(o, do_unlink=True)
+    for d in set(data):
+        if d.users == 0:
+            bpy.data.batch_remove([d])
+    bpy.data.batch_remove([m for m in materials if m.users == 0])
+
+
+def link(o):
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+# ---- materials ----
+
+def lin(hexcolour):
+    c = [int(hexcolour[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c] + [1]
+
+
+def material(name, colour, rough=0.6, metal=0.0, emit=None, strength=0.0, grain=None, weave=0.0):
+    """grain: (second colour, stretch xyz, scale) for wood; weave: fine noise for fabric"""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = lin(colour)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    if emit:
+        b.inputs["Emission Color"].default_value = lin(emit)
+        b.inputs["Emission Strength"].default_value = strength
+    if grain or weave:
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        nt.links.new(geo.outputs["Position"], mapping.inputs["Vector"])
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+        ramp = nt.nodes.new("ShaderNodeValToRGB")
+        nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
+        e = ramp.color_ramp.elements
+        e[0].position, e[1].position = 0.35, 0.65
+        if grain:
+            second, stretch, scale = grain
+            mapping.inputs["Scale"].default_value = stretch
+            noise.inputs["Scale"].default_value = scale
+            noise.inputs["Detail"].default_value = 6
+            e[0].color, e[1].color = lin(colour), lin(second)
+        else:
+            noise.inputs["Scale"].default_value = 220
+            c = lin(colour)
+            e[0].color = [v * (1 - weave) for v in c[:3]] + [1]
+            e[1].color = [min(1, v * (1 + weave)) for v in c[:3]] + [1]
+    return m
+
+
+# ---- shapes ----
+
+def mesh_object(name, bm, mat, loc=(0, 0, 0), rot=(0, 0, 0)):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    me.materials.append(mat)
+    o = link(bpy.data.objects.new(name, me))
+    o.location = loc
+    o.rotation_euler = [math.radians(a) for a in rot]
+    return o
+
+
+def box(name, size, loc, mat, rot=(0, 0, 0), bevel=0.0, segments=2):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    if bevel:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=segments, affect="EDGES", profile=0.5)
+    return mesh_object(name, bm, mat, loc, rot)
+
+
+def cyl(name, r, depth, loc, mat, rot=(0, 0, 0), sides=20, r2=None, caps=True):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=caps, segments=sides, radius1=r, radius2=r if r2 is None else r2, depth=depth)
+    return mesh_object(name, bm, mat, loc, rot)
+
+
+def rod(name, a, b, r, mat, sides=8):
+    a, b = Vector(a), Vector(b)
+    o = cyl(name, r, (b - a).length, (a + b) / 2, mat, sides=sides)
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = (b - a).to_track_quat("Z", "Y")
+    return o
+
+
+def slab(name, outline, depth, loc, mat, rot=(0, 0, 0), bevel=0.006):
+    """outline: (x, z) points; extruded along Y"""
+    bm = bmesh.new()
+    face = bm.faces.new([bm.verts.new((x, -depth / 2, z)) for x, z in outline])
+    top = bmesh.ops.extrude_face_region(bm, geom=[face])["geom"]
+    bmesh.ops.translate(bm, vec=(0, depth, 0), verts=[v for v in top if isinstance(v, bmesh.types.BMVert)])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bevel:
+        edges = [e for e in bm.edges if abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-6]
+        bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=2, affect="EDGES", profile=0.5)
+    return mesh_object(name, bm, mat, loc, rot)
+
+
+def place(asset, loc, height=None, turn=0, tris=6000, name=None):
+    """a Poly Haven model standing on loc, turned about Z, scaled to `height`"""
+    before = set(bpy.context.scene.collection.all_objects)
+    bpy.ops.import_scene.gltf(filepath=poly_model(asset))
+    new = [o for o in bpy.context.scene.collection.all_objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    others = [o for o in new if o.type != "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        world = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = world
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    for x in others:
+        bpy.data.objects.remove(x, do_unlink=True)
+    count = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if count > tris:
+        mod = o.modifiers.new("dec", "DECIMATE")
+        mod.ratio = tris / count
+        bpy.ops.object.modifier_apply(modifier="dec")
+    co = [v.co for v in o.data.vertices]
+    lo = Vector([min(c[i] for c in co) for i in range(3)])
+    hi = Vector([max(c[i] for c in co) for i in range(3)])
+    o.data.transform(__import__("mathutils").Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z)))
+    s = height / (hi.z - lo.z) if height else 1
+    o.scale = (s, s, s)
+    o.location = loc
+    o.rotation_euler = (0, 0, math.radians(turn))
+    o.name = name or asset
+    return o
+
+
+def light(name, kind, loc, power, colour, size=0.3, aim=None):
+    l = bpy.data.lights.new(name, kind)
+    l.energy = power
+    l.color = lin(colour)[:3]
+    if kind == "AREA":
+        l.size = size
+    else:
+        l.shadow_soft_size = size
+    o = link(bpy.data.objects.new(name, l))
+    o.location = loc
+    if aim:
+        o.rotation_euler = (Vector(aim) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    return o
+
+
+# ---- the music studio ----
+
+def guitar(name, x, y, base, tilt, body_mat, neck_mat, acoustic=True):
+    """hanging on the wall, its lower edge at height `base`, leaning `tilt` degrees"""
+    parts = []
+    dark = material(f"{name}-dark", "151210", 0.4)
+    steel = material(f"{name}-steel", "c9c5bc", 0.25, 1.0)
+    if acoustic:
+        half = [(0, 0), (0.12, 0.012), (0.185, 0.085), (0.19, 0.16), (0.155, 0.235), (0.118, 0.28), (0.135, 0.345), (0.14, 0.40), (0.11, 0.465), (0, 0.49)]
+        depth = 0.095
+    else:
+        half = [(0, 0), (0.11, 0.01), (0.165, 0.08), (0.16, 0.16), (0.11, 0.21), (0.12, 0.27), (0.15, 0.36), (0.09, 0.38), (0.035, 0.34), (0, 0.34)]
+        depth = 0.045
+    outline = half + [(-px * (1 if acoustic or pz < 0.3 else 0.75), pz) for px, pz in reversed(half[1:-1])]
+    n = len(outline)
+    smooth = []
+    for i in range(n):
+        p0, p1, p2, p3 = (np.array(outline[(i + k - 1) % n]) for k in range(4))
+        for t in (0, 0.25, 0.5, 0.75):
+            q = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3)
+            smooth.append((float(q[0]), float(q[1])))
+    outline = smooth
+    parts.append(slab(f"{name}-body", outline, depth, (0, 0, base), body_mat, bevel=0.012))
+    top = base + (0.49 if acoustic else 0.34)
+    front = -depth / 2 - 0.002
+    if acoustic:
+        parts.append(cyl(f"{name}-rosette", 0.056, 0.003, (0, front, base + 0.31), material(f"{name}-ros", "8a6a42", 0.4), rot=(90, 0, 0), sides=32))
+        parts.append(cyl(f"{name}-hole", 0.046, 0.003, (0, front - 0.002, base + 0.31), dark, rot=(90, 0, 0), sides=32))
+        parts.append(box(f"{name}-bridge", (0.14, 0.012, 0.025), (0, front - 0.004, base + 0.14), dark, bevel=0.004))
+    else:
+        parts.append(slab(f"{name}-guard", [(-0.09, 0.07), (0.05, 0.08), (0.09, 0.2), (0.06, 0.3), (-0.05, 0.28)], 0.004, (0, front, base), dark, bevel=0))
+        for i, z in enumerate((0.13, 0.21)):
+            parts.append(box(f"{name}-pickup{i}", (0.09, 0.012, 0.028), (0, front - 0.006, base + z), material(f"{name}-pu{i}", "e8e2d0", 0.4), bevel=0.004))
+    neck = 0.36
+    parts.append(box(f"{name}-neck", (0.052, 0.026, neck), (0, front, top + neck / 2 - 0.03), neck_mat, bevel=0.01))
+    parts.append(box(f"{name}-board", (0.048, 0.006, neck + 0.12), (0, front - 0.015, top + neck / 2 - 0.09), dark))
+    for i in range(16):
+        z = top - 0.12 + i * 0.028
+        parts.append(box(f"{name}-fret{i}", (0.048, 0.003, 0.002), (0, front - 0.019, z), steel))
+    head_z = top + neck - 0.03
+    parts.append(slab(f"{name}-head", [(-0.028, 0), (0.028, 0), (0.044, 0.15), (0, 0.165), (-0.044, 0.15)], 0.022, (0, front, head_z), neck_mat, bevel=0.005))
+    for i in range(3):
+        for s in (-1, 1):
+            parts.append(cyl(f"{name}-peg{i}{s}", 0.008, 0.03, (s * 0.05, front, head_z + 0.035 + i * 0.038), steel, rot=(0, 90, 0), sides=8))
+    for i in range(6):
+        sx = -0.018 + i * 0.0072
+        parts.append(rod(f"{name}-s{i}", (sx, front - 0.022, base + 0.14), (sx, front - 0.022, head_z + 0.02), 0.0009, steel, sides=4))
+    parts.append(box(f"{name}-hanger", (0.07, 0.09, 0.03), (0, 0.02, head_z - 0.01), dark, bevel=0.008))
+    pivot = link(bpy.data.objects.new(name, None))
+    for p in parts:
+        p.parent = pivot
+    pivot.location = (x, y, 0)
+    for p in parts:
+        p.location.z -= base
+    pivot.location.z = base
+    pivot.rotation_euler = (0, math.radians(tilt), 0)
+
+
+def amp(x, y, turn):
+    tolex = material("tolex", "17130f", 0.55, weave=0.25)
+    cloth = material("grille", "8d7a58", 0.85, weave=0.45)
+    panel = material("amp-panel", "b9a878", 0.35, 0.8)
+    knob = material("knob", "0c0b0a", 0.3)
+    z = FLOOR + 0.06
+    parts = [
+        box("amp-cab", (0.62, 0.28, 0.56), (0, 0, z + 0.28), tolex, bevel=0.025, segments=3),
+        box("amp-grille", (0.54, 0.02, 0.36), (0, -0.14, z + 0.22), cloth, bevel=0.006),
+        box("amp-face", (0.54, 0.02, 0.075), (0, -0.14, z + 0.47), panel, bevel=0.004),
+        box("amp-badge", (0.13, 0.008, 0.035), (-0.14, -0.154, z + 0.33), panel, bevel=0.003),
+        box("amp-handle", (0.2, 0.05, 0.022), (0, 0, z + 0.575), knob, bevel=0.008),
+    ]
+    for i in range(6):
+        parts.append(cyl(f"amp-knob{i}", 0.018, 0.022, (-0.2 + i * 0.066, -0.16, z + 0.47), knob, rot=(90, 0, 0), sides=14))
+    parts.append(cyl("amp-lamp", 0.008, 0.008, (0.235, -0.155, z + 0.47), material("pilot", "ff5a20", 0.3, emit="ff4010", strength=6), rot=(90, 0, 0), sides=10))
+    for sx in (-0.27, 0.27):
+        for sy in (-0.1, 0.1):
+            parts.append(cyl(f"amp-foot{sx}{sy}", 0.022, 0.06, (sx, sy, FLOOR + 0.03), knob, sides=10))
+    pivot = link(bpy.data.objects.new("amp", None))
+    for p in parts:
+        p.parent = pivot
+    pivot.location = (x, y, 0)
+    pivot.rotation_euler = (0, 0, math.radians(turn))
+
+
+def keyboard(x, y, z, turn):
+    body = material("synth", "111216", 0.4)
+    white = material("key-white", "e9e4d8", 0.35)
+    black = material("key-black", "0a0a0b", 0.3)
+    wood = material("synth-ends", "5a3018", 0.4, grain=("2c150a", (1, 8, 8), 6))
+    stand = material("kb-stand", "101012", 0.35, 0.6)
+    parts = [box("kb-body", (0.98, 0.3, 0.07), (0, 0, z), body, bevel=0.012)]
+    for s in (-1, 1):
+        parts.append(box(f"kb-end{s}", (0.03, 0.31, 0.095), (s * 0.505, 0, z + 0.008), wood, bevel=0.008))
+    n = 36
+    w = 0.92 / n
+    for i in range(n):
+        parts.append(box(f"kb-w{i}", (w - 0.002, 0.14, 0.016), (-0.46 + (i + 0.5) * w, -0.065, z + 0.042), white, bevel=0.002, segments=1))
+        if i % 7 in (0, 1, 3, 4, 5) and i < n - 1:
+            parts.append(box(f"kb-b{i}", (w * 0.55, 0.085, 0.018), (-0.46 + (i + 1) * w, -0.038, z + 0.058), black, bevel=0.002, segments=1))
+    for i in range(12):
+        parts.append(cyl(f"kb-knob{i}", 0.014, 0.02, (-0.34 + i * 0.062, 0.085, z + 0.045), black, sides=10))
+    parts.append(box("kb-screen", (0.09, 0.05, 0.004), (-0.42, 0.085, z + 0.037), material("lcd", "2a5a70", 0.2, emit="50b0d0", strength=1.2)))
+    for s in (-1, 1):
+        parts.append(rod(f"kb-x{s}", (-0.3 * s, 0, FLOOR), (0.3 * s, 0, z - 0.04), 0.014, stand))
+        parts.append(rod(f"kb-foot{s}", (0.3 * s, -0.17, FLOOR + 0.015), (0.3 * s, 0.17, FLOOR + 0.015), 0.015, stand))
+    pivot = link(bpy.data.objects.new("keyboard", None))
+    for p in parts:
+        p.parent = pivot
+    pivot.location = (x, y, 0)
+    pivot.rotation_euler = (0, 0, math.radians(turn))
+
+
+def mic(x, y, top, reach):
+    stand = material("mic-stand", "0e0e10", 0.3, 0.7)
+    silver = material("mic-body", "8c8882", 0.45, 0.8)
+    mesh = material("mic-mesh", "4a4844", 0.6, 0.6, weave=0.6)
+    for a in (90, 210, 330):
+        rod(f"mic-foot{a}", (x, y, FLOOR + 0.18), (x + 0.26 * math.cos(math.radians(a)), y + 0.26 * math.sin(math.radians(a)), FLOOR + 0.012), 0.011, stand)
+    rod("mic-pole", (x, y, FLOOR + 0.15), (x, y, top), 0.012, stand)
+    tip = (x + reach, y - 0.05, top + 0.12)
+    rod("mic-boom", (x - reach * 0.45, y + 0.02, top - 0.06), tip, 0.009, stand)
+    cyl("mic-clutch", 0.022, 0.05, (x, y, top), stand, rot=(90, 0, 0))
+    cyl("mic-weight", 0.03, 0.07, (x - reach * 0.45, y + 0.02, top - 0.06), stand, rot=(0, 60, 0))
+    cyl("mic-capsule", 0.036, 0.13, (tip[0], tip[1], tip[2] - 0.085), silver, sides=20)
+    cyl("mic-grille", 0.037, 0.06, (tip[0], tip[1], tip[2] - 0.185), mesh, sides=20)
+    cyl("mic-cap", 0.038, 0.012, (tip[0], tip[1], tip[2] - 0.22), silver, sides=20)
+
+
+def lamp(x, y, z, shade_r, warm="ffb060", power=14, floor_stand=True):
+    brass = material(f"lamp-brass{x}", "8a6a34", 0.3, 1.0)
+    shade = material(f"lamp-shade{x}", "d8b680", 0.9, emit="ffaa55", strength=1.6, weave=0.12)
+    cyl(f"shade{x}", shade_r, shade_r * 1.25, (x, y, z), shade, sides=28, r2=shade_r * 0.72, caps=False)
+    if floor_stand:
+        rod(f"lamp-pole{x}", (x, y, FLOOR), (x, y, z), 0.012, brass)
+        cyl(f"lamp-base{x}", 0.16, 0.03, (x, y, FLOOR + 0.015), brass, sides=28)
+    light(f"lamp-light{x}", "POINT", (x, y, z), power, warm, size=0.07)
+
+
+def unseen(o):
+    o["unseen"] = True
+
+
+def studio():
+    wall = material("wall", "2b2a2e", 0.92, weave=0.12)
+    wood = material("floor", "6b4426", 0.35, grain=("3b2414", (0.6, 9, 1), 3.2))
+    slat = material("slat", "7a5030", 0.5, grain=("52341c", (14, 1, 0.8), 2.5))
+    trim = material("trim", "1a1512", 0.5)
+    charcoal = material("felt-charcoal", "3a3b40", 0.95, weave=0.35)
+    rust = material("felt-rust", "7a3e28", 0.95, weave=0.35)
+    oat = material("felt-oat", "8a7a62", 0.95, weave=0.3)
+    rug = material("rug", "5a2a24", 0.98, weave=0.5)
+    back = 3.0
+    unseen(box("floor", (5.4, 4.9, 0.04), (0, 0.6, FLOOR - 0.02), wood))
+    unseen(box("rug", (2.4, 1.6, 0.012), (0.1, 1.2, FLOOR + 0.006), rug, bevel=0.004))
+    box("back", (5.4, 0.06, 3.0), (0, back + 0.03, FLOOR + 1.5), wall)
+    for s in (-1, 1):
+        unseen(box(f"side{s}", (0.06, 4.9, 3.0), (s * 2.7, 0.6, FLOOR + 1.5), wall))
+    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), trim))
+    unseen(box("skirting", (5.2, 0.03, 0.09), (0, back - 0.015, FLOOR + 0.045), trim, bevel=0.006))
+    # wooden slat diffuser behind him: calm, warm, nothing busy next to the head
+    for i in range(11):
+        x = -0.3 + i * 0.06
+        d = 0.025 + 0.02 * ((i * 7) % 3)
+        box(f"slat{i}", (0.036, d, 2.1), (x, back - d / 2, 0.05), slat, bevel=0.004, segments=1)
+    # acoustic panels, staggered, each side
+    cols = [(charcoal, rust, charcoal), (oat, charcoal, rust), (charcoal, oat, charcoal)]
+    for s in (-1, 1):
+        for i in range(3):
+            for j in range(3):
+                x = s * (0.57 + i * 0.44)
+                z = -0.42 + j * 0.44 + (0.11 if i == 1 else 0)
+                mat = cols[(i + (s > 0)) % 3][j]
+                box(f"panel{s}{i}{j}", (0.4, 0.07, 0.4), (x, back - 0.035, z), mat, bevel=0.022, segments=3)
+        for k in range(3):
+            box(f"bass{s}{k}", (0.1, 1.0, 0.5), (s * 2.62, 2.0, -0.5 + k * 0.6), charcoal if k != 1 else rust, bevel=0.035, segments=3)
+    # guitars on the wall to the left, a shelf and its things on the right
+    guitar("acoustic", -0.82, back - 0.14, -0.4, -4, material("spruce", "c08a45", 0.25, grain=("96612a", (24, 1, 0.6), 3)), material("mahogany", "4a2414", 0.35, grain=("2a120a", (20, 1, 1), 3)))
+    guitar("electric", -1.26, back - 0.12, -0.26, 5, material("sunburst", "9a2418", 0.18, grain=("4a0c08", (3, 3, 3), 2)), material("maple", "c49a5c", 0.3, grain=("a87c40", (20, 1, 1), 3)), acoustic=False)
+    box("shelf", (0.9, 0.24, 0.035), (1.22, back - 0.19, 0.3), slat, bevel=0.006)
+    place("boombox", (1.07, back - 0.2, 0.32), height=0.24, turn=-8)
+    place("potted_plant_04", (1.52, back - 0.2, 0.32), height=0.26, tris=5000)
+    amp(1.38, 2.2, -18)
+    keyboard(0.86, 2.15, -0.47, -14)
+    mic(-0.62, 1.9, -0.2, 0.1)
+    lamp(-1.8, 2.65, 0.28, 0.17, power=26)
+    place("side_table_tall_01", (1.85, 2.45, FLOOR), height=0.72, tris=3000)
+    lamp(1.85, 2.45, FLOOR + 0.93, 0.12, power=14, floor_stand=False)
+    cyl("lamp-foot", 0.05, 0.14, (1.85, 2.45, FLOOR + 0.78), material("ceramic", "2f4a46", 0.2))
+    place("potted_plant_02", (-1.95, 2.2, FLOOR), height=1.05, tris=7000)
+    # soft warm wash down the back wall from above, a dim cool fill from the front left, and a strip behind the slats
+    light("wash", "AREA", (0.0, 2.2, 1.45), 22, "ffd2a0", size=1.2, aim=(0, back, 0.0))
+    light("front", "AREA", (-1.2, -0.4, 1.0), 30, "ffe0c0", size=1.4, aim=(0, 2.5, -0.4))
+    light("cool", "AREA", (1.8, 0.6, 1.2), 9, "a8c0ff", size=1.0, aim=(0, 2.8, -0.3))
+    light("panel-left", "AREA", (-1.5, 2.3, 1.2), 9, "ff9a55", size=0.4, aim=(-1.1, back, 0.0))
+    light("panel-right", "AREA", (1.4, 2.4, 1.3), 8, "ffb878", size=0.4, aim=(1.2, back, 0.1))
+
+
+BUILDERS = {"studio": studio}
+
+
+def world(sc, cfg):
+    w = bpy.data.worlds.get("owyn-rooms") or bpy.data.worlds.new("owyn-rooms")
+    sc.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    nt.nodes.clear()
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    env = nt.nodes.new("ShaderNodeTexEnvironment")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    env.image = bpy.data.images.load(hdri(cfg["hdri"]), check_existing=True)
+    mapping.inputs["Rotation"].default_value = (0, 0, math.radians(-cfg["rotation"]))
+    bg.inputs["Strength"].default_value = cfg["fill"]
+    for a, b in ((coord.outputs["Generated"], mapping.inputs["Vector"]), (mapping.outputs["Vector"], env.inputs["Vector"]), (env.outputs["Color"], bg.inputs["Color"]), (bg.outputs["Background"], out.inputs["Surface"])):
+        nt.links.new(a, b)
+
+
+def cycles(sc, samples):
+    sc.render.engine = "CYCLES"
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    prefs.compute_device_type = "OPTIX"
+    prefs.get_devices()
+    for d in prefs.devices:
+        d.use = d.type != "CPU"
+    sc.cycles.device = "GPU"
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = "Khronos PBR Neutral"
+
+
+def build():
+    sc = room_scene()
+    clear(sc)
+    BUILDERS[ROOM]()
+    world(sc, ROOMS[ROOM])
+    bpy.context.view_layer.update()
+    tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in sc.collection.all_objects if o.type == "MESH")
+    return {"objects": len(sc.collection.all_objects), "triangles": tris}
+
+
+def preview():
+    """the view from the page's camera (landscape), sharp, head left out"""
+    sc = room_scene()
+    cycles(sc, 48)
+    cam = sc.camera
+    if not cam:
+        cam = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
+        sc.camera = cam
+    cam.location = (0, -0.55, 0)
+    cam.rotation_euler = (math.radians(88), 0, 0)
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.angle = math.radians(28)
+    sc.render.resolution_x, sc.render.resolution_y = 960, 540
+    sc.render.filepath = f"{OUT}/preview.png"
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+    bmesh.ops.scale(bm, vec=(0.078, 0.095, 0.115), verts=bm.verts)
+    head = mesh_object("head-standin", bm, material("standin", "808080", 0.6), (0, 0.04, -0.015))
+    bpy.ops.render.render(write_still=True, scene=sc.name)
+    bpy.data.objects.remove(head, do_unlink=True)
+    return {"preview": sc.render.filepath}
+
+
+def neutral(c, exposure):
+    c = c * exposure
+    low = c.min(axis=1)
+    offset = np.where(low < 0.08, low - 6.25 * low * low, 0.04)[:, None]
+    c = c - offset
+    peak = c.max(axis=1)
+    start, d = 0.76, 0.24
+    new = 1 - d * d / (peak + d - start)
+    over = peak >= start
+    scaled = c[over] * (new[over] / peak[over])[:, None]
+    g = 1 - 1 / (0.15 * (peak[over] - new[over]) + 1)
+    c[over] = scaled * (1 - g[:, None]) + new[over][:, None] * g[:, None]
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, 12.92 * c, 1.055 * np.power(c, 1 / 2.4) - 0.055)
+
+
+def bake(size=2048, samples=192):
+    """joins the set into one mesh, unwraps an atlas, bakes what Cycles sees and exports mesh and atlas"""
+    build()
+    sc = room_scene()
+    cycles(sc, samples)
+    bpy.ops.object.select_all(action="DESELECT")
+    # what the camera never sees (it looks along +Y, a narrow lens) only bounces light: it takes no atlas space
+    meshes = [o for o in sc.collection.all_objects if o.type == "MESH" and not o.get("unseen")]
+    for o in meshes:
+        world_matrix = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = world_matrix
+        o.data = o.data.copy()
+        if o.data.uv_layers:
+            o.data.uv_layers[0].name = "UVMap"
+        else:
+            o.data.uv_layers.new(name="UVMap")
+        while len(o.data.uv_layers) > 1:
+            o.data.uv_layers.remove(o.data.uv_layers[1])
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    bpy.ops.object.join()
+    room = bpy.context.view_layer.objects.active
+    room.name = f"room-{ROOM}"
+    me = room.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.y > 0.7], context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    atlas = me.uv_layers.new(name="atlas")
+    me.uv_layers.active = atlas
+    me.uv_layers["UVMap"].active_render = True
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.0015)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    img = bpy.data.images.new(f"atlas-{ROOM}", size, size, alpha=True, float_buffer=True)
+    for m in me.materials:
+        node = m.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        m.node_tree.nodes.active = node
+    bpy.ops.object.bake(type="COMBINED", margin=6, use_clear=True)
+    px = np.empty(size * size * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    out = bpy.data.images.new(f"atlas-{ROOM}-srgb", size, size, alpha=False)
+    rgba = np.ones((size * size, 4), dtype=np.float32)
+    rgba[:, :3] = neutral(px[:, :3].copy(), ROOMS[ROOM]["exposure"])
+    out.pixels.foreach_set(rgba.ravel())
+    out.filepath_raw = f"{OUT}/atlas.png"
+    out.file_format = "PNG"
+    out.save()
+    me.uv_layers.remove(me.uv_layers["UVMap"])
+    me.materials.clear()
+    bpy.ops.object.select_all(action="DESELECT")
+    room.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f"{OUT}/room.raw.glb", use_selection=True, use_active_scene=True, export_materials="NONE", export_normals=False, export_texcoords=True, export_yup=True)
+    return {"triangles": sum(len(p.vertices) - 2 for p in me.polygons), "atlas": f"{OUT}/atlas.png"}
+
+
+was = bpy.context.window.scene
+try:
+    result = {"build": build, "preview": lambda: (build(), preview())[1], "bake": bake}[STEP]()
+finally:
+    bpy.context.window.scene = was

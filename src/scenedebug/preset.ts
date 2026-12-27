@@ -408,7 +408,7 @@ const roomPreset = (id: string, key: [number, number], fill: string): Preset => 
   );
 };
 Object.assign(BUILTIN_PRESETS, {
-  musichall: roomPreset('musichall', [5000, 2.7], '#d2dfff'),
+  musicstudio: roomPreset('musicstudio', [3800, 2.4], '#ffd8b8'),
   study: roomPreset('study', [4000, 2.4], '#d8d8e8'),
   hangar: roomPreset('hangar', [5800, 2.4], '#d2dfff'),
 });
