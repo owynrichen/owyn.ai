@@ -5,7 +5,7 @@ import * as THREE from 'three';
 /** how bright the fire is at `t` seconds, around 1 (0.8 to 1.2) */
 export const flicker = (t: number) => 1 + 0.09 * Math.sin(t * 9.1) + 0.06 * Math.sin(t * 15.7 + 1.3) + 0.05 * Math.sin(t * 4.3 + 0.7);
 
-const EMBERS = 36;
+const EMBERS = 24;
 const SMOKE = 5;
 
 const FLAME_VERTEX = `
@@ -49,7 +49,7 @@ void main() {
   p.x += sin(time * 1.7 + position.z * 20.0) * 0.07 * life ${smoke ? '+ 0.12 * life' : ''};
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = ${smoke ? '(0.1 + 0.28 * life)' : '0.016'} * height * projectionMatrix[1][1] * 0.5 / -mv.z;
+  gl_PointSize = ${smoke ? '(0.1 + 0.28 * life)' : '0.01'} * height * projectionMatrix[1][1] * 0.5 / -mv.z;
   vFade = ${smoke ? 'smoothstep(0.0, 0.25, life) * (1.0 - life)' : '(1.0 - life) * (0.6 + 0.4 * sin(time * 20.0 + position.x * 40.0))'};
 }`,
     fragmentShader: `
@@ -57,7 +57,7 @@ varying float vFade;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
   float a = smoothstep(1.0, ${smoke ? '0.0' : '0.4'}, d) * vFade;
-  gl_FragColor = ${smoke ? 'vec4(0.05, 0.035, 0.03, a * 0.3)' : 'vec4(vec3(3.0, 1.0, 0.2), a)'};
+  gl_FragColor = ${smoke ? 'vec4(0.05, 0.035, 0.03, a * 0.3)' : 'vec4(1.0, 0.3, 0.03, a)'};
 }`,
   });
   const points = new THREE.Points(g, m);

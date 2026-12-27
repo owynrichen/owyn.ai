@@ -1201,7 +1201,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
 - **Presets**: built-in `default` (above), `plain`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
   fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
-  daylight), and the rooms `musicstudio`, `study`, `hangar` (`rembrandt` and `royal` have their own rooms; pick **room** none for the old gradient). Copy JSON / Download / Copy URL; paste and
+  daylight), and the rooms `musicstudio`, `study`, `hangar` (`bridge` is a room too; `rembrandt` and `royal` have their own rooms; pick **room** none for the old gradient). Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" loads the default scene (with `?skin=v1`, the rig as captured).
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
@@ -1213,7 +1213,7 @@ refused). Presets apply once the head has loaded; an invalid one logs a warning 
 
 #### Rooms
 
-Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar` (or the editor's
+Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar | bridge` (or the editor's
 **room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
 default is unchanged.
 
@@ -1224,6 +1224,7 @@ default is unchanged.
 | `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
 | `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 240 KB atlas |
 | `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 240 KB atlas |
+| `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, a fire in an oil drum, wet ground, the city's lights | 80 KB mesh + 130 KB atlas + 360 KB HDRI |
 
 Each is a set modelled and light-baked in Blender (`tools/blender/rooms.py`, on the art PC):
 
@@ -1234,6 +1235,10 @@ flowchart LR
   P --> R[roomview.ts: draw at half size, disk blur, scene background]
 ```
 
+- **Fire** (the bridge): a room with `fire` in `config/rooms.json` (the drum's mouth) gets flames, embers and faint
+  smoke (`src/scenedebug/fire.ts`), drawn into the room's picture before the blur; its baked surfaces brighten and dim
+  with them, more the nearer they are, and the preset's `key` and `rim` lights on his face flicker (about ±15%). With
+  reduced motion the fire stands still.
 - The origin is between his eyes. About 30,000 triangles, one draw, no lights or shadows at run time (22 MB of GPU
   memory for the atlas). Only what the narrow lens can see takes atlas space (a material can ask for more or less of it, `texel`); the floor, side walls and ceiling just
   bounce light in the bake.
@@ -1243,7 +1248,7 @@ flowchart LR
   `node tools/art-glb.mjs room <share>/rooms/<set> <out>` with `<out>` = the path of `public/scenes/rooms/<set>.glb` without its extension (`GLTF_TRANSFORM_DIR`, `cwebp`).
 
 - A shiny set (the hangar: `glossy`) bakes its reflections as the camera sees them.
-- The script saves the Blender file as `source/rooms.blend` on the share and switches back to the scene that was open.
+- The script saves the Blender file as `source/rooms.blend` (the bridge: `source/room-bridge.blend`) on the share and switches back to the scene that was open.
   The Mac's NAS mount can serve the previous bake for a minute after Blender writes it: check `atlas.png`'s time before
   packing.
 
