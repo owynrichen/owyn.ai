@@ -195,7 +195,7 @@ This happens in the page, before anything is sent. The server and Cloudflare onl
 1. Freeze the picture at full camera size, where small faces are easier to find.
 2. Look for faces twice, with two different detectors: the BlazeFace already on the page, and YuNet (MIT). Either one finding a face is enough. Faces
    tracked in the last second count too.
-3. Look for people as well. A person without a found face gets the top of their outline covered.
+3. Look for people as well. Anyone whose face wasn't clearly found gets their whole head covered, hair included.
 4. Grow each area by about 40% and replace it with **one flat, soft-edged colour** taken from that area. It looks like a blur, but there is
    nothing underneath. Real blurring and pixelation can sometimes be undone.
 5. Shrink, re-encode, and show the result. Covered pixels are gone from the picture itself, not hidden by a layer.
@@ -203,54 +203,72 @@ This happens in the page, before anything is sent. The server and Cloudflare onl
 **If a detector isn't loaded, fails or takes over 2 s, no picture is taken.** There is no "send anyway".
 
 What it can't promise: detectors miss small, turned, masked or badly lit faces, reflections and photos on a wall, and can do worse for some groups. The miss
-rate is [measured](#miss-rate): good overall, not yet for every group. The bar for launch is at most 1 in 100 faces that are big enough to recognise, with no group clearly worse
+rate is [measured](#miss-rate): good overall, not yet for dark skin in bad light. The bar for launch is at most 1 in 100 faces that are big enough to recognise, with no group clearly worse
 (section 14). Hair, clothes and tattoos can still identify someone to a friend, so a covered picture is less personal, **not anonymous**. An
 edited client can send anything, so the rules in section 6 assume a face might be visible.
 
 #### Miss rate
 
-Measured 2026-12-26 with `scripts/check-cover.ts` on the client's own code: 9,652 frames of 1280x720, one face each. "Missed" means an eye, the nose or a mouth corner shows,
+Measured 2026-12-27 with `scripts/check-cover.ts` on the client's own code: 10,880 frames, one face each, the same frames before and after the changes of `owyn-5v7.36`. Most put the
+picture small into a real room (1280x720); some show it as it was taken. "Missed" means an eye, the nose or a mouth corner shows,
 or more than a fifth of the face. "Big enough to recognise" means at least 16 px wide in the 512 px picture that would be sent.
 
-| Pictures | Licence | Scored |
-| --- | --- | --- |
-| [Monk Skin Tone Examples](https://skintone.google/mste-dataset): real people who agreed, labelled by skin tone, pose, light and mask | TONL's terms: "research or human-annotator-training purposes only", never training a model. The [paper](https://arxiv.org/abs/2305.09073) also names model evaluation. We only evaluate | 13 of 19 people |
-| [SFHQ-T2I](https://github.com/SelfishGene/SFHQ-T2I-dataset): generated people who don't exist, labelled from their prompts | MIT | 1,350 |
+| Pictures | Licence | For tuning | Held out, scored here |
+| --- | --- | --- | --- |
+| [Monk Skin Tone Examples](https://skintone.google/mste-dataset): real people who agreed, labelled by skin tone, pose, light and mask | TONL's terms: "research or human-annotator-training purposes only", never training a model. The [paper](https://arxiv.org/abs/2305.09073) also names model evaluation. We only evaluate | 11 people | 8 people |
+| [SFHQ-T2I](https://github.com/SelfishGene/SFHQ-T2I-dataset): generated people who don't exist, labelled from their prompts; the held-out ones have extra African and big- or curly-haired people | MIT | 600 | 1,500 |
 
-Neither set is in git, and the copies were deleted after the run. No visitors, no photos of Owyn. The other 6 people and 250 generated ones were used for tuning.
+Neither set is in git, and the copies were deleted after the run. No visitors, no photos of Owyn. The rooms are the site's own [lighting pictures](../../public/scenes/hdri/NOTICE) (CC0).
 
-| Faces big enough to recognise | Missed | Rate (95% interval) |
-| --- | --- | --- |
-| Real people, every condition | 19 of 3,763 | **0.5%** (0.3 to 0.8) |
-| Generated people, every condition | 2 of 4,780 | **0.04%** (0.0 to 0.2) |
-| Both, upright and unobstructed in the light they were taken in | 3 of 2,151 | 0.1% (0.0 to 0.4) |
-| Skin tone, real: light (Monk 1 to 3) / medium (4 to 6) / dark (8 to 10) | 0 of 1,320 / 13 of 1,594 / 6 of 849 | 0.0% / 0.8% / 0.7% |
-| **The same in a dimmed or backlit frame** | 0 of 225 / 1 of 274 / **4 of 116** | 0.0% / 0.4% / **3.4%** (1.3 to 8.5) |
-| **Real people wearing a mask** / not | **9 of 352** / 10 of 3,411 | **2.6%** (1.4 to 4.8) / 0.3% |
-| Pose, real: facing / from below / side | 3 of 1,656 / 2 of 487 / 14 of 1,620 | 0.2% / 0.4% / 0.9% |
-| Turned 30° / 60° / 90° | 0 of 704 / 0 of 685 / 2 of 721 | 0.0% / 0.0% / 0.3% |
-| Dimmed / backlit / blurred | 1 of 705 / 4 of 671 / 0 of 747 | 0.1% / 0.6% / 0.0% |
-| Drawn mask / sunglasses / object over half the face | 6 of 729 / 1 of 732 / 4 of 698 | 0.8% / 0.1% / 0.6% |
-| Generated: child / teen / adult / older | 2 of 1,032 / 0 of 535 / 0 of 2,362 / 0 of 851 | 0.2% / 0.0% / 0.0% / 0.0% |
-| Generated: headwear / glasses | 1 of 990 / 2 of 1,442 | 0.1% / 0.1% |
-| Smaller faces, good conditions: 13 / 10 / 6 px in the sent picture | 1 of 354 / 7 of 381 / 4 of 374 | 0.3% / 1.8% / 1.1% |
+| Held-out faces big enough to recognise | Frames | Missed before | Missed now (95% interval) |
+| --- | --- | --- | --- |
+| Real people, every condition | 4,365 | 40 (0.9%) | 18, **0.4%** (0.3 to 0.7) |
+| Generated people, every condition | 5,389 | 24 (0.4%) | 12, **0.2%** (0.1 to 0.4) |
+| Both, upright and unobstructed in the light they were taken in | 2,658 | 3 (0.1%) | 3, 0.1% (0.0 to 0.3) |
+| Skin tone, real: light (Monk 1 to 3) | 1,382 | 7 (0.5%) | 5, 0.4% (0.2 to 0.8) |
+| medium (4 to 6) | 1,749 | 16 (0.9%) | 4, 0.2% (0.1 to 0.6) |
+| dark (8 and 10) | 1,234 | 17 (1.4%) | 9, 0.7% (0.4 to 1.4) |
+| In a dimmed or backlit frame: light | 235 | 5 (2.1%) | 2, 0.9% (0.2 to 3.0) |
+| medium | 289 | 3 (1.0%) | 2, 0.7% (0.2 to 2.5) |
+| **dark** | 200 | 12 (6.0%) | **5, 2.5%** (1.1 to 5.7) |
+| Real people wearing a mask / not | 384 / 3,981 | 5 (1.3%) / 35 (0.9%) | 4, 1.0% (0.4 to 2.6) / 14, 0.4% (0.2 to 0.6) |
+| Monk tone 5 | 524 | 1 (0.2%) | 0, 0.0% (0.0 to 0.7) |
+| Pose, real: from below / side | 619 / 1,647 | 17 (2.7%) / 15 (0.9%) | 3, 0.5% (0.2 to 1.4) / 11, 0.7% (0.4 to 1.2) |
+| Turned 90° | 802 | 5 (0.6%) | 3, 0.4% (0.1 to 1.1) |
+| Dimmed / backlit | 777 / 808 | 5 (0.6%) / 18 (2.2%) | 2, 0.3% (0.1 to 0.9) / 8, 1.0% (0.5 to 1.9) |
+| Drawn mask / object over half the face | 801 / 778 | 16 (2.0%) / 6 (0.8%) | 7, 0.9% (0.4 to 1.8) / 2, 0.3% (0.1 to 0.9) |
+| Generated: big or curly hair / glasses | 1,630 / 1,374 | 8 (0.5%) / 15 (1.1%) | 3, 0.2% (0.1 to 0.5) / 8, 0.6% (0.3 to 1.1) |
+| Smaller faces, good conditions: 13 / 10 / 6 px in the sent picture | 396 / 368 / 362 | 3 / 17 / 53 | 3, 0.8% / 15, 4.1% / 49, 13.5% |
 
 **Release threshold:** at most 1 in 100 missed, for real and for generated people, and no group whose whole 95% interval lies above 1 in 100. The script exits with an error
-otherwise. **Today it fails on the second part:** masks, dark skin in bad light, and Monk tone 5 (12 of 637). Tone 5 is mostly one person with a lot of curly hair, usually masked.
-Before the web launch the gaps must be closed (`owyn-5v7.36`) and the result repeated on a larger set of people who agreed (`owyn-5v7.37`, Sony's FHIBE).
+otherwise. **It still fails for one group: dark skin in a dimmed or backlit frame**, 5 of 200 (two people). `owyn-5v7.36` stays open for it. The masks and the curly hair are within the
+threshold. The person with a lot of curly hair who was missed most is in the tuning part: 21 of 530 before, 6 of 530 now, so the held-out result says little about hair like theirs.
+The result must also be repeated on a larger set of people who agreed before the web launch (`owyn-5v7.37`, Sony's FHIBE).
+
+What changed: BlazeFace also looks at parts of the picture with the light evened out, covers reach a fifth higher, and anyone without a clearly found face gets the whole head covered.
+On the tuning part, most of what is still missed is close to invisible, or a mask from the side.
 
 What these numbers don't show:
 
-- **13 real people**, many frames each, so a group is one to five people and the intervals are too narrow. Nobody with Monk tone 7 was left to score.
-- **We looked at the first run's misses** (0.9% real, 0.1% generated) and then added the sideways passes and stopped counting the part of a face hidden behind an object, so this
-  isn't a fully blind result. Dimming, backlight, masks and objects are partly drawn on.
-- **The reference face boxes come from YuNet** on the clean picture. The 41 doubtful ones among the first 2,351 pictures and the 96 other real pictures with the lowest scores were checked by eye, and 16 were boxed by hand; the last 734 generated pictures weren't checked. A wrong box
-  elsewhere would go unnoticed.
+- **8 real people**, many frames each, so a group is one to three people and the intervals are too narrow.
+- **The 8 aren't fully unseen**: we had looked at misses in other frames of them in the first evaluation. The 1,500 generated people are. The held-out misses of this run weren't looked at, and nothing was
+  changed after it. A further attempt needs new people, or it is tuning on the test. Dimming, backlight, masks and objects are partly drawn on.
+- **The reference face boxes come from YuNet** on the clean picture. The doubtful ones of the first evaluation were checked by eye; those of the 1,500 new generated pictures weren't. A wrong box
+  would go unnoticed, or count as a miss.
 - One face per frame: crowds, reflections, pictures on a wall and overlapping people weren't tried. No camera of a visitor's phone was used.
-- **It covers too much**: about 2 extra areas a frame, mostly in hair and busy backgrounds. What that costs the description is for phase 1b.
 
-**Time**, for finding faces only: about 390 ms on a 2019 laptop (i7-9750H, Chrome), 1.55 s with Chrome's CPU slowed 4 times (a common stand-in for a mid-range phone) and 2.2 s at 6 times, which is
-over the 2 s limit and would give no picture. Filling and encoding come on top. The margin on phones is thin, so **real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone, before phase 2 is done. The first
+**It covers too much**, mostly hair, clothes and busy backgrounds. Share covered without need, before and now:
+
+| Pictures | Clothes | Everything but the head |
+| --- | --- | --- |
+| As taken, real | 13.8% → 11.6% | 16.4% → 16.5% |
+| As taken, generated | 7.0% → 5.5% | 18.3% → 17.8% |
+| Small in a room | 27.1% → 31.2% | 18.6% → 26.6% |
+
+What that costs the description isn't measured yet.
+
+**Time**, for finding faces only, median on a 2019 laptop (i7-9750H, Chrome): 0.33 s (0.34 before), 1.31 s with Chrome's CPU slowed 4 times (1.35 before; a common stand-in for a mid-range phone) and
+1.93 s at 6 times (1.97 before), where the slowest took 2.1 s: over the 2 s limit, so no picture. Filling and encoding come on top. The margin on phones is thin, so **real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone, before phase 2 is done. The first
 use also downloads about 0.5 MB of models, plus MediaPipe's and onnxruntime's WASM if they aren't loaded yet.
 
 **What covering costs.** No smiles or glasses unless someone agrees, and covered faces look odd to the model. Count, position, activity, clothes and held

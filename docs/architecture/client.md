@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -600,9 +600,9 @@ flowchart LR
   v[camera video, full size] -->|one frozen frame| w[cover.worker.ts]
   w --> b[BlazeFace: whole picture, then 15 or so overlapping parts]
   w --> y[YuNet: 320 and 1280 px]
-  w --> e[both again with the light evened out, YuNet also sideways]
-  w --> p[person outline: the top of anyone without a face]
-  b & y & e & p --> f[flat fill, 40% bigger than the face]
+  w --> e[both again with the light evened out, parts too; YuNet also sideways]
+  w --> p[person outline: the whole head of anyone without a clearly found face]
+  b & y & e & p --> f[flat fill, 40% bigger than the face and a fifth higher]
   f --> j[512 px JPEG, metadata stripped]
   j --> s[CoveredPicture: preview URL and approve]
 ```
@@ -623,7 +623,7 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
 - **What is on screen is what goes.** The preview is an object URL of the same byte array `approve()` returns. A tap makes a new version and the old URL stops being
   accepted. `bareJpeg` drops Exif, colour profiles, comments and trailing data, which some browsers write into a canvas JPEG.
 - **Order**: covered at full size, then shrunk to 512 px. The worker overwrites the frame in place and keeps only the covered one, for taps.
-- **Fill**: the area's average colour, solid over the face plus 40%; the soft rim starts outside that. The average does give away a rough skin or clothing colour.
+- **Fill**: the area's average colour, solid over the face plus 40% (and a fifth more on top); the soft rim starts outside that. The average does give away a rough skin or clothing colour.
 - **Files** (`public/vision/`, loaded only by `load()`): YuNet 230 KB (MIT) on the onnxruntime WASM the voice detector uses, MediaPipe's selfie segmenter 250 KB
   (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
 - **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `detectors.ts` or a model.
