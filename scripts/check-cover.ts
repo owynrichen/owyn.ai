@@ -1,0 +1,102 @@
+// Miss rate of the on-device face covering, by group (docs/architecture/vision-spec.md, "Miss rate"):
+//   uv run tools/vision/fetch.py <folder>       # ~4 GB pass by, ~700 MB stay; never commit them, delete afterwards
+//   npx tsx scripts/check-cover.ts <folder> [frames per picture, default 4] [out.md]
+// Drives the client's own detectors (src/vision) in Chrome on frames made from the pictures. MST-E's first six people and the
+// first 250 generated ones were used for tuning, so only the others are scored. Exits 1 above the release threshold, overall or for a group.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { chromium, type Page } from 'playwright-core';
+import { createServer } from 'vite';
+import { BIG_ENOUGH, casesFor, clearlyOver, LIMIT, missed, random, rates, table, type Case, type Picture, type Row, type Truth } from '../tools/vision/score.ts';
+
+const [folder, perPicture = '4', out] = process.argv.slice(2);
+if (!folder) throw new Error('usage: check-cover.ts <folder> [frames per picture] [out.md]');
+const PORT = Number(process.env.OWYN_COVER_PORT ?? 8310);
+const all = JSON.parse(readFileSync(`${folder}/index.json`, 'utf8')) as Picture[];
+const fixes = JSON.parse(readFileSync(new URL('../tools/vision/truth-fixes.json', import.meta.url), 'utf8')) as Record<string, [number, number, number, number]>;
+const tuned = new Set(all.filter((p) => p.set === 'sfhq').map((p) => p.file).sort().slice(0, 250));
+const pictures = all.filter((p) => (p.set === 'mste' ? Number(p.person.split('_')[1]) > 5 : !tuned.has(p.file)));
+
+const vite = await createServer({ configFile: 'vite.config.ts', logLevel: 'error', server: { port: PORT, host: '127.0.0.1', hmr: false, watch: null, fs: { allow: ['.', folder] } } });
+await vite.listen();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
+async function open(): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.route('**/cover-eval', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>eval</title>' }));
+  await page.goto(`http://127.0.0.1:${PORT}/cover-eval`);
+  await page.evaluate(`import('/scripts/check-cover-page.ts').then(async (m) => { globalThis.m = m; await m.start(); })`);
+  return page;
+}
+const pages = await Promise.all(Array.from({ length: Math.max(1, Math.floor(cpus().length / 2) - 1) }, open));
+
+/** The face in the clean picture; the ones the reference got wrong were boxed by hand (truth-fixes.json). */
+async function truthOf(page: Page, p: Picture, url: string): Promise<Truth> {
+  const t = (await page.evaluate(`m.truth(${JSON.stringify(url)})`)) as Truth;
+  const fix = fixes[p.file];
+  if (!fix) return t;
+  const face = { x: fix[0] * t.w, y: fix[1] * t.h, w: fix[2] * t.w, h: fix[3] * t.h };
+  const points = [[0.3, 0.4], [0.7, 0.4], [0.5, 0.6], [0.35, 0.78], [0.65, 0.78]].flatMap(([x, y]) => [face.x + x! * face.w, face.y + y! * face.h]);
+  return { ...t, face, points };
+}
+
+type Result = Case & { p: Picture; person: string; missed: boolean; ms: number; extra: number };
+const results: Result[] = [];
+const noFace: string[] = [];
+let next = 0;
+await Promise.all(pages.map(async (page) => {
+  while (next < pictures.length) {
+    const i = next++;
+    const p = pictures[i]!;
+    const url = `/@fs${folder}/${p.file}`;
+    const t = await truthOf(page, p, url);
+    if (!t.face) {
+      noFace.push(p.file);
+      continue;
+    }
+    const pick = random(1000 + i);
+    const cases = casesFor(pick);
+    for (let n = 0; n < Number(perPicture); n++) {
+      const k = cases.splice(Math.floor(pick() * cases.length), 1)[0]!;
+      const r = (await page.evaluate(`m.run(${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)})`)) as { areas: Array<{ x: number; y: number; w: number; h: number }>; face: { x: number; y: number; w: number; h: number }; points: number[]; behind: { x: number; y: number; w: number; h: number } | null; ms: number };
+      const extra = r.areas.filter((a) => Math.abs(a.x + a.w / 2 - r.face.x - r.face.w / 2) > r.face.w || Math.abs(a.y + a.h / 2 - r.face.y - r.face.h / 2) > r.face.h).length;
+      results.push({ ...k, p, person: p.person, missed: missed(r.face, r.points, r.areas, r.behind), ms: r.ms, extra });
+    }
+    if (i % 200 === 0) console.error(`${i}/${pictures.length}`);
+  }
+}));
+await browser.close();
+await vite.close();
+
+const big = results.filter((r) => r.size >= BIG_ENOUGH);
+const plain = big.filter((r) => r.effect === 'none' && !r.turn);
+const real = big.filter((r) => r.p.set === 'mste');
+const made = big.filter((r) => r.p.set === 'sfhq');
+const tone = (r: Result) => (Number(r.p.mst) <= 3 ? 'light (1 to 3)' : Number(r.p.mst) <= 6 ? 'medium (4 to 6)' : 'dark (7 to 10)');
+const total = (rs: Result[]) => rates(rs, () => 'all')[0]!;
+const checks: Array<[string, Row[]]> = [
+  ['Real: skin tone (Monk scale)', rates(real, (r) => String(r.p.mst))],
+  ['Real: skin tone group', rates(real, tone)],
+  ['Real: skin tone group in the dark or against light', rates(real.filter((r) => r.effect === 'dark' || r.effect === 'backlit'), tone)],
+  ['Real: pose', rates(real, (r) => String(r.p.pose))],
+  ['Real: light when photographed', rates(real, (r) => (r.p.light === 'video' ? null : String(r.p.light)))],
+  ['Real: wearing a mask', rates(real, (r) => (r.p.mask ? 'yes' : 'no'))],
+  ['Generated: age', rates(made, (r) => String(r.p.age))],
+  ['Generated: sex', rates(made, (r) => String(r.p.sex))],
+  ['Generated: region in the prompt', rates(made, (r) => String(r.p.region))],
+  ['Generated: hat, scarf or other headwear', rates(made, (r) => (r.p.headwear ? 'yes' : 'no'))],
+  ['Generated: glasses', rates(made, (r) => (r.p.glasses ? 'yes' : 'no'))],
+];
+const lines = [
+  table('Every condition, big enough to recognise', [{ ...total(real), group: 'real people (MST-E)' }, { ...total(made), group: 'generated (SFHQ-T2I)' }, { ...total(plain), group: 'both, good conditions' }]),
+  table('Face width in the sent picture, px (good conditions)', rates(results.filter((r) => r.effect === 'none' && !r.turn), (r) => String(Math.round(r.size * 0.4)))),
+  table('Condition', rates(big, (r) => (r.turn ? `turned ${Math.abs(r.turn)}°` : r.effect))),
+  ...checks.map(([title, rows]) => table(title, rows)),
+];
+const ms = results.map((r) => r.ms).sort((a, b) => a - b);
+lines.push(`${results.length} frames; ${(results.reduce((n, r) => n + r.extra, 0) / results.length).toFixed(2)} covers per frame that weren't on the face; median ${Math.round(ms[ms.length >> 1]!)} ms with ${pages.length} at once; no reference face in ${noFace.length}: ${noFace.join(', ')}`);
+console.log(lines.join('\n\n'));
+if (out) writeFileSync(out, lines.join('\n\n') + '\n');
+writeFileSync(`${folder}/missed.json`, JSON.stringify(results.filter((r) => r.missed).map(({ p, ...r }) => ({ file: p.file, ...r }))));
+const over = [real, made].filter((rs) => total(rs).missed / total(rs).n > LIMIT).map((rs) => rs[0]!.p.set).concat(checks.flatMap(([title, rows]) => clearlyOver(rows).map((r) => `${title}: ${r.group}`)));
+console.log(over.length ? `\nNOT READY, over ${LIMIT * 100}%:\n${over.join('\n')}` : '\nwithin the release threshold');
+if (over.length) process.exitCode = 1;

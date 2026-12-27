@@ -1,0 +1,219 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CoverIn, CoverOut } from '../vision/cover.worker';
+import { CoverError, FaceCover, openPictureCamera, type CoverReason, type FaceCoverOptions } from '../vision';
+
+class FakeWorker {
+  static all: FakeWorker[] = [];
+  static auto = true;
+  posted: CoverIn[] = [];
+  terminated = false;
+  onmessage: ((e: { data: CoverOut }) => void) | null = null;
+  onerror: ((e: { message: string }) => void) | null = null;
+  constructor() {
+    FakeWorker.all.push(this);
+  }
+  postMessage(m: CoverIn) {
+    this.posted.push(m);
+    if (!FakeWorker.auto || m.type === 'drop') return;
+    queueMicrotask(() => this.answer(m));
+  }
+  answer(m: Exclude<CoverIn, { type: 'drop' }>, byte = m.id) {
+    if (m.type === 'init') this.onmessage!({ data: { type: 'ready', id: m.id, ms: 1 } });
+    else this.onmessage!({ data: { type: 'picture', id: m.id, jpeg: new Uint8Array([0xff, 0xd8, byte]).buffer, width: 512, height: 288, areas: [{ x: 0, y: 0, w: 1, h: 1, by: 'face' }], ms: 9 } });
+  }
+  terminate() {
+    this.terminated = true;
+  }
+}
+const last = () => FakeWorker.all.at(-1)!;
+const blobs = new Map<string, Blob>();
+const video = {} as ImageBitmapSource;
+const make = (o: Partial<FaceCoverOptions> = {}) => new FaceCover({ enabled: true, worker: () => new FakeWorker() as unknown as Worker, ...o });
+const ready = async (o?: Partial<FaceCoverOptions>) => {
+  const c = make(o);
+  await c.load();
+  return c;
+};
+const reason = async (p: Promise<unknown> | (() => unknown)): Promise<CoverReason | 'none'> => {
+  try {
+    await (typeof p === 'function' ? p() : p);
+    return 'none';
+  } catch (err) {
+    expect(err).toBeInstanceOf(CoverError);
+    return (err as CoverError).reason;
+  }
+};
+
+beforeEach(() => {
+  FakeWorker.all = [];
+  FakeWorker.auto = true;
+  blobs.clear();
+  let n = 0;
+  vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => {
+    const url = `blob:${++n}`;
+    blobs.set(url, b as Blob);
+    return url;
+  });
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation((u) => void blobs.delete(u));
+  vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ close() {} })));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('FaceCover', () => {
+  it('does nothing at all when the setting is off', async () => {
+    const c = make({ enabled: false });
+    expect(await reason(c.load())).toBe('off');
+    expect(await reason(c.take(video))).toBe('off');
+    c.dispose();
+    expect(c.state).toBe('off');
+    expect(FakeWorker.all).toEqual([]);
+    expect(createImageBitmap).not.toHaveBeenCalled();
+  });
+
+  it('takes no picture before the detectors are ready', async () => {
+    const c = make();
+    expect(await reason(c.take(video))).toBe('not-ready');
+    expect(createImageBitmap).not.toHaveBeenCalled();
+    const [a, b] = [c.load(), c.load()];
+    expect(a).toBe(b);
+    expect(c.state).toBe('loading');
+    await a;
+    expect(c.state).toBe('ready');
+    expect(FakeWorker.all).toHaveLength(1);
+  });
+
+  it('approves exactly the bytes on screen, once', async () => {
+    const c = await ready();
+    const pic = await c.take(video, [{ x: 0.1, y: 0.1, w: 0.2, h: 0.2 }]);
+    expect(last().posted.at(-1)).toMatchObject({ type: 'take', recent: [{ x: 0.1, y: 0.1, w: 0.2, h: 0.2 }] });
+    const shown = pic.url;
+    const preview = new Uint8Array(await blobs.get(shown)!.arrayBuffer());
+    expect(await reason(() => pic.approve('blob:other'))).toBe('not-shown');
+    expect(pic.approve(shown)).toEqual(preview);
+    expect(blobs.size).toBe(0);
+    expect(last().posted.at(-1)).toEqual({ type: 'drop' });
+    expect(await reason(() => pic.approve(shown))).toBe('gone');
+    expect(await reason(pic.cover(0.5, 0.5))).toBe('gone');
+  });
+
+  it('a tapped spot makes a new version, and the old one can no longer be approved', async () => {
+    const c = await ready();
+    const pic = await c.take(video);
+    const old = pic.url;
+    const tapping = pic.cover(2, -1);
+    expect(await reason(() => pic.approve(old))).toBe('busy');
+    expect(await reason(pic.cover(0, 0))).toBe('busy');
+    await tapping;
+    expect(last().posted.at(-1)).toMatchObject({ type: 'tap', x: 1, y: 0 });
+    expect(pic.url).not.toBe(old);
+    expect(await reason(() => pic.approve(old))).toBe('not-shown');
+    const preview = new Uint8Array(await blobs.get(pic.url)!.arrayBuffer());
+    expect(pic.approve(pic.url)).toEqual(preview);
+  });
+
+  it('a new picture ends the old one, also while a spot is being covered', async () => {
+    const c = await ready();
+    const a = await c.take(video);
+    FakeWorker.auto = false;
+    const tap = reason(a.cover(0.5, 0.5));
+    const next = c.take(video);
+    expect(await reason(c.take(video))).toBe('busy');
+    await vi.waitFor(() => expect(last().posted.at(-1)!.type).toBe('take'));
+    const [t, k] = last().posted.filter((m) => m.type === 'tap' || m.type === 'take').slice(-2) as Array<Exclude<CoverIn, { type: 'drop' }>>;
+    last().answer(t!, 77);
+    last().answer(k!, 88);
+    expect(await tap).toBe('gone');
+    const b = await next;
+    expect(b.approve(b.url)[2]).toBe(88);
+  });
+
+  it('a picture that takes too long is dropped with its worker, and loading starts afresh', async () => {
+    const c = await ready({ timeoutMs: 20 });
+    FakeWorker.auto = false;
+    expect(await reason(c.take(video))).toBe('timeout');
+    expect([c.state, last().terminated]).toEqual(['failed', true]);
+    expect(await reason(c.take(video))).toBe('not-ready');
+    FakeWorker.auto = true;
+    await c.load();
+    expect(FakeWorker.all).toHaveLength(2);
+    expect((await c.take(video)).width).toBe(512);
+  });
+
+  it('an error in the worker ends everything, including the picture on screen', async () => {
+    const c = await ready();
+    const pic = await c.take(video);
+    last().onmessage!({ data: { type: 'failed', message: 'broken' } });
+    expect([c.state, c.error, pic.gone, last().terminated]).toEqual(['failed', 'no picture: failed (broken)', true, true]);
+    expect(blobs.size).toBe(0);
+  });
+
+  it('a failed spot takes the picture with it', async () => {
+    const c = await ready({ timeoutMs: 20 });
+    const pic = await c.take(video);
+    FakeWorker.auto = false;
+    expect(await reason(pic.cover(0.5, 0.5))).toBe('timeout');
+    expect(pic.gone).toBe(true);
+  });
+
+  it('reports a worker that cannot start, and a camera without a frame', async () => {
+    expect(await reason(make({ worker: () => { throw new Error('blocked'); } }).load())).toBe('failed');
+    FakeWorker.auto = false;
+    const c = make();
+    const loading = reason(c.load());
+    last().onerror!({ message: '' });
+    expect(await loading).toBe('failed');
+    FakeWorker.auto = true;
+    const d = await ready();
+    vi.mocked(createImageBitmap).mockRejectedValueOnce(new Error('no data'));
+    expect(await reason(d.take(video))).toBe('no-frame');
+    expect(d.state).toBe('ready');
+  });
+
+  it('dispose drops the picture and can be loaded again', async () => {
+    const c = await ready();
+    const pic = await c.take(video);
+    c.dispose();
+    expect([c.state, pic.gone, last().terminated]).toEqual(['idle', true, true]);
+    const late = { close: vi.fn() };
+    await c.load();
+    vi.mocked(createImageBitmap).mockImplementationOnce(async () => {
+      c.dispose();
+      return late as unknown as ImageBitmap;
+    });
+    expect(await reason(c.take(video))).toBe('not-ready');
+    expect(late.close).toHaveBeenCalled();
+  });
+
+  it('starts the real worker file by default', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('Worker', class extends FakeWorker {
+      constructor(url: URL) {
+        super();
+        urls.push(String(url));
+      }
+    });
+    await new FaceCover({ enabled: true }).load();
+    expect(urls[0]).toContain('cover.worker');
+  });
+});
+
+describe('openPictureCamera', () => {
+  it('opens the camera without sound and closes it again, also when it will not play', async () => {
+    const track = { stop: vi.fn() };
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [track] }));
+    const element = { play: vi.fn(async () => {}), srcObject: null as unknown };
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } });
+    vi.stubGlobal('document', { createElement: () => element });
+    const cam = await openPictureCamera();
+    expect(getUserMedia).toHaveBeenCalledWith(expect.objectContaining({ audio: false }));
+    cam.close();
+    expect([track.stop.mock.calls.length, element.srcObject]).toEqual([1, null]);
+    element.play.mockRejectedValueOnce(new Error('no'));
+    await expect(openPictureCamera()).rejects.toThrow('no');
+    expect(track.stop).toHaveBeenCalledTimes(2);
+  });
+});

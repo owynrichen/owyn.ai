@@ -171,7 +171,7 @@ a Permissions-Policy (camera and microphone for this origin only) and `Cross-Ori
 - **Scripts** come from this origin and Turnstile only; no inline script and no `eval`. `wasm-unsafe-eval` lets
   onnxruntime (the VAD) and MediaPipe compile WebAssembly. Inline styles are allowed: the UI sets them.
 - **Connections**: this origin, `blob:`/`data:` and `http://127.0.0.1:*` (the kiosk agent).
-- **The camera worker is the one exception**: MediaPipe's loader is run as text, so the worker's own file is served with
+- **The two camera workers are the one exception** (look-at and face covering): MediaPipe's loader is run as text, so each worker's own file is served with
   a policy that allows `unsafe-eval` but nothing outside this origin.
 - **Plain http** that arrives through Cloudflare is redirected to https (308), for our own hosts only.
 
@@ -209,6 +209,10 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   `grep -c odml.pa.googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs` must print 0.
 - **Debug window**: `?debug=1`, `?camdebug=1` or the panel's explicit "Show camera debug" toggle draws the camera
   image in the page itself; it is not sent anywhere and never shows without one of those.
+- **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?", **off by default and not connected to
+  anything that sends**. A worker covers every face in one frame with a flat colour before it is shrunk, and gives back only the covered JPEG, without metadata.
+  Once its models are loaded the worker has no network at all. If a detector is missing, sees nothing in a known test picture, fails or is slow, there is no picture. Detectors
+  still miss some faces ([measured](vision-spec.md#miss-rate)), so a covered picture isn't anonymous.
 - **Attract mode** (`src/attract/`, `?attract=1` or the panel's "Greet me when I walk up"): uses the same face boxes
   only, for presence: a face is there, getting closer (box size), facing the screen (a rough yaw from the detector's
   eye and nose keypoints), for how long. No identification and no re-identification: "already greeted" is the

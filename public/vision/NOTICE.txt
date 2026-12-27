@@ -1,0 +1,15 @@
+Used on the device to find and cover faces before a picture can be sent (src/vision, docs/architecture/vision-spec.md).
+Unmodified. BlazeFace, the third detector, is in ../camera/.
+
+face_detection_yunet_2026may.onnx: YuNet (MIT, see YUNET_LICENSE.txt), from
+https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+sha256 ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0
+
+selfie_segmenter.tflite: MediaPipe Selfie Segmentation (float16), Copyright The MediaPipe Authors, Apache License 2.0
+(model card: https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Selfie%20Segmentation.pdf), from
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+sha256 191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b
+
+selftest.jpg: a generated person who doesn't exist, from SFHQ-T2I (MIT, David Beniaguev,
+https://github.com/SelfishGene/SFHQ-T2I-dataset), FLUX1_schnell_image_0045643, cropped and shrunk. Each detector must
+find this face before a picture can be taken.

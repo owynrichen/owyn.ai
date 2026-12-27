@@ -24,6 +24,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
+| `vision/` | One camera picture with every face covered on the device. Off, not wired to a button or the server yet. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
 | `attract/` | Attract mode: presence from face tracks, greeting clips, hand-off to conversation (pure state machines + `AttractController`). |
 | `state.ts` | Conversation state machine (pure). |
@@ -587,6 +588,45 @@ flowchart LR
   **Cost** (dev Mac, headless Chrome on Metal, uncapped): ~0.4-1 ms of main-thread time per update; the GPU work is
   below the noise even when forced to run every frame (1280x800 still > 1000 fps), so at 2 Hz it doesn't show; the
   first update compiles the shaders (a one-off ~50-70 ms hitch when the camera starts). Not measured on phones yet.
+
+### Covered pictures (`src/vision/`)
+
+Phase 1a of [vision-spec.md](vision-spec.md#4-what-is-sent) (owyn-5v7.29): takes one frame and covers every face in it, on the device. **Off by default,
+no button yet, and it sends nothing.** `?debug=1&vision=1` only puts an unloaded `FaceCover` on `window.__owynCover` for checks; the visitor
+flow is owyn-5v7.20.
+
+```mermaid
+flowchart LR
+  v[camera video, full size] -->|one frozen frame| w[cover.worker.ts]
+  w --> b[BlazeFace: whole picture, then 15 or so overlapping parts]
+  w --> y[YuNet: 320 and 1280 px]
+  w --> e[both again with the light evened out, YuNet also sideways]
+  w --> p[person outline: the top of anyone without a face]
+  b & y & e & p --> f[flat fill, 40% bigger than the face]
+  f --> j[512 px JPEG, metadata stripped]
+  j --> s[CoveredPicture: preview URL and approve]
+```
+
+```ts
+const cover = new FaceCover({ enabled: settings.bool('vision') });
+await cover.load();                      // models and self-test; rejects if anything is missing
+const cam = camera.forPicture() ?? { ...(await openPictureCamera()), recent: [] };
+const pic = await cover.take(cam.video, cam.recent);  // CoverError: there is no picture
+img.src = pic.url;                       // the exact bytes approve() returns
+await pic.cover(x, y);                   // a missed spot, 0..1 in the picture; gives a new pic.url
+const jpeg = pic.approve(img.src);       // refuses any version but the one on screen; ends the picture
+```
+
+- **Fails closed.** `load()` succeeds only if all three detectors load and each finds the person in `public/vision/selftest.jpg` (a generated face). An error, a
+  broken result (NaN), a missing model or more than 2 s for a picture ends the worker and any picture on screen; `load()` starts over. No API
+  returns uncovered pixels, and one picture exists at a time.
+- **What is on screen is what goes.** The preview is an object URL of the same byte array `approve()` returns. A tap makes a new version and the old URL stops being
+  accepted. `bareJpeg` drops Exif, colour profiles, comments and trailing data, which some browsers write into a canvas JPEG.
+- **Order**: covered at full size, then shrunk to 512 px. The worker overwrites the frame in place and keeps only the covered one, for taps.
+- **Fill**: the area's average colour, solid over the face plus 40%; the soft rim starts outside that. The average does give away a rough skin or clothing colour.
+- **Files** (`public/vision/`, loaded only by `load()`): YuNet 230 KB (MIT) on the onnxruntime WASM the voice detector uses, MediaPipe's selfie segmenter 250 KB
+  (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
+- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `detectors.ts` or a model.
 
 Privacy: frames, images, detections and the camera environment map never leave the browser (see
 [security.md](security.md#camera-srccamera-client-only)). The disclosure panel and the About text say so.
@@ -1194,6 +1234,7 @@ types, bad colours, duplicate ids and unknown HDRIs):
   overrides a saved value (badge), Reset all clears storage, `?debug=1` shows everything. Always `?clay=1`.
 - `src/test/camera.test.ts`: coordinate mapping, URL config, One Euro smoothing, the tracker, and the attention
   policy (holds, glances, newcomers, speaker, nobody) on synthetic detections with a seeded random.
+- `src/test/vision-*.test.ts`, `e2e/vision.e2e.ts`: [covered pictures](#covered-pictures-srcvision), the second with the real models in Chrome.
 - `npx tsx scripts/check-camera.ts http://127.0.0.1:<port>`: the camera is off by default (no video request, no
   indicator, no `/camera/` files loaded); with `?camera=1` a stubbed camera (it films the page's own clay head, which
   BlazeFace detects) starts, the indicator shows, the detector runs and finds a face, the panel toggle turns it off,

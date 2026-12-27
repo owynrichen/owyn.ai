@@ -90,6 +90,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?attnphrase=` | Group: time per person | number 0.5..15 (step 0.1, s) | auto | live | advanced | While Owyn talks to a group, how long he looks at one person before moving on (2.8). |
 | `?attnquiet=` | Group: glance at quiet people | number 0..1 (step 0.05) | auto | live | advanced | Chance a hand-over is a short glance at someone who has not spoken (0.25). |
 | `?attnyaw=` | Turned away above | number 0.1..1 (step 0.05) | auto | live | advanced | Head turn (0 facing, 1 profile) beyond which Owyn does not look at someone (0.5). |
+| `?vision=` | Covered pictures (test) | bool | off | reload | advanced, debug-only | Loads the on-device face covering for "what do you see?". No button yet, and nothing is sent. |
 | `?attract=` | Greet people (attract) at load | bool | off | live | advanced | Greets people who walk up while the camera is on. With "Camera on at load" it is the kiosk. |
 | `?attractdwell=` | Greet after | number 0.2..10 (step 0.1, s) | auto | live | advanced | How long someone must approach. |
 | `?attractcool=` | Greeting cooldown | number 0..3600 (step 5, s) | auto | live | advanced | Between any two greetings. |

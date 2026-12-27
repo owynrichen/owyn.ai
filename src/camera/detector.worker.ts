@@ -6,6 +6,7 @@
 // come back (speaker.ts); no landmarks, no blendshapes, nothing that identifies anyone.
 import { FaceDetector, FaceLandmarker } from '@mediapipe/tasks-vision';
 import { mouthOpenness } from './speaker';
+import { guardNetwork } from './worker-net';
 
 export type Mouth = { cx: number; cy: number; open: number };
 export type WorkerIn = { type: 'init'; base: string } | { type: 'frame'; bitmap: ImageBitmap; ts: number; mouths?: boolean };
@@ -14,35 +15,8 @@ export type WorkerOut =
   | { type: 'error'; message: string }
   | { type: 'faces'; ts: number; ms: number; faces: Array<{ x: number; y: number; w: number; h: number; score: number }>; mouths?: Mouth[]; lmMs?: number };
 
-const scope = self as unknown as {
-  importScripts: (...urls: string[]) => void;
-  fetch: typeof fetch;
-  postMessage: (m: WorkerOut) => void;
-  onmessage: ((e: MessageEvent<WorkerIn>) => void) | null;
-};
-
-const sameOrigin = (url: string | URL) => new URL(String(url), location.href).origin === location.origin;
-const realFetch = scope.fetch.bind(self);
-scope.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
-  const url = input instanceof Request ? input.url : input;
-  return sameOrigin(url) ? realFetch(input, init) : Promise.reject(new Error('camera worker: blocked off-origin request'));
-};
-const realOpen = XMLHttpRequest.prototype.open as (this: XMLHttpRequest, ...a: unknown[]) => void;
-XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...a: unknown[]) {
-  if (!sameOrigin(a[1] as string)) throw new Error('camera worker: blocked off-origin request');
-  realOpen.apply(this, a);
-} as typeof XMLHttpRequest.prototype.open;
-
-// module workers have no importScripts; MediaPipe's loader is a classic script that defines a global factory
-scope.importScripts = (...urls: string[]) => {
-  for (const u of urls) {
-    const x = new XMLHttpRequest();
-    x.open('GET', u, false);
-    x.send();
-    if (x.status !== 200) throw new Error(`camera worker: ${u} ${x.status}`);
-    (0, eval)(x.responseText);
-  }
-};
+const scope = self as unknown as { postMessage: (m: WorkerOut) => void; onmessage: ((e: MessageEvent<WorkerIn>) => void) | null };
+guardNetwork('camera worker');
 
 let detector: FaceDetector | null = null;
 let base = '';

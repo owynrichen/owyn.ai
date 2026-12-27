@@ -117,6 +117,18 @@ describe('camera gaze', () => {
     expect(cam.stats().target).toBe('-');
   });
 
+  it('gives the face covering its video and every face of the last second, and nothing while off', async () => {
+    const cam = await started();
+    await detect([face(0.2)]);
+    await vi.advanceTimersByTimeAsync(400);
+    await detect([]); // lost, but only just
+    expect(cam.forPicture()).toMatchObject({ video: expect.any(HTMLVideoElement), recent: [{ w: 0.2 }] });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(cam.forPicture()!.recent).toEqual([]);
+    cam.stop();
+    expect(cam.forPicture()).toBeNull();
+  });
+
   it('asks for mouth movement with two faces and names the one who talks', async () => {
     const cam = await started();
     await detect([face(0.3), face(0.7)]);

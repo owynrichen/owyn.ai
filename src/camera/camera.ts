@@ -37,6 +37,8 @@ export class CameraGaze {
   private fps = 0;
   private ms = 0;
   private lastFaceAt = 0;
+  /** boxes of the last second, for the face covering (src/vision) */
+  private recent: Array<{ at: number; faces: FaceBox[] }> = [];
   private viewer: Vec3 = { x: 0, y: 0, z: 0 };
   private headTarget: Vec3 | null = null;
   /** where the avatar's eyes are drawn on the physical screen, metres from its centre (see eyesOnScreen) */
@@ -118,6 +120,7 @@ export class CameraGaze {
     this.tracker.tracks = [];
     this.speaker.update(now(), [], false);
     this.lastBoxes = [];
+    this.recent = [];
     this.current = { target: null, id: null, reason: 'none' };
     this.headTarget = null;
     this.setStatus('off');
@@ -169,6 +172,7 @@ export class CameraGaze {
     if (this.lastFaceAt) this.fps += (1 / Math.max(1e-3, t - this.lastFaceAt) - this.fps) * 0.2;
     this.lastFaceAt = t;
     this.lastBoxes = faces;
+    this.recent = [...this.recent.filter((r) => t - r.at <= 1), { at: t, faces }];
     this.tracker.update(t, faces.map((box) => ({ box, pos: faceToScreenSpace(box, this.aspect, this.cfg) })));
     if (mouths) this.addMouths(t, mouths);
     const tr = this.sampling && this.tracker.tracks.find((x) => x.id === this.current.id);
@@ -222,6 +226,15 @@ export class CameraGaze {
   /** Attract mode: the current face tracks (ids, boxes; nothing else). */
   tracks() {
     return this.tracker.tracks;
+  }
+
+  /**
+   * For one covered picture (src/vision/cover.ts): the live video and every face seen in the last second, 0..1. Null
+   * while look-at is off; openPictureCamera (src/vision/frame.ts) is for that.
+   */
+  forPicture(): { video: HTMLVideoElement; recent: FaceBox[] } | null {
+    if (this.status !== 'on' || !this.video) return null;
+    return { video: this.video, recent: this.recent.filter((r) => now() - r.at <= 1).flatMap((r) => r.faces) };
   }
 
   /** Attract mode: hold attention on track `id` (the person being greeted). */

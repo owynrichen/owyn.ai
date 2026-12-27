@@ -32,11 +32,11 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The camera worker runs MediaPipe's loader as text (src/camera/detector.worker.ts), which needs 'unsafe-eval'. A
- * worker follows the policy its own script is served with, so only it gets that, with nothing but this origin to load
- * from or talk to.
+ * The workers that see camera pictures (src/camera/detector.worker.ts, src/vision/cover.worker.ts) run MediaPipe's
+ * loader as text, which needs 'unsafe-eval'. A worker follows the policy its own script is served with, so only they
+ * get that, with nothing but this origin to load from or talk to.
  */
-const DETECTOR_WORKER = /^\/assets\/detector\.worker-[\w-]+\.js$/;
+const DETECTOR_WORKER = /^\/assets\/(?:detector|cover)\.worker-[\w-]+\.js$/;
 const DETECTOR_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
 
 export function securityHeaders(path: string): Readonly<Record<string, string>> {

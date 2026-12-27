@@ -21,6 +21,7 @@ import { getWind, setHairLook, setReducedMotion, setWind, WIND_PRESETS } from '.
 import { HAIR_LOOK, type HairLook } from './hairlook';
 import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
+import { FaceCover } from './vision';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
@@ -665,6 +666,8 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
+  // covered pictures (src/vision): no button and no sending yet (owyn-5v7.20); ?debug=1&vision=1 is for checks only
+  if (store.bool('vision')) Object.assign(window, { __owynCover: new FaceCover({ enabled: true }) });
   if (camCfg.autoStart) void camera.autoStart();
 
   // attract mode (src/attract): greets people who walk up; ?attract=1, or the panel toggle, with the camera on

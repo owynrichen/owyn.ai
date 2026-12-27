@@ -346,6 +346,13 @@ describe('helpers', () => {
 });
 
 describe('startup', () => {
+  it.each([['?vision=1', undefined], ['?debug=1', undefined], ['?debug=1&vision=1', 'idle']])('has face covering only with the setting on and ?debug=1: %s', async (query, state) => {
+    const w = window as unknown as { __owynCover?: { state: string } };
+    Reflect.deleteProperty(window, '__owynCover');
+    await start(query);
+    expect(w.__owynCover?.state).toBe(state);
+  });
+
   it('renders the shell with defaults: no debug overlay, captions hidden, buttons waiting for the server', async () => {
     await start();
     expect($<HTMLButtonElement>('start-btn').disabled).toBe(true);

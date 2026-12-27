@@ -62,7 +62,8 @@ to the figures. Shader code is checked for what it injects, not for what it draw
 `npm run test:browser` starts the Vite client and a mock session server (`e2e/mock-server.ts`), and drives headless
 Chrome (software GL; `CHROME_PATH` overrides the installed Chrome) through `e2e/client.e2e.ts`: the head loads in clay,
 the panel and Settings open, a typed turn shows captions and moves the mouth, the scene editor opens, and nothing logs
-a console error. Port 8300 (`OWYN_E2E_PORT`). The CI `browser` job runs it; `image` waits for it.
+a console error. `e2e/vision.e2e.ts` runs the real face-covering models on a generated face: the face is gone, the bytes shown are the bytes approved, nothing goes to another
+site, and each missing model means no picture. Ports 8300 (`OWYN_E2E_PORT`) and the next one. The CI `browser` job runs it; `image` waits for it.
 
 To add one, add an `it` to `e2e/client.e2e.ts`: `open(query)` waits for the head and the session. Script new server
 behaviour in the mock using `shared/protocol.ts` types, and use `?debug=1` hooks (`window.__owyn`, `window.__owynMouth`)

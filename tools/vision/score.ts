@@ -1,0 +1,98 @@
+// Scoring for the face-covering evaluation (scripts/check-cover.ts): which frames to try, when a face counts as
+// missed, and miss rates with their uncertainty. Pure.
+import type { Box } from '../../src/vision/boxes';
+import { reach } from '../../src/vision/fill';
+
+export type Truth = { w: number; h: number; face: Box | null; /** eyes, nose, mouth corners */ points: number[]; score: number; agreed: boolean };
+export const EFFECTS = ['none', 'dark', 'backlit', 'blur', 'mask', 'sunglasses', 'object'] as const;
+export type Effect = (typeof EFFECTS)[number];
+/** `size`: face width in the 1280 px frame. `at`: where in the frame, -1..1. `turn`: degrees. */
+export type Case = { size: number; effect: Effect; turn: number; at: [number, number] };
+export type Picture = { set: string; file: string; person: string } & Record<string, string | number | boolean>;
+
+/** The sent picture is 512 px of a 1280 px frame. From 16 px across there, someone who knows you may recognise you. */
+export const BIG_ENOUGH = 40;
+export const SIZES = [400, 200, 100, 64, 48, 40, 32, 24, 16];
+
+/** A repeatable random source (mulberry32). */
+export function random(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The cases for one picture: plain at every size, then each effect and turn at one near and one far size. */
+export function casesFor(next: () => number): Case[] {
+  const at = (): [number, number] => [next() * 2 - 1, next() * 2 - 1];
+  const out: Case[] = SIZES.map((size) => ({ size, effect: 'none', turn: 0, at: at() }));
+  for (const size of [200, 64]) {
+    for (const effect of EFFECTS.slice(1)) out.push({ size, effect, turn: 0, at: at() });
+    for (const turn of [30, 60, 90]) out.push({ size, effect: 'none', turn: next() < 0.5 ? turn : -turn, at: at() });
+  }
+  return out;
+}
+
+const within = (b: Box | null, x: number, y: number) => !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+/** Share of a face that solid cover hides. What is `behind` something held up doesn't show anyway, so it isn't counted. */
+export function hidden(face: Box, areas: readonly Box[], behind: Box | null = null): number {
+  let [n, all] = [0, 0];
+  for (let i = 0; i < 400; i++) {
+    const x = face.x + (((i % 20) + 0.5) / 20) * face.w;
+    const y = face.y + ((Math.floor(i / 20) + 0.5) / 20) * face.h;
+    if (within(behind, x, y)) continue;
+    all++;
+    if (areas.some((a) => reach(a, x, y) <= 1)) n++;
+  }
+  return all ? n / all : 1;
+}
+
+/** Missed: an eye, the nose or a mouth corner shows, or more than a fifth of the face does. */
+export function missed(face: Box, points: readonly number[], areas: readonly Box[], behind: Box | null = null): boolean {
+  for (let i = 0; i < points.length; i += 2) {
+    const [x, y] = [points[i]!, points[i + 1]!];
+    if (!within(behind, x, y) && !areas.some((a) => reach(a, x, y) <= 1)) return true;
+  }
+  return hidden(face, areas, behind) < 0.8;
+}
+
+/** 95% Wilson interval for `k` of `n`. */
+export function interval(k: number, n: number): [number, number] {
+  if (!n) return [0, 1];
+  const z = 1.96;
+  const p = k / n;
+  const mid = p + (z * z) / (2 * n);
+  const half = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
+  const d = 1 + (z * z) / n;
+  return [Math.max(0, (mid - half) / d), Math.min(1, (mid + half) / d)];
+}
+
+export type Row = { group: string; n: number; missed: number; people: number };
+/** Miss rate per value of `by`, in order of value. */
+export function rates<T extends { missed: boolean; person: string }>(results: readonly T[], by: (r: T) => string | null): Row[] {
+  const rows = new Map<string, Row & { who: Set<string> }>();
+  for (const r of results) {
+    const group = by(r);
+    if (group === null) continue;
+    let row = rows.get(group);
+    if (!row) rows.set(group, (row = { group, n: 0, missed: 0, people: 0, who: new Set() }));
+    row.n++;
+    row.missed += +r.missed;
+    row.who.add(r.person);
+  }
+  return [...rows.values()].map(({ who, ...r }) => ({ ...r, people: who.size })).sort((a, b) => a.group.localeCompare(b.group, 'en', { numeric: true }));
+}
+
+/** Release threshold: the most that may be missed of the faces big enough to recognise. */
+export const LIMIT = 0.01;
+/** Groups clearly over the limit: even the low end of their interval is above it. */
+export const clearlyOver = (rows: readonly Row[], limit = LIMIT) => rows.filter((r) => interval(r.missed, r.n)[0] > limit);
+
+const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
+export function table(title: string, rows: readonly Row[]): string {
+  return [`| ${title} | People | Frames | Missed | Rate (95%) |`, '| --- | --- | --- | --- | --- |', ...rows.map((r) => `| ${r.group} | ${r.people} | ${r.n} | ${r.missed} | ${pct(r.missed / r.n)} (${interval(r.missed, r.n).map(pct).join(' to ')}) |`)].join('\n');
+}

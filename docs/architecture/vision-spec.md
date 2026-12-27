@@ -5,7 +5,8 @@ Last reviewed: 2026-12-26
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
 
-**Status: the server part of describing people (phase 1b) is built and off (`VISION=off`)**: [protocol](session-protocol.md#looking-at-a-picture),
+**Status: phases 1a and 1b are built and off.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and **isn't good
+enough to release yet**. 1b is the server part of describing people (`VISION=off`): [protocol](session-protocol.md#looking-at-a-picture),
 [controls and eval results](security.md#pictures-serversrcvision). Everything else here is still a proposal. Today no camera image leaves the device and there is no face recognition
 ([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
 (section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
@@ -202,9 +203,55 @@ This happens in the page, before anything is sent. The server and Cloudflare onl
 **If a detector isn't loaded, fails or takes over 2 s, no picture is taken.** There is no "send anyway".
 
 What it can't promise: detectors miss small, turned, masked or badly lit faces, reflections and photos on a wall, and can do worse for some groups. The miss
-rate isn't measured yet. The bar for launch is at most 1 in 100 faces that are big enough to recognise, with no group clearly worse
+rate is [measured](#miss-rate): good overall, not yet for every group. The bar for launch is at most 1 in 100 faces that are big enough to recognise, with no group clearly worse
 (section 14). Hair, clothes and tattoos can still identify someone to a friend, so a covered picture is less personal, **not anonymous**. An
 edited client can send anything, so the rules in section 6 assume a face might be visible.
+
+#### Miss rate
+
+Measured 2026-12-26 with `scripts/check-cover.ts` on the client's own code: 9,652 frames of 1280x720, one face each. "Missed" means an eye, the nose or a mouth corner shows,
+or more than a fifth of the face. "Big enough to recognise" means at least 16 px wide in the 512 px picture that would be sent.
+
+| Pictures | Licence | Scored |
+| --- | --- | --- |
+| [Monk Skin Tone Examples](https://skintone.google/mste-dataset): real people who agreed, labelled by skin tone, pose, light and mask | TONL's terms: "research or human-annotator-training purposes only", never training a model. The [paper](https://arxiv.org/abs/2305.09073) also names model evaluation. We only evaluate | 13 of 19 people |
+| [SFHQ-T2I](https://github.com/SelfishGene/SFHQ-T2I-dataset): generated people who don't exist, labelled from their prompts | MIT | 1,350 |
+
+Neither set is in git, and the copies were deleted after the run. No visitors, no photos of Owyn. The other 6 people and 250 generated ones were used for tuning.
+
+| Faces big enough to recognise | Missed | Rate (95% interval) |
+| --- | --- | --- |
+| Real people, every condition | 19 of 3,763 | **0.5%** (0.3 to 0.8) |
+| Generated people, every condition | 2 of 4,780 | **0.04%** (0.0 to 0.2) |
+| Both, upright and unobstructed in the light they were taken in | 3 of 2,151 | 0.1% (0.0 to 0.4) |
+| Skin tone, real: light (Monk 1 to 3) / medium (4 to 6) / dark (8 to 10) | 0 of 1,320 / 13 of 1,594 / 6 of 849 | 0.0% / 0.8% / 0.7% |
+| **The same in a dimmed or backlit frame** | 0 of 225 / 1 of 274 / **4 of 116** | 0.0% / 0.4% / **3.4%** (1.3 to 8.5) |
+| **Real people wearing a mask** / not | **9 of 352** / 10 of 3,411 | **2.6%** (1.4 to 4.8) / 0.3% |
+| Pose, real: facing / from below / side | 3 of 1,656 / 2 of 487 / 14 of 1,620 | 0.2% / 0.4% / 0.9% |
+| Turned 30° / 60° / 90° | 0 of 704 / 0 of 685 / 2 of 721 | 0.0% / 0.0% / 0.3% |
+| Dimmed / backlit / blurred | 1 of 705 / 4 of 671 / 0 of 747 | 0.1% / 0.6% / 0.0% |
+| Drawn mask / sunglasses / object over half the face | 6 of 729 / 1 of 732 / 4 of 698 | 0.8% / 0.1% / 0.6% |
+| Generated: child / teen / adult / older | 2 of 1,032 / 0 of 535 / 0 of 2,362 / 0 of 851 | 0.2% / 0.0% / 0.0% / 0.0% |
+| Generated: headwear / glasses | 1 of 990 / 2 of 1,442 | 0.1% / 0.1% |
+| Smaller faces, good conditions: 13 / 10 / 6 px in the sent picture | 1 of 354 / 7 of 381 / 4 of 374 | 0.3% / 1.8% / 1.1% |
+
+**Release threshold:** at most 1 in 100 missed, for real and for generated people, and no group whose whole 95% interval lies above 1 in 100. The script exits with an error
+otherwise. **Today it fails on the second part:** masks, dark skin in bad light, and Monk tone 5 (12 of 637). Tone 5 is mostly one person with a lot of curly hair, usually masked.
+Before the web launch the gaps must be closed and the result repeated on a larger set of people who agreed.
+
+What these numbers don't show:
+
+- **13 real people**, many frames each, so a group is one to five people and the intervals are too narrow. Nobody with Monk tone 7 was left to score.
+- **We looked at the first run's misses** (0.9% real, 0.1% generated) and then added the sideways passes and stopped counting the part of a face hidden behind an object, so this
+  isn't a fully blind result. Dimming, backlight, masks and objects are partly drawn on.
+- **The reference face boxes come from YuNet** on the clean picture. The 41 doubtful ones among the first 2,351 pictures and the 96 other real pictures with the lowest scores were checked by eye, and 16 were boxed by hand; the last 734 generated pictures weren't checked. A wrong box
+  elsewhere would go unnoticed.
+- One face per frame: crowds, reflections, pictures on a wall and overlapping people weren't tried. No camera of a visitor's phone was used.
+- **It covers too much**: about 2 extra areas a frame, mostly in hair and busy backgrounds. What that costs the description is for phase 1b.
+
+**Time**, for finding faces only: about 390 ms on a 2019 laptop (i7-9750H, Chrome), 1.55 s with Chrome's CPU slowed 4 times (a common stand-in for a mid-range phone) and 2.2 s at 6 times, which is
+over the 2 s limit and would give no picture. Filling and encoding come on top. The margin on phones is thin, so **real phones must be timed**, including Safari on an iPhone, before phase 2 is done. The first
+use also downloads about 0.5 MB of models, plus MediaPipe's and onnxruntime's WASM if they aren't loaded yet.
 
 **What covering costs.** No smiles or glasses unless someone agrees, and covered faces look odd to the model. Count, position, activity, clothes and held
 things mostly don't need a face. Phase 1 measures how much is lost.
@@ -857,7 +904,7 @@ Generated faces can test the software but not prove wrong-match rates for real p
 
 | Phase | Delivers | Done when |
 | --- | --- | --- |
-| 1a. Cover faces on the device | Two detectors, covered preview, fail-closed, miss-rate test. Sends nothing | Miss rate shown; can't be bypassed in tests |
+| 1a. Cover faces on the device (built, off; [release threshold not met](#miss-rate)) | Two detectors, covered preview, fail-closed, miss-rate test. Sends nothing | Miss rate shown; can't be bypassed in tests |
 | 1b. Server, off | Adapter, people description, picture check, protocol, limits, metering, evals; Workers AI prototype | Evals pass on both models with covered faces; latency with 50+ calls; what covering costs reported to Owyn |
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
 | 2. Web, off | Request, notice, covered preview, indicators. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |

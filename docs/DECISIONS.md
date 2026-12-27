@@ -608,3 +608,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   approves it; bust first, hands later but wanted; his own gestures; not a commercial project; start before the new scan.
 - 2026-12-26 — The body joins the head by skinning the head mesh in the client (owyn-wkk.15): only 208 neck points bend, everything with beard or hair stays rigid, shares are worked out at
   load. No gap in any key at 25° / 15°, so the fallback (a new head cut under the beard) is dropped. The body GLB stays out of git until he approves one.
+- 2026-12-26 — Covering faces (owyn-5v7.29): all three detectors must load and pass a self-test on a generated face, or there is no picture; scores are set low because an extra cover costs little and a missed
+  face doesn't. The person model is MediaPipe's selfie segmenter (250 KB) rather than a 4.6 MB person detector. Release threshold: at most 1% missed and no group clearly above it, which masks and dark skin in
+  bad light don't meet yet.
