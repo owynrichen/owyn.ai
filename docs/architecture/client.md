@@ -1219,7 +1219,7 @@ default is unchanged.
 | --- | --- | --- | --- | --- |
 | `musicstudio` | modelled | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
 | `study` | projected (interim) | `study` | the lounge photograph | 34 KB |
-| `hangar` | projected (interim) | `hangar` | the hangar photograph and its plane | 58 KB |
+| `hangar` | projected (interim), with a model | `hangar` | the hangar photograph, its plane painted out, and a model of N563VW | 53 KB + 160 KB plane |
 
 **Modelled rooms** (`tools/blender/rooms.py`, on the art PC):
 
@@ -1240,7 +1240,9 @@ flowchart LR
 
 **Projected rooms** (`rooms.ts`, `npm run rooms:bake`, `tools/rooms/`): the HDRI's 4k original cropped, blurred and
 tone mapped into a picture (at most 200 KB), put on a coarse floor/walls/cards grid. They look like the photograph;
-they go when their sets are modelled.
+they go when their sets are modelled. A projected room may have a `prop`: a model standing on its floor, placed by
+`yaw`, `distance` and `heading`, loaded with the room (the room shows without it if it fails). The hangar's is Owyn's
+plane ([the plane](../art/plane.md)); a part of a picture can be repainted (`tools/rooms/patches/<id>.webp`).
 
 Both: loaded after the head, only when chosen. In a room the camera drifts a little, idle and toward the pointer
 (setting `parallax`; off with reduced motion); `roomlight` dims the room without touching the light on his face. A phone

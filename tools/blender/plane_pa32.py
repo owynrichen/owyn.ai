@@ -1,6 +1,6 @@
 """Models N563VW, a 1968 Piper PA-32-260 Cherokee Six, for the hangar room (owyn-wkk.24; docs/art/plane.md).
 
-Run on the art PC with SHARE in globals (`npm run art:paths`); SAVE=True writes source/plane-pa32.blend (this scene only), and
+Run on the art PC with SHARE in globals (`npm run art:paths`); SAVE=True writes source/plane-pa32-scene.blend (this scene only), and
 export/models/pa32.raw.glb is always written. Everything is built from published dimensions; no third-party model
 or drawing is used. The livery is N563VW's as photographed in May 2026 (white over navy, gold lines with a red pinstripe, gold registration edged in
 red, navy fin top and wing tips, no wheel fairings), drawn here from scratch: no photo pixels.
@@ -658,4 +658,4 @@ if globals().get("SHARE"):
         bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True,
                                   export_yup=True, export_animations=False)
     if globals().get("SAVE"):  # this scene only; the open file is left as it is
-        bpy.data.libraries.write(f"{SHARE}/source/{ASSET}.blend", {sc})  # noqa: F821
+        bpy.data.libraries.write(f"{SHARE}/source/{ASSET}-scene.blend", {sc})  # noqa: F821
