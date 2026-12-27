@@ -306,6 +306,9 @@ export const config = {
   guardrails: {
     // non-persona safety rules prepended to every system prompt; mounted like the persona
     file: resolve(env('GUARDRAILS_FILE', 'config/guardrails.md')),
+    // the fixed check on what he says about his daughters (server/src/guard/reply-filter.ts): names and replacement lines.
+    // It has no off switch; the server doesn't start without the file
+    replyFilterFile: resolve(env('REPLY_FILTER_FILE', 'config/reply-filter.json')),
     // Llama Guard on input and on each reply sentence before it is shown or spoken (fails closed); 'off' disables
     moderation: env('MODERATION', 'on') !== 'off',
     moderationModel: env('MODERATION_MODEL', '@cf/meta/llama-guard-3-8b'),

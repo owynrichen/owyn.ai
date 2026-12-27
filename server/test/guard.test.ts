@@ -325,6 +325,20 @@ describe('CascadeEngine guards', () => {
     expect(JSON.stringify(msgs)).not.toContain('bad');
     expect(msgs.find((m) => m.type === 'reply.text.done')).toEqual({ type: 'reply.text.done', text });
   });
+  it('the fixed filter runs after moderation, in order, and replaces the rest before it is shown or spoken', async () => {
+    const seen: string[] = [];
+    const screen = (s: string) => (seen.push(s), s.includes('bad') ? 'My own line.' : null);
+    const { r, text, msgs } = await run(reply, { screen, moderate: async () => ({ ok: true }) });
+    expect(r).toEqual({ reply: 'Hello there, nice to meet you today. My own line.', moderated: true });
+    expect(text).toBe(r.reply);
+    expect(JSON.stringify(msgs)).not.toContain('bad');
+    expect(seen).toHaveLength(2);
+    // without moderation too; and a sentence moderation refused never reaches it
+    expect((await run(reply, { screen })).text).toBe(r.reply);
+    seen.length = 0;
+    expect((await run(reply, { screen, moderate: async (_i, s) => ({ ok: !s.includes('bad') }), refusal: 'Nope.' })).text).toContain('Nope.');
+    expect(seen).toHaveLength(1);
+  });
   it('fails closed when the check throws, and refuses when the input check fails', async () => {
     expect((await run(reply, { moderate: async () => Promise.reject(new Error('x')), refusal: 'Nope.' })).text).toBe('Nope.');
     expect((await run(reply, { inputCheck: Promise.resolve({ ok: false }), refusal: 'Nope.' })).text).toBe('Nope.');

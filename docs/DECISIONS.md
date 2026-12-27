@@ -622,3 +622,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-27 — Asset caching (owyn-cfg.15): files keep their names and are versioned with `?v=<content hash>` rather than renamed, so old URLs, the settings' head names and the art
   scripts keep working; the server marks an answer immutable only when the hash matches, so a deploy can't leave old bytes under a new URL. Brotli at build time (head.glb a third
   smaller), and a service worker over the HTTP cache so large files survive eviction. Cloudflare needs a Cache Rule to keep them at the edge (deploy.md).
+- 2026-12-27 — A fixed filter, not a model, has the last word on what he says about his daughters (Owyn, owyn-bzc): names and nicknames only. Llama Guard passes such details, so the only
+  defence was that the persona doesn't hold them. What may be said is an allowed list, since a list of banned topics misses the next kind of fact; the price is that a harmless new sentence is
+  sometimes replaced. It has no off switch, and names and replacement lines live in `config/reply-filter.json`.

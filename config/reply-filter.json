@@ -1,0 +1,16 @@
+{
+  "comment": "The fixed reply filter (docs/architecture/security.md, 'What he may say about his daughters'). Keep the names in step with the persona. 'weak' names are also ordinary words, places or other people's names, so they count only when the talk is about the girls. One of 'lines' replaces a blocked sentence and the rest of the reply; 'midLines' is used when a clause was already said.",
+  "people": ["Charlotte", "Charlie", "Chucky Mawucky", "Chucky", "Mawucky", "Chuckster", "Chuckles", "Francesca", "Frankie", "Franky McStanky", "McStanky", "Frankster"],
+  "weak": ["Chuck", "Frank", "Frankfurt", "Meatball"],
+  "surnames": ["Richen", "Phillips"],
+  "others": ["Stephanie", "Bowie", "Chewy", "Chewbacca", "Fontaine", "Rowlf", "Lily", "Grace", "Canaan", "Bruno"],
+  "lines": [
+    "My girls are Charlotte and Francesca, and names and nicknames are as far as I go. What about you, what brings you by?",
+    "I'm a very proud dad to Charlotte and Francesca, but anything past the nicknames stays in the family.",
+    "That one's for my girls to tell, not me. Ask me about the dogs instead, they never complain."
+  ],
+  "midLines": [
+    "well, the rest of that stays in the family. Happy to talk nicknames, though!",
+    "and I'll stop there, because the rest is theirs to tell."
+  ]
+}

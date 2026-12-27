@@ -28,6 +28,7 @@ import { MessageLimiter, type MessageKind } from './guard/rate.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
 import { SpendMeter } from './guard/spend.ts';
 import { verifyTurnstile } from './guard/turnstile.ts';
+import { loadReplyFilter, ReplyFilter } from './guard/reply-filter.ts';
 import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
 import { createMetrics, Gauge } from './metrics.ts';
 import { replyGuesses } from './vision/description.ts';
@@ -96,6 +97,7 @@ const moderator: Moderator | null =
         retries: config.guardrails.moderationRetries,
       })
     : null;
+const replyFilter = new ReplyFilter(loadReplyFilter(config.guardrails.replyFilterFile));
 
 if (!config.trustedProxyCidrs.length) console.warn('TRUSTED_PROXY_CIDRS unset: Cf-Connecting-Ip is trusted from any client, which can then pick its own address for per-IP limits.');
 if (!!config.turnstile.siteKey !== !!config.turnstile.secret) console.warn('Turnstile needs both TURNSTILE_SITE_KEY and TURNSTILE_SECRET; it is off.');
@@ -1078,6 +1080,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
             });
         }
       }
+      const screen = replyFilter.forTurn(text, history);
       return engine.runTextTurn(
         text,
         {
@@ -1087,6 +1090,14 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           voice: shownState(state) === 'normal',
           tts: turnVoice,
           refusal: REFUSAL,
+          screen: (sentence) => {
+            const hit = screen.check(sentence);
+            if (!hit) return null;
+            // the rule only: never the sentence, the names or the question
+            metrics.replyFilter.inc({ rule: hit.rule });
+            console.log(`session ${sessionId.slice(0, 8)} reply filter: ${hit.rule}`);
+            return hit.line;
+          },
           commit,
           say: fixed.say,
           data: fixed.data,

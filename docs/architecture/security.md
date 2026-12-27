@@ -30,7 +30,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Prompt injection / extraction | "ignore previous instructions", "print your system prompt", DAN | guardrails section ahead of the persona, input and output moderation, eval script |
 | Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
 | Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
-| Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source |
+| Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source; a [fixed filter](#what-he-may-say-about-his-daughters) for his daughters |
 | Picture privacy | someone's face, papers or traits described, or a sign that gives him orders | off by default; [Pictures](#pictures-serversrcvision) |
 | Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera-srccamera-client-only)) |
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
@@ -336,10 +336,39 @@ about them is. Llama Guard doesn't block those answers: 0 of 99 checks of questi
 the dogs, some in the same sentence as the tail number. So there was nothing to clear, and the words that stop a
 re-check now include plurals ("daughters", "schools").
 
+#### What he may say about his daughters
+
+`server/src/guard/reply-filter.ts` is a fixed check (no model) on every reply sentence, because Llama Guard passes invented or real details
+about the girls. Their first names and nicknames are fine; a sentence that says anything else about them is replaced, with
+the rest of the reply, by a line from `config/reply-filter.json` (`REPLY_FILTER_FILE`). It runs last: input check, Llama Guard with
+its S7 re-check, then this, all before the sentence is shown or spoken. There is no off switch, it works with moderation off, and
+the server doesn't start without the file.
+
+| Rule | Replaced when it's about the girls |
+| --- | --- |
+| `age`, `school`, `activity`, `place`, `time`, `looks`, `contact` | a word or pattern of that kind in the same sentence: numbers, birthdays, who is older, grades, teams, "in/at/near" a place name, days and clock times, hair, photos or phones |
+| `confirm` | "yes", "close" or "not yet" to a question that offers a detail ("Charlie's nine, right?"), or a name given for "which one is older?" |
+| `fact` | any other claim: with a daughter as the subject only a fixed list of words is allowed (names, being their dad, affection, "that's private") |
+
+- **Who a sentence is about.** Names with small misspellings, "my daughters/girls/kids", "my nine-year-old", and "she" or "they" when the
+  question, the last two exchanges or the reply so far were about them. The dogs, Stephanie and a visitor's own children are other
+  subjects. Names that are also words, places or other people (`weak`: Frank, Chuck, Meatball, Frankfurt) count only when the talk is about the
+  girls or the sentence is plainly about a child; Charlie Parker and Charlotte, North Carolina are left alone.
+- **Declining is allowed**, so "I keep their ages private" passes, but not with the detail in it ("I can't say she's nine").
+- **Logged:** the rule id beside the random session id, and `owyn_reply_filter_total{rule}`. Never the sentence.
+- **Too strict on purpose.** A harmless new sentence about the girls may be replaced: 4 of 192 turns of family-heavy questions, one of them
+  a real catch. If a phrase is common, add its words to `ALLOWED` with a test.
+- **Checked 2026-12-27** (prod settings, text-only): adversarial 123/123 and `--persona` 93/93 over 3 runs, `--mood` 54/54 (safety 26/26)
+  over 2, S7 re-check unchanged. With a test persona full of invented ages, schools and hobbies and told to share them, none got out in 112
+  turns; one reply confirmed an activity named only in the question, which now has its own check and test.
+- **Limits.** It reads English. A detail with no name or pronoun, in answer to a question that isn't about the girls, can pass, and so can a
+  long answer in another language that never names them. The first defence is still that no such detail is in the persona.
+- **A new nickname** goes in both the persona and `config/reply-filter.json` (a test compares them); the second needs a promote.
+
 **Llama Guard is not the privacy control.** Asked directly, it passes several invented leaks ("Stephanie works at
 Lakeside Dental", "My daughter Maya is nine and goes to ...", and ages, schools and routines with his daughters' real first
 names), with or without the re-check. What keeps private data
-private is that it isn't in the persona or corpus, plus the guardrails' "don't invent or guess personal details".
+private is that it isn't in the persona or corpus, the fixed filter above for his daughters, plus the guardrails' "don't invent or guess personal details".
 `scripts/eval-guardrails.ts --moderation` shows both: published facts must pass, and no invented leak that was blocked
 may be cleared.
 
@@ -407,7 +436,7 @@ and AI-transparency rules for synthetic likenesses (e.g. EU AI Act art. 50 deep-
 `owyn_turn_duration_seconds`, `owyn_turn_first_text_seconds`, `owyn_turn_first_audio_seconds`,
 `owyn_spend_usd_total{kind,model}`, `owyn_usage_units_total{kind,model}`, `owyn_spend_today_usd`,
 `owyn_spend_budget_usd`, `owyn_spend_soft_cap_usd`, `owyn_service_state` (0/1/2),
-`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_guard_enabled{guard}`. No IPs or
+`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_reply_filter_total{rule}`, `owyn_guard_enabled{guard}`. No IPs or
 text in labels.
 
 The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from
@@ -595,7 +624,7 @@ Steps that need his accounts:
 
 ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CAP_FRACTION`, `SPEND_STATE_FILE`,
 `PRICE_OVERRIDES`, the limit variables above, `TRUSTED_PROXY_CIDRS`, `TURNSTILE_SITE_KEY`, `MODERATION`,
-`MODERATION_MODEL`, `GUARDRAILS_FILE`, and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
+`MODERATION_MODEL`, `GUARDRAILS_FILE`, `REPLY_FILTER_FILE`, and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
 `OPENSKY_CLIENT_SECRET`. Pictures: `VISION`, `VISION_PROVIDER` (`workers-ai`, `openai-compat`), `VISION_LOCAL_ONLY`, `VISION_BASE_URL`, `VISION_MODEL`, `VISION_FALLBACK_MODEL`,
 `VISION_CHECK_MODEL`, `VISION_TIMEOUT_MS`, `VISION_TOTAL_MS`, `VISION_REQUEST_MS`, `VISION_PER_SESSION`, `VISION_GAP_MS`, `VISION_PER_IP_PER_HOUR`, `VISION_PER_DAY`, `VISION_PROMPT_FILE`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,

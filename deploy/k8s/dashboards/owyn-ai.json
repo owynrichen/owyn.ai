@@ -642,7 +642,7 @@
   },
   {
    "id": 17,
-   "title": "Moderation checks",
+   "title": "Moderation checks and reply filter",
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
@@ -663,6 +663,15 @@
      "refId": "A",
      "expr": "sum by (stage, verdict) (increase(owyn_moderation_total{namespace=\"owyn-ai\"}[$__rate_interval]))",
      "legendFormat": "{{stage}} {{verdict}}"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "B",
+     "expr": "sum by (rule) (increase(owyn_reply_filter_total{namespace=\"owyn-ai\"}[$__rate_interval]))",
+     "legendFormat": "reply filter {{rule}}"
     }
    ],
    "fieldConfig": {

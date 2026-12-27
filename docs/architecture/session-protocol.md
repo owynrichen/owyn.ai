@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -267,7 +267,7 @@ session; history capped at `HISTORY_TURNS` exchanges. Input <= 500 chars, one tu
 `TURNS_PER_MINUTE` per connection (default 6), reply capped at `MAX_REPLY_CHARS` (default 600; the LLM request is
 aborted there) and `LLM_MAX_TOKENS`. Per-IP and global limits, Turnstile, the spend cap, moderation and metrics are in
 [security.md](security.md). Engines report usage through `TurnOutput.usage(kind, model, units)` and take
-`voice`, `inputCheck`, `moderate` and `refusal` in the turn context. Each turn logs its duration, time to first text
+`voice`, `inputCheck`, `moderate`, `screen` and `refusal` in the turn context. Each turn logs its duration, time to first text
 and audio and the day's spend, never the text.
 
 ## Client (`src/`)

@@ -106,6 +106,9 @@ export function createMetrics() {
     ),
     speculationWasted: registry.add(new Counter('owyn_speculation_wasted_units_total', 'Metered units (tokens) spent on dropped speculations, by kind and model')),
     moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output, picture) and verdict')),
+    replyFilter: registry.add(
+      new Counter('owyn_reply_filter_total', 'Reply sentences replaced by the fixed filter (server/src/guard/reply-filter.ts), by rule. Never what was said'),
+    ),
     llmFailures: registry.add(
       new Counter('owyn_llm_failures_total', 'LLM failures by model and reason (timeout = no first token in time, error, mid_reply); timeout/error hand over to the fallback'),
     ),

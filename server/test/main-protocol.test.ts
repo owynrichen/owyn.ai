@@ -335,3 +335,21 @@ describe('moderation', () => {
     expect(got.filter((m) => m.type === 'mood').at(-1)).toMatchObject({ mood: 'distressed' });
   });
 });
+
+describe('the fixed reply filter', () => {
+  it('replaces a detail about his daughters before text or speech, and logs and counts only the rule', async () => {
+    s = await startServer({ PROMETHEUS_METRICS_TOKEN: 't' });
+    s.fakes.reply = async function* () {
+      yield 'I am a very proud dad to Charlotte. ';
+      yield 'She plays soccer at Green Lake.';
+    };
+    const c = await s.session();
+    const text = replyText(await c.turn('Tell me about your daughter.'));
+    expect(text).toMatch(/^I am a very proud dad to Charlotte\. ./);
+    expect(text).not.toMatch(/soccer|Green Lake/);
+    expect(await s.metrics()).toContain('owyn_reply_filter_total{rule="activity"} 1');
+    const log = s.logs.join('\n');
+    expect(log).toMatch(/reply filter: activity/);
+    expect(log).not.toMatch(/soccer|Green Lake|Charlotte/);
+  });
+});

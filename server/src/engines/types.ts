@@ -102,6 +102,11 @@ export type TurnContext = {
   inputCheck?: Promise<CheckResult>;
   /** output moderation, per sentence, before the sentence is shown or spoken */
   moderate?: ModerateFn;
+  /**
+   * a fixed check on each reply sentence, in order, after `moderate` passed it; a string replaces that sentence and the
+   * rest of the reply (server/src/guard/reply-filter.ts)
+   */
+  screen?: (sentence: string) => string | null;
   /** spoken instead of the reply when a check fails */
   refusal?: string;
   /** asked once, before the turn's first speech request; absent or undefined = the voice's own settings */
