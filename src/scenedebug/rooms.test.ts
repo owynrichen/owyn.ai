@@ -28,7 +28,7 @@ describe('rooms', () => {
   });
 
   it('puts floor, ceiling, walls and furniture at their distances', () => {
-    const r = { ...PROJECTED.study!, floor: 1.5, ceil: 2, wall: 5, cards: [[-10, 10, -5, 5, 2]] };
+    const r = { ...PROJECTED.hangar!, floor: 1.5, ceil: 2, wall: 5, cards: [[-10, 10, -5, 5, 2]] };
     expect(depthAt(r, 40, 0)).toBe(5);
     expect(depthAt(r, 40, -30)).toBeCloseTo(3);
     expect(depthAt(r, 40, 30)).toBeCloseTo(4);

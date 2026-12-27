@@ -101,13 +101,13 @@ describe('rooms', () => {
     const w = world({ settings, restCamera: () => at, onFraming: (f) => (framing = f), setRoomShown: shown });
     const rt = new SceneRuntime(w.host);
     rt.capture();
-    await rt.apply(BUILTIN_PRESETS.study!);
-    const mesh = () => w.scene.getObjectByName('room:study') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-    expect(load).toHaveBeenCalledWith('/scenes/rooms/study.webp');
+    await rt.apply(BUILTIN_PRESETS.hangar!);
+    const mesh = () => w.scene.getObjectByName('room:hangar') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    expect(load).toHaveBeenCalledWith('/scenes/rooms/hangar.webp');
     expect(mesh().material.map!.colorSpace).toBe(THREE.SRGBColorSpace);
     expect(mesh().position).toEqual(at);
     expect(shown).toHaveBeenLastCalledWith(true);
-    expect(rt.snapshot().scene.room).toBe('study');
+    expect(rt.snapshot().scene.room).toBe('hangar');
     at.z = 2;
     framing();
     expect(mesh().position.z).toBe(2);
@@ -117,7 +117,7 @@ describe('rooms', () => {
     expect(mesh()).toBeUndefined();
     expect(shown).toHaveBeenLastCalledWith(false);
     expect(rt.snapshot().scene.room).toBeUndefined();
-    await rt.apply(BUILTIN_PRESETS.study!);
+    await rt.apply(BUILTIN_PRESETS.hangar!);
     expect(load).toHaveBeenCalledTimes(1);
   });
 

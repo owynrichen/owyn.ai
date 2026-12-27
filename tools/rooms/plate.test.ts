@@ -7,7 +7,7 @@ describe('room plate', () => {
     // red grows to the right across the source
     const src = { width: 360, height: 180, rgb: new Float32Array(360 * 180 * 3) };
     for (let i = 0; i < 360 * 180; i++) src.rgb[i * 3] = i % 360;
-    const c = crop(src, { ...ROOMS.study!, rotation: 90 }, 11, 7);
+    const c = crop(src, { ...ROOMS.hangar!, rotation: 90 }, 11, 7);
     expect(c.rgb[(3 * 11 + 5) * 3]).toBeCloseTo(179.5, 0); // centre: half way round
     expect(c.rgb[(3 * 11 + 10) * 3]!).toBeGreaterThan(c.rgb[(3 * 11) * 3]!);
   });

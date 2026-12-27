@@ -5,11 +5,9 @@
     "model": "studio", "blur": 0.3
   },
   "study": {
-    "label": "Study: warm wooden lounge",
+    "label": "Study (modelled): bookcase, window, reading chair",
     "hdri": "study", "rotation": 126, "intensity": 0.45,
-    "exposure": 0.9, "blur": 0.35,
-    "floor": 1.45, "ceil": 1.5, "wall": 5,
-    "cards": [[-100, -12, -45, 0, 3.0], [12, 44, -45, -6, 2.6]]
+    "model": "study", "blur": 0.3
   },
   "hangar": {
     "label": "Hangar with his Cherokee Six",

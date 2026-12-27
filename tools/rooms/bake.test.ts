@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { writeHdr } from '../hdri/rgbe';
 import { runScript } from '../test/run';
 
-const h = vi.hoisted(() => ({ mount: '', art: '', bytes: 100 }));
+const h = vi.hoisted(() => ({ mount: '', art: '', bytes: 100, none: false }));
 vi.mock('../artpc.mjs', () => ({
   get SHARE_MOUNT() { return h.mount; },
   get SHARE_ART() { return h.art; },
@@ -31,6 +31,7 @@ let n = 0;
 let out = '';
 beforeEach(() => {
   h.bytes = 100;
+  h.none = false;
   downloads = 0;
   md5 = createHash('md5').update(source).digest('hex');
   const dir = path.join(tmp, String(n++));
@@ -39,7 +40,7 @@ beforeEach(() => {
   out = path.join(dir, 'web');
   fs.mkdirSync(dir);
   vi.stubGlobal('fetch', async (url: string) => {
-    if (url.includes('/files/')) return new Response(JSON.stringify(url.includes('small_hangar') ? {} : { hdri: { '4k': { hdr: { url: 'https://dl.test/a.hdr', md5 } } } }));
+    if (url.includes('/files/')) return new Response(JSON.stringify(h.none ? {} : { hdri: { '4k': { hdr: { url: 'https://dl.test/a.hdr', md5 } } } }));
     downloads++;
     return new Response(new Uint8Array(source));
   });
@@ -48,22 +49,24 @@ const run = (...args: string[]) => runScript(() => import('./bake'), args);
 
 describe('rooms:bake', () => {
   it('writes a picture per room, keeping the original on the share', async () => {
-    const r = await run('--out', out, 'study');
+    const r = await run('--out', out, 'hangar');
     expect(r.err).toBe('');
-    expect(fs.existsSync(path.join(out, 'study.webp'))).toBe(true);
-    expect(fs.existsSync(path.join(h.art, 'hdri/wooden_lounge_4k.hdr'))).toBe(true);
-    await run('--out', out, 'study');
+    expect(fs.existsSync(path.join(out, 'hangar.webp'))).toBe(true);
+    expect(fs.existsSync(path.join(h.art, 'hdri/small_hangar_02_4k.hdr'))).toBe(true);
+    await run('--out', out, 'hangar');
     expect(downloads).toBe(1);
   });
 
   it('refuses unknown rooms, a missing share, a bad download, no 4k and an oversize picture', async () => {
     expect((await run('attic')).err).toMatch(/unknown room: attic/);
+    h.none = true;
     expect((await run('--out', out, 'hangar')).err).toMatch(/no 4k/);
+    h.none = false;
     h.bytes = 1e6;
-    expect((await run('--out', out, 'study')).err).toMatch(/budget/);
+    expect((await run('--out', out, 'hangar')).err).toMatch(/budget/);
     md5 = 'bad';
-    expect((await run('--out', out, '--originals', path.join(h.mount, 'o'), 'study')).err).toMatch(/checksum/);
+    expect((await run('--out', out, '--originals', path.join(h.mount, 'o'), 'hangar')).err).toMatch(/checksum/);
     h.mount = path.join(tmp, 'none');
-    expect((await run('study')).err).toMatch(/share not found/);
+    expect((await run('hangar')).err).toMatch(/share not found/);
   });
 });

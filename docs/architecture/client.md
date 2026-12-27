@@ -1218,7 +1218,7 @@ default is unchanged.
 | Room | Kind | HDRI (reflections, fill) | Behind him | Download |
 | --- | --- | --- | --- | --- |
 | `musicstudio` | modelled | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
-| `study` | projected (interim) | `study` | the lounge photograph | 34 KB |
+| `study` | modelled | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 260 KB mesh + 330 KB atlas |
 | `hangar` | projected (interim), with a model | `hangar` | the hangar photograph, its plane painted out, and a model of N563VW | 53 KB + 160 KB plane |
 
 **Modelled rooms** (`tools/blender/rooms.py`, on the art PC):
@@ -1236,7 +1236,7 @@ flowchart LR
 - `roomview.ts` draws the room with the page's camera into a half-size target, blurs it (40-tap disk, `blur` degrees in
   `config/rooms.json`) and uses that as `scene.background`, so the depth of field and the parallax are live.
 - Rebuild: copy `rooms.py` to the share's `scripts/`, run it with `STEP` `preview` or `bake` (see its header), then
-  `node tools/art-glb.mjs room <share>/rooms/studio <out>` with `<out>` = the path of `public/scenes/rooms/studio.glb` without its extension (`GLTF_TRANSFORM_DIR`, `cwebp`).
+  `node tools/art-glb.mjs room <share>/rooms/<set> <out>` with `<out>` = the path of `public/scenes/rooms/<set>.glb` without its extension (`GLTF_TRANSFORM_DIR`, `cwebp`).
 
 **Projected rooms** (`rooms.ts`, `npm run rooms:bake`, `tools/rooms/`): the HDRI's 4k original cropped, blurred and
 tone mapped into a picture (at most 200 KB), put on a coarse floor/walls/cards grid. They look like the photograph;

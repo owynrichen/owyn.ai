@@ -26,6 +26,7 @@ FLOOR = -1.15  # he sits
 # per room: HDRI (Poly Haven asset), its turn as the page turns it, strength as fill, exposure of the atlas
 ROOMS = {
     "studio": {"hdri": "wooden_studio_01", "rotation": 0, "fill": 0.35, "exposure": 2.4},
+    "study": {"hdri": "wooden_lounge", "rotation": 126, "fill": 0.25, "exposure": 1.7},
 }
 
 rng = np.random.default_rng(7)
@@ -424,7 +425,121 @@ def studio():
     light("panel-right", "AREA", (1.4, 2.4, 1.3), 8, "ffb878", size=0.4, aim=(1.2, back, 0.1))
 
 
-BUILDERS = {"studio": studio}
+# ---- the study ----
+
+def picture(name, x, z, w, h, back, frame, canvas):
+    box(f"{name}-canvas", (w, 0.02, h), (x, back - 0.015, z), canvas)
+    t = 0.035
+    for dx, dz, sx, sz in ((0, h / 2, w + t * 2, t), (0, -h / 2, w + t * 2, t), (-w / 2 - t / 2, 0, t, h), (w / 2 + t / 2, 0, t, h)):
+        box(f"{name}-frame{dx}{dz}", (sx, 0.045, sz), (x + dx, back - 0.035, z + dz), frame, bevel=0.01)
+
+
+def books(name, x0, x1, y, z, tall=0.27):
+    """a row of books standing on z, some leaning, with gaps"""
+    colours = ["5a1e18", "1f3a34", "2a2f4a", "7a5a30", "3a2418", "8a7a5c", "4a1a2a", "24201c", "6a3a1c"]
+    mats = [bpy.data.materials.get(f"book{c}") or material(f"book{c}", c, 0.55, weave=0.15) for c in colours]
+    gold = bpy.data.materials.get("book-gilt") or material("book-gilt", "b8903c", 0.35, 0.8)
+    x, i = x0, 0
+    while x < x1 - 0.03:
+        w = float(rng.uniform(0.022, 0.052))
+        h = tall * float(rng.uniform(0.72, 1.0))
+        if rng.random() < 0.07:
+            x += 0.05
+            continue
+        box(f"{name}{i}", (w - 0.003, 0.17, h), (x + w / 2, y, z + h / 2), mats[int(rng.integers(len(mats)))], bevel=0.004, segments=1)
+        if rng.random() < 0.5:
+            box(f"{name}g{i}", (w - 0.006, 0.002, 0.014), (x + w / 2, y - 0.087, z + h * 0.78), gold)
+        x += w
+        i += 1
+
+
+def bookcase(name, x0, x1, back, wood, shelves):
+    mid, width = (x0 + x1) / 2, x1 - x0
+    top = FLOOR + 2.35
+    box(f"{name}-back", (width, 0.02, top - FLOOR), (mid, back - 0.02, (top + FLOOR) / 2), wood)
+    for x in (x0, x1):
+        box(f"{name}-side{x}", (0.045, 0.28, top - FLOOR), (x, back - 0.15, (top + FLOOR) / 2), wood, bevel=0.008)
+    box(f"{name}-cornice", (width + 0.1, 0.32, 0.07), (mid, back - 0.16, top), wood, bevel=0.015)
+    for i, z in enumerate(shelves):
+        box(f"{name}-shelf{i}", (width, 0.26, 0.032), (mid, back - 0.15, z), wood, bevel=0.005)
+
+
+def study():
+    panel = material("panelling", "7a5230", 0.45, grain=("4e3018", (9, 1, 0.7), 2.6))
+    wood = material("case", "4a2a16", 0.35, grain=("2a160a", (7, 7, 0.8), 3))
+    trim = material("trim", "3a2212", 0.35)
+    floor = material("floor", "6b4426", 0.35, grain=("3b2414", (0.6, 9, 1), 3.2))
+    rug = material("rug", "4a1e1c", 0.98, weave=0.5)
+    brass = material("brass", "a8823c", 0.28, 1.0)
+    back = 3.0
+    unseen(box("floor", (5.4, 4.9, 0.04), (0, 0.6, FLOOR - 0.02), floor))
+    unseen(box("rug", (2.4, 1.6, 0.012), (0.1, 1.2, FLOOR + 0.006), rug, bevel=0.004))
+    for side in (-1, 1):
+        unseen(box(f"side{side}", (0.06, 4.9, 3.0), (side * 2.7, 0.6, FLOOR + 1.5), panel))
+    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), trim))
+    box("back", (5.4, 0.06, 3.0), (0, back + 0.03, FLOOR + 1.5), panel)
+    # panel mouldings and a chair rail, so the plain wall behind him has depth
+    for i in range(-2, 3):
+        box(f"stile{i}", (0.05, 0.025, 1.9), (i * 0.34, back - 0.012, 0.45), trim, bevel=0.01)
+    box("rail", (5.2, 0.05, 0.07), (0, back - 0.025, -0.5), trim, bevel=0.015)
+    picture("landscape", 0.0, 0.74, 0.62, 0.4, back - 0.02, brass, material("oils", "4a5a48", 0.5, grain=("b08a50", (1.5, 1, 3), 2.2)))
+    # the bookcase to the left
+    bookcase("case", -1.72, -0.56, back, wood, (-0.66, -0.3, 0.06, 0.42, 0.78))
+    books("low", -1.68, -0.6, back - 0.15, -0.644, 0.3)
+    books("mid", -1.68, -0.86, back - 0.15, -0.284, 0.29)
+    books("eye", -1.0, -0.6, back - 0.15, 0.076, 0.3)
+    books("top", -1.68, -0.9, back - 0.15, 0.436, 0.29)
+    books("over", -1.5, -0.6, back - 0.15, 0.796, 0.28)
+    place("mantel_clock_01", (-1.2, back - 0.17, 0.076), height=0.26, tris=3000)
+    place("brass_vase_01", (-0.72, back - 0.17, -0.284), height=0.24, tris=1500)
+    place("brass_vase_01", (-0.72, back - 0.17, 0.436), height=0.18, tris=1200)
+    # the window to the right, afternoon light through it
+    sky = material("sky", "ffe6c0", 1, emit="ffdcae", strength=1.5)
+    wx, wz, ww, wh = 1.02, 0.2, 0.66, 1.05
+    box("pane", (ww, 0.01, wh), (wx, back - 0.012, wz), sky)
+    frame = material("frame", "d8cdb8", 0.4)
+    for dx in (-ww / 2, 0, ww / 2):
+        box(f"mullion{dx}", (0.035 if dx == 0 else 0.06, 0.06, wh), (wx + dx, back - 0.04, wz), frame, bevel=0.008)
+    for dz in (-wh / 2, -wh / 6, wh / 6, wh / 2):
+        box(f"transom{dz}", (ww, 0.055, 0.03 if abs(dz) < wh / 2 else 0.07), (wx, back - 0.04, wz + dz), frame, bevel=0.006)
+    box("sill", (ww + 0.16, 0.16, 0.035), (wx, back - 0.09, wz - wh / 2 - 0.035), frame, bevel=0.01)
+    drape("curtain", 1.32, 1.66, FLOOR, 1.15, back - 0.14, 4, 0.045, material("velvet-green", "23382c", 0.95, weave=0.25), gather=0.35, waist=-0.25)
+    cyl("pole", 0.016, 1.2, (1.15, back - 0.14, 1.16), brass, rot=(0, 90, 0), sides=10)
+    # a reading chair and a side table with the lamp
+    place("mid_century_lounge_chair", (1.12, 2.3, FLOOR), height=0.9, turn=-28, tris=7000)
+    place("side_table_tall_01", (-1.0, 2.25, FLOOR), height=0.66, tris=2500)
+    lamp(-1.0, 2.25, -0.2, 0.13, power=12, floor_stand=False)
+    cyl("lamp-foot", 0.035, 0.22, (-1.0, 2.25, -0.38), brass)
+    lamp(1.85, 2.6, 0.45, 0.16, power=20)
+    place("potted_plant_02", (-2.0, 2.3, FLOOR), height=1.2, tris=6000)
+    light("window", "AREA", (wx, back - 0.2, wz + 0.1), 26, "ffd8a8", size=0.7, aim=(-0.4, 1.0, -0.5))
+    light("front", "AREA", (-1.2, -0.4, 1.0), 26, "ffdcb8", size=1.4, aim=(0, 2.5, -0.4))
+    light("down", "AREA", (-1.1, 2.3, 1.4), 10, "ffc888", size=0.4, aim=(-1.15, back, -0.1))
+    light("centre", "AREA", (0.0, 2.3, 1.4), 7, "ffd0a0", size=0.4, aim=(0, back, 0.5))
+
+
+def drape(name, x0, x1, z0, z1, y, folds, depth, mat, gather=0.0, waist=0.0):
+    """a hanging cloth in folds, facing the camera; `gather` narrows it at height `waist` (a tie-back)"""
+    nx, nz = folds * 12, 40
+    bm = bmesh.new()
+    grid = []
+    mid = (x0 + x1) / 2
+    for j in range(nz + 1):
+        z = z0 + (z1 - z0) * j / nz
+        g = 1 - gather * math.exp(-((z - waist) / 0.22) ** 2)
+        row = []
+        for i in range(nx + 1):
+            t = i / nx
+            phase = t * folds * 2 * math.pi + 0.6 * math.sin(z * 2.3 + t * 5)
+            row.append(bm.verts.new((mid + (x0 + (x1 - x0) * t - mid) * g, y + depth * math.sin(phase) + depth * 0.3 * math.sin(phase * 2.3), z)))
+        grid.append(row)
+    for j in range(nz):
+        for i in range(nx):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    return mesh_object(name, bm, mat)
+
+
+BUILDERS = {"studio": studio, "study": study}
 
 
 def world(sc, cfg):
@@ -571,7 +686,11 @@ def bake(size=2048, samples=192):
 
 
 was = bpy.context.window.scene
+if bpy.data.filepath:
+    bpy.ops.wm.save_mainfile()
 try:
     result = {"build": build, "preview": lambda: (build(), preview())[1], "bake": bake}[STEP]()
 finally:
     bpy.context.window.scene = was
+    if bpy.data.filepath:
+        bpy.ops.wm.save_mainfile()

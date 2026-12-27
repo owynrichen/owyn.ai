@@ -2,7 +2,6 @@ Room pictures (src/scenedebug/rooms.ts), cropped, blurred and tone mapped from H
 (https://polyhaven.com), licensed CC0 1.0 (public domain): no attribution required, credited here anyway.
 Written by `npm run rooms:bake` from config/rooms.json. Authors: see ../hdri/NOTICE.
 
-study.webp      https://polyhaven.com/a/wooden_lounge
 hangar.webp     https://polyhaven.com/a/small_hangar_02
 
 Modelled rooms (tools/blender/rooms.py, baked in Blender, lit partly by the named HDRI; CC0 Poly Haven models, the
@@ -12,3 +11,5 @@ studio.webp, studio.glb  HDRI wooden_studio_01; models boombox, potted_plant_02,
 pa32.glb  Piper PA-32-260 N563VW, the hangar's plane: modelled for owyn.ai from published dimensions
           (tools/blender/plane_pa32.py; docs/art/plane.md). No third-party model, drawing or photo pixels.
           hangar.webp has the photographed plane painted out (tools/rooms/patches/hangar.webp).
+study.webp, study.glb    HDRI wooden_lounge; models mid_century_lounge_chair, mantel_clock_01, brass_vase_01, potted_plant_02,
+                         side_table_tall_01
