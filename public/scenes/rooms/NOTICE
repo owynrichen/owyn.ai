@@ -1,17 +1,15 @@
-Room pictures (src/scenedebug/rooms.ts), cropped, blurred and tone mapped from HDRIs by Poly Haven
-(https://polyhaven.com), licensed CC0 1.0 (public domain): no attribution required, credited here anyway.
-Written by `npm run rooms:bake` from config/rooms.json. Authors: see ../hdri/NOTICE.
+Rooms (tools/blender/rooms.py, baked in Blender, lit partly by the named HDRI): HDRIs and models by Poly Haven
+(https://polyhaven.com), licensed CC0 1.0 (public domain): no attribution required, credited here anyway; the rest
+made for owyn.ai. HDRI authors: see ../hdri/NOTICE.
 
-hangar.webp     https://polyhaven.com/a/small_hangar_02
-
-Modelled rooms (tools/blender/rooms.py, baked in Blender, lit partly by the named HDRI; CC0 Poly Haven models, the
-rest made for owyn.ai):
-studio.webp, studio.glb  HDRI wooden_studio_01; models boombox, potted_plant_02, potted_plant_04, side_table_tall_01
-
-pa32.glb  Piper PA-32-260 N563VW, the hangar's plane: modelled for owyn.ai from published dimensions
-          (tools/blender/plane_pa32.py; docs/art/plane.md). No third-party model, drawing or photo pixels.
-          hangar.webp has the photographed plane painted out (tools/rooms/patches/hangar.webp).
-study.webp, study.glb    HDRI wooden_lounge; models mid_century_lounge_chair, mantel_clock_01, brass_vase_01, potted_plant_02,
-                         side_table_tall_01
-rembrandt.webp, rembrandt.glb  HDRI christmas_photo_studio_01; models wooden_candlestick, book_encyclopedia_set_01, brass_goblets
-royal.webp, royal.glb  HDRI music_hall_01; no third-party models
+studio.webp, studio.glb        HDRI wooden_studio_01; models boombox, potted_plant_02, potted_plant_04,
+                               side_table_tall_01
+study.webp, study.glb          HDRI wooden_lounge; models mid_century_lounge_chair, mantel_clock_01, brass_vase_01,
+                               potted_plant_02, side_table_tall_01
+rembrandt.webp, rembrandt.glb  HDRI christmas_photo_studio_01; models wooden_candlestick, book_encyclopedia_set_01,
+                               brass_goblets
+royal.webp, royal.glb          HDRI music_hall_01; no third-party models
+hangar.webp, hangar.glb        HDRI small_hangar_02; models metal_tool_chest, barrel_03, ladder_sectioned_01,
+                               wooden_crate_02, old_tyre. The plane is Owyn's Piper PA-32-260 N563VW, modelled for
+                               owyn.ai from published dimensions (tools/blender/plane_pa32.py; docs/art/plane.md): no
+                               third-party model, drawing or photo pixels.

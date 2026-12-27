@@ -18,7 +18,7 @@ Live at <https://owyn.ai>.
   ([tools](docs/architecture/tools.md)).
 
 **The face**
-- Optional [rooms](docs/architecture/client.md#rooms) behind the head (`?preset=musicstudio|study|hangar`; the studio is modelled in Blender, and so is the [plane](docs/art/plane.md) in the hangar), lit to match an HDRI, with a little parallax.
+- Optional [rooms](docs/architecture/client.md#rooms) behind the head (`?preset=musicstudio|study|hangar|rembrandt|royal`), modelled and light-baked in Blender (the hangar with a [model of his plane](docs/art/plane.md)), lit to match an HDRI, with a little parallax.
 - A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are on ([client](docs/architecture/client.md#expressions)). The scene editor shows and adjusts [where each face movement pulls](docs/architecture/client.md#face-pulls).
 - Tone that follows what the visitor says (glad, gentle, calm), in words, voice and expression; text only, nothing stored ([mood and tone](docs/architecture/session-protocol.md#visitor-mood-and-tone)).
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
@@ -58,7 +58,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `src/` | Browser client (Vite, TypeScript, three.js) |
 | `server/` | Session server (`server/src`) and its tests |
 | `shared/` | Session protocol and types used by both |
-| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and rooms (`tools/blender/rooms.py`, `npm run rooms:bake`); all versioned and cached ([Asset caching](docs/architecture/client.md#asset-caching)) |
+| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and rooms (`tools/blender/rooms.py`); all versioned and cached ([Asset caching](docs/architecture/client.md#asset-caching)) |
 | `config/` | Guardrails, tool prompt and default persona |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |

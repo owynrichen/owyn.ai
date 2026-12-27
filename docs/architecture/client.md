@@ -1163,7 +1163,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
   | `env` | What | Size |
   | --- | --- | --- |
   | `studio_small_09`, `soft` | neutral photo studios (soft is low contrast) | 512×256, ~0.4 MB |
-  | `study` | warm wooden lounge | 1024×512, 1.6 MB |
+  | `study` | warm wooden lounge | 260 KB mesh + 330 KB atlas |
   | `music` | wooden studio with gear (Poly Haven has no recording studio); dark | 1024×512, 1.6 MB |
   | `hangar` | hangar with a small plane | 1024×512, 1.7 MB |
   | `airfield` | disused airfield, clear day | 1024×512, 1.4 MB |
@@ -1215,15 +1215,15 @@ Surroundings behind him instead of a blurred environment: `?preset=musicstudio |
 **room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
 default is unchanged.
 
-| Room | Kind | HDRI (reflections, fill) | Behind him | Download |
-| --- | --- | --- | --- | --- |
-| `musicstudio` | modelled | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
-| `study` | modelled | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 260 KB mesh + 330 KB atlas |
-| `rembrandt` (the preset of that name) | modelled | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | see `public/scenes/rooms/` |
-| `royal` (the preset of that name) | modelled | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | see `public/scenes/rooms/` |
-| `hangar` | projected (interim), with a model | `hangar` | the hangar photograph, its plane painted out, and a model of N563VW | 53 KB + 160 KB plane |
+| Room | HDRI (reflections, fill) | Behind him | Download |
+| --- | --- | --- | --- |
+| `musicstudio` | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
+| `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 260 KB mesh + 330 KB atlas |
+| `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
+| `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 240 KB atlas |
+| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 240 KB atlas |
 
-**Modelled rooms** (`tools/blender/rooms.py`, on the art PC):
+Each is a set modelled and light-baked in Blender (`tools/blender/rooms.py`, on the art PC):
 
 ```mermaid
 flowchart LR
@@ -1233,25 +1233,25 @@ flowchart LR
 ```
 
 - The origin is between his eyes. About 30,000 triangles, one draw, no lights or shadows at run time (22 MB of GPU
-  memory for the atlas). Only what the narrow lens can see takes atlas space; the floor, side walls and ceiling just
+  memory for the atlas). Only what the narrow lens can see takes atlas space (a material can ask for more or less of it, `texel`); the floor, side walls and ceiling just
   bounce light in the bake.
 - `roomview.ts` draws the room with the page's camera into a half-size target, blurs it (40-tap disk, `blur` degrees in
   `config/rooms.json`) and uses that as `scene.background`, so the depth of field and the parallax are live.
 - Rebuild: copy `rooms.py` to the share's `scripts/`, run it with `STEP` `preview` or `bake` (see its header), then
   `node tools/art-glb.mjs room <share>/rooms/<set> <out>` with `<out>` = the path of `public/scenes/rooms/<set>.glb` without its extension (`GLTF_TRANSFORM_DIR`, `cwebp`).
 
-**Projected rooms** (`rooms.ts`, `npm run rooms:bake`, `tools/rooms/`): the HDRI's 4k original cropped, blurred and
-tone mapped into a picture (at most 200 KB), put on a coarse floor/walls/cards grid. They look like the photograph;
-they go when their sets are modelled. A projected room may have a `prop`: a model standing on its floor, placed by
-`yaw`, `distance` and `heading`, loaded with the room (the room shows without it if it fails). The hangar's is Owyn's
-plane ([the plane](../art/plane.md)); a part of a picture can be repainted (`tools/rooms/patches/<id>.webp`).
+- A shiny set (the hangar: `glossy`) bakes its reflections as the camera sees them.
+- The script saves the Blender file as `source/rooms.blend` on the share and switches back to the scene that was open.
+  The Mac's NAS mount can serve the previous bake for a minute after Blender writes it: check `atlas.png`'s time before
+  packing.
 
-Both: loaded after the head, only when chosen. In a room the camera drifts a little, idle and toward the pointer
+Loaded after the head, only when chosen. In a room the camera drifts a little, idle and toward the pointer
 (setting `parallax`; off with reduced motion); `roomlight` dims the room without touching the light on his face. A phone
 in portrait sees only a narrow strip around the head. Credits: `public/scenes/rooms/NOTICE`.
 
-**Cost** (headless Chrome, `tier=mid`, uncapped on a busy dev Mac, 2026-12-27, two runs): the studio 147-176 fps at
-1280x720 against 196-273 for `plain`; 185-199 against 152-192 at 390x844@3. No real phone measured.
+**Cost** (headless Chrome, `tier=mid`, uncapped on a busy dev Mac, 2026-12-27): `rembrandt`, `royal` and `hangar`
+drew at 310-390 fps at 1280x720 against 340-390 for `plain`, and 240-250 against 260-270 at 390x844@3. No real phone
+measured.
 
 **Preset format** (`src/scenedebug/preset.ts`, validated by `parsePreset`, which clamps numbers and rejects unknown
 types, bad colours, duplicate ids and unknown HDRIs):

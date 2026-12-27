@@ -89,11 +89,8 @@ describe('avatar', { timeout: 30000 }, () => {
     const a = await make();
     const host = a.sceneDebugHost();
     const framed = host.camera.position.clone();
-    const reframed = vi.fn();
-    host.onFraming(reframed);
     resize();
-    expect(reframed).toHaveBeenCalled();
-    expect(host.restCamera()).toEqual(framed);
+    expect(host.camera.position).toEqual(framed);
     Object.assign(window, { innerWidth: 800, innerHeight: 600 });
     window.dispatchEvent(new MouseEvent('pointermove', { clientX: 800, clientY: 300 }));
     frames(30);
@@ -101,7 +98,6 @@ describe('avatar', { timeout: 30000 }, () => {
     host.setRoomShown(true);
     frames(120);
     expect(host.camera.position.x - framed.x).toBeGreaterThan(0.012);
-    expect(host.restCamera().x).toBe(framed.x);
     const drawn = vi.fn();
     host.onRender(drawn);
     frames(1);

@@ -20,10 +20,8 @@
     "model": "royal", "blur": 0.3
   },
   "hangar": {
-    "label": "Hangar with his Cherokee Six",
+    "label": "Hangar (modelled) with his Cherokee Six",
     "hdri": "hangar", "rotation": 104, "intensity": 0.45,
-    "exposure": 0.7, "blur": 0.3,
-    "floor": 1.6, "ceil": 5, "wall": 22, "cards": [],
-    "prop": { "url": "/scenes/rooms/pa32.glb", "yaw": 4.5, "distance": 16.5, "heading": 100 }
+    "model": "hangar", "blur": 0.2
   }
 }

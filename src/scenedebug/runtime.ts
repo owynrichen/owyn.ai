@@ -4,12 +4,10 @@
 import { asset } from '../assets';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type { Lighting } from '../lighting';
 import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
-import { ROOMS, propPlacement, roomGeometry, roomUrl, type Room } from './rooms';
+import { ROOMS } from './rooms';
 import { loadModel, RoomView } from './roomview';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
 
@@ -28,11 +26,8 @@ export type SceneDebugHost = {
   setPose?: import('../avatar').Avatar['setPose'];
   /** the page's settings, for the hair and beard sliders */
   settings?: Settings;
-  /** for rooms: where the camera sits with the view at rest, a call on every re-framing, and the parallax sway */
-  restCamera?: () => THREE.Vector3;
-  onFraming?: (fn: () => void) => void;
+  /** for rooms: the parallax sway, the point between his eyes, and a call before each frame is drawn */
   setRoomShown?: (on: boolean) => void;
-  /** for modelled rooms: the point between his eyes, and a call before each frame is drawn */
   eyePoint?: () => THREE.Vector3;
   onRender?: (fn: () => void) => void;
 };
@@ -76,16 +71,12 @@ export class SceneRuntime {
   private gradient: THREE.CanvasTexture | null = null;
   private envSeq = 0;
   private roomSeq = 0;
-  private roomMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
-  private plates = new Map<string, Promise<THREE.Texture>>();
   private roomView: RoomView | null = null;
-  private props = new Map<string, Promise<THREE.Group>>();
 
   constructor(readonly host: SceneDebugHost) {
     this.studioEnv = host.lighting.baseEnv;
     this.backdropGroup.name = 'scenedebug-backdrops';
     host.scene.add(this.backdropGroup);
-    host.onFraming?.(() => this.placeRoom());
     host.settings?.on('roomlight', () => this.lightRoom());
     host.onRender?.(() => this.roomView?.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre()));
   }
@@ -352,105 +343,25 @@ export class SceneRuntime {
 
   // ---- rooms ----
 
-  private loadPlate(id: string) {
-    let p = this.plates.get(id);
-    if (!p) {
-      p = new THREE.TextureLoader().loadAsync(asset(roomUrl(id))).then((t) => {
-        t.colorSpace = THREE.SRGBColorSpace;
-        return t;
-      });
-      this.plates.set(id, p);
-      p.catch(() => this.plates.delete(id));
-    }
-    return p;
-  }
-
-  private loadProp(url: string) {
-    let p = this.props.get(url);
-    if (!p) {
-      p = new GLTFLoader()
-        .setMeshoptDecoder(MeshoptDecoder)
-        .loadAsync(asset(url))
-        .then(({ scene }) => {
-          scene.traverse((o) => {
-            if (!(o instanceof THREE.Mesh)) return;
-            const m = o.material as THREE.MeshStandardMaterial;
-            // the contact shadow is flat black paint on the floor: no lighting
-            if (m.name === 'shadow') {
-              o.material = new THREE.MeshBasicMaterial({ name: 'shadow', color: 0x000000, map: m.map, transparent: true, depthWrite: false });
-              m.dispose();
-            } else m.userData.colour = m.color.clone();
-          });
-          return scene;
-        });
-      this.props.set(url, p);
-      p.catch(() => this.props.delete(url));
-    }
-    return p;
-  }
-
   /** puts the room behind him (null = none); what was there stays until its files have loaded */
   async setRoom(id: string | null) {
     const seq = ++this.roomSeq;
     const room = id ? ROOMS[id] : null;
     if (id && !room) throw new Error(`unknown room ${id}`);
-    const model = room?.model ? await loadModel(id!) : null;
-    const plate = room && !room.model ? (room as Room) : null;
-    const [map, prop] = await Promise.all([
-      plate ? this.loadPlate(id!) : null,
-      // the room shows without it if it can't be had
-      plate?.prop ? this.loadProp(plate.prop.url).catch((e) => (console.warn(`room ${id}: no model`, e), null)) : null,
-    ]);
+    const model = id ? await loadModel(id) : null;
     if (seq !== this.roomSeq) return;
     this.roomView?.dispose(this.host.scene);
     this.roomView = null;
-    if (this.roomMesh) {
-      this.roomMesh.removeFromParent();
-      this.roomMesh.geometry.dispose();
-      this.roomMesh.material.dispose();
-      this.roomMesh = null;
-    }
     this.room = id;
     if (model) {
       this.roomView = new RoomView(model, room!.blur);
       this.lightRoom();
     }
-    if (id && map) {
-      const g = roomGeometry(room as Room);
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
-      geometry.setAttribute('uv', new THREE.BufferAttribute(g.uvs, 2));
-      geometry.setIndex(g.index);
-      // the picture is already tone mapped
-      this.roomMesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide }));
-      this.roomMesh.name = `room:${id}`;
-      this.roomMesh.frustumCulled = false;
-      if (prop) {
-        const at = propPlacement(ROOMS[id] as Room);
-        prop.position.set(...at.position);
-        prop.rotation.y = at.rotation;
-        this.roomMesh.add(prop);
-      }
-      this.host.scene.add(this.roomMesh);
-      this.placeRoom();
-      this.lightRoom();
-    }
     this.host.setRoomShown?.(!!id);
   }
 
-  /** the capture point is the camera at rest, so from there the room looks as the HDRI does */
-  private placeRoom() {
-    this.roomMesh?.position.copy(this.host.restCamera?.() ?? this.host.camera.position);
-  }
-
   private lightRoom() {
-    const light = this.host.settings?.num('roomlight') ?? 1;
-    this.roomMesh?.material.color.setScalar(light);
-    this.roomView?.material.color.setScalar(light);
-    this.roomMesh?.traverse((o) => {
-      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
-      if (m?.userData.colour) m.color.copy(m.userData.colour as THREE.Color).multiplyScalar(light);
-    });
+    this.roomView?.material.color.setScalar(this.host.settings?.num('roomlight') ?? 1);
   }
 
   // ---- backdrops ----

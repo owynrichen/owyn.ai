@@ -92,44 +92,19 @@ const camEnvStub = () => {
 describe('rooms', () => {
   const map = () => new THREE.Texture<HTMLImageElement>();
 
-  it('stands behind him once its picture has loaded, follows the framing and goes with the next preset', async () => {
+  it('turns on with its preset, goes with the next one and keeps only the last asked for', async () => {
     const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
-    const settings = new Settings();
-    let framing = () => {};
-    const at = new THREE.Vector3(0, 0.1, 1);
     const shown = vi.fn();
-    const w = world({ settings, restCamera: () => at, onFraming: (f) => (framing = f), setRoomShown: shown });
+    const w = world({ setRoomShown: shown });
     const rt = new SceneRuntime(w.host);
     rt.capture();
     await rt.apply(BUILTIN_PRESETS.hangar!);
-    const mesh = () => w.scene.getObjectByName('room:hangar') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
     expect(load).toHaveBeenCalledWith('/scenes/rooms/hangar.webp');
-    expect(mesh().material.map!.colorSpace).toBe(THREE.SRGBColorSpace);
-    expect(mesh().position).toEqual(at);
     expect(shown).toHaveBeenLastCalledWith(true);
     expect(rt.snapshot().scene.room).toBe('hangar');
-    at.z = 2;
-    framing();
-    expect(mesh().position.z).toBe(2);
-    settings.set('roomlight', 0.5);
-    expect(mesh().material.color.r).toBeCloseTo(0.5);
     await rt.apply(BUILTIN_PRESETS.plain!);
-    expect(mesh()).toBeUndefined();
     expect(shown).toHaveBeenLastCalledWith(false);
     expect(rt.snapshot().scene.room).toBeUndefined();
-    await rt.apply(BUILTIN_PRESETS.hangar!);
-    expect(load).toHaveBeenCalledTimes(1);
-  });
-
-  it('keeps only the last one asked for, and retries a picture that failed', async () => {
-    const w = world();
-    const rt = new SceneRuntime(w.host);
-    rt.capture();
-    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockRejectedValueOnce(new Error('404')).mockImplementation(async () => map());
-    await expect(rt.setRoom('hangar')).rejects.toThrow('404');
-    await rt.setRoom('hangar');
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(w.scene.getObjectByName('room:hangar')!.position).toEqual(w.camera.position);
     const first = rt.setRoom('study');
     await rt.setRoom(null);
     await first;
@@ -137,7 +112,7 @@ describe('rooms', () => {
     await expect(rt.setRoom('attic')).rejects.toThrow('unknown room');
   });
 
-  it('draws a modelled room into a blurred background before each frame, and takes it away again', async () => {
+  it('draws a room into a blurred background before each frame, and takes it away again', async () => {
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
     const settings = new Settings();
     let frame = () => {};
@@ -165,28 +140,6 @@ describe('rooms', () => {
     await rt.setRoom(null);
     expect(w.scene.background).toBe(before);
     expect(rt.room).toBeNull();
-  });
-
-  it("stands the room's plane in it, dimmed with it, and shows the room when the plane can't be had", async () => {
-    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
-    const paint = new THREE.MeshStandardMaterial({ name: 'paint', color: 0xffffff });
-    const shadow = new THREE.MeshStandardMaterial({ name: 'shadow' });
-    const plane = new THREE.Group().add(new THREE.Mesh(new THREE.PlaneGeometry(), paint), new THREE.Mesh(new THREE.PlaneGeometry(), shadow));
-    const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockRejectedValueOnce(new Error('404')).mockResolvedValue({ scene: plane } as never);
-    const settings = new Settings();
-    const w = world({ settings });
-    const rt = new SceneRuntime(w.host);
-    rt.capture();
-    await rt.setRoom('hangar');
-    expect(w.scene.getObjectByName('room:hangar')!.children).toEqual([]);
-    await rt.setRoom(null);
-    await rt.setRoom('hangar');
-    expect(load).toHaveBeenLastCalledWith('/scenes/rooms/pa32.glb');
-    expect(w.scene.getObjectByName('room:hangar')!.children).toEqual([plane]);
-    expect(plane.position.y).toBe(-1.6);
-    expect((plane.children[1] as THREE.Mesh).material).toBeInstanceOf(THREE.MeshBasicMaterial);
-    settings.set('roomlight', 0.5);
-    expect(paint.color.r).toBeCloseTo(0.5);
   });
 
   it('is picked in the editor\'s Scene section', async () => {

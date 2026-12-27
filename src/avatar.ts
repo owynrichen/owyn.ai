@@ -225,7 +225,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const pointer = new THREE.Vector2();
   let roomShown = false;
   let parallax = true;
-  let framingHook: () => void = () => {};
   let renderHook: () => void = () => {};
   const onPointer = (ev: PointerEvent) => pointer.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2).clampScalar(-1, 1);
   window.addEventListener('pointermove', onPointer, { passive: true });
@@ -568,7 +567,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     camera.position.copy(framed);
     camera.lookAt(aim);
     camera.updateProjectionMatrix();
-    framingHook();
   }
   const ro = new ResizeObserver(onResize);
   ro.observe(container);
@@ -751,8 +749,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     sceneDebugHost() {
       return {
         renderer, scene, camera, lighting, version, studio, headBox: () => headBox,
-        restCamera: () => rest,
-        onFraming: (fn: () => void) => void (framingHook = fn),
         setRoomShown: (on: boolean) => void (roomShown = on),
         eyePoint: () => eyeMid,
         onRender: (fn: () => void) => void (renderHook = fn),

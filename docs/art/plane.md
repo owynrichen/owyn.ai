@@ -29,20 +29,14 @@ shared: nothing else in the open file is touched), and `tools/blender/plane_view
 
 - About 30,000 triangles, plain materials; the only texture is the floor's contact shadow (256 px).
 - Nose toward glTF +Z, +y up, metres, origin on the floor under the main wheels. It sits 5.8° nose up.
-- Web file: `public/scenes/rooms/pa32.glb`, 160 KB.
 
 Rebuild: copy both scripts to the share's `scripts/`, run them on the art PC with `SHARE` set (`SAVE=True` also writes
-`source/plane-pa32-scene.blend`), then
-
-```bash
-npx @gltf-transform/cli@4 optimize <share>/export/models/pa32.raw.glb public/scenes/rooms/pa32.glb \
-  --compress meshopt --texture-compress webp --palette false --simplify false
-```
+`source/plane-pa32-scene.blend`, which the hangar set reads). Then rebuild the hangar (below).
 
 ## In the room
 
-The hangar is the HDRI's photograph, which had another plane in it. That one is painted out:
-`tools/rooms/patches/hangar.webp` is the part behind it, filled in once with the image-editing model on the art PC
-(FLUX klein, from the CC0 picture only), and `npm run rooms:bake` lays it over the picture. The room's `prop` in
-`config/rooms.json` places the model (`yaw`, `distance`, `heading`). It is lit by the page's lights and the hangar
-HDRI, and casts no real shadow. It is sharper than the blurred picture behind it.
+The hangar is a modelled [room](../architecture/client.md#rooms): `tools/blender/rooms.py` copies the plane's objects
+from `source/plane-pa32-scene.blend` into the set (leaving out its painted-on shadow) and bakes both into one mesh, so
+it has real contact shadows and the room's depth of field. Two things the bake corrects, which a double-sided render
+doesn't show: many of the plane's faces are wound inward (they are turned to the camera), and the far skin of the thin
+fin and wings is dropped, as it would flicker through.

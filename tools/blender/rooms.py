@@ -14,6 +14,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 SHARE = globals()["SHARE"]
 ROOM = globals().get("ROOM", "studio")
@@ -29,6 +30,7 @@ ROOMS = {
     "study": {"hdri": "wooden_lounge", "rotation": 126, "fill": 0.25, "exposure": 1.7},
     "rembrandt": {"hdri": "christmas_photo_studio_01", "rotation": -90, "fill": 0.06, "exposure": 2.0},
     "royal": {"hdri": "music_hall_01", "rotation": -130, "fill": 0.12, "exposure": 1.4},
+    "hangar": {"hdri": "small_hangar_02", "rotation": 104, "fill": 0.5, "exposure": 0.9, "glossy": True},
 }
 
 rng = np.random.default_rng(7)
@@ -700,7 +702,118 @@ def royal():
     light("top", "AREA", (0.6, 2.0, 1.55), 10, "ffc880", size=0.5, aim=(0.7, 2.7, -0.1))
 
 
-BUILDERS = {"studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal}
+# ---- the hangar, with N563VW (owyn-wkk.24) ----
+
+def aircraft(loc, heading):
+    """his Cherokee Six as tools/blender/plane_pa32.py built it, copied in; its painted-on shadow is left out"""
+    with bpy.data.libraries.load(f"{SHARE}/source/plane-pa32-scene.blend") as (have, want):
+        want.objects = [n for n in have.objects if n.startswith("plane-") and n != "plane-cam"]
+    pivot = link(bpy.data.objects.new("n563vw", None))
+    pivot.location = loc
+    pivot.rotation_euler = (0, 0, math.radians(-heading))
+    for o in want.objects:
+        link(o)
+        if not o.parent:
+            o.parent = pivot
+        if o.type == "MESH":
+            for m in o.data.materials:
+                # many of its faces are wound either way: the bake turns them to the camera
+                m["texel"], m["face_camera"] = 3.0, True
+
+
+def texel(m, k):
+    """how much of the atlas a material's surfaces get, against their size"""
+    m["texel"] = k
+    return m
+
+
+def hangar():
+    floor_z = -1.6  # standing
+    concrete = texel(material("concrete", "8a8880", 0.42, grain=("7a7870", (0.6, 0.6, 1), 1.1)), 0.7)
+    sheet = texel(material("sheet", "9aa0a2", 0.45, 0.4, weave=0.08), 0.7)
+    block = texel(material("block", "b9b4a6", 0.9, weave=0.2), 0.7)
+    steel = material("steel", "6a2a20", 0.45, 0.5)
+    roof = texel(material("roof", "565a5c", 0.7), 0.5)
+    paint = material("line", "d0a018", 0.5)
+    red = material("chest-red", "8a1a14", 0.3, 0.3)
+    dark = material("rubber", "101012", 0.6)
+    lamp_glass = material("highbay", "fff4e0", 1, emit="fff0d8", strength=14)
+    sky = texel(material("outside", "cfe0f0", 1, emit="d6e6fa", strength=3.2), 0.3)
+    tarmac = texel(material("apron", "8a8880", 0.8, emit="9a9890", strength=0.7), 0.3)
+    far = texel(material("treeline", "2c4030", 1, emit="34483a", strength=0.6), 0.3)
+    back = 26.0
+    box("floor", (24, 23, 0.1), (0, 15.5, floor_z - 0.05), concrete)
+    box("line", (0.14, 20, 0.012), (-1.6, 16, floor_z + 0.006), paint)
+    box("line-cross", (9, 0.14, 0.012), (2.6, 9.5, floor_z + 0.006), paint)
+    unseen(box("floor-front", (24, 8, 0.1), (0, 0, floor_z - 0.05), concrete))
+    unseen(box("roof", (24, 31, 0.1), (0, 11, floor_z + 8.2), roof))
+    for side in (-1, 1):
+        unseen(box(f"side{side}", (0.2, 31, 8.2), (side * 12, 11, floor_z + 4.1), sheet))
+    # the far end: block to head height, sheet above, the big door open to the apron on the right
+    door0, door1, head = -1.0, 9.0, floor_z + 4.6
+    for x0, x1 in ((-12, door0), (door1, 12)):
+        mid, w = (x0 + x1) / 2, x1 - x0
+        box(f"blockwall{x0}", (w, 0.3, 2.4), (mid, back, floor_z + 1.2), block)
+        box(f"sheetwall{x0}", (w, 0.2, 4.6), (mid, back, floor_z + 4.7), sheet)
+        for i in range(int(w / 0.6)):
+            box(f"rib{x0}{i}", (0.09, 0.08, 4.6), (x0 + 0.3 + i * 0.6, back - 0.14, floor_z + 4.7), sheet)
+    box("over-door", (door1 - door0, 0.2, 2.4), ((door0 + door1) / 2, back, head + 1.2), sheet)
+    for x in (door0, door1):
+        box(f"jamb{x}", (0.3, 0.4, 4.6), (x, back - 0.1, floor_z + 2.3), steel)
+    box("door-rail", (door1 - door0 + 0.6, 0.4, 0.25), ((door0 + door1) / 2, back - 0.1, head), steel)
+    box("sky", (16, 0.1, 8), (4, back + 6, floor_z + 4.5), sky)
+    box("apron", (16, 6, 0.05), (4, back + 3, floor_z - 0.06), tarmac)
+    for i in range(16):
+        r = 0.7 + 0.5 * float(rng.random())
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)
+        mesh_object(f"tree{i}", bm, far, (-3 + i * 1.0, back + 5.6, floor_z + r * 0.4))
+    # a row of high windows along the far wall, left
+    for i in range(4):
+        x = -10.2 + i * 2.3
+        box(f"win{i}", (1.6, 0.05, 0.9), (x, back - 0.22, floor_z + 3.6), sky)
+        for dx in (-0.8, 0, 0.8):
+            box(f"winbar{i}{dx}", (0.07, 0.08, 0.95), (x + dx, back - 0.26, floor_z + 3.6), steel)
+    # roof trusses, bay after bay
+    for y in (11.0, 16.0, 21.0, 25.4):
+        z = floor_z + 5.0
+        n = 14
+        low = [(-12 + 24 * i / n, y, z + 0.5 * math.sin(math.pi * i / n)) for i in range(n + 1)]
+        high = [(x, y, zz + 0.55 + 0.6 * math.sin(math.pi * i / n)) for i, (x, _, zz) in enumerate(low)]
+        for i in range(n):
+            rod(f"tl{y}{i}", low[i], low[i + 1], 0.07, steel, sides=6)
+            rod(f"th{y}{i}", high[i], high[i + 1], 0.07, steel, sides=6)
+            rod(f"tv{y}{i}", low[i], high[i], 0.045, steel, sides=5)
+            rod(f"td{y}{i}", low[i], high[i + 1], 0.04, steel, sides=5)
+    for y in (13.5, 18.5, 23):
+        for x in (-6, 0, 6):
+            cyl(f"highbay{x}{y}", 0.32, 0.22, (x, y, floor_z + 5.0), lamp_glass, sides=16, r2=0.14)
+            light(f"bay{x}{y}", "AREA", (x, y, floor_z + 4.8), 110, "fff0d8", size=0.6, aim=(x, y, floor_z))
+    for x in (-11.0, 11.0):
+        for y in (14.0, 21.0):
+            box(f"column{x}{y}", (0.35, 0.35, 7), (x, y, floor_z + 3.5), steel)
+    # the bench end of the hangar, left
+    chest_at = (-4.3, 13.0, floor_z)
+    place("metal_tool_chest", chest_at, height=1.35, turn=14, tris=3000)
+    place("barrel_03", (-5.6, 14.2, floor_z), height=0.95, tris=1500)
+    place("barrel_03", (-6.3, 13.6, floor_z), height=0.95, turn=70, tris=1500)
+    place("ladder_sectioned_01", (-7.4, 17.0, floor_z), height=2.9, turn=8, tris=2500)
+    place("wooden_crate_02", (-4.9, 18.0, floor_z), height=0.8, turn=20, tris=800)
+    box("bench", (2.6, 0.8, 0.09), (-6.2, 19.5, floor_z + 0.9), material("bench-top", "5a3a20", 0.5))
+    for x in (-7.4, -5.0):
+        for y in (19.2, 19.8):
+            box(f"bench-leg{x}{y}", (0.08, 0.08, 0.9), (x, y, floor_z + 0.45), dark)
+    box("locker", (1.5, 0.5, 1.9), (-8.6, 24.0, floor_z + 0.95), red, bevel=0.03)
+    for i in range(3):
+        place("old_tyre", (-3.2 - i * 0.08, 20.0, floor_z + i * 0.19), height=0.2, turn=i * 47, tris=900)
+    aircraft((3.5, 18.0, floor_z), 72)
+    light("door", "AREA", (4, back - 0.6, floor_z + 2.8), 900, "e4eeff", size=6, aim=(2, 8, floor_z))
+    light("key", "AREA", (-5, 7, floor_z + 4.6), 420, "ffe6c8", size=2.5, aim=(3, 15, floor_z + 1))
+    light("plane-fill", "AREA", (1.5, 10.5, 1.2), 110, "fff6ec", size=3, aim=(4, 18, floor_z + 1.3))
+    light("fill-front", "AREA", (3, 3, 2.0), 90, "f0f0ff", size=3, aim=(1, 16, -0.5))
+
+
+BUILDERS = {"studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal, "hangar": hangar}
 
 
 def world(sc, cfg):
@@ -754,10 +867,8 @@ def build():
     return {"objects": len(sc.collection.all_objects), "triangles": tris}
 
 
-def preview():
-    """the view from the page's camera (landscape), sharp, head left out"""
-    sc = room_scene()
-    cycles(sc, 48)
+def camera(sc):
+    """the page's camera (landscape)"""
     cam = sc.camera
     if not cam:
         cam = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
@@ -766,6 +877,13 @@ def preview():
     cam.rotation_euler = (math.radians(88), 0, 0)
     cam.data.sensor_fit = "VERTICAL"
     cam.data.angle = math.radians(28)
+
+
+def preview():
+    """the view from the page's camera (landscape), sharp, head left out"""
+    sc = room_scene()
+    cycles(sc, 48)
+    camera(sc)
     sc.render.resolution_x, sc.render.resolution_y = 960, 540
     sc.render.filepath = f"{OUT}/preview.png"
     bm = bmesh.new()
@@ -822,6 +940,33 @@ def bake(size=2048, samples=192):
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.normal_update()
+    turn = [bool(m.get("face_camera")) for m in me.materials]
+    eye = Vector((0, -0.55, 0))
+    bm.faces.ensure_lookup_table()
+    bm.verts.index_update()
+    thin = [f for f in bm.faces if turn[f.material_index]]
+    if thin:
+        # the far skin of a thin part (a fin is millimetres thick) would flicker through: drop what the plane itself
+        # hides, keeping the skin under its painted-on stripes and windows (another material, millimetres above)
+        tree = BVHTree.FromPolygons([v.co for v in bm.verts], [[v.index for v in f.verts] for f in thin])
+        hidden = []
+        for f in thin:
+            c = f.calc_center_median()
+            d = (eye - c).normalized()
+            start = c + d * 0.0005
+            while True:
+                at, _, i, _ = tree.ray_cast(start, d)
+                if at is None:
+                    break
+                if thin[i] != f and (thin[i].material_index == f.material_index or (at - c).length > 0.015):
+                    hidden.append(f)
+                    break
+                start = at + d * 0.0005
+        bmesh.ops.delete(bm, geom=hidden, context="FACES")
+    for f in bm.faces:
+        if turn[f.material_index] and f.normal.dot(eye - f.calc_center_median()) < 0:
+            f.normal_flip()
+    bm.normal_update()
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.y > 0.7], context="FACES")
     bm.to_mesh(me)
     bm.free()
@@ -832,6 +977,21 @@ def bake(size=2048, samples=192):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.0015)
     bpy.ops.object.mode_set(mode="OBJECT")
+    shares = [m.get("texel", 1.0) for m in me.materials]
+    if any(k != 1.0 for k in shares):
+        uv = me.uv_layers["atlas"].data
+        for f in me.polygons:
+            k = shares[f.material_index]
+            for i in f.loop_indices:
+                uv[i].uv = uv[i].uv * k
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(margin=0.0015, rotate=True)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    # shiny sets bake their reflections as the camera sees them, not as seen square on
+    camera(sc)
+    sc.render.bake.view_from = "ACTIVE_CAMERA" if ROOMS[ROOM].get("glossy") else "ABOVE_SURFACE"
     img = bpy.data.images.new(f"atlas-{ROOM}", size, size, alpha=True, float_buffer=True)
     for m in me.materials:
         node = m.node_tree.nodes.new("ShaderNodeTexImage")
