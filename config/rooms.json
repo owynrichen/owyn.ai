@@ -23,5 +23,11 @@
     "label": "Hangar (modelled) with his Cherokee Six",
     "hdri": "hangar", "rotation": 104, "intensity": 0.45,
     "model": "hangar", "blur": 0.2
+  },
+  "bridge": {
+    "label": "Under a bridge at night (modelled): cardboard shelter, fire in an oil drum",
+    "hdri": "night_bridge", "rotation": 0, "intensity": 0.5,
+    "model": "bridge", "blur": 0.25,
+    "fire": [0.5, -0.22, -1.5]
   }
 }

@@ -4,6 +4,7 @@ config/hdris.json (box-filtered from the .hdr originals to RGBE, RLE).
 
 studio_small_09.hdr          https://polyhaven.com/a/studio_small_09         Sergej Majboroda
 soft.hdr                     https://polyhaven.com/a/studio_small_08         Sergej Majboroda
+night_bridge.hdr             https://polyhaven.com/a/night_bridge            Sergej Majboroda
 study.hdr                    https://polyhaven.com/a/wooden_lounge           Greg Zaal
 music.hdr                    https://polyhaven.com/a/wooden_studio_01        Alexander Scholten
 hangar.hdr                   https://polyhaven.com/a/small_hangar_02         Sergej Majboroda

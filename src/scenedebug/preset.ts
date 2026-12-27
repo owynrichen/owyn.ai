@@ -412,6 +412,17 @@ Object.assign(BUILTIN_PRESETS, {
   study: roomPreset('study', [4000, 2.4], '#d8d8e8'),
   hangar: roomPreset('hangar', [5800, 2.4], '#d2dfff'),
 });
+// under the bridge: the fire low to screen right is the key and rims him, a dim blue night fills the other side
+{
+  const night = roomPreset('bridge', [2000, 2.4], '#8ea6d8');
+  const change: Record<string, Partial<LightSpec>> = {
+    key: { position: dir(1.2, -0.25, 0.8) },
+    fill: { position: dir(-1.5, 0.7, 0.9), intensity: 0.55 },
+    rim: { color: kelvinToHex(1900), kelvin: 1900, intensity: 2.6, position: dir(1.3, -0.1, -1) },
+    rim2: { color: '#7f9cd8', intensity: 1.1, position: dir(-1, 0.7, -1.3), enabled: true },
+  };
+  BUILTIN_PRESETS.bridge = { ...night, lights: night.lights.map((l) => ({ ...l, ...change[l.id] }) as LightSpec) };
+}
 
 /** What ?scene=<name> / ?preset=<json | /scenes/<path>.json> asks for (the URL value is already decoded). */
 export type PresetSource = { kind: 'builtin'; name: string } | { kind: 'inline'; json: string } | { kind: 'path'; url: string };

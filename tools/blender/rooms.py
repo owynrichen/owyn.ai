@@ -31,7 +31,7 @@ ROOMS = {
     "rembrandt": {"hdri": "christmas_photo_studio_01", "rotation": -90, "fill": 0.06, "exposure": 2.0},
     "royal": {"hdri": "music_hall_01", "rotation": -130, "fill": 0.12, "exposure": 1.4},
     "hangar": {"hdri": "small_hangar_02", "rotation": 104, "fill": 0.5, "exposure": 0.9, "glossy": True},
-    "bridge": {"hdri": "night_bridge", "rotation": 0, "fill": 0.35, "exposure": 1.7, "glossy": True},
+    "bridge": {"hdri": "night_bridge", "rotation": 0, "fill": 0.6, "exposure": 2.3, "glossy": True},
 }
 
 rng = np.random.default_rng(7)
@@ -905,7 +905,7 @@ def bridge():
         z = fz - 0.42 - 0.05 * (i % 2)
         box(f"hole{i}", (0.05, 0.006, 0.075), (fx + 0.202 * math.cos(r), fy + 0.202 * math.sin(r), z), ember, rot=(0, 0, a + 90), bevel=0.002, segments=1)
     for i in range(4):
-        rod(f"stick{i}", (fx + (i - 1.5) * 0.06, fy + 0.04, fz - 0.07), (fx + (1.5 - i) * 0.09, fy - 0.02 + 0.03 * i, fz + 0.09 + 0.02 * i), 0.016, strap)
+        rod(f"stick{i}", (fx + (i - 1.5) * 0.06, fy + 0.04, fz - 0.07), (fx + (1.5 - i) * 0.07, fy - 0.02 + 0.03 * i, fz + 0.05 + 0.015 * i), 0.014, material(f"char{i}", "0c0806", 0.95))
     # beyond the bridge: the night, the city across, street lamps
     box("sky", (60, 0.1, 26), (0, 30, 6), sky)
     for i in range(34):
@@ -922,10 +922,11 @@ def bridge():
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.065)
         mesh_object(f"lamp{i}", bm, white if i % 3 == 2 else sodium, (x, y, z))
         light(f"street{i}", "POINT", (x, y - 0.1, z - 0.08), 45, "d8e4ff" if i % 3 == 2 else "ff9c40", size=0.1)
-    light("fire", "POINT", (fx, fy, fz + 0.14), 34, "ff7a28", size=0.09)
+    light("fire", "POINT", (fx, fy, fz + 0.24), 30, "ff7a28", size=0.09)
+    light("city", "AREA", (1.2, 6.5, 0.2), 60, "ffb070", size=3, aim=(-0.6, 2.5, -0.3))
     light("fire-low", "POINT", (fx - 0.05, fy - 0.3, fz - 0.45), 3, "ff5a14", size=0.05)
-    light("moon", "AREA", (-2.5, 5.5, 1.0), 40, "7f9cd8", size=1.5, aim=(0.2, 2.5, -0.6))
-    light("front", "AREA", (-1.4, -0.2, 0.6), 5, "8090c0", size=1.5, aim=(0, 2.5, -0.4))
+    light("moon", "AREA", (-2.5, 5.5, 1.0), 85, "7f9cd8", size=1.5, aim=(0.2, 2.5, -0.6))
+    light("front", "AREA", (-1.4, -0.2, 0.6), 13, "8090c0", size=1.5, aim=(0, 2.5, -0.4))
 
 
 BUILDERS = {"bridge": bridge, "studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal, "hangar": hangar}

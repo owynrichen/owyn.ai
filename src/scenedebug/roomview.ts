@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { asset } from '../assets';
+import { Fire, flicker } from './fire';
 import { roomUrl } from './rooms';
 
 export type RoomModel = { scene: THREE.Object3D; atlas: THREE.Texture };
@@ -46,12 +47,15 @@ export class RoomView {
   private lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private size = new THREE.Vector2();
   private behind: THREE.Scene['background'] = null;
+  private fire: Fire | null = null;
+  private glow = { value: 0 };
 
   /** `blur`: disk radius in degrees; `scale`: of the drawing buffer */
   constructor(
     model: RoomModel,
     private blur: number,
     private scale = 0.5,
+    fire?: [number, number, number],
   ) {
     // the atlas is already tone mapped
     this.material = new THREE.MeshBasicMaterial({ map: model.atlas, side: THREE.DoubleSide });
@@ -59,6 +63,18 @@ export class RoomView {
       if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = this.material;
     });
     this.scene.add(model.scene);
+    if (fire) {
+      this.fire = new Fire(fire);
+      this.scene.add(this.fire.group);
+      // the baked firelight flickers with the fire, the more the nearer a surface is to it
+      this.material.onBeforeCompile = (shader) => {
+        shader.uniforms.glow = this.glow;
+        shader.uniforms.eyeAt = { value: this.scene.position };
+        shader.uniforms.fireAt = { value: new THREE.Vector3(...fire) };
+        shader.vertexShader = `uniform vec3 fireAt;\nuniform vec3 eyeAt;\nvarying float vNear;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvNear = 1.0 / (1.0 + 0.6 * dot((modelMatrix * vec4(position, 1.0)).xyz - eyeAt - fireAt, (modelMatrix * vec4(position, 1.0)).xyz - eyeAt - fireAt));');
+        shader.fragmentShader = `uniform float glow;\nvarying float vNear;\n${shader.fragmentShader}`.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 + glow * vNear;');
+      };
+    }
     this.quad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({ uniforms: { map: { value: this.sharp.texture }, radius: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BLUR, depthTest: false, depthWrite: false }),
@@ -66,13 +82,17 @@ export class RoomView {
   }
 
   /** `eye`: the world point between his eyes, the room's origin */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, eye: THREE.Vector3) {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, eye: THREE.Vector3, time = 0) {
     this.scene.position.copy(eye);
     renderer.getDrawingBufferSize(this.size);
     const w = Math.max(1, Math.round(this.size.x * this.scale)), h = Math.max(1, Math.round(this.size.y * this.scale));
     if (this.sharp.width !== w || this.sharp.height !== h) {
       this.sharp.setSize(w, h);
       this.soft.setSize(w, h);
+    }
+    if (this.fire) {
+      this.fire.update(time, h);
+      this.glow.value = 1.6 * (flicker(time) - 1);
     }
     const r = (this.blur / camera.fov) * h;
     this.quad.material.uniforms.radius!.value.set(r / w, r / h);
@@ -90,6 +110,8 @@ export class RoomView {
 
   dispose(scene: THREE.Scene) {
     if (scene.background === this.soft.texture) scene.background = this.behind;
+    this.fire?.group.removeFromParent();
+    this.fire?.dispose();
     this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.material.map!.dispose();
     this.material.dispose();

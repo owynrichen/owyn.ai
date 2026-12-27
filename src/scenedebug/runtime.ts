@@ -8,6 +8,7 @@ import type { Lighting } from '../lighting';
 import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
 import { ROOMS } from './rooms';
+import { flicker } from './fire';
 import { loadModel, RoomView } from './roomview';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
 
@@ -72,13 +73,19 @@ export class SceneRuntime {
   private envSeq = 0;
   private roomSeq = 0;
   private roomView: RoomView | null = null;
+  private still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   constructor(readonly host: SceneDebugHost) {
     this.studioEnv = host.lighting.baseEnv;
     this.backdropGroup.name = 'scenedebug-backdrops';
     host.scene.add(this.backdropGroup);
     host.settings?.on('roomlight', () => this.lightRoom());
-    host.onRender?.(() => this.roomView?.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre()));
+    host.onRender?.(() => {
+      if (!this.roomView) return;
+      const time = this.still?.matches ? 0 : performance.now() / 1000;
+      if (this.room && ROOMS[this.room]!.fire) this.flickerLights(time);
+      this.roomView.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre(), time);
+    });
   }
 
   /** the head's centre (world) and a radius around it */
@@ -352,12 +359,24 @@ export class SceneRuntime {
     if (seq !== this.roomSeq) return;
     this.roomView?.dispose(this.host.scene);
     this.roomView = null;
+    this.flickerLights(null);
     this.room = id;
     if (model) {
-      this.roomView = new RoomView(model, room!.blur);
+      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined);
       this.lightRoom();
     }
     this.host.setRoomShown?.(!!id);
+  }
+
+  /** firelight on his face: the key and the warm rim follow the fire (null: back to the preset's) */
+  private flickerLights(time: number | null) {
+    for (const [id, phase] of [['key', 0], ['rim', 0.4]] as const) {
+      const e = this.lights.get(id);
+      if (!e) continue;
+      const f = time === null ? 1 : flicker(time + phase);
+      e.light.intensity = e.spec.intensity * f;
+      e.light.color.set(e.spec.color).offsetHSL((f - 1) * 0.05, 0, 0);
+    }
   }
 
   private lightRoom() {

@@ -13,6 +13,8 @@ export type Room = {
   model: string;
   /** blur disk radius in degrees */
   blur: number;
+  /** a fire in the set (its place, y up): it moves, and the key and rim lights on him flicker with it */
+  fire?: number[];
 };
 
 export const ROOMS = rooms as Record<string, Room>;
