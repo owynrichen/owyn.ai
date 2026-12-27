@@ -31,6 +31,7 @@ ROOMS = {
     "rembrandt": {"hdri": "christmas_photo_studio_01", "rotation": -90, "fill": 0.06, "exposure": 2.0},
     "royal": {"hdri": "music_hall_01", "rotation": -130, "fill": 0.12, "exposure": 1.4},
     "hangar": {"hdri": "small_hangar_02", "rotation": 104, "fill": 0.5, "exposure": 0.9, "glossy": True},
+    "bridge": {"hdri": "night_bridge", "rotation": 0, "fill": 0.35, "exposure": 1.7, "glossy": True},
 }
 
 rng = np.random.default_rng(7)
@@ -813,7 +814,121 @@ def hangar():
     light("fill-front", "AREA", (3, 3, 2.0), 90, "f0f0ff", size=3, aim=(1, 16, -0.5))
 
 
-BUILDERS = {"studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal, "hangar": hangar}
+# ---- under a bridge at night (owyn-wkk.26) ----
+
+FIRE = (0.5, 1.5, -0.22)  # the top of the drum; config/rooms.json "fire" is the same point, y up
+
+
+def carton(name, x, y, z, w, d, h, mat, tape, turn=0.0, tilt=0.0):
+    """a taped cardboard box standing on z"""
+    box(name, (w, d, h), (x, y, z + h / 2), mat, rot=(0, tilt, turn), bevel=0.008, segments=1)
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    front = -d / 2 - 0.002
+    box(f"{name}-tape", (w * 0.16, 0.003, h * 0.98), (x - front * s, y + front * c, z + h / 2), tape, rot=(0, tilt, turn))
+    box(f"{name}-seam", (w * 0.96, 0.003, 0.006), (x - front * s, y + front * c, z + h * 0.82), tape, rot=(0, tilt, turn))
+
+
+def bridge():
+    board = [material(f"cardboard{i}", c, 0.9, grain=(g, (40, 40, 2), 1.6)) for i, (c, g) in enumerate((("8c6a42", "7a5a36"), ("9c7a50", "8a683f"), ("75573a", "66492e")))]
+    tape = material("tape", "a88a5a", 0.35)
+    tarp = material("tarp", "27455c", 0.45, weave=0.2)
+    wool = material("blanket", "5a2e24", 0.98, weave=0.45)
+    roll = material("bedroll", "3c4230", 0.95, weave=0.35)
+    strap = material("strap", "1c1a16", 0.7)
+    concrete = texel(material("concrete", "6e6c66", 0.85, grain=("4c4a45", (1.2, 1.2, 0.5), 2.0)), 0.8)
+    wet = texel(material("wet-ground", "1c1b1a", 0.32, grain=("262422", (1.5, 1.5, 1), 3)), 0.6)
+    puddle = texel(material("puddle", "0c0d10", 0.04, 0.6), 0.6)
+    rust = material("drum-rust", "4a2616", 0.6, 0.55, grain=("1c1410", (5, 5, 2), 3))
+    ember = material("ember", "ff6a18", 1, emit="ff5a10", strength=9)
+    sky = texel(material("night", "101a30", 1, emit="16223e", strength=0.55), 0.15)
+    tower = texel(material("tower", "0b0e16", 1, emit="0d111c", strength=0.5), 0.3)
+    panes = [material(f"pane{i}", c, 1, emit=c, strength=k) for i, (c, k) in enumerate((("ffc878", 2.6), ("a8c8ff", 1.8), ("ff9a50", 3.0)))]
+    sodium = material("sodium", "ffa850", 1, emit="ff9c40", strength=22)
+    white = material("streetlamp", "d8e4ff", 1, emit="d8e4ff", strength=14)
+
+    # ground: wet asphalt with puddles
+    box("ground", (40, 34, 0.1), (0, 13, FLOOR - 0.05), wet)
+    for i, (x, y, rx, ry) in enumerate(((-0.6, 4.2, 0.6, 0.45), (0.75, 5.2, 0.8, 0.7), (-1.6, 6.8, 1.0, 0.8), (1.9, 3.7, 0.5, 0.4), (0.1, 8.6, 1.4, 1.1))):
+        o = cyl(f"puddle{i}", 1, 0.004, (x, y, FLOOR + 0.003), puddle, sides=28)
+        o.scale = (rx, ry, 1)
+    # the bridge: deck overhead with its girders, two piers
+    box("deck", (14, 7.0, 0.3), (0, 1.0, 1.22), concrete)
+    for y in (1.7, 2.7, 3.55, 4.35):
+        box(f"girder{y}", (14, 0.22, 0.24), (0, y, 0.95), concrete, bevel=0.012, segments=1)
+    for x in (-1.75, 2.25):
+        box(f"pier{x}", (0.75, 0.6, 2.4), (x, 3.7, FLOOR + 1.2), concrete, bevel=0.06)
+        box(f"pier-cap{x}", (1.05, 0.75, 0.2), (x, 3.7, 0.74), concrete, bevel=0.03, segments=1)
+    # his house: cartons stacked into a wall on the left, a flattened one and a tarp leaning over as the roof
+    carton("c0", -1.02, 2.25, FLOOR, 0.62, 0.5, 0.52, board[0], tape, turn=8)
+    carton("c1", -0.42, 2.38, FLOOR, 0.56, 0.45, 0.46, board[2], tape, turn=-4)
+    carton("c2", -0.98, 2.3, FLOOR + 0.52, 0.55, 0.46, 0.44, board[1], tape, turn=-6)
+    carton("c3", -0.43, 2.4, FLOOR + 0.46, 0.46, 0.4, 0.4, board[0], tape, turn=10)
+    carton("c4", -0.92, 2.34, FLOOR + 0.96, 0.5, 0.42, 0.38, board[2], tape, turn=5)
+    carton("c5", -0.45, 2.42, FLOOR + 0.86, 0.4, 0.36, 0.3, board[1], tape, turn=-12, tilt=3)
+    carton("c6", -1.55, 2.0, FLOOR, 0.45, 0.5, 0.9, board[1], tape, turn=22)
+    box("lean-card", (0.85, 0.55, 0.018), (-0.55, 2.22, 0.3), board[1], rot=(8, 17, -3), bevel=0.004)
+    # the tarp: from the stack down behind him, sagging
+    bm = bmesh.new()
+    n, m = 26, 10
+    grid = []
+    for j in range(m + 1):
+        v = j / m
+        grid.append([bm.verts.new((-1.35 + 1.75 * (i / n), 2.02 + 0.55 * v + 0.012 * math.sin(i * 1.7 + j), 0.5 - 0.3 * (i / n) - 0.09 * math.sin(math.pi * i / n) + 0.1 * v + 0.018 * math.sin(i * 1.3) * math.sin(j * 0.9 + 1))) for i in range(n + 1)])
+    for j in range(m):
+        for i in range(n):
+            bm.faces.new((grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]))
+    mesh_object("tarp", bm, tarp)
+    drape("tarp-fall", 0.22, 0.52, FLOOR, 0.22, 2.5, 3, 0.035, tarp)
+    rod("pole", (0.4, 2.3, FLOOR), (0.38, 2.45, 0.28), 0.018, strap)
+    # the bed: flattened cardboard on pallets' height, a rolled sleeping bag and a folded blanket
+    for i in range(3):
+        box(f"mat{i}", (0.95, 0.6, 0.03), (-0.3 + 0.04 * i, 2.02, -0.93 + i * 0.032), board[(i + 1) % 3], rot=(0, 0, (-3, 2, -1)[i]))
+    carton("bed-base", -0.3, 2.02, FLOOR, 0.8, 0.5, 0.2, board[2], tape)
+    cyl("bedroll", 0.11, 0.52, (-0.42, 1.98, -0.73), roll, rot=(0, 90, 6), sides=24)
+    for dx in (-0.13, 0.13):
+        cyl(f"strap{dx}", 0.114, 0.035, (-0.42 + dx, 1.98 + dx * 0.1, -0.73), strap, rot=(0, 90, 6), sides=24)
+    box("blanket", (0.34, 0.4, 0.09), (0.06, 1.98, -0.795), wool, rot=(0, 0, -7), bevel=0.035, segments=3)
+    place("wooden_crate_02", (0.95, 2.25, FLOOR), height=0.42, turn=-18, tris=800)
+    # the oil drum, ribbed, holed, glowing inside
+    fx, fy, fz = FIRE
+    lathe("drum", [(0.2, FLOOR - fz), (0.215, FLOOR - fz + 0.03), (0.2, FLOOR - fz + 0.05), (0.2, -0.64), (0.213, -0.62), (0.2, -0.6), (0.2, -0.33), (0.213, -0.31), (0.2, -0.29), (0.2, -0.02), (0.214, -0.005), (0.205, 0.012)], (fx, fy, fz), rust, sides=36)
+    me = bpy.context.scene.collection.objects["drum"].data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[-1]], context="FACES_ONLY")  # open at the top
+    bm.to_mesh(me)
+    bm.free()
+    cyl("coals", 0.195, 0.02, (fx, fy, fz - 0.06), ember, sides=24)
+    for i, a in enumerate((-128, -104, -80, -55)):
+        r = math.radians(a)
+        z = fz - 0.42 - 0.05 * (i % 2)
+        box(f"hole{i}", (0.05, 0.006, 0.075), (fx + 0.202 * math.cos(r), fy + 0.202 * math.sin(r), z), ember, rot=(0, 0, a + 90), bevel=0.002, segments=1)
+    for i in range(4):
+        rod(f"stick{i}", (fx + (i - 1.5) * 0.06, fy + 0.04, fz - 0.07), (fx + (1.5 - i) * 0.09, fy - 0.02 + 0.03 * i, fz + 0.09 + 0.02 * i), 0.016, strap)
+    # beyond the bridge: the night, the city across, street lamps
+    box("sky", (60, 0.1, 26), (0, 30, 6), sky)
+    for i in range(34):
+        x = -13 + i * 0.8 + float(rng.random()) * 0.3
+        h = 0.8 + float(rng.random()) * 3.2
+        y = 21 + float(rng.random()) * 5
+        box(f"tower{i}", (0.75, 0.5, h), (x, y, FLOOR + h / 2), tower)
+        for k in range(int(h * 4)):
+            if rng.random() < 0.55:
+                box(f"w{i}-{k}", (0.11, 0.01, 0.1), (x + float(rng.random() - 0.5) * 0.55, y - 0.26, FLOOR + 0.25 + float(rng.random()) * (h - 0.35)), panes[int(rng.integers(3))])
+    for i, (x, y, z) in enumerate(((-3.4, 11, 0.55), (-0.75, 14, 0.3), (1.05, 9.5, 0.5), (3.2, 13, 0.6), (5.5, 16, 0.5), (-6.5, 17, 0.7), (0.45, 18, 0.05), (2.0, 19, -0.2))):
+        rod(f"lamp-post{i}", (x, y, FLOOR), (x, y, z), 0.025, strap, sides=5)
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.065)
+        mesh_object(f"lamp{i}", bm, white if i % 3 == 2 else sodium, (x, y, z))
+        light(f"street{i}", "POINT", (x, y - 0.1, z - 0.08), 45, "d8e4ff" if i % 3 == 2 else "ff9c40", size=0.1)
+    light("fire", "POINT", (fx, fy, fz + 0.14), 34, "ff7a28", size=0.09)
+    light("fire-low", "POINT", (fx - 0.05, fy - 0.3, fz - 0.45), 3, "ff5a14", size=0.05)
+    light("moon", "AREA", (-2.5, 5.5, 1.0), 40, "7f9cd8", size=1.5, aim=(0.2, 2.5, -0.6))
+    light("front", "AREA", (-1.4, -0.2, 0.6), 5, "8090c0", size=1.5, aim=(0, 2.5, -0.4))
+
+
+BUILDERS = {"bridge": bridge, "studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal, "hangar": hangar}
 
 
 def world(sc, cfg):
@@ -1017,7 +1132,7 @@ def bake(size=2048, samples=192):
 
 
 # the rooms' own file, whatever was open (nothing here may live only in someone else's)
-OWN = f"{SHARE}/source/rooms.blend"
+OWN = f"{SHARE}/source/{'room-bridge' if ROOM == 'bridge' else 'rooms'}.blend"
 was = bpy.context.window.scene
 bpy.ops.wm.save_as_mainfile(filepath=OWN)
 try:
