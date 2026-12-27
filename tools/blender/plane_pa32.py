@@ -236,32 +236,48 @@ def windows_and_doors():
             line(side, pts[i], pts[(i + 1) % len(pts)])
 
     outline(1, [(4.08, 0.66), (4.86, 0.61), (4.86, -0.38), (4.04, -0.38)])  # the big rear door, left
-    outline(-1, [(2.58, 0.67), (3.40, 0.66), (3.40, -0.20), (2.50, -0.18)])  # front door, right, over the wing
+    # front door, right, over the wing: its front edge runs up the pillar
+    outline(-1, [(pillar_u(0.66) + 0.05, 0.68), (3.40, 0.66), (3.40, -0.20), (2.50, -0.18), (pillar_u(0.25) + 0.05, 0.25)])
     for side in (1, -1):
         outline(side, [(1.42, 0.20), (1.95, 0.26), (1.95, -0.10), (1.42, -0.12)])  # nose baggage / cowl access
         line(side, (0.55, -0.02), (2.10, 0.02), 0.008)  # cowl split
         line(side, (1.22, 0.29), (1.22, -0.50), 0.008)
 
 
+def pillar_u(w):
+    """the windshield's aft edge: parallel to the front side window's slanted front, a painted pillar ahead of it"""
+    return 2.47 + (w - 0.25) * 0.68
+
+
 def windshield():
-    """wraps over the top, above a sill rising from the cowl to the front side windows; a centre post"""
-    nu = 16
+    """two panes over the top with a centre post, from the cowl back to the roof; each side ends at its A-pillar"""
+    n, end = 14, math.pi / 2 - 0.035
+    low, high = 0.30, 0.66  # the pillar's foot and head
+
+    def side(s):
+        w = low + (high - low) * s
+        u = pillar_u(w)
+        return u, theta_at(u, w)
+
+    foot, head = side(0), side(1)
+
+    def base(t):  # along the cowl, sweeping forward to the middle
+        return 2.13 + (foot[0] - 2.13) * (1 - t) ** 2, foot[1] + (end - foot[1]) * t
+
+    def header(t):  # along the roof
+        return 2.93 - (2.93 - head[0]) * (1 - t) ** 2, head[1] + (end - head[1]) * t
+
+    def at(s, t, half, out):
+        b, h, e = base(t), header(t), side(s)
+        u, th = (b[k] * (1 - s) + h[k] * s + (1 - t) * (e[k] - foot[k] * (1 - s) - head[k] * s) for k in (0, 1))
+        return ring_point(u, th if half > 0 else math.pi - th, out)
+
     for half in (1, -1):
-        rows = []
-        for i in range(nu + 1):
-            u = 2.13 + (2.82 - 2.13) * i / nu
-            a, zc, b, n = section(u)
-            sill = 0.34 + (u - 2.13) * 0.41
-            s = max(-1, min(0.985, (sill - zc) / b))
-            th = math.asin(math.copysign(abs(s) ** (n / 2), s))
-            end = math.pi / 2 - 0.035
-            row = []
-            for j in range(13):
-                t = th + (end - th) * j / 12
-                t = t if half > 0 else math.pi - t
-                row.append(ring_point(u, t, 0.008))
-            rows.append(row)
-        grid("glass", rows, flip=half > 0)
+        grid("glass", [[at(i / n, j / n, half, 0.009) for j in range(n + 1)] for i in range(n + 1)], flip=half > 0)
+        # the rubber seal round each pane
+        edge = 0.035
+        for strip in (lambda i, d: (i, d), lambda i, d: (i, 1 - d), lambda i, d: (d, i), lambda i, d: (1 - d, i)):
+            grid("trim", [[at(*strip(i / n, d), half, 0.011) for d in (0, edge)] for i in range(n + 1)], flip=half > 0, smooth=False)
 
 
 def stripes():
