@@ -151,11 +151,11 @@ describe('cover worker', () => {
     await init();
     seen.test = false;
     FakeCanvas.size = (q) => (q > 0.5 ? 150_000 : 50_000);
-    expect(((await take(lit(640, 480))) as Extract<CoverOut, { type: 'picture' }>).jpeg.byteLength).toBeLessThan(51_000);
+    expect(((await take(lit(320, 240))) as Extract<CoverOut, { type: 'picture' }>).jpeg.byteLength).toBeLessThan(51_000);
     FakeCanvas.size = () => 150_000;
-    expect(await take(lit(640, 480))).toMatchObject({ type: 'picture' });
+    expect(await take(lit(320, 240))).toMatchObject({ type: 'picture' });
     FakeCanvas.size = () => 250_000;
-    expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'picture too large' });
+    expect(await take(lit(320, 240))).toEqual({ type: 'failed', message: 'picture too large' });
   });
 
   it('gives no picture when a detector breaks, or for an empty frame', async () => {
