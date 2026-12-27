@@ -600,3 +600,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — Vision follow-ups (Owyn, owyn-5v7.33): launch with every face covered, "show my face" later, recognition after that; a recorded yes is kept as voice and text for as
   long as the person's face data (12 months at most); removal is asked of the AI itself, with no contact address, which some laws expect (section 9 of the spec); a short "Your data" part
   in the About panel.
+- 2026-12-26 — Looking at pictures, server side (owyn-5v7.18), off by default: the describing model never gets the visitor's words, only whether short text may be read; a
+  wheelchair, a beard or religious dress is left out without counting against the description, so nobody gets a worse answer for it; a shown face is refused until permissions
+  can be stored; `VISION_LOCAL_ONLY` keeps the feature off rather than use a public address. Gemma stays the first model as decided, though DeepSeek was faster and
+  more accurate on drawn pictures; owyn-5v7.19 settles it.

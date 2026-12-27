@@ -18,12 +18,12 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-25 |
+| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-26 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-26 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-25 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-26 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG | 2026-12-26 |
-| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-25 |
+| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-26 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-26 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-25 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-25 |
@@ -31,7 +31,7 @@ date.
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-26 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
-| [vision-spec.md](vision-spec.md) | Proposal, not built: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-26 |
+| [vision-spec.md](vision-spec.md) | Server part built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-26 |
 
 ## Art
 

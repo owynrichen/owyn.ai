@@ -18,6 +18,9 @@ export const DEFAULT_PRICES: PriceTable = {
   // llama-3.1-8b-instruct-fp8-fast (the mood reading) $0.045/M input, $0.384/M output tokens
   'llm_in:@cf/meta/llama-3.1-8b-instruct-fp8-fast': { perUnit: 0.045e-6 },
   'llm_out:@cf/meta/llama-3.1-8b-instruct-fp8-fast': { perUnit: 0.384e-6 },
+  // clef-flash (the picture check) $0.038/M input tokens, output free (checked 2026-12-26)
+  'llm_in:@cf/cloudflare/clef-flash': { perUnit: 0.038e-6 },
+  'llm_out:@cf/cloudflare/clef-flash': { perUnit: 0 },
   // embeddings for knowledge retrieval: bge-m3 $0.012/M input tokens
   'llm_in:@cf/baai/bge-m3': { perUnit: 0.012e-6 },
   // fallback for other LLMs: roughly a 70B model's price ($0.293/M in, $2.253/M out)

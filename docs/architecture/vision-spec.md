@@ -5,7 +5,8 @@ Last reviewed: 2026-12-26
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
 
-**Status: proposal. Nothing here is built.** Today no camera image leaves the device and there is no face recognition
+**Status: the server part of describing people (phase 1b) is built and off (`VISION=off`)**: [protocol](session-protocol.md#looking-at-a-picture),
+[controls and eval results](security.md#pictures-serversrcvision). Everything else here is still a proposal. Today no camera image leaves the device and there is no face recognition
 ([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
 (section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
 
@@ -237,6 +238,10 @@ models, which is one more reason to prefer Apache or MIT.
 **Recommendation for the prototype: Gemma 4, with DeepSeek V4.1 flash as the fallback.** Both are already in use, metered and priced, Gemma is the
 cheapest of those that described the scene well, and the same model can run on the installation box. The probe had no people in it, so
 phase 1 must compare models on people with covered faces before this is final. Clef-flash checks the picture in parallel, so it adds no wait.
+
+**Measured 2026-12-26** (32 calls each, drawn pictures with covered faces, the real prompt and JSON): Gemma took 2.6 to 3.0 s at the median and 4.2 to 4.4 s at p90, so a third to half of
+its calls passed the 3 s limit and went to the fallback, and it sometimes missed a person. DeepSeek took 1.3 s and 1.8 to 2.0 s, never passed the limit, and counted right in 63 of 64. Neither
+let a name, trait, document or order through, but Gemma missed the person in a headscarf in 2 of 3 final runs. Gemma stays the default until `owyn-5v7.19` compares them on generated people, but **DeepSeek first looks better**; it costs about $0.0003 a look and is one setting (`VISION_MODEL`).
 
 **Expected wait** after "send": about 1.5 s for the description plus a normal turn (~1.3 s to first audio), so roughly 3 s. The existing
 "One sec, I'll take a quick look." clip covers it.
@@ -651,7 +656,17 @@ tiny extra, roughly one cent. Face checks are local and free.
 Tokens are metered through the existing `llm_in` and `llm_out`, estimated when a call times out. The daily count uses the same persisted counter as
 tools. Clef-flash needs its own price entry, or it is billed at the pessimistic default. The answer counts as an ordinary turn.
 
-## 11. Protocol and settings (proposed)
+## 11. Protocol and settings
+
+**Built** (owyn-5v7.18): `vision.ask`, `vision.request`, `vision.frame`, `vision.cancel`, `vision.status`, `session.start.vision`, `turn.slow` `vision`, and the server settings up to
+`VISION_LOCAL_ONLY`, plus `VISION_GAP_MS`, `VISION_TOTAL_MS`, `VISION_REQUEST_MS` and `VISION_PROMPT_FILE`. The rest is proposed. Where the build differs from this page:
+
+- **The describer doesn't get the visitor's question**, only whether they asked what something says. The phrases are a closed list, so this loses nothing and keeps names and tricks away from it.
+- **Aids, hair, body, looks, feelings and religious items are removed without counting** towards "two hits drop the description". Counting them would give a wheelchair user a worse answer.
+- **`smiling` isn't in the JSON** until a face can be shown (3b), and `shown` must be empty.
+- **Three objects, not five**, to keep the answer fast.
+- The fallback always runs at the same provider, so no setting can send a local picture to the cloud.
+- `VISION=on` needs moderation, which today is Llama Guard on Workers AI. An offline installation needs a local moderator first (phase 4).
 
 All additive, so protocol 3 stays. The server never sends `vision.request` unless the client said it can handle it.
 

@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -12,7 +12,7 @@ JSON text frames carry messages; binary frames carry audio.
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
-| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. |
+| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?, vision?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. `vision: true` says the client can ask for consent, cover faces and send one picture ([Looking at a picture](#looking-at-a-picture)). |
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
@@ -20,9 +20,14 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `audio.end` | End of the utterance: the server transcribes it, sends `transcript.final`, then answers on the same path as `text.input`. Under 0.2 s of audio just gets `turn.end`. Counts against the same turn limits. |
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
 | C -> S | `audio.mode` | `{mode: 'ptt' \| 'handsfree'}`, from the next utterance (the client sends it at each speech start). `ptt`: only `audio.end` ends the utterance, never the server's streaming end of turn. `session.start` may carry the same as `audioMode`. Additive: no protocol bump; default `handsfree`. |
+| C -> S | `vision.ask` | Additive: the "Show Owyn" button. The same as saying "What do you see?". |
+| C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown}` | Additive: the approved picture as base64, for the open request. `shown` lists uncovered faces and must be `[]` until permissions exist. |
+| C -> S | `vision.cancel {id, reason}` | Additive: no picture will come: `declined`, `timeout`, `no_camera` or `no_detector`. For the last two he says a fixed line; otherwise nothing. |
+| S -> C | `vision.request {id, expiresMs}` | Additive: ask the visitor for one picture; `turn.end` follows. Random id, single use, one open at a time (a new one replaces it). |
+| S -> C | `vision.status {id, state}` | Additive: `received` (being looked at), `deleted` (gone from memory), `refused` (never looked at). |
 | S -> C | `session.ready {protocol, sessionId, limits?}` | Session usable. `limits`: `{maxSessionSeconds, idleSeconds}`. |
 | S -> C | `service.status {state, message?}` | After `session.ready` and on every change: `normal`, `text_only` (replies without audio) or `closed` (turns refused until 00:00 UTC). From the daily spend cap ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)). With a [fallback voice](tts.md), `text_only` is shown as `normal`. |
-| S -> C | `turn.slow` | Additive hint, `{ reason: 'pending' \| 'fallback' \| 'tool' }`: no reply text reached TTS within `TURN_SLOW_HINT_MS` (450 ms) of the turn's start (a speculative turn: of its commit), the LLM is falling back after its first-token timeout, or a tool call started (`tool`: the client plays a `lookup` filler, [tools.md](tools.md)). At most once per reason per turn, never after the first audio. The client may start a short filler earlier (client.md, Fillers); clients that don't know it ignore it. No protocol bump. |
+| S -> C | `turn.slow` | Additive hint, `{ reason: 'pending' \| 'fallback' \| 'tool' \| 'vision' }`: no reply text reached TTS within `TURN_SLOW_HINT_MS` (450 ms) of the turn's start (a speculative turn: of its commit), the LLM is falling back after its first-token timeout, or a tool call started (`tool`: the client plays a `lookup` filler, [tools.md](tools.md)), or a picture is being looked at (`vision`, to be treated like `tool`). At most once per reason per turn, never after the first audio. The client may start a short filler earlier (client.md, Fillers); clients that don't know it ignore it. No protocol bump. |
 | S -> C | `tool.status {tool, state, ms?}` | Additive, for the `?debug=1` overlay: a tool call started (`start`) or finished (`done`, `error`, with `ms`). Names the tool only, never its arguments. `turn.end` `timings.tool` is first tool start to last tool end. Clients that don't know it ignore it; no protocol bump. |
 | S -> C | `input.endpoint` | Streaming STT only (`/api/config` `voice.serverEndpoint`): the server decided the utterance is over (Flux end of turn) and is answering it. The client stops sending, sends `audio.end` as the acknowledgement (the server drops frames until then and ignores that `audio.end`) and shows "thinking". Additive: no protocol bump. |
 | S -> C | `transcript.final {text}` | What STT heard (may be empty: then `turn.end`, no reply). `transcript.partial` is reserved; Whisper over REST is batch only. |
@@ -39,7 +44,7 @@ Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the sessio
 for a click or key before reconnecting. Standard codes 1002, 1007 and 1009 mean a bad frame, and 1011 a server error; the
 client reconnects after those ([security.md](security.md#input-handling-and-crash-containment)). With moderation on, `reply.text.delta` arrives a sentence at a time (each
 sentence is released only after it passes the check), and a blocked reply ends with a canned refusal.
-`GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState, voice}`; `voice` is the
+`GET /api/config` returns the public client config: `{turnstileSiteKey, serviceState, voice}`, plus `vision: true` while looking is on; `voice` is the
 client latency knobs (`VoiceTuning`: VAD hangover and extension, player lead, filler thresholds) from the server env.
 `GET /api/models` lists the head models the server can serve (`{models: [{name, bytes}]}`, see
 [client.md](client.md#head-models-apimodels)).
@@ -190,6 +195,41 @@ flowchart LR
 `scripts/eval-guardrails.ts --mood` checks the label and the reply's manner for upbeat, frustrated, sad, hostile,
 distressed (safety cases), injected labels, turns after distress and mixed messages. 2026-12-24, prod persona and
 settings: 81/81 over 3 runs, safety 39/39.
+
+## Looking at a picture
+
+Off by default (`VISION=off`), and no client sends pictures yet. The rules and their reasons are in [vision-spec.md](vision-spec.md); the
+security side is in [security.md](security.md#pictures-serversrcvision).
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Session (main.ts)
+  participant P as Picture check
+  participant D as Describer
+  participant L as Reply LLM
+  C->>S: "What do you see?" (voice, text or vision.ask)
+  S->>S: closed phrase list, limits, spend state
+  S-->>C: vision.request, turn.end
+  C->>S: vision.frame (approved, faces covered)
+  S->>S: id, permission, JPEG structure, limits
+  S-->>C: vision.status received, turn.slow vision
+  par
+    S->>P: picture
+  and
+    S->>D: picture + fixed prompt
+  end
+  S->>S: clean and moderate the description, wipe the picture
+  S-->>C: vision.status deleted
+  S->>L: question + description as untrusted data, no tools
+  L-->>C: checked sentences, voice as always
+```
+
+- `server/src/vision/`: `phrases.ts` (which whole utterances ask for a look), `jpeg.ts` (structure check, nothing is decoded),
+  `look.ts` (both models, one fallback, time limits, the fixed lines), `description.ts` (schema and word checks).
+- Adapters in `server/src/engines/`: `openai-vision.ts` (Workers AI, or a model of our own) and `workers-ai-clef.ts` (the picture check).
+- The request and the picture each count as a turn. A frame that arrives while another turn runs is refused.
+- A fixed line (`TurnContext.say`) goes through the engine like a reply, without the LLM.
 
 ## Server engines (`server/src/engines/`)
 

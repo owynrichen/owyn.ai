@@ -6,7 +6,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { WebSocket } from 'ws';
 import { expect, vi } from 'vitest';
-import type { ChatMessage, LLM, SpeechChunk, STT, StreamingSTT, SttTurnEvent, TTS } from '../../src/engines/types.ts';
+import type { ChatMessage, LLM, PictureVerdict, SpeechChunk, STT, StreamingSTT, SttTurnEvent, TTS, Vision } from '../../src/engines/types.ts';
 import { PROTOCOL_VERSION, type ClientMessage, type ServerMessage } from '../../../shared/protocol.ts';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
@@ -40,6 +40,12 @@ export function createFakes() {
     turnstile: ((_token: string) => true) as (token: string) => boolean,
     /** answers for any other URL a test expects (tools); undefined = blocked */
     web: ((_url: string) => undefined) as (url: string) => Response | undefined,
+    /** the picture models (VISION=on): what the describer and the check answer, and what they were asked */
+    describe: (async () => ({ count: 1, people: [{ where: 'in the middle', doing: 'waving', wearing: 'a green jacket', holding: '' }], scene: 'a bright room', objects: [], has_text: false })) as (
+      signal: AbortSignal,
+    ) => Promise<unknown>,
+    picture: (async () => ({ unsafe: false, document: false, orders: false })) as (signal: AbortSignal) => Promise<PictureVerdict>,
+    described: [] as Array<{ jpeg: Buffer; bytes: number; prompt: string }>,
     voiceSettings: 0,
     prewarms: 0,
     /** the fallback voice (null = none), and whether the primary fails */
@@ -83,7 +89,19 @@ export function createFakes() {
       };
     },
   };
-  return Object.assign(f, { llm, tts, stt, streaming });
+  const vision: Vision = {
+    describer: {
+      model: 'fake-vision',
+      async describe(jpeg, prompt, _schema, signal, onUsage) {
+        f.described.push({ jpeg, bytes: jpeg.length, prompt });
+        onUsage?.(500, 100);
+        return f.describe(signal);
+      },
+    },
+    fallback: null,
+    checker: { model: 'fake-check', check: async (_jpeg, signal, onUsage) => (onUsage?.(700, 0), f.picture(signal)) },
+  };
+  return Object.assign(f, { llm, tts, stt, streaming, vision });
 }
 export type Fakes = ReturnType<typeof createFakes>;
 
@@ -220,6 +238,7 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
       },
       createSTT: () => fakes.stt,
       createStreamingSTT: () => (fakes.stream ? fakes.streaming : null),
+      createVision: () => (config.vision.enabled ? { vision: fakes.vision, note: 'fake' } : { vision: null, note: 'off (VISION)' }),
     };
   });
   await import('../../src/main.ts');

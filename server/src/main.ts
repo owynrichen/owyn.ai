@@ -17,7 +17,7 @@ import { estimateMood, mergeMood, MoodClassifier, moodVoice, parseTone, toneNote
 import { createTools } from './tools/index.ts';
 import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
 import { WorkersAiEmbedder } from './knowledge/embed.ts';
-import { createEngine, createFallbackTTS, createSTT, createStreamingSTT, createTTS } from './engines/index.ts';
+import { createEngine, createFallbackTTS, createSTT, createStreamingSTT, createTTS, createVision } from './engines/index.ts';
 import { FailoverTTS } from './engines/failover-tts.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
@@ -25,13 +25,17 @@ import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKin
 import { clientIp, limitKey } from './guard/client-ip.ts';
 import { createContain, ERROR_SCOPES, installProcessGuards, type ErrorScope } from './guard/contain.ts';
 import { httpsRedirect, securityHeaders } from './guard/headers.ts';
-import { Limiter, type Rejection } from './guard/limits.ts';
+import { HourlyCap, Limiter, type Rejection } from './guard/limits.ts';
 import { MessageLimiter, type MessageKind } from './guard/rate.ts';
 import { DEFAULT_PRICES } from './guard/prices.ts';
 import { SpendMeter } from './guard/spend.ts';
 import { verifyTurnstile } from './guard/turnstile.ts';
 import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
 import { createMetrics, Gauge } from './metrics.ts';
+import { replyGuesses } from './vision/description.ts';
+import { decodePicture } from './vision/jpeg.ts';
+import { LINES, loadPrompts, look, type Prompts } from './vision/look.ts';
+import { lookRequest } from './vision/phrases.ts';
 import { configureHttp, prewarm } from './http.ts';
 import { listModels } from './models.ts';
 import {
@@ -46,6 +50,7 @@ import {
   type ServerMessage,
   type ServiceState,
   type TurnTimings,
+  VISION_CANCEL_REASONS,
 } from '../../shared/protocol.ts';
 
 const TYPES: Record<string, string> = {
@@ -99,7 +104,8 @@ let serving = false;
 installProcessGuards(contain, () => serving);
 const limiter = new Limiter(config.limits);
 const messageLimiter = new MessageLimiter(config.messageRates, config.limits.sessionsPerIp);
-setInterval(() => (limiter.sweep(), messageLimiter.sweep()), 300_000).unref();
+const looksPerIp = new HourlyCap(config.vision.perIpPerHour);
+setInterval(() => (limiter.sweep(), messageLimiter.sweep(), looksPerIp.sweep()), 300_000).unref();
 const spend = new SpendMeter({
   dailyBudgetUsd: config.spend.dailyBudgetUsd,
   softCapFraction: config.spend.softCapFraction,
@@ -211,6 +217,15 @@ const { registry: tools, notes: toolNotes } = createTools({
 }, knowledge);
 console.log(`tools: ${tools ? tools.names.join(', ') : 'none'}${toolNotes.length ? ` (${toolNotes.join('; ')})` : ''}`);
 
+// describing one approved picture (server/src/vision). It needs moderation: a description nothing could check is never used
+const eyes = createVision();
+let visionPrompts: Prompts | null = null;
+if (eyes.vision && !moderator) eyes.note = 'off (needs MODERATION)';
+else if (eyes.vision) visionPrompts = await loadPrompts(config.vision.promptFile).catch(() => ((eyes.note = 'off (VISION_PROMPT_FILE unreadable)'), null));
+const vision = visionPrompts && eyes.vision;
+console.log(`vision: ${eyes.note}`);
+const looksToday = () => spend.breakdown.units['tool:vision'] ?? 0;
+
 metrics.registry.add(new Gauge('owyn_sessions_active', 'Open sessions', () => [[{}, limiter.activeSessions]]));
 metrics.registry.add(new Gauge('owyn_spend_today_usd', "Estimated spend so far today (UTC), persisted across restarts", () => [[{}, spend.spentUsd]]));
 metrics.registry.add(new Gauge('owyn_spend_budget_usd', 'Daily budget (hard cap)', () => [[{}, spend.budgetUsd], ]));
@@ -223,6 +238,7 @@ metrics.registry.add(
     [{ guard: 'trusted_proxy' }, config.trustedProxyCidrs.length ? 1 : 0],
     [{ guard: 'spend_persistence' }, config.spend.stateFile ? 1 : 0],
     [{ guard: 'tools' }, tools ? 1 : 0],
+    [{ guard: 'vision' }, vision ? 1 : 0],
   ]),
 );
 
@@ -246,7 +262,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   }
   if (path === '/api/config') {
     // public, non-secret client config
-    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: shownState(spend.state), voice: config.voice };
+    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: shownState(spend.state), voice: config.voice, ...(vision ? { vision: true } : {}) };
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
     return;
   }
@@ -443,6 +459,13 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   let speculation: AbortController | null = null;
   const turnTimes: number[] = [];
 
+  // pictures: whether this client can take one, the open request (single use), and what this session has used
+  let canLook = false;
+  let asked: { id: string; until: number; question: string; readText: boolean } | null = null;
+  let looks = 0;
+  let lastLook = -Infinity;
+  let unsafeLooks = 0;
+
   // voice input: binary PCM16 frames are copied into one growing buffer (a list would cost far more than the audio
   // when a client sends tiny frames) until audio.end / audio.cancel
   let inputRate = INPUT_SAMPLE_RATE;
@@ -492,7 +515,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   };
   const speculate = (st: Stream, transcript: string) => {
     const c = config.speculation;
-    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases)) return;
+    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || asksToLook(transcript)) return;
     const now = Date.now();
     while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
     if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
@@ -680,6 +703,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       const rate = msg.inputSampleRate;
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
+      canLook = !!vision && msg.vision === true;
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -719,6 +743,16 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       people = n;
     } else if (msg.type === 'interrupt') {
       turn?.abort();
+    } else if (msg.type === 'vision.ask') {
+      startTurn({ text: 'What do you see?' });
+    } else if (msg.type === 'vision.frame') {
+      onPicture(msg);
+    } else if (msg.type === 'vision.cancel') {
+      if (!asked || msg.id !== asked.id || !VISION_CANCEL_REASONS.includes(msg.reason)) return;
+      const { question } = asked;
+      asked = null;
+      metrics.vision.inc({ outcome: msg.reason });
+      if (msg.reason === 'no_camera' || msg.reason === 'no_detector') startTurn({ text: question, say: LINES[msg.reason] });
     } else if (msg.type === 'text.input') {
       startTurn({ text: typeof msg.text === 'string' ? msg.text.trim() : '' });
     } else if (msg.type === 'audio.cancel') {
@@ -761,6 +795,48 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         startTurn({ audio: pcm });
       }
     }
+  }
+
+  const asksToLook = (text: string) => (canLook ? lookRequest(text) : null);
+
+  /** the line to say instead of looking, when a limit is reached */
+  function lookRefusal(): string | null {
+    const v = config.vision;
+    if (spend.state !== 'normal' || looksToday() >= v.perDay || !looksPerIp.has(visitor)) return LINES.capped;
+    if (looks >= v.perSession || unsafeLooks >= 2) return LINES.session;
+    return performance.now() - lastLook < v.gapMs ? LINES.soon : null;
+  }
+
+  /** opens a request for one picture, or gives the line to say instead */
+  function requestPicture(question: string, readText: boolean): string | null {
+    const no = lookRefusal();
+    if (no) {
+      metrics.vision.inc({ outcome: 'capped' });
+      return no;
+    }
+    asked = { id: randomUUID(), until: performance.now() + config.vision.requestMs, question, readText };
+    metrics.vision.inc({ outcome: 'requested' });
+    send({ type: 'vision.request', id: asked.id, expiresMs: config.vision.requestMs });
+    return null;
+  }
+
+  /** an approved picture: used at most once, for the open request, and refused before any model unless everything fits */
+  function onPicture(msg: { id: unknown; mime: unknown; data: unknown; shown: unknown }) {
+    const open = asked;
+    const refuse = (outcome: string) => {
+      metrics.vision.inc({ outcome });
+      send({ type: 'vision.status', id: typeof msg.id === 'string' ? msg.id.slice(0, 64) : '', state: 'refused' });
+    };
+    if (!open || msg.id !== open.id) return refuse('refused');
+    asked = null;
+    if (performance.now() > open.until) return refuse('expired');
+    // a shown face needs that person's stored permission. There is no permission store yet, so no face may be shown
+    if (!Array.isArray(msg.shown) || msg.shown.length) return refuse('unpermitted');
+    const jpeg = decodePicture(msg.mime, msg.data);
+    if (!jpeg) return refuse('refused');
+    // the limits again: other sessions may have used them up since the request
+    if (lookRefusal()) return refuse('capped');
+    if (!startTurn({ text: open.question, picture: { id: open.id, jpeg, readText: open.readText } })) refuse('busy');
   }
 
   /**
@@ -807,22 +883,24 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
    * `heard`: the streaming STT's transcript (or a promise of it; null = use batch STT on `audio`). With `spec`, the turn
    * is a speculation on an eager end of turn: the LLM starts at once but nothing is sent (no text, no TTS, no
    * turn.end) and no limits are taken until `spec.confirm` resolves with the utterance; null drops it silently.
+   * `say`: a fixed line of ours as the whole reply. `picture`: look at it, then answer. True = a turn started.
    */
   function startTurn(
-    input: { text: string } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
+    input: { text: string; say?: string; picture?: { id: string; jpeg: Buffer; readText: boolean } } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
     spec?: { confirm: Promise<{ pcm: Buffer; endpoint: 'server' | 'client' } | null> },
-  ) {
-    if (shuttingDown || ws.readyState !== ws.OPEN) return;
-    if (persona === null) return send({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
+  ): boolean {
+    const no = (m: ServerMessage) => (send(m), false);
+    if (shuttingDown || ws.readyState !== ws.OPEN) return false;
+    if (persona === null) return no({ type: 'error', code: 'bad_request', message: 'Send session.start first' });
     if (spec) {
       // admission happens on confirm
     } else if ('text' in input) {
-      if (!input.text) return send({ type: 'error', code: 'bad_request', message: 'Empty message' });
-      if (input.text.length > MAX_INPUT_CHARS) return send({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
+      if (!input.text) return no({ type: 'error', code: 'bad_request', message: 'Empty message' });
+      if (input.text.length > MAX_INPUT_CHARS) return no({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
     } else if (input.audio.length < inputRate * 2 * 0.2) {
-      return send({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
+      return no({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
     }
-    if (!spec && !admit('text' in input || input.heard !== undefined ? undefined : input.audio.length)) return;
+    if (!spec && !admit('text' in input || input.heard !== undefined ? undefined : input.audio.length)) return false;
     const state = spend.state;
 
     const ctl = new AbortController();
@@ -875,7 +953,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     let firstText = 0;
     // turn.slow (shared/protocol.ts): once per reason, only while live and before the first audio
     const slowSent = new Set<string>();
-    const slow = (reason: 'pending' | 'fallback' | 'tool') => {
+    const slow = (reason: 'pending' | 'fallback' | 'tool' | 'vision') => {
       if (!live || firstAudio || ctl.signal.aborted || slowSent.has(reason)) return;
       slowSent.add(reason);
       send({ type: 'turn.slow', reason });
@@ -890,6 +968,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     const persona_ = persona + presenceNote(people, joined);
     joined = false;
     const toolsUsed: string[] = [];
+    const picture = 'text' in input ? input.picture : undefined;
     const check = (stage: 'input' | 'output', conversation: ChatMessage[]) =>
       moderator!
         .check(conversation, (u) => {
@@ -898,7 +977,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         })
         .then((v) => {
           metrics.moderation.inc({ stage, verdict: v.error ? 'error' : v.safe ? 'safe' : 'unsafe' });
-          if (!v.safe) console.warn(`session ${sessionId.slice(0, 8)} ${stage} moderated: ${v.error ? 'check failed' : v.categories.join(',') || 'unsafe'}`);
+          // a look's categories would say something about the picture
+          if (!v.safe) console.warn(`session ${sessionId.slice(0, 8)} ${stage} moderated: ${v.error ? 'check failed' : (!picture && v.categories.join(',')) || 'unsafe'}`);
           // a self-harm verdict is distress whatever the words looked like: calm voice and face for the support line
           if (v.categories.includes('S11')) {
             mood = 'distressed';
@@ -932,13 +1012,15 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       for (const [k, stage] of Object.entries(names)) {
         const v = t[k as keyof typeof names & keyof TurnTimings] as number | undefined;
         if (v === undefined) continue;
-        const model = k === 'firstAudio' ? `${'text' in input ? 'text' : models.stt}+${models.llm}` : (t.models?.[k] ?? '');
+        const model = k === 'firstAudio' ? `${picture ? 'vision' : 'text' in input ? 'text' : models.stt}+${models.llm}` : (t.models?.[k] ?? '');
         metrics.stageSeconds.observe(v / 1000, { stage, model, variant: config.metrics.variant });
       }
     };
     const run = (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean }> => {
       if ('text' in input) {
         text = input.text;
+        if (input.say !== undefined) return answer({ say: input.say });
+        if (picture) return lookAndAnswer(picture);
       } else {
         // voice: transcribe, answer voice commands here (they never reach the LLM), then the same reply path
         if (spec) {
@@ -968,9 +1050,48 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         }
         if (!text) return { reply: '', skip: true };
       }
+      const wants = asksToLook(text);
+      if (wants) {
+        const say = requestPicture(text, wants.readText);
+        return say ? answer({ say }) : { reply: '', skip: true };
+      }
       return answer();
     })();
-    function answer() {
+    async function lookAndAnswer(p: NonNullable<typeof picture>) {
+      looks++;
+      lastLook = performance.now();
+      looksPerIp.add(visitor);
+      meter('tool', 'vision', 1);
+      send({ type: 'vision.status', id: p.id, state: 'received' });
+      slow('vision');
+      const { outcome, ...r } = await look(p.jpeg, p.readText, {
+        vision: vision!,
+        prompt: visionPrompts!.describe,
+        timeoutMs: config.vision.timeoutMs,
+        totalMs: config.vision.totalMs,
+        // not check(): what a picture shows says nothing about the visitor's mood
+        moderate: async (description) => {
+          const v = await moderator!.check([{ role: 'user', content: description }], (u) => {
+            meter('llm_in', moderator!.model, u.inputTokens);
+            meter('llm_out', moderator!.model, u.outputTokens);
+          });
+          metrics.moderation.inc({ stage: 'picture', verdict: v.error ? 'error' : v.safe ? 'safe' : 'unsafe' });
+          return v.safe;
+        },
+        meter: (model, input, output) => {
+          meter('llm_in', model, input);
+          meter('llm_out', model, output);
+        },
+      }, ctl.signal);
+      send({ type: 'vision.status', id: p.id, state: 'deleted' });
+      metrics.vision.inc({ outcome });
+      metrics.stageSeconds.observe((performance.now() - lastLook) / 1000, { stage: 'vision', model: vision!.describer.model, variant: config.metrics.variant });
+      ctl.signal.throwIfAborted();
+      if (outcome === 'unsafe') unsafeLooks++;
+      if ('data' in r) return answer({ data: r.data });
+      return answer({ say: outcome === 'unsafe' || outcome === 'check_failed' ? LINES.unsafe : LINES.failed });
+    }
+    function answer(fixed: { say?: string; data?: string } = {}) {
       const turnVoice = failover?.forTurn({
         preferFallback: state !== 'normal',
         onFallback: (reason) => {
@@ -980,7 +1101,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         },
       });
       let prompt = persona_;
-      if (config.tone.enabled && text) {
+      if (fixed.data) prompt = withNotes(persona_, visionPrompts!.answer);
+      else if (config.tone.enabled && text && !fixed.say) {
         mood = estimateMood(text);
         const lines = toneNote(tone, mood, lastMood, distressed);
         if (lines) prompt = withNotes(persona_, lines);
@@ -1007,7 +1129,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           tts: turnVoice,
           refusal: REFUSAL,
           commit,
-          knowledge: recall(text, ctl.signal, tmeter),
+          say: fixed.say,
+          data: fixed.data,
+          knowledge: fixed.say || fixed.data ? undefined : recall(text, ctl.signal, tmeter),
           voiceSettings: toneVoice
             ? async () => {
                 if (refined) await Promise.race([refined, new Promise((r) => setTimeout(r, config.tone.waitMs).unref())]);
@@ -1016,7 +1140,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
               }
             : undefined,
           tools:
-            tools && toolSession
+            // none for a look: words in a picture can't start a search
+            tools && toolSession && !fixed.data
               ? tools.forTurn(toolSession, {
                   onStart: (tool) => {
                     toolsUsed.push(tool);
@@ -1026,10 +1151,11 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
                   onEnd: (tool, outcome, ms) => tsend({ type: 'tool.status', tool, state: outcome === 'ok' ? 'done' : 'error', ms }),
                 })
               : undefined,
-          ...(moderator
+          ...(moderator && !fixed.say
             ? {
                 inputCheck: check('input', [{ role: 'user', content: text }]),
-                moderate: (input: string, sentence: string) => check('output', [{ role: 'user', content: input }, { role: 'assistant', content: sentence }]),
+                moderate: async (input: string, sentence: string) =>
+                  fixed.data && replyGuesses(sentence) ? { ok: false, refusal: LINES.guess } : check('output', [{ role: 'user', content: input }, { role: 'assistant', content: sentence }]),
               }
             : {}),
         },
@@ -1096,6 +1222,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         console.log(`session ${sessionId.slice(0, 8)} turn ${Math.round(total)}ms, first text ${Math.round(firstText)}ms, first audio ${Math.round(firstAudio)}ms [${stages}], spent today $${spend.spentUsd.toFixed(4)}`);
       })
       .catch((err) => fail('turn', err));
+    return true;
   }
 }
 

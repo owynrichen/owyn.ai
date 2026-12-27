@@ -262,6 +262,31 @@ export const config = {
     minScore: Number(env('KNOWLEDGE_MIN_SCORE', '0.5')),
     maxChars: Number(env('KNOWLEDGE_MAX_CHARS', '1800')),
   },
+  // describing one approved picture (server/src/vision, docs/architecture/vision-spec.md). VISION=off is the kill switch
+  vision: {
+    enabled: env('VISION', 'off') === 'on',
+    // workers-ai, or openai-compat for a model on our own machine (VISION_BASE_URL, VISION_MODEL)
+    provider: env('VISION_PROVIDER', 'workers-ai'),
+    // on = pictures may only go to a private address; anything else keeps the feature off
+    localOnly: env('VISION_LOCAL_ONLY', 'off') === 'on',
+    baseUrl: env('VISION_BASE_URL'),
+    // empty = the provider's default (Workers AI: Gemma 4, DeepSeek V4.1 flash, Clef-flash; openai-compat: no fallback,
+    // and the picture check asks VISION_MODEL). The fallback always runs at the same provider
+    model: env('VISION_MODEL'),
+    fallbackModel: env('VISION_FALLBACK_MODEL'),
+    checkModel: env('VISION_CHECK_MODEL'),
+    // per model call; a whole look gets at most VISION_TOTAL_MS
+    timeoutMs: Number(env('VISION_TIMEOUT_MS', '3000')),
+    totalMs: Number(env('VISION_TOTAL_MS', '8000')),
+    // how long a request waits for the visitor's picture (camera prompt, covering, preview)
+    requestMs: Number(env('VISION_REQUEST_MS', '60000')),
+    perSession: Number(env('VISION_PER_SESSION', '3')),
+    gapMs: Number(env('VISION_GAP_MS', '20000')),
+    perIpPerHour: Number(env('VISION_PER_IP_PER_HOUR', '10')),
+    perDay: Number(env('VISION_PER_DAY', '100')),
+    // the describer's fixed prompt and the reply rules for that turn
+    promptFile: resolve(env('VISION_PROMPT_FILE', 'config/vision.md')),
+  },
   turnstile: {
     // both needed; either empty = Turnstile off (local dev, the offline installation)
     siteKey: env('TURNSTILE_SITE_KEY'),

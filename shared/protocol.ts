@@ -29,9 +29,20 @@ export const MAX_UTTERANCE_SECONDS = 15;
  */
 export type AudioMode = 'ptt' | 'handsfree';
 
+/** Limits on the one approved picture (vision.frame): the server refuses anything larger. */
+export const MAX_PICTURE_BYTES = 200_000;
+export const MAX_PICTURE_SIDE = 512;
+
+/** Why the client gave up on a `vision.request`. */
+export const VISION_CANCEL_REASONS = ['declined', 'timeout', 'no_camera', 'no_detector'] as const;
+export type VisionCancelReason = (typeof VISION_CANCEL_REASONS)[number];
+
 export type ClientMessage =
-  /** `turnstileToken`: a fresh Cloudflare Turnstile token when `/api/config` returns a `turnstileSiteKey`. */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode }
+  /**
+   * `turnstileToken`: a fresh Cloudflare Turnstile token when `/api/config` returns a `turnstileSiteKey`. `vision`
+   * (additive): this client can ask for consent, cover faces and send one picture; without it no `vision.request` comes.
+   */
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -45,7 +56,17 @@ export type ClientMessage =
    * server clamps to 0..9), sent when it changes and the camera is on. A count only: no identities, no images. The
    * server adds a short line to the prompt so the persona can address a group or welcome someone who just joined.
    */
-  | { type: 'presence'; people: number };
+  | { type: 'presence'; people: number }
+  /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
+  | { type: 'vision.ask' }
+  /**
+   * additive: the picture the visitor approved, faces covered, as base64 JPEG (MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, no
+   * metadata segments but JFIF). `id` is the open `vision.request`'s and works once. `shown` lists the faces left
+   * uncovered (throwaway numbers); each needs a stored permission, so today it must be empty.
+   */
+  | { type: 'vision.frame'; id: string; mime: 'image/jpeg'; data: string; shown: number[] }
+  /** additive: no picture will come for this request */
+  | { type: 'vision.cancel'; id: string; reason: VisionCancelReason };
 
 /**
  * One timed mouth shape: `t` is seconds from the first sample of the turn's audio, `viseme` an Oculus viseme name
@@ -91,9 +112,10 @@ export type ServerMessage =
    * additive hint (optional, protocol 3): the reply won't be ready soon (no reply text released to TTS within
    * TURN_SLOW_HINT_MS of the turn's start: `pending`; or the LLM is falling back: `fallback`; or a tool call (a web
    * lookup) started: `tool`), so the client may cover the wait with a filler earlier (for `tool`, a "let me look that
-   * up" clip). At most once per reason per turn; never after the turn's first audio.
+   * up" clip; or a picture is being looked at: `vision`, treated like `tool`). At most once per reason per turn; never
+   * after the turn's first audio.
    */
-  | { type: 'turn.slow'; reason: 'pending' | 'fallback' | 'tool' }
+  | { type: 'turn.slow'; reason: 'pending' | 'fallback' | 'tool' | 'vision' }
   /**
    * additive (optional, protocol 3): a tool call started or finished, for the ?debug=1 overlay. Names the tool only,
    * never its arguments. Clients that don't know it ignore it.
@@ -104,6 +126,13 @@ export type ServerMessage =
    * the input (voice: after `transcript.final`) and again if a second reading changes it. Older clients ignore it.
    */
   | { type: 'mood'; mood: Mood }
+  /**
+   * additive (optional, protocol 3): ask the visitor for one picture. Random single-use id, one open at a time (a new
+   * one replaces it), void after `expiresMs`. Only sent to a client that said `vision` in session.start.
+   */
+  | { type: 'vision.request'; id: string; expiresMs: number }
+  /** additive: `received` = being looked at, `deleted` = gone from the server's memory, `refused` = never looked at */
+  | { type: 'vision.status'; id: string; state: 'received' | 'deleted' | 'refused' }
   /** a voice command matched on the final transcript; it never reaches the LLM */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }

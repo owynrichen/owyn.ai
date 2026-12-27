@@ -106,6 +106,10 @@ export type TurnContext = {
   refusal?: string;
   /** asked once, before the turn's first speech request; absent or undefined = the voice's own settings */
   voiceSettings?: () => Promise<VoiceSettings | undefined>;
+  /** untrusted data for this turn, already wrapped; follows the visitor's words in their message, never in `history` */
+  data?: string;
+  /** a fixed line of ours to say instead of asking the LLM */
+  say?: string;
   /** tools the LLM may call this turn (server/src/tools); absent = none */
   tools?: TurnTools;
   /**
@@ -184,3 +188,23 @@ export interface STT {
   /** Transcribes one utterance of PCM16 mono audio. Aborting `signal` cancels the request. */
   transcribe(pcm: Buffer, sampleRate: number, signal: AbortSignal): Promise<string>;
 }
+
+/** What the picture check found; `unsafe` covers sexual and violent content. */
+export type PictureVerdict = { unsafe: boolean; document: boolean; orders: boolean };
+
+export type UsageFn = (inputTokens: number, outputTokens: number) => void;
+
+/** Describes one JPEG as JSON matching `schema`. It gets a fixed prompt only: never the visitor's words or a name. */
+export interface PictureDescriber {
+  readonly model: string;
+  /** resolves to the parsed JSON, still unchecked; rejects on any failure, without quoting the provider's answer */
+  describe(jpeg: Buffer, prompt: string, schema: Record<string, unknown>, signal: AbortSignal, onUsage?: UsageFn): Promise<unknown>;
+}
+
+/** Rejects when it can't tell: the caller treats that as unsafe. */
+export interface PictureChecker {
+  readonly model: string;
+  check(jpeg: Buffer, signal: AbortSignal, onUsage?: UsageFn): Promise<PictureVerdict>;
+}
+
+export type Vision = { describer: PictureDescriber; fallback: PictureDescriber | null; checker: PictureChecker };

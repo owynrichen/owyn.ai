@@ -1,6 +1,6 @@
 # Testing and coverage
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-26
 
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
@@ -11,6 +11,8 @@ so panel toggles convert it to a boolean while retaining its truthiness.
 `server/test/main-*.test.ts` run the real `server/src/main.ts` in-process on a free port with a `ws` client, through
 `server/test/harness/main-server.ts`: the environment is emptied, the engine adapters are fakes and `fetch` is stubbed,
 so no secret or network is used.
+
+`vision.test.ts` and `main-vision.test.ts` cover pictures: the pieces, and every refusal, limit and failure over the protocol.
 
 `main-crash.test.ts` sends that server hostile frames and requests, then fuzzes it from a fixed seed. The harness leaves out
 the server's last-resort error handlers, so an error that would crash it fails the run. `VITEST_FUZZ_SEED` and

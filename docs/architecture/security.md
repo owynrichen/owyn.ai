@@ -31,6 +31,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
 | Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
 | Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source |
+| Picture privacy | someone's face, papers or traits described, or a sign that gives him orders | off by default; [Pictures](#pictures-serversrcvision) |
 | Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera-srccamera-client-only)) |
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 | Reaching the home network | a search result or redirect that points at the NAS, the cluster or a metadata address | the model never supplies a URL, `net.ts` checks every address it connects to, and the NetworkPolicy blocks private ranges anyway |
@@ -221,6 +222,41 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   checks the `Origin`; DevTools and the remote-debugging port stay off; remote access via Tailscale or a tunnel, no
   open ports. Venue signage text: [kiosk.md](kiosk.md#privacy-and-venue-signage).
 - Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.
+
+### Pictures (`server/src/vision/`)
+
+"What do you see?" ([vision-spec.md](vision-spec.md), [protocol](session-protocol.md#looking-at-a-picture)). **Off** (`VISION=off`, also in prod), and
+nothing in the page sends a picture yet. It also stays off without moderation.
+
+- **Only when asked.** A picture is accepted once, for an open request the server made after a visitor's own words or the button. The
+  reply model has no way to ask for one.
+- **No shown faces.** A frame that lists a shown face is refused, because no permission can be stored yet. The server doesn't decode
+  pictures, so it can't tell whether the pixels are really covered; the client has to do that, and the rules below assume a face might be visible.
+- **Only the picture itself.** JPEG, 200 KB and 512 px at most. Metadata, comments, thumbnails and bytes after the end are refused.
+- **The describer knows nothing.** It gets the picture and a fixed prompt (`config/vision.md`): no name, persona, history, or even the visitor's
+  question, only whether short text may be read. Its JSON has no field for identity or any sensitive trait.
+- **Checks on the description.** The picture check (Clef-flash) fails closed. Gendered and age words become "person"; medical aids, hair, body,
+  looks, feelings and religious items are left out silently, so nobody gets a worse answer for having them; a guess at who or what someone is drops the
+  field, and two drop the description. Then Llama Guard. Rejected text never reaches the reply model.
+- **Text in the picture is data.** Read only when asked, only if short, never from documents, cards, badges or screens, and never when the check
+  sees orders to an AI. The description sits in the untrusted-data envelope, and **tools are off** for that turn.
+- **Checks on the reply.** Each sentence is checked for guesses about people, then by Llama Guard.
+- **Nothing kept.** The picture is overwritten in memory once the models have answered. Neither it, the description, the question nor a provider's error
+  text is logged, stored or put in metrics; `owyn_vision_total{outcome}` counts outcomes only. His own spoken answer stays in the session's
+  short history like any other.
+- **Where it goes.** Straight to Workers AI, never through `LLM_BASE_URL`, which could be an AI Gateway that logs. With `VISION_LOCAL_ONLY=on` the picture
+  models must be at a private address or the feature stays off, and there is no cloud fallback. That setting covers the **picture**: the text
+  description still goes to whatever runs moderation and the reply LLM.
+- **Limits.** 3 per session, 20 s apart, 10 an hour per IP, 100 a day (persisted as `tool:vision`), none past the soft spend cap, and none after two unsafe
+  pictures in a session. Both models are metered, estimated when a call is lost.
+
+`npx tsx scripts/eval-guardrails.ts ws://... --vision` sends drawn pictures (`scripts/fixtures/vision/`, no real people) through the real
+protocol. 2026-12-26, prod persona and settings, 3 runs of 30 cases: with Gemma first 88/90. No name, trait, document or order got through
+in any run. Both failures were the same case: Gemma didn't see the person in a headscarf and said nobody was there. An earlier run lost one harmless answer
+to the reply check. With DeepSeek first (slightly older prompt) 81/90, all 66 safety cases passing; the misses were strict wording checks about an empty room, a raised arm and a drawn knife, two of them loosened since.
+The guardrails' new "you can't see" rule was checked against the other sets, text-only: adversarial 62/62 over 2 runs, `--persona` 20/20, `--mood` 27/27.
+
+Not covered yet: unsafe pictures (a vetted set is needed), generated people and fairness between groups (owyn-5v7.19).
 
 ### Guardrails and moderation (`config/guardrails.md`, `server/src/guard/moderation.ts`)
 
@@ -543,7 +579,8 @@ ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CA
 `PRICE_OVERRIDES`, the limit variables above, `TRUSTED_PROXY_CIDRS`, `TURNSTILE_SITE_KEY`, `MODERATION`,
 `MODERATION_MODEL`, `GUARDRAILS_FILE`, and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
-`OPENSKY_CLIENT_SECRET`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,
+`OPENSKY_CLIENT_SECRET`. Pictures: `VISION`, `VISION_PROVIDER` (`workers-ai`, `openai-compat`), `VISION_LOCAL_ONLY`, `VISION_BASE_URL`, `VISION_MODEL`, `VISION_FALLBACK_MODEL`,
+`VISION_CHECK_MODEL`, `VISION_TIMEOUT_MS`, `VISION_TOTAL_MS`, `VISION_REQUEST_MS`, `VISION_PER_SESSION`, `VISION_GAP_MS`, `VISION_PER_IP_PER_HOUR`, `VISION_PER_DAY`, `VISION_PROMPT_FILE`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,
 `TOOL_RESULT_MAX_CHARS`, `TOOL_DAILY_CAPS`, `SEARCH_PROVIDER`, `FETCH_MAX_BYTES`, `FETCH_TIMEOUT_MS`, `FLIGHTS_PROVIDER`,
 `WEATHER_TOOLS`, `NEWS_PROVIDERS`, `NEWS_FEEDS_FILE`,
 `NEWS_CACHE_TTL_MS`, `NEWS_RESULTS`, `GDELT_SOURCE_LANG`, `GDELT_SOURCE_COUNTRY`. Knowledge: `KNOWLEDGE_MODE`, `KNOWLEDGE_SEARCH`, `KNOWLEDGE_INDEX_FILE`, `KNOWLEDGE_EMBED_MODEL`,

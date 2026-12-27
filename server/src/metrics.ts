@@ -105,7 +105,7 @@ export function createMetrics() {
       new Counter('owyn_speculation_total', 'Speculative LLM starts on an eager end of turn, by outcome (committed, resumed, mismatch, dropped, capped)'),
     ),
     speculationWasted: registry.add(new Counter('owyn_speculation_wasted_units_total', 'Metered units (tokens) spent on dropped speculations, by kind and model')),
-    moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output) and verdict')),
+    moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output, picture) and verdict')),
     llmFailures: registry.add(
       new Counter('owyn_llm_failures_total', 'LLM failures by model and reason (timeout = no first token in time, error, mid_reply); timeout/error hand over to the fallback'),
     ),
@@ -121,12 +121,15 @@ export function createMetrics() {
     stageSeconds: registry.add(
       new Histogram(
         'owyn_turn_stage_seconds',
-        'Per-stage turn latency: stt, llm_first_token, llm_first_chunk, guard, tts_first_audio, first_audio (server, from input), by model and A/B variant',
+        'Per-stage turn latency: stt, llm_first_token, llm_first_chunk, guard, vision, tts_first_audio, first_audio (server, from input), by model and A/B variant',
         STAGE_SECONDS,
       ),
     ),
     toolCalls: registry.add(new Counter('owyn_tool_calls_total', 'Tool calls by tool and outcome (ok, error, timeout, invalid, unknown, capped, paused)')),
     toolSeconds: registry.add(new Histogram('owyn_tool_seconds', 'Tool call duration (ok, error, timeout), by tool', STAGE_SECONDS)),
+    vision: registry.add(
+      new Counter('owyn_vision_total', 'Picture requests and pictures by outcome (server/src/vision/look.ts): requested, answered, or why not. Never what was in one'),
+    ),
     sttSeconds: registry.add(new Histogram('owyn_stt_duration_seconds', 'Time from audio.end to the final transcript', SECONDS)),
   };
 }

@@ -84,7 +84,7 @@ export class CascadeEngine implements ConversationEngine {
     const messages: ChatMessage[] = [
       { role: 'system', content: ctx.persona },
       ...ctx.history,
-      { role: 'user', content: input },
+      { role: 'user', content: ctx.data ? `${input}\n\n${ctx.data}` : input },
     ];
     const gated = !!(ctx.moderate || ctx.inputCheck || ctx.commit);
     const refusal = ctx.refusal ?? "Sorry, I can't help with that one. Ask me something else?";
@@ -140,6 +140,15 @@ export class CascadeEngine implements ConversationEngine {
 
     const producer = (async () => {
       const chunker = new SentenceChunker(this.o.chunker);
+      if (ctx.say !== undefined) {
+        mark('first_release');
+        out.send({ type: 'reply.text.delta', text: ctx.say });
+        out.send({ type: 'reply.text.done', text: ctx.say });
+        sentences.push(...chunker.push(ctx.say), ...chunker.flush());
+        llmDone = true;
+        notify();
+        return ctx.say;
+      }
       let reply = '';
       let current = this.llm.model;
       const events = {

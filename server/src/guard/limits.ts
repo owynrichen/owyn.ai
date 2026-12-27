@@ -12,6 +12,30 @@ export type Rejection = 'sessions_per_ip' | 'max_sessions' | 'turns_per_ip' | 'a
 
 const HOUR = 3_600_000;
 
+/** At most `max` events per key in a sliding hour. */
+export class HourlyCap {
+  private at = new Map<string, number[]>();
+
+  constructor(private max: number, private now: () => number = Date.now) {}
+
+  private live(key: string) {
+    const t = this.now();
+    return (this.at.get(key) ?? []).filter((x) => t - x < HOUR);
+  }
+
+  has(key: string) {
+    return this.live(key).length < this.max;
+  }
+
+  add(key: string) {
+    this.at.set(key, [...this.live(key), this.now()]);
+  }
+
+  sweep() {
+    for (const key of this.at.keys()) if (!this.live(key).length) this.at.delete(key);
+  }
+}
+
 export class Limiter {
   private sessions = new Map<string, number>();
   private total = 0;

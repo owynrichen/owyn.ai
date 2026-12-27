@@ -50,6 +50,14 @@ export function isPublicIp(ip: string): boolean {
   return true;
 }
 
+/** true when a configured URL plainly names our own network: a non-public IP, localhost, a bare or internal name */
+export function isPrivateUrl(raw: string): boolean {
+  if (!URL.canParse(raw)) return false;
+  const host = new URL(raw).hostname.replace(/^\[|\]$/g, '');
+  if (isIP(host)) return !isPublicIp(host);
+  return !host.includes('.') || /\.(?:local|internal|lan|svc|localhost)$/.test(host) || host.endsWith('.svc.cluster.local');
+}
+
 export class BlockedUrlError extends Error {}
 
 type Lookup = (hostname: string, options: { all?: boolean; family?: number }, cb: (err: Error | null, address: string | LookupAddress[], family?: number) => void) => void;

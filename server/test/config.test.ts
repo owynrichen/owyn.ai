@@ -83,6 +83,45 @@ describe('engine factory', () => {
   });
 });
 
+describe('picture models', () => {
+  const cf = { CF_ACCOUNT_ID: 'a', CF_API_TOKEN: 'k' };
+  const vision = async (vars: Record<string, string>) => (await factory(vars)).createVision();
+  it('are off by default and without their keys', async () => {
+    expect(await vision(cf)).toEqual({ vision: null, note: 'off (VISION)' });
+    expect((await load()).vision).toMatchObject({ perSession: 3, perDay: 100, perIpPerHour: 10, gapMs: 20000, localOnly: false });
+    expect((await vision({ VISION: 'on' })).note).toContain('CF_ACCOUNT_ID');
+    expect((await vision({ VISION: 'on', VISION_PROVIDER: 'openai-compat' })).note).toContain('VISION_BASE_URL');
+    await expect(vision({ VISION: 'on', VISION_PROVIDER: 'x' })).rejects.toThrow('Unknown VISION_PROVIDER: x');
+  });
+
+  it('go straight to Workers AI, never through the reply model\'s URL', async () => {
+    const { vision: v } = await vision({ ...cf, VISION: 'on', LLM_BASE_URL: 'https://gateway.ai.cloudflare.com/v1/a/b' });
+    expect([v!.describer.model, v!.fallback!.model, v!.checker.model]).toEqual(['@cf/google/gemma-4-26b-a4b-it', '@cf/deepseek-ai/deepseek-v4.1-flash-1214', '@cf/cloudflare/clef-flash']);
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), new Response('', { status: 500 })));
+    const signal = new AbortController().signal;
+    await expect(v!.describer.describe(Buffer.from('a'), '', {}, signal)).rejects.toThrow('500');
+    await expect(v!.checker.check(Buffer.from('a'), signal)).rejects.toThrow('500');
+    expect(urls.every((u) => u.startsWith('https://api.cloudflare.com/client/v4/accounts/a/ai/'))).toBe(true);
+  });
+
+  it('VISION_LOCAL_ONLY never reaches the cloud, whatever else is set', async () => {
+    const on = { ...cf, VISION: 'on', VISION_LOCAL_ONLY: 'on' };
+    expect((await vision(on)).vision).toBeNull();
+    const local = { ...on, VISION_PROVIDER: 'openai-compat', VISION_MODEL: 'gemma' };
+    expect((await vision({ ...local, VISION_BASE_URL: 'https://api.example.com/v1' })).note).toContain('not a private address');
+    const { vision: v, note } = await vision({ ...local, VISION_BASE_URL: 'http://127.0.0.1:8080/v1' });
+    expect(note).toBe('openai-compat gemma, local only');
+    expect([v!.fallback, v!.checker.model]).toEqual([null, 'gemma']);
+    const two = await vision({ ...local, VISION_BASE_URL: 'http://gpu:8080/v1', VISION_FALLBACK_MODEL: 'small' });
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => (urls.push(url), new Response('', { status: 500 })));
+    const signal = new AbortController().signal;
+    for (const run of [two.vision!.describer.describe(Buffer.from('a'), '', {}, signal), two.vision!.fallback!.describe(Buffer.from('a'), '', {}, signal), two.vision!.checker.check(Buffer.from('a'), signal)]) await expect(run).rejects.toThrow('500');
+    expect(new Set(urls)).toEqual(new Set(['http://gpu:8080/v1/chat/completions']));
+  });
+});
+
 describe('persona', () => {
   it('names what can be looked up, and places notes before the closing reminder', async () => {
     env();

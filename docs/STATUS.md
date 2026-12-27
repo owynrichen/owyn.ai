@@ -83,8 +83,8 @@ nostrils and shallower pores round the eyes), which waits for his review (owyn-9
 
 ## Next
 
-- Seeing people, all decided and nothing built (`docs/architecture/vision-spec.md`, section 16): cover faces on the device (owyn-5v7.29) and the server part
-  (owyn-5v7.18), web launch with every face covered, then "show my face", then recognition at invited events.
+- Seeing people, all decided (`docs/architecture/vision-spec.md`, section 16). The server part is built and off (`VISION=off`, owyn-5v7.18). Next: cover faces on the device
+  (owyn-5v7.29), the picture evals and model choice (owyn-5v7.19), web launch with every face covered, then "show my face", then recognition at invited events.
 - Pick the head to ship (A vs B, owyn-9ah.6).
 - Lip-sync tier B spike (owyn-vwb.16).
 - Local engines for the installation (`docs/architecture/local-engines.md`, epic owyn-jbm).
