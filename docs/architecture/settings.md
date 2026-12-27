@@ -34,6 +34,8 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
 | `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
 | `?body=` | Upper body | bool | off | reload | advanced | Neck, shoulders and a plain T-shirt under the head. A first test with a generic body; needs /models/body.glb. |
+| `?parallax=` | Room parallax | bool | on | live | public | In a room scene the view drifts a little (and toward the pointer), so the room has depth. Off with reduced motion. |
+| `?roomlight=` | Room brightness | number 0.2..1.5 (step 0.05) | auto | live | public | How bright the room behind him is (not the light on his face). Auto: 1. |
 | `?wind=` | Wind | `off` / `breeze` / `fan` / `custom` | `off` | live | public | Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset; moving one while Off switches to Custom. |
 | `?windstrength=` | Wind strength | number 0..1.5 (step 0.05) | auto | live | public | 1 = 8 mm at the longest scalp tips. Auto: the preset (breeze 0.3, fan 0.7, custom 0.5). |
 | `?winddir=` | Wind from | number -180..180 (step 5, °) | auto | live | public | 0 = from the front (the viewer), 90 = from his left (your right). Click the dial to aim it. Auto: the preset (breeze 35, fan 0, custom 0). |
@@ -183,7 +185,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?camdebug=` | Camera debug window | bool | auto | live | advanced | Auto: on with the debug overlay. |
 | `?expr=` | Expression | string | auto | live | advanced, debug-only | Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once. |
 | `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |
-| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (plain, window, gallery, dramatic, rembrandt, royal, vandyck). Unset: the default scene. |
+| `?scene=` | Scene preset | string | auto | reload | advanced | A built-in lighting preset by name (plain, window, gallery, dramatic, rembrandt, royal, vandyck; rooms: musichall, study, hangar). Unset: the default scene. |
 | `?preset=` | Preset (JSON or /scenes/ path) | string | auto | reload | advanced | Wins over the scene preset. |
 | `?env=` | Environment | `studio` / `studio_small_09` / `soft` / `study` / `music` / `hangar` / `airfield` / `golden` / `kloofendal_overcast` / `lebombo` / `hotel_room` / `museum_of_ethnography` / `christmas_photo_studio_01` / `church_museum_table` / `church_stairway` / `ballroom` / `music_hall_01` / `lythwood_terrace` | auto | reload | advanced | What lights and reflects on the face (HDRIs from Poly Haven). Auto: the scene preset's (the default scene's is the music hall). |
 | `?envbg=` | Environment as background: blur | number 0..1 (step 0.05) | auto | reload | advanced | Shows the environment behind the head with this blur. Auto: the page background. |

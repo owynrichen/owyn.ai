@@ -72,6 +72,77 @@ const camEnvStub = () => {
   return { wanted: false, debugLine: () => 'camenv off', light: { setBase, rebaseColours, setStrength, opts: { strength: 0.75 }, stats: () => ({ on: true }) } };
 };
 
+describe('rooms', () => {
+  const map = () => new THREE.Texture<HTMLImageElement>();
+
+  it('stands behind him once its picture has loaded, follows the framing and goes with the next preset', async () => {
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
+    const settings = new Settings();
+    let framing = () => {};
+    const at = new THREE.Vector3(0, 0.1, 1);
+    const shown = vi.fn();
+    const w = world({ settings, restCamera: () => at, onFraming: (f) => (framing = f), setRoomShown: shown });
+    const rt = new SceneRuntime(w.host);
+    rt.capture();
+    await rt.apply(BUILTIN_PRESETS.study!);
+    const mesh = () => w.scene.getObjectByName('room:study') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+    expect(load).toHaveBeenCalledWith('/scenes/rooms/study.webp');
+    expect(mesh().material.map!.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(mesh().position).toEqual(at);
+    expect(shown).toHaveBeenLastCalledWith(true);
+    expect(rt.snapshot().scene.room).toBe('study');
+    at.z = 2;
+    framing();
+    expect(mesh().position.z).toBe(2);
+    settings.set('roomlight', 0.5);
+    expect(mesh().material.color.r).toBeCloseTo(0.5);
+    await rt.apply(BUILTIN_PRESETS.plain!);
+    expect(mesh()).toBeUndefined();
+    expect(shown).toHaveBeenLastCalledWith(false);
+    expect(rt.snapshot().scene.room).toBeUndefined();
+    await rt.apply(BUILTIN_PRESETS.study!);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps only the last one asked for, and retries a picture that failed', async () => {
+    const w = world();
+    const rt = new SceneRuntime(w.host);
+    rt.capture();
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockRejectedValueOnce(new Error('404')).mockImplementation(async () => map());
+    await expect(rt.setRoom('hangar')).rejects.toThrow('404');
+    await rt.setRoom('hangar');
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(w.scene.getObjectByName('room:hangar')!.position).toEqual(w.camera.position);
+    const first = rt.setRoom('study');
+    await rt.setRoom(null);
+    await first;
+    expect(rt.room).toBeNull();
+    await expect(rt.setRoom('attic')).rejects.toThrow('unknown room');
+  });
+
+  it('is picked in the editor\'s Scene section', async () => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
+    const w = world();
+    const rt = new SceneRuntime(w.host);
+    rt.capture();
+    new ScenePanel(rt);
+    const select = () => document.querySelector<HTMLSelectElement>('select[title="room behind him"]')!;
+    const pick = async (v: string) => {
+      select().value = v;
+      select().dispatchEvent(new Event('change'));
+      await tick();
+    };
+    await pick('musichall');
+    expect(rt.room).toBe('musichall');
+    expect(select().value).toBe('musichall');
+    await pick('');
+    expect(rt.room).toBeNull();
+    vi.spyOn(rt, 'setRoom').mockRejectedValue(new Error('no picture'));
+    await pick('study');
+    expect(document.querySelector('.sd-status')!.textContent).toContain('no picture');
+  });
+});
+
 describe('?env=', () => {
   it('is applied over the preset when the editor starts', async () => {
     const w = world();

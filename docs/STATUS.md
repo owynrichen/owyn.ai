@@ -79,6 +79,7 @@ and under-eyes, owyn-259).
 - Upper body ([body-spec.md](art/body-spec.md)): the first joint test is built and off by default (`?body=1`): look at it and check a phone's frame rate (owyn-wkk.20);
   a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
+- Rooms behind the head (owyn-wkk.2; `?preset=musichall|study|hangar`, [client](architecture/client.md#rooms)): which read as real, any too busy: review owyn-wkk.23; a plane model for N563VW: owyn-wkk.24.
 - Reviews: the heads and corpus above.
 - Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, he approved Pocket TTS as the backup; it is in the prod overlay with his voice on a cluster volume, active once the app image is promoted (owyn-jbm.11) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
 

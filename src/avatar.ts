@@ -216,6 +216,29 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let shown: string | null = null;
   let state: ConvState = 'intro';
 
+  // Rooms (src/scenedebug/rooms.ts): the camera drifts a few cm (idle, and toward the pointer) so near and far part
+  const framed = new THREE.Vector3();
+  const rest = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  const sway = new THREE.Vector2();
+  const pointer = new THREE.Vector2();
+  let roomShown = false;
+  let parallax = true;
+  let framingHook: () => void = () => {};
+  const onPointer = (ev: PointerEvent) => pointer.set((ev.clientX / innerWidth) * 2 - 1, 1 - (ev.clientY / innerHeight) * 2).clampScalar(-1, 1);
+  window.addEventListener('pointermove', onPointer, { passive: true });
+  function stepSway(dt: number, t: number) {
+    const on = roomShown && parallax;
+    if (!on && !sway.lengthSq()) return;
+    const k = 1 - Math.exp(-dt * 3);
+    const x = on ? pointer.x * 0.05 + Math.sin(t * 0.23) * 0.012 : 0;
+    const y = on ? pointer.y * 0.025 + Math.sin(t * 0.17) * 0.006 : 0;
+    sway.set(sway.x + (x - sway.x) * k, sway.y + (y - sway.y) * k);
+    if (!on && sway.length() < 1e-4) sway.set(0, 0);
+    camera.position.set(framed.x + sway.x, framed.y + sway.y, framed.z);
+    camera.lookAt(aim);
+  }
+
   bindEyes(placeholder);
   frameHead(placeholder);
 
@@ -537,9 +560,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const dist = Math.max(visibleH / 2 / tanV, visibleW / 2 / tanH) * orbitZoom;
     const lookY = (top + bottom) / 2;
     // the lens sits at eye height (eye contact) and tilts slightly down to the frame centre
-    camera.position.set(centre.x, eyeMid.y, front + dist);
-    camera.lookAt(centre.x, lookY, depth);
+    framed.set(centre.x, eyeMid.y, front + dist);
+    rest.set(centre.x, eyeMid.y, front + dist / orbitZoom);
+    aim.set(centre.x, lookY, depth);
+    camera.position.copy(framed);
+    camera.lookAt(aim);
     camera.updateProjectionMatrix();
+    framingHook();
   }
   const ro = new ResizeObserver(onResize);
   ro.observe(container);
@@ -629,6 +656,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     stepOrbit(dt);
     if (autoTier && morphs) watchFps(now);
     frameHook?.(dt);
+    stepSway(dt, now / 1000);
     apply(dt);
     renderer.render(scene, camera);
   });
@@ -718,7 +746,16 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     },
     /** the scene debug editor's handles (src/scenedebug/, debug only) */
     sceneDebugHost() {
-      return { renderer, scene, camera, lighting, version, studio, headBox: () => headBox };
+      return {
+        renderer, scene, camera, lighting, version, studio, headBox: () => headBox,
+        restCamera: () => rest,
+        onFraming: (fn: () => void) => void (framingHook = fn),
+        setRoomShown: (on: boolean) => void (roomShown = on),
+      };
+    },
+    /** View > Room parallax (off with reduced motion) */
+    setParallax(on: boolean) {
+      parallax = on;
     },
     /** View > Orbit: drag/zoom/keys on or off (off eases back to the front view) */
     setOrbit,

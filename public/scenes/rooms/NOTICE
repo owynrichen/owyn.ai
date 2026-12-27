@@ -1,0 +1,7 @@
+Room pictures (src/scenedebug/rooms.ts), cropped, blurred and tone mapped from HDRIs by Poly Haven
+(https://polyhaven.com), licensed CC0 1.0 (public domain): no attribution required, credited here anyway.
+Written by `npm run rooms:bake` from config/rooms.json. Authors: see ../hdri/NOTICE.
+
+musichall.webp  https://polyhaven.com/a/music_hall_01
+study.webp      https://polyhaven.com/a/wooden_lounge
+hangar.webp     https://polyhaven.com/a/small_hangar_02

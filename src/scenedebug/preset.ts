@@ -4,6 +4,7 @@
 // +z toward the viewer), so a preset survives a new head model.
 
 import hdris from '../../config/hdris.json';
+import { ROOMS } from './rooms';
 
 export const PRESET_FORMAT = 'owyn-scene';
 export const PRESET_VERSION = 1;
@@ -80,7 +81,12 @@ export type Backdrop = {
 };
 
 /** A "scene": what's behind Owyn. A stub the scenes work (owyn-wkk.2) extends (new fields are optional). */
-export type SceneSpec = { background: Background; backdrops: Backdrop[] };
+export type SceneSpec = {
+  background: Background;
+  backdrops: Backdrop[];
+  /** a room behind him (rooms.ts, config/rooms.json), in front of the background */
+  room?: string;
+};
 
 export type ToneMap = 'agx' | 'aces' | 'neutral' | 'none';
 export type Preset = {
@@ -267,6 +273,7 @@ export function parsePreset(input: unknown): Preset {
   const bds = s.backdrops ?? [];
   if (!Array.isArray(bds) || bds.length > MAX_BACKDROPS) throw new PresetError(`scene.backdrops: expected an array (at most ${MAX_BACKDROPS})`);
   const scene: SceneSpec = { background: background(s.background), backdrops: bds.map((b, i) => backdrop(b, `scene.backdrops[${i}]`)) };
+  if (s.room !== undefined) scene.room = str(s, 'room', 'scene', Object.keys(ROOMS));
 
   const t = x.tone ?? {};
   if (!isObj(t)) throw new PresetError('tone: expected an object');
@@ -390,6 +397,21 @@ export const BUILTIN_PRESETS: Record<string, Preset> = {
     { env: { source: 'hdri', hdri: 'lythwood_terrace', rotation: -140, intensity: 0.45 }, scene: { background: { type: 'gradient', top: '#5d6a70', bottom: '#2c241b' }, backdrops: [] } },
   ),
 };
+
+/** a room's preset: the rig's lights, the room's HDRI lighting the face and the room itself behind him */
+const roomPreset = (id: string, key: [number, number], fill: string): Preset => {
+  const r = ROOMS[id]!;
+  return base(
+    id,
+    PLAIN.lights.map((l) => (l.id === 'key' ? { ...l, color: kelvinToHex(key[0]), kelvin: key[0], intensity: key[1] } : l.id === 'fill' ? { ...l, color: fill } : l)),
+    { env: { source: 'hdri', hdri: r.hdri, rotation: r.rotation, intensity: r.intensity }, scene: { background: { type: 'color', color: '#14100d' }, backdrops: [], room: id } },
+  );
+};
+Object.assign(BUILTIN_PRESETS, {
+  musichall: roomPreset('musichall', [5000, 2.7], '#d2dfff'),
+  study: roomPreset('study', [4000, 2.4], '#d8d8e8'),
+  hangar: roomPreset('hangar', [5800, 2.4], '#d2dfff'),
+});
 
 /** What ?scene=<name> / ?preset=<json | /scenes/<path>.json> asks for (the URL value is already decoded). */
 export type PresetSource = { kind: 'builtin'; name: string } | { kind: 'inline'; json: string } | { kind: 'path'; url: string };

@@ -13,6 +13,7 @@ import { PullsPanel } from './pulls-panel';
 
 const GIZMO_R = 0.17; // metres from the head's centre
 
+import { ROOMS } from './rooms';
 import { btn, h, input, label, row, section, slider, type El } from './dom';
 export class ScenePanel {
   readonly root: HTMLDivElement;
@@ -401,7 +402,9 @@ export class ScenePanel {
       setBg(t === 'color' ? { type: 'color', color: '#202020' } : t === 'gradient' ? { type: 'gradient', top: '#3a3d44', bottom: '#0d0e10' } : t === 'env' ? { type: 'env', blur: 0.3, intensity: 1 } : { type: 'css' });
       setTimeout(() => this.render());
     });
-    const kids: El[] = [row(label('background', type))];
+    const room = h('select', { title: 'room behind him' }, h('option', { value: '', textContent: 'none', selected: !this.rt.room }), ...Object.entries(ROOMS).map(([id, r]) => h('option', { value: id, textContent: r.label, selected: this.rt.room === id })));
+    room.addEventListener('change', () => void this.rt.setRoom(room.value || null).then(() => this.render(), (e: Error) => this.say(e.message, true)));
+    const kids: El[] = [row(label('room', room)), row(label('background', type))];
     if (bg.type === 'color') kids.push(label('colour', input('color', bg.color, (v) => setBg({ type: 'color', color: v }))));
     if (bg.type === 'gradient') kids.push(row(label('top', input('color', bg.top, (v) => setBg({ ...bg, top: v }))), label('bottom', input('color', bg.bottom, (v) => setBg({ ...bg, bottom: v })))));
     if (bg.type === 'env') kids.push(label('blur', slider(0, 1, 0.01, bg.blur, (v) => setBg({ ...bg, blur: v }))), label('intensity', slider(0, 3, 0.01, bg.intensity, (v) => setBg({ ...bg, intensity: v }))));

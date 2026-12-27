@@ -33,7 +33,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `silero.ts`, `silero.worker.ts`, `silero-client.ts` | Neural VAD: Silero v5 on onnxruntime-web (WASM SIMD, 1 thread) in a worker. |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
-| `scenedebug/` | Scene presets (the default scene) and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
+| `scenedebug/` | Scene presets (the default scene), rooms and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
@@ -1153,15 +1153,16 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
   They are committed rather than fetched at build, so builds and CI need no third-party service and the files are the
   ones reviewed; the browser fetches one only when it is picked. KTX2/UASTC HDR was left out: it needs an encoder and
   a transcoder this build doesn't have, and RGBE is small enough.
-- **Scene** (a stub the scenes work, owyn-wkk.2, extends): the background (the page's CSS gradient, a colour, a
+- **Scene**: the room (below), the background (the page's CSS gradient, a colour, a
   vertical gradient, or the environment with blur and intensity) and backdrop planes (colour, distance behind,
   size; they receive shadows).
+- **Rooms** (`rooms.ts`, `config/rooms.json`, owyn-wkk.2): see [Rooms](#rooms).
 - **Hair and beard**: the settings group of that name as sliders. They are settings, saved with the others and not part
   of a preset.
 - **Presets**: built-in `default` (above), `plain`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
   fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
-  daylight). Copy JSON / Download / Copy URL; paste and
+  daylight), and the rooms `musichall`, `study`, `hangar`. Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" loads the default scene (with `?skin=v1`, the rig as captured).
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
@@ -1170,6 +1171,33 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
 background) are applied on top of whatever preset is in effect (settings in the Debug group);
 `?preset=<built-in name>` is the same as `?scene=`; any other `?preset=<name>`, or `?preset=/scenes/<path>.json`, fetches a same-origin file under `/scenes/` (anything else is
 refused). Presets apply once the head has loaded; an invalid one logs a warning and leaves the plain rig.
+
+#### Rooms
+
+Real surroundings behind him instead of a blurred environment: `?preset=musichall | study | hangar` (or the editor's
+**room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from the HDRI it is
+made of, turned the same way, so the light matches by construction. The live default is unchanged.
+
+| Room | HDRI (Poly Haven) | Behind him | Picture |
+| --- | --- | --- | --- |
+| `musichall` | `music_hall_01`, turned as the default scene | chairs, red curtains, doorway | 45 KB |
+| `study` | `study` (`wooden_lounge`) | windows, fireplace, lounge furniture | 34 KB |
+| `hangar` | `hangar` (`small_hangar_02`) | a small plane (not N563VW), tall windows | 58 KB |
+
+- **Proxy geometry with the HDRI projected on it** (`rooms.ts`): a 112x72 grid (16k triangles, one draw), each point
+  pushed out to a floor, ceiling, walls or a few furniture "cards" from the capture point, which is where the camera
+  sits at rest. From there it looks exactly as the HDRI does; when the view moves, near and far part.
+- **Picture** (`npm run rooms:bake`, `tools/rooms/`): the visible part of the 4k original (±55° by -40..30°, 1280x800
+  WebP, about 5 MB of GPU memory), blurred by a disk in linear light (a portrait lens: windows and lamps open into
+  bokeh), exposed and Neutral tone mapped as the page does. Committed in `public/scenes/rooms/` (credits in `NOTICE`);
+  at most 200 KB each. Needs `cwebp`.
+- **Loading**: after the head, with the preset; only the chosen room's picture and HDRI are fetched.
+- **Parallax**: in a room the camera drifts a few cm, idle and toward the pointer (setting `parallax`; off with reduced
+  motion). Orbit zoom shows it too. `roomlight` dims or brightens the room without touching the light on his face.
+- **Limits**: depth is coarse (cards, not furniture), so only small view moves hold up; the picture doesn't turn with
+  Orbit, which turns the head.
+- **Cost** (headless Chrome, `tier=mid`, uncapped on a busy dev Mac, 2026-12-27): 1280x720 room 120-140 fps against
+  126-182 for the default scene; 390x844@3 room 86-96 against 88-102. No real phone measured.
 
 **Preset format** (`src/scenedebug/preset.ts`, validated by `parsePreset`, which clamps numbers and rejects unknown
 types, bad colours, duplicate ids and unknown HDRIs):

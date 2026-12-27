@@ -6,6 +6,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import type { Lighting } from '../lighting';
 import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
+import { ROOMS, roomGeometry, roomUrl } from './rooms';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
 
 export type SceneDebugHost = {
@@ -23,6 +24,10 @@ export type SceneDebugHost = {
   setPose?: import('../avatar').Avatar['setPose'];
   /** the page's settings, for the hair and beard sliders */
   settings?: Settings;
+  /** for rooms: where the camera sits with the view at rest, a call on every re-framing, and the parallax sway */
+  restCamera?: () => THREE.Vector3;
+  onFraming?: (fn: () => void) => void;
+  setRoomShown?: (on: boolean) => void;
 };
 
 let rectLights: Promise<void> | null = null;
@@ -49,6 +54,7 @@ export class SceneRuntime {
   background: Background = { type: 'css' };
   backdrops: Backdrop[] = [];
   tone!: Preset['tone'];
+  room: string | null = null;
   name = 'default';
   /** 'env' = only the environment; a light id = only that light */
   solo: string | null = null;
@@ -62,11 +68,16 @@ export class SceneRuntime {
   private backdropGroup = new THREE.Group();
   private gradient: THREE.CanvasTexture | null = null;
   private envSeq = 0;
+  private roomSeq = 0;
+  private roomMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
+  private plates = new Map<string, Promise<THREE.Texture>>();
 
   constructor(readonly host: SceneDebugHost) {
     this.studioEnv = host.lighting.baseEnv;
     this.backdropGroup.name = 'scenedebug-backdrops';
     host.scene.add(this.backdropGroup);
+    host.onFraming?.(() => this.placeRoom());
+    host.settings?.on('roomlight', () => this.lightRoom());
   }
 
   /** the head's centre (world) and a radius around it */
@@ -119,7 +130,7 @@ export class SceneRuntime {
       name: this.name,
       lights: [...this.lights.values()].map((e) => e.spec),
       env: this.env,
-      scene: { background: this.background, backdrops: this.backdrops },
+      scene: { background: this.background, backdrops: this.backdrops, ...(this.room ? { room: this.room } : {}) },
       tone: this.tone,
     });
   }
@@ -139,7 +150,7 @@ export class SceneRuntime {
     this.backdrops = p.scene.backdrops;
     this.syncBackdrops();
     this.setTone(p.tone);
-    await this.setEnv(p.env, p.scene.background);
+    await Promise.all([this.setEnv(p.env, p.scene.background), this.setRoom(p.scene.room ?? null)]);
     this.onChange();
   }
 
@@ -327,6 +338,60 @@ export class SceneRuntime {
     this.tone = t;
     this.host.renderer.toneMapping = TONE[t.operator];
     this.host.renderer.toneMappingExposure = t.exposure;
+  }
+
+  // ---- rooms ----
+
+  private loadPlate(id: string) {
+    let p = this.plates.get(id);
+    if (!p) {
+      p = new THREE.TextureLoader().loadAsync(roomUrl(id)).then((t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      });
+      this.plates.set(id, p);
+      p.catch(() => this.plates.delete(id));
+    }
+    return p;
+  }
+
+  /** puts the room behind him (null = none); what was there stays until its picture has loaded */
+  async setRoom(id: string | null) {
+    const seq = ++this.roomSeq;
+    if (id && !ROOMS[id]) throw new Error(`unknown room ${id}`);
+    const map = id ? await this.loadPlate(id) : null;
+    if (seq !== this.roomSeq) return;
+    if (this.roomMesh) {
+      this.roomMesh.removeFromParent();
+      this.roomMesh.geometry.dispose();
+      this.roomMesh.material.dispose();
+      this.roomMesh = null;
+    }
+    this.room = id;
+    if (id && map) {
+      const g = roomGeometry(ROOMS[id]!);
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(g.uvs, 2));
+      geometry.setIndex(g.index);
+      // the picture is already tone mapped
+      this.roomMesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide }));
+      this.roomMesh.name = `room:${id}`;
+      this.roomMesh.frustumCulled = false;
+      this.host.scene.add(this.roomMesh);
+      this.placeRoom();
+      this.lightRoom();
+    }
+    this.host.setRoomShown?.(!!id);
+  }
+
+  /** the capture point is the camera at rest, so from there the room looks as the HDRI does */
+  private placeRoom() {
+    this.roomMesh?.position.copy(this.host.restCamera?.() ?? this.host.camera.position);
+  }
+
+  private lightRoom() {
+    this.roomMesh?.material.color.setScalar(this.host.settings?.num('roomlight') ?? 1);
   }
 
   // ---- backdrops ----

@@ -150,6 +150,14 @@ export function initApp(root: HTMLElement) {
   applyExpressionMotion();
   store.on('motion', applyExpressionMotion);
   stillQuery.addEventListener('change', applyExpressionMotion);
+  const applyParallax = () => {
+    const m = store.str('motion');
+    avatar.setParallax(store.bool('parallax') === true && !(m === null ? stillQuery.matches : m === 'reduce'));
+  };
+  applyParallax();
+  store.on('parallax', applyParallax);
+  store.on('motion', applyParallax);
+  stillQuery.addEventListener('change', applyParallax);
   avatar.expressions.force(store.str('expr'));
   store.on('expr', () => avatar.expressions.force(store.str('expr')));
   // View: orbit, spin and the head model apply live (src/avatar.ts setOrbit / setSpin / loadHead)
