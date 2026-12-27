@@ -31,7 +31,7 @@ date.
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-26 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
-| [vision-spec.md](vision-spec.md) | Server part and face covering built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-26 |
+| [vision-spec.md](vision-spec.md) | Server part and face covering built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-27 |
 
 ## Art
 

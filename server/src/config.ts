@@ -270,7 +270,7 @@ export const config = {
     // on = pictures may only go to a private address; anything else keeps the feature off
     localOnly: env('VISION_LOCAL_ONLY', 'off') === 'on',
     baseUrl: env('VISION_BASE_URL'),
-    // empty = the provider's default (Workers AI: Gemma 4, DeepSeek V4.1 flash, Clef-flash; openai-compat: no fallback,
+    // empty = the provider's default (Workers AI: DeepSeek V4.1 flash, Gemma 4, Clef-flash; openai-compat: no fallback,
     // and the picture check asks VISION_MODEL). The fallback always runs at the same provider
     model: env('VISION_MODEL'),
     fallbackModel: env('VISION_FALLBACK_MODEL'),

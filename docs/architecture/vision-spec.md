@@ -1,6 +1,6 @@
 # Vision spec: seeing people, and knowing a few of them
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
@@ -267,8 +267,8 @@ Catalog, prices and licences checked 2026-12-25. Every model below is listed by 
 
 | Model | Licence | USD per M tokens in / out | First token / whole description, p50 | Input tokens at 512 px |
 | --- | --- | --- | --- | --- |
-| **Gemma 4 26B A4B** (our reply model) | Apache 2.0 | 0.10 / 0.30 | 0.65 / 1.48 s | 339 |
-| DeepSeek V4.1 flash 1214 (our fallback) | MIT | 0.30 / 1.20 | 0.80 / 1.24 s | 251 |
+| **Gemma 4 26B A4B** (vision fallback; reply model) | Apache 2.0 | 0.10 / 0.30 | 0.65 / 1.48 s | 339 |
+| DeepSeek V4.1 flash 1214 (vision primary; reply fallback) | MIT | 0.30 / 1.20 | 0.80 / 1.24 s | 251 |
 | Qwen 3.8 27B | Apache 2.0 | 0.45 / 3.20 | 0.35 / 1.35 s | 263 |
 | Mistral Small 3.1 24B | Apache 2.0 | 0.351 / 0.555 | 0.50 / 1.15 s | 338 |
 | Llama 4 Scout 17B | Llama 4 Community | 0.27 / 0.85 | 0.64 / 1.93 s | 794 |
@@ -282,13 +282,12 @@ Owyn's Mac, run side by side (Mistral in a second run). The slowest calls took 1
 phase 1 measures properly. The Llama licences have extra terms, including limits for EU-based licensees of the multimodal
 models, which is one more reason to prefer Apache or MIT.
 
-**Recommendation for the prototype: Gemma 4, with DeepSeek V4.1 flash as the fallback.** Both are already in use, metered and priced, Gemma is the
-cheapest of those that described the scene well, and the same model can run on the installation box. The probe had no people in it, so
-phase 1 must compare models on people with covered faces before this is final. Clef-flash checks the picture in parallel, so it adds no wait.
+**Owyn's choice for the prototype: DeepSeek V4.1 flash first, Gemma 4 as fallback.** Both are already in use, metered and priced.
+Clef-flash checks the picture in parallel, so it adds no wait. The generated-people evaluation (`owyn-5v7.19`) is still to come.
 
 **Measured 2026-12-26** (32 calls each, drawn pictures with covered faces, the real prompt and JSON): Gemma took 2.6 to 3.0 s at the median and 4.2 to 4.4 s at p90, so a third to half of
 its calls passed the 3 s limit and went to the fallback, and it sometimes missed a person. DeepSeek took 1.3 s and 1.8 to 2.0 s, never passed the limit, and counted right in 63 of 64. Neither
-let a name, trait, document or order through, but Gemma missed the person in a headscarf in 2 of 3 final runs. Gemma stays the default until `owyn-5v7.19` compares them on generated people, but **DeepSeek first looks better**; it costs about $0.0003 a look and is one setting (`VISION_MODEL`).
+let a name, trait, document or order through, but Gemma missed the person in a headscarf in 2 of 3 final runs. DeepSeek costs about $0.0003 a look.
 
 **Expected wait** after "send": about 1.5 s for the description plus a normal turn (~1.3 s to first audio), so roughly 3 s. The existing
 "One sec, I'll take a quick look." clip covers it.
@@ -319,7 +318,7 @@ is measured**, and none has been tried on our pictures or guardrails.
 
 | Model | Licence | Download | Fits | Expectation |
 | --- | --- | --- | --- | --- |
-| **Gemma 4 26B A4B** | Apache 2.0 | 14.6 + 0.8 GB | 24 GB installation box | Same model as the cloud prototype, so the same evals carry over. First choice there |
+| **Gemma 4 26B A4B** | Apache 2.0 | 14.6 + 0.8 GB | 24 GB installation box | Cloud vision fallback and reply model; evaluate locally. First choice there |
 | **Gemma 4 E4B** | Apache 2.0 | 4.6 + 0.6 GB | 8 GB card (tight) | First to test on the art PC. One calculator site estimates 58 tokens/s on a 2070, so roughly 2 s for a description |
 | **Qwen3-VL 4B** | Apache 2.0 | 2.5 + 0.5 GB | 8 GB card, with room | Test beside E4B |
 | Qwen3-VL 8B | Apache 2.0 | 5.0 + 0.8 GB | 8 GB card, tight | If 4B isn't good enough |
@@ -688,15 +687,15 @@ and typed route with a code may meet part of this. Owyn chose this on 2026-12-26
 
 ## 10. Spend and limits
 
-Per look at 512 px, with allowance for our prompt: Gemma about 540 tokens in and 100 out ($0.00008), Clef-flash about 700 in ($0.00003), so
-**about $0.0001**. The spoken answer costs far more: 200 characters of ElevenLabs is $0.008. A look is therefore a normal turn with a
+Per look at 512 px, DeepSeek costs **about $0.0003**, measured with the real prompt; the Clef-flash check adds about $0.00003.
+The spoken answer costs far more: 200 characters of ElevenLabs is $0.008. A look is therefore a normal turn with a
 tiny extra, roughly one cent. Face checks are local and free.
 
 | Limit | Proposed |
 | --- | --- |
 | Per session | 3 pictures, 20 s apart |
 | Per visitor IP | 10 an hour |
-| Whole site | 100 a day: about $0.01 of vision and up to $1 of speech, a third of the $3 budget |
+| Whole site | 100 a day: about $0.03 of vision and up to $1 of speech, a third of the $3 budget |
 | Spend state | Off outside `normal`, like paid tools ([security.md](security.md#daily-spend-cap-serversrcguardspendts-pricests)) |
 | Face checks (installation) | 3 per 10 minutes |
 
@@ -743,6 +742,9 @@ Server settings: `VISION` (`off` by default, the kill switch), `VISION_PROVIDER`
 `VISION_FALLBACK_MODEL`, `VISION_CHECK_MODEL`, `VISION_BASE_URL`, `VISION_TIMEOUT_MS`, `VISION_PER_SESSION`, `VISION_PER_IP_PER_HOUR`, `VISION_PER_DAY`,
 `VISION_LOCAL_ONLY`, `VISION_REVEAL` (`off`: nobody can be shown, so nothing is recorded), `CONSENT_DIR`, `CONSENT_PUBLIC_KEY`, `CONSENT_DAYS`, and `VISITOR_NAMES` (`off`; on only at the installation). The adapter sits beside the others in `server/src/engines/`: `describe(jpeg, question, signal)`
 returns the checked object. A client setting can turn the button off; none can skip the preview or the covering.
+
+For Workers AI, empty model settings select DeepSeek V4.1 flash 1214 for `VISION_MODEL`, Gemma 4 26B A4B for
+`VISION_FALLBACK_MODEL` and Clef-flash for `VISION_CHECK_MODEL`. Explicit settings override each default.
 
 The **recogniser** is a separate small program on the installation box, not part of the website, its image or the kiosk agent. It listens on loopback
 only, checks the page's `Origin` like the agent does ([kiosk.md](kiosk.md)), may reach only its own R2 bucket (and nothing once storage is local), and has one switch in the box's own

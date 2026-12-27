@@ -96,13 +96,18 @@ describe('picture models', () => {
 
   it('go straight to Workers AI, never through the reply model\'s URL', async () => {
     const { vision: v } = await vision({ ...cf, VISION: 'on', LLM_BASE_URL: 'https://gateway.ai.cloudflare.com/v1/a/b' });
-    expect([v!.describer.model, v!.fallback!.model, v!.checker.model]).toEqual(['@cf/google/gemma-4-26b-a4b-it', '@cf/deepseek-ai/deepseek-v4.1-flash-1214', '@cf/cloudflare/clef-flash']);
+    expect([v!.describer.model, v!.fallback!.model, v!.checker.model]).toEqual(['@cf/deepseek-ai/deepseek-v4.1-flash-1214', '@cf/google/gemma-4-26b-a4b-it', '@cf/cloudflare/clef-flash']);
     const urls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => (urls.push(url), new Response('', { status: 500 })));
     const signal = new AbortController().signal;
     await expect(v!.describer.describe(Buffer.from('a'), '', {}, signal)).rejects.toThrow('500');
     await expect(v!.checker.check(Buffer.from('a'), signal)).rejects.toThrow('500');
     expect(urls.every((u) => u.startsWith('https://api.cloudflare.com/client/v4/accounts/a/ai/'))).toBe(true);
+  });
+
+  it('respects explicit Workers AI model overrides', async () => {
+    const { vision: v } = await vision({ ...cf, VISION: 'on', VISION_MODEL: 'primary', VISION_FALLBACK_MODEL: 'fallback', VISION_CHECK_MODEL: 'check' });
+    expect([v!.describer.model, v!.fallback!.model, v!.checker.model]).toEqual(['primary', 'fallback', 'check']);
   });
 
   it('VISION_LOCAL_ONLY never reaches the cloud, whatever else is set', async () => {

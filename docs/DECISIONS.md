@@ -611,3 +611,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — Covering faces (owyn-5v7.29): all three detectors must load and pass a self-test on a generated face, or there is no picture; scores are set low because an extra cover costs little and a missed
   face doesn't. The person model is MediaPipe's selfie segmenter (250 KB) rather than a 4.6 MB person detector. Release threshold: at most 1% missed and no group clearly above it, which masks and dark skin in
   bad light don't meet yet.
+
+- 2026-12-27 — Vision model order (Owyn, owyn-5v7.35): DeepSeek V4.1 flash first, Gemma 4 fallback, Clef-flash check unchanged. On drawn pictures Gemma missed a person in a headscarf in 2 of 3 final runs and exceeded the 3 s limit on a third to half of calls; DeepSeek took about 1.3 s, counted people correctly in 63 of 64, and costs about $0.0003 a look. The generated-people evaluation remains open (owyn-5v7.19). This doesn't change the conversation model order.

@@ -81,8 +81,8 @@ export function createVision(): { vision: Vision | null; note: string } {
     const baseUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1`;
     const describer = (model: string) => new OpenAICompatDescriber({ baseUrl, model, apiKey });
     const vision: Vision = {
-      describer: describer(v.model || '@cf/google/gemma-4-26b-a4b-it'),
-      fallback: describer(v.fallbackModel || '@cf/deepseek-ai/deepseek-v4.1-flash-1214'),
+      describer: describer(v.model || '@cf/deepseek-ai/deepseek-v4.1-flash-1214'),
+      fallback: describer(v.fallbackModel || '@cf/google/gemma-4-26b-a4b-it'),
       checker: new ClefPictureCheck({ accountId, apiKey, model: v.checkModel || '@cf/cloudflare/clef-flash' }),
     };
     return { vision, note: `workers-ai ${vision.describer.model}` };
