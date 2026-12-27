@@ -594,3 +594,9 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   Clothing and held objects when asked; the visitor approves every picture, for now.
 - 2026-12-26 — No lawyer before the web launch and no separate privacy page (Owyn, owyn-5v7.17). Some laws may ask for a published notice anyway once voice recordings
   or uncovered faces are involved; the consequences and a smaller alternative are in `docs/architecture/vision-spec.md`, section 13.
+- 2026-12-26 — Recognising people (Owyn, owyn-5v7.23): starts with a spoken request or a button, never passively, and only after a recorded spoken yes; invited events
+  first; adults in person, children in person by him or a confirmed guardian; kept 12 months, deleted at once on request; 99.99% sure, asked as "Is that Sam?".
+  Records go to Cloudflare to start and local later, against the spec's advice; the design stores only locked files there, with the keys and the matching on the box. No passes.
+- 2026-12-26 — Vision follow-ups (Owyn, owyn-5v7.33): launch with every face covered, "show my face" later, recognition after that; a recorded yes is kept as voice and text for as
+  long as the person's face data (12 months at most); removal is asked of the AI itself, with no contact address, which some laws expect (section 9 of the spec); a short "Your data" part
+  in the About panel.

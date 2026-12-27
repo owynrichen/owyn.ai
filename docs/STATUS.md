@@ -78,13 +78,13 @@ nostrils and shallower pores round the eyes), which waits for his review (owyn-9
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
 - Upper body ([body-spec.md](art/body-spec.md)): eight decisions (owyn-wkk.19) and a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
-- Seeing people: Owyn said go on 2026-12-26, with every face covered on the device; nothing is built yet. Open: recognising people (owyn-5v7.23) and
-  four follow-ups before launch (owyn-5v7.33): `docs/architecture/vision-spec.md`, section 16.
 - Reviews: the heads and corpus above.
 - Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, he approved Pocket TTS as the backup; it is in the prod overlay with his voice on a cluster volume, active once the app image is promoted (owyn-jbm.11) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
 
 ## Next
 
+- Seeing people, all decided and nothing built (`docs/architecture/vision-spec.md`, section 16): cover faces on the device (owyn-5v7.29) and the server part
+  (owyn-5v7.18), web launch with every face covered, then "show my face", then recognition at invited events.
 - Pick the head to ship (A vs B, owyn-9ah.6).
 - Lip-sync tier B spike (owyn-vwb.16).
 - Local engines for the installation (`docs/architecture/local-engines.md`, epic owyn-jbm).

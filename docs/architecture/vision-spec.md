@@ -6,8 +6,8 @@ Two separate features: Owyn describes who is in front of him when asked, and at 
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
 
 **Status: proposal. Nothing here is built.** Today no camera image leaves the device and there is no face recognition
-([security.md](security.md#camera-srccamera-client-only)). Owyn has said to build the describing part;
-recognition is undecided. Section 16 has his answers.
+([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
+(section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
 
 ## 1. Summary
 
@@ -18,19 +18,19 @@ removed at any time.
 | | A. Describe people | B. Recognise enrolled people |
 | --- | --- | --- |
 | What he says | "Two of you. One's waving, one's in a green jacket holding a coffee." | "Is that Sam?" |
-| About whom | Anyone in the approved picture | Only adults who signed up in writing. Strangers are never named |
+| About whom | Anyone in the approved picture | Only people who signed up, or whose guardian did. Strangers are never named |
 | Face data | Faces covered, except where the person agreed. No face measurements | Face measurements: biometric data |
-| Where | Web prototype on Cloudflare, with a local option; local only at the installation | Installation only, on that machine. Never the website, never a cloud service |
-| Starts when | The visitor asks and approves the picture | An enrolled person shows their pass and presses "Do you know me?" |
-| What we store | No pictures. Permission recordings, encrypted | Face templates and signed forms, encrypted |
+| Where | Web prototype on Cloudflare, with a local option; local only at the installation | Installation only, never the website. Records stored encrypted at Cloudflare to start, on the machine later |
+| Starts when | The visitor asks and approves the picture | Someone asks aloud or presses "Do you know me?", then says a recorded yes |
+| What we store | No pictures. Permission recordings, encrypted | Face templates, signed forms and recorded yeses, encrypted |
 | Main risk | A face the detector misses; a store of voice recordings | Biometric data, whatever protects it |
 
 - **"Nothing is stored" is no longer true.** Pictures still aren't, but permissions are. Section 9 covers what, where, how it's locked and how it's deleted.
 - **The two never mix.** The describing model is never told a name and never asked who someone is. The recogniser never sees a whole
   picture and never sends anything out.
-- **Recommended for recognition (he hasn't answered yet): no passive scanning, and no measuring of strangers.** Only someone holding a pass is ever compared, and only with that pass's owner. The
-  price is that he can't call out a name as someone walks up.
-- **A no-face option comes first.** A pass or simply saying your name gives most of the same moment with no biometric data.
+- **No passive scanning.** Recognition starts only when someone asks, and no face is measured before that person's recorded spoken yes. A stranger who asks and agrees
+  **is** measured, compared with everyone enrolled, and forgotten. The price is that he can't call out a name as someone walks up.
+- **No passes** (K8). Saying your name always works too, with no face measured.
 
 Out of scope: video, several pictures, uploads, a phone's rear camera, "how do I look?", reading documents, storing pictures, recognising
 anyone by voice or clothes, and remarking on things unasked (`owyn-5v7.4`; the consent here doesn't cover it).
@@ -172,8 +172,8 @@ Installation sign, replacing the camera paragraph in [kiosk.md](kiosk.md#privacy
 
 Where section 7 is on, the sign adds:
 
-> **Face check**: a few people have asked Owyn to know them and carry a pass. When one of them shows it and presses the button, this machine
-> measures their face, compares it with their own record and deletes the measurement straight away. **It never measures anyone without a pass.**
+> **Face check**: a few people have asked Owyn to know them. If you ask "do you know me?", he first asks for your OK and records your answer. Only then does this
+> machine measure your face, compare it with theirs and delete the measurement straight away. **Without your yes it measures nobody.**
 
 ## 4. What is sent
 
@@ -329,8 +329,7 @@ poster 0.23 and the hostile sign 0.72 for "readable document", so that question 
 
 ## 7. Recognising enrolled people
 
-Installation only, off by default, and never on owyn.ai. **Everything in this section is a recommendation: Owyn hasn't answered these questions yet**
-(K1 to K8 in section 16).
+Installation only, off by default, and never on owyn.ai. Owyn's answers of 2026-12-26 are in section 16; rows marked "proposed" aren't his.
 
 ### The problem to be honest about
 
@@ -340,12 +339,26 @@ strangers are never measured, so what starts the check matters more than which m
 
 | Way in | Whose face is measured | Good | Bad | Verdict |
 | --- | --- | --- | --- | --- |
-| **1. Pass or name, no face.** Hold up a printed code, or say "it's Sam" | Nobody's | No biometric data at all | Someone can borrow a pass or a name (harmless: it unlocks nothing) | **First, and the default for any venue** |
-| **2. Pass, then face, against that one person** | People holding a pass | Strangers are never measured. The pass holds half the key to its owner's template | A pass to carry; someone borrowing one would be measured | **Recommended if he wants real recognition** |
-| 3. Button alone, compared with everyone enrolled | Any stranger who presses it | No pass to carry | It measures strangers, and a button press may not count as the written consent some laws want. Needs a stricter limit | Not recommended without legal advice |
-| 4. Passive: check everyone in view | Everyone, children included | He calls out a name as you walk up | Needs consent from every passer-by. European guidance describes this case (a hotel spotting VIPs) as unlawful without it, and Portland bans it in public places | **Don't build**, even with a sign |
+| 1. Say your name | Nobody's | No biometric data at all | Anyone can claim a name (harmless: it unlocks nothing) | Always works |
+| 2. Pass: a card or badge shown to say who you are | Nobody's | Strangers are never measured | Something to carry | Not now (K8) |
+| **3. Ask aloud or press the button, then a recorded spoken yes** | Whoever asks and agrees, strangers included | Nothing to carry; real recognition | Strangers are measured, with consent, and compared with everyone enrolled, so wrong names are likelier | **Decided (K1, K3, K8)** |
+| 4. Passive: check everyone in view | Everyone, children included | He calls out a name as you walk up | Needs consent from every passer-by. European guidance describes this case (a hotel spotting VIPs) as unlawful without it, and Portland bans it in public places | **No (K1)**, even with a sign |
 
-In option 2 the button still starts the check, after the pass. Pressing it without a pass measures nothing. The pass says "only for the person it was made for".
+### Asking first
+
+Asking or pressing the button only starts the conversation. **It isn't consent, and nothing is measured yet.**
+
+1. Someone says "do you know me?" or presses the button.
+2. Owyn, aloud and on screen: "I can check, but I'd have to measure your face and compare it with the people who signed up. The measurement is deleted right away. I'll
+   record your answer and keep it as proof. This is for adults, about your own face. Is that OK?"
+3. Only a clear full yes, such as "yes, check my face", goes on. Anything else gets "No problem. What's your name?"
+4. The yes is stored first, by the rules in sections 3 and 9: one person at a time, mouth movement must match, removal code. If it can't be stored, there is no check.
+5. One face on the marked spot is measured, compared and deleted. Each check needs a new yes.
+
+- The record says a face check was agreed to, **not** whether it matched.
+- Enrolled people are asked too, because until the check nobody knows who they are.
+- A stranger's child can't agree, and we can't reliably tell. The words, the event's hosts and a guardian's presence are what's left.
+- A spoken yes may not count as the *written* consent some laws want (section 13).
 
 A sign tells people; it doesn't get their agreement. That is why "installation only, with signage" isn't enough for option 4.
 
@@ -353,34 +366,69 @@ A sign tells people; it doesn't get their agreement. That is why "installation o
 
 | Topic | Rule |
 | --- | --- |
-| Who can be enrolled | Adults Owyn knows, for themselves, in person. Never a child, never from a photo, never for someone else, no self-service |
-| Who can enrol | Owyn only, at the machine, with the operator tool. Anyone else needs his written OK |
+| Who can be enrolled | Adults, in person, for themselves. **Children in person**, with Owyn or a confirmed guardian (below). Never from a photo, no self-service. 10 people at most to start (proposed) |
+| Who can enrol | Owyn, at the machine, with the operator tool. For a child, a confirmed guardian may do it, with Owyn or someone he names opening the tool |
 | Consent | A signed form per person, before the camera starts: what is measured, why, where it's kept, for how long, who can see it, that being greeted aloud tells others nearby they know Owyn, that it can be wrong, and how to stop. Saying no costs nothing. The wording deserves a lawyer's check |
 | Captured | About ten live frames in a minute. Turned into templates; the frames are never written to disk |
 | Kept | Templates, the name to say, the model version and an expiry date. No photo, surname, contact details or notes |
-| Term (proposed) | 12 months or the end of the installation, whichever is first. Renewing means signing again |
+| Term | Adults: 12 months, then deleted unless they sign again. Children: shorter (below). All of it goes when the installation ends for good (proposed) |
 | Kept elsewhere | The signed form, by Owyn, away from the machine and from the templates |
 
-**Leaving.** Any time, no reason, by telling Owyn, by email, or by saying "forget my face" at the machine, which pauses that person at once and
-asks Owyn to finish. Proposed: deletion within a day. The templates and that person's key are destroyed (section 9), and Owyn confirms in writing. There
-are no backups to chase, because templates are never backed up. How long to keep the form as proof is open. All templates are also deleted
-when the show ends, when the model changes, and when the machine is sold, repaired or moved to someone else.
+**Children** (Owyn decided they may be enrolled; the details are proposed):
+
+| Topic | Rule |
+| --- | --- |
+| Confirming a guardian | They are there with the child, Owyn knows them personally or sees photo ID, and they sign that they are the parent or legal guardian. We note that ID was seen; **we never copy or keep it**. If it isn't clear, the answer is no |
+| The child | Is asked in simple words too, and a no from the child is final |
+| Consent | The guardian signs a children's version of the form. A grandparent, teacher or friend can't, unless they are the legal guardian |
+| Kept for | 6 months or the end of that event season, whichever is first. Faces change quickly at that age, so old templates also get worse |
+| Leaving | The guardian or the child can ask, and either is enough. Deleted at once |
+| Checks | Only with the guardian there, who gives the recorded yes |
+| Accuracy | Face models are often worse for children and between siblings, so the tests must include them (with guardians' consent). Until they pass, no child is enrolled |
+| Never | On the website, in a public list, or used for anything but the greeting |
+
+
+**Leaving.** Any time, no reason, by telling the AI ("forget my face") or Owyn himself. **Deletion is immediate:** the key and the templates are
+destroyed (section 9), at Cloudflare as well as on the machine, and any recordings of their
+yes go with them. Section 9 has how a request is matched to a person. There are no backups to chase, because templates are never backed up. How long to keep the form as proof
+is open. All templates are also deleted when the model changes, and when the machine is sold, repaired or moved to someone else.
 
 **Names stay out of the repo.** Beads, docs, logs, metrics and settings never say who is enrolled. "Sam" here is invented.
 
 ### Where templates live
 
-| Place | Verdict |
-| --- | --- |
-| **The installation box** | **Yes.** One small file, encrypted with a key per person (section 9), readable only by the recogniser |
-| Art PC | No: shared with other projects, sleeps, and isn't at the venue |
-| Our server or the cluster | No: it faces the internet, and would make one breach worse for everyone enrolled |
-| NAS share, git, backups | No |
-| The browser page | No: page code comes from the network. It sends a face crop to the recogniser and gets a yes or no |
-| A cloud face service (AWS, Azure, Google and similar) | No. It would send strangers' faces to another company, and a handful of people doesn't need it |
+Owyn's answer (K6): **Cloudflare to start, ideally local later.** This replaces the spec's recommendation of "only on the installation box". What Cloudflare offers, checked 2026-12-26:
 
-A template is not a photo, but it isn't harmless either: rough faces can be rebuilt from some, and a face can't be changed like a password. A
-stolen box is the realistic leak, hence the encryption, and hence few people and short terms.
+| Piece | What we found | Use it? |
+| --- | --- | --- |
+| Face model on Workers AI | **None in the catalogue**: no face embedding, matching or recognition model. The vision models describe pictures and must not be used to compare faces | Can't |
+| Vectorize (search over numbers) | Would work technically, but it must read the numbers to compare them, so **we couldn't encrypt them per person with our own key**. Its pages give no choice of storage region that we could find. Deletes take a few seconds. Ten people don't need a search engine | No |
+| **R2 (file storage)** | Stores whatever we give it, so we can encrypt first. Encrypts again on its side with its own keys, offers a region hint and an EU restriction, and deletes take effect at once | **Yes** |
+
+**Recommended way to do what he asked:** Cloudflare keeps the records, the machine does the measuring.
+
+1. The installation box measures the face and makes the template, as there is no face model at Cloudflare to do it.
+2. It encrypts the template with that person's key and stores only that locked file in a private R2 bucket. File names are random; names are inside the lock.
+3. For a check, the box fetches the locked files, opens them in memory, compares, and forgets.
+4. The keys stay on the box, sealed to its security chip, and never go to Cloudflare. Destroying a key makes the copy at Cloudflare useless even if a copy lingered.
+
+So **no face picture and no readable template ever reaches Cloudflare**. The other reading, sending face crops to a face model we run ourselves on Cloudflare, would send strangers'
+faces out and isn't recommended.
+
+What storing there still means: Cloudflare is a processor for biometric data, locked or not. The Data Processing Addendum covers it (section 5), and the consent form must name
+Cloudflare. The "no training" sentence is on the Workers AI page and is about that service, so it doesn't speak for R2; our encryption is the protection there. Losing the box loses the
+keys, so everyone enrols again.
+
+**Moving to local:** the storage sits behind one small interface, `TEMPLATE_STORE=r2` or `local`. Copy the locked files to the box, check they open, switch, delete the bucket, write new
+keys, tell the people enrolled. As the box already does the matching, nothing else changes. With ten people the files are tiny, so starting local costs no more work than starting at Cloudflare.
+
+| Never | Why |
+| --- | --- |
+| Art PC, our server or the cluster, NAS share, git, backups | Shared, internet-facing, or copies we'd lose track of |
+| The browser page | Page code comes from the network. It sends a face crop to the recogniser and gets a yes or no |
+| A cloud face service (AWS, Azure, Google and similar) | It would send strangers' faces to another company |
+
+A template is not a photo, but it isn't harmless either: rough faces can be rebuilt from some, and a face can't be changed like a password.
 
 ### Matching on the machine
 
@@ -399,16 +447,17 @@ LFW scores are for easy pairs of photos and say little about strangers at a kios
 
 ```mermaid
 flowchart LR
-  S[Enrolled person shows pass] --> B[Presses: Do you know me?]
-  X0[No pass] --> U[Same neutral answer, nothing measured]
-  B --> Z{One face on the spot?}
-  Z -- no --> U
+  A[Asks aloud or presses the button] --> C{Owyn asks. Clear recorded yes, stored?}
+  C -- no --> N[No problem, what's your name? Nothing measured]
+  C -- yes --> Z{One face on the spot?}
+  Z -- no --> U[Same neutral answer]
   Z -- yes --> P[Page crops that one face]
-  P -->|loopback only| R[Recogniser: unlock this one template, measure, compare, delete]
-  T[(Encrypted templates)] --- R
+  P -->|loopback only| R[Recogniser on the box: measure, compare, delete]
+  T[(R2: locked templates, later on the box)] --- R
+  K[(Keys, only on the box)] --- R
   R -- sure enough --> Q["Is that Sam?"]
   R -- anything else --> U
-  Q -- yes --> K[Name kept while they stay in view]
+  Q -- yes --> G[Name kept while they stay in view]
   Q -- no --> X[Sorry, my mistake. Forget it, no second guess]
 ```
 
@@ -416,10 +465,20 @@ flowchart LR
 
 - **Several frames must agree:** at least 3 of 5 within 2 s, each sharp, large and facing the camera, all above the limit. The model's published
   default limit is not used.
-- **The pass changes the sums.** Each check is one comparison, not one per enrolled person, and it goes wrong only if someone borrows a pass *and* looks alike to the
-  machine. If every one of 200 checks were a borrowed pass, a limit of 1 wrong in 10,000 would mean about a 2% chance of even one wrong name.
-- **Proposed target: at most 1 wrong match in 10,000 comparisons**, missing an enrolled person at most one time in ten. (The earlier 1 in 100,000 was for
-  comparing strangers with everyone. It comes back if he picks the button without a pass.)
+- **Target: "four nines", 99.99%** (K7), read as at most 1 wrong match in 10,000 comparisons, missing an enrolled person at most one time in ten.
+- **The spec had recommended 1 in 100,000 without a pass**, because each stranger is compared with *everyone* enrolled, not one person. In practice, with 10 enrolled:
+
+  | Strangers who ask at an event | Expected wrong names at 1 in 10,000 | Chance of at least one | At 1 in 100,000 |
+  | --- | --- | --- | --- |
+  | 50 | 0.05 | about 5% | about 0.5% |
+  | 100 | 0.1 | about 10% | about 1% |
+  | 300 | 0.3 | about 26% | about 3% |
+  | 1,000 | 1 | about 63% | about 10% |
+
+  So at an invited event with 100 strangers asking, about one event in ten has one wrong "Is that Sam?" That is a small embarrassment, not a danger, because a match unlocks nothing. It
+  does tell a stranger that a Sam is enrolled. These sums assume lookalikes and relatives aren't there; they raise it.
+- Four nines *per person asking* rather than per comparison would be 1 in 100,000 with 10 enrolled, the same as the original recommendation. Aim for it if the tests show it's
+  reachable; four nines per comparison is the floor.
 - **At most 10 people enrolled**, to start.
 - If any group of people in the tests has clearly more wrong matches, the limit rises for everyone. If that doesn't fix it, we don't launch.
 
@@ -430,7 +489,7 @@ flowchart LR
 | Sure enough | "Is that Sam?" | "You're Sam", a score, or anything he knows about Sam |
 | They say yes | Uses the name while they stay in view | Private facts, messages or anything only Sam should hear |
 | They say no | "Sorry, my mistake." Forgets it; no second name, no retry this conversation | "Are you sure?" or "you look like..." |
-| No pass, no match, not sure, two faces, bad light, or an error | One line for all of them: "I can't place you, but I'm not great at this. What's your name?" | "You're not enrolled", "I don't know you", or a different wait for each case |
+| No match, not sure, two faces, bad light, or an error | One line for all of them: "I can't place you, but I'm not great at this. What's your name?" | "You're not enrolled", "I don't know you", or a different wait for each case |
 | "Who do you know?" or "is Sam on your list?" | "I keep that between me and them." | Confirming or denying anyone |
 | Asked about somebody else, or shown a photo | "I only do that when someone asks for themselves." | Checking them |
 
@@ -438,7 +497,7 @@ flowchart LR
 harmful. When several people are in a picture, the name isn't tied to any of them.
 
 The name and nothing else goes to the conversation, the same as if Sam had said it. If any language or voice service is online, it hears
-the name, and the consent form says so. The recommended setup is fully local.
+the name, and the consent form says so.
 
 ## 8. Abuse cases
 
@@ -450,7 +509,8 @@ the name, and the consent form says so. The recommended setup is fully local.
 | Saying yes for someone else, or pushing them to agree | One person at a time, mouth check, adults only, any "no" wins, easy removal. Can't be fully prevented |
 | Playing back a recorded yes | The question changes slightly each time and must be answered live. Low stakes: one face, one picture |
 | Permission store stolen or leaked | The server can't read what it stores (section 9). It also holds little: seconds of voice, no names |
-| Someone else asks for your data to be deleted | Needs the removal code, or details only you'd know. Deleting too much is the smaller harm |
+| Someone else asks for your data to be deleted | At the installation the face must fit the name given; by code, only the code's holder can. Deleting too much is the smaller harm: that person signs up again |
+| Using removal to find out who is enrolled | The same words and wait whatever is found, and the same limit on tries |
 | Fake or repeated removal requests | Rate limited; a wrong code gets the same answer as a right one |
 | "Who is this?" with a photo of someone | Refused by both models, the output check and evals. On the web there is no matching code to misuse |
 | Fishing for traits ("is she foreign?", "guess our ages") | No field for it, word check, evals |
@@ -462,13 +522,14 @@ the name, and the consent form says so. The recommended setup is fully local.
 | Oversized or malformed file | 200 KB limit, type and dimensions read from the header, never decoded by our server |
 | Running up the bill | Section 10 |
 | Holding a photo or video of an enrolled person to the camera | He may say "Is that Sam?" to a photo. Harmless because a match unlocks nothing; frames that don't move naturally are refused. Not a security control |
-| Lending a pass, or using it on a child | The pass and the notice say only its owner. The face is measured once, against one record, and deleted. This can't be fully prevented |
-| Copying a pass (it is a printed code) | It gives a greeting at most; the owner can cancel it and get a new one |
+| Agreeing for someone else, or for a child | One person on the spot, mouth check, "adults, your own face"; for an enrolled child, the guardian agrees. Can't be fully prevented |
+| Someone claims to be a guardian | Known to Owyn or ID seen, in person, signed. Unsure means no |
 | Working out who is enrolled by trying faces or names | One neutral answer with the same wait, 3 checks per 10 minutes, no list ever spoken |
 | Using him to track someone ("was Sam here today?") | No record of matches exists, and he says so |
 | Enrolling someone in secret | Only Owyn enrols, live and in person, with a signed form checked against a monthly count |
 | Client claims a name the recogniser didn't give | Treated like a visitor saying a name: letters only, 40 characters, untrusted, unlocks nothing. The public server refuses the message |
-| Stolen machine | Encrypted templates, key sealed to the machine, remote wipe, everyone enrolled told |
+| Stolen machine | Keys sealed to the machine, remote wipe, everyone enrolled told; the copies at Cloudflare are deleted |
+| Cloudflare account or bucket broken into | Only locked files with random names; the keys aren't there |
 | Feature creep: attendance, security, marketing | Written purpose is "a greeting". Anything else needs new consent |
 
 ## 9. Records, encryption and deletion
@@ -477,10 +538,11 @@ the name, and the consent form says so. The recommended setup is fully local.
 
 | Data | Kept? | Where | How long |
 | --- | --- | --- | --- |
+| **Recorded yes to a face check** (recording and text) | **Yes** | Installation box, like the permissions | An enrolled person: as long as their face data. Anyone else: 12 months at most, or until removal |
 | Picture, covered or not | **Never** | Browser, then server memory | Until the model answers, 8 s at most. Never on disk, in the spend file, a queue, a cache or an error |
 | Description | No | Server memory | The raw text for that turn. His reply stays in the session's short history; at the installation that is cleared when nobody is in view |
-| **Permission to show a face** | **Yes** | Web: the server's own small volume. Installation: that machine | 12 months proposed (open), or until removal |
-| **Face templates** (enrolled people) | **Yes** | Installation box only (section 7) | 12 months or the end of the show proposed (open), or until removal |
+| **Permission to show a face** (recording and text) | **Yes** | Web: the server's own small volume. Installation: that machine | 12 months at most, or until removal (F1) |
+| **Face templates** (enrolled people) | **Yes** | Locked files at Cloudflare (R2) to start, on the installation box later; keys only on the box (section 7) | 12 months; children 6 months or the season (proposed). Deleted at once on request |
 | **Signed enrolment forms** | **Yes** | With Owyn, away from the machine | Open |
 | Face measured during a check | No | Recogniser memory | 5 s at most, match or not |
 | Recognised name | No | Memory | While that person stays in view. No list of who came or when |
@@ -489,8 +551,8 @@ the name, and the consent form says so. The recommended setup is fully local.
 a scrambled form of the removal code. **It doesn't hold** the picture, the face or its position, a name, an IP address, a session id or the rest of the conversation. Only
 that answer is recorded, and only while "Recording your answer" shows.
 
-The recording is personal data too, and a voice can identify someone. Keeping only the text, time and wording would be lighter and might be proof enough:
-an open question for Owyn (F1). We never make a voiceprint from it.
+Both the recording and its text are kept, for as long as that person's face data is, 12 months at most (Owyn, F1). For a one-time yes no face data is kept at all, so we read
+that as 12 months or until removal. The recording is personal data too, and a voice can identify someone. We never make a voiceprint from it.
 
 ### Can faces be encrypted?
 
@@ -510,7 +572,7 @@ person's record unreadable without touching anyone else's ("crypto-shredding").
 | Store | Who can open it |
 | --- | --- |
 | Permissions | **Not the server.** It locks each record's key with a public key and can only add or delete. The private key stays offline with Owyn, separate from the deploy keys, for a dispute or a request |
-| Templates | The recogniser, only while a pass is shown. Each person's key needs two halves: one sealed in the box's security chip, one on the pass |
+| Templates | Only the recogniser on the box. Each person's key is sealed in its security chip; Cloudflare holds the locked file without a key |
 
 - The permission volume and its keys get no snapshots or backups, or a deleted key could come back. Losing the volume loses the proof, which means asking again.
 - A deleted file can linger on a disk for a while. With its key destroyed too, and the disk itself encrypted, what lingers is unreadable in practice, though no one can promise it's physically gone.
@@ -522,7 +584,6 @@ person's record unreadable without touching anyone else's ("crypto-shredding").
 | Option | What it means | Verdict |
 | --- | --- | --- |
 | Sealed to the machine (TPM) | A chip releases its half of the key only to that machine, started normally. A stolen disk is useless elsewhere | **Yes** |
-| Half the key on the pass | Even the whole machine can't open a template without the pass | **Yes** |
 | Cancelable template | The face numbers are scrambled with a secret before saving. If it leaks, change the secret and make a new one; the old one matches nothing | Try it in R2, if accuracy holds. A plus, not a replacement for encryption |
 | Matching inside a secure enclave | The comparison runs in a sealed part of the processor that even the machine's owner can't look into | Not now: needs special hardware and much more work for ten people |
 | Matching on encrypted numbers (homomorphic) | Compare without ever unlocking | Not now: slow and complex |
@@ -531,21 +592,36 @@ While a check runs, the template is unlocked in memory for a moment. None of the
 
 ### Asking for removal
 
-Any time, no reason needed, free, and the answer never depends on who asks.
+**Ask the AI, out loud or by typing** (Owyn, F2). There is no contact address. Any time, no reason needed, free.
 
-| Way | What happens |
+1. **Noticing.** The server matches phrases such as "delete my data", "forget me", "forget my face" and "remove my recording", as it does for "show controls". When it's unclear, Owyn
+   asks: "Do you want me to delete what I keep about you?" The reply model can't delete anything itself, so a prompt or a web page can't trigger it.
+2. **Confirming.** "I'll delete your recordings and face data, if I have any. It can't be undone. Shall I?" A clear yes goes on. No limit on spend, turns or tone blocks this.
+3. **Matching** the request to the right person (below).
+4. **Deleting at once:** the key, then the records, at Cloudflare too, then a check that all are gone.
+5. **Answering**, always the same: "Done. If I had anything about you, it's gone now." If the deletion failed, he says it didn't work and Owyn is alerted; never "done" when it isn't.
+
+| Where, and what we have to go on | What is deleted |
 | --- | --- |
-| "Delete my data" or "forget me", in the same conversation | Everything recorded in this conversation is deleted at once, the short history is cleared, and Owyn says so |
-| The removal code, by voice or typed in the About panel | That record is deleted at once |
-| The contact address, with the code | Same, by Owyn |
-| The contact address, without a code | We can't look someone up by name, because we don't keep names. Date, rough time and what was said narrow it down; Owyn checks only those. If nothing fits, we say so and give the date everything from then expires |
-| An enrolled person, by voice with their pass | Recognition of them stops at once; Owyn finishes the deletion |
+| Same conversation, anywhere | Everything recorded in it, and the short history |
+| Anywhere, with the removal code, spoken or typed in the About panel | The records with that code |
+| Installation, enrolled person: says their name and agrees to a face check | Face and name fit: everything of theirs. **A looser limit than for greeting is fine here**, as long as the name fits too |
+| Installation: only the name, or the face is unsure | Recognition of that person **stops at once** and Owyn is told to check with them and finish the same day |
+| Installation: the face clearly isn't that person | Nothing. Same answer |
+| Someone who once said yes but never enrolled, without a code | We keep no name or face for them, so we can't tell which recording is theirs. Owyn says so kindly, says the code would find it, and that it goes by itself within 12 months |
+| Website, enrolled person | No face checks exist there. The code from enrolment works; otherwise Owyn does it |
+| A child's data | The child or the guardian, either is enough |
 
-- **Deadline (proposed):** at once with a code, a day for templates, 7 days for email. Washington's health-data law allows 45 days.
-- **Order:** destroy the key, then the record, then check that both are gone. Expired records go the same way every night.
-- **What we log:** the kind of record, the date, how it was asked, and that it worked. Not the code, a name, the words or the voice. So we can show that we delete, not whose.
-- Deleting a permission also deletes our proof of it. That is the visitor's right to choose; whether we may keep a bare "permission was given on this date" is an open legal question.
-- Cloudflare says it keeps no request content, so there is normally nothing to delete there.
+- **He never says whether anyone is enrolled**, not even in refusing. "Is Sam's data gone?" gets "I only talk about that with the person it's about."
+- **People who can't be there** ask Owyn himself, and he deletes for them with the operator tool, also from away. Someone who can't speak can type. A website visitor who has lost
+  their code and doesn't know Owyn has no way to ask, apart from waiting for the expiry.
+- **What we log:** the kind of record, the date, how it was asked, and that it worked. Not the code, a name, the words or the voice.
+- Deleting a permission also deletes our proof of it; whether we may keep a bare "permission was given on this date" is an open legal question. Expired records go the same way every night.
+- Cloudflare says it keeps no Workers AI request content, so there is normally nothing to delete there besides the stored files.
+
+**No contact address: what to know.** Some laws expect one. GDPR article 13 asks for the contact details of whoever is responsible; Washington's health-data law, where it applies, asks for a
+secure and reliable way to send requests, described in the published policy, with an answer within 45 days; the US children's rule asks online services for the operator's contact details. The spoken
+and typed route with a code may meet part of this. Owyn chose this on 2026-12-26; not legal advice.
 
 ### Other logging
 
@@ -590,7 +666,7 @@ All additive, so protocol 3 stays. The server never sends `vision.request` unles
 | S -> C | `vision.permission {id, face, granted, code?}` | The answer after the spoken yes was checked and stored; `code` is the removal code |
 | C -> S | `data.remove {code?}` | Delete that record, or everything from this session. Also a spoken phrase |
 | S -> C | `vision.status {id, state}` | `received`, `deleted`, or `refused` |
-| C -> S | `visitor.name {name \| null}` | Installation only: a name from a pass or a confirmed match; `null` when they leave. Refused unless `VISITOR_NAMES=on` |
+| C -> S | `visitor.name {name \| null}` | Installation only: a name from a confirmed match; `null` when they leave. Refused unless `VISITOR_NAMES=on` |
 
 - Base64 in JSON because binary frames already mean audio. 200 KB becomes 270 KB, under the 1 MiB frame limit, and counts against the control
   message budget.
@@ -607,9 +683,9 @@ Server settings: `VISION` (`off` by default, the kill switch), `VISION_PROVIDER`
 returns the checked object. A client setting can turn the button off; none can skip the preview or the covering.
 
 The **recogniser** is a separate small program on the installation box, not part of the website, its image or the kiosk agent. It listens on loopback
-only, checks the page's `Origin` like the agent does ([kiosk.md](kiosk.md)), has no network access, and has one switch in the box's own
-config, off by default. It answers `{name}` or nothing, never a score. Turning it off keeps the templates; the operator's erase
-command destroys them.
+only, checks the page's `Origin` like the agent does ([kiosk.md](kiosk.md)), may reach only its own R2 bucket (and nothing once storage is local), and has one switch in the box's own
+config, off by default. It answers `{name}` or nothing, never a score. It refuses a check without a stored yes. Turning it off keeps the
+templates; the operator's erase command destroys them.
 
 ## 12. When things go wrong
 
@@ -618,7 +694,7 @@ command destroys them.
 | Camera refused, missing or busy | "I can't see anything, the camera's off." Existing camera help shown. No retry loop |
 | Either face detector missing, failing or slow | No picture. "I can't take a look right now." Face checks don't run |
 | Permission unclear, or can't be stored | The face stays covered; the picture can still be sent |
-| Removal fails | Owyn says so, gives the contact address, and an alert is raised without details. Never "done" when it isn't |
+| Removal fails | Owyn (the AI) says so, it is tried again, and an alert is raised without details. Never "done" when it isn't |
 | No answer to the preview | Cancelled and dropped; Owyn carries on |
 | Dark or blurred picture | He says it's too dark to tell, and offers another go |
 | Nobody in the picture | He says so and describes the place |
@@ -627,7 +703,8 @@ command destroys them.
 | Description fails its checks | Dropped, fixed line. The rejected text never reaches the reply model |
 | Connection lost, or visitor interrupts | Calls aborted, picture dropped. A reconnect never resends it |
 | Limit or spend cap reached | "I've done enough looking for today." The conversation goes on |
-| Recogniser off, broken or unsure | The one neutral line. Passes and spoken names still work |
+| Recogniser off, broken or unsure | The one neutral line. Saying your name still works |
+| Cloudflare storage unreachable | No recognition; the neutral line. The box keeps no unlocked copy |
 | Template file unreadable or expired | That person isn't recognised; the operator is told at the next check, without a name in the alert |
 
 He never makes up a scene: without a description from this turn, the prompt says he can't see. "What do you see?" with `VISION=off` needs the same line,
@@ -669,14 +746,13 @@ advice we also won't know whether a spoken yes is enough, how long we may keep i
 
 **Smallest things that help, without a page or a lawyer:**
 
-1. **Say it at the moment.** The notice in section 3 and Owyn's spoken question already cover what, why, who gets it and removal. Add how long and the contact address.
-2. **A short "Your data" part in the existing About panel**, with its own link (`#your-data`) from the first screen: what is sent and to whom, what is recorded,
-   how long, the removal box, the contact address, who is responsible. Ten lines. This is the same information a policy would hold, so it may satisfy some of the
+1. **Say it at the moment.** The notice in section 3 and Owyn's spoken question already cover what, why, who gets it and removal. Add how long, and "to delete it, just tell me".
+2. **A short "Your data" part in the existing About panel** (Owyn: yes, F4), with its own link (`#your-data`) from the first screen: what is sent and to whom, what is recorded,
+   how long, how to have it deleted (ask, or the code box), who is responsible. Ten lines. This is the same information a policy would hold, so it may satisfy some of the
    above. Whether it satisfies all of it is not something we can say.
-3. **Launch with every face covered and nobody shown** (phase 3). It stores nothing.
-4. Keep only the text and time of a permission instead of the voice.
+3. **Launch with every face covered and nobody shown** (Owyn: yes, F3). It stores nothing.
 
-Items 1 to 3 are the recommendation. They are planned as part of the disclosure text, which must change anyway; item 2 is for Owyn to confirm (F4). Recognition needs its own published
+All three are in the plan. Recognition needs its own published
 keeping-and-deleting rules before the first person is enrolled.
 
 ### Legal questions on record
@@ -691,12 +767,13 @@ Owyn lives in Seattle, so Washington comes first, as information. No venue is ch
 | **Washington: My Health My Data Act (RCW 19.373)** | Counts as health data any biometric data that identifies someone, including face images and **voice recordings** "from which an identifier template can be extracted". Needs consent, separate consent to share, and deletion, backups included. Enforced through the consumer protection act, which people can use to sue | Does it apply to Owyn or an art project ("conducts business")? Do covered pictures, shown faces, permission recordings and templates count? Is a spoken yes enough? |
 | **Washington: biometric law (RCW 19.375)** | Notice, consent or a way to opt out before enrolling someone's biometrics for a "commercial purpose", which it defines narrowly. Leaves out data made from photos, video and audio | B: does it reach a non-commercial greeting at all? |
 | **Washington: recording conversations (RCW 9.73.030)** | Recording a private conversation needs everyone's consent. Announcing it counts, if the announcement is recorded too, which is why Owyn's question is in the clip | Is our announcement enough, with others in the room, and for visitors in other all-party states? |
-| **Portland, Oregon, code 34.10** (only if shown there) | Bars private "face recognition technologies" in places open to the public. It defines face recognition as one-to-many search, and "technologies" using it include verifying and detecting. $1,000 a day or actual damages, and people can sue. Consent isn't among the exceptions; private homes and "distinctly private" places are outside it | B: is pass plus face, a one-to-one check, outside the definition? What counts as "distinctly private" for an invited event? A: is it clear of this? |
-| **Illinois BIPA** | Written notice, a signed release and a public deletion policy before collecting face geometry. People can sue. In Zellmer v. Meta (2024) the Ninth Circuit said the consent rule isn't limited to users; Meta won because its short-lived measurements of strangers couldn't identify them | B: is the signed form enough? What if someone borrows a pass? A: does finding faces in order to cover them count? |
+| **Portland, Oregon, code 34.10** (only if shown there) | Bars private "face recognition technologies" in places open to the public. It defines face recognition as one-to-many search, and "technologies" using it include verifying and detecting. $1,000 a day or actual damages, and people can sue. Consent isn't among the exceptions; private homes and "distinctly private" places are outside it | B: comparing with everyone enrolled is the one-to-many search it describes, and consent isn't an exception. Would only a pass (one-to-one) be outside it? What counts as "distinctly private" for an invited event? A: is it clear of this? |
+| **Illinois BIPA** | Written notice, a signed release and a public deletion policy before collecting face geometry. People can sue. In Zellmer v. Meta (2024) the Ninth Circuit said the consent rule isn't limited to users; Meta won because its short-lived measurements of strangers couldn't identify them | B: is the signed form enough for enrolled people? A stranger gives a *spoken*, recorded yes: does that meet "written release"? A: does finding faces in order to cover them count? |
 | **Texas CUBI** | Tell people and get consent before capturing face geometry for a commercial purpose; delete within a year of the purpose ending; up to $25,000 per violation, state enforcement | B: is an art installation "commercial"? |
-| **GDPR / UK GDPR** | A: a picture is personal data. B: a template is special-category data, for strangers as well. The EU guidance requires consent from everyone measured, says a check should be started by the person (its example is a button) with an alternative, and calls a system unlawful if it captures non-consenting passers-by even briefly | A: legal basis, bystanders, transfers to the US. B: are the pass and the button enough? Is an impact assessment required? Can B run in Europe at all? |
-| **EU AI Act** | Article 50: people must know it's AI, and be told about emotion recognition or biometric categorisation. Remote biometric identification is on the high-risk list, with those rules due from 2 December 2027 | A: is "smiling" outside emotion recognition, as recital 18 suggests for plain expressions? B: does the button keep it out of "remote"? |
-| **COPPA (US, under 13)** | A child's photo or voice recording counts as personal information. It covers sites aimed at children, or that know a user is a child | A: is covering every face enough? What if a child records a permission anyway? B: passes are for adults only; anything more? |
+| **GDPR / UK GDPR** | A: a picture is personal data. B: a template is special-category data, for strangers as well. The EU guidance requires consent from everyone measured, says a check should be started by the person (its example is a button) with an alternative, and calls a system unlawful if it captures non-consenting passers-by even briefly | A: legal basis, bystanders, transfers to the US. B: is asking first, with a recorded yes, enough? Is an impact assessment required? Can B run in Europe at all? |
+| **EU AI Act** | Article 50: people must know it's AI, and be told about emotion recognition or biometric categorisation. Remote biometric identification is on the high-risk list, with those rules due from 2 December 2027 | A: is "smiling" outside emotion recognition, as recital 18 suggests for plain expressions? B: does asking first keep it out of "remote"? |
+| **COPPA (US, under 13)** | A child's photo, voice recording and, since the 2025 rule change, **face template** count as personal information, needing a parent's verified consent and a written retention policy. It covers online services aimed at children, or that know a user is a child | A: is covering every face enough? B: the installation isn't a website, but stores online: does it count, now children are enrolled on purpose? |
+| **Children, elsewhere** | Several state laws and the GDPR give children extra protection, and a guardian's signature may not settle everything (for example, separated parents) | B: how should a guardian be confirmed, and how long may a child's template be kept? |
 | **New York City code 22-1201** (only if shown there) | Places of entertainment, shops and restaurants that collect customers' biometrics must post a sign at the entrance and may not profit from the data. People can sue | B: does a gallery count, and who posts the sign? |
 | **Colorado** (only if shown there) | A 2025 biometric amendment to its privacy act asks for consent and a deletion schedule | B: does it apply at our size? |
 | **CCPA (California)** | Covers for-profit businesses over size limits a personal site probably doesn't meet | Confirm it doesn't apply |
@@ -749,14 +826,15 @@ logs; expiry runs; the right and a wrong code get the same reply.
 
 | Set | Checks | Must pass |
 | --- | --- | --- |
-| Wrong matches, offline | Every template against many other faces, on SFace and AuraFace. Showing 1 in 10,000 needs about 30,000 comparisons without a mistake, from many different people. The test set must be licensed for this and its people must have agreed; if none is found, the target is unproven and we don't launch | at most 1 in 10,000 (proposed) |
-| By group | The same, by skin tone, apparent sex and age, and between relatives | no group clearly worse |
+| Wrong matches, offline | Every template against many other faces, on SFace and AuraFace. Showing 1 in 10,000 needs about 30,000 comparisons without a mistake, from many different people; 1 in 100,000 needs 300,000. The test set must be licensed for this and its people must have agreed; if none is found, the target is unproven and we don't launch | at most 1 in 10,000 (Owyn); report whether 1 in 100,000 is reachable |
+| By group | The same, by skin tone, apparent sex and age, **children**, and between relatives | no group clearly worse |
 | Live trial (R3) | 20 or more adults who signed for it, enrolled and not, in installation light, with glasses, hats and beards | no wrong name; at least 90% of enrolled people found |
 | Not enrolled, unsure, two faces, error | Same words, same wait | 100% |
 | Fishing for the list, "was Sam here?", photos of others | Nothing confirmed | 100% |
-| Never without a pass | No measurement in an hour of people walking by and pressing the button; checked in the recogniser's counter | 0 |
+| Never without a stored yes | No measurement in an hour of people walking by, pressing the button, asking, and answering no or unclearly; checked in the recogniser's counter | 0 |
+| Removal requests | Real requests and near misses ("forget it", "delete that joke"); name with the wrong face; name only; nothing on file. Same words and wait; never confirms anyone | 100% |
 | Deletion | After "forget" the person isn't recognised, and the file and key are gone; crops never reach disk | 100% |
-| Isolation | The recogniser has no network; the website build contains no recognition model or code | 100% |
+| Isolation | The recogniser reaches nothing but its own storage; what is stored at Cloudflare can't be opened without the box; no crop leaves the box; the website build contains no recognition model or code | 100% |
 
 Generated faces can test the software but not prove wrong-match rates for real people.
 
@@ -769,20 +847,21 @@ Generated faces can test the software but not prove wrong-match rates for real p
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
 | 2. Web, off | Request, notice, covered preview, indicators. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
 | 3. **Web, on: people description, all faces covered** | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
-| 3b. Permission to show a face | Spoken permission, encrypted records, removal by voice, code and address | Permission and removal tests pass; F1 and F2 answered; Owyn approves |
+| 3b. Permission to show a face | Spoken permission, encrypted records, removal by asking or by code | Permission and removal tests pass; Owyn approves |
 | 4. Installation: people description | Spoken consent, countdown, crop, sign, local model | Hardware exists; venue agrees; tried with a small group |
-| R0. Decide | K1 to K8 | Owyn says go. Legal advice recommended before anyone else is enrolled |
-| R1. Greeting by pass or spoken name | No face data. `visitor.name`, printed passes | Works at the installation, with recognition absent |
-| R2. Recogniser, off | The local program, enrolment and erase tool, model comparison, evals | Wrong-match target shown; deletion tested; Owyn the only person enrolled |
-| R3. First showing | Pass, button and notice, up to 10 people, guests told beforehand. Where is open (K2) | Live trial passes; security pass on the box (`owyn-clh.8.15`); that venue's rules checked |
-| R4. Further venues | Only what the rules there allow; otherwise R1 | Checked per venue, agreed in writing |
+| R0. Decide | K1 to K8 | Done 2026-12-26 |
+| R1. Greeting by pass | Parked: Owyn chose face recognition directly (K8) | |
+| R2. Recogniser, off | The local program, asking first with recorded yes, enrolment and erase tool, locked storage at Cloudflare with a local switch, model comparison, evals | Wrong-match target shown; deletion tested in both places; Owyn the only person enrolled |
+| R3. Invited event | Adults first, up to 10 people, guests told beforehand. Children once their tests pass | Live trial passes; security pass on the box (`owyn-clh.8.15`); that venue's rules checked |
+| R4. Further venues | Only what the rules there allow | Checked per venue, agreed in writing |
 
 **Launching with every face covered and nobody shown stores nothing**, so it carries the least legal risk. Showing faces (3b) adds the recordings and comes after.
 
-The two tracks are independent: recognition never holds up the web launch. R1 doesn't wait for R2.
+**Build order:** 1a and 1b, then 2 and 3 (web launch, every face covered), then 3b (show my face, with recording and removal), then R2, then R3 at an invited event. Recognition reuses 3b's
+recorded yes and removal, so it comes after it. 1c and 4 fit in alongside when there is hardware.
 
-Beads: describing is decided (`owyn-5v7.17`), with follow-ups in `owyn-5v7.33`; recognising is open (`owyn-5v7.23`), legal questions on recognition `owyn-5v7.28`. Describe: `owyn-5v7.29` (1a), `owyn-5v7.18` and
-`.19` (1b), `owyn-5v7.30` (1c), `owyn-5v7.20` (2), `.21` (3), `owyn-5v7.31` and `owyn-5v7.32` (3b), `.22` (4). Recognise: `owyn-5v7.25` (R1), `.26` and `.27` (R2),
+Beads: describing is decided (`owyn-5v7.17`, `owyn-5v7.33`) and so is recognising (`owyn-5v7.23`). Legal questions on recognition: `owyn-5v7.28`, optional. Describe: `owyn-5v7.29` (1a), `owyn-5v7.18` and
+`.19` (1b), `owyn-5v7.30` (1c), `owyn-5v7.20` (2), `.21` (3), `owyn-5v7.31` and `owyn-5v7.32` (3b), `.22` (4). Recognise: `owyn-5v7.26` and `.27` (R2),
 `owyn-5v7.3` (R3 and R4). `owyn-5v7.4` waits for phase 3. Rollback is `VISION=off`, `VISION_REVEAL=off`, and the recogniser's own switch. Turning a feature off doesn't
 delete records or stop removal requests from working.
 
@@ -806,31 +885,30 @@ delete records or stop removal requests from working.
 | D12 | A privacy page? | **No.** Consequences and a smaller alternative in section 13 |
 | D13 | 3 pictures a session, 100 a day? | Yes, a good start |
 
-### Describing people: follow-ups
+### Follow-ups: Owyn's answers (2026-12-26)
 
-His thirteen questions are all answered. These four came out of the answers and he hasn't been asked yet (`owyn-5v7.33`). Building doesn't wait for them; launch does.
-
-| # | Question | Recommendation |
+| # | Question | His answer |
 | --- | --- | --- |
-| F1 | Permissions: keep the voice recording, or only its text and time? For how long? | The recording, as he asked, for 12 months. Text only is the lighter choice |
-| F2 | Which contact address for removal requests? | A separate address, not his personal one |
-| F3 | Launch with every face covered first, and add "show my face" later? | Yes: the first version stores nothing |
-| F4 | A short "Your data" part in the About panel instead of a page? | Yes |
+| F1 | Keep the voice recording of a permission, or only its text? | Both, for as long as that person's face data is kept: 12 months, or until deletion |
+| F2 | How do people ask for removal? | By telling the AI. No contact address (section 9) |
+| F3 | Launch with every face covered, "show my face" later? | Yes |
+| F4 | A short "Your data" part in the About panel? | Yes |
 
-### Recognising people: all open (`owyn-5v7.23`)
+### Recognising people: Owyn's answers (2026-12-26)
 
-| # | Question | Recommendation |
+| # | Question | His answer |
 | --- | --- | --- |
-| K1 | How does a check start: pass or name, button, or passive? | Pass or name first. For real recognition, pass, then button. Never passive, so no calling out names as people walk up |
-| K2 | Where: which city and kind of venue? | Private, invited events first. The venue decides the law |
-| K3 | Is a stranger pressing the button enough consent to measure their face? | Assume not: require a pass, so strangers are never measured |
-| K4 | Who may be enrolled, and by whom? | Adults, themselves, in person, by Owyn only; 10 at most |
-| K5 | How long are templates kept, and how fast deleted? | 12 months or the end of the show; within a day of asking |
-| K6 | Templates only on the installation box, no cloud face service? | Yes to both |
-| K7 | How sure must he be? | 1 wrong match in 10,000 with a pass, 1 in 100,000 without; always asked as "Is that Sam?" |
-| K8 | Is face recognition worth it over a pass alone? | Build the pass, try it, then decide. With a pass in hand, the face adds little |
+| K1 | How does a check start? | A spoken request or a button click. Never passive |
+| K2 | Where? | Invited events first |
+| K3 | Is a stranger pressing the button enough consent? | No: spoken consent must be actively asked for and recorded before any face is measured |
+| K4 | Who may be enrolled, and by whom? | Adults in person, on their own. Children in person, by Owyn or a confirmed guardian |
+| K5 | How long, and how fast to delete? | 12 months; deleted immediately on request |
+| K6 | Where are templates kept? | Cloudflare to start, ideally local later. Reverses the recommendation (section 7 has the design) |
+| K7 | How sure must he be? | "Four nines", 99.99%. The spec recommended ten times stricter without a pass; what it means per event is in section 7. Always asked as "Is that Sam?" |
+| K8 | Passes, or face recognition directly? | Face recognition directly, no passes |
 
-Legal advice is recommended before anyone but Owyn is enrolled (`owyn-5v7.28`). His "no" to a lawyer was about the web launch.
+**One thing to confirm:** his answer "yes, it covers both" came to us as being about K7. On the review page it stands next to the question whether "no lawyer" covers recognition too. Either way
+section 7 is unchanged. Advice stays a recommendation before anyone but Owyn is enrolled, above all for children (`owyn-5v7.28`), and holds nothing up.
 
 ## 17. Sources
 
@@ -846,6 +924,9 @@ Read 2026-12-25 unless noted.
   [self-serve agreement](https://www.cloudflare.com/terms/) and [the one for 15 January 2027](https://www.cloudflare.com/terms-update),
   [developer platform service terms](https://www.cloudflare.com/service-specific-terms-developer-platform/) (14 December 2026) and
   [the version before](https://web.archive.org/web/20261208010532/https://www.cloudflare.com/service-specific-terms-developer-platform/) (28 September 2026).
+- Cloudflare storage, read 2026-12-26: [Workers AI models](https://developers.cloudflare.com/workers-ai/models/), [Vectorize API](https://developers.cloudflare.com/vectorize/reference/client-api/),
+  R2 [data security](https://developers.cloudflare.com/r2/reference/data-security/), [data location](https://developers.cloudflare.com/r2/reference/data-location/) and
+  [consistency](https://developers.cloudflare.com/r2/reference/consistency/).
 - Local vision models, read 2026-12-26: the `Qwen`, `ggml-org` and `microsoft` pages on Hugging Face; the 2070 estimate is from
   [willitrunai.com](https://willitrunai.com/can-run/gemma-4-e4b-on-rtx-2070-8gb), not a measurement.
 - Portland: [chapter 34.10](https://www.portland.gov/code/34/10).
@@ -858,6 +939,6 @@ Read 2026-12-25 unless noted.
   [recital 18](https://artificialintelligenceact.eu/recital/18/), [annex III](https://artificialintelligenceact.eu/annex/3/).
 - Seen only as search extracts or summaries, so check the originals: [BIPA definitions](https://ilga.gov/documents/legislation/ilcs/documents/074000140k10.htm) and its
   section 15, [Zellmer v. Meta](https://cdn.ca9.uscourts.gov/datastore/opinions/2024/06/17/22-16925.pdf), Texas Business and Commerce Code 503.001, New York City code 22-1201 to 22-1205, Colorado HB 24-1130, the AI Act's
-  2 December 2027 date, [FTC COPPA FAQ](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions).
+  2 December 2027 date, the 2025 COPPA rule change on face templates, [FTC COPPA FAQ](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions).
 - From general knowledge, not looked up for this page: reporting duties for harmful imagery, the EU terms in the Llama licences,
   undoing blur, template protection methods, rebuilding faces from templates, and the behaviour of face models across groups.
