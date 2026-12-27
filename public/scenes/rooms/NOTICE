@@ -13,3 +13,5 @@ pa32.glb  Piper PA-32-260 N563VW, the hangar's plane: modelled for owyn.ai from 
           hangar.webp has the photographed plane painted out (tools/rooms/patches/hangar.webp).
 study.webp, study.glb    HDRI wooden_lounge; models mid_century_lounge_chair, mantel_clock_01, brass_vase_01, potted_plant_02,
                          side_table_tall_01
+rembrandt.webp, rembrandt.glb  HDRI christmas_photo_studio_01; models wooden_candlestick, book_encyclopedia_set_01, brass_goblets
+royal.webp, royal.glb  HDRI music_hall_01; no third-party models

@@ -1199,7 +1199,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
 - **Presets**: built-in `default` (above), `plain`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
   fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
-  daylight), and the rooms `musicstudio`, `study`, `hangar`. Copy JSON / Download / Copy URL; paste and
+  daylight), and the rooms `musicstudio`, `study`, `hangar` (`rembrandt` and `royal` have their own rooms; pick **room** none for the old gradient). Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" loads the default scene (with `?skin=v1`, the rig as captured).
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
@@ -1211,7 +1211,7 @@ refused). Presets apply once the head has loaded; an invalid one logs a warning 
 
 #### Rooms
 
-Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | hangar` (or the editor's
+Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar` (or the editor's
 **room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
 default is unchanged.
 
@@ -1219,6 +1219,8 @@ default is unchanged.
 | --- | --- | --- | --- | --- |
 | `musicstudio` | modelled | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
 | `study` | modelled | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 260 KB mesh + 330 KB atlas |
+| `rembrandt` (the preset of that name) | modelled | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | see `public/scenes/rooms/` |
+| `royal` (the preset of that name) | modelled | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | see `public/scenes/rooms/` |
 | `hangar` | projected (interim), with a model | `hangar` | the hangar photograph, its plane painted out, and a model of N563VW | 53 KB + 160 KB plane |
 
 **Modelled rooms** (`tools/blender/rooms.py`, on the art PC):

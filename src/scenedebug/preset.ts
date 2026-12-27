@@ -372,7 +372,7 @@ export const BUILTIN_PRESETS: Record<string, Preset> = {
       { id: 'rim', type: 'directional', enabled: false, color: '#f2f6ff', intensity: 2.0, position: dir(0.6, 0.8, -1.6), target: [0, 0, 0], castShadow: false },
       { id: 'rim2', type: 'directional', enabled: true, color: kelvinToHex(2800), kelvin: 2800, intensity: 0.35, position: dir(-0.8, 0.5, -1.4), target: [0, 0, 0], castShadow: false },
     ],
-    { env: { source: 'hdri', hdri: 'christmas_photo_studio_01', rotation: -90, intensity: 0.1 }, scene: { background: { type: 'gradient', top: '#1c130c', bottom: '#070504' }, backdrops: [] } },
+    { env: { source: 'hdri', hdri: 'christmas_photo_studio_01', rotation: -90, intensity: 0.1 }, scene: { background: { type: 'gradient', top: '#1c130c', bottom: '#070504' }, backdrops: [], room: 'rembrandt' } },
   ),
   // state portrait: warm directional key about 3:1 over a rich ambient, a gilded hall in the reflections
   royal: base(
@@ -383,7 +383,7 @@ export const BUILTIN_PRESETS: Record<string, Preset> = {
       { id: 'rim', type: 'directional', enabled: true, color: kelvinToHex(5000), kelvin: 5000, intensity: 0.9, position: dir(0.6, 0.8, -1.6), target: [0, 0, 0], castShadow: false },
       { id: 'rim2', type: 'directional', enabled: true, color: kelvinToHex(3000), kelvin: 3000, intensity: 0.7, position: dir(-0.8, 0.5, -1.4), target: [0, 0, 0], castShadow: false },
     ],
-    { env: { source: 'hdri', hdri: 'music_hall_01', rotation: -130, intensity: 0.4 }, scene: { background: { type: 'gradient', top: '#4a1512', bottom: '#170906' }, backdrops: [] } },
+    { env: { source: 'hdri', hdri: 'music_hall_01', rotation: -130, intensity: 0.4 }, scene: { background: { type: 'gradient', top: '#4a1512', bottom: '#170906' }, backdrops: [], room: 'royal' } },
   ),
   // Van Dyck's terrace: soft, nearly neutral daylight under an open sky
   vandyck: base(

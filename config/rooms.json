@@ -9,6 +9,16 @@
     "hdri": "study", "rotation": 126, "intensity": 0.45,
     "model": "study", "blur": 0.3
   },
+  "rembrandt": {
+    "label": "Rembrandt corner (modelled): high window, table, candle, drapery",
+    "hdri": "christmas_photo_studio_01", "rotation": -90, "intensity": 0.1,
+    "model": "rembrandt", "blur": 0.25
+  },
+  "royal": {
+    "label": "Royal state portrait (modelled): column, swags, carved chair",
+    "hdri": "music_hall_01", "rotation": -130, "intensity": 0.4,
+    "model": "royal", "blur": 0.3
+  },
   "hangar": {
     "label": "Hangar with his Cherokee Six",
     "hdri": "hangar", "rotation": 104, "intensity": 0.45,

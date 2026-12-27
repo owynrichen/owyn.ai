@@ -27,6 +27,8 @@ FLOOR = -1.15  # he sits
 ROOMS = {
     "studio": {"hdri": "wooden_studio_01", "rotation": 0, "fill": 0.35, "exposure": 2.4},
     "study": {"hdri": "wooden_lounge", "rotation": 126, "fill": 0.25, "exposure": 1.7},
+    "rembrandt": {"hdri": "christmas_photo_studio_01", "rotation": -90, "fill": 0.06, "exposure": 2.0},
+    "royal": {"hdri": "music_hall_01", "rotation": -130, "fill": 0.12, "exposure": 1.4},
 }
 
 rng = np.random.default_rng(7)
@@ -539,7 +541,166 @@ def drape(name, x0, x1, z0, z1, y, folds, depth, mat, gather=0.0, waist=0.0):
     return mesh_object(name, bm, mat)
 
 
-BUILDERS = {"studio": studio, "study": study}
+# ---- the painting rooms ----
+
+def shell(back, wall, floor, ceiling):
+    """the room around the view: only the back wall is seen, the rest bounces light"""
+    unseen(box("floor", (5.4, 4.9, 0.04), (0, 0.6, FLOOR - 0.02), floor))
+    for side in (-1, 1):
+        unseen(box(f"side{side}", (0.06, 4.9, 3.0), (side * 2.7, 0.6, FLOOR + 1.5), wall))
+    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), ceiling))
+    box("back", (5.4, 0.06, 3.0), (0, back + 0.03, FLOOR + 1.5), wall)
+
+
+def lathe(name, profile, loc, mat, sides=32, flutes=0, depth=0.0):
+    """a turned shape: (radius, z) from the bottom up, optionally fluted"""
+    bm = bmesh.new()
+    rings = []
+    for r, z in profile:
+        ring = []
+        for i in range(sides):
+            a = 2 * math.pi * i / sides
+            k = r * (1 - depth * (0.5 + 0.5 * math.cos(a * flutes)) if flutes else 1)
+            ring.append(bm.verts.new((k * math.cos(a), k * math.sin(a), z)))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for i in range(sides):
+            bm.faces.new((a[i], a[(i + 1) % sides], b[(i + 1) % sides], b[i]))
+    bm.faces.new(rings[-1])
+    return mesh_object(name, bm, mat, loc)
+
+
+def swag(name, x0, x1, z, drop, y, mat, fringe=None):
+    """cloth slung between two points, falling in curved folds"""
+    nu, nv = 48, 24
+    bm = bmesh.new()
+    grid = []
+    for j in range(nv + 1):
+        v = j / nv
+        row = []
+        for i in range(nu + 1):
+            u = i / nu
+            sag = math.sin(math.pi * u) ** 0.8
+            row.append(bm.verts.new((x0 + (x1 - x0) * u, y - 0.055 * math.sin(v * 5 * math.pi) * sag - 0.05 * sag * v, z - v * (0.05 + drop * sag) - 0.02 * math.sin(v * 5 * math.pi) * sag)))
+        grid.append(row)
+    for j in range(nv):
+        for i in range(nu):
+            bm.faces.new((grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]))
+    edge = [v.co.copy() for v in grid[nv]]
+    mesh_object(name, bm, mat)
+    if fringe:
+        for i, (a, b) in enumerate(zip(edge, edge[1:])):
+            rod(f"{name}-braid{i}", a, b, 0.012, fringe, sides=6)
+            cyl(f"{name}-tassel{i}", 0.009, 0.06, (a.x, a.y - 0.01, a.z - 0.035), fringe, sides=6, r2=0.004)
+
+
+def candle(x, y, z, wax, flame, power=4):
+    cyl("candle", 0.018, 0.17, (x, y, z + 0.085), wax, sides=12)
+    lathe("flame", [(0.001, 0), (0.014, 0.018), (0.009, 0.04), (0.001, 0.065)], (x, y, z + 0.175), flame, sides=10)
+    light("candle-light", "POINT", (x, y - 0.03, z + 0.22), power, "ff9a40", size=0.02)
+
+
+def rembrandt():
+    plaster = material("plaster", "3a2a1c", 0.95, grain=("21170f", (1.3, 1, 1), 2.1))
+    boards = material("boards", "33200f", 0.5, grain=("1c1108", (0.7, 8, 1), 3))
+    stone = material("reveal", "6a5438", 0.9, weave=0.3)
+    lead = material("lead", "1c1812", 0.5, 0.6)
+    oak = material("oak", "4a2a12", 0.35, grain=("281406", (1, 9, 9), 3))
+    velvet = material("velvet-russet", "4a130c", 0.9, weave=0.3)
+    cloth = material("carpet-cloth", "5a2410", 0.95, grain=("2a1c10", (9, 9, 9), 3))
+    brass = material("brass-old", "8a6828", 0.3, 1.0)
+    back = 3.0
+    shell(back, plaster, boards, boards)
+    # a leaded window high on the left, in a deep stone reveal
+    wx, wz, ww, wh = -0.98, 0.42, 0.52, 0.72
+    glass = material("glass", "ffe2b0", 1, emit="ffd9a0", strength=2.2)
+    box("pane", (ww, 0.01, wh), (wx, back - 0.012, wz), glass)
+    for i in range(-7, 8):
+        for slope in (-1.6, 1.6):
+            # the part of the line z = slope * (x - x0) inside the pane
+            x0 = i * 0.11
+            lo, hi = sorted((x0 - wh / 2 / slope, x0 + wh / 2 / slope))
+            lo, hi = max(lo, -ww / 2), min(hi, ww / 2)
+            if hi - lo > 0.02:
+                rod(f"came{i}{slope}", (wx + lo, back - 0.03, wz + slope * (lo - x0)), (wx + hi, back - 0.03, wz + slope * (hi - x0)), 0.005, lead, sides=4)
+    for dx in (-ww / 2 - 0.04, ww / 2 + 0.04):
+        box(f"jamb{dx}", (0.09, 0.16, wh + 0.16), (wx + dx, back - 0.08, wz), stone, bevel=0.012)
+    box("lintel", (ww + 0.2, 0.17, 0.09), (wx, back - 0.085, wz + wh / 2 + 0.04), stone, bevel=0.012)
+    box("ledge", (ww + 0.24, 0.22, 0.08), (wx, back - 0.11, wz - wh / 2 - 0.04), stone, bevel=0.015)
+    box("mullion", (0.035, 0.05, wh), (wx, back - 0.04, wz), oak, bevel=0.006)
+    # the table's edge, lower right, with a candle and a still life
+    box("table-top", (1.15, 0.6, 0.05), (1.08, 2.4, -0.46), oak, bevel=0.012)
+    for x in (0.57, 1.6):
+        lathe(f"table-leg{x}", [(0.045, 0), (0.06, 0.08), (0.035, 0.16), (0.055, 0.45), (0.035, 0.6), (0.05, 0.66)], (x, 2.2, FLOOR), oak, sides=14)
+    drape("table-cloth", 0.95, 1.5, -0.92, -0.43, 2.07, 3, 0.022, cloth)
+    place("wooden_candlestick", (0.72, 2.3, -0.435), height=0.22, tris=2000)
+    candle(0.72, 2.3, -0.26, material("wax", "e8d9b0", 0.6), material("fire", "ffb050", 1, emit="ff9a30", strength=12), power=3)
+    place("book_encyclopedia_set_01", (1.05, 2.45, -0.435), height=0.2, turn=-12, tris=2500)
+    place("brass_goblets", (0.92, 2.22, -0.435), height=0.16, tris=3000)
+    drape("curtain", 0.92, 1.7, FLOOR, 1.2, back - 0.18, 5, 0.07, velvet, gather=0.3, waist=0.12)
+    swag("valance", 0.55, 1.75, 0.86, 0.22, back - 0.26, velvet)
+    rod("tie", (1.1, back - 0.27, 0.15), (1.5, back - 0.27, 0.07), 0.014, brass)
+    picture("leaning", -0.42, -0.62, 0.42, 0.5, back - 0.1, brass, material("varnish", "2a1c0c", 0.3, grain=("5a3c14", (2, 1, 3), 3)))
+    light("window", "AREA", (wx + 0.05, back - 0.2, wz), 9, "ffd49a", size=0.4, aim=(0.1, 2.6, -0.5))
+    light("shaft", "AREA", (-1.5, 2.1, 1.25), 32, "ffc888", size=0.35, aim=(0.1, back, -0.05))
+    light("fill", "AREA", (-1.0, -0.4, 0.8), 5, "c89060", size=1.5, aim=(0.3, 2.5, -0.4))
+
+
+def royal():
+    damask = material("damask", "3a0d10", 0.7, grain=("58181a", (6, 1, 3.5), 2.4))
+    gilt = material("gilt", "c09338", 0.3, 1.0)
+    crimson = material("crimson", "7a0c14", 0.75, weave=0.22)
+    deep = material("crimson-deep", "4a060c", 0.85, weave=0.25)
+    marble = material("marble", "d8d0c0", 0.2, grain=("8a7e70", (3, 3, 0.7), 2.2))
+    gildwood = material("gildwood", "a87c2a", 0.35, 0.85, weave=0.2)
+    parquet = material("parquet", "5a3416", 0.3, grain=("321a0a", (6, 6, 1), 3))
+    dark = material("ceiling-dark", "2a1a10", 0.8)
+    back = 3.0
+    shell(back, damask, parquet, dark)
+    for x0, x1 in ((-0.52, 0.52), (-1.7, -0.62), (0.62, 1.7)):
+        mid, w = (x0 + x1) / 2, x1 - x0
+        for dz in (-0.45, 0.95):
+            box(f"mould{x0}{dz}", (w, 0.035, 0.028), (mid, back - 0.018, dz), gilt, bevel=0.008)
+        for x in (x0, x1):
+            box(f"mouldv{x}", (0.028, 0.035, 1.4), (x, back - 0.018, 0.25), gilt, bevel=0.008)
+    box("dado", (5.2, 0.06, 0.09), (0, back - 0.03, -0.55), gilt, bevel=0.02)
+    # the column on its pedestal, left
+    cx, cy = -0.98, 2.55
+    box("plinth", (0.46, 0.46, 0.62), (cx, cy, FLOOR + 0.31), marble, bevel=0.015)
+    box("plinth-cap", (0.52, 0.52, 0.07), (cx, cy, FLOOR + 0.655), marble, bevel=0.015)
+    base = FLOOR + 0.69
+    lathe("column-base", [(0.21, 0), (0.22, 0.035), (0.19, 0.07), (0.165, 0.09), (0.185, 0.125), (0.155, 0.16)], (cx, cy, base), marble)
+    lathe("column", [(0.145, 0), (0.142, 0.9), (0.132, 1.8)], (cx, cy, base + 0.16), marble, sides=80, flutes=20, depth=0.08)
+    lathe("collar", [(0.155, 0), (0.168, 0.02), (0.155, 0.04)], (cx, cy, base + 0.15), gilt)
+    # the chair's carved back, right: a gilt frame round crimson velvet, finials and a crest
+    hx, hy, tilt = 0.8, 2.3, -12
+    back_outline = [(-0.23, -0.35), (0.23, -0.35), (0.24, 0.12), (0.2, 0.25), (0.11, 0.3), (0, 0.36), (-0.11, 0.3), (-0.2, 0.25), (-0.24, 0.12)]
+    slab("throne-frame", back_outline, 0.07, (hx, hy, -0.17), gildwood, rot=(0, 0, tilt), bevel=0.018)
+    slab("throne-velvet", [(x * 0.74, z * 0.76) for x, z in back_outline], 0.035, (hx - 0.01, hy - 0.04, -0.17), crimson, rot=(0, 0, tilt), bevel=0.016)
+    c, sn = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
+    for s in (-1, 1):
+        px, py = hx + s * 0.26 * c, hy + s * 0.26 * sn
+        lathe(f"post{s}", [(0.035, -0.75), (0.028, -0.3), (0.04, 0.0), (0.026, 0.08), (0.03, 0.26), (0.045, 0.29), (0.02, 0.32), (0.04, 0.36), (0.03, 0.39), (0.004, 0.43)], (px, py, -0.17), gildwood, sides=14)
+    for i, (x, z, r) in enumerate(((0, 0.385, 0.042), (-0.055, 0.355, 0.028), (0.055, 0.355, 0.028), (-0.1, 0.325, 0.02), (0.1, 0.325, 0.02))):
+        cyl(f"crest{i}", r, 0.04, (hx + x * c, hy + x * sn - 0.03, -0.17 + z), gilt, rot=(90, 0, 0), sides=16)
+    for i in range(22):
+        u = i / 21
+        x = -0.165 + 0.33 * u
+        cyl(f"stud{i}", 0.008, 0.012, (hx + x * c, hy + x * sn - 0.062, -0.17 + 0.2 + 0.05 * math.sin(math.pi * u)), gilt, rot=(90, 0, 0), sides=8)
+    # heavy drapery: a curtain tied back on the right, swags across the top
+    drape("curtain", 1.05, 1.85, FLOOR, 1.35, back - 0.2, 6, 0.08, crimson, gather=0.45, waist=0.0)
+    drape("curtain-left", -1.95, -1.3, FLOOR, 1.35, back - 0.2, 5, 0.07, deep)
+    swag("swag-left", -1.6, -0.15, 0.93, 0.34, 2.62, crimson, fringe=gilt)
+    swag("swag-right", -0.15, 1.6, 0.95, 0.3, 2.66, deep, fringe=gilt)
+    for x in (-0.15,):
+        cyl("boss", 0.07, 0.05, (x, 2.55, 0.9), gilt, rot=(90, 0, 0), sides=20)
+        drape("tail", x - 0.09, x + 0.09, 0.56, 0.9, 2.56, 3, 0.02, crimson)
+    light("key", "AREA", (-1.5, 0.9, 1.3), 34, "ffdcb0", size=0.8, aim=(0.1, 2.8, -0.3))
+    light("front", "AREA", (1.2, -0.3, 0.8), 14, "ffe4c8", size=1.4, aim=(0.3, 2.5, -0.3))
+    light("top", "AREA", (0.6, 2.0, 1.55), 10, "ffc880", size=0.5, aim=(0.7, 2.7, -0.1))
+
+
+BUILDERS = {"studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal}
 
 
 def world(sc, cfg):
@@ -570,7 +731,17 @@ def cycles(sc, samples):
     sc.cycles.device = "GPU"
     sc.cycles.samples = samples
     sc.cycles.use_denoising = True
+    # set, not assumed: anyone may have rendered from this scene
     sc.view_settings.view_transform = "Khronos PBR Neutral"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure, sc.view_settings.gamma = 0, 1
+    sc.render.film_transparent = sc.render.use_border = False
+    sc.render.resolution_percentage = 100
+    sc.render.image_settings.file_format = "PNG"
+    sc.view_layers[0].material_override = None
+    b = sc.render.bake
+    b.use_pass_direct = b.use_pass_indirect = b.use_pass_color = b.use_pass_diffuse = b.use_pass_glossy = b.use_pass_emit = b.use_pass_transmission = True
+    b.use_selected_to_active = False
 
 
 def build():
@@ -685,12 +856,12 @@ def bake(size=2048, samples=192):
     return {"triangles": sum(len(p.vertices) - 2 for p in me.polygons), "atlas": f"{OUT}/atlas.png"}
 
 
+# the rooms' own file, whatever was open (nothing here may live only in someone else's)
+OWN = f"{SHARE}/source/rooms.blend"
 was = bpy.context.window.scene
-if bpy.data.filepath:
-    bpy.ops.wm.save_mainfile()
+bpy.ops.wm.save_as_mainfile(filepath=OWN)
 try:
     result = {"build": build, "preview": lambda: (build(), preview())[1], "bake": bake}[STEP]()
 finally:
     bpy.context.window.scene = was
-    if bpy.data.filepath:
-        bpy.ops.wm.save_mainfile()
+    bpy.ops.wm.save_mainfile()
