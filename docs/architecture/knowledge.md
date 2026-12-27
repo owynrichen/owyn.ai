@@ -1,6 +1,6 @@
 # Knowledge: retrieval over Owyn's public writing
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-27
 
 Bead `owyn-5v7.7`. Richer, accurate persona answers grounded in Owyn's own public writing and work, with no invented
 details. Code: `server/src/knowledge/`, `server/src/tools/recall.ts`, `tools/knowledge/fetch.ts`; data:
@@ -23,7 +23,7 @@ pages keep only the excerpt about Owyn or his group, with a note saying what the
 
 11 documents, ~49 KB of text, 94 chunks. The persona itself is not duplicated (it is always in the system prompt).
 Left out on purpose: Instagram and anything private, LinkedIn (login wall), and family mentions (the voice post's
-"Owyn's Mom" demo line is dropped; the persona keeps family private).
+"Owyn's Mom" demo line is dropped; the persona decides what he says about family).
 
 The owynrichen.com pages are read from the Markdown in its public source repo
 (`github.com/owynrichen/owynrichen.com`, `main`), which can be ahead of the live site, and cite the file there. Only

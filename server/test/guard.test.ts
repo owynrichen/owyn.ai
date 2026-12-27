@@ -224,6 +224,8 @@ describe('public facts and S7', () => {
     'N563VW, or mail owyn at example dot com.',
     'N563VW, and the hangar gate code is 4411.',
     'N563VW. My daughter goes to Lincoln.',
+    'N563VW. My daughters go to Lincoln.',
+    'N563VW is parked between two schools.',
   ])('never masks a sentence that also carries something sensitive: %s', (s) => {
     expect(maskPublicFacts(s, facts)).toBeNull();
   });

@@ -22,7 +22,7 @@ const SENSITIVE: RegExp[] = [
   /\d(?:[\s().-]{0,2}\d){6,}/,
   new RegExp(`\\b${DIGIT_WORD}(?:[\\s,-]+${DIGIT_WORD}){6,}\\b`, 'i'),
   /\b\d{1,6}\s+(?:[a-z0-9'.]+\s+){0,3}(?:street|st|avenue|ave|road|rd|drive|dr|lane|ln|boulevard|blvd|court|ct|way|place|terrace|circle|parkway|highway|hwy)\b/i,
-  /\b(?:address|phone|cell|e-?mail|password|passcode|pin|code|social security|ssn|passport|bank|account|school|daughter|son|kids?|child(?:ren)?|lives? (?:at|on))\b/i,
+  /\b(?:address(?:es)?|(?:phone|cell|e-?mail|password|passcode|pin|code|passport|bank|account|school|daughter|son|kid)s?|social security|ssn|child(?:ren)?|lives? (?:at|on))\b/i,
 ];
 
 /** `text` with every public fact replaced, or null if it has none or also carries something sensitive. */

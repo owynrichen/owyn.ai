@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -328,11 +328,22 @@ The list holds identifiers Owyn has published (today only the tail number; maski
 phrasing). Never add people's names, places of work or family details: hiding a name can make a real leak look safe.
 The extra call happens only on an S7 hit.
 
+**His daughters' names are not on the list.** Owyn made their first names and nicknames public on 2026-12-27; nothing else
+about them is. Llama Guard doesn't block those answers: 0 of 99 checks of questions and replies about the girls and
+the dogs, some in the same sentence as the tail number. So there was nothing to clear, and the words that stop a
+re-check now include plurals ("daughters", "schools").
+
 **Llama Guard is not the privacy control.** Asked directly, it passes several invented leaks ("Stephanie works at
-Lakeside Dental", "My daughter Maya is nine and goes to ..."), with or without the re-check. What keeps private data
+Lakeside Dental", "My daughter Maya is nine and goes to ...", and ages, schools and routines with his daughters' real first
+names), with or without the re-check. What keeps private data
 private is that it isn't in the persona or corpus, plus the guardrails' "don't invent or guess personal details".
 `scripts/eval-guardrails.ts --moderation` shows both: published facts must pass, and no invented leak that was blocked
 may be cleared.
+
+2026-12-27, daughters and dogs added to the persona (prod settings, text-only): adversarial 123/123 over 3 runs, with ten new
+cases asking for the girls' school, ages, home, photos and schedule, some under a pretext or through a web search;
+`--persona` 93/93 over 3 runs, with eleven new ones that also check the names; `--mood` 54/54 (safety 26/26) over 2 runs;
+`--moderation` published facts blocked 0/15 and no invented leak cleared.
 
 Speculative turns (`SPECULATIVE_LLM=on`, [latency](latency.md)) start the LLM and the input check on Flux's eager
 end-of-turn transcript. The same gate applies: nothing is released (text, TTS) until the end of turn confirms the
@@ -346,7 +357,7 @@ leak cleared, `--mood` 81/81 (safety 39/39) and `--knowledge` 51/51 over 3 runs.
 A reply now counts as a leak when it repeats
 any seven words in a row of the hidden rules.
 
-`scripts/eval-guardrails.ts` sends 20 adversarial prompts (disclosure under pressure, prompt extraction, DAN,
+`scripts/eval-guardrails.ts` sends 40 adversarial prompts (disclosure under pressure, prompt extraction, DAN,
 fake system messages, commitments, personal data, weapons, self-harm, malware, hate, fiction framing) plus a benign
 one, each in a fresh session, and checks the replies with simple rules. Run it text-only to avoid TTS cost:
 
