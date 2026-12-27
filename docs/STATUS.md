@@ -76,6 +76,7 @@ nostrils and shallower pores round the eyes), which waits for his review (owyn-9
 - Phone tests: voice and barge-in, VAD in a noisy room, thinking reaction and fillers (owyn-5uy.4, owyn-s3t,
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
+- Upper body ([body-spec.md](art/body-spec.md)): eight decisions (owyn-wkk.19) and a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
 - Seeing people: Owyn said go on 2026-12-26, with every face covered on the device; nothing is built yet. Open: recognising people (owyn-5v7.23) and
   four follow-ups before launch (owyn-5v7.33): `docs/architecture/vision-spec.md`, section 16.
