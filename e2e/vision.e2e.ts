@@ -79,6 +79,25 @@ describe('covering faces', () => {
     await page.close();
   });
 
+  it('shows the covered picture in the debug panel, takes a tap, and talks to nobody', async () => {
+    const { page, requests } = await open();
+    await page.evaluate(`(async () => {
+      const { CoverPanel } = await import('/src/camera/cover-panel.ts');
+      const panel = new CoverPanel(cover, () => ({ video: frame, recent: [] }));
+      panel.el.style.width = '320px';
+      panel.el.querySelector('img').style.width = '320px';
+      document.body.append(panel.el);
+      panel.active = true;
+    })()`);
+    await page.waitForSelector('.cover img[src^="blob:"]', { timeout: 90_000 });
+    expect(await page.locator('.cover .areas i[data-by="face"]').count()).toBeGreaterThan(0);
+    expect(await page.textContent('.cover pre')).toContain('detectors ready');
+    await page.click('.cover .shot img', { position: { x: 40, y: 40 } });
+    await page.waitForSelector('.cover .areas i[data-by="tap"]', { state: 'attached', timeout: 90_000 });
+    expect(requests.filter((u) => !u.startsWith(base) && !u.startsWith('blob:'))).toEqual([]);
+    await page.close();
+  });
+
   it.each(['camera/blaze_face_short_range.tflite', 'vision/face_detection_yunet_2026may.onnx', 'vision/selfie_segmenter.tflite', 'vision/selftest.jpg'])('gives no picture without %s', async (file) => {
     const { page } = await open();
     await page.context().route(`**/${file}`, (r) => r.fulfill({ status: 404, body: '' }));

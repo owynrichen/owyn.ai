@@ -24,7 +24,7 @@ beforeAll(async () => {
   base = vite.resolvedUrls!.local[0]!;
   browser = await chromium.launch({
     executablePath: findChrome(),
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
   });
 });
 
@@ -61,16 +61,6 @@ describe('client wiring', () => {
     expect(await p.isVisible('#canvas-container canvas')).toBe(true);
     expect(await p.isVisible('#ai-disclosure')).toBe(true);
     expect(await p.isHidden('#panel')).toBe(true);
-    expect(errors).toEqual([]);
-  });
-
-  it('previews the covered picture in the camera debug window, with the real detectors', async () => {
-    const p = await open('debug=1&vision=1&camera=1');
-    const requests: string[] = [];
-    p.on('request', (r) => requests.push(r.url()));
-    await p.waitForSelector('#camera-debug .cover img[src^="blob:"]', { timeout: 90_000 });
-    expect(await p.textContent('#camera-debug pre.covered')).toContain('detectors ready');
-    expect(requests.filter((u) => !u.startsWith(base) && !u.startsWith('blob:'))).toEqual([]);
     expect(errors).toEqual([]);
   });
 

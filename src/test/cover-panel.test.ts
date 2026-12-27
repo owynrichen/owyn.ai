@@ -6,6 +6,8 @@ import { CoverError, type CoveredPicture, type FaceCover } from '../vision';
 let n = 0;
 let hidden = false;
 const pictures: Array<ReturnType<typeof picture>> = [];
+/** every panel listens on the document: each is closed after its test */
+const panels: CoverPanel[] = [];
 function picture() {
   const p = {
     url: `blob:${++n}`,
@@ -42,6 +44,7 @@ const fake = () => {
 const frame = { video: {} as ImageBitmapSource, recent: [] };
 function open(cover = fake(), source: () => typeof frame | null = () => frame, slow = false) {
   const panel = new CoverPanel(cover as unknown as FaceCover, source, slow);
+  panels.push(panel);
   document.body.append(panel.el);
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => panel.el.querySelector<T>(q)!;
   const check = (q: string, v: boolean) => {
@@ -64,7 +67,10 @@ beforeEach(() => {
   document.body.innerHTML = '';
   Object.defineProperty(document, 'hidden', { get: () => hidden, configurable: true });
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  for (const p of panels.splice(0)) p.active = false;
+  vi.useRealTimers();
+});
 
 describe('covered picture panel', () => {
   it('does nothing until shown, then takes a picture and shows it with its areas', async () => {
