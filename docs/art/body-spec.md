@@ -388,7 +388,7 @@ that can't carry it. Phases 1 and 3 test these before the detailed work.
 
 ## 15. Phase 1 as built
 
-`?body=1` (setting "Upper body", off by default) hangs `body-owyn-a1` under whichever head is shown. It needs `public/models/body.glb`, which
+`?body=1` (setting "Upper body", off by default) hangs `body-owyn-a1` under whichever head is shown. It needs `body.glb` in `public/models/`, which
 isn't in git until Owyn approves a body; without it the page looks as before. The code is `src/body.ts`, described in
 [client.md](../architecture/client.md#body-srcbodyts).
 
@@ -398,7 +398,7 @@ isn't in git until Owyn approves a body; without it the page looks as before. Th
    the head's settings, arms hanging, cut where the head was cut. Writes `source/body-owyn-base.npz`. Needed once.
 2. `tools/blender/body_build.py <share root>` on the Mac (`realism-py` environment, a few seconds): fits it to the head's edge, widens the
    shoulders, makes shirt, collar band, bones and weights, writes `export/models/body-owyn-a1.raw.glb`.
-3. `gltf-transform optimize` with the head's flags (`owyn-export` skill), then copy to `public/models/body.glb`.
+3. `gltf-transform optimize` with the head's flags (`owyn-export` skill), then copy to `body.glb` in `public/models/`.
 4. `npx tsx tools/body/check.ts [head.glb] [body.glb]` for the numbers below; `npx tsx tools/body/shots.ts <dev server> <folder>` for clay pictures.
 
 **Phase 0.** `tools/blender/neck_ring.py` is the last step of a head build: it fades every key to nothing over 25 mm at the neck's edge. On b14
@@ -421,7 +421,7 @@ does the same at load when the body is on, so heads built without that step, lik
 Frame time on the dev Mac at 390x844@2x, clay skin, 6 alternating runs each, median (another job was using the machine): high 9.3 to 9.9 ms, mid
 8.3 to 8.8 ms, so 0.5-0.6 ms more. The limit is 0.7.
 
-**Phone check** (nobody has measured a phone yet; Owyn's has to hold 45 fps). `public/models/body.glb` must be in the checkout. On the Mac:
+**Phone check** (nobody has measured a phone yet; Owyn's has to hold 45 fps). `body.glb` in `public/models/` must be in the checkout. On the Mac:
 `npx vite --host`; it prints a "Network" address. On the phone, on the same Wi-Fi, open it with `/?debug=1&tier=mid` and then with
 `/?debug=1&tier=mid&body=1`. After half a minute each, read `fps` in the overlay. The second must say `body on`. The microphone doesn't work on
 this address; that doesn't matter here.
