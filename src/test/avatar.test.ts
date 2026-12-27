@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAvatar, type Avatar, type AvatarOptions } from '../avatar';
 import { PULLS_KEY, PULLS_VERSION } from '../facepulls';
 import { FakeRenderer } from './fake-webgl';
+import { makeBody, makeHead } from './synth-body';
 import { synthHead } from './synth-head';
 
 const gltf = vi.hoisted(() => ({ make: null as unknown as (data: ArrayBuffer) => Promise<unknown> }));
@@ -51,7 +52,7 @@ beforeEach(() => {
     served.push(url);
     if (url.includes('missing')) return new Response('nope', { status: 404 });
     if (url.includes('spa')) return new Response('<html>', { headers: { 'content-type': 'text/html' } });
-    return new Response(new ArrayBuffer(8));
+    return new Response(new ArrayBuffer(url.includes('body') ? 16 : 8));
   });
   container = document.body.appendChild(document.createElement('div'));
   Object.defineProperty(container, 'clientWidth', { value: 800, configurable: true });
@@ -345,6 +346,51 @@ describe('avatar', { timeout: 30000 }, () => {
     expect(max(delta(head(a)))).toBeLessThan(max(delta(before.getObjectByName('head') as THREE.Mesh)) * 0.8);
     expect(a.facePulls.current()).toBe(a.facePulls.current());
     a.facePulls.refresh();
+  });
+
+  const settle = async (a: Avatar) => vi.waitFor(() => expect(a.stats().body).not.toBe('loading'));
+  it('hangs the body under the head when asked, and takes it along to the next head', async () => {
+    gltf.make = async (data) => (data.byteLength === 16 ? makeBody() : makeHead());
+    const a = await make({ body: true, tier: 'high' });
+    await settle(a);
+    expect(served).toEqual(['/models/head.glb', '/models/body.glb']);
+    expect(a.stats().body).toBe('on');
+    const part = (n: string) => scene(a).getObjectByName(n) as THREE.SkinnedMesh;
+    const colour = () => (part('shirt').material as THREE.MeshStandardMaterial).color.r;
+    frames(1);
+    expect(colour()).toBeLessThan(0.1); // comes up from the dark
+    frames(60);
+    expect(colour()).toBe(1);
+    expect((part('body').material as THREE.MeshPhysicalMaterial).defines).toHaveProperty('SKIN_SSS');
+    expect(part('body').castShadow).toBe(true);
+    // the head turns, the shirt stays; the view turns both
+    const at = (n: string, i: number) => part(n).getVertexPosition(i, new THREE.Vector3()).applyMatrix4(part(n).matrixWorld);
+    const pose = (view: { yaw?: number; turn?: number; nod?: number }) => {
+      a.setPose({}, view);
+      frames(1);
+      scene(a).updateMatrixWorld(true);
+      return [at('head', 0), at('shirt', 0)] as const;
+    };
+    const rest = pose({}), turned = pose({ turn: 25, nod: 15 }), viewed = pose({ yaw: 40 });
+    expect(turned[0].distanceTo(rest[0])).toBeGreaterThan(0.01);
+    expect(turned[1].distanceTo(rest[1])).toBeLessThan(1e-6);
+    expect(viewed[1].distanceTo(rest[1])).toBeGreaterThan(0.01);
+    const first = part('body');
+    await a.loadHead('/models/head-b.glb');
+    await vi.waitFor(() => expect(part('body')).toBeTruthy());
+    expect(part('body')).not.toBe(first);
+    expect(served.filter((u) => u === '/models/body.glb')).toHaveLength(1);
+  });
+
+  it('shows the head alone without a body file, with one that does not fit, or when not asked', async () => {
+    const a = await make({ body: true }); // the synthetic head has another neck
+    await settle(a);
+    expect(a.stats().body).toBe('none');
+    frames(2);
+    expect(scene(a).getObjectByName('body-rig')).toBeUndefined();
+    const b = await make();
+    expect(b.stats().body).toBe('off');
+    expect((head(b) as THREE.SkinnedMesh).isSkinnedMesh).toBeFalsy();
   });
 
   it('swaps in clay for screenshots, keeping eyes distinct or keeping procedural ones', async () => {

@@ -434,6 +434,20 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
   rates on the dev Mac are in [DECISIONS](../DECISIONS.md) (2026-12-23, hair). Not yet measured on phones. Rendering
   stops while the tab is hidden (`setAnimationLoop`).
 
+### Body (`src/body.ts`)
+
+Neck, shoulders and a T-shirt under the head: `?body=1`, off by default ([body spec](../art/body-spec.md#15-phase-1-as-built)). With it on:
+
+- The `head` mesh becomes a `SkinnedMesh` before hair and eyes attach to it. Its head bone sits in the pivot, so all points fixed to it move exactly as
+  without a body. The face keys fade out at the neck's cut edge (`stillRing`).
+- After the head, `/models/body.glb` is fetched once and joined (`joinBody`): moved onto the head's 54-point edge, each neck point given its share of the
+  head's movement (0 under the collar, 1 at the beard), the same place, weights and normal on both sides of the edge. The neck bone takes 40 % of the turn.
+- `poseBody` runs after the pivot is set. Orbit and spin turn the whole body; gaze, nods and expressions only the head.
+- Shading: the head is baked alone as before; `bakeBody` (`src/skin.ts`) has its own grid. The neck uses the skin shader with the colours along the
+  head's edge, read from its skin image on the device. The shadow map still covers only the head's surroundings.
+- A missing file, or a head with another neck edge, leaves the page as it is without a body; `body` in the debug overlay says `on`, `none` or `off`.
+- `window.__owynPose(keys, {yaw, zoom, turn, nod})` (`?debug=1`) holds a pose: `turn` and `nod` move only the head, breathing stops.
+
 ## Gaze API
 
 `avatar.lookAt(target: {x, y, z} | null)` takes a world point in the head's space (metres, +z toward the viewer;
@@ -650,7 +664,7 @@ All parameters below are settings ([settings.md](settings.md)): also saved per d
 `STATIC_DIR/models` and, when running from a checkout, the repo's `public/models` (so `npm run dev`, whose `/api`
 proxy goes to the local server, lists every local candidate head). Only plain names (`MODEL_NAME` in
 `shared/models.ts`, no dots, slashes or traversal) and regular files (no symlinks, no subdirectories); `head` first,
-then natural order. Production only serves `head.glb`; the other heads are uncommitted local files.
+then natural order. Files named `body*` are left out: they aren't heads. Production only serves `head.glb`; the other heads are uncommitted local files.
 
 The View > Head model select is filled from it (just `head` if the call fails). `?head=<name>` (any build) loads
 `/models/<name>.glb` only if `<name>` is in that list (`headUrl()` in `src/head.ts`, unit-tested); without the list,

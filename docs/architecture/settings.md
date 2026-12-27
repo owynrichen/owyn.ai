@@ -33,6 +33,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?orbit=` | Orbit | bool | off | live | public | Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset. |
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
 | `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
+| `?body=` | Upper body | bool | off | reload | advanced | Neck, shoulders and a plain T-shirt under the head. A first test with a generic body; needs /models/body.glb. |
 | `?wind=` | Wind | `off` / `breeze` / `fan` / `custom` | `off` | live | public | Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset; moving one while Off switches to Custom. |
 | `?windstrength=` | Wind strength | number 0..1.5 (step 0.05) | auto | live | public | 1 = 8 mm at the longest scalp tips. Auto: the preset (breeze 0.3, fan 0.7, custom 0.5). |
 | `?winddir=` | Wind from | number -180..180 (step 5, °) | auto | live | public | 0 = from the front (the viewer), 90 = from his left (your right). Click the dial to aim it. Auto: the preset (breeze 35, fan 0, custom 0). |

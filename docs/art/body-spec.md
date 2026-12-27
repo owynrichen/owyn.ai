@@ -2,8 +2,8 @@
 
 Last reviewed: 2026-12-26
 
-Spec for owyn-wkk.12. **Nothing here is built.** It covers the body from the neck to mid-chest (later the arms and hands),
-how it joins the head, and what moves it. Decisions for Owyn are in [section 13](#13-decisions-for-owyn), what he needs to
+Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), off by default; the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
+how it joins the head, and what moves it. Owyn's decisions are in [section 13](#13-decisions-for-owyn), what he needs to
 record in [section 11](#11-capture-instructions).
 
 ## 1. In short
@@ -355,18 +355,18 @@ needs a check that bones, weights and the ring survive quantising; the ring may 
 
 ## 13. Decisions for Owyn
 
-| | Question | Recommendation |
-|---|---|---|
-| 1 | How should the body be built? | MPFB2 body wrapped to your scan, as for the head |
-| 2 | What does he wear first? | Plain crew-neck T-shirt. Which colour? Suggested: dark blue-grey, which works on the music-hall and Rembrandt grounds |
-| 3 | Does the default view get wider? | Stay close on phones. Choose on the desktop after seeing both |
-| 4 | Is your real build published in a public file? | Yes, clothed, after you approve it. The alternative is an average build with your shoulder width |
-| 5 | Do the paintings need hands? | Start with bust portraits (Rembrandt). Do hands at rest for the royal ones in phase 4 |
-| 6 | Whose gestures? | Yours, from a video. No speech-to-gesture model for now |
-| 7 | Is the project commercial in any way (tickets, sponsors, sale of the piece)? | Assume it may become so, and use only material that allows it. This spec does |
-| 8 | Start now with the hoodie scans or wait? | Start now with phases 0 and 1. They need no new scan |
+Answered on 2026-12-26 (owyn-wkk.19):
 
-Answers go on the review bead, owyn-wkk.19.
+| | Question | Owyn |
+|---|---|---|
+| 1 | How should the body be built? | MPFB2 body wrapped to his scan: yes |
+| 2 | What does he wear first? | Plain crew-neck T-shirt, dark blue |
+| 3 | Does the default view get wider? | Close on phones. He chooses for the desktop after seeing both |
+| 4 | Is your real build published in a public file? | Yes, clothed, after he approves it |
+| 5 | Do the paintings need hands? | Bust first, hands later; hands are wanted |
+| 6 | Whose gestures? | His own |
+| 7 | Is the project commercial in any way (tickets, sponsors, sale of the piece)? | No. The material chosen here would allow it anyway |
+| 8 | Start now with the hoodie scans or wait? | Start now |
 
 ## 14. Phases
 
@@ -385,3 +385,54 @@ with the whole visible neck belonging to the body. That means a new head build a
 
 **Main risks:** a visible line at the neck in some light; a head that looks pasted on because the torso reacts late or not at all; a phone
 that can't carry it. Phases 1 and 3 test these before the detailed work.
+
+## 15. Phase 1 as built
+
+`?body=1` (setting "Upper body", off by default) hangs `body-owyn-a1` under whichever head is shown. It needs `public/models/body.glb`, which
+isn't in git until Owyn approves a body; without it the page looks as before. The code is `src/body.ts`, described in
+[client.md](../architecture/client.md#body-srcbodyts).
+
+**Building it**
+
+1. `tools/blender/body_base.py` in an empty Blender file with the MPFB2 extension enabled (disable it again afterwards): the generic body with
+   the head's settings, arms hanging, cut where the head was cut. Writes `source/body-owyn-base.npz`. Needed once.
+2. `tools/blender/body_build.py <share root>` on the Mac (`realism-py` environment, a few seconds): fits it to the head's edge, widens the
+   shoulders, makes shirt, collar band, bones and weights, writes `export/models/body-owyn-a1.raw.glb`.
+3. `gltf-transform optimize` with the head's flags (`owyn-export` skill), then copy to `public/models/body.glb`.
+4. `npx tsx tools/body/check.ts [head.glb] [body.glb]` for the numbers below; `npx tsx tools/body/shots.ts <dev server> <folder>` for clay pictures.
+
+**Phase 0.** `tools/blender/neck_ring.py` is the last step of a head build: it fades every key to nothing over 25 mm at the neck's edge. On b14
+(`head-owyn-b14n` on the share) the edge moves 0.00 mm in every key, before 6.9, and the lip-sync evaluation is the same line for line. The client
+does the same at load when the body is on, so heads built without that step, like today's live one, fit too.
+
+**Results**, the same on the live head (b12's file) and b14, all 84 keys at full weight in eight head poses up to 25° of turn with 15° of nod:
+
+| | result | limit |
+|---|---|---|
+| Gap at the edge | 0.0000 mm | 0.05 |
+| Face, beard, hair and eyes against the rigid head of today | 0.0000 mm; the close-up picture is the same pixel for pixel down to the neck | 0.05 |
+| Points of the head that bend | 208 of 6,161, none with beard shell. With the neckline setting at its lowest, 2 of about 20,000 beard hairs stand on them | |
+| Neck size at the edge | 2.2 % narrower at worst, about 4 % of the cross-section | 8 % |
+| Neck skin through the shirt | none | none |
+| Stretch of the neck's mesh edges, 1st to 99th percentile | x0.62 to x1.78, nothing folds over | |
+| Shirt width at 200 / 240 / 280 below the eyes | 485 / 511 / 520, the scans' hoodie 472 / 501 / 520 | 3 % |
+| Size | 53 KB, 6,200 triangles, 9 bones | 600 KB, 12,000 |
+
+Frame time on the dev Mac at 390x844@2x, clay skin, 6 alternating runs each, median (another job was using the machine): high 9.3 to 9.9 ms, mid
+8.3 to 8.8 ms, so 0.5-0.6 ms more. The limit is 0.7.
+
+**Phone check** (nobody has measured a phone yet; Owyn's has to hold 45 fps). `public/models/body.glb` must be in the checkout. On the Mac:
+`npx vite --host`; it prints a "Network" address. On the phone, on the same Wi-Fi, open it with `/?debug=1&tier=mid` and then with
+`/?debug=1&tier=mid&body=1`. After half a minute each, read `fps` in the overlay. The second must say `body on`. The microphone doesn't work on
+this address; that doesn't matter here.
+
+**The design holds, so the fallback isn't needed.** What differs from the plan above:
+
+- **Which points bend** is worked out at load instead of being stored: every head point above 90 mm below the eyes, or touching the beard, is fixed to
+  the head bone; the skin under the collar to the chest; the points between get an even spread over head and body as one surface. So the beard needs no
+  change (`RootMorph` stays as it is) and any head with the 54-point edge fits.
+- **Nine bones** already, because MPFB2's weights for collarbones and upper arms come for free. Nothing moves them yet.
+- **The head bone is today's pivot.** Phase 3 can hang the pivot from the chest.
+- **The shadow stays fitted to the head**, so the face's shadows are unchanged. The outer shoulders get no cast shadow; `bust` needs a second look (owyn-wkk.16).
+- The body is the generic one with his shoulder width, measured over a hoodie. Neck girth, slope and chest aren't his yet.
+- Not done yet: LODs, folds, breathing keys, collar with long hair (its shoulder shape is separate from the body).

@@ -76,7 +76,8 @@ nostrils and shallower pores round the eyes), which waits for his review (owyn-9
 - Phone tests: voice and barge-in, VAD in a noisy room, thinking reaction and fillers (owyn-5uy.4, owyn-s3t,
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
-- Upper body ([body-spec.md](art/body-spec.md)): eight decisions (owyn-wkk.19) and a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
+- Upper body ([body-spec.md](art/body-spec.md)): the first joint test is built and off by default (`?body=1`): look at it and check a phone's frame rate (owyn-wkk.20);
+  a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
 - Reviews: the heads and corpus above.
 - Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, he approved Pocket TTS as the backup; it is in the prod overlay with his voice on a cluster volume, active once the app image is promoted (owyn-jbm.11) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).

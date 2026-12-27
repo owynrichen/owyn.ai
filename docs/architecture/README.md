@@ -42,6 +42,6 @@ date.
 | [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-26 |
 | [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-26 |
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
-| [../art/body-spec.md](../art/body-spec.md) | Proposal, not built: upper body, neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-26 |
+| [../art/body-spec.md](../art/body-spec.md) | Upper body: phase 1 built (`?body=1`, off), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-26 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

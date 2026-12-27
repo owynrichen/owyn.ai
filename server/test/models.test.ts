@@ -12,7 +12,7 @@ const fixture = () => {
   mkdirSync(a);
   mkdirSync(b);
   writeFileSync(join(root, 'secret.glb'), 'x');
-  for (const f of ['head-owyn-b1.glb', 'head.glb', 'head-owyn-a9.glb', 'notes.txt', '.hidden.glb', 'bad name.glb', 'x.y.glb']) writeFileSync(join(a, f), 'abc');
+  for (const f of ['head-owyn-b1.glb', 'head.glb', 'head-owyn-a9.glb', 'body.glb', 'body-owyn-a1.glb', 'notes.txt', '.hidden.glb', 'bad name.glb', 'x.y.glb']) writeFileSync(join(a, f), 'abc');
   mkdirSync(join(a, 'dir.glb'));
   mkdirSync(join(a, 'sub'));
   writeFileSync(join(a, 'sub', 'deep.glb'), 'x');
@@ -23,7 +23,7 @@ const fixture = () => {
 };
 
 describe('listModels', () => {
-  it('lists plain *.glb names with sizes, head first, natural order', async () => {
+  it('lists plain *.glb names (no bodies) with sizes, head first, natural order', async () => {
     const { a, b } = fixture();
     expect(await listModels([a, b])).toEqual([
       { name: 'head', bytes: 3 },

@@ -126,6 +126,7 @@ export function initApp(root: HTMLElement) {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
+    body: store.bool('body') === true,
   });
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
@@ -800,7 +801,7 @@ export function initApp(root: HTMLElement) {
         `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
         `shading ${st.shading}`,
-        `head ${st.head}  morphs ${st.morphs}  cam ${st.camera}`,
+        `head ${st.head}  body ${st.body}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  vad ${voice.vadKind}${voice.vad.lastProb >= 0 ? ` p ${voice.vad.lastProb.toFixed(2)}` : ''}${scorer ? ` (load ${scorer.loadMs} ms, infer ${scorer.inferMs.toFixed(2)}/${scorer.worstMs.toFixed(1)} ms, lag ${Math.round(scorer.lagMs)} ms, stale ${voice.stale}${scorer.error ? ` ${scorer.error}` : ''})` : ''}  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms (from audio.end), filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
         `from end of speech: ${traceLine(metrics.turn)}`,

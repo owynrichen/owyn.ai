@@ -257,6 +257,33 @@ export function bakeHead(root: THREE.Object3D) {
   return { ms: Math.round(performance.now() - t0), vertices: P.length, aoFront: +aoFront.toFixed(3) };
 }
 
+/**
+ * The same for the body under the head (src/body.ts), on a grid of its own round the neck, so the face keeps its fine one. The neck's
+ * shade starts at the head's own values along the edge (`ringFar`: nearest head vertex, mm) and goes over to the body's within 25 mm.
+ */
+export function bakeBody(skin: THREE.Mesh, shirt: THREE.Mesh, head: THREE.Mesh, eyeMid: THREE.Vector3, unit: number) {
+  const box = new THREE.Box3(new THREE.Vector3(-170, -330, -260), new THREE.Vector3(170, -20, 60));
+  box.min.multiplyScalar(unit).add(eyeMid);
+  box.max.multiplyScalar(unit).add(eyeMid);
+  const grid = voxelise([head, skin, shirt].map((mesh) => ({ mesh, weight: 1 })), box);
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  const shade = (m: THREE.Mesh) => {
+    const pos = m.geometry.getAttribute('position'), nrm = m.geometry.getAttribute('normal');
+    const nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
+    return Float32Array.from({ length: pos.count }, (_, i) => occlusion(grid, vertexAt(m, i, v), n.fromBufferAttribute(nrm, i).applyMatrix3(nm).normalize(), 0.08));
+  };
+  shirt.geometry.setAttribute('aoBake', new THREE.BufferAttribute(shade(shirt), 1));
+  const own = shade(skin), from = head.geometry.getAttribute('skinBake'), near = skin.geometry.getAttribute('ringFar');
+  const bake = new Float32Array(4 * own.length);
+  for (let i = 0; i < own.length; i++) {
+    const k = THREE.MathUtils.smoothstep(near.getY(i), 0, 25), j = near.getX(i);
+    const to = [own[i]!, 0.06, 1, 1];
+    for (let c = 0; c < 4; c++) bake[4 * i + c] = from.getComponent(j, c) * (1 - k) + to[c]! * k;
+  }
+  skin.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 4));
+  skin.geometry.setAttribute('lipLine', new THREE.BufferAttribute(new Float32Array(2 * own.length), 2));
+}
+
 // ---- pre-integrated skin LUT (Penner 2011) ---------------------------------------------------------------
 
 // d'Eon & Luebke's six-Gaussian skin diffusion profile: variance (mm^2), RGB weight

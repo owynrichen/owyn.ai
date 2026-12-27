@@ -15,9 +15,10 @@ import { FaceLife } from './life';
 import type { ConvState } from './state';
 import { setupEyes } from './eyes';
 import { setupLighting, studio, type ToneMap } from './lighting';
-import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
+import { bakeBody, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
+import { fetchBody, joinBody, parseBody, poseBody, skinHead, stillRing, type BodyParts } from './body';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 
@@ -32,9 +33,11 @@ export type AvatarOptions = {
   /** per-feature overrides on top of the tier (debug A/B) */
   features?: Partial<SkinFeatures>;
   tone?: ToneMap;
+  /** the upper body under the head (src/body.ts) */
+  body?: boolean;
 };
 
-export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string };
+export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
@@ -63,6 +66,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   scene.add(pivot);
   const holder = new THREE.Group();
   pivot.add(holder);
+  // with a body, the head's skin hangs from this bone: it is the pivot itself, so what is fixed to it moves as the head always has
+  const headBone = new THREE.Bone();
+  headBone.name = 'head-bone'; // `head` is the mesh
+  if (opts.body) holder.add(headBone);
 
   // Orbit (View > Orbit, ?orbit=1): turn the head in front of the fixed lights to see it from every side. Drag to
   // turn (yaw all the way round, pitch ±60°), wheel or +/- to zoom, arrows to turn, double-click or 0 to reset; Spin
@@ -186,6 +193,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   // morph target bindings of a loaded head: name -> list of [mesh, index]
   let morphs: MorphMap | null = null;
+  let body: BodyParts | null = null;
+  let bodyState: AvatarStats['body'] = opts.body ? 'loading' : 'off';
+  let bodyFile: Promise<ArrayBuffer> | null = null;
+  let bodyFade = 1; // comes up from the dark, as it loads after the head
+  const pivotRest = new THREE.Vector3();
   let eyes: Array<{ node: THREE.Object3D; base: THREE.Quaternion }> = [];
   const driver = new MouthDriver();
   /** the head has the face correctives of tools/blender/face_keys.py */
@@ -193,6 +205,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let skinMaterial: THREE.Material | null = null;
   let wrinkleMap: THREE.Texture | null = null;
   let pose: Record<string, number> | null = null;
+  let poseTurn = 0;
+  let poseNod = 0;
   let headBox = new THREE.Box3();
   const eyeMid = new THREE.Vector3(0, 0.13, 0.08);
 
@@ -233,6 +247,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const saved = pullStore.get(modelOf(url));
     let edited: HeadPulls | null = null;
     const edit = (s: THREE.Object3D) => {
+      if (opts.body) {
+        const f = faceFrame(s), head = s.getObjectByName('head');
+        if (f && head) stillRing(s, (f.ipd * head.getWorldScale(new THREE.Vector3()).x) / 60);
+        skinHead(s, headBone);
+      }
       if (Object.keys(saved).length) (edited = HeadPulls.of(s))?.set(saved);
     };
     const [{ scene: next, morphs: map, hair }, detail] = await Promise.all([res.arrayBuffer().then((b) => parseHeadGlb(b, '/models/', edit)), detailTex]);
@@ -252,6 +271,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         } else mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
       });
     }
+    dropBody();
     if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
     rigged = map.has('corrWorry');
     skinMaterial = null;
@@ -267,7 +287,90 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     headUrlNow = url;
     pulls = edited;
     headChanged();
+    if (opts.body) void addBody(seq);
     console.info(`${url} loaded: ${map.size} morph targets`);
+  }
+
+  function dropBody() {
+    if (!body) return;
+    body.group.removeFromParent();
+    disposeModel(body.group);
+    body = null;
+  }
+
+  /** Puts the body under the head shown; without one (or one that doesn't fit) the page stays as it is. */
+  async function addBody(seq: number) {
+    try {
+      const parts = await parseBody(await (bodyFile ??= fetchBody()));
+      if (seq !== loadSeq) return;
+      const head = model.getObjectByName('head') as THREE.SkinnedMesh;
+      // joined at rest, whatever the head is doing just now
+      const now = { p: pivot.position.clone(), q: pivot.quaternion.clone() };
+      pivot.position.copy(pivotRest);
+      pivot.quaternion.identity();
+      scene.updateMatrixWorld(true);
+      const frame = faceFrame(model);
+      const unit = frame && (frame.ipd * head.getWorldScale(new THREE.Vector3()).x) / 60;
+      body = unit ? joinBody(parts, head, headBone, eyeMid, unit) : null;
+      if (body) {
+        scene.add(body.group);
+        scene.updateMatrixWorld(true);
+        if (version === 'v2' && head.geometry.getAttribute('skinBake')) bakeBody(body.skin, body.shirt, head, eyeMid, unit!);
+        dressBody(body, head);
+      }
+      pivot.position.copy(now.p);
+      pivot.quaternion.copy(now.q);
+      bodyState = body ? 'on' : 'none';
+      bodyFade = 0;
+      if (body) {
+        applyShading();
+        for (const m of [body.skin, body.shirt]) m.userData.colour = (m.material as THREE.MeshStandardMaterial).color.clone();
+      } else console.info('the body does not fit this head');
+    } catch (err) {
+      bodyState = 'none';
+      console.info('no body:', (err as Error)?.message ?? err);
+    }
+  }
+
+  /** The neck takes the colours along the head's edge, evened out below it; the shirt keeps its own. */
+  function dressBody(b: BodyParts, head: THREE.Mesh) {
+    const clay = opts.clay ? new THREE.Color(0xb9aea4) : null;
+    const n = b.skin.geometry.getAttribute('position').count, near = b.skin.geometry.getAttribute('ringFar');
+    const tint = clay ? null : edgeColours(head, b.ring);
+    if (tint) {
+      const colour = new Float32Array(3 * n), c = new THREE.Color();
+      const at = new Map(b.ring.flatMap((v, k) => v.map((i) => [i, k] as const)));
+      const mean = tint.reduce((a, t) => a.add(t), new THREE.Color(0, 0, 0)).multiplyScalar(1 / tint.length);
+      for (let i = 0; i < n; i++) c.copy(tint[at.get(near.getX(i))!]!).lerp(mean, THREE.MathUtils.smoothstep(near.getY(i), 0, 40)).toArray(colour, 3 * i);
+      b.skin.geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    }
+    const skin = b.skin.material as THREE.MeshStandardMaterial;
+    skin.vertexColors = !!tint;
+    if (tint) skin.color.set(0xffffff);
+    else if (clay) skin.color.copy(clay);
+    if (opts.clay === true) (b.shirt.material as THREE.MeshStandardMaterial).color.set(0x8f8a86);
+    if (version !== 'v2' || !b.skin.geometry.getAttribute('skinBake')) return;
+    for (const m of [b.skin, b.shirt]) m.castShadow = m.receiveShadow = true;
+    patchAo(b.shirt.material as THREE.Material, 0.4);
+  }
+
+  /** The head's skin colour (linear) at each point of its edge; null when it can't be read. */
+  function edgeColours(head: THREE.Mesh, ring: number[][]): THREE.Color[] | null {
+    const map = (skinMaterial as THREE.MeshStandardMaterial | null)?.map ?? (head.material as THREE.MeshStandardMaterial).map;
+    const uv = head.geometry.getAttribute('uv');
+    const size = 256; // of the whole skin image: each pixel is a few mm of skin
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    if (!map?.image || !uv || !g) return null;
+    g.drawImage(map.image as CanvasImageSource, 0, 0, size, size);
+    const px = g.getImageData(0, 0, size, size).data, p = new THREE.Vector2();
+    return ring.map((v) => {
+      p.fromBufferAttribute(uv as THREE.BufferAttribute, v[0]!);
+      map.transformUv(p); // flips y too, when the texture does
+      const at = 4 * (Math.min(size - 1, Math.floor(p.y * size)) * size + Math.min(size - 1, Math.floor(p.x * size)));
+      return new THREE.Color().setRGB(px[at]! / 255, px[at + 1]! / 255, px[at + 2]! / 255, THREE.SRGBColorSpace);
+    });
   }
 
   function disposeModel(root: THREE.Object3D) {
@@ -342,6 +445,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         m.material = makeOralMaterial(m, f);
         was.dispose();
       }
+      if (body && body.skin.geometry.getAttribute('skinBake')) {
+        const was = body.skin.material as THREE.MeshStandardMaterial;
+        const plain = new THREE.MeshStandardMaterial({ color: was.color, roughness: base.roughness, side: base.side });
+        body.skin.material = makeSkinMaterial(plain, { ...f, wrinkle: false, trans: false }, frame, detail, clay);
+        (body.skin.material as THREE.MeshStandardMaterial).vertexColors = was.vertexColors;
+        was.dispose();
+      }
       if (f.ao && !aoPatched) {
         aoPatched = true;
         const done = new Set<THREE.Material>();
@@ -378,6 +488,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pivot.position.set(0, 0, 0);
     pivot.rotation.set(0, 0, 0);
     scene.updateMatrixWorld(true);
+    const skinned = root.getObjectByName('head') as THREE.SkinnedMesh | undefined;
+    if (skinned?.isSkinnedMesh) skinned.bind(skinned.skeleton, skinned.matrixWorld.clone());
     const headMesh = root.getObjectByName('head') ?? root;
     // Keep the portrait framing unchanged, but derive the pivot from actual vertices. Cached geometry bounds
     // include all morph-target extremes and can put the neck far below and behind the real head.
@@ -386,6 +498,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // neck pivot: low and slightly behind the centre of the head
     holder.position.copy(neck).negate();
     pivot.position.copy(neck);
+    pivotRest.copy(neck);
     scene.updateMatrixWorld(true);
     headBox = box;
     lighting.fitShadow(new THREE.Box3().setFromObject(root, true)); // at rest, without the reach of the shape keys
@@ -473,9 +586,16 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     for (const [k, v] of Object.entries(mouthW)) if (v > 0.002) mouthApplied[k] = v;
 
     pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + orbitYaw, lf.headRoll + ex.roll, 'YXZ');
-    if (pose) pivot.rotation.set(orbitPitch, orbitYaw, 0, 'YXZ');
-    pivot.position.y = -holder.position.y + lf.headY;
-    pivot.position.z = -holder.position.z + lf.headZ;
+    if (pose) pivot.rotation.set(orbitPitch + poseNod, orbitYaw + poseTurn, 0, 'YXZ');
+    pivot.position.y = -holder.position.y + (pose ? 0 : lf.headY);
+    pivot.position.z = -holder.position.z + (pose ? 0 : lf.headZ);
+    if (body) {
+      poseBody(body, pivot, pivotRest, q.setFromEuler(e.set(orbitPitch, orbitYaw, 0, 'YXZ')));
+      if (bodyFade < 1) {
+        bodyFade = Math.min(1, bodyFade + dt / 0.6);
+        for (const m of [body.skin, body.shirt]) (m.material as THREE.MeshStandardMaterial).color.copy(m.userData.colour as THREE.Color).multiplyScalar(bodyFade);
+      }
+    }
     for (const { node, base } of eyes) {
       node.quaternion.copy(base).premultiply(q.setFromEuler(pose ? e.set(0, 0, 0) : e.set(-gp.eyePitch, gp.eyeYaw, 0, 'YXZ')));
     }
@@ -560,9 +680,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       state = s;
       life.setState(s);
     },
-    /** debug: exactly these weights (correctives included), no idle life, gaze or speech; null = back to normal */
-    setPose(w: Record<string, number> | null, view?: { yaw?: number; zoom?: number }) {
+    /** debug: exactly these weights (correctives included), no idle life, gaze or speech; null = back to normal. `yaw` turns the view, `turn` and `nod` (degrees, + = his left, down) only the head */
+    setPose(w: Record<string, number> | null, view?: { yaw?: number; zoom?: number; turn?: number; nod?: number }) {
       pose = w;
+      poseTurn = THREE.MathUtils.degToRad(view?.turn ?? 0);
+      poseNod = THREE.MathUtils.degToRad(view?.nod ?? 0);
       if (!view) return;
       orbitYaw = THREE.MathUtils.degToRad(view.yaw ?? 0);
       orbitZoom = view.zoom ?? 1;
@@ -654,6 +776,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         morphs: morphs?.size ?? 0,
         pixelRatio: renderer.getPixelRatio(),
         head: morphs ? 'glb' : 'placeholder',
+        body: bodyState,
         shading: version === 'v1' ? 'v1' : `v2 ${tier}${autoTier ? ' (auto)' : ''} ${Object.entries(features()).filter(([, v]) => !v).map(([k]) => '-' + k).join(' ')}`,
         camera: camera.position.toArray().map((v) => +v.toFixed(3)).join(',') + ' fov ' + camera.fov + ' aspect ' + camera.aspect.toFixed(2),
       };

@@ -585,7 +585,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — A skin score in the realism suite isn't chased past the photos' own detail — on the forehead that gave grit, not likeness.
 - 2026-12-26 — Pocket TTS clone (owyn-jbm.13): the 23 s reference beats the 10 s one; it runs as fast as a stock voice on the k3s build. Cluster packaging proposed (tts.md): voice file and gated weights on a hand-filled PVC, never in git or a public image; not built until Owyn accepts the voice.
 - 2026-12-26 — The fallback speaks in Owyn's Pocket TTS clone (owyn-jbm.11, approved in owyn-jbm.12). Voice file and gated weights live on a hand-filled PVC, not in git, images or Secrets; the app names no voice so the service uses its default.
-- 2026-12-26 — Proposed, waiting for Owyn (owyn-wkk.12, `docs/art/body-spec.md`): the body is the MPFB2 body (CC0) wrapped to his scan, a separate GLB joined to the unchanged head at the
+- 2026-12-26 — Decided by Owyn (owyn-wkk.19; proposed in owyn-wkk.12, `docs/art/body-spec.md`): the body is the MPFB2 body (CC0) wrapped to his scan, a separate GLB joined to the unchanged head at the
   neck ring, moved by rules first — a public GLB hands the mesh to everybody, which rules out SMPL-X and Character Creator, and speech-to-gesture weights come from non-commercial data.
 - 2026-12-26 — Describing people (Owyn, owyn-5v7.17): build it. Prototype on Workers AI and evaluate local models; local only at the
   installation. **Every face is covered on the device before sending**, and shown only with that person's spoken, recorded permission; anyone can have
@@ -604,3 +604,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   wheelchair, a beard or religious dress is left out without counting against the description, so nobody gets a worse answer for it; a shown face is refused until permissions
   can be stored; `VISION_LOCAL_ONLY` keeps the feature off rather than use a public address. Gemma stays the first model as decided, though DeepSeek was faster and
   more accurate on drawn pictures; owyn-5v7.19 settles it.
+- 2026-12-26 — Body, Owyn's answers (owyn-wkk.19): dark blue crew-neck T-shirt; close framing on phones, desktop chosen after seeing both; his real build published clothed after he
+  approves it; bust first, hands later but wanted; his own gestures; not a commercial project; start before the new scan.
+- 2026-12-26 — The body joins the head by skinning the head mesh in the client (owyn-wkk.15): only 208 neck points bend, everything with beard or hair stays rigid, shares are worked out at
+  load. No gap in any key at 25° / 15°, so the fallback (a new head cut under the beard) is dropped. The body GLB stays out of git until he approves one.
