@@ -334,8 +334,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     if (shells?.mesh.visible) shells.setLook(look);
   }
   /**
-   * Beard coat per quality tier: strands, or the fur shells where a tier has none; brows and lashes are strands on every
-   * tier; 'off' = cards only. Nothing is
+   * Beard coat per quality tier: strands (the fur shells only for a head no strands can be grown on); brows and lashes are
+   * strands on every tier; 'off' = cards only. Nothing is
    * drawn until the first call; the strands are grown then, as many as the tier needs.
    */
   function setBeard(tier: 'high' | 'mid' | 'low' | 'off') {

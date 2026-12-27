@@ -59,7 +59,7 @@ describe('hair on a full head', () => {
     expect(h.uniforms.hairCut.value).toBeCloseTo(0.4);
   });
 
-  it('draws strands, shells or cards according to the tier, and applies the look', () => {
+  it('draws strands or cards according to the tier, and applies the look', () => {
     const root = synthHead();
     const h = setupHair(root)!;
     expect(h.shells).toBe(true);
@@ -76,12 +76,13 @@ describe('hair on a full head', () => {
     const scalp = get(root, 'hair');
     draw(scalp, renderer); // the look changed: picked up on the next frame
     expect(instances(strands)).toBeLessThan(shown);
-    h.setBeard('low');
-    expect(strands.visible).toBe(false);
-    expect(shells.visible).toBe(true);
-    expect(instances(shells)).toBeGreaterThanOrEqual(3);
-    h.setBeard('off');
+    const mid = instances(strands);
+    h.setBeard('low'); // strands too: the fur shells read as noise (owyn-9ah.124)
+    expect(strands.visible).toBe(true);
+    expect(instances(strands)).toBeLessThanOrEqual(mid);
     expect(shells.visible).toBe(false);
+    h.setBeard('off');
+    expect(strands.visible).toBe(false);
     expect(facial.geometry.drawRange.start).toBe(0);
     expect(facial.geometry.drawRange.count).toBe(Infinity);
     h.setMelanin('scalp', 0.5, 0.2);

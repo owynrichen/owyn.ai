@@ -18,8 +18,8 @@ import { MORPHS_CHANGED } from './facepulls';
  * is regrown.
  */
 
-/** Strands per tier (0 = the fur shells of src/beard.ts instead). */
-export const STRANDS_BY_TIER = { high: 42000, mid: 20000, low: 0 } as const;
+/** Strands per tier. The low tier draws strands too: the fur shells it had read as noise (owyn-9ah.124). */
+export const STRANDS_BY_TIER = { high: 42000, mid: 20000, low: 9000 } as const;
 const SEGMENTS = { high: 5, mid: 3 } as const;
 
 const LEN = 0.0085; // m, full beard, when the head has no `_beardlen`

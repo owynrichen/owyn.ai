@@ -830,7 +830,9 @@ flowchart LR
   Neutral at exposure 1.0. AgX (the v1 choice) washed the skin grey; ACES pushed it orange and crushed the beard.
 - **Quality tiers** (`TIER_FEATURES`): high = everything; mid = no dual lobe/sheen, 512² shadow; low = wrap
   lighting + AO + eye occlusion only (no tearline, no hair edge pass), no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and, after
-  a 1.5 s warm-up, steps down a tier after each 3 s window averaging under 45 fps; it never steps back up.
+  a 1.5 s warm-up, steps down a tier after each 3 s window averaging under 45 fps. If the low tier is no more than 15 % faster than the
+  first tier was, the frame rate is capped (a 30 fps power saver), not GPU-bound: it goes back to the first tier and
+  stops watching. Otherwise it never steps back up.
 
 Cost (headless Chrome on the dev Mac's GPU, `node tools/skin/bench.mjs --gpu`, uncapped, 2026-12-22; noisy, so
 only the large differences mean anything): at 390×844 @2x, v1 ≈ 4.4 ms/frame, v2 high ≈ 6.2 ms, mid ≈ 6.4 ms,
@@ -975,7 +977,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     skipped while no key changes) into a 128-wide RGBA32F texture; the vertex shader rebuilds the root frame from it.
     One texture upload, no per-strand morph data; every key of every head works, including keys added later.
   - *Drawing*: one instanced draw of camera-facing ribbons, `STRANDS_BY_TIER` high 42,000 × 5 segments, mid 20,000 × 3
-    (thicker), low none: the shells below. Opaque, tapered, never thinner than half a pixel, with MSAA for the edges.
+    (thicker), low 9,000 × 3 (up to 2.5x as thick; before owyn-9ah.124 low drew the fur
+    shells below, which read as noise: per-pixel flicker 30 on the beard in a slow turn, against 10 for the high tier's
+    strands and 2.7 for a 4x supersampled render). Opaque, tapered, never thinner than half a pixel, with MSAA for the edges.
     Alpha-to-coverage was tried and dropped: GPUs dither it in a fixed screen pattern, so overlapping hairs never add
     up to full cover and the jaw showed through as a checkerboard.
   - *Shading*: per-strand tangent Marschner-lite (wrapped multiple scattering, weak R and TRT lobes), roots darker the
@@ -1049,7 +1053,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     eyeball's centre, up) recomputed from the morphed lid, so lashes swing down with a blink and can't enter the eye.
   - *Tiers*: share of brow hairs drawn high 1, mid 0.75, low 0.4, thicker to make up for it; all ~180 lashes on each; 5 segments on high, else 3. No wind.
   - Checks: `tools/likeness/brow-check.ts` (geometry, every key and combined blinks) and `brow-shots.ts` (clay close-ups).
-- **Beard shells** (`src/beard.ts`, the low tier since owyn-9ah.62; heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
+- **Beard shells** (`src/beard.ts`, only for a head no strands can be grown on since owyn-9ah.124; heads with `_beard` attributes, head-owyn-a8b+; owyn-9ah.29): the head GLB
   carries per-vertex `_beard` (density 0..1, also scales the length so the edges are stubble), `_beardgrey`
   (grey-patch share) and `_beardflow` (unit growth direction) on `head`. The client draws the head's beard triangles
   again as one instanced draw of N shells (`SHELLS_BY_TIER`: high 12, mid 8, low 3; 0 in clay; a8b had 14/6/2), each instance pushed

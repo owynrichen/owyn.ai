@@ -300,11 +300,21 @@ describe('avatar', { timeout: 30000 }, () => {
   it('steps the quality tier down while the frame rate stays low, once per window', async () => {
     const a = await make({ tier: 'auto' });
     frames(10, 100);
-    frames(400, 100); // 10 fps for 40 s
+    frames(75, 100); // 10 fps until the second step down
+    frames(400, 33); // the low tier is much faster, still under 45 fps
     expect(a.tier()).toBe('low');
     expect(renderer.pixelRatio).toBeLessThanOrEqual(1.25);
     expect(a.stats().shading).toContain('v2 low (auto)');
     expect(a.stats().shading).toContain('-sss');
+  });
+
+  it('goes back to the first tier when a lower one is no faster (capped frame rate)', async () => {
+    const a = await make({ tier: 'auto' });
+    const ratio = renderer.pixelRatio;
+    frames(10, 33);
+    frames(900, 33); // 30 fps whatever is drawn, for 30 s
+    expect(a.tier()).toBe('high');
+    expect(renderer.pixelRatio).toBe(ratio);
   });
 
   it('never steps down on a fast machine, a hidden tab or a fixed tier', async () => {

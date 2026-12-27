@@ -656,7 +656,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
     stepOrbit(dt);
-    if (autoTier && morphs) watchFps(now);
+    if (autoTier && morphs && !capped) watchFps(now);
     frameHook?.(dt);
     stepSway(dt, now / 1000);
     apply(dt);
@@ -664,7 +664,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     renderer.render(scene, camera);
   });
 
-  // auto quality: after the head loads, a 3 s window under 45 fps (smoothed) steps the tier down; never back up
+  // auto quality: after the head loads, a 3 s window under 45 fps (smoothed) steps the tier down. A lower tier that is
+  // no faster means the frame rate is capped (a 30 fps power saver), not the GPU: back to the first tier, for good
+  let before: { tier: Tier; fps: number; pixelRatio: number } | null = null;
+  let capped = false;
   let windowStart = 0;
   let windowFrames = 0;
   function watchFps(now: number) {
@@ -680,8 +683,17 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     windowStart = now;
     windowFrames = 0;
     if (document.hidden || avg >= 45) return;
+    if (before && tier === 'low' && avg <= before.fps * 1.15) {
+      capped = true;
+      tier = before.tier;
+      renderer.setPixelRatio(before.pixelRatio);
+      console.info(`still ${avg.toFixed(0)} fps: capped frame rate, quality tier -> ${tier}`);
+      applyShading();
+      return;
+    }
     const i = TIERS.indexOf(tier);
     if (i < TIERS.length - 1) {
+      before ??= { tier, fps: avg, pixelRatio: renderer.getPixelRatio() };
       tier = TIERS[i + 1]!;
       if (tier === 'low') renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
       console.info(`avg ${avg.toFixed(0)} fps: quality tier -> ${tier}`);
