@@ -4,6 +4,7 @@
 // +z toward the viewer), so a preset survives a new head model.
 
 import hdris from '../../config/hdris.json';
+import { asset } from '../assets';
 import { ROOMS } from './rooms';
 
 export const PRESET_FORMAT = 'owyn-scene';
@@ -444,6 +445,23 @@ export function presetSource(params: URLSearchParams): PresetSource | null {
     return { kind: 'builtin', name: s };
   }
   return null;
+}
+
+/** Resolve once for both the avatar and scene runtime, including validated inline and local presets. */
+export async function loadPreset(params: URLSearchParams): Promise<Preset | null> {
+  const src = presetSource(params);
+  if (!src) return null;
+  if (src.kind === 'builtin') return BUILTIN_PRESETS[src.name]!;
+  if (src.kind === 'inline') return parsePreset(src.json);
+  const res = await fetch(asset(src.url));
+  if (!res.ok) throw new Error(`${src.url}: HTTP ${res.status}`);
+  return parsePreset(await res.text());
+}
+
+/** Explicit settings win; otherwise only a room opted into a body enables it. */
+export function bodyForPreset(value: boolean | null, preset: Preset | null): boolean {
+  const room = preset?.scene.room;
+  return value ?? (room != null && ROOMS[room]?.bodyByDefault === true);
 }
 
 /** ?env= / ?envrot= / ?envint= / ?envbg= (the settings of those names) on top of whatever preset is applied; null = none */

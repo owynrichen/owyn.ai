@@ -35,7 +35,7 @@ export type AvatarOptions = {
   features?: Partial<SkinFeatures>;
   tone?: ToneMap;
   /** the upper body under the head (src/body.ts) */
-  body?: boolean;
+  body?: boolean | Promise<boolean>;
 };
 
 export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
@@ -70,7 +70,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   // with a body, the head's skin hangs from this bone: it is the pivot itself, so what is fixed to it moves as the head always has
   const headBone = new THREE.Bone();
   headBone.name = 'head-bone'; // `head` is the mesh
-  if (opts.body) holder.add(headBone);
+  holder.add(headBone);
 
   // Orbit (View > Orbit, ?orbit=1): turn the head in front of the fixed lights to see it from every side. Drag to
   // turn (yaw all the way round, pitch ±60°), wheel or +/- to zoom, arrows to turn, double-click or 0 to reset; Spin
@@ -268,10 +268,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const res = await fetch(asset(url));
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
     if (version === 'v2') detailTex ??= loadDetail();
+    const showBody = await (opts.body ?? false);
+    if (!showBody) bodyState = 'off';
     const saved = pullStore.get(modelOf(url));
     let edited: HeadPulls | null = null;
     const edit = (s: THREE.Object3D) => {
-      if (opts.body) {
+      if (showBody) {
         const f = faceFrame(s), head = s.getObjectByName('head');
         if (f && head) stillRing(s, (f.ipd * head.getWorldScale(new THREE.Vector3()).x) / 60);
         skinHead(s, headBone);
@@ -311,7 +313,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     headUrlNow = url;
     pulls = edited;
     headChanged();
-    if (opts.body) void addBody(seq);
+    if (showBody) void addBody(seq);
     console.info(`${url} loaded: ${map.size} morph targets`);
   }
 

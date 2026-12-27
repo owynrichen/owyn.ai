@@ -26,6 +26,7 @@ import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, G
 import { showCameraOn } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
+import { bodyForPreset, loadPreset } from './scenedebug/preset';
 
 export type Metrics = {
   state: ConvState;
@@ -115,6 +116,10 @@ export function initApp(root: HTMLElement) {
   // effective values in URL form for the module parsers (camera/, attract/, scenedebug/)
   const store = appSettings();
   const params = store.params();
+  const preset = loadPreset(params);
+  // Handle failures immediately for the body, while the scene loader reports them after the head is ready.
+  const safePreset = preset.catch(() => null);
+  const bodySetting = store.bool('body');
   const debug = store.bool('debug') === true;
   const mode = () => store.str('mode') as VoiceMode;
   const ui = renderShell(root);
@@ -127,7 +132,7 @@ export function initApp(root: HTMLElement) {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
-    body: store.bool('body') === true,
+    body: bodySetting ?? safePreset.then((p) => bodyForPreset(null, p)),
   });
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
@@ -616,7 +621,7 @@ export function initApp(root: HTMLElement) {
   // the editor itself with ?scenedebug=1 or the ?debug=1 panel toggle
   const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store, expressions: avatar.expressions, facePulls: avatar.facePulls, setPose: avatar.setPose };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
-  const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel)));
+  const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel, preset)));
   const sceneDebugOn = () => store.bool('scenedebug') === true;
   store.on('scenedebug', () => void openSceneDebug(false).then((s) => s.setPanel(sceneDebugOn())));
   // always: it applies the default scene once the head is up (the HDRI loads after the face is on screen)

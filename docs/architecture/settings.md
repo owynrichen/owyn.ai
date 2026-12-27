@@ -1,6 +1,6 @@
 # Client settings
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-27
 
 <!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->
 
@@ -33,7 +33,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?orbit=` | Orbit | bool | off | live | public | Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset. |
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
 | `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
-| `?body=` | Upper body | bool | off | reload | advanced | Neck, shoulders and a plain T-shirt under the head. A first test with a generic body; needs /models/body.glb. |
+| `?body=` | Upper body | bool | auto | reload | advanced | Auto: on in modelled rooms, off otherwise. Neck, shoulders and a plain T-shirt; needs /models/body.glb. |
 | `?parallax=` | Room parallax | bool | on | live | public | In a room scene the view drifts a little (and toward the pointer), so the room has depth. Off with reduced motion. |
 | `?roomlight=` | Room brightness | number 0.2..1.5 (step 0.05) | auto | live | public | How bright the room behind him is (not the light on his face). Auto: 1. |
 | `?wind=` | Wind | `off` / `breeze` / `fan` / `custom` | `off` | live | public | Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset; moving one while Off switches to Custom. |

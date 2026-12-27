@@ -76,7 +76,7 @@ and under-eyes, owyn-259).
 - Phone tests: voice and barge-in, VAD in a noisy room, thinking reaction and fillers (owyn-5uy.4, owyn-s3t,
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
-- Upper body ([body-spec.md](art/body-spec.md)): the first joint test is built and off by default (`?body=1`): look at it and check a phone's frame rate (owyn-wkk.20);
+- Upper body ([body-spec.md](art/body-spec.md)): the first joint test is built; on by default in modelled rooms on `main` (not yet promoted), off in the default scene: look at it and check a phone's frame rate (owyn-wkk.20);
   a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
 - Rooms behind the head (owyn-wkk.2, [client](architecture/client.md#rooms)): all are modelled, baked sets, up for review: music studio `?preset=musicstudio` (and whether it becomes the default, owyn-wkk.30), study, Rembrandt corner, royal portrait setting, the hangar with N563VW and a night under a bridge with a fire

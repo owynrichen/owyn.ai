@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { BUILTIN_PRESETS, kelvinToHex, parsePreset, PresetError, presetSource, serialisePreset, type Preset } from './preset';
+import { describe, expect, it, vi } from 'vitest';
+import { bodyForPreset, BUILTIN_PRESETS, kelvinToHex, loadPreset, parsePreset, PresetError, presetSource, serialisePreset, type Preset } from './preset';
+import { ROOMS } from './rooms';
+import { Settings, STORAGE_KEY } from '../settings/store';
 
 const minimal = { format: 'owyn-scene', version: 1, lights: [] };
 
@@ -74,6 +76,49 @@ describe('scene presets', () => {
     expect(() => presetSource(new URLSearchParams('scene=nope'))).toThrow(PresetError);
     expect(() => presetSource(new URLSearchParams('preset=https://evil.example/x.json'))).toThrow(PresetError);
     expect(() => presetSource(new URLSearchParams('preset=/scenes/../secret'))).toThrow(PresetError);
+  });
+
+  it('chooses a room body only in auto, preserving URL and saved choices', async () => {
+    for (const id of Object.keys(ROOMS)) {
+      const p = await loadPreset(new URLSearchParams({ preset: id }));
+      expect(bodyForPreset(null, p), id).toBe(true);
+      expect(bodyForPreset(false, p), id).toBe(false);
+    }
+    for (const id of ['default', 'plain', 'window', 'gallery', 'dramatic', 'vandyck']) {
+      const p = await loadPreset(new URLSearchParams({ scene: id }));
+      expect(bodyForPreset(null, p), id).toBe(false);
+      expect(bodyForPreset(true, p), id).toBe(true);
+    }
+    expect(bodyForPreset(null, await loadPreset(new URLSearchParams()))).toBe(false);
+    const saved = new Map<string, string>();
+    const storage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v), removeItem: (k: string) => void saved.delete(k) };
+    const settings = new Settings({ storage });
+    settings.set('body', false);
+    expect(JSON.parse(saved.get(STORAGE_KEY)!).values.body).toBe(false);
+    const p = BUILTIN_PRESETS.study!;
+    expect(bodyForPreset(new Settings({ storage }).bool('body'), p)).toBe(false);
+    expect(bodyForPreset(new Settings({ storage, search: '?body=1' }).bool('body'), p)).toBe(true);
+    settings.set('body', true);
+    expect(bodyForPreset(new Settings({ storage, search: '?body=0' }).bool('body'), p)).toBe(false);
+    expect(bodyForPreset(new Settings({ storage }).bool('body'), BUILTIN_PRESETS.plain!)).toBe(true);
+    settings.reset('body');
+    expect(new Settings({ storage }).bool('body')).toBeNull();
+  });
+
+  it('loads inline and local presets with the same room and validates errors', async () => {
+    const json = JSON.stringify({ ...minimal, scene: { room: 'bridge' } });
+    const inline = await loadPreset(new URLSearchParams({ preset: json, scene: 'plain' }));
+    expect(bodyForPreset(null, inline)).toBe(true);
+    const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(json));
+    try {
+      const file = await loadPreset(new URLSearchParams('preset=/scenes/room.json'));
+      expect(fetcher).toHaveBeenCalledWith('/scenes/room.json');
+      expect(bodyForPreset(null, file)).toBe(true);
+      fetcher.mockResolvedValueOnce(new Response('', { status: 404 }));
+      await expect(loadPreset(new URLSearchParams('preset=missing'))).rejects.toThrow('HTTP 404');
+      await expect(loadPreset(new URLSearchParams({ preset: '{bad' }))).rejects.toThrow();
+    } finally { fetcher.mockRestore(); }
+    expect(bodyForPreset(null, { ...BUILTIN_PRESETS.plain!, scene: { ...BUILTIN_PRESETS.plain!.scene, room: 'unknown' } })).toBe(false);
   });
 
   it('converts colour temperatures', () => {

@@ -1,4 +1,4 @@
-// The upper body under the head (docs/art/body-spec.md; off unless `?body=1`). A separate GLB with the skeleton
+// The upper body under the head (docs/art/body-spec.md; automatic in modelled rooms). A separate GLB with the skeleton
 // (tools/blender/body_build.py: `body` = neck and arms, `shirt`) is joined to whichever head is shown:
 //  - the head mesh is skinned, but every point above the beard's edge and the nape's hair stays fixed to the head bone, so hair,
 //    beard and eyes hang from the head exactly as without a body;

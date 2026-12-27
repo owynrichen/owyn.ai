@@ -1,8 +1,8 @@
 # Upper body and how it moves (spec)
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
-Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), off by default; the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
+Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), automatic in modelled rooms; the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
 how it joins the head, and what moves it. Owyn's decisions are in [section 13](#13-decisions-for-owyn), what he needs to
 record in [section 11](#11-capture-instructions).
 
@@ -281,7 +281,7 @@ triangles matter less than its download, extra passes and screen area.
 - **Loading:** after the head, like the default scene's HDRI, fading in from the dark. If it fails, the page looks as it does today.
 - **Draws:** two extra, plus two in the shadow pass.
 - **Frame time:** at most 0.7 ms more on the dev Mac at 390x844@2x (`tools/skin/bench.mjs --gpu`). **No phone has been measured yet**, for the head
-  either. Owyn's phone has to hold 45 fps, the limit where the client drops a tier, before the body becomes the default.
+  either. The 45 fps phone check remains open even though Owyn chose to enable the body by default in rooms.
 - LODs are three meshes with one skeleton in one file, or separate files if the size limit breaks. The ring keeps its points in all.
 
 ## 10. Privacy
@@ -388,8 +388,9 @@ that can't carry it. Phases 1 and 3 test these before the detailed work.
 
 ## 15. Phase 1 as built
 
-`?body=1` (setting "Upper body", off by default) hangs `body-owyn-a1` under whichever head is shown. It needs `body.glb` in `public/models/`, which
-isn't in git until Owyn approves a body; without it the page looks as before. The code is `src/body.ts`, described in
+The "Upper body" setting defaults to Auto: on in modelled room presets and off in the default or plain scene. Explicit
+`?body=0` / `?body=1` wins over a saved Off / On choice; Auto restores the room default. It hangs `body-owyn-a1` under whichever head is shown.
+It needs `body.glb` in `public/models/`; without it the page looks as before. The code is `src/body.ts`, described in
 [client.md](../architecture/client.md#body-srcbodyts).
 
 **Building it**

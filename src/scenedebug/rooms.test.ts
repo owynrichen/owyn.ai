@@ -7,6 +7,7 @@ import { ROOMS, roomUrl } from './rooms';
 describe('rooms', () => {
   it('each has a preset that lights from its HDRI, and small, credited files', () => {
     for (const [id, r] of Object.entries(ROOMS)) {
+      expect(r.bodyByDefault).toBe(true);
       expect(hdris).toHaveProperty(r.hdri);
       const p = BUILTIN_PRESETS[id]!;
       expect(p.env).toEqual({ source: 'hdri', hdri: r.hdri, rotation: r.rotation, intensity: r.intensity });

@@ -437,7 +437,9 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 
 ### Body (`src/body.ts`)
 
-Neck, shoulders and a T-shirt under the head: `?body=1`, off by default ([body spec](../art/body-spec.md#15-phase-1-as-built)). With it on:
+Neck, shoulders and a T-shirt under the head ([body spec](../art/body-spec.md#15-phase-1-as-built)). Auto is on for a
+modelled room preset, off for the default and plain scenes. `?body=0` or `?body=1` wins over the saved Auto/Off/On
+setting, which wins over the room default. The choice applies on reload; changing rooms in the editor does not change it live. With it on:
 
 - The `head` mesh becomes a `SkinnedMesh` before hair and eyes attach to it. Its head bone sits in the pivot, so all points fixed to it move exactly as
   without a body. The face keys fade out at the neck's cut edge (`stillRing`).
@@ -1215,7 +1217,9 @@ refused). Presets apply once the head has loaded; an invalid one logs a warning 
 
 Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar | bridge` (or the editor's
 **room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
-default is unchanged.
+default is unchanged. A room's `bodyByDefault` flag in `config/rooms.json` opts it into the automatic body, including
+when it is named by an inline or local-file preset. The preset is resolved once before the head is parsed and reused
+by the scene; a missing or invalid preset falls back to head-only. See [Body](#body-srcbodyts).
 
 | Room | HDRI (reflections, fill) | Behind him | Download |
 | --- | --- | --- | --- |

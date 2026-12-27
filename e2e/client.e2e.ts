@@ -40,9 +40,10 @@ afterAll(async () => {
 });
 
 /** Opens the client and waits for the head to load and the session to be ready. */
-async function open(query: string) {
+async function open(query: string, savedBody?: boolean) {
   errors = [];
   const p = (page = await browser.newPage({ viewport: { width: 480, height: 480 } }));
+  if (savedBody !== undefined) await p.addInitScript((body) => localStorage.setItem('owyn:settings', JSON.stringify({ v: 1, values: { body } })), savedBody);
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(`${m.text()} ${m.location().url}`);
@@ -100,6 +101,18 @@ describe('client wiring', () => {
       expect(errors).toEqual([]);
       await p.close();
     }
+  });
+
+  it.each([
+    ['', undefined, 'off'],
+    ['preset=study', undefined, 'on'],
+    ['preset=study&body=0', undefined, 'off'],
+    ['preset=study', false, 'off'],
+    ['preset=plain&body=1', false, 'on'],
+  ] as const)('body default and overrides (%s, saved %s)', async (query, saved, body) => {
+    const p = await open(`debug=1&windviz=0&${query}`, saved);
+    await p.waitForFunction((wanted) => document.querySelector('#debug')?.textContent?.includes(`body ${wanted}`), body, { timeout: 90_000 });
+    expect(errors).toEqual([]);
   });
 
   it('opens the scene editor with its panels', async () => {
