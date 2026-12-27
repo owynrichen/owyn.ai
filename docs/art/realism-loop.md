@@ -547,7 +547,7 @@ npm run realism:baseline -- --from <ci artifact>/results.json   # or adopt the n
 | `lipsync.*` | `tools/lipsync/eval.ts`, default profile | the [section 4](../architecture/lipsync-spec.md) metrics |
 | `render.*` | the render page and the client with `?clay=skin&tier=high` | draw calls and triangles, shader or page errors (none allowed), frame rate (only a floor) |
 
-- **Heads:** every `public/models/*.glb` in git. A head whose sha256 differs from its baseline fails until the baseline
+- **Heads:** every `public/models/*.glb` in git except `body*.glb` (the [upper body](body-spec.md) is not a head). A head whose sha256 differs from its baseline fails until the baseline
   is refreshed in the same commit.
 - **Bands:** `RULES` in `tools/realism/compare.ts`, about twice the twin noise of the checklist. Only a move in the bad
   direction fails; a good one is printed, so the baseline can be tightened. Numbers without a rule are recorded only.

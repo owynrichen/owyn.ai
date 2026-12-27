@@ -11,6 +11,9 @@ export function modelName(raw: string | null | undefined): string | null {
   return MODEL_NAME.test(name) ? name : null;
 }
 
+/** body*.glb are not heads: they hang under one (src/body.ts). */
+export const isHeadModel = (name: string) => !/^body\b/.test(name);
+
 /** Sorts model names with the published head first, then alphabetically (natural order). */
 export function sortModels<T extends { name: string }>(list: T[]): T[] {
   return list.sort((a, b) => (a.name === DEFAULT_MODEL ? -1 : b.name === DEFAULT_MODEL ? 1 : a.name.localeCompare(b.name, 'en', { numeric: true })));

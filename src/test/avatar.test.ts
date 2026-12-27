@@ -388,7 +388,9 @@ describe('avatar', { timeout: 30000 }, () => {
     expect(a.stats().body).toBe('none');
     frames(2);
     expect(scene(a).getObjectByName('body-rig')).toBeUndefined();
+    served.length = 0;
     const b = await make();
+    expect(served).toEqual(['/models/head.glb']);
     expect(b.stats().body).toBe('off');
     expect((head(b) as THREE.SkinnedMesh).isSkinnedMesh).toBeFalsy();
   });

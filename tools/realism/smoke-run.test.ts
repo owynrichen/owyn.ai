@@ -191,6 +191,14 @@ describe('realism smoke run', () => {
     expect(h.closed).toBe(4);
   });
 
+  it('measures heads only: the committed body is not one', async () => {
+    h.heads = `public/models/body.glb\n${head}\n`;
+    expect((await run('--update')).error).toBeUndefined();
+    expect(Object.keys(JSON.parse(h.written[0]!))).toEqual([head]);
+    h.heads = 'public/models/body.glb\n';
+    expect((await run()).error?.message).toBe('no committed head in public/models');
+  });
+
   it('needs a committed head', async () => {
     h.heads = '';
     expect((await run()).error?.message).toBe('no committed head in public/models');

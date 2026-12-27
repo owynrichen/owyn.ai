@@ -12,6 +12,7 @@ import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
+import { isHeadModel } from '../../shared/models.ts';
 import { hairQuality } from '../likeness/hairqa-run';
 import type { Img } from '../likeness/metrics';
 import { mouthHoles } from '../likeness/mouthholes';
@@ -210,7 +211,7 @@ async function main() {
   if (update && from) return write(JSON.parse(fs.readFileSync(from, 'utf8')));
 
   process.chdir(ROOT); // the lip-sync tools use paths from the repo root
-  const heads = execFileSync('git', ['ls-files', 'public/models/*.glb']).toString().split('\n').filter(Boolean);
+  const heads = execFileSync('git', ['ls-files', 'public/models/*.glb']).toString().split('\n').filter((f) => f && isHeadModel(path.basename(f, '.glb')));
   if (!heads.length) throw new Error('no committed head in public/models');
   const out = path.resolve(opt('--out') ?? path.join(os.tmpdir(), 'owyn-realism'));
   const baseline: Baseline = fs.existsSync(BASELINE) ? JSON.parse(fs.readFileSync(BASELINE, 'utf8')) : {};

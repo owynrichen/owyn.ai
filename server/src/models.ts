@@ -3,7 +3,7 @@
 // recursion, no symlink-following outside them, nothing but name and size.
 import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { modelName, sortModels, type ModelInfo } from '../../shared/models.ts';
+import { isHeadModel, modelName, sortModels, type ModelInfo } from '../../shared/models.ts';
 
 export async function listModels(dirs: readonly string[]): Promise<ModelInfo[]> {
   const seen = new Map<string, ModelInfo>();
@@ -12,7 +12,7 @@ export async function listModels(dirs: readonly string[]): Promise<ModelInfo[]> 
     for (const file of entries) {
       if (!/\.glb$/i.test(file)) continue;
       const name = modelName(file);
-      if (!name || name + '.glb' !== file || seen.has(name) || /^body\b/.test(name)) continue; // body*.glb hang under a head (src/body.ts)
+      if (!name || name + '.glb' !== file || seen.has(name) || !isHeadModel(name)) continue;
       const s = await lstat(join(dir, file)).catch(() => null);
       if (s?.isFile()) seen.set(name, { name, bytes: s.size });
     }
