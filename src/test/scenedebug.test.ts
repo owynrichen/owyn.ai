@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CameraEnvControl } from '../camera';
 import { ExpressionDirector, EXPRESSIONS_LIBRARY } from '../expressions';
@@ -164,6 +165,28 @@ describe('rooms', () => {
     await rt.setRoom(null);
     expect(w.scene.background).toBe(before);
     expect(rt.room).toBeNull();
+  });
+
+  it("stands the room's plane in it, dimmed with it, and shows the room when the plane can't be had", async () => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
+    const paint = new THREE.MeshStandardMaterial({ name: 'paint', color: 0xffffff });
+    const shadow = new THREE.MeshStandardMaterial({ name: 'shadow' });
+    const plane = new THREE.Group().add(new THREE.Mesh(new THREE.PlaneGeometry(), paint), new THREE.Mesh(new THREE.PlaneGeometry(), shadow));
+    const load = vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockRejectedValueOnce(new Error('404')).mockResolvedValue({ scene: plane } as never);
+    const settings = new Settings();
+    const w = world({ settings });
+    const rt = new SceneRuntime(w.host);
+    rt.capture();
+    await rt.setRoom('hangar');
+    expect(w.scene.getObjectByName('room:hangar')!.children).toEqual([]);
+    await rt.setRoom(null);
+    await rt.setRoom('hangar');
+    expect(load).toHaveBeenLastCalledWith('/scenes/rooms/pa32.glb');
+    expect(w.scene.getObjectByName('room:hangar')!.children).toEqual([plane]);
+    expect(plane.position.y).toBe(-1.6);
+    expect((plane.children[1] as THREE.Mesh).material).toBeInstanceOf(THREE.MeshBasicMaterial);
+    settings.set('roomlight', 0.5);
+    expect(paint.color.r).toBeCloseTo(0.5);
   });
 
   it('is picked in the editor\'s Scene section', async () => {

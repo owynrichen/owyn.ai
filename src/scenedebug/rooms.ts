@@ -29,6 +29,9 @@ export type Room = Lit & {
   wall: number;
   /** furniture and the like: [yaw from, yaw to, pitch from, pitch to (degrees), distance (m)] */
   cards: number[][];
+  /** a model standing on the floor: its origin `distance` m away at `yaw`, its nose (+z) turned `heading` degrees from
+   *  facing the viewer toward screen left */
+  prop?: { url: string; yaw: number; distance: number; heading: number };
 };
 
 export const ROOMS = rooms as Record<string, Room | Modelled>;
@@ -52,6 +55,13 @@ export function equirectAt([x, y, z]: [number, number, number], rotation: number
   const c = Math.cos(rotation * rad), s = Math.sin(rotation * rad);
   const u = Math.atan2(s * x + c * z, c * x - s * z) / (2 * Math.PI) + 0.5;
   return { u: u - Math.floor(u), v: 0.5 - Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI };
+}
+
+/** where a room's prop (a model in a projected room) stands, relative to the capture point, and its turn about +y (radians) */
+export function propPlacement(room: Room) {
+  const { yaw, distance, heading } = room.prop!;
+  const [x, , z] = direction(yaw, 0);
+  return { position: [x * distance, -room.floor, z * distance] as [number, number, number], rotation: -heading * rad };
 }
 
 /** metres to the proxy surface in a direction: the nearest of floor, ceiling, walls and cards */

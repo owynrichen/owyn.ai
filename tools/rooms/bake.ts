@@ -1,5 +1,6 @@
 // Bakes each room's plate (config/rooms.json) from its HDRI's 4k original into public/scenes/rooms/<id>.webp.
 //   npm run rooms:bake [-- id ...] [--originals <dir>] [--out <dir>]
+// A retouched part (tools/rooms/patches/<id>.webp, RGBA; needs `dwebp`) is painted over the result.
 // Originals (Poly Haven, CC0) are downloaded to the NAS share like `npm run hdri:fetch`'s. Needs `cwebp` (brew install webp).
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,7 +13,7 @@ import { PNG } from 'pngjs';
 import { SHARE_ART, SHARE_MOUNT } from '../artpc.mjs';
 import { PLATE, PROJECTED } from '../../src/scenedebug/rooms';
 import { readHdr } from '../hdri/rgbe';
-import { crop, diskBlur, encode } from './plate';
+import { crop, diskBlur, encode, retouch } from './plate';
 
 export const MAX_PLATE_BYTES = 200_000;
 const HEADERS = { 'User-Agent': 'owyn.ai-hdri-fetch/1.0 (+https://owyn.ai)' };
@@ -54,9 +55,17 @@ async function main(argv: string[]) {
     for (const id of args.length ? args : Object.keys(PROJECTED)) {
       const room = PROJECTED[id]!;
       const src = readHdr(await original(hdris[room.hdri]!.asset, dir));
-      const plate = diskBlur(crop(src, room), (room.blur * PLATE.width) / (2 * PLATE.yaw));
+      const radius = (room.blur * PLATE.width) / (2 * PLATE.yaw);
+      const plate = diskBlur(crop(src, room), radius);
       const png = new PNG({ width: plate.width, height: plate.height });
       png.data = encode(plate, room.exposure);
+      const patch = join(root, 'tools/rooms/patches', `${id}.webp`);
+      if (existsSync(patch)) {
+        execFileSync('dwebp', ['-quiet', patch, '-o', join(tmp, `${id}-patch.png`)]);
+        const p = PNG.sync.read(readFileSync(join(tmp, `${id}-patch.png`)));
+        if (p.width !== plate.width || p.height !== plate.height) throw new Error(`${id}: the patch must be ${plate.width}x${plate.height}`);
+        png.data = retouch(png.data, p.data, plate.width, plate.height, radius);
+      }
       writeFileSync(join(tmp, `${id}.png`), PNG.sync.write(png));
       const file = join(out, `${id}.webp`);
       execFileSync('cwebp', ['-quiet', '-q', '84', join(tmp, `${id}.png`), '-o', file]);

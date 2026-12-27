@@ -71,3 +71,18 @@ export function encode({ width, height, rgb }: Hdr, exposure: number): Buffer {
   }
   return out;
 }
+
+const linear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/** Paints a retouched part over the encoded plate (tools/rooms/patches/: RGBA, plate-sized, sharp), blurred like it. */
+export function retouch(plate: Buffer, patch: Buffer, width: number, height: number, radius: number): Buffer {
+  const rgb = new Float32Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) for (let c = 0; c < 3; c++) rgb[i * 3 + c] = linear(patch[i * 4 + c]! / 255);
+  const soft = diskBlur({ width, height, rgb }, radius);
+  const out = Buffer.from(plate);
+  for (let i = 0; i < width * height; i++) {
+    const a = patch[i * 4 + 3]! / 255;
+    if (a) for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round(plate[i * 4 + c]! * (1 - a) + srgb(soft.rgb[i * 3 + c]!) * 255 * a);
+  }
+  return out;
+}
