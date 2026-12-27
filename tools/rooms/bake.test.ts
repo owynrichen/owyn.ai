@@ -6,15 +6,18 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { writeHdr } from '../hdri/rgbe';
 import { runScript } from '../test/run';
 
-const h = vi.hoisted(() => ({ mount: '', art: '', bytes: 100, none: false }));
+const h = vi.hoisted(() => ({ mount: '', art: '', bytes: 100, none: false, patch: 110 }));
 vi.mock('../artpc.mjs', () => ({
   get SHARE_MOUNT() { return h.mount; },
   get SHARE_ART() { return h.art; },
 }));
-// cwebp isn't on every machine
-vi.mock('node:child_process', () => ({
-  execFileSync: (_: string, args: string[]) => fs.writeFileSync(args.at(-1)!, Buffer.alloc(h.bytes)),
-}));
+// cwebp and dwebp aren't on every machine; the hangar's retouched patch decodes to a clear one
+vi.mock('node:child_process', async () => {
+  const { PNG } = await import('pngjs');
+  return {
+    execFileSync: (cmd: string, args: string[]) => fs.writeFileSync(args.at(-1)!, cmd === 'dwebp' ? PNG.sync.write(new PNG({ width: h.patch, height: 70 })) : Buffer.alloc(h.bytes)),
+  };
+});
 vi.mock('../../src/scenedebug/rooms', async (load) => {
   const m = await load<typeof import('../../src/scenedebug/rooms')>();
   return { ...m, PLATE: { ...m.PLATE, width: 110, height: 70 } };
@@ -32,6 +35,7 @@ let out = '';
 beforeEach(() => {
   h.bytes = 100;
   h.none = false;
+  h.patch = 110;
   downloads = 0;
   md5 = createHash('md5').update(source).digest('hex');
   const dir = path.join(tmp, String(n++));
@@ -62,6 +66,9 @@ describe('rooms:bake', () => {
     h.none = true;
     expect((await run('--out', out, 'hangar')).err).toMatch(/no 4k/);
     h.none = false;
+    h.patch = 5;
+    expect((await run('--out', out, 'hangar')).err).toMatch(/patch must be/);
+    h.patch = 110;
     h.bytes = 1e6;
     expect((await run('--out', out, 'hangar')).err).toMatch(/budget/);
     md5 = 'bad';
