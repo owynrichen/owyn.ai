@@ -585,3 +585,9 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-26 — A skin score in the realism suite isn't chased past the photos' own detail — on the forehead that gave grit, not likeness.
 - 2026-12-26 — Pocket TTS clone (owyn-jbm.13): the 23 s reference beats the 10 s one; it runs as fast as a stock voice on the k3s build. Cluster packaging proposed (tts.md): voice file and gated weights on a hand-filled PVC, never in git or a public image; not built until Owyn accepts the voice.
 - 2026-12-26 — The fallback speaks in Owyn's Pocket TTS clone (owyn-jbm.11, approved in owyn-jbm.12). Voice file and gated weights live on a hand-filled PVC, not in git, images or Secrets; the app names no voice so the service uses its default.
+- 2026-12-26 — Describing people (Owyn, owyn-5v7.17): build it. Prototype on Workers AI and evaluate local models; local only at the
+  installation. **Every face is covered on the device before sending**, and shown only with that person's spoken, recorded permission; anyone can have
+  their data removed at any time. This replaces "faces visible with a cover button" and "nothing stored". Smiling, laughing and glasses are fine, always
+  "person"; short signs when asked; 3 pictures a session, 100 a day.
+- 2026-12-26 — No lawyer before the web launch and no separate privacy page (Owyn, owyn-5v7.17). Some laws may ask for a published notice anyway once voice recordings
+  or uncovered faces are involved; the consequences and a smaller alternative are in `docs/architecture/vision-spec.md`, section 13.

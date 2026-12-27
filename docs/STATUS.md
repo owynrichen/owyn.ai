@@ -77,8 +77,8 @@ nostrils and shallower pores round the eyes), which waits for his review (owyn-9
   owyn-cfg.6, owyn-cfg.11).
 - Hair capture add-on and a controlled photo set (owyn-9ah.43, .10).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
-- Seeing people (owyn-5v7.17) and recognising those who signed up (owyn-5v7.23): decisions in `docs/architecture/vision-spec.md`,
-  section 16, some needing a lawyer (owyn-5v7.24, .28). Nothing is built.
+- Seeing people: Owyn said go on 2026-12-26, with every face covered on the device; nothing is built yet. Remaining questions are owyn-5v7.17
+  (describe) and owyn-5v7.23 (recognise, all open): `docs/architecture/vision-spec.md`, section 16.
 - Reviews: the heads and corpus above.
 - Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, he approved Pocket TTS as the backup; it is in the prod overlay with his voice on a cluster volume, active once the app image is promoted (owyn-jbm.11) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
 
