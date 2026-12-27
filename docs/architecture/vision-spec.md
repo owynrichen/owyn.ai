@@ -237,7 +237,7 @@ Neither set is in git, and the copies were deleted after the run. No visitors, n
 
 **Release threshold:** at most 1 in 100 missed, for real and for generated people, and no group whose whole 95% interval lies above 1 in 100. The script exits with an error
 otherwise. **Today it fails on the second part:** masks, dark skin in bad light, and Monk tone 5 (12 of 637). Tone 5 is mostly one person with a lot of curly hair, usually masked.
-Before the web launch the gaps must be closed and the result repeated on a larger set of people who agreed.
+Before the web launch the gaps must be closed (`owyn-5v7.36`) and the result repeated on a larger set of people who agreed (`owyn-5v7.37`, Sony's FHIBE).
 
 What these numbers don't show:
 
@@ -250,7 +250,7 @@ What these numbers don't show:
 - **It covers too much**: about 2 extra areas a frame, mostly in hair and busy backgrounds. What that costs the description is for phase 1b.
 
 **Time**, for finding faces only: about 390 ms on a 2019 laptop (i7-9750H, Chrome), 1.55 s with Chrome's CPU slowed 4 times (a common stand-in for a mid-range phone) and 2.2 s at 6 times, which is
-over the 2 s limit and would give no picture. Filling and encoding come on top. The margin on phones is thin, so **real phones must be timed**, including Safari on an iPhone, before phase 2 is done. The first
+over the 2 s limit and would give no picture. Filling and encoding come on top. The margin on phones is thin, so **real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone, before phase 2 is done. The first
 use also downloads about 0.5 MB of models, plus MediaPipe's and onnxruntime's WASM if they aren't loaded yet.
 
 **What covering costs.** No smiles or glasses unless someone agrees, and covered faces look odd to the model. Count, position, activity, clothes and held
