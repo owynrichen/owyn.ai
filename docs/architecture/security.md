@@ -215,7 +215,7 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
 - **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?", **off by default and not connected to
   anything that sends**. A worker covers every face in one frame with a flat colour before it is shrunk, and gives back only the covered JPEG, without metadata.
   Once its models are loaded the worker has no network at all. If a detector is missing, sees nothing in a known test picture, fails or is slow, there is no picture. Detectors
-  still miss some faces ([measured](vision-spec.md#miss-rate)), so a covered picture isn't anonymous.
+  still miss some faces ([measured](vision-spec.md#miss-rate)), so a covered picture isn't anonymous. A picture [too dark to check](vision-spec.md#too-dark-to-check) is refused.
 - **Attract mode** (`src/attract/`, `?attract=1` or the panel's "Greet me when I walk up"): uses the same face boxes
   only, for presence: a face is there, getting closer (box size), facing the screen (a rough yaw from the detector's
   eye and nose keypoints), for how long. No identification and no re-identification: "already greeted" is the
@@ -229,6 +229,22 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   checks the `Origin`; DevTools and the remote-debugging port stay off; remote access via Tailscale or a tunnel, no
   open ports. Venue signage text: [kiosk.md](kiosk.md#privacy-and-venue-signage).
 - Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.
+
+### FHIBE: photos of people, for testing only
+
+Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-1903-people)). Its people agreed to that and nothing else, and may withdraw. Owyn accepted the
+[terms](https://fairnessbenchmark.ai.sony/legal/terms-of-use-fhibe-dataset) (read 2026-12-27, dated 2026-09-17); an agent working with it follows them:
+
+- **Allowed:** evaluating bias in AI systems, commercial or not. Face detection is one of the tasks it was made for.
+- **Never:** training on it, or choosing any setting, score or trigger by it; recognising or identifying anyone; passing it on; pictures or crops in git, reports, review pages, logs or a model's context. Totals only,
+  groups under ten people merged, and FHIBE is cited wherever results appear.
+- **Where:** the archive as downloaded, on the NAS share. Unpacked (`tools/vision/fhibe.py`) only for a run, in a folder only the user can read on an encrypted disk, and deleted afterwards.
+- **Withdrawals:** when Mozilla Data Collective announces a new version, delete the old archive at once and download the new one before any further run. If the terms end, delete everything.
+- **A leak or a request from someone in it** goes to Sony without delay.
+
+| Date | What was done | Copies |
+| --- | --- | --- |
+| 2026-12-27 | Version 20260909 unpacked on Owyn's Mac, scored once by `scripts/check-cover.ts`, on that machine only | Unpacked copy deleted the same day; archive kept on the share |
 
 ### Pictures (`server/src/vision/`)
 
@@ -571,7 +587,8 @@ key, re-encrypt with `sops updatekeys`, replace `argocd/sops-age`, and rotate ev
 5. `npx tsx scripts/eval-guardrails.ts` (adversarial, `--tools`, `--mood`) against prod settings; also after any change to the model,
    persona or guardrails.
 6. GitHub -> Settings: collaborators, deploy keys, Actions secrets and installed apps are all still expected.
-7. Close open `owyn-clh.*` beads that are done, and bump `Last reviewed:` here.
+7. If the FHIBE archive is still on the share, check Mozilla Data Collective for a newer version ([rules](#fhibe-photos-of-people-for-testing-only)).
+8. Close open `owyn-clh.*` beads that are done, and bump `Last reviewed:` here.
 
 ## Review findings (2026-12-24)
 

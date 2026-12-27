@@ -1,4 +1,4 @@
-"""Prepares Sony's FHIBE (cropped and aligned faces) for scripts/check-cover.ts. Read docs/architecture/vision-spec.md, "FHIBE", first.
+"""Prepares Sony's FHIBE (cropped and aligned faces) for scripts/check-cover.ts. Read docs/architecture/security.md, "FHIBE", first.
 
     python3 tools/vision/fhibe.py <archive.tar.gz> <private folder>     # unpacks (~4 GB) and writes index.json
     npx tsx scripts/check-cover.ts <private folder>

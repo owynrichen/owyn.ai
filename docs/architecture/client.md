@@ -607,11 +607,13 @@ flowchart LR
   j --> s[CoveredPicture: preview URL and approve]
 ```
 
+A picture with no person's outline and hardly any contrast is [too dark to check](vision-spec.md#too-dark-to-check): the worker refuses it before looking for faces.
+
 ```ts
 const cover = new FaceCover({ enabled: settings.bool('vision') });
 await cover.load();                      // models and self-test; rejects if anything is missing
 const cam = camera.forPicture() ?? { ...(await openPictureCamera()), recent: [] };
-const pic = await cover.take(cam.video, cam.recent);  // CoverError: there is no picture
+const pic = await cover.take(cam.video, cam.recent);  // CoverError: there is no picture; 'too-dark': show TOO_DARK, no new load()
 img.src = pic.url;                       // the exact bytes approve() returns
 await pic.cover(x, y);                   // a missed spot, 0..1 in the picture; gives a new pic.url
 const jpeg = pic.approve(img.src);       // refuses any version but the one on screen; ends the picture
