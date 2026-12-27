@@ -1,15 +1,15 @@
 # Likeness art pipeline
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-<!-- live-head -->Live head: `head-owyn-b12` (sha256 `cf21247c6797`, since 2026-12-26), as `public/models/head.glb`.<!-- /live-head -->
+<!-- live-head -->Live head: `head-owyn-b15` (sha256 `0587622f48e8`, since 2026-12-27), as `public/models/head.glb`.<!-- /live-head -->
 Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)).
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines; now the live head) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes) and b15 (= b14 + smaller nostril openings, no false pits round the eyes) are the next ones. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes) and b15 (= b14 + smaller nostril openings, no false pits round the eyes) followed; b15 is the live head. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```

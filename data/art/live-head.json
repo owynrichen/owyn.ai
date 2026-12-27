@@ -1,60 +1,60 @@
 {
- "head": "head-owyn-b12",
- "sha256": "cf21247c6797e2995eafb5b9333e796be9534c974a9eed544569a332069c227f",
- "date": "2026-12-26T01:29:46.770Z",
- "run": "full-202612252310-head-owyn-b12",
+ "head": "head-owyn-b15",
+ "sha256": "0587622f48e8bf43c8fe836e6d3a47ed0da6f941d0602f7f3da6869afcac373c",
+ "date": "2026-12-27T14:41:20.555Z",
+ "run": "full-202612270634-head-owyn-b15",
  "suite": 2,
  "checks": {
   "skin.pores": [
-   -0.3003,
+   -0.1606,
    true
   ],
   "skin.modelling": [
-   -0.1535,
+   0.0149,
    true
   ],
   "skin.redBlotch": [
-   -0.4877,
+   -0.1954,
    true
   ],
   "skin.saturation": [
-   -0.126,
+   -0.0293,
    true
   ],
   "skin.regionTone": [
-   2.6949,
+   2.5513,
    true
   ],
   "skin.bakedShade": [
-   1.1835,
+   1.1369,
    true
   ],
   "skin.asymmetry": [
-   1.0309,
+   1.8627,
    true
   ],
   "skin.seams": [
-   2.8174,
+   2.89,
    true
   ],
   "skin.periocular.block": [
-   0.0154,
+   0.01,
    true
   ],
   "skin.periocular.chroma": [
-   2.343,
+   2.0154,
    true
   ],
   "skin.periocular.outlier": [
-   0.0435,
+   0.0359,
    true
   ],
   "skin.perioral.block": [
-   0.0086,
+   0.0052,
    true
   ],
   "skin.perioral.chroma": [
-   1.9772,
+   1.8331,
    true
   ],
   "skin.perioral.outlier": [
@@ -66,111 +66,111 @@
    true
   ],
   "skin.lips.chroma": [
-   3.9886,
+   3.3356,
    true
   ],
   "skin.lips.outlier": [
-   0.0159,
+   0,
    true
   ],
   "skin.lips.bare": [
-   0.0112,
+   0,
    true
   ],
   "skin.lids.detail": [
-   -0.4355,
+   -0.2399,
    true
   ],
   "skin.underEye.detail": [
-   -0.0201,
+   -0.2359,
    true
   ],
   "skin.crowsFeet.detail": [
-   -0.2453,
+   -0.2903,
    true
   ],
   "skin.canthus.detail": [
-   -0.118,
+   -0.0631,
    true
   ],
   "skin.corners.detail": [
-   -0.377,
+   -0.3593,
    true
   ],
   "skin.lips.detail": [
-   -0.3785,
+   -0.4272,
    true
   ],
   "skin.lipBorder.detail": [
-   -0.4128,
+   -0.3983,
    true
   ],
   "skin.underBeard.detail": [
-   -0.3352,
+   -0.3473,
    true
   ],
   "skin.eyes.even": [
-   -0.5108,
+   -0.4207,
    true
   ],
   "skin.eyes.match": [
-   0.4949,
+   0.4973,
    true
   ],
   "skin.canthus.match": [
-   0.7433,
+   0.6712,
    true
   ],
   "beard.strands": [
-   0.5413,
+   0.5733,
    true
   ],
   "beard.contrast": [
-   -0.2507,
+   -0.219,
    true
   ],
   "beard.height": [
-   1.0659,
-   false
+   1.0768,
+   true
   ],
   "beard.outline": [
-   0.3407,
+   0.361,
    true
   ],
   "beard.edgeWidth": [
-   4.1778,
+   4.3556,
    true
   ],
   "beard.edgeSpecks": [
-   5.6781,
+   3.5147,
    true
   ],
   "beard.edgeJag": [
-   3.7163,
-   false
-  ],
-  "beard.contactShadow": [
-   0.6757,
-   false
-  ],
-  "beard.coverage": [
-   0.1734,
-   false
-  ],
-  "hair.scalpGap": [
-   11.4441,
+   0.4986,
    true
   ],
-  "hair.sideburn": [
-   1,
+  "beard.contactShadow": [
+   0.7013,
+   true
+  ],
+  "beard.coverage": [
+   0.1703,
+   true
+  ],
+  "hair.scalpGap": [
+   104.2175,
    false
   ],
+  "hair.sideburn": [
+   0.11,
+   true
+  ],
   "eyes.aperture": [
-   0.0309,
+   0.0251,
    true
   ],
   "eyes.lidEdge": [
-   0.2041,
+   0.1177,
    true
   ],
   "mouth.hole": [
@@ -182,54 +182,51 @@
    true
   ],
   "shape.nme": [
-   0.0627,
+   0.0619,
    true
   ],
   "perc.lpips.skin": [
-   0.2231,
+   0.2202,
    true
   ],
   "perc.lpips.beard": [
-   0.4384,
+   0.4377,
    true
   ],
   "perc.lpips.eyes": [
-   0.3147,
+   0.3288,
    true
   ],
   "perc.dists.face": [
-   0.2112,
+   0.1988,
    true
   ],
   "perc.dists.beard": [
-   0.2522,
+   0.2495,
    true
   ],
   "perc.dists.cheek": [
-   0.1886,
+   0.1725,
    true
   ],
   "hist.cheek": [
-   0.6112,
+   0.5441,
    true
   ],
   "hist.jaw": [
-   3.2971,
+   3.258,
    true
   ],
   "hist.moustache": [
-   4.5929,
+   5.6214,
    true
   ]
  },
- "waivers": {
-  "lipsync.jaw jerk rms m/s3": "Owyn accepted on 2026-12-25 (owyn-9ah.110); b13 brings it back in band",
-  "lipsync.rounded protrusion mm": "Owyn accepted on 2026-12-25 (owyn-9ah.110); flatter rounded lips come from the b11 mouth he chose"
- },
+ "waivers": {},
  "override": null,
  "approval": {
-  "bead": "owyn-9ah.110",
-  "date": "2026-12-26T01:08:44Z",
-  "reason": "approved (Owyn 2026-12-25): publish b12"
+  "bead": "owyn-9ah.120",
+  "date": "2026-12-27T14:34:59Z",
+  "reason": "approved (Owyn 2026-12-27): publish b15"
  }
 }

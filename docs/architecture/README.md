@@ -37,7 +37,7 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-26 |
+| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-27 |
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-26 |
 | [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-26 |
 | [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-26 |
