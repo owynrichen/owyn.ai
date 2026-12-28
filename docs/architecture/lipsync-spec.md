@@ -912,9 +912,9 @@ Section 4 on the 32 clips, `owyn-3` / `owyn`: p/b/m 100 / 100 %, f/v 95.5 / 95.5
 The same-phoneme spread (23.1 / 24.0 %) now leaves out p/b/m: a shut sound's opening is its neighbours', and /b/ crossing the metric's 1 mm
 threshold alone moved it by 5 points. The CI baseline (`data/art/realism-baseline.json`) has the new numbers.
 
-**New sentences.** The reading is also what the fit learnt from. On lines left out of the fit (`--cv`, model's estimate, eye-corner distances) the errors are about those of `owyn-3`,
-which had seen every line: lip gap 0.063 against 0.061, corners 0.042 and 0.042, upper lip 0.041 and 0.040, lower lip 0.071 and 0.071, width 0.083 and 0.077. So
-the gains above are proven for this reading only; a second recording would settle it.
+**New sentences.** The reading is also what the fit learnt from. On lines left out of the fit (`--cv`, the model's estimate, eye-corner distances) its errors against `owyn-3`'s,
+which had seen every line: lip gap 0.062 / 0.063, corners 0.040 / 0.042, upper lip 0.039 / 0.041, lower lip 0.071 / 0.071, width 0.079 / 0.083, chin 0.049 / 0.049. The
+correlations are equal or lower (corners 0.52 / 0.56, upper lip 0.37 / 0.42). So on sentences he didn't read, expect little of the gain above; a second recording would settle it.
 
 **Still off.** The corners' errors are smaller but they move no further than before. "Judge" and the other ch/j/sh keep the upper lip 3 mm above his: the
 rule shows the teeth (4). Open vowels still don't widen ("five"). Big smiles reach a quarter of his width and lift, which is Owyn's
