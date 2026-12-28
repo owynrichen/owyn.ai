@@ -3,9 +3,9 @@
 import { FloatType } from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
-import { covers } from '../src/vision/fill';
-import { findCover, findPeople, SCORES, shrink, type Cover } from '../src/vision/find';
-import { lightIn } from '../src/vision/light';
+import { reach } from '../src/vision/fill';
+import { findAreas, findPeople, SCORES, shrink } from '../src/vision/find';
+import { tooDark } from '../src/vision/light';
 import type { YunetFace } from '../src/vision/yunet';
 import type { Box } from '../src/vision/boxes';
 import type { Case, Light, Truth } from '../tools/vision/score';
@@ -179,7 +179,7 @@ export async function load(url: string) {
 }
 
 /** Share of the clothes (three faces wide, two high, under the chin) and of everything but the head that got covered. */
-function hiddenBy({ areas, keep }: Cover, face: Box, w: number, h: number) {
+function hiddenBy(areas: Box[], face: Box, w: number, h: number) {
   const within = (b: Box, x: number, y: number) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
   const clothes = { x: face.x - face.w, y: face.y + face.h * 1.45, w: face.w * 3, h: face.h * 2 };
   const head = { x: face.x - face.w * 0.5, y: face.y - face.h * 0.6, w: face.w * 2, h: face.h * 1.8 };
@@ -190,7 +190,7 @@ function hiddenBy({ areas, keep }: Cover, face: Box, w: number, h: number) {
       const y = b.y + ((Math.floor(i / 40) + 0.5) / 40) * b.h;
       if (x < 0 || y < 0 || x >= w || y >= h || (skip && within(skip, x, y))) continue;
       n++;
-      if (covers(areas, keep, x, y)) covered++;
+      if (areas.some((a) => reach(a, x, y) <= 1)) covered++;
     }
     return n ? covered / n : 0;
   };
@@ -225,11 +225,10 @@ export async function run(url: string, t: Truth, k: Case, next?: { url: string; 
   const people = k.second ? two(await load(url), t, await load(next!.url), next!.t, k) : [frame(await load(url), t, k)];
   const f = people[0]!;
   const t0 = performance.now();
-  const found = await findCover(f.frame, d);
+  const areas = await findAreas(f.frame, d);
   const ms = performance.now() - t0;
-  const { areas, keep } = found ?? { areas: [], keep: null };
-  const poor = lightIn(f.frame, findPeople(f.frame, d)) !== 'good';
-  return { areas, keep, people: people.map(({ face, points, behind }) => ({ face, points, behind })), poor, ms, refused: !found, partly: !!keep, hidden: hiddenBy({ areas, keep }, f.face, f.frame.width, f.frame.height) };
+  const refused = tooDark(f.frame, findPeople(f.frame, d));
+  return { areas, people: people.map(({ face, points, behind }) => ({ face, points, behind })), ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
 }
 
 export { d as detectors };

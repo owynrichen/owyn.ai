@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -245,6 +245,7 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
 | Date | What was done | Copies |
 | --- | --- | --- |
 | 2026-12-27 | Version 20260909 unpacked on Owyn's Mac, scored once by `scripts/check-cover.ts`, on that machine only | Unpacked copy deleted the same day; archive kept on the share |
+| 2026-12-28 | The same version, scored once more in the same way for a changed refusal (owyn-5v7.40), after its settings were frozen. The change wasn't kept, for what other pictures showed | The same |
 
 ### Pictures (`server/src/vision/`)
 

@@ -1,13 +1,11 @@
-// How far to trust the detectors in this light (docs/architecture/vision-spec.md, "Too dark to check"). How bright a
-// picture is says little: a dark coat or skin isn't bad light. What goes with missed faces is a picture without any fine
-// contrast in which not even a person's outline is found. What happens then depends on the faces found (find.ts).
+// Whether there is enough light to trust the detectors (docs/architecture/vision-spec.md, "Too dark to check"). How bright
+// a picture is says little: a dark coat or skin isn't bad light. What goes with missed faces is a picture without any fine
+// contrast in which not even a person's outline is found. An empty, dim room looks the same, and is refused too.
 import type { Mask } from './detectors';
 import { shrink } from './find';
 
-/** Contrast below which "nobody there" isn't believed, 0..127. */
+/** Contrast below which "nobody there" isn't believed, 0..127. The missed faces of the tuning set were all below 8.2. */
 const LITTLE_DETAIL = 12;
-/** Below this, one face found doesn't mean everyone was. With a certain face in it, all misses while tuning were below 7. */
-const HARDLY_ANY = 9;
 /** an outline smaller than this share of the picture is nobody */
 const NOBODY = 0.01;
 const SIDE = 128;
@@ -31,14 +29,10 @@ export function detail({ data, width, height }: { data: Uint8ClampedArray; width
   return spreads.sort((a, b) => a - b)[Math.floor(spreads.length * 0.9)] ?? 0;
 }
 
-/** `dim`: believed only if a certain face is found. `dark`: even then, only the bodies under such faces are shown. */
-export type Light = 'good' | 'dim' | 'dark';
-
-export function lightIn(frame: OffscreenCanvas, people: Mask): Light {
+export function tooDark(frame: OffscreenCanvas, people: Mask): boolean {
   let n = 0;
   for (const v of people.data) if (v > 0.5) n++;
-  if (n >= NOBODY * people.data.length) return 'good';
+  if (n >= NOBODY * people.data.length) return false;
   const c = shrink(frame, SIDE);
-  const contrast = detail(c.getContext('2d')!.getImageData(0, 0, c.width, c.height));
-  return contrast < HARDLY_ANY ? 'dark' : contrast < LITTLE_DETAIL ? 'dim' : 'good';
+  return detail(c.getContext('2d')!.getImageData(0, 0, c.width, c.height)) < LITTLE_DETAIL;
 }

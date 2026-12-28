@@ -12,10 +12,6 @@ export const reach = (b: Box, x: number, y: number) => {
   return (dx ** 4 + dy ** 4) ** 0.25;
 };
 
-/** Whether `keep` leaves this point out, or an area covers it. Without `keep`, only areas cover. */
-export const covers = (areas: readonly Box[], keep: readonly Box[] | null, x: number, y: number) =>
-  (!!keep && !keep.some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) || areas.some((a) => reach(a, x, y) <= 1);
-
 export type Pixels = { data: Uint8ClampedArray; width: number; height: number };
 
 /** Covers `area` (picture pixels) in place. The colour is the average of what was there. */
@@ -45,22 +41,5 @@ export function cover(p: Pixels, area: Box): void {
       for (let k = 0; k < 3; k++) p.data[i + k] = p.data[i + k]! + (colour[k]! - p.data[i + k]!) * a;
       p.data[i + 3] = 255;
     }
-  }
-}
-
-/** Covers everything outside `keep` in place, in one colour: the average of it all. */
-export function coverOutside(p: Pixels, keep: readonly Box[]): void {
-  const spots: number[] = [];
-  const colour = [0, 0, 0];
-  for (let y = 0, i = 0; y < p.height; y++) {
-    for (let x = 0; x < p.width; x++, i += 4) {
-      if (!covers([], keep, x + 0.5, y + 0.5)) continue;
-      spots.push(i);
-      for (let k = 0; k < 3; k++) colour[k]! += p.data[i + k]!;
-    }
-  }
-  for (const i of spots) {
-    for (let k = 0; k < 3; k++) p.data[i + k] = Math.round(colour[k]! / spots.length);
-    p.data[i + 3] = 255;
   }
 }

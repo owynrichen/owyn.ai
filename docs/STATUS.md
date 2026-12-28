@@ -103,7 +103,7 @@ and under-eyes, owyn-259).
 ## Next
 
 - Seeing people, all decided (`docs/architecture/vision-spec.md`, section 16). The server part (`VISION=off`, owyn-5v7.18), covering faces on the device (owyn-5v7.29) and the page's part (owyn-5v7.20) are built and
-  off. Owyn chose DeepSeek first for vision, Gemma as fallback (owyn-5v7.35). Covering meets its release threshold, also on Sony's FHIBE (1,903 people), and refuses pictures too dark to check. Next: timing it on real phones (owyn-5v7.38), the picture evals (owyn-5v7.19), web launch
+  off. Owyn chose DeepSeek first for vision, Gemma as fallback (owyn-5v7.35). Covering meets its release threshold, also on Sony's FHIBE (1,903 people), and refuses pictures too dark to check. **Not to be turned on before owyn-5v7.46:** with two people in bad light a face can stay uncovered. Also next: timing it on real phones (owyn-5v7.38), the picture evals (owyn-5v7.19), web launch
   with every face covered, then "show my face", then recognition at invited events.
 - Pick the head to ship (A vs B, owyn-9ah.6).
 - Lip-sync tier B spike (owyn-vwb.16).

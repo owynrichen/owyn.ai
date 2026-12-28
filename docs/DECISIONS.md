@@ -677,3 +677,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   the difference rather than the body and every garment rebuilt in a T-pose. Shoulder deformation is fixed in the rig and
   weights, not the shape (Owyn). A clip is opt-in and gestures blend over it rather than adding to it (adding bent the
   elbows twice). Only CC0 clips are committed (Mesh2Motion); Mixamo clips can be loaded locally but not redistributed.
+- 2026-12-28 — The too-dark refusal stays as it is (owyn-5v7.40), though it refuses dark-skinned people more often (FHIBE, light changed by us: 4.3% against 2.7%). Going by the faces found narrowed that to 3.5% against 2.5%, but left a face
+  uncovered in 5 of 1,993 newly accepted held-out pictures, and no uncovered face outranks fewer refusals. Vision stays off until two people in bad light are safe (owyn-5v7.46).

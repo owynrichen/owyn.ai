@@ -1,6 +1,9 @@
 # Vision spec: seeing people, and knowing a few of them
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
+
+> **Vision must not be enabled until `owyn-5v7.46` is fixed.** With two people in bad light, one face can stay uncovered: 9 of 1,596 held-out
+> test pictures that counted as having enough light ([numbers](#two-people-and-a-fairer-refusal-tried-not-kept)). No face may leave the device uncovered, so `VISION` stays off until then.
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
@@ -327,10 +330,47 @@ includes 1,300 pictures really lit from behind, 510 of them of dark-skinned peop
 | Hair: kinky-coily / curly / none | 613 / 125 / 311 | 6,478 / 624 / 1,716 | 14 / 0 / 11 | 3.7% / 4.8% / 4.1% | 5, 0.1% / 0 / 5, 0.3% |
 
 - **Refusing isn't quite even.** In our dimmed and backlit versions dark-skinned people are refused about 1.6 times as often as light-skinned ones, and twice as often when the real light also came from
-  behind. In the light the pictures were taken in, nobody was. FHIBE may not be used to tune this away; a fairer trigger has to come from other pictures.
+  behind. In the light the pictures were taken in, nobody was. FHIBE may not be used to tune this away; a first attempt on other pictures [wasn't safe enough](#two-people-and-a-fairer-refusal-tried-not-kept).
 - **Within the threshold in every group**, with and without refusing. Groups of fewer than ten people were counted together.
 - **Close-ups only.** Every face is upright, centred, about half the picture wide, with eyes and mouth visible. So it says nothing about small or turned faces, whole rooms, crowds or children, and little about
   masks (26 people). The small and masked faces above rest on our own sets.
+
+#### Two people, and a fairer refusal (tried, not kept)
+
+`owyn-5v7.40`, 2026-12-28. The aim: refuse nobody more often than others, without one more uncovered face. **The attempt narrowed the gap but let uncovered faces through, so the page
+still refuses as described above.** The code is in git history ("in poor light go by the faces found"), followed by the commit that takes it out.
+
+What was tried, only for pictures refused today: look for faces first, and refuse if none is certain (score 0.7). If one is, with contrast from 9 to 12, cover as usual. Below 9, cover everything except
+the clothes under the certain faces, and anything there that looks at all like a face (BlazeFace 0.2, light evened out and stretched); refuse if under 1% would be left to see.
+
+It was tuned on generated people new to us, a sample of the older tuning part and our own bad light, from slight to near dark (`lightCases`): dimmed or backlit, one person or two. FHIBE played no part. There it missed
+nobody in 855 newly accepted pictures. On people held out it did:
+
+| Held out, our bad light | Frames | Refused: today / tried | Uncovered face today | Uncovered in newly accepted ones |
+| --- | --- | --- | --- | --- |
+| One person | 2,284 | 914 (40.0%) / 422 (18.5%) | 1 of 1,370 | 0 of 492 |
+| Two, side by side | 2,160 | 1,372 (63.5%) / 429 (19.9%) | **5 of 788** | 1 of 943 |
+| Two, one in front of the other | 2,160 | 1,352 (62.6%) / 794 (36.8%) | **4 of 808** | **4 of 558** |
+
+Held out: 532 generated people and the 8 real ones scored before (so those aren't new). Four of the 5 new misses came from covering as usual at contrast 9 to 12 (about 300 pictures), one from showing only clothes (about 1,690).
+
+[FHIBE](#fhibe-1903-people), scored once with the attempt, light changed by us (as taken, still nobody refused):
+
+| Skin in the picture | Frames | Refused today | Refused, tried (95%) | Missed in those accepted |
+| --- | --- | --- | --- | --- |
+| dark | 8,700 | 4.3% | 3.5% (3.1 to 3.9) | 13, 0.2% |
+| medium | 6,120 | 3.2% | 2.8% (2.5 to 3.3) | 2, 0.0% |
+| light | 3,074 | 2.7% | 2.5% (2.0 to 3.1) | 0 |
+| dark / light, really lit from behind | 1,020 / 426 | 8.8% / 4.0% | 7.5% (6.1 to 9.3) / 3.3% (2.0 to 5.4) | 3 / 0 |
+
+All 15 were missed before too: none of the 106 newly accepted pictures had a miss. The gap shrank from 1.6 points to 1.0, so this isn't parity either.
+
+What it taught us:
+
+- **One face found says little about the next one.** Accepting a picture on a certain face left someone else uncovered in 23 of 299 pairs while tuning. Test with two people, always.
+- **Covering by default beats finding.** Showing only clothes under certain faces missed 1 in about 1,690; no change to the light or the scores came near that. It is the starting point for `owyn-5v7.46`, not yet a guarantee.
+- **In a close-up there is hardly any clothing to show**, so that step helps little there, and FHIBE is all close-ups.
+- **A next attempt needs new held-out people**: these have been scored. `SPLIT=light,tune scripts/check-cover.ts` tunes, `SPLIT=light-held` scores.
 
 **What covering costs.** No smiles or glasses unless someone agrees, and covered faces look odd to the model. Count, position, activity, clothes and held
 things mostly don't need a face. Phase 1 measures how much is lost.

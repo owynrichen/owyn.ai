@@ -36,11 +36,6 @@ describe('scoring covered faces', () => {
     expect(lightCases(random(1), 5, 'beside').every((k) => k.second === 'beside' && k.size >= 56)).toBe(true);
   });
 
-  it('counts what lies outside the kept part as covered', () => {
-    expect(missed(face, points, [], null, undefined, [{ x: 300, y: 0, w: 50, h: 50 }])).toBe(false);
-    expect(missed(face, points, [], null, undefined, [{ x: 90, y: 90, w: 60, h: 70 }])).toBe(true);
-  });
-
   it('counts only the skin inside a drawn outline', () => {
     const face = { x: 0, y: 0, w: 100, h: 100 };
     const left = [{ x: -100, y: -100, w: 150, h: 300 }];
@@ -57,16 +52,15 @@ describe('scoring covered faces', () => {
   });
 
   it('names a group only when it is clearly over the limit', () => {
-    const row = (group: string, n: number, k: number) => ({ group, n, people: 1, poor: 0, taken: n, partly: 0, missed: k });
+    const row = (group: string, n: number, k: number) => ({ group, n, missed: k, people: 1, taken: n, missedTaken: k });
     expect(clearlyOver([row('fine', 1000, 5), row('unsure', 50, 1), row('worse', 350, 10)]).map((r) => r.group)).toEqual(['worse']);
-    // a group whose every picture is refused can't be judged
-    expect(clearlyOver([{ ...row('night', 9, 0), taken: 0 }])).toEqual([]);
+    // misses in pictures that are refused don't count, and a group whose every picture is refused can't be judged
+    expect(clearlyOver([{ ...row('dim', 350, 10), taken: 300, missedTaken: 0 }, { ...row('night', 9, 9), taken: 0, missedTaken: 0 }])).toEqual([]);
   });
 
   it('groups misses and prints them', () => {
-    const taken = { missed: false, refused: false, partly: false, poor: false };
-    const rows = rates([{ ...taken, missed: true, refused: true, poor: true, person: 'a', g: '10' }, { ...taken, partly: true, poor: true, person: 'a', g: '10' }, { ...taken, missed: true, person: 'b', g: ['9', '10'] }, { ...taken, missed: true, person: 'c', g: null }], (r) => r.g);
-    expect(rows).toEqual([{ group: '9', n: 1, people: 1, poor: 0, taken: 1, partly: 0, missed: 1 }, { group: '10', n: 3, people: 2, poor: 2, taken: 2, partly: 1, missed: 1 }]);
-    expect(table('Tone', rows).split('\n')[3]).toMatch(/^\| 10 \| 2 \| 3 \| 66\.7% \(.* \| 33\.3% \(.* \| 33\.3% \(.* \| 1 of 2 \| 50\.0% \(/);
+    const rows = rates([{ missed: true, refused: true, person: 'a', g: '10' }, { missed: false, refused: false, person: 'a', g: '10' }, { missed: false, refused: false, person: 'b', g: ['9', '10'] }, { missed: true, refused: false, person: 'c', g: null }], (r) => r.g);
+    expect(rows).toEqual([{ group: '9', n: 1, missed: 0, people: 1, taken: 1, missedTaken: 0 }, { group: '10', n: 3, missed: 1, people: 2, taken: 2, missedTaken: 0 }]);
+    expect(table('Tone', rows).split('\n')[3]).toMatch(/^\| 10 \| 2 \| 3 \| 1 \| 33\.3% \(.* \| 0 of 2 \| 0\.0% \(/);
   });
 });

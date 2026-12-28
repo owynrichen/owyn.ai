@@ -129,7 +129,7 @@ export class LookDialog {
   ready(pic: CoveredPicture) {
     this.shown = pic.url;
     const n = pic.areas.length;
-    this.note.textContent = pic.partly ? 'It\'s dark, so everything is covered except the clothes of people Owyn found. More light shows more.' : n ? `${n} ${n === 1 ? 'spot' : 'spots'} covered.` : 'No face was found, so nothing is covered. If you can see one, tap it.';
+    this.note.textContent = n ? `${n} ${n === 1 ? 'spot' : 'spots'} covered.` : 'No face was found, so nothing is covered. If you can see one, tap it.';
     // in place, so the keyboard stays where it is
     for (const b of this.actions.querySelectorAll('button')) b.disabled = false;
   }

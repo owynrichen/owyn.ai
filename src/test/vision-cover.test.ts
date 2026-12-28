@@ -19,7 +19,7 @@ class FakeWorker {
   }
   answer(m: Exclude<CoverIn, { type: 'drop' }>, byte = m.id) {
     if (m.type === 'init') this.onmessage!({ data: { type: 'ready', id: m.id, ms: 1 } });
-    else this.onmessage!({ data: { type: 'picture', id: m.id, jpeg: new Uint8Array([0xff, 0xd8, byte]).buffer, width: 512, height: 288, areas: [{ x: 0, y: 0, w: 1, h: 1, by: 'face' }], partly: false, ms: 9 } });
+    else this.onmessage!({ data: { type: 'picture', id: m.id, jpeg: new Uint8Array([0xff, 0xd8, byte]).buffer, width: 512, height: 288, areas: [{ x: 0, y: 0, w: 1, h: 1, by: 'face' }], ms: 9 } });
   }
   terminate() {
     this.terminated = true;

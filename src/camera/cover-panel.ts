@@ -16,7 +16,6 @@ export const AREA_KINDS: Record<Area['by'], { colour: string; label: string }> =
   face: { colour: '#ffd400', label: 'face found' },
   recent: { colour: '#3cf', label: 'tracked face' },
   person: { colour: '#ff4fd8', label: 'whole head (person outline)' },
-  faint: { colour: '#fa8', label: 'possible face (dark)' },
   tap: { colour: '#7f7', label: 'tapped' },
 };
 
@@ -180,7 +179,7 @@ export class CoverPanel {
       this.note
         ? `${this.note}\n`
         : pic
-          ? `${pic.width}x${pic.height}  find+cover ${Math.round(pic.ms)} ms  total ${Math.round(this.tookMs)} ms\n${pic.partly ? 'dark: all but clothes under found faces is covered\n' : ''}${this.tookMs > VISITOR_LIMIT_MS ? `over ${VISITOR_LIMIT_MS / 1000} s: the visitor flow would give up on this one\n` : ''}`
+          ? `${pic.width}x${pic.height}  find+cover ${Math.round(pic.ms)} ms  total ${Math.round(this.tookMs)} ms\n${this.tookMs > VISITOR_LIMIT_MS ? `over ${VISITOR_LIMIT_MS / 1000} s: the visitor flow would give up on this one\n` : ''}`
           : 'no picture\n',
       ...counts.flatMap(([k, n]) => {
         const s = document.createElement('span');

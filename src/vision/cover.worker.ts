@@ -7,9 +7,10 @@ import { guardNetwork } from '../camera/worker-net';
 import type { Box } from './boxes';
 import { iou } from './boxes';
 import { loadDetectors, type Detectors } from './detectors';
-import { cover, coverOutside } from './fill';
-import { findCover, findFaces, SCORES, shrink, type Area } from './find';
+import { cover } from './fill';
+import { findAreas, findFaces, findPeople, SCORES, shrink, type Area } from './find';
 import { bareJpeg } from './jpeg';
+import { tooDark } from './light';
 
 /** `id` comes back on the answer. */
 export type CoverIn =
@@ -21,7 +22,7 @@ export type CoverIn =
   | { type: 'drop' };
 export type CoverOut =
   | { type: 'ready'; id: number; ms: number }
-  | { type: 'picture'; id: number; jpeg: ArrayBuffer; width: number; height: number; /** 0..1 */ areas: Area[]; /** too dark for more: all but the clothes of people found is covered */ partly: boolean; ms: number }
+  | { type: 'picture'; id: number; jpeg: ArrayBuffer; width: number; height: number; /** 0..1 */ areas: Area[]; ms: number }
   /** no picture this time, but the next one may work */
   | { type: 'refused'; id: number; reason: 'too-dark' }
   | { type: 'failed'; message: string };
@@ -39,7 +40,6 @@ let detectors: Detectors | null = null;
 /** the current picture at full size, covered */
 let covered: OffscreenCanvas | null = null;
 let areas: Area[] = [];
-let partly = false;
 let queue: Promise<unknown> = Promise.resolve();
 
 const canvasOf = (bitmap: ImageBitmap) => {
@@ -49,11 +49,10 @@ const canvasOf = (bitmap: ImageBitmap) => {
   return c;
 };
 
-function coverAll(c: OffscreenCanvas, list: Area[], keep: Box[] | null = null) {
+function coverAll(c: OffscreenCanvas, list: Area[]) {
   const g = c.getContext('2d')!;
   const p = g.getImageData(0, 0, c.width, c.height);
   for (const a of list) cover(p, a);
-  if (keep) coverOutside(p, keep);
   g.putImageData(p, 0, 0);
 }
 
@@ -74,7 +73,7 @@ async function post(id: number, t0: number) {
   const jpeg = await encode(c);
   const k = Math.min(1, MAX_PICTURE_SIDE / Math.max(c.width, c.height));
   const at = areas.map((a) => ({ by: a.by, x: a.x / c.width, y: a.y / c.height, w: a.w / c.width, h: a.h / c.height }));
-  scope.postMessage({ type: 'picture', id, jpeg: jpeg.buffer, width: Math.round(c.width * k), height: Math.round(c.height * k), areas: at, partly, ms: performance.now() - t0 }, [jpeg.buffer]);
+  scope.postMessage({ type: 'picture', id, jpeg: jpeg.buffer, width: Math.round(c.width * k), height: Math.round(c.height * k), areas: at, ms: performance.now() - t0 }, [jpeg.buffer]);
 }
 
 /** Each detector must find the person in a known picture, so one that loads but sees nothing can't pass for "nobody there". */
@@ -86,10 +85,7 @@ async function selfTest(d: Detectors, base: string) {
   const sees = async (only: Partial<Detectors>) => (await findFaces(c, { ...d, ...only })).some((f) => iou(f, face) > 0.3);
   if (!(await sees({ yunet: async () => [] }))) throw new Error('self-test: blaze');
   if (!(await sees({ blaze: () => [] }))) throw new Error('self-test: yunet');
-  const small = shrink(c, 256);
-  const k = c.width / small.width;
-  if (!d.faint(small).some((f) => iou({ x: f.x * k, y: f.y * k, w: f.w * k, h: f.h * k }, face) > 0.3)) throw new Error('self-test: faint');
-  const mask = d.people(small);
+  const mask = d.people(shrink(c, 256));
   const x = Math.floor((TEST_FACE.x + TEST_FACE.w / 2) * mask.w);
   const y = Math.floor((TEST_FACE.y + TEST_FACE.h / 2) * mask.h);
   if (!(mask.data[y * mask.w + x]! > 0.5) || !(mask.data[0]! < 0.5)) throw new Error('self-test: people');
@@ -114,11 +110,10 @@ async function handle(m: CoverIn) {
     const c = canvasOf(m.bitmap);
     if (!detectors) throw new Error('not ready');
     if (!c.width || !c.height) throw new Error('empty picture');
-    const found = await findCover(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })));
-    if (!found) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
-    ({ areas } = found);
-    partly = !!found.keep;
-    coverAll(c, areas, found.keep);
+    const people = findPeople(c, detectors);
+    if (tooDark(c, people)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
+    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })), people);
+    coverAll(c, areas);
     covered = c;
     return post(m.id, t0);
   }

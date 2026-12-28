@@ -29,7 +29,6 @@ function detectors() {
   };
   made.d = {
     blaze: (c) => at(c, 'blaze'),
-    faint: (c) => at(c, 'faint'),
     yunet: async (c) => at(c, 'yunet'),
     people: (c) => {
       const data = new Float32Array(c.width * c.height);
@@ -88,7 +87,7 @@ describe('cover worker', () => {
     expect(scope.WebSocket).toBeUndefined();
   });
 
-  it.each(['blaze', 'yunet', 'faint', 'people'])('fails when %s loads but sees nothing', async (who) => {
+  it.each(['blaze', 'yunet', 'people'])('fails when %s loads but sees nothing', async (who) => {
     seen.blind = who;
     expect(await init()).toEqual({ type: 'failed', message: `self-test: ${who}` });
     expect(await take(lit(640, 480))).toMatchObject({ type: 'failed', message: 'not ready' });
@@ -123,29 +122,16 @@ describe('cover worker', () => {
     }
   });
 
-  it('refuses a picture that is too dark to check when it is sure of nobody in it, and takes the next one', async () => {
+  it('refuses a picture that is too dark to check, looks for nobody in it, and takes the next one', async () => {
     await init();
     seen.test = false;
     const dark = picture(640, 480); // one flat grey
+    const look = vi.spyOn(made.d, 'yunet');
     expect(await take(dark)).toEqual({ type: 'refused', id: 2, reason: 'too-dark' });
+    expect(look).not.toHaveBeenCalled();
     expect(await send({ type: 'tap', id: 3, x: 0.5, y: 0.5 })).toMatchObject({ type: 'failed', message: 'no picture' });
     seen.outline = true;
     expect(await take(dark)).toMatchObject({ type: 'picture' });
-  });
-
-  it('in the dark leaves only the clothes under a found face, and nothing of the rest in the picture', async () => {
-    await init();
-    seen.test = false;
-    seen.face = { x: 0.45, y: 0.1, w: 0.1, h: 0.15 };
-    const p = picture(1280, 720);
-    // somebody nobody found, faint against the grey
-    for (let y = 300; y < 400; y++) for (let x = 100; x < 200; x++) p.data.fill(100 + ((x * 7 + y * 5) % 8), (y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3);
-    FakeCanvas.made = [];
-    expect(await take(p)).toMatchObject({ type: 'picture', partly: true });
-    const full = FakeCanvas.made[0]!;
-    const colours = new Set<string>();
-    for (let y = 300; y < 400; y++) for (let x = 100; x < 200; x++) colours.add(full.data.slice((y * 1280 + x) * 4, (y * 1280 + x) * 4 + 3).join());
-    expect(colours.size).toBe(1);
   });
 
   it('covers a tapped spot and a recently tracked face too', async () => {
