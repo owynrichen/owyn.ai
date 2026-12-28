@@ -1,11 +1,8 @@
-// The legs under him (docs/art/body-spec.md, section 17): their own small skeleton for the trousers and shoes, how he stands
+// The legs under him (docs/art/body-spec.md, section 17): the body skeleton's hips and legs (src/rig.ts), how he stands
 // (weight from leg to leg, small steps and heel lifts, the feet planted otherwise), and the shadow under his shoes.
 // Positions are world metres with the head at rest.
 import * as THREE from 'three';
-
-/** the bones, as tools/wardrobe/fit.ts names them (three.js drops the dots) */
-export const LEG_BONES = ['hips', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
-const PARENT = [-1, 0, 1, 2, 0, 4, 5];
+import { bone, shortBone } from './rig';
 
 /** a foot against where it stands at rest: moved (x to his left, z forward), turned (to his left), lifted, the heel raised */
 export type Foot = { x: number; z: number; yaw: number; lift: number; heel: number };
@@ -117,26 +114,39 @@ export class Stance {
 /** the ankle above the floor when no floor is set, and how far the ball of the foot is ahead of it (metres) */
 const ANKLE = 0.085, BALL = 0.15;
 
+/** the bones this moves, hips first, by their short names */
+const NAMES = ['hips', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
+
 export class LegRig {
+  /** the shadows under him, and what else hangs on these bones */
   readonly group = new THREE.Group();
-  readonly skeleton: THREE.Skeleton;
+  private readonly bones: THREE.Bone[];
+  /** the spine's first bone: held upright over the hips, so the upper body is only carried */
+  private readonly spine: THREE.Bone | null;
   private readonly rest: THREE.Vector3[];
+  private readonly local: Array<[THREE.Bone, THREE.Vector3]>;
   private readonly shadows: THREE.Mesh[] = [];
   private floor: number | null = null;
 
-  /** `joints`: LEG_BONES' places at rest */
-  constructor(joints: THREE.Vector3[]) {
-    this.rest = joints.map((j) => j.clone());
+  /** `all`: the body's bones, at rest, their rotations identity; the hips' place is in the body's space */
+  constructor(all: THREE.Bone[]) {
+    const by = new Map(all.map((b) => [b.name, b]));
+    this.bones = NAMES.map((n) => by.get(bone(n))!);
+    this.spine = by.get(bone('root')) ?? null;
     this.group.name = 'leg-rig';
     this.group.matrixAutoUpdate = false;
-    const bones = LEG_BONES.map((name, i) => {
-      const b = new THREE.Bone();
-      b.name = name;
-      b.position.copy(joints[i]!).sub(PARENT[i]! < 0 ? new THREE.Vector3() : joints[PARENT[i]!]!);
-      return b;
-    });
-    bones.forEach((b, i) => (PARENT[i]! < 0 ? this.group : bones[PARENT[i]!]!).add(b));
-    this.skeleton = new THREE.Skeleton(bones, joints.map((j) => new THREE.Matrix4().makeTranslation(-j.x, -j.y, -j.z)));
+    this.local = [...this.bones, ...(this.spine ? [this.spine] : [])].map((b) => [b, b.position.clone()]);
+    const rest: THREE.Vector3[] = [];
+    this.bones.forEach((b, i) => rest.push(b.position.clone().add(i ? rest[NAMES.indexOf(shortBone(b.parent!.name))]! : new THREE.Vector3())));
+    this.rest = rest;
+  }
+
+  /** the bones back as they were */
+  reset() {
+    for (const [b, at] of this.local) {
+      b.position.copy(at);
+      b.quaternion.identity();
+    }
   }
 
   /** A soft shadow where the soles meet the floor at height `y`: darkest under each shoe, fainter round both. */
@@ -164,7 +174,7 @@ export class LegRig {
       this.group.add(m);
       this.shadows.push(m);
     };
-    const [l, r] = [this.rest[3]!, this.rest[6]!];
+    const [l, r] = [this.rest[3]!, this.rest[7]!];
     for (const a of [l, r]) blob(a.x, a.z + 0.07, 0.26, 0.46, 0.85);
     blob((l.x + r.x) / 2, l.z + 0.04, 1.1, 0.8, 0.45);
   }
@@ -174,11 +184,11 @@ export class LegRig {
    * hips really moved (lower than asked where a leg wouldn't reach), for what is carried on them.
    */
   pose(s: Shift): THREE.Vector3 {
-    const bones = this.skeleton.bones;
+    const bones = this.bones;
     const hips = bones[0]!;
     hips.quaternion.setFromAxisAngle(UP, s.yaw).multiply(q.setFromAxisAngle(FWD, s.roll));
     hips.position.copy(this.rest[0]!).add(tmp.set(s.x, s.y, s.z));
-    const feet = [1, 4].map((first, i) => {
+    const feet = [1, 5].map((first, i) => {
       const f = s.feet[i]!, a0 = this.rest[first + 2]!;
       const turn = new THREE.Quaternion().setFromAxisAngle(UP, f.yaw);
       const tip = new THREE.Quaternion().setFromAxisAngle(SIDE, f.heel);
@@ -188,7 +198,7 @@ export class LegRig {
       return { ankle, turn: turn.multiply(tip) };
     });
     // never a leg stretched past itself: the hips come down to it
-    [1, 4].forEach((first, i) => {
+    [1, 5].forEach((first, i) => {
       const [h0, k0, a0] = [this.rest[first]!, this.rest[first + 1]!, this.rest[first + 2]!];
       const long = (k0.distanceTo(h0) + a0.distanceTo(k0)) * 0.9995;
       const off = h0.clone().sub(this.rest[0]!).applyQuaternion(hips.quaternion);
@@ -197,7 +207,7 @@ export class LegRig {
       const high = ankle.y + Math.sqrt(Math.max(long * long - flat, 0));
       if (hip.y > high) hips.position.y -= hip.y - high;
     });
-    [1, 4].forEach((first, i) => {
+    [1, 5].forEach((first, i) => {
       const [h0, k0, a0] = [this.rest[first]!, this.rest[first + 1]!, this.rest[first + 2]!];
       const { ankle, turn } = feet[i]!;
       const hip = h0.clone().sub(this.rest[0]!).applyQuaternion(hips.quaternion).add(hips.position);
@@ -207,17 +217,24 @@ export class LegRig {
       bones[first]!.quaternion.copy(hips.quaternion).invert().multiply(thigh);
       bones[first + 1]!.quaternion.copy(thigh).invert().multiply(shin);
       bones[first + 2]!.quaternion.copy(shin).invert().multiply(turn);
+      // the toes stay flat on the floor under a raised heel
+      bones[first + 3]!.quaternion.copy(turn).invert().multiply(q.setFromAxisAngle(UP, s.feet[i]!.yaw));
     });
+    if (this.spine) {
+      const back = hips.quaternion.clone().invert();
+      this.spine.quaternion.copy(back);
+      this.spine.position.copy(this.local.at(-1)![1]).applyQuaternion(back);
+    }
     // the shadows go with the feet, fainter under a foot in the air
     this.shadows.forEach((m, i) => {
       const f = s.feet[i];
-      const a0 = this.rest[i === 1 ? 6 : 3]!;
+      const a0 = this.rest[i === 1 ? 7 : 3]!;
       if (f) {
         m.position.x = a0.x + f.x;
         m.position.z = a0.z + 0.07 + f.z;
         m.rotation.y = f.yaw;
         (m.material as THREE.ShaderMaterial).uniforms.dark!.value = 0.85 * (1 - 8 * f.lift);
-      } else m.position.x = (this.rest[3]!.x + this.rest[6]!.x + s.feet[0].x + s.feet[1].x) / 2;
+      } else m.position.x = (this.rest[3]!.x + this.rest[7]!.x + s.feet[0].x + s.feet[1].x) / 2;
     });
     return hips.position.clone().sub(this.rest[0]!);
   }

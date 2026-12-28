@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ArmRig, type ArmsPose } from '../../src/arms.ts';
 import { Gestures, GESTURES, type Gesture } from '../../src/gesture.ts';
+import { bone } from '../../src/rig.ts';
 import { BONES, PARENTS, type fit, type V } from './fit.ts';
 import { merge, type Mesh } from './geo.ts';
 import type { Part } from './glb.ts';
@@ -25,8 +26,8 @@ export function sweep(): Record<string, ArmsPose> {
 
 /** the body's bones with its arms in `pose`: what takes a garment's points there */
 export function poser(f: Fit) {
-  const bones = BONES.map((name) => Object.assign(new THREE.Bone(), { name: name.replace('.', '') }));
-  const at = (i: number) => new THREE.Vector3(...((f.boneAt as Record<string, V>)[bones[i]!.name] ?? [0, 0, 0]));
+  const bones = BONES.map((name) => Object.assign(new THREE.Bone(), { name: bone(name) }));
+  const at = (i: number) => new THREE.Vector3(...((f.boneAt as Record<string, V>)[BONES[i]!.replace('.', '')] ?? [0, 0, 0]));
   bones.forEach((b, i) => {
     const up = PARENTS[i] ? BONES.indexOf(PARENTS[i]!) : -1;
     b.position.copy(at(i));

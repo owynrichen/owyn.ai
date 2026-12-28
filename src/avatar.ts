@@ -28,7 +28,7 @@ import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { ArmRig, type V } from './arms';
 import { Gestures, type GestureInput } from './gesture';
-import { extrasOf, hangGarment, headPiece, legJoints, loadPieces, showDetail, type Piece } from './wear';
+import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
 import { LegRig, Stance, STILL } from './legs';
 import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
 
@@ -435,6 +435,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   function dropLegs() {
     if (!legs) return;
+    legs.reset();
     legs.group.removeFromParent();
     disposeModel(legs.group);
     legs = null;
@@ -493,14 +494,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           const at = new THREE.Vector3(), mean = ring.reduce((s, v) => s.add(head.localToWorld(at.fromBufferAttribute(head.geometry.getAttribute('position'), v[0]!))), new THREE.Vector3()).divideScalar(ring.length);
           if (p.lower) {
             if (!legs) {
-              legs = new LegRig(legJoints(p, mean));
+              legs = new LegRig(body.skeleton.bones);
               scene.add(legs.group);
               floorMm = extrasOf(p).floor ?? FLOOR;
               floorY = eyeMid.y + floorMm * unit;
               legs.shadow(floorY);
               legs.group.updateMatrixWorld(true);
             }
-            const g = hangGarment(p, legs, head, mean);
+            const g = hangGarment(p, body, head, mean);
             legs.group.add(g);
             garments.push(g);
             continue;
@@ -919,6 +920,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pivot.position.y = -holder.position.y + (pose ? 0 : lf.headY);
     pivot.position.z = -holder.position.z + (pose ? 0 : lf.headZ);
     if (body) {
+      legs?.reset();
       poseBody(body, pivot, pivotRest, q.setFromEuler(e.set(orbitPitch, orbitYaw, 0, 'YXZ')));
       if (legs) {
         // his weight: the hips carry the whole of him, the knees give, the feet stay but for a step now and then
@@ -926,8 +928,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         legs.group.matrix.copy(body.group.matrix);
         legs.group.matrixWorldNeedsUpdate = true;
         const by = legs.pose(shift);
-        body.group.matrix.multiply(new THREE.Matrix4().makeTranslation(by));
         body.group.updateMatrixWorld(true);
+        legs.group.updateMatrixWorld(true);
         pivot.position.add(by.applyQuaternion(q));
       }
       if (arms && framing !== 'bust') {
@@ -1079,7 +1081,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (f === framing) return;
       framing = f;
       // out of the frame the arms hang as modelled
-      if (f === 'bust') body?.skeleton.bones.forEach((b) => /clavicle|upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky/.test(b.name) && b.quaternion.identity());
+      if (f === 'bust') body?.skeleton.bones.forEach((b) => /Shoulder|Arm|Hand/.test(b.name) && b.quaternion.identity());
       // trousers and shoes come and go with the framing
       if ((f === 'bust') === !!legs) void dressUp();
       refitShadows();

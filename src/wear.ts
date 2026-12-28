@@ -8,7 +8,7 @@ import { asset } from './assets';
 import type { BodyParts } from './body';
 import type { Clip } from './hairclip';
 import { grimy } from './layers';
-import { LEG_BONES } from './legs';
+import { bone as rigBone } from './rig';
 import { setLod } from './lod';
 import type { Tier } from './skin';
 import { OUTFITS, type Wear } from './wardrobe';
@@ -160,7 +160,7 @@ export function hangGarment(piece: Piece, body: Pick<BodyParts, 'skeleton'>, hea
   const built = extrasOf(piece).ringMean;
   const shift = built ? ringMean.clone().sub(new THREE.Vector3(...(built as [number, number, number]))) : new THREE.Vector3();
   const toLocal = head.matrixWorld.clone().invert(), scale = head.matrixWorld.getMaxScaleOnAxis();
-  const index = new Map(body.skeleton.bones.map((b, i) => [b.name === 'head-bone' ? 'head' : b.name, i]));
+  const index = new Map(body.skeleton.bones.map((b, i) => [b.name === 'head-bone' ? rigBone('head') : b.name, i]));
   piece.scene.updateMatrixWorld(true);
   piece.scene.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
@@ -187,14 +187,6 @@ export function hangGarment(piece: Piece, body: Pick<BodyParts, 'skeleton'>, hea
     to.bind(body.skeleton, head.matrixWorld.clone());
   });
   return out;
-}
-
-/** Where a lower piece's bones are on this head at rest, in LEG_BONES' order (the same shift as hangGarment's). */
-export function legJoints(piece: Piece, ringMean: THREE.Vector3): THREE.Vector3[] {
-  const built = extrasOf(piece).ringMean;
-  const shift = built ? ringMean.clone().sub(new THREE.Vector3(...(built as [number, number, number]))) : new THREE.Vector3();
-  piece.scene.updateMatrixWorld(true);
-  return LEG_BONES.map((name) => piece.scene.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).add(shift));
 }
 
 /** The tier's triangles (src/lod.ts). Trousers also come in two drafts: meshes named `*_hi` for the high tier, `*_lo` for the others. */

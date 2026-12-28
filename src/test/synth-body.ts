@@ -1,6 +1,7 @@
 // A tube of a head and a body to hang under it, with the 54-point edge between them (src/body.ts tests).
 import * as THREE from 'three';
 import { RING } from '../body';
+import { bone } from '../rig';
 
 /** a tube of rings with RING points: a stand-in for the neck, from `top` down to `bottom` (m), radius by height */
 function tube(top: number, bottom: number, rows: number, radius: (y: number) => number, turned = 0) {
@@ -62,7 +63,7 @@ export function makeBody(shift = new THREE.Vector3()) {
     m.name = name;
     return m;
   };
-  const [chest, neck, head] = ['chest', 'neck', 'head'].map((name) => Object.assign(new THREE.Bone(), { name })) as [THREE.Bone, THREE.Bone, THREE.Bone];
+  const [chest, neck, head] = ['chest', 'neck', 'head'].map((name) => Object.assign(new THREE.Bone(), { name: bone(name) })) as [THREE.Bone, THREE.Bone, THREE.Bone];
   chest.position.set(0, -0.3, 0).add(shift);
   neck.position.y = 0.12;
   head.position.y = 0.05;

@@ -1,5 +1,6 @@
 // The GLB writer of the wardrobe build: one node per part; garments carry the body's skeleton (bones by name), head items
 // (hats, glasses) don't. Positions are metres in the head's rest space, as fitted (tools/wardrobe/fit.ts).
+import { fileBone } from '../../src/rig.ts';
 import { writeFileSync } from 'node:fs';
 import type { Mesh } from './geo.ts';
 import { normals } from './geo.ts';
@@ -34,7 +35,7 @@ export function writeGlb(path: string, parts: Part[], info: Info) {
     bones.forEach((name, i) => {
       const up = parent[i] ? bones.indexOf(parent[i]!) : -1;
       const kids = parent.flatMap((p, k) => (p === name ? [k] : []));
-      nodes.push({ name, translation: world[i]!.map((v, k) => v - (up < 0 ? 0 : world[up]![k]!)), ...(kids.length ? { children: kids } : {}) });
+      nodes.push({ name: fileBone(name), translation: world[i]!.map((v, k) => v - (up < 0 ? 0 : world[up]![k]!)), ...(kids.length ? { children: kids } : {}) });
     });
     const ibm = new Float32Array(16 * bones.length);
     world.forEach((w, i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -w[0], -w[1], -w[2], 1], 16 * i));

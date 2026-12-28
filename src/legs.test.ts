@@ -1,9 +1,24 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { LegRig, solveKnee, Stance, STILL } from './legs';
+import { bone } from './rig';
 
 const v = (x: number, y: number, z = 0) => new THREE.Vector3(x, y, z);
-const joints = () => [v(0, -0.7), v(0.11, -0.7), v(0.12, -1.11, 0.03), v(0.125, -1.56), v(-0.11, -0.7), v(-0.12, -1.11, 0.03), v(-0.125, -1.56)];
+const joints = () => [v(0, -0.7), v(0.11, -0.7), v(0.12, -1.11, 0.03), v(0.125, -1.56), v(0.13, -1.61, 0.16), v(-0.11, -0.7), v(-0.12, -1.11, 0.03), v(-0.125, -1.56), v(-0.13, -1.61, 0.16)];
+const NAMES = ['hips', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
+/** a bare lower skeleton: the rig and the group its hips are in */
+const lower = () => {
+  const at = joints(), up = [-1, 0, 1, 2, 3, 0, 5, 6, 7];
+  const bones = NAMES.map((n) => Object.assign(new THREE.Bone(), { name: bone(n) }));
+  const root = new THREE.Group();
+  bones.forEach((b, i) => {
+    b.position.copy(at[i]!).sub(up[i]! < 0 ? v(0, 0) : at[up[i]!]!);
+    (up[i]! < 0 ? root : bones[up[i]!]!).add(b);
+  });
+  const rig = new LegRig(bones);
+  root.add(rig.group);
+  return { rig, root };
+};
 
 const seeded = () => {
   let s = 11;
@@ -50,31 +65,31 @@ describe('Stance', () => {
 
 describe('LegRig', () => {
   const foot = { x: 0, z: 0, yaw: 0, lift: 0, heel: 0 };
-  const world = (rig: LegRig, name: string) => rig.group.getObjectByName(name)!;
-  const at = (rig: LegRig, name: string) => world(rig, name).getWorldPosition(new THREE.Vector3());
+  const world = (root: THREE.Object3D, name: string) => root.getObjectByName(bone(name))!;
+  const at = (root: THREE.Object3D, name: string) => world(root, name).getWorldPosition(new THREE.Vector3());
 
   test('planted feet stay where they are while the hips move', () => {
-    const rig = new LegRig(joints());
+    const { rig, root } = lower();
     for (const x of [0, 0.04, -0.04]) {
       const by = rig.pose({ ...STILL, x, y: -0.02, roll: x, yaw: x });
-      rig.group.updateMatrixWorld(true);
-      for (const [name, i] of [['footL', 3], ['footR', 6]] as const) {
-        expect(at(rig, name).distanceTo(joints()[i]!)).toBeLessThan(0.0025);
-        expect(world(rig, name).getWorldQuaternion(new THREE.Quaternion()).angleTo(new THREE.Quaternion())).toBeLessThan(1e-3);
+      root.updateMatrixWorld(true);
+      for (const [name, i] of [['footL', 3], ['footR', 7]] as const) {
+        expect(at(root, name).distanceTo(joints()[i]!)).toBeLessThan(0.0025);
+        expect(world(root, name).getWorldQuaternion(new THREE.Quaternion()).angleTo(new THREE.Quaternion())).toBeLessThan(1e-3);
       }
-      expect(at(rig, 'hips').x).toBeCloseTo(by.x, 6);
+      expect(at(root, 'hips').x).toBeCloseTo(by.x, 6);
     }
   });
   test('a foot goes where it is put, a raised heel leaves the ball of the foot, and the hips come down to reach', () => {
-    const rig = new LegRig(joints());
+    const { rig, root } = lower();
     rig.shadow(-1.645);
     const by = rig.pose({ ...STILL, feet: [{ ...foot, x: 0.2 }, { ...foot, heel: 0.3 }] });
-    rig.group.updateMatrixWorld(true);
-    expect(at(rig, 'footL').distanceTo(joints()[3]!.clone().add(v(0.2, 0)))).toBeLessThan(0.0025);
+    root.updateMatrixWorld(true);
+    expect(at(root, 'footL').distanceTo(joints()[3]!.clone().add(v(0.2, 0)))).toBeLessThan(0.0025);
     expect(by.y).toBeLessThan(-0.005);
-    const ball = world(rig, 'footR').localToWorld(v(0, -0.085, 0.15));
-    expect(ball.distanceTo(joints()[6]!.clone().add(v(0, -0.085, 0.15)))).toBeLessThan(0.0025);
-    expect(at(rig, 'footR').y).toBeGreaterThan(joints()[6]!.y + 0.03);
+    const ball = world(root, 'footR').localToWorld(v(0, -0.085, 0.15));
+    expect(ball.distanceTo(joints()[7]!.clone().add(v(0, -0.085, 0.15)))).toBeLessThan(0.0025);
+    expect(at(root, 'footR').y).toBeGreaterThan(joints()[7]!.y + 0.03);
   });
   test('a knee bends forwards and keeps the bone lengths', () => {
     const [h, k, a] = [v(0, 0), v(0, -0.4), v(0, -0.8)];

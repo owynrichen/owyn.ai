@@ -2,6 +2,7 @@
 // the fingers, and keeping them out of the trunk and each other. Positions are face mm (origin between the eyes, eyes 60 mm
 // apart, +y up, +z to the viewer, +x his left), in the body's rest space. What the hands are to do comes from src/gesture.ts.
 import * as THREE from 'three';
+import { bone } from './rig';
 
 export type V = [number, number, number];
 export const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const;
@@ -80,6 +81,18 @@ const APART = 75;
 const BEND = 0.6, EASE = 0.65;
 /** how far out an elbow is held when the pose doesn't say */
 const FLARE = 0.7;
+/**
+ * The shoulder girdle goes up with a raised arm (scapulohumeral rhythm, about one part in three of what the arm does past 30
+ * degrees), and forward with a reaching one; a shrug lifts it too. Radians.
+ */
+const FREE = (30 * Math.PI) / 180, SHARE = 1 / 3, SHRUG = 0.12, LIFT = 0.32, REACH = 0.12;
+export function girdle(side: number, arm: THREE.Vector3, shrug: number, out = new THREE.Quaternion()) {
+  const d = arm.clone().normalize();
+  const up = Math.acos(THREE.MathUtils.clamp(-d.y, -1, 1)), lift = Math.min(SHRUG * shrug + SHARE * Math.max(up - FREE, 0), LIFT);
+  const reach = REACH * Math.max(d.z, 0);
+  return out.setFromAxisAngle(Z, side * lift).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -side * reach));
+}
+const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
 /** `p` brought forward until a hand from there toward `point` is in front of him. */
 export function clear(trunk: Trunk, p: THREE.Vector3, point: THREE.Vector3): THREE.Vector3 {
@@ -94,7 +107,7 @@ export function clear(trunk: Trunk, p: THREE.Vector3, point: THREE.Vector3): THR
 
 type Arm = {
   side: number;
-  clavicle: THREE.Bone; upper: THREE.Bone; fore: THREE.Bone; twist: THREE.Bone; hand: THREE.Bone;
+  clavicle: THREE.Bone; upper: THREE.Bone; /** turns half as far as the upper arm, for the shoulder's flesh */ help: THREE.Bone | undefined; fore: THREE.Bone; twist: THREE.Bone; hand: THREE.Bone;
   fingers: THREE.Bone[][];
   /** at rest, mm */
   root: THREE.Vector3; shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3;
@@ -106,7 +119,7 @@ export class ArmRig {
   private constructor(private arms: Arm[], readonly trunk: Trunk) {}
 
   /**
-   * `bones` by name (without dots: upperarmL), at rest; `mm`: a world position in face mm; `trunkPoints`: the shirt's points in
+   * `bones` as Mixamo names them (src/rig.ts), at rest; `mm`: a world position in face mm; `trunkPoints`: the shirt's points in
    * face mm. Null when the body has no hands.
    */
   static of(bones: THREE.Bone[], mm: (world: THREE.Vector3) => THREE.Vector3, trunkPoints: Iterable<V>): ArmRig | null {
@@ -114,8 +127,8 @@ export class ArmRig {
     const at = (b: THREE.Bone) => mm(b.getWorldPosition(new THREE.Vector3()));
     const arms: Arm[] = [];
     for (const [s, side] of [['L', 1], ['R', -1]] as const) {
-      const named = ['clavicle', 'upperarm', 'forearm', 'twist', 'hand'].map((n) => by.get(n + s));
-      const fingers = FINGERS.map((f) => [1, 2, 3].map((i) => by.get(`${f}${i}${s}`)!));
+      const named = ['clavicle', 'upperarm', 'forearm', 'twist', 'hand'].map((n) => by.get(bone(n + s)));
+      const fingers = FINGERS.map((f) => [1, 2, 3].map((i) => by.get(bone(`${f}${i}${s}`))!));
       if (named.some((b) => !b) || fingers.flat().some((b) => !b)) return null;
       const [clavicle, upper, fore, twist, hand] = named as THREE.Bone[];
       const root = at(clavicle!), shoulder = at(upper!), elbow = at(fore!), wrist = at(hand!);
@@ -127,7 +140,7 @@ export class ArmRig {
       const curled = joint.slice(1).reduce((n, j) => n.add(j[2]!.clone().sub(j[1]!).normalize().sub(j[1]!.clone().sub(j[0]!).normalize())), new THREE.Vector3());
       if (curled.dot(palm) < 0) palm.negate();
       const hinge = joint.map((j) => j[2]!.clone().sub(j[0]!).normalize().cross(palm).normalize());
-      arms.push({ side, clavicle: clavicle!, upper: upper!, fore: fore!, twist: twist!, hand: hand!, fingers, root, shoulder, elbow, wrist, bend, point, palm, hinge });
+      arms.push({ side, clavicle: clavicle!, upper: upper!, help: by.get(bone(`upperarmhelp${s}`)), fore: fore!, twist: twist!, hand: hand!, fingers, root, shoulder, elbow, wrist, bend, point, palm, hinge });
     }
     return new ArmRig(arms, new Trunk(trunkPoints));
   }
@@ -142,7 +155,7 @@ export class ArmRig {
   }
 
   /** where the wrists and elbows end up for a pose, mm (also the reach and the trunk applied) */
-  solve(pose: ArmsPose): Array<{ shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3 }> {
+  solve(pose: ArmsPose): Array<{ shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3; girdle: THREE.Quaternion }> {
     const wrists = this.arms.map((a) => {
       const p = a.side > 0 ? pose.left : pose.right;
       return clear(this.trunk, v3(p.at, a.side), v3(p.point, a.side));
@@ -155,24 +168,33 @@ export class ArmRig {
       r.x -= near / 2;
     }
     return this.arms.map((a, i) => {
-      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a.side * 0.16 * pose.shrug);
-      const shoulder = a.shoulder.clone().sub(a.root).applyQuaternion(q).add(a.root);
-      const [up, low] = [a.elbow.distanceTo(a.shoulder), a.wrist.distanceTo(a.elbow)];
-      const to = wrists[i]!.clone().sub(shoulder);
-      const d = THREE.MathUtils.clamp(to.length(), Math.abs(up - low) + 30, (up + low) * 0.995);
-      to.normalize();
-      const wrist = shoulder.clone().addScaledVector(to, d);
-      const along = (d * d + up * up - low * low) / (2 * d), off = Math.sqrt(Math.max(up * up - along * along, 0));
-      let elbow!: THREE.Vector3;
-      // the elbow hangs down, out (`flare`) and back; further out while it would be inside him
-      const p = a.side > 0 ? pose.left : pose.right;
-      for (let out = p.flare ?? FLARE; out <= 2.8; out += 0.25) {
-        const pole = new THREE.Vector3(a.side * out, -0.7, -0.55);
-        pole.addScaledVector(to, -pole.dot(to)).normalize();
-        elbow = shoulder.clone().addScaledVector(to, along).addScaledVector(pole, off);
-        if (Math.abs(elbow.x) > 215 || elbow.z > this.trunk.front(elbow.x, elbow.y) - this.trunk.clothes * 0.3) break;
+      const reach = () => {
+        const shoulder = a.shoulder.clone().sub(a.root).applyQuaternion(q).add(a.root);
+        const [up, low] = [a.elbow.distanceTo(a.shoulder), a.wrist.distanceTo(a.elbow)];
+        const to = wrists[i]!.clone().sub(shoulder);
+        const d = THREE.MathUtils.clamp(to.length(), Math.abs(up - low) + 30, (up + low) * 0.995);
+        to.normalize();
+        const wrist = shoulder.clone().addScaledVector(to, d);
+        const along = (d * d + up * up - low * low) / (2 * d), off = Math.sqrt(Math.max(up * up - along * along, 0));
+        let elbow!: THREE.Vector3;
+        // the elbow hangs down, out (`flare`) and back; further out while it would be inside him
+        const p = a.side > 0 ? pose.left : pose.right;
+        for (let out = p.flare ?? FLARE; out <= 2.8; out += 0.25) {
+          const pole = new THREE.Vector3(a.side * out, -0.7, -0.55);
+          pole.addScaledVector(to, -pole.dot(to)).normalize();
+          elbow = shoulder.clone().addScaledVector(to, along).addScaledVector(pole, off);
+          if (Math.abs(elbow.x) > 215 || elbow.z > this.trunk.front(elbow.x, elbow.y) - this.trunk.clothes * 0.3) break;
+        }
+          return { shoulder, elbow, wrist };
+      };
+      // the girdle goes by where the arm ends up, which depends on where the girdle carries the shoulder: a few rounds settle it
+      const q = girdle(a.side, a.elbow.clone().sub(a.shoulder), pose.shrug);
+      let out = reach();
+      for (let i = 0; i < 3; i++) {
+        girdle(a.side, out.elbow.clone().sub(out.shoulder), pose.shrug, q);
+        out = reach();
       }
-      return { shoulder, elbow, wrist };
+      return { ...out, girdle: q };
     });
   }
 
@@ -180,8 +202,8 @@ export class ArmRig {
   apply(pose: ArmsPose) {
     const solved = this.solve(pose);
     this.arms.forEach((a, i) => {
-      const p = a.side > 0 ? pose.left : pose.right, { shoulder, elbow, wrist } = solved[i]!;
-      const clav = a.clavicle.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), a.side * 0.16 * pose.shrug);
+      const p = a.side > 0 ? pose.left : pose.right, { shoulder, elbow, wrist, girdle: raised } = solved[i]!;
+      const clav = a.clavicle.quaternion.copy(raised);
       const upDir = elbow.clone().sub(shoulder), lowDir = wrist.clone().sub(elbow);
       const bend = upDir.clone().cross(lowDir);
       // a nearly straight arm has no bend of its own to go by
@@ -189,6 +211,8 @@ export class ArmRig {
       const up0 = a.elbow.clone().sub(a.shoulder), low0 = a.wrist.clone().sub(a.elbow);
       const upper = turn(up0, a.bend, upDir, bend), fore = turn(low0, a.bend, lowDir, bend);
       a.upper.quaternion.copy(clav).invert().multiply(upper);
+      // (half way between riding the girdle and going with the arm)
+      a.help?.quaternion.identity().slerp(a.upper.quaternion, 0.5);
       a.fore.quaternion.copy(upper).invert().multiply(fore);
       // the hand, against the forearm: its twist is shared with the wrist's twist bone, its bend is limited
       const want = turn(a.point, a.palm, v3(p.point, a.side).normalize(), v3(p.palm, a.side).normalize());

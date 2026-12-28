@@ -31,10 +31,28 @@ CLOTH = 7.                                     # mm between skin and shirt
 STILL = (1.0, 1.25)                            # `collar` value where the skin starts and stops following the head
 SINK = 6.                                      # mm
 BAND = 112                                     # points round the neck band
+HAND = .92                                     # the generic hand scaled about the wrist: length 0.106 of the height (section 18)
 HEM, SLEEVE = -680., .62                       # lower edge; how far down the upper arm the sleeve goes
-BONES = [("root", None, "spine04"), ("spine", "root", "spine02"), ("chest", "spine", "spine01"), ("neck", "chest", "neck01"), ("head", "neck", "neck02"),
-         ("clavicle.L", "chest", "clavicle.L"), ("upperarm.L", "clavicle.L", "upperarm01.L"),
-         ("clavicle.R", "chest", "clavicle.R"), ("upperarm.R", "clavicle.R", "upperarm01.R")] + arms.bones()
+# (name, parent, MPFB bone at the joint). "hips" and the legs come from legs_build.py. NAMES: what the file calls them, as Mixamo does.
+BONES = [("hips", None, None), ("root", "hips", "spine04"), ("spine", "root", "spine02"), ("chest", "spine", "spine01"), ("neck", "chest", "neck01"), ("head", "neck", "neck02"),
+         ("clavicle.L", "chest", "clavicle.L"), ("upperarm.L", "clavicle.L", "upperarm01.L"), ("upperarmhelp.L", "clavicle.L", "upperarm01.L"),
+         ("clavicle.R", "chest", "clavicle.R"), ("upperarm.R", "clavicle.R", "upperarm01.R"), ("upperarmhelp.R", "clavicle.R", "upperarm01.R")] + arms.bones()
+LEGS = [(f"{n}.{s}", f"{p}.{s}" if p else "hips", None) for s in "LR" for n, p in (("thigh", None), ("shin", "thigh"), ("foot", "shin"), ("toe", "foot"))]
+BONES = BONES + LEGS
+
+
+def names_as_mixamo():
+    out = {"hips": "Hips", "root": "Spine", "spine": "Spine1", "chest": "Spine2", "neck": "Neck", "head": "Head"}
+    for s, side in (("L", "Left"), ("R", "Right")):
+        for ours, theirs in (("clavicle", "Shoulder"), ("upperarm", "Arm"), ("upperarmhelp", "ArmHelper"), ("forearm", "ForeArm"), ("twist", "ForeArmTwist"), ("hand", "Hand"),
+                             ("thigh", "UpLeg"), ("shin", "Leg"), ("foot", "Foot"), ("toe", "ToeBase")):
+            out[f"{ours}.{s}"] = side + theirs
+        for f in arms.FINGERS:
+            out.update({f"{f}{i}.{s}": f"{side}Hand{f.title()}{i}" for i in (1, 2, 3)})
+    return {k: f"mixamorig:{v}" for k, v in out.items()}
+
+
+NAMES = names_as_mixamo()
 OF = {"spine02": "spine", "spine03": "spine", "spine04": "root", "spine05": "root", "root": "root", **{f"{a}.{s}": f"{b}.{s}" for s in "LR" for a, b in (
     ("clavicle", "clavicle"), ("shoulder01", "clavicle"), ("upperarm01", "upperarm"), ("upperarm02", "upperarm"))}, **arms.of()}
 
@@ -217,7 +235,7 @@ def write(path, meshes, joints, unit, mid):
     for i, (n, parent, _) in enumerate(BONES):
         at = world[i] - (world[names.index(parent)] if parent else 0)
         kids = [k for k, b in enumerate(BONES) if b[1] == n]
-        nodes.append({"name": n, "translation": at.tolist(), **({"children": kids} if kids else {})})
+        nodes.append({"name": NAMES[n], "translation": at.tolist(), **({"children": kids} if kids else {})})
     ibm = np.tile(np.eye(4, dtype=np.float32), (len(names), 1, 1))
     ibm[:, 3, :3] = -world
     skin = {"joints": list(range(len(names))), "skeleton": 0, "inverseBindMatrices": put(ibm.reshape(-1, 16), "MAT4")}
@@ -260,7 +278,7 @@ def fitted(share, head_id):
     k = (x * y).sum() / (x * x).sum()
     from_, onto = P[mine].mean(0), to.mean(0)
     place = lambda p: (p - from_) * k + onto
-    J = {n: place(axes(b["joints"][b["bones"].tolist().index(src)][None, :3]))[0] for n, _, src in BONES}
+    J = {n: place(axes(b["joints"][b["bones"].tolist().index(src)][None, :3]))[0] for n, _, src in BONES if src}
     W = np.zeros((len(P), len(BONES)))
     names = [n for n, *_ in BONES]
     for i, n in enumerate(b["bones"]):
@@ -297,6 +315,22 @@ def build(share, head_id, asset):
     h, mid, unit, H, HF, ring, b, P, F, W, J, mine, to, gap, k, place, grow, cx, ys, axes = fitted(share, head_id)
     tails = {f"{f}3.{s}": place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, 3:]))[0] + (J[f"{f}3.{s}"] - place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, :3]))[0])
              for s in "LR" for k, f in enumerate(arms.FINGERS)}
+
+    # ---- the hands, scaled about the wrist: all of the hand and fingers, the forearm's end going with them
+    for s in "LR":
+        wrist, elbow = J[f"hand.{s}"].copy(), J[f"forearm.{s}"]
+        t = ((P - elbow) @ (wrist - elbow)) / ((wrist - elbow) @ (wrist - elbow))
+        limb = arms.weight(W, [n for n, *_ in BONES], ("forearm", "twist", "hand") + arms.FINGERS, s)
+        by = np.maximum(arms.weight(W, [n for n, *_ in BONES], ("hand",) + arms.FINGERS, s), smooth(.75, 1., t) * (limb > .5))
+        P = P + (by * (HAND - 1))[:, None] * (P - wrist)
+        for at in (J, tails):
+            for n in at:
+                if n.endswith(f".{s}") and n.startswith(arms.FINGERS):
+                    at[n] = wrist + HAND * (at[n] - wrist)
+    # the hips and legs, where legs_build.py stands them
+    import legs_build
+    lower = legs_build.stood(share, place, grow, axes)[3]
+    J.update(lower)
 
     # ---- the shoulders down, the neck in (the ring is put back below)
     P = shoulders(P, cx)
@@ -441,4 +475,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
     opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
-    build(sys.argv[1], opt("--head", "head-owyn-b14"), opt("--asset", "body-owyn-a2"))
+    build(sys.argv[1], opt("--head", "head-owyn-b14"), opt("--asset", "body-owyn-a3"))

@@ -12,7 +12,7 @@ def bones():
     out = []
     for s in "LR":
         out += [(f"forearm.{s}", f"upperarm.{s}", f"lowerarm01.{s}"), (f"twist.{s}", f"forearm.{s}", f"lowerarm02.{s}"),
-                (f"hand.{s}", f"twist.{s}", f"wrist.{s}")]
+                (f"hand.{s}", f"forearm.{s}", f"wrist.{s}")]
         for k, f in enumerate(FINGERS):
             out += [(f"{f}{i}.{s}", f"{f}{i - 1}.{s}" if i > 1 else f"hand.{s}", f"finger{k + 1}-{i}.{s}") for i in (1, 2, 3)]
     return out

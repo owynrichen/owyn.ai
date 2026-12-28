@@ -28,6 +28,8 @@ const SHOULDER = { x: 196, y: -188 };
 const HEM = -795;
 /** the bones the collar may move with */
 const NECK = ['chest', 'neck', 'head'];
+/** how much of the collarbone's lift the jacket's shoulder takes */
+const GIRDLE = 0.8;
 /** where the tie's blade ends: its point just over the belt (tools/wardrobe/legs.ts, WAIST) */
 const TIE_END = WAIST - 6;
 /** where the jacket's fronts begin to part under the buttons */
@@ -58,7 +60,13 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][], sle
   const cx = f.boneAt.chest![0];
   const chest = BONES.map((b) => (b === 'chest' ? 1 : 0));
   /** what lies on the chest and round the collar moves with the chest alone, so no layer slides through another */
-  const still = (name: string, mesh: Mesh, colour: string, rough: number, metal = 0): Part => ({ ...part(name, mesh, colour, rough, metal), W: mesh.P.map(() => chest) });
+  // (their shoulders rise a little with the collarbones, by place alone, so every layer there moves as one)
+  const onShoulder = (p: V) => {
+    const s = p[0] > cx ? 'L' : 'R', k = GIRDLE * smooth(70, 175, Math.abs(p[0] - cx)) * smooth(-330, -235, p[1]);
+    const at = BONES.indexOf(`clavicle.${s}`);
+    return chest.map((c, i) => (i === at ? k : c * (1 - k)));
+  };
+  const still = (name: string, mesh: Mesh, colour: string, rough: number, metal = 0): Part => ({ ...part(name, mesh, colour, rough, metal), W: mesh.P.map(onShoulder) });
 
   // the collar's sides and back go with the neck's skin as the head turns, so the neck never comes through; its front
   // stays with the chest, as the tie under it does

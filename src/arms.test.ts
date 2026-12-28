@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ArmRig, clear, FINGERS, SHAPES, Trunk, twistOf, type ArmsPose, type V } from './arms';
 import { POSES, REST } from './gesture';
+import { bone as rigName } from './rig';
 
 /** a bare skeleton in face mm, arms hanging a little bent */
 function skeleton() {
   const all: THREE.Bone[] = [];
   const bone = (name: string, at: V, parent: THREE.Bone) => {
     const b = new THREE.Bone();
-    b.name = name;
+    b.name = rigName(name);
     b.position.copy(new THREE.Vector3(...at).sub(parent.getWorldPosition(new THREE.Vector3())));
     parent.add(b);
     parent.updateMatrixWorld(true);
@@ -16,7 +17,7 @@ function skeleton() {
     return b;
   };
   const chest = new THREE.Bone();
-  chest.name = 'chest';
+  chest.name = rigName('chest');
   for (const [s, x] of [['L', 1], ['R', -1]] as const) {
     const clavicle = bone(`clavicle${s}`, [20 * x, -210, -80], chest);
     const upper = bone(`upperarm${s}`, [185 * x, -250, -100], clavicle);
@@ -54,7 +55,7 @@ describe('arm rig', () => {
     const { rig: r, chest, all } = rig();
     r.apply(pose([120, -450, 180]));
     chest.updateMatrixWorld(true);
-    const at = (n: string) => all.find((b) => b.name === n)!.getWorldPosition(new THREE.Vector3());
+    const at = (n: string) => all.find((b) => b.name === rigName(n))!.getWorldPosition(new THREE.Vector3());
     expect(at('handL').distanceTo(new THREE.Vector3(120, -450, 180))).toBeLessThan(5);
     expect(at('handR').distanceTo(new THREE.Vector3(-120, -450, 180))).toBeLessThan(5);
     expect(at('forearmL').distanceTo(at('upperarmL'))).toBeCloseTo(Math.hypot(50, 270), 3);
@@ -97,7 +98,7 @@ describe('arm rig', () => {
     const { rig: r, chest, all } = rig();
     const tip = () => {
       chest.updateMatrixWorld(true);
-      const at = (n: string) => all.find((b) => b.name === n)!.getWorldPosition(new THREE.Vector3());
+      const at = (n: string) => all.find((b) => b.name === rigName(n))!.getWorldPosition(new THREE.Vector3());
       return at('index3L').distanceTo(at('handL'));
     };
     r.apply(pose([120, -450, 180]));
