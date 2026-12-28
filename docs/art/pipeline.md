@@ -1,6 +1,6 @@
 # Likeness art pipeline
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
@@ -30,6 +30,8 @@ Skills (`.opencode/skills/`), in order:
 2. `owyn-likeness`: photo prep, options and tradeoffs, recommended spike path, shape-key names, budgets.
 3. `owyn-export`: Blender export, `gltf-transform optimize` flags that keep morph targets, sync, verify.
 4. `owyn-art-review`: likeness/uncanny checks, shape-key sweep, budgets, recording Owyn's approval.
+
+Outside options looked at: [Google GNM](research-google-gcm.md) (awaiting Owyn's decision).
 
 ## Against his video
 
