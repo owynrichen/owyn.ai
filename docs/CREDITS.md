@@ -16,7 +16,7 @@ Built with Llama.
 | Source | By | Licence | Used for | Where |
 | --- | --- | --- | --- | --- |
 | [MPFB2](https://static.makehumancommunity.org/mpfb.html) / [MakeHuman](https://static.makehumancommunity.org) base mesh, skeleton weights and expression units | MakeHuman Community | Assets CC0 1.0 (add-on code GPL-3.0) | The template under the head and body, its eyes, teeth, tongue and face movements | `public/models/head.glb`, `public/models/body.glb`, `tools/blender/` |
-| Animation clips | _placeholder: to be filled by the work adding the CC0 clips_ | | | |
+| [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) animation clips `idle-subtle`, `idle-talking`, unchanged ([notice](../public/anims/NOTICE)) | Scott Petrovic | CC0 1.0 | Optional base animation under his gestures (`?clip=`) | `public/anims/` |
 | [HDRIs](https://polyhaven.com/hdris), listed one by one in [their notice](../public/scenes/hdri/NOTICE) | Poly Haven: Sergej Majboroda, Greg Zaal, Alexander Scholten, Oliksiy Yakovlyev, Jarod Guest, Dario Barresi | CC0 1.0 | Lighting and reflections; fill light in the rooms | `public/scenes/hdri/`, `config/hdris.json` |
 | Poly Haven 3D models (below) | See below | CC0 1.0 | Furniture and props, baked into the rooms | `public/scenes/rooms/`, `tools/blender/rooms.py` |
 | Poly Haven textures (below) | See below | CC0 1.0 | Fabric weave normal maps | `public/textures/fabric/` |
@@ -157,7 +157,12 @@ Looked at or read while building. No pixels, files or code from these are in the
 - **Published methods**, implemented here from the descriptions: hair shading after Kajiya and Kay (1989), Marschner et
   al. (2003) and Karis (2016); pre-integrated skin after Penner (2011) with d'Eon and Luebke's skin profile; the One Euro
   filter (Casiez et al., 2012).
-- **Naming conventions:** Apple's ARKit 52 blendshapes and the Oculus (Meta) 15 visemes.
+- **Naming conventions:** Apple's ARKit 52 blendshapes and the Oculus (Meta) 15 visemes; the skeleton's bone names are
+  [Mixamo](https://www.mixamo.com)'s (Adobe; no Mixamo files are in the repo), and the retargeter also reads the
+  Unreal-style names used by [Quaternius](https://quaternius.com)'s libraries.
+- **Proportions and shoulder motion** ([body spec](art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)): Drillis and
+  Contini, *Body Segment Parameters* (1966), as given in Winter's *Biomechanics and Motor Control of Human Movement*;
+  Inman, Saunders and Abbott, *Journal of Bone and Joint Surgery* 26 (1944).
 - **Researched, not used:** [Google GNM](https://github.com/google/GNM) head model and fitting models (Google, Apache-2.0;
   [research](art/research-google-gnm.md)).
 - **Evaluated:** [Humanoit](https://github.com/azakhary/humanoit) ([evaluation](art/humanoit-evaluation.md)). Other options

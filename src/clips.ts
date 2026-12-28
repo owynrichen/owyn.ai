@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { asset } from './assets';
 import { CLIP_NAME } from './clips-name';
 import { bone, shortBone } from './rig';
 
@@ -158,7 +159,7 @@ export class ClipLayer {
 
 /** A clip's file: GLB, or FBX as Mixamo gives it (loaded only when asked for). */
 export async function loadClip(name: string): Promise<Source> {
-  const res = await fetch(clipUrl(name));
+  const res = await fetch(asset(clipUrl(name)));
   if (!res.ok) throw new Error(`${clipUrl(name)}: ${res.status}`);
   return parseClip(name, await res.arrayBuffer());
 }
