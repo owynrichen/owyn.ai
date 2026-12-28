@@ -6,6 +6,7 @@
 import hdris from '../../config/hdris.json';
 import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
+import { CATALOGUE, type Slot } from '../wardrobe';
 
 export type GroupId = 'voice' | 'view' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'hair' | 'debug' | 'kiosk';
 
@@ -61,6 +62,11 @@ const look = (key: keyof HairLook, label: string, help: string, min: number, max
   key, url: [key.toLowerCase()], group: 'hair', type: 'number', default: HAIR_LOOK[key], min, max, step, unit, label, help, apply: 'live',
 });
 
+const worn = (key: Slot, label: string, help: string): EnumDef => ({
+  key, url: [key], group: 'view', type: 'enum', default: null, label, help: `${help} Auto: the room's own.`, apply: 'live', public: true,
+  options: Object.entries(CATALOGUE[key]).map(([value, c]) => ({ value, label: c.label })),
+});
+
 export const SETTINGS: readonly SettingDef[] = [
   // conversation and voice
   { key: 'mode', url: ['mic'], group: 'voice', type: 'enum', default: 'handsfree', options: [{ value: 'handsfree', label: 'Hands-free' }, { value: 'ptt', label: 'Push to talk' }, { value: 'off', label: 'Off (type instead)' }], label: 'Microphone', help: 'How you talk to Owyn.', apply: 'live', public: true },
@@ -80,6 +86,10 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
   { key: 'body', url: ['body'], group: 'view', type: 'bool', default: null, label: 'Upper body', help: 'Auto: on in modelled rooms, off otherwise. Neck, shoulders and a plain T-shirt; needs /models/body.glb.', apply: 'reload' },
+  worn('outfit', 'Outfit', 'What he wears; anything but the T-shirt puts the upper body in.'),
+  worn('hat', 'Hat', 'A hat or headset; the hair under it is not drawn.'),
+  worn('glasses', 'Glasses', 'Sunglasses that reflect the room.'),
+  worn('wig', 'Wig', 'A period wig instead of his own hair.'),
   { key: 'parallax', url: ['parallax'], group: 'view', type: 'bool', default: true, label: 'Room parallax', help: 'In a room scene the view drifts a little (and toward the pointer), so the room has depth. Off with reduced motion.', apply: 'live', public: true },
   { key: 'roomlight', url: ['roomlight'], group: 'view', type: 'number', default: null, min: 0.2, max: 1.5, step: 0.05, label: 'Room brightness', help: 'How bright the room behind him is (not the light on his face). Auto: 1.', apply: 'live', public: true },
   { key: 'wind', url: ['wind'], group: 'view', type: 'enum', default: 'off', options: [{ value: 'off', label: 'Off' }, { value: 'breeze', label: 'Idle breeze' }, { value: 'fan', label: 'Fan (steady, from the front)' }, { value: 'custom', label: 'Custom (the sliders below)' }], label: 'Wind', help: 'Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset; moving one while Off switches to Custom.', apply: 'live', public: true },

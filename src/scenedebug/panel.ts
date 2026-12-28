@@ -14,6 +14,7 @@ import { PullsPanel } from './pulls-panel';
 const GIZMO_R = 0.17; // metres from the head's centre
 
 import { ROOMS } from './rooms';
+import { CATALOGUE, SLOTS, type Slot } from '../wardrobe';
 import { btn, h, input, label, row, section, slider, type El } from './dom';
 export class ScenePanel {
   readonly root: HTMLDivElement;
@@ -174,7 +175,7 @@ export class ScenePanel {
   }
 
   render() {
-    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.hairSection(), ...this.expressionSection(), ...(this.pulls ? [this.pulls.section] : []));
+    this.body.replaceChildren(this.presetsSection(), this.lightsSection(), h('div', { className: 'sd-light' }), this.envSection(), this.sceneSection(), ...this.wardrobeSection(), ...this.hairSection(), ...this.expressionSection(), ...(this.pulls ? [this.pulls.section] : []));
     this.renderLight();
     this.syncGizmos();
   }
@@ -374,6 +375,19 @@ export class ScenePanel {
       row(label('tone mapping', tone)),
       label('exposure', slider(0.1, 3, 0.01, this.rt.tone.exposure, (v) => this.rt.setTone({ ...this.rt.tone, exposure: v }))),
     );
+  }
+
+  /** the same settings as Settings > View > Outfit, Hat, Glasses, Wig */
+  private wardrobeSection() {
+    const store = this.rt.host.settings;
+    if (!store) return [];
+    const pick = (slot: Slot) => {
+      const now = store.str(slot);
+      const sel = h('select', { title: slot }, h('option', { value: '', textContent: "auto (the room's)", selected: !now }), ...Object.entries(CATALOGUE[slot]).map(([id, c]) => h('option', { value: id, textContent: c.label, selected: now === id })));
+      sel.addEventListener('change', () => store.set(slot, sel.value || null));
+      return row(label(slot, sel));
+    };
+    return [section('Wardrobe', ...SLOTS.map(pick))];
   }
 
   /** the same settings as Settings > Hair and beard (saved with them, not in the preset) */

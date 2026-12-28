@@ -1,3 +1,4 @@
+import { HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
 import * as THREE from 'three';
 import { beardAt, greyAt, PLACE, placeVertices, type HairLook } from './hairlook';
 import { eyeMid } from './strands';
@@ -143,6 +144,7 @@ varying float vShellK;
 varying float vShellDens;
 varying float vShellGrey;
 varying float vShellScalp;
+${HAIR_CLIP_PARS}
 float shellHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float shellNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -154,6 +156,7 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
       .replace(
         '#include <alphatest_fragment>',
         `{
+  ${HAIR_CLIP}
   // one strand per cell of a ~0.25 mm grid on the skin (UV, rescaled to metres): a cell either has a strand or not
   // (density field), the strand has a length (some short) and a round section that thins toward the tip; the same
   // cell in every shell is the same strand, so the stacked shells draw it as a slanted column (shells are combed)

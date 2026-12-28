@@ -82,7 +82,7 @@ export class HeadCollider {
   /** the ears' centres (one per side) and the lowest point of the head */
   readonly ears: THREE.Vector3[] = [];
   readonly bottom: number;
-  private shoulder: { y: number; z: number };
+  readonly shoulder: { y: number; z: number };
 
   constructor(private pos: Float32Array, private nrm: Float32Array, private eye: readonly number[]) {
     let bottom = Infinity, xMax = 0;
@@ -272,7 +272,11 @@ export interface Settled {
 }
 
 /** Lays the guides down for this look: comb, gravity, the lift of curls, and collisions. */
-export function settleGuides(h: LongHair, look: HairLook): Settled {
+/** A full-bottomed wig rather than his own hair: parted in the middle, standing high, falling to the sides and in front. */
+export type HairStyle = 'own' | 'wig';
+
+/** `hat`: the plane [n, d] (metres from between the eyes) above which a hat holds the hair against the skull. */
+export function settleGuides(h: LongHair, look: HairLook, style: HairStyle = 'own', hat: readonly number[] | null = null): Settled {
   const { guides, collider, eye, tier } = h;
   const K = tier.points;
   const data = new Float32Array(guides.length * K * 8), length = new Float32Array(guides.length), curl = new Float32Array(guides.length);
@@ -291,26 +295,40 @@ export function settleGuides(h: LongHair, look: HairLook): Settled {
     length[g] = len;
     curl[g] = c;
     // combed back off the forehead and down over the sides and back
-    comb.set(part * (0.35 + 0.5 * region.top), -0.25 - 0.75 * (1 - region.top), -1);
+    const wig = style === 'wig';
+    // (a wig's back hangs straight down, or the parting would leave it bare)
+    const back = smooth(-0.07, -0.13, z);
+    if (wig) comb.set(side * (0.6 + 0.4 * (1 - region.top)) * (1 - 0.9 * back), -0.15 - 0.85 * (1 - region.top) - back, -0.45 * (1 - back));
+    else comb.set(part * (0.35 + 0.5 * region.top), -0.25 - 0.75 * (1 - region.top), -1);
     comb.addScaledVector(root.n, -comb.dot(root.n)).normalize();
-    dir.copy(comb).addScaledVector(root.n, 0.3 + (0.15 + 0.4 * c) * look.curlPoof).normalize();
+    // a wig rises in two peaks beside the parting
+    const peak = wig ? region.top * smooth(0.004, 0.03, Math.abs(x)) : 0;
+    dir.copy(comb).addScaledVector(root.n, 0.3 + (0.15 + 0.4 * c) * look.curlPoof + 1.2 * peak).normalize();
     p.copy(root.p);
     const ds = axial / (K - 1);
-    const lift = 0.002 + look.curlPoof * (0.003 + 0.011 * c);
+    const lift = 0.002 + look.curlPoof * (0.003 + 0.011 * c) + (wig ? 0.012 : 0);
     for (let k = 0; k < K; k++) {
       const arc = k * ds;
       if (k) {
         prev.copy(p);
         // gravity bends it over; curls hold their shape more
-        dir.y -= (1 - 0.45 * c) * smooth(0, 0.045, arc) * Math.min(ds / 0.009, 1.5);
+        // (a wig's heavy locks hang, curls or not)
+        dir.y -= (style === 'wig' ? 1 : 1 - 0.45 * c) * smooth(0, 0.045, arc) * Math.min(ds / 0.009, 1.5);
         dir.normalize();
         if (arc > 0.015) collider.steer(p, side, dir);
+        // half of a wig's sides fall forward over the shoulders
+        if (wig && layer > 0.5 && p.y - eye[1]! < -0.1 && Math.abs(p.x - eye[0]!) > 0.07) dir.z += 0.25;
         dir.normalize();
         // no lock stands straight up off the forehead
         dir.y = Math.min(dir.y, 0.4);
         p.addScaledVector(dir, ds);
         const clear = 0.0012 + layer * lift * smooth(0, 0.035, arc);
         collider.push(p, clear);
+        // under a hat it lies flat, and comes out close to the head
+        if (hat && hat[0]! * (p.x - eye[0]!) + hat[1]! * (p.y - eye[1]!) + hat[2]! * (p.z - eye[2]!) > hat[3]! - 0.015) {
+          const off = collider.distance(p.x, p.y, p.z, n);
+          if (off !== Infinity && off > 0.004) p.addScaledVector(n, 0.004 - off);
+        }
         // keep the length, then clear the surface again
         dir.subVectors(p, prev);
         if (dir.lengthSq() < 1e-12) dir.set(0, -1, 0);
@@ -457,9 +475,10 @@ function ribbon(segments: number) {
 const settleKey = (l: HairLook) => [l.hairLength, l.hairTop, l.hairSides, l.hairBack, l.curlOnset, l.curlFull, l.curlSize, l.curlPitch, l.curlPoof, l.curlNape].join();
 
 /** The long hair of one tier as a child of `head`. */
-export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>) {
+export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>, style: HairStyle = 'own') {
   const hair = growLongHair(head, tier);
   if (!hair) return null;
+  if (style === 'wig') hair.collider.shoulder.y += 0.025; // it lies on a coat, not on bare shoulders
   const n = hair.roots.length, K = tier.points;
   const rows = Math.ceil((hair.guides.length * K * 2) / TEX_W);
   const data = new Float32Array(TEX_W * rows * 4);
@@ -512,7 +531,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => `owyn-long-hair-2-${K}-${tier.cards}`;
+  mat.customProgramCacheKey = () => `owyn-long-hair-3-${K}-${tier.cards}`;
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';
@@ -529,6 +548,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
   head.add(mesh);
   geo.addEventListener('dispose', () => tex.dispose());
 
+  let hat: readonly number[] | null = null;
   let key = '';
   let settled: Settled | null = null;
   return {
@@ -536,6 +556,11 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     hair,
     get settled() {
       return settled;
+    },
+    /** a hat's cover (settleGuides), or none; the next setLook lays the hair down again */
+    setHat(h: readonly number[] | null) {
+      if (String(h) !== String(hat)) key = '';
+      hat = h;
     },
     setLook(l: HairLook) {
       local.longCurl.value.set(l.curlSize / 1000, l.curlPitch / 1000, l.curlClump, l.curlFrizz);
@@ -549,7 +574,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       local.longWide.value = (tier.strands / Math.max(budget.strands, 1)) ** 0.75;
       if (settleKey(l) === key) return;
       key = settleKey(l);
-      settled = settleGuides(hair, l);
+      settled = settleGuides(hair, l, style, hat);
       data.set(settled.data);
       tex.needsUpdate = true;
       for (let i = 0; i < n; i++) {

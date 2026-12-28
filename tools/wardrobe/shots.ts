@@ -1,0 +1,60 @@
+// Clay pictures of the wardrobe for the review page: skin as plain clay (no photo texture reaches the picture), hair, eyes
+// and clothes as they are. Needs a dev server with public/models/.
+//   npx tsx tools/wardrobe/shots.ts <http://dev-server> <out dir> [name ...]
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+type View = { yaw?: number; zoom?: number; turn?: number; nod?: number };
+type Shot = { query: string; view?: View; key?: Record<string, number>; size?: [number, number] };
+const rooms = ['musicstudio', 'study', 'hangar', 'bridge', 'rembrandt', 'royal'];
+const plain = (query: string, view: View = {}): Shot => ({ query: `body=1&${query}`, view: { zoom: 2.4, ...view } });
+export const SHOTS: Record<string, Shot> = {
+  ...Object.fromEntries(rooms.flatMap((r) => [
+    [`room-${r}`, { query: `scene=${r}`, view: { zoom: 1.9 } }],
+    [`room-${r}-side`, { query: `scene=${r}`, view: { zoom: 2.4, yaw: 40 } }],
+    [`room-${r}-phone`, { query: `scene=${r}&tier=mid`, view: { zoom: 1 }, size: [390, 844] as [number, number] }],
+  ])),
+  ...Object.fromEntries(['tshirt', 'casual', 'suit', 'suit-tie', 'flight', 'bridge', 'doublet', 'royal'].map((o) => [`outfit-${o}`, plain(`outfit=${o}`)])),
+  ...Object.fromEntries(['cap', 'headset', 'cap-headset', 'beanie', 'beret'].flatMap((h) => [
+    [`hat-${h}`, plain(`hat=${h}&wind=fan`, { zoom: 1.6, yaw: 25 })],
+    [`hat-${h}-back`, plain(`hat=${h}&wind=fan`, { zoom: 1.6, yaw: 140 })],
+    [`hat-${h}-long`, plain(`hat=${h}&hairlength=8`, { zoom: 1.8, yaw: 60 })],
+  ])),
+  ...Object.fromEntries(['white', 'grey', 'chestnut', 'black'].map((w) => [`wig-${w}`, plain(`wig=${w}&outfit=royal`, { zoom: 2.4, yaw: w === 'white' ? 0 : 20 })])),
+  'wig-white-side': plain('wig=white&outfit=royal', { zoom: 2.4, yaw: 90 }),
+  'wig-white-back': plain('wig=white&outfit=royal', { zoom: 2.4, yaw: 180 }),
+  'wig-white-turned': plain('wig=white&outfit=royal', { zoom: 2.2, turn: 25 }),
+  'glasses-front': plain('glasses=aviator', { zoom: 1 }),
+  'glasses-side': plain('glasses=aviator', { zoom: 1.2, yaw: 80 }),
+  'glasses-three-quarter': plain('glasses=aviator', { zoom: 1.2, yaw: 35 }),
+  'glasses-brows-up': { ...plain('glasses=aviator', { zoom: 0.9, yaw: 20 }), key: { browInnerUp: 1, browOuterUpLeft: 1, browOuterUpRight: 1, eyeWideLeft: 1, eyeWideRight: 1 } },
+  'glasses-squint-smile': { ...plain('glasses=aviator', { zoom: 0.9, yaw: 20 }), key: { mouthSmileLeft: 1, mouthSmileRight: 1, cheekSquintLeft: 1, cheekSquintRight: 1, eyeSquintLeft: 1, eyeSquintRight: 1, noseSneerLeft: 1, noseSneerRight: 1 } },
+  'glasses-headset': plain('glasses=aviator&hat=cap-headset', { zoom: 1.4, yaw: 65 }),
+};
+
+if (process.argv[1]?.endsWith("shots.ts") || process.env.PROBE) {
+  const [base = 'http://127.0.0.1:13000', out = 'tmp/wardrobe', ...only] = process.argv.slice(2);
+  mkdirSync(out, { recursive: true });
+  const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
+  let bad = 0;
+  for (const [name, s] of Object.entries(SHOTS)) {
+    if (only.length && !only.some((o) => name.startsWith(o))) continue;
+    const [width, height] = s.size ?? [900, 1100];
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: s.size ? 2 : 1 });
+    page.on('console', (m) => {
+      if ((m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) || /wardrobe|no body/.test(m.text())) console.log(name, m.text().slice(0, 600), bad++);
+    });
+    page.on('pageerror', (e) => console.log(name, String(e).slice(0, 300), bad++));
+    await page.goto(`${base}/?debug=1&motion=reduce&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin${s.size ? '' : '&tier=high'}&${s.query}`);
+    await page.waitForFunction(() => /wear \S+ \S+/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => console.log(name, 'not dressed', bad++));
+    await page.waitForTimeout(Number(process.env.WAIT ?? 2500));
+    await page.evaluate(([key, view]) => (window as unknown as { __owynPose(w: object, v: object): void }).__owynPose(key, view), [s.key ?? {}, s.view ?? {}] as const);
+    await page.addStyleTag({ content: 'body *:not(:has(.avatar-canvas)):not(.avatar-canvas){visibility:hidden!important}' });
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${out}/${name}.png` });
+    console.log(name);
+    await page.close();
+  }
+  await browser.close();
+  process.exit(bad ? 1 : 0);
+}

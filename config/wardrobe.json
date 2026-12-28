@@ -1,0 +1,39 @@
+{
+  "outfit": {
+    "tshirt": { "label": "T-shirt", "parts": [] },
+    "casual": { "label": "Casual: denim overshirt over the T-shirt", "parts": ["overshirt"] },
+    "suit": { "label": "Suit, open collar", "parts": ["shirt-dress", "jacket-suit"], "hideShirt": true },
+    "suit-tie": { "label": "Suit and tie", "parts": ["shirt-dress", "tie", "jacket-suit"], "hideShirt": true },
+    "flight": { "label": "Leather flight jacket", "parts": ["jacket-flight"] },
+    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"] },
+    "doublet": { "label": "Black doublet and white falling band", "parts": ["doublet", "falling-band"], "hideShirt": true },
+    "royal": { "label": "State portrait: coat and ermine mantle", "parts": ["coat-royal", "mantle-ermine"], "hideShirt": true }
+  },
+  "hat": {
+    "none": { "label": "No hat" },
+    "cap": { "label": "Pilot's cap" },
+    "headset": { "label": "Aviation headset" },
+    "cap-headset": { "label": "Cap and headset" },
+    "beanie": { "label": "Beanie" },
+    "beret": { "label": "Painter's beret" }
+  },
+  "glasses": {
+    "none": { "label": "No glasses" },
+    "aviator": { "label": "Aviator sunglasses" }
+  },
+  "wig": {
+    "none": { "label": "His own hair" },
+    "white": { "label": "Full-bottomed wig, powdered white", "melanin": [0.004, 0.002] },
+    "grey": { "label": "Full-bottomed wig, grey", "melanin": [0.03, 0.01] },
+    "chestnut": { "label": "Full-bottomed wig, chestnut", "melanin": [0.22, 0.12] },
+    "black": { "label": "Full-bottomed wig, black", "melanin": [1.1, 0.1] }
+  },
+  "rooms": {
+    "musicstudio": { "outfit": "casual" },
+    "study": { "outfit": "suit" },
+    "hangar": { "outfit": "flight", "hat": "cap-headset", "glasses": "aviator" },
+    "bridge": { "outfit": "bridge", "hat": "beanie" },
+    "rembrandt": { "outfit": "doublet", "hat": "beret" },
+    "royal": { "outfit": "royal", "wig": "white" }
+  }
+}

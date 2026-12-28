@@ -1,3 +1,4 @@
+import { HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
 import * as THREE from 'three';
 import { beardAt, greyAt, greyHair, PLACE, placeVertices, smooth, type HairLook } from './hairlook';
 import { WIND_GLSL } from './wind';
@@ -1011,10 +1012,12 @@ flat varying float vStrandKind;
 varying float vStrandFine;
 vec3 strandTn, strandSkinN;
 ${MELANIN_GLSL}
+${HAIR_CLIP_PARS}
 `;
 
 export const STRAND_COLOUR = /* glsl */ `
 {
+  ${HAIR_CLIP}
   // the moustache is the beard's hair, a shade lighter; the fringe is scalp hair
   vec3 c = vStrandKind < 0.5 ? strandMelanin(hairMel[1]) : vStrandKind < 1.5 ? strandMelanin(mix(hairMel[1], hairMel[2], 0.45))
     : strandMelanin(hairMel[vStrandKind < 2.5 ? 0 : vStrandKind < 3.5 ? 3 : 4]);

@@ -27,6 +27,7 @@ import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 import { bodyForPreset, loadPreset } from './scenedebug/preset';
+import { chooseWear, needsBody, SLOTS } from './wardrobe';
 
 export type Metrics = {
   state: ConvState;
@@ -123,6 +124,9 @@ export function initApp(root: HTMLElement) {
   // Handle failures immediately for the body, while the scene loader reports them after the head is ready.
   const safePreset = preset.catch(() => null);
   const bodySetting = store.bool('body');
+  // the wardrobe: settings over the room's own (src/wardrobe.ts); the room follows the scene, live in the editor too
+  let room: string | null = null;
+  const wear = () => chooseWear(Object.fromEntries(SLOTS.map((k) => [k, store.str(k)])), room);
   const debug = store.bool('debug') === true;
   const mode = () => store.str('mode') as VoiceMode;
   const ui = renderShell(root);
@@ -135,8 +139,16 @@ export function initApp(root: HTMLElement) {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
-    body: bodySetting ?? safePreset.then((p) => bodyForPreset(null, p)),
+    body: bodySetting ?? safePreset.then((p) => bodyForPreset(null, p) || needsBody(chooseWear(Object.fromEntries(SLOTS.map((k) => [k, store.str(k)])), p?.scene.room))),
+    bodyForWear: bodySetting !== false,
   });
+  const dress = () => avatar.setWear(wear());
+  dress();
+  void safePreset.then((p) => {
+    room ??= p?.scene.room ?? null;
+    dress();
+  });
+  for (const k of SLOTS) store.on(k, dress);
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
   const applyMotion = () => {
@@ -683,7 +695,11 @@ export function initApp(root: HTMLElement) {
   const camEnv = envHost ? new CameraEnvControl(envHost, camera, cameraEnvConfigFrom(params), avatar.tier) : null;
   // scene presets and debug editor (src/scenedebug/, lazy chunk): the default scene, or ?scene= / ?preset= / ?env=;
   // the editor itself with ?scenedebug=1 or the ?debug=1 panel toggle
-  const sceneHost = { ...avatar.sceneDebugHost(), camEnv, settings: store, expressions: avatar.expressions, facePulls: avatar.facePulls, setPose: avatar.setPose };
+  const onRoom = (id: string | null) => {
+    room = id;
+    dress();
+  };
+  const sceneHost = { ...avatar.sceneDebugHost(), onRoom, camEnv, settings: store, expressions: avatar.expressions, facePulls: avatar.facePulls, setPose: avatar.setPose };
   let sceneDebug: Promise<import('./scenedebug').SceneDebug> | null = null;
   const openSceneDebug = (panel: boolean) => (sceneDebug ??= import('./scenedebug').then((m) => m.startSceneDebug(sceneHost, avatar.ready, params, panel, preset)));
   const sceneDebugOn = () => store.bool('scenedebug') === true;
@@ -981,7 +997,7 @@ export function initApp(root: HTMLElement) {
         `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
         `shading ${st.shading}`,
-        `head ${st.head}  body ${st.body}  morphs ${st.morphs}  cam ${st.camera}`,
+        `head ${st.head}  body ${st.body}  wear ${st.wear}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  vad ${voice.vadKind}${voice.vad.lastProb >= 0 ? ` p ${voice.vad.lastProb.toFixed(2)}` : ''}${scorer ? ` (load ${scorer.loadMs} ms, infer ${scorer.inferMs.toFixed(2)}/${scorer.worstMs.toFixed(1)} ms, lag ${Math.round(scorer.lagMs)} ms, stale ${voice.stale}${scorer.error ? ` ${scorer.error}` : ''})` : ''}  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms (from audio.end), filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
         `from end of speech: ${traceLine(metrics.turn)}`,

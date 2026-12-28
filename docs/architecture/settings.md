@@ -34,6 +34,10 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
 | `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
 | `?body=` | Upper body | bool | auto | reload | advanced | Auto: on in modelled rooms, off otherwise. Neck, shoulders and a plain T-shirt; needs /models/body.glb. |
+| `?outfit=` | Outfit | `tshirt` / `casual` / `suit` / `suit-tie` / `flight` / `bridge` / `doublet` / `royal` | auto | live | public | What he wears; anything but the T-shirt puts the upper body in. Auto: the room's own. |
+| `?hat=` | Hat | `none` / `cap` / `headset` / `cap-headset` / `beanie` / `beret` | auto | live | public | A hat or headset; the hair under it is not drawn. Auto: the room's own. |
+| `?glasses=` | Glasses | `none` / `aviator` | auto | live | public | Sunglasses that reflect the room. Auto: the room's own. |
+| `?wig=` | Wig | `none` / `white` / `grey` / `chestnut` / `black` | auto | live | public | A period wig instead of his own hair. Auto: the room's own. |
 | `?parallax=` | Room parallax | bool | on | live | public | In a room scene the view drifts a little (and toward the pointer), so the room has depth. Off with reduced motion. |
 | `?roomlight=` | Room brightness | number 0.2..1.5 (step 0.05) | auto | live | public | How bright the room behind him is (not the light on his face). Auto: 1. |
 | `?wind=` | Wind | `off` / `breeze` / `fan` / `custom` | `off` | live | public | Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset; moving one while Off switches to Custom. |

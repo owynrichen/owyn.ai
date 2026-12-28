@@ -19,9 +19,14 @@ import { setupLighting, studio, type ToneMap } from './lighting';
 import { bakeBody, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
-import { fetchBody, joinBody, parseBody, poseBody, skinHead, stillRing, type BodyParts } from './body';
+import { fetchBody, joinBody, neckRing, parseBody, poseBody, skinHead, stillRing, type BodyParts } from './body';
+import { setClip, type Clip, type ClipUniforms } from './hairclip';
+import { extrasOf, hangGarment, headPiece, loadPieces, type Piece } from './wear';
+import { needsBody, OUTFITS, PLAIN_WEAR, WIGS, type Wear } from './wardrobe';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
+/** hair covered by a wig's base: above his hairline and down to the nape (a plane, face mm) */
+const WIG_CLIP = [0, 0.83, -0.56, 36];
 
 export type AvatarOptions = {
   clay?: boolean | 'skin';
@@ -36,9 +41,11 @@ export type AvatarOptions = {
   tone?: ToneMap;
   /** the upper body under the head (src/body.ts) */
   body?: boolean | Promise<boolean>;
+  /** false: never put a body in just because what he wears needs one (?body=0) */
+  bodyForWear?: boolean;
 };
 
-export type AvatarStats = { fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
+export type AvatarStats = { wear: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
@@ -199,6 +206,16 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let bodyFile: Promise<ArrayBuffer> | null = null;
   let bodyFade = 1; // comes up from the dark, as it loads after the head
   const pivotRest = new THREE.Vector3();
+  // the wardrobe (src/wear.ts): what is wanted, what hangs on the head now, and the hair it covers
+  let wanted: Wear = { ...PLAIN_WEAR };
+  let worn = '';
+  let wearSeq = 0;
+  let garments: THREE.Group[] = [];
+  let headItems: THREE.Group[] = [];
+  let clip: Clip | null = null;
+  let headHair: { uniforms: object; setWig(w: { melanin: number[] } | null): void; setHat(plane: number[] | null): void } | null = null;
+  let unitNow = 0.001; // metres per face mm of the head shown
+  const view = new THREE.Matrix4();
   let eyes: Array<{ node: THREE.Object3D; base: THREE.Quaternion }> = [];
   const driver = new MouthDriver();
   /** the head has the face correctives of tools/blender/face_keys.py */
@@ -268,7 +285,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const res = await fetch(asset(url));
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
     if (version === 'v2') detailTex ??= loadDetail();
-    const showBody = await (opts.body ?? false);
+    const roomBody = await (opts.body ?? false);
+    const showBody = roomBody || (opts.bodyForWear !== false && needsBody(wanted));
     if (!showBody) bodyState = 'off';
     const saved = pullStore.get(modelOf(url));
     let edited: HeadPulls | null = null;
@@ -298,6 +316,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       });
     }
     dropBody();
+    dropWear();
+    headHair = hair;
     if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
     rigged = map.has('corrWorry');
     skinMaterial = null;
@@ -314,6 +334,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pulls = edited;
     headChanged();
     if (showBody) void addBody(seq);
+    else void dressUp();
     console.info(`${url} loaded: ${map.size} morph targets`);
   }
 
@@ -324,10 +345,106 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     body = null;
   }
 
+  function dropWear() {
+    wearSeq++;
+    for (const g of [...garments, ...headItems]) {
+      g.removeFromParent();
+      disposeModel(g);
+    }
+    garments = [];
+    headItems = [];
+    clip = null;
+    worn = '';
+  }
+
+  /** The body and what is on it at `k` of their colours: they come up from the dark. */
+  function fadeIn(k: number) {
+    for (const root of body ? [body.skin, body.shirt, ...garments] : [])
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh && m.userData.colour) (m.material as THREE.MeshStandardMaterial).color.copy(m.userData.colour as THREE.Color).multiplyScalar(k);
+      });
+  }
+
+  /** Runs `fn` with the head at rest (as it was fitted), whatever it is doing just now. */
+  function atRest<T>(fn: () => T): T {
+    const now = { p: pivot.position.clone(), q: pivot.quaternion.clone() };
+    pivot.position.copy(pivotRest);
+    pivot.quaternion.identity();
+    scene.updateMatrixWorld(true);
+    const out = fn();
+    pivot.position.copy(now.p);
+    pivot.quaternion.copy(now.q);
+    return out;
+  }
+
+  /** Puts on what is wanted (docs/art/wardrobe.md): all of it at once, when its files are there. */
+  async function dressUp() {
+    if (!morphs) return;
+    const seq = ++wearSeq, wear = { ...wanted };
+    const pieces = await loadPieces(wear, !!body);
+    if (seq !== wearSeq) return;
+    putOn(wear, pieces);
+  }
+
+  function putOn(wear: Wear, pieces: Piece[]) {
+    for (const g of [...garments, ...headItems]) {
+      g.removeFromParent();
+      disposeModel(g);
+    }
+    garments = [];
+    headItems = [];
+    clip = null;
+    const head = model.getObjectByName('head') as THREE.SkinnedMesh | undefined;
+    const frame = faceFrame(model);
+    atRest(() => {
+      if (!head || !frame) return;
+      const unit = (unitNow = (frame.ipd * head.getWorldScale(new THREE.Vector3()).x) / 60);
+      for (const p of pieces) {
+        if (p.garment) {
+          if (!body) continue;
+          const ring = neckRing(head);
+          if (!ring) continue;
+          const at = new THREE.Vector3(), mean = ring.reduce((s, v) => s.add(head.localToWorld(at.fromBufferAttribute(head.geometry.getAttribute('position'), v[0]!))), new THREE.Vector3()).divideScalar(ring.length);
+          const g = hangGarment(p, body, head, mean);
+          body.group.add(g);
+          garments.push(g);
+        } else {
+          const g = headPiece(p, eyeMid, unit);
+          headBone.add(g);
+          headItems.push(g);
+          const c = extrasOf(p).clip;
+          if (c && Object.keys(c).length) clip = c;
+        }
+      }
+    });
+    const wig = WIGS[wear.wig]?.melanin;
+    // under a wig his own hairline and nape go too
+    if (wig) clip = { plane: WIG_CLIP };
+    headHair?.setHat(wig ? null : clip?.plane ?? null);
+    headHair?.setWig(wig ? { melanin: wig } : null);
+    if (opts.clay === true) for (const g of headItems) g.traverse((o) => void (o.name === 'lens-shine' && (o.visible = false)));
+    if (body) body.shirt.visible = !(garments.length && OUTFITS[wear.outfit]!.hideShirt);
+    for (const g of [...garments, ...headItems]) {
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const soft = m.name.startsWith('lens');
+        if (version === 'v2' && !soft) m.castShadow = m.receiveShadow = true;
+        m.userData.colour ??= (m.material as THREE.MeshStandardMaterial).color.clone();
+      });
+    }
+    lighting.fitShadow(new THREE.Box3().setFromObject(model, true));
+    renderer.shadowMap.needsUpdate = true;
+    worn = Object.values(wear).join(' ');
+  }
+
   /** Puts the body under the head shown; without one (or one that doesn't fit) the page stays as it is. */
   async function addBody(seq: number) {
     try {
-      const parts = await parseBody(await (bodyFile ??= fetchBody()));
+      // with what he is to wear, so he never shows up in the wrong clothes first
+      const wear = { ...wanted }, ws = ++wearSeq;
+      const [parts, pieces] = await Promise.all([(bodyFile ??= fetchBody()).then(parseBody), loadPieces(wear, true)]);
       if (seq !== loadSeq) return;
       const head = model.getObjectByName('head') as THREE.SkinnedMesh;
       // joined at rest, whatever the head is doing just now
@@ -346,11 +463,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       pivot.position.copy(now.p);
       pivot.quaternion.copy(now.q);
+      if (ws === wearSeq) putOn(wear, pieces);
+      else void dressUp();
       bodyState = body ? 'on' : 'none';
       bodyFade = 0;
       if (body) {
         applyShading();
         for (const m of [body.skin, body.shirt]) m.userData.colour = (m.material as THREE.MeshStandardMaterial).color.clone();
+        fadeIn(0);
       } else console.info('the body does not fit this head');
     } catch (err) {
       bodyState = 'none';
@@ -622,8 +742,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       poseBody(body, pivot, pivotRest, q.setFromEuler(e.set(orbitPitch, orbitYaw, 0, 'YXZ')));
       if (bodyFade < 1) {
         bodyFade = Math.min(1, bodyFade + dt / 0.6);
-        for (const m of [body.skin, body.shirt]) (m.material as THREE.MeshStandardMaterial).color.copy(m.userData.colour as THREE.Color).multiplyScalar(bodyFade);
+        fadeIn(bodyFade);
       }
+    }
+    // what a hat or a wig covers, followed with the head
+    if (headHair) {
+      headBone.updateWorldMatrix(true, false);
+      camera.updateMatrixWorld();
+      setClip(headHair.uniforms as ClipUniforms, clip, view.multiplyMatrices(camera.matrixWorldInverse, headBone.matrixWorld), eyeMid, unitNow);
     }
     for (const { node, base } of eyes) {
       node.quaternion.copy(base).premultiply(q.setFromEuler(pose ? e.set(0, 0, 0) : e.set(-gp.eyePitch, gp.eyeYaw, 0, 'YXZ')));
@@ -709,9 +835,19 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     return { x: camera.position.x + ndcX * d * tanV * camera.aspect, y: camera.position.y + ndcY * d * tanV, z: camera.position.z };
   }
 
+  /** What he wears (src/wardrobe.ts); loads a body first if a garment needs one. */
+  function setWear(w: Wear) {
+    if (Object.entries(w).every(([k, v]) => wanted[k as keyof Wear] === v)) return;
+    wanted = { ...w };
+    if (!morphs) return; // loadHead dresses him
+    if (!body && bodyState !== 'loading' && opts.bodyForWear !== false && needsBody(wanted)) void loadHead(headUrlNow).catch((err) => console.info('wardrobe:', err));
+    else void dressUp();
+  }
+
   return {
     canvas: renderer.domElement,
     ready,
+    setWear,
     setVisemes,
     /** which lip-sync keys the head shown has */
     rig: (): Rig => rigOf((k) => !!morphs?.has(k)),
@@ -829,6 +965,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         pixelRatio: renderer.getPixelRatio(),
         head: morphs ? 'glb' : 'placeholder',
         body: bodyState,
+        wear: worn,
         shading: version === 'v1' ? 'v1' : `v2 ${tier}${autoTier ? ' (auto)' : ''} ${Object.entries(features()).filter(([, v]) => !v).map(([k]) => '-' + k).join(' ')}`,
         camera: camera.position.toArray().map((v) => +v.toFixed(3)).join(',') + ' fov ' + camera.fov + ' aspect ' + camera.aspect.toFixed(2),
       };

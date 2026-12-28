@@ -29,6 +29,8 @@ export type SceneDebugHost = {
   settings?: Settings;
   /** for rooms: the parallax sway, the point between his eyes, and a call before each frame is drawn */
   setRoomShown?: (on: boolean) => void;
+  /** the room changed (what he wears follows it, src/wardrobe.ts) */
+  onRoom?: (id: string | null) => void;
   eyePoint?: () => THREE.Vector3;
   onRender?: (fn: () => void) => void;
 };
@@ -366,6 +368,7 @@ export class SceneRuntime {
       this.lightRoom();
     }
     this.host.setRoomShown?.(!!id);
+    this.host.onRoom?.(id);
   }
 
   /** firelight on his face: the key and the warm rim follow the fire (null: back to the preset's) */
