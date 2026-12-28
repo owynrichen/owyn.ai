@@ -1,0 +1,104 @@
+// "Take me to the hangar", "put on the suit": whole utterances that change the room or what he wears. The names come
+// from the catalogues (config/rooms.json, config/wardrobe.json), so a new room or outfit is heard without a change
+// here; verbs, synonyms and lines are in config/commands.json.
+import registry from '../config/commands.json' with { type: 'json' };
+import rooms from '../config/rooms.json' with { type: 'json' };
+import wardrobe from '../config/wardrobe.json' with { type: 'json' };
+import { commandNorm, saidForms } from './command-registry.ts';
+import type { SceneChange } from './protocol.ts';
+
+type Slot = keyof NonNullable<SceneChange['wear']>;
+type Entry = { name?: string; names?: string[]; bare?: string[]; line?: string };
+
+const cfg = registry.scenes;
+const lines = registry.lines;
+const roomCfg = cfg.rooms as Record<string, Entry>;
+const wearCfg = cfg.wear as Record<string, Entry>;
+const SLOTS: readonly Slot[] = ['outfit', 'hat', 'glasses', 'wig'];
+const NONE: Record<Slot, string> = { outfit: 'tshirt', hat: 'none', glasses: 'none', wig: 'none' };
+
+/** the start of a catalogue label: "Music studio (modelled): ..." is "music studio" */
+const head = (label: string) => label.split(/[(:,]| with /)[0]!.trim();
+const words = (id: string) => id.replace(/[-_]/g, ' ');
+
+/** how each room may be called -> its id */
+const ROOM_NAMES = new Map<string, string>();
+for (const [id, r] of Object.entries(rooms as Record<string, { label: string }>))
+  for (const n of [words(id), head(r.label), ...(roomCfg[id]?.names ?? [])]) ROOM_NAMES.set(commandNorm(n), id);
+const BARE = new Map<string, string>();
+for (const [id, r] of Object.entries(roomCfg)) if (Object.hasOwn(rooms, id)) for (const n of r.bare ?? []) BARE.set(commandNorm(n), id);
+
+/** how each thing to wear may be called -> [slot, id]. The config's synonyms win over catalogue names */
+const WEAR_NAMES = new Map<string, [Slot, string]>();
+for (const slot of SLOTS)
+  for (const [id, item] of Object.entries(wardrobe[slot] as Record<string, { label: string }>)) {
+    if (id === 'none') continue;
+    for (const n of slot === 'wig' ? [`${words(id)} wig`] : [words(id), head(item.label)]) WEAR_NAMES.set(commandNorm(n), [slot, id]);
+  }
+for (const [key, e] of Object.entries(wearCfg)) {
+  const [slot, id] = key.split(':') as [Slot, string];
+  if (Object.hasOwn(wardrobe[slot], id)) for (const n of e.names ?? []) WEAR_NAMES.set(commandNorm(n), [slot, id]);
+}
+
+export type SceneCommand = {
+  id: 'room' | 'wear';
+  /** absent: nothing to change, only the line */
+  change?: SceneChange;
+  say: string;
+};
+
+const fill = (line: string, name: string) => line.replace('{name}', name);
+const roomCommand = (id: string): SceneCommand => {
+  const e = roomCfg[id];
+  return { id: 'room', change: { room: id }, say: e?.line ?? fill(lines.room, e?.name ?? head((rooms as Record<string, { label: string }>)[id]!.label).toLowerCase()) };
+};
+const wearCommand = (slot: Slot, id: string, spoken: string): SceneCommand => ({
+  id: 'wear',
+  change: { wear: { [slot]: id } },
+  say: fill(lines.wear, wearCfg[`${slot}:${id}`]?.name ?? `the ${spoken}`),
+});
+
+/** what follows one of `verbs` at the start of the utterance, longest verb first */
+function after(said: string, verbs: string[]): string[] {
+  return verbs
+    .map(commandNorm)
+    .filter((v) => said.startsWith(`${v} `))
+    .map((v) => said.slice(v.length + 1));
+}
+
+/** `outfit`: what he wears now (as the client reported it), for "take off the tie" */
+function takeOff(what: string, outfit: string | undefined): SceneCommand | null {
+  if (what === 'tie') return outfit === 'suit' ? { id: 'wear', change: { wear: { outfit: 'suit-open' } }, say: lines.takeOff } : { id: 'wear', say: lines.noTie };
+  const slot = (cfg.off as Record<string, Slot>)[what] ?? WEAR_NAMES.get(what)?.[0];
+  return slot ? { id: 'wear', change: { wear: { [slot]: NONE[slot] } }, say: lines.takeOff } : null;
+}
+
+/** The change a whole utterance asks for, or null: one that only mentions a room or a garment is an ordinary turn. */
+export function matchScene(text: string, outfit?: string): SceneCommand | null {
+  for (const said of saidForms(text)) {
+    if (cfg.default.some((p) => commandNorm(p) === said)) return { id: 'room', change: { room: 'default' }, say: lines.roomDefault };
+    if (cfg.plain.some((p) => commandNorm(p) === said)) return { id: 'room', change: { room: 'plain' }, say: lines.roomPlain };
+    const bare = BARE.get(said);
+    if (bare) return roomCommand(bare);
+    // "go under the bridge": the verb "go" leaves "under bridge", a name of its own
+    for (const rest of after(said, cfg.roomVerbs)) {
+      const room = ROOM_NAMES.get(rest);
+      if (room) return roomCommand(room);
+    }
+    // "take off" before "take me": both start a command, only one is about clothes
+    for (const rest of after(said, cfg.offVerbs)) {
+      const c = takeOff(rest, outfit);
+      if (c) return c;
+    }
+    const around = /^(take|put) (.+) (off|on)$/.exec(said);
+    if (around?.[1] === 'take' && around[3] === 'off') {
+      const c = takeOff(around[2]!, outfit);
+      if (c) return c;
+    }
+    for (const rest of [...after(said, cfg.wearVerbs), ...(around?.[1] === 'put' && around[3] === 'on' ? [around[2]!] : [])]) {
+      const item = WEAR_NAMES.get(rest);
+      if (item) return wearCommand(item[0], item[1], rest);
+    }
+  }
+  return null;
+}

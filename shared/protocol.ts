@@ -37,6 +37,12 @@ export const MAX_PICTURE_SIDE = 512;
 export const VISION_CANCEL_REASONS = ['declined', 'timeout', 'no_camera', 'no_detector'] as const;
 export type VisionCancelReason = (typeof VISION_CANCEL_REASONS)[number];
 
+/**
+ * A change asked for by voice. `room`: an id in config/rooms.json, or `default` / `plain` (no room); it brings the
+ * room's own clothes. `wear`: ids in config/wardrobe.json, over the room's own for this visit.
+ */
+export type SceneChange = { room?: string; wear?: Partial<Record<'outfit' | 'hat' | 'glasses' | 'wig', string>> };
+
 export const CALIBRATION_RESULTS = ['ok', 'no_face', 'unsteady', 'kept'] as const;
 export type CalibrationResult = (typeof CALIBRATION_RESULTS)[number];
 
@@ -46,8 +52,9 @@ export type ClientMessage =
    * (additive): this client can ask for consent, cover faces and send one picture; without it no `vision.request` comes.
    * `device` (additive): `camera` = this client can turn a camera on and off by voice; without it no camera command
    * comes. `kiosk` = an installation. `calibrate` = it can calibrate eye contact when asked (`eye_contact`).
+   * `scenes` = it can change the room and what he wears when asked (`scene`).
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean } }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -79,6 +86,8 @@ export type ClientMessage =
    * an absent id means unknown. The server may adjust his manner to them; ids it doesn't know do nothing.
    */
   | { type: 'scene'; outfit?: string; scene?: string }
+  /** additive: the room asked for by `ui.command scene` couldn't be shown; he says so. Sent at most once per request */
+  | { type: 'scene.failed' }
   /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
   | { type: 'vision.ask' }
   /**
@@ -160,8 +169,9 @@ export type ServerMessage =
    * `camera_on` / `camera_off` (only to a `device.camera` client, additive): a short spoken confirmation follows.
    * `eye_contact` (only to a `device.calibrate` client): he asks for a look into his eyes; the client turns the camera
    * on if needed, calibrates once he has said it, and answers `calibration.result`.
+   * `scene` (only to a `device.scenes` client, with `change`): switch the room or clothes; a spoken line follows.
    */
-  | { type: 'ui.command'; command: UiCommand }
+  | { type: 'ui.command'; command: UiCommand; change?: SceneChange }
   | { type: 'reply.text.delta'; text: string }
   | { type: 'reply.text.done'; text: string }
   | { type: 'audio.start'; mimeType: string; sampleRate: number }
@@ -242,7 +252,7 @@ export type VoiceTuning = {
   serverEndpoint?: boolean;
 };
 
-export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact';
+export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

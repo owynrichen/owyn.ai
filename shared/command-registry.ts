@@ -11,6 +11,8 @@ export type CommandContext = {
   kiosk: boolean;
   /** this client can calibrate eye contact by voice: it has a camera and, on a kiosk, was set to allow it */
   eyeContact: boolean;
+  /** this client can change rooms and outfits when asked (on a kiosk, unless set otherwise) */
+  scenes: boolean;
 };
 
 export type Command = { id: string; phrases: string[]; description: string; requires: string[]; example?: string };
@@ -19,7 +21,7 @@ export const COMMANDS: Command[] = registry.commands;
 export const COMMAND_LINES = registry.lines;
 
 export function availableCommands(ctx: CommandContext): Command[] {
-  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
+  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, scenes: ctx.scenes, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
   return COMMANDS.filter((c) => c.requires.every((r) => has[r] === true));
 }
 
@@ -34,22 +36,27 @@ export function helpNote(ctx: CommandContext): string {
 export type Intent = 'eye_contact' | 'camera_on' | 'camera_off' | 'help';
 const INTENTS: readonly string[] = ['eye_contact', 'camera_on', 'camera_off', 'help'] satisfies Intent[];
 
-const LEAD = /^(?:(?:so|well|and|hi|hello|alright|right|then|can you|could you|will you|would you|go ahead and|just) )+/;
+const LEAD = /^(?:(?:so|well|and|hi|hello|alright|right|then|can you|could you|can we|could we|will you|would you|go ahead and|just) )+/;
 const TAIL = /(?: (?:here|there|then|today|for me|again|thanks|thank you|buddy|man))+$/;
 // light fuzziness: articles don't matter, and only "camera" has known spellings (a general edit distance would turn
 // "stop cooking" into "stop looking")
-const norm = (t: string) =>
+export const commandNorm = (t: string) =>
   normalizePhrase(t.replace(/(\w)['’](\w)/g, '$1$2'))
     .split(' ')
-    .filter((w) => !['the', 'your', 'my', 'a'].includes(w))
+    .filter((w) => !['the', 'your', 'my', 'a', 'an'].includes(w))
     .join(' ')
     .replace(/\b(?:web cam|webcam|camara|camra|cam)\b/g, 'camera');
 
+/** A whole utterance as it may be compared: as said, and without a leading "can you" or a trailing "please". */
+export function saidForms(text: string): string[] {
+  const t = commandNorm(text);
+  return t ? [...new Set([t, t.replace(LEAD, ''), t.replace(TAIL, ''), t.replace(LEAD, '').replace(TAIL, '')])] : [];
+}
+
 /** The command a whole utterance asks for, or null: one that only mentions the camera is an ordinary turn. */
 export function matchIntent(text: string, ctx: CommandContext): Intent | null {
-  const t = norm(text);
-  if (!t) return null;
-  const said = new Set([t, t.replace(LEAD, ''), t.replace(TAIL, ''), t.replace(LEAD, '').replace(TAIL, '')]);
-  const hit = availableCommands(ctx).find((c) => INTENTS.includes(c.id) && c.phrases.some((p) => said.has(norm(p))));
+  const said = new Set(saidForms(text));
+  if (!said.size) return null;
+  const hit = availableCommands(ctx).find((c) => INTENTS.includes(c.id) && c.phrases.some((p) => said.has(commandNorm(p))));
   return (hit?.id as Intent | undefined) ?? null;
 }

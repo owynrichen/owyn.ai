@@ -150,7 +150,8 @@ export class SceneRuntime {
     });
   }
 
-  async apply(p: Preset) {
+  /** `keepCamera`: as for setEnv, for a change the visitor asked for */
+  async apply(p: Preset, keepCamera = false) {
     p = clone(p);
     this.name = p.name;
     this.solo = null;
@@ -165,7 +166,7 @@ export class SceneRuntime {
     this.backdrops = p.scene.backdrops;
     this.syncBackdrops();
     this.setTone(p.tone);
-    await Promise.all([this.setEnv(p.env, p.scene.background), this.setRoom(p.scene.room ?? null)]);
+    await Promise.all([this.setEnv(p.env, p.scene.background, keepCamera), this.setRoom(p.scene.room ?? null)]);
     this.onChange();
   }
 

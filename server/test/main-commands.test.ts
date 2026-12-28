@@ -108,3 +108,51 @@ describe('voice commands', () => {
     expect(fakes.llmCalls.at(-1)![0]!.content).toContain('what do you see');
   });
 });
+
+describe('rooms and outfits by voice', () => {
+  const change = (got: ServerMessage[]) => got.flatMap((m) => (m.type === 'ui.command' ? [m.change] : []));
+  const scenes = { device: { scenes: true } };
+
+  it('sends the change with a fixed line, without the LLM, and logs only the id', async () => {
+    const fakes = createFakes();
+    s = await startServer({ TURNS_PER_MINUTE: '30' }, fakes);
+    const c = await s.session(scenes);
+    let got = await c.turn('Take me to the hangar');
+    expect(change(got)).toEqual([{ room: 'hangar' }]);
+    expect(said(got)).toBe('Off to the hangar.');
+    expect(said(await c.turn('take off the tie'))).toBe("I'm not wearing a tie.");
+    c.send({ type: 'scene', outfit: 'suit', scene: 'study' });
+    expect(change(await c.turn('take off the tie'))).toEqual([{ wear: { outfit: 'suit-open' } }]);
+    expect(change(await c.turn('put on your sunglasses'))).toEqual([{ wear: { glasses: 'aviator' } }]);
+    expect(fakes.llmCalls).toHaveLength(0);
+    expect(s.logs.join('\n')).toContain('command room');
+    expect(s.logs.join('\n')).toContain('command wear');
+    expect(s.logs.join('\n')).not.toContain('hangar');
+  });
+
+  it('says so once when the room could not be shown', async () => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    const c = await s.session(scenes);
+    c.send({ type: 'scene.failed' }); // nothing asked: ignored
+    await c.turn('go under the bridge');
+    const from = c.messages.length;
+    c.send({ type: 'scene.failed' });
+    await c.next('turn.end');
+    c.send({ type: 'scene.failed' });
+    expect(said(c.messages.slice(from))).toBe(COMMAND_LINES.sceneFailed);
+    await c.turn('hello');
+    expect(c.messages.filter((m) => m.type === 'reply.text.done')).toHaveLength(3);
+  });
+
+  it('tells help about them, and leaves a client without scenes to ordinary talk', async () => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    await (await s.session(scenes)).turn('what can you do');
+    expect(fakes.llmCalls[0]![0]!.content).toContain('take me to the hangar');
+    const got = await (await s.session()).turn('take me to the hangar');
+    expect(change(got)).toEqual([]);
+    expect(fakes.llmCalls).toHaveLength(2);
+    expect(fakes.llmCalls[1]![0]!.content).not.toContain('Off to the');
+  });
+});

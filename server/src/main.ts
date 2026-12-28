@@ -21,6 +21,7 @@ import { FailoverTTS } from './engines/failover-tts.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import { COMMAND_LINES, helpNote, matchIntent, type CommandContext } from '../../shared/command-registry.ts';
+import { matchScene } from '../../shared/scene-commands.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp, limitKey } from './guard/client-ip.ts';
 import { createContain, ERROR_SCOPES, installProcessGuards, type ErrorScope } from './guard/contain.ts';
@@ -359,6 +360,8 @@ function fixHeard(text: string, source: 'stream' | 'batch') {
 }
 /** how long after `eye_contact` its result is taken (the permission tap included) */
 const CALIBRATION_MS = 90_000;
+/** how long after a room change its failure is taken */
+const SCENE_MS = 90_000;
 const phrases = {
   reveal: config.commands.reveal.length ? config.commands.reveal : DEFAULT_REVEAL_PHRASES,
   hide: config.commands.hide.length ? config.commands.hide : DEFAULT_HIDE_PHRASES,
@@ -431,7 +434,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
   // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
-  let device = { camera: false, kiosk: false, eyeContact: false };
+  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false };
+  // until when the client may report that the room asked for didn't load (single use)
+  let sceneUntil = 0;
   // until when the client may report the calibration it was asked for (single use); 0 = not asked
   let calibrationUntil = 0;
   let cameraState = { on: false, granted: false };
@@ -489,7 +494,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   };
   const speculate = (st: Stream, transcript: string) => {
     const c = config.speculation;
-    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || asksToLook(transcript)) return;
+    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || sceneOf(transcript) || asksToLook(transcript)) return;
     const now = Date.now();
     while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
     if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
@@ -678,7 +683,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
-      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true };
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -726,6 +731,11 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       startTurn({ text: '', say: COMMAND_LINES[`calibrate_${msg.result}`], quiet: true });
     } else if (msg.type === 'scene') {
       around = sceneIds(msg);
+    } else if (msg.type === 'scene.failed') {
+      if (performance.now() > sceneUntil) return;
+      sceneUntil = 0;
+      console.log(`session ${sessionId.slice(0, 8)} scene failed`);
+      startTurn({ text: '', say: COMMAND_LINES.sceneFailed, quiet: true });
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'vision.ask') {
@@ -785,6 +795,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   const asksToLook = (text: string) => (canLook ? lookRequest(text) : null);
   const commandContext = (): CommandContext => ({ ...device, vision: canLook });
   const intentOf = (text: string) => matchIntent(text, commandContext());
+  const sceneOf = (text: string) => (device.scenes ? matchScene(text, around.outfit) : null);
 
   /** the line to say instead of looking, when a limit is reached */
   function lookRefusal(): string | null {
@@ -1057,6 +1068,15 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         if (cameraState.on) return answer({ say: COMMAND_LINES.cameraAlreadyOn });
         send({ type: 'ui.command', command: 'camera_on' });
         return answer({ say: cameraState.granted ? COMMAND_LINES.cameraStarting : COMMAND_LINES.cameraTap });
+      }
+      const scene = sceneOf(text);
+      if (scene) {
+        console.log(`session ${sessionId.slice(0, 8)} command ${scene.id}`);
+        if (scene.change) {
+          if (scene.change.room) sceneUntil = performance.now() + SCENE_MS;
+          send({ type: 'ui.command', command: 'scene', change: scene.change });
+        }
+        return answer({ say: scene.say });
       }
       if (wants) {
         const say = requestPicture(text, wants.readText);

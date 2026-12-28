@@ -404,6 +404,25 @@ works on this device.
   prompt without one. The tap opens the browser's own prompt; the "camera on" light and refusal help are as for the
   toggle.
 - **Camera off** ("turn off the camera", "stop looking"): at once. Not on the kiosk.
+- **Rooms** ("take me to the hangar", "let's go to the study", "under the bridge", "back to normal", "back to plain")
+  and **what he wears** ("put on the suit", "dress as a clown", "take off the tie", "put your sunglasses on"), see
+  below.
+
+### Rooms and outfits by voice
+
+`shared/scene-commands.ts` builds the names from the catalogues, so a new room in `config/rooms.json` or a new item in
+`config/wardrobe.json` is heard without code: its id, and the start of its label. Verbs, synonyms, bare names that are
+a command on their own ("Rembrandt") and the lines he says are `scenes` and `lines` in `config/commands.json`. The
+whole utterance must be a verb and a name, so "have you been to a circus?" or "do you wear sunglasses?" are talk. A new
+room also needs a built-in preset that shows it (`presetForRoom` in `preset.ts`; a test checks each room has one).
+
+The server sends `ui.command scene` with the change and says the line at once, which covers the room's files loading
+(they are fetched when first asked for). The page applies the room's preset (keeping the camera-lit environment as
+it is) and reports the new scene and outfit, so his manner follows
+([outfit and scene](session-protocol.md#outfit-and-scene)). A new room brings its own clothes; clothes asked for by
+voice last until the next room change and are never saved. A choice made in the settings or the URL still wins. If a
+room doesn't load, the old scene and clothes come back and he says so (`scene.failed`). Every quality tier gets every
+room. On the kiosk this is on unless `?kioskscenes=0`; a change lasts until the page reloads.
 
 ## Settings (`src/settings/`)
 

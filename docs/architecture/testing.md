@@ -65,7 +65,7 @@ the panel and Settings open, a typed turn shows captions and moves the mouth, th
 a console error. `e2e/vision.e2e.ts` runs the real face-covering models on a generated face: the face is gone, the bytes shown are the bytes approved, nothing goes to another
 site, and each missing model means no picture.
 `e2e/commands.e2e.ts` says "turn on your camera" to the real server with fake models, taps "Allow camera", then turns
-it off by words. `e2e/look.e2e.ts` goes from "What do you see?" to the answer: the real page, face
+it off by words; it also asks for the hangar and the suit and checks what the page reports. `e2e/look.e2e.ts` goes from "What do you see?" to the answer: the real page, face
 covering and server with fake models (`server/test/harness`), and a camera that shows the generated face. The picture that arrives is the one shown, with the face covered. Its page draws no 3D: software
 WebGL would keep the detectors waiting. Ports 8300 (`OWYN_E2E_PORT`) and the next two. The CI `browser` job runs it; `image` waits for it.
 

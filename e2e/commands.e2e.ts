@@ -34,20 +34,50 @@ afterAll(async () => {
   await server?.stop();
 });
 
-describe('voice commands', { timeout: 120_000 }, () => {
+/** a browser that hasn't granted the camera yet (the fake UI says it has); no drawing, software GL is slow */
+const quiet = () => {
+  navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
+  const real = window.setTimeout;
+  window.requestAnimationFrame = (fn) => real(() => fn(performance.now()), 250);
+  const gl = WebGL2RenderingContext.prototype;
+  gl.drawElements = gl.drawArrays = gl.drawElementsInstanced = gl.drawArraysInstanced = () => {};
+};
+
+describe('voice commands', { timeout: 400_000 }, () => {
+  it('changes the room and the outfit, and tells the server', async () => {
+    const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
+    const errors: string[] = [];
+    const sent: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('websocket', (ws) => ws.on('framesent', (f) => sent.push(String(f.payload))));
+    page.setDefaultTimeout(90_000);
+    await page.addInitScript(quiet);
+    const files: string[] = [];
+    page.on('request', (r) => files.push(r.url()));
+    await page.goto(`${base}?clay=skin&mode=off&tier=low&captions=1&preset=plain`, { timeout: 90_000 });
+    await page.click('#start-btn:not([disabled])');
+    await page.waitForSelector('#intro', { state: 'detached' });
+    const say = async (text: string) => {
+      if (await page.isHidden('#panel')) await page.keyboard.press('`');
+      await page.fill('#user-input', text);
+      await page.click('#ask-btn');
+    };
+    await say('Take me to the hangar');
+    await expect.poll(() => sent.some((s) => s.includes('"scene":"hangar"') && s.includes('"outfit":"flight"')), { timeout: 120_000 }).toBe(true);
+    expect(files.some((u) => u.includes('/scenes/rooms/hangar.glb'))).toBe(true);
+    await say('Put on the suit');
+    await expect.poll(() => sent.some((s) => s.includes('"outfit":"suit"') && s.includes('"scene":"hangar"')), { timeout: 120_000 }).toBe(true);
+    await expect.poll(() => fakes.spoken.join(' ')).toContain('Off to the hangar.');
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+
   it('turns the camera on with one tap, then off by words alone, and asks for eye contact', async () => {
     const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
     const errors: string[] = [];
-    // a browser that hasn't granted the camera yet (the fake UI says it has); no drawing, software GL is slow
-    await page.addInitScript(() => {
-      navigator.permissions.query = async () => ({ state: 'prompt' }) as PermissionStatus;
-      const real = window.setTimeout;
-      window.requestAnimationFrame = (fn) => real(() => fn(performance.now()), 250);
-      const gl = WebGL2RenderingContext.prototype;
-      gl.drawElements = gl.drawArrays = gl.drawElementsInstanced = gl.drawArraysInstanced = () => {};
-    });
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${base}?clay=skin&mode=off&tier=low&captions=1&preset=plain`);
+    page.setDefaultTimeout(90_000);
+    await page.addInitScript(quiet);
+    await page.goto(`${base}?clay=skin&mode=off&tier=low&captions=1&preset=plain`, { timeout: 90_000 });
     await page.click('#start-btn:not([disabled])');
     await page.waitForSelector('#intro', { state: 'detached' });
     const say = async (text: string) => {
@@ -66,7 +96,7 @@ describe('voice commands', { timeout: 120_000 }, () => {
     await say('Look at me');
     await page.getByRole('button', { name: 'Allow camera' }).click();
     // the speech engine gets a long line in pieces
-    await expect.poll(() => fakes.spoken.join(' '), { timeout: 60_000 }).toContain(COMMAND_LINES.calibrate_no_face);
+    await expect.poll(() => fakes.spoken.join(' '), { timeout: 120_000 }).toContain(COMMAND_LINES.calibrate_no_face);
     expect(await page.evaluate(() => localStorage.getItem('owyn.camera.calibration'))).toBeNull();
     expect(fakes.llmCalls).toHaveLength(0);
     expect(errors).toEqual([]);

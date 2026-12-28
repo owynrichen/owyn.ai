@@ -11,7 +11,50 @@
     "calibrate_ok": "Got you.",
     "calibrate_no_face": "I couldn't find your face, so I've left things as they were.",
     "calibrate_unsteady": "You moved or looked away, so I've left things as they were. Ask me again any time.",
-    "calibrate_kept": "That reading looked off, so I'm keeping what I had."
+    "calibrate_kept": "That reading looked off, so I'm keeping what I had.",
+    "room": "Off to the {name}.",
+    "roomPlain": "Back to the plain backdrop.",
+    "roomDefault": "Back to normal.",
+    "wear": "Sure, {name} it is.",
+    "takeOff": "Done.",
+    "noTie": "I'm not wearing a tie.",
+    "sceneFailed": "I couldn't get that to load here, so we'll stay put."
+  },
+  "scenes": {
+    "roomVerbs": ["take me to", "take us to", "take me", "take us", "lets go to", "lets go", "go to", "go", "go back to", "head to", "switch to", "change to", "move to", "change room to", "switch room to", "show me", "bring me to"],
+    "wearVerbs": ["put on", "wear", "dress as", "dress up as", "dress like", "change into", "switch to", "try on", "put on some"],
+    "offVerbs": ["take off", "remove", "lose", "ditch"],
+    "rooms": {
+      "musicstudio": { "names": ["music studio", "studio", "music room"] },
+      "study": { "names": ["study", "library", "office"] },
+      "hangar": { "names": ["hangar", "airplane hangar", "plane"] },
+      "bridge": { "name": "bridge", "names": ["bridge", "under bridge"], "bare": ["under the bridge"], "line": "Off under the bridge." },
+      "rembrandt": { "name": "Rembrandt corner", "names": ["rembrandt", "rembrandt corner", "rembrandt room"], "bare": ["rembrandt"] },
+      "royal": { "name": "royal portrait", "names": ["royal portrait", "royal", "royal room", "throne room"], "bare": ["royal portrait"] },
+      "circus": { "names": ["circus", "big top"], "bare": ["the circus"] }
+    },
+    "default": ["back to normal", "go back to normal", "go back to the normal room", "back to the normal room", "normal room"],
+    "plain": ["back to plain", "go back to plain", "plain background", "plain backdrop", "plain room", "switch to plain", "go plain"],
+    "wear": {
+      "outfit:tshirt": { "name": "the T-shirt", "names": ["t shirt", "tshirt", "tee shirt"] },
+      "outfit:casual": { "name": "the casual look", "names": ["casual", "casual clothes", "denim shirt", "overshirt", "something casual"] },
+      "outfit:suit": { "name": "the suit", "names": ["suit", "suit and tie", "tie"] },
+      "outfit:suit-open": { "name": "the suit, no tie", "names": ["suit without tie", "suit with no tie", "open collar"] },
+      "outfit:flight": { "name": "the flight jacket", "names": ["flight jacket", "leather jacket", "leather flight jacket", "bomber jacket"] },
+      "outfit:bridge": { "name": "the layers", "names": ["layers", "worn layers", "warm layers"] },
+      "outfit:doublet": { "name": "the doublet", "names": ["doublet"] },
+      "outfit:royal": { "name": "the ermine", "names": ["ermine", "royal robes", "royal coat", "robes"] },
+      "outfit:clown": { "name": "the clown outfit", "names": ["clown", "clown suit", "clown outfit", "clown costume"] },
+      "hat:cap": { "name": "the cap", "names": ["cap", "pilots cap", "pilot cap", "hat"] },
+      "hat:headset": { "name": "the headset", "names": ["headset", "aviation headset"] },
+      "glasses:aviator": { "name": "the sunglasses", "names": ["sunglasses", "aviators", "aviator sunglasses", "shades", "glasses"] },
+      "wig:white": { "name": "the wig", "names": ["wig", "white wig", "powdered wig"] },
+      "wig:clown": { "name": "the clown wig", "names": ["clown wig", "rainbow wig"] },
+      "wig:clown-red": { "name": "the red wig", "names": ["red wig", "red clown wig"] },
+      "wig:clown-blue": { "name": "the blue wig", "names": ["blue wig", "blue clown wig"] },
+      "wig:clown-green": { "name": "the green wig", "names": ["green wig", "green clown wig"] }
+    },
+    "off": { "tie": "outfit", "jacket": "outfit", "coat": "outfit", "suit": "outfit", "costume": "outfit", "hat": "hat", "wig": "wig", "glasses": "glasses" }
   },
   "commands": [
     {
@@ -37,6 +80,18 @@
       "phrases": ["what do you see", "what am I wearing"],
       "description": "takes one picture, with every face covered, that you approve before it is sent",
       "requires": ["vision"]
+    },
+    {
+      "id": "room",
+      "phrases": ["take me to the hangar", "let's go to the study"],
+      "description": "changes the room he's in (hangar, study, music studio, under the bridge, Rembrandt, royal portrait and more; \"back to normal\" returns)",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "wear",
+      "phrases": ["put on the suit", "take off the hat"],
+      "description": "changes what he wears (suit, flight jacket, clown outfit, hats, sunglasses, wigs)",
+      "requires": ["scenes"]
     },
     {
       "id": "help",

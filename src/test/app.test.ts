@@ -27,6 +27,7 @@ const h = vi.hoisted(() => ({
   scorer: null as any,
   plot: null as any,
   cover: null as any,
+  roomError: false,
 }));
 
 vi.mock('../avatar', () => ({
@@ -146,7 +147,16 @@ vi.mock('../windviz', () => ({
 }));
 
 vi.mock('../scenedebug', () => ({
-  startSceneDebug: vi.fn(async () => (h.sceneDebug = { setPanel: vi.fn() })),
+  startSceneDebug: vi.fn(async (host: any) => {
+    const runtime = {
+      snapshot: vi.fn(() => ({ name: 'before' })),
+      apply: vi.fn(async (p: any) => {
+        if (h.roomError && p.name !== 'before') throw new Error('no room files');
+        host.onRoom(p.scene?.room ?? null);
+      }),
+    };
+    return (h.sceneDebug = { setPanel: vi.fn(), runtime });
+  }),
 }));
 
 vi.mock('../vision', async (actual) => ({
@@ -247,7 +257,7 @@ beforeEach(() => {
   now = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   vi.spyOn(console, 'info').mockImplementation(() => {});
-  Object.assign(h, { camDebug: null, marker: null, env: null, windViz: null, scorer: null, plot: null, sceneDebug: null, mic: null, micError: false });
+  Object.assign(h, { camDebug: null, marker: null, env: null, windViz: null, scorer: null, plot: null, sceneDebug: null, mic: null, micError: false, roomError: false });
   voiceConfig = undefined;
   visionOn = false;
   manifestOk = true;
@@ -1196,7 +1206,7 @@ describe('voice commands', () => {
 
   it('lists what works here in About, and tells the server about the camera', async () => {
     await begin('?mic=off');
-    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true });
+    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true });
     expect($('voice-commands').textContent).toContain('turn on your camera');
     expect($('voice-commands').textContent).not.toContain('what do you see');
     expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
@@ -1263,8 +1273,45 @@ describe('voice commands', () => {
 
   it('a kiosk keeps its calibration unless set otherwise', async () => {
     await begin('?mic=off&kiosk=1');
-    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false });
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: true });
     expect($('voice-commands').textContent).not.toContain('make eye contact');
   });
 
+});
+
+describe('rooms and outfits by voice', () => {
+  const change = (c: object) => server({ type: 'ui.command', command: 'scene', change: c });
+  const outfit = () => h.avatar.setWear.mock.lastCall[0];
+
+  it('wears what was asked for this visit, and a new room brings its own clothes', async () => {
+    await begin('?mic=off');
+    change({ wear: { outfit: 'suit' } });
+    await tick();
+    expect(outfit().outfit).toBe('suit');
+    expect(h.session.sent.at(-1)).toEqual({ type: 'scene', outfit: 'suit' });
+    expect(localStorage.getItem('owyn:settings') ?? '').not.toContain('suit');
+    change({ room: 'hangar' });
+    await tick();
+    expect(outfit().outfit).toBe('flight');
+    expect(h.session.sent.at(-1)).toEqual({ type: 'scene', outfit: 'flight', scene: 'hangar' });
+    change({ room: 'default' });
+    await tick();
+    expect(outfit().outfit).toBe('tshirt');
+  });
+
+  it('a room that does not load leaves things as they were, and says so', async () => {
+    await begin('?mic=off');
+    change({ wear: { outfit: 'suit' } });
+    h.roomError = true;
+    change({ room: 'hangar' });
+    await tick(500);
+    expect(outfit().outfit).toBe('suit');
+    expect(h.session.sent.at(-1)).toEqual({ type: 'scene.failed' });
+  });
+
+  it('can be turned off for a kiosk', async () => {
+    await begin('?mic=off&kiosk=1&kioskscenes=0');
+    expect(h.session.device.scenes).toBe(false);
+    expect($('voice-commands').textContent).not.toContain('take me to the hangar');
+  });
 });

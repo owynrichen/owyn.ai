@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { availableCommands, helpNote, matchIntent, type CommandContext } from '../../shared/command-registry';
+import { matchScene } from '../../shared/scene-commands';
+import { presetForRoom } from '../scenedebug/preset';
+import { ROOMS } from '../scenedebug/rooms';
+import { HATS, OUTFITS, WIGS } from '../wardrobe';
 
-const web: CommandContext = { camera: true, vision: false, kiosk: false, eyeContact: true };
+const web: CommandContext = { camera: true, vision: false, kiosk: false, eyeContact: true, scenes: true };
 
 describe('voice command intents', () => {
   it.each([
@@ -45,7 +49,7 @@ describe('voice command intents', () => {
 
   it('offers only what works on the device and deployment', () => {
     const ids = (ctx: Partial<CommandContext>) => availableCommands({ ...web, ...ctx }).map((c) => c.id);
-    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'help', 'controls_show', 'controls_hide', 'interrupt']);
+    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'room', 'wear', 'help', 'controls_show', 'controls_hide', 'interrupt']);
     expect(ids({ camera: false })).not.toContain('camera_on');
     expect(ids({ vision: true })).toContain('look');
     expect(ids({ kiosk: true })).not.toContain('camera_off');
@@ -57,5 +61,75 @@ describe('voice command intents', () => {
     expect(matchIntent('look at me', { ...web, eyeContact: false })).toBe('camera_on');
     expect(matchIntent('make eye contact', { ...web, eyeContact: false })).toBe(null);
     expect(helpNote({ ...web, camera: false })).not.toContain('camera');
+  });
+});
+
+describe('rooms and outfits by voice', () => {
+  it.each([
+    ['Take me to the hangar.', 'hangar'],
+    ["Let's go to the study", 'study'],
+    ['Go to the music studio', 'musicstudio'],
+    ['Owyn, can you take us under the bridge please?', 'bridge'],
+    ['Go under the bridge', 'bridge'],
+    ['Under the bridge.', 'bridge'],
+    ['Rembrandt', 'rembrandt'],
+    ['Royal portrait', 'royal'],
+    ['Can we go to the royal portrait?', 'royal'],
+    ['Switch to the hangar', 'hangar'],
+    ['Back to normal', 'default'],
+    ['Go back to plain', 'plain'],
+  ])('%s -> room %s', (said, room) => {
+    expect(matchScene(said)?.change).toEqual({ room });
+    expect(presetForRoom(room)).toBeTruthy();
+  });
+
+  it.each([
+    ['Put on the suit', { outfit: 'suit' }],
+    ['Can you wear the flight jacket?', { outfit: 'flight' }],
+    ['Dress as a clown', { outfit: 'clown' }],
+    ['Dress up like a clown', null],
+    ['Put your sunglasses on', { glasses: 'aviator' }],
+    ['Put on your sunglasses', { glasses: 'aviator' }],
+    ['Put on the wig', { wig: 'white' }],
+    ['Put on a beret', { hat: 'beret' }],
+    ['Take off the hat', { hat: 'none' }],
+    ['Take your sunglasses off', { glasses: 'none' }],
+    ['Take off the wig', { wig: 'none' }],
+    ['Lose the jacket', { outfit: 'tshirt' }],
+  ])('%s', (said, wear) => expect(matchScene(said)?.change?.wear ?? null).toEqual(wear));
+
+  it('takes off a tie only when he wears one', () => {
+    expect(matchScene('take off the tie', 'suit')?.change).toEqual({ wear: { outfit: 'suit-open' } });
+    expect(matchScene('take off the tie', 'flight')).toMatchObject({ id: 'wear', say: "I'm not wearing a tie." });
+    expect(matchScene('take off the tie', 'flight')!.change).toBeUndefined();
+  });
+
+  it.each([
+    'Have you been to a circus?',
+    'Did you ever go to the circus?',
+    'Have you flown out of that hangar?',
+    'Tell me about Rembrandt.',
+    'What did you study?',
+    'I want to go to the hangar someday.',
+    'Take me to the airport.',
+    'How do you put on a suit?',
+    "Don't take off your hat.",
+    'Do you wear sunglasses when you fly?',
+    'Take off.',
+    'When did the plane take off?',
+    'Go to the bridge of the song.',
+    'Take me to your leader.',
+    'Put on some music.',
+    'The study was interesting.',
+  ])('an ordinary turn: %s', (said) => expect(matchScene(said)).toBe(null));
+
+  it('knows every room and every thing to wear in the catalogues', () => {
+    for (const id of Object.keys(ROOMS)) {
+      expect(matchScene(`take me to the ${id}`)?.change).toEqual({ room: id });
+      expect(presetForRoom(id), id).toBeTruthy();
+    }
+    for (const id of Object.keys(OUTFITS)) expect(matchScene(`put on the ${id.replace('-', ' ')}`)?.change?.wear, id).toBeTruthy();
+    for (const id of Object.keys(HATS)) if (id !== 'none') expect(matchScene(`put on the ${id.replace('-', ' ')}`)?.change?.wear, id).toEqual({ hat: id });
+    for (const id of Object.keys(WIGS)) if (id !== 'none') expect(matchScene(`put on the ${id.replace('-', ' ')} wig`)?.change?.wear, id).toEqual({ wig: id });
   });
 });

@@ -435,6 +435,13 @@ Object.assign(BUILTIN_PRESETS, {
   BUILTIN_PRESETS.circus = { ...ring, lights: ring.lights.map((l) => ({ ...l, ...change[l.id] }) as LightSpec) };
 }
 
+/** The preset that shows a room (config/rooms.json id), or the `default` / `plain` scene; null if there is none. */
+export function presetForRoom(id: string): Preset | null {
+  if (id === 'default' || id === 'plain') return BUILTIN_PRESETS[id]!;
+  const own = BUILTIN_PRESETS[id];
+  return own?.scene.room === id ? own : (Object.values(BUILTIN_PRESETS).find((p) => p.scene.room === id) ?? null);
+}
+
 /** What ?scene=<name> / ?preset=<json | /scenes/<path>.json> asks for (the URL value is already decoded). */
 export type PresetSource = { kind: 'builtin'; name: string } | { kind: 'inline'; json: string } | { kind: 'path'; url: string };
 

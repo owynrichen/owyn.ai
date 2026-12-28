@@ -25,9 +25,9 @@ import { FaceCover, LookFlow } from './vision';
 import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
 import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
-import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
-import { bodyForPreset, loadPreset } from './scenedebug/preset';
-import { chooseWear, needsBody, SLOTS } from './wardrobe';
+import { MAX_INPUT_CHARS, type SceneChange, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
+import { bodyForPreset, loadPreset, presetForRoom } from './scenedebug/preset';
+import { chooseWear, needsBody, SLOTS, type Wear } from './wardrobe';
 import { chooseLayers, LAYER_KEYS } from './layers';
 
 export type Metrics = {
@@ -127,7 +127,9 @@ export function initApp(root: HTMLElement) {
   const bodySetting = store.bool('body');
   // the wardrobe: settings over the room's own (src/wardrobe.ts); the room follows the scene, live in the editor too
   let room: string | null = null;
-  const wear = () => chooseWear(Object.fromEntries(SLOTS.map((k) => [k, store.str(k)])), room);
+  // asked for by voice: for this visit only, never saved; a new room brings its own clothes again
+  let voiceWear: Partial<Wear> = {};
+  const wear = () => chooseWear(Object.fromEntries(SLOTS.map((k) => [k, voiceWear[k] ?? store.str(k)])), room);
   const debug = store.bool('debug') === true;
   const mode = () => store.str('mode') as VoiceMode;
   const ui = renderShell(root);
@@ -156,7 +158,8 @@ export function initApp(root: HTMLElement) {
     room ??= p?.scene.room ?? null;
     dress();
   });
-  for (const k of [...SLOTS, ...LAYER_KEYS]) store.on(k, dress);
+  for (const k of SLOTS) store.on(k, () => (delete voiceWear[k], dress()));
+  for (const k of LAYER_KEYS) store.on(k, dress);
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
   const applyMotion = () => {
@@ -290,7 +293,8 @@ export function initApp(root: HTMLElement) {
   const device = { camera: !!navigator.mediaDevices?.getUserMedia, kiosk: params.get('kiosk') === '1' || attractConfigFrom(params).kiosk };
   // a kiosk keeps its fixed calibration unless set otherwise
   const eyeContact = device.camera && (!device.kiosk || store.bool('kioskcal') === true);
-  const commandContext = { ...device, eyeContact };
+  const scenes = !device.kiosk || store.bool('kioskscenes') !== false;
+  const commandContext = { ...device, eyeContact, scenes };
   listCommands(ui, { ...commandContext, vision: false });
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
 
@@ -448,7 +452,9 @@ export function initApp(root: HTMLElement) {
           fillers.cancel();
           if (m.command === 'camera_on') void cameraOnByVoice();
           else if (m.command === 'eye_contact') void calibrateByVoice();
-          else if (m.command === 'camera_off') {
+          else if (m.command === 'scene') {
+            if (m.change) void changeScene(m.change);
+          } else if (m.command === 'camera_off') {
             calibrationRun++;
             ui.cameraOffer.hidden = true;
             camera.stop();
@@ -490,7 +496,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook, { ...device, calibrate: eyeContact });
+  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes });
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -779,6 +785,36 @@ export function initApp(root: HTMLElement) {
     }
     return run === calibrationRun;
   };
+  // rooms load when first asked for: his line covers the wait, and one that fails leaves things as they were
+  let sceneRun = 0;
+  async function changeScene(change: SceneChange) {
+    if (change.wear) {
+      Object.assign(voiceWear, change.wear);
+      dress();
+    }
+    if (!change.room) return;
+    const run = ++sceneRun;
+    const scene = await openSceneDebug(false);
+    const before = scene.runtime.snapshot(), kept = voiceWear;
+    try {
+      const next = presetForRoom(change.room);
+      if (!next) throw new Error('no preset');
+      voiceWear = {};
+      await scene.runtime.apply(next, true);
+    } catch (err) {
+      console.info(`room ${change.room}:`, (err as Error)?.message ?? err);
+      if (run !== sceneRun) return;
+      voiceWear = kept;
+      await scene.runtime.apply(before, true).catch(() => {});
+      dress();
+      // after his line about going there, which the server would otherwise still be answering
+      for (let waited = 0; serverBusy && waited < 20_000; waited += 100) await new Promise((r) => setTimeout(r, 100));
+      if (run !== sceneRun || !session.send({ type: 'scene.failed' })) return;
+      serverBusy = true;
+      speechEndAt = 0;
+      dispatch({ type: 'textSent' });
+    }
+  }
   // "look at me": camera on, let him finish asking, a beat, then one checked sample while he looks straight out
   async function calibrateByVoice() {
     const run = ++calibrationRun;
