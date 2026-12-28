@@ -501,7 +501,7 @@ that measure the head alone use. The choice applies on reload. With it on:
 ### Arms, hands and gestures (`src/arms.ts`, `src/gesture.ts`)
 
 **View > Framing** (`?framing=bust|waist`, default `bust`) chooses how much of him is shown. `waist` frames from 170 face mm
-above the eyes to 655 below, at least 500 wide; the bottom stays put, so a tall screen gets headroom and never sees where
+above the eyes to 655 below, at least 540 wide; the bottom stays put, so a tall screen gets headroom and never sees where
 the body ends. Only then do the arms move; in `bust` they hang as modelled.
 
 - **`ArmRig`** (`src/arms.ts`): the body's clavicle, upper arm, forearm, wrist twist, hand and 15 finger bones per side.

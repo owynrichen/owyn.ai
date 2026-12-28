@@ -52,7 +52,7 @@ export type AvatarOptions = {
 
 export type Framing = 'bust' | 'waist';
 /** face mm from the eyes: top and bottom of the waist framing, and the least width it shows */
-const WAIST = { top: 170, bottom: -655, width: 500 };
+const WAIST = { top: 170, bottom: -655, width: 540 };
 
 export type AvatarStats = { hands: string; wear: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
