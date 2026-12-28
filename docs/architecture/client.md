@@ -179,20 +179,21 @@ flowchart LR
 
 - **Way of speaking** (`src/lipprofile.ts`, `LIP_PROFILE`, `?lipProfile=`): `owyn` (default) uses jaw and lip values, stress,
   timing and movement fitted to his own reading (`src/owynflow.ts`, generated;
-  [lipsync-spec.md](lipsync-spec.md#54-his-notes-on-the-overlay-brows-lips-and-lines-owyn-vwb35)). `owyn-2` is the fit before the last three lip
+  [lipsync-spec.md](lipsync-spec.md#57-corners-quiet-sounds-and-pauses-owyn-vwb34-owyn-m1v)). `owyn-3` is the fit before that one (`src/owynflow3.ts`), `owyn-2` the one before the last three lip
   keys (`src/owynflow2.ts`); heads without those keys get it by themselves. For A/B: `owyn-1` is the first fit
   (`src/owynshapes.ts`, no flow) and `generic` the table before that. A
   profile also sets the defaults of a few knobs below; `LIP_*` and URL values still win. Numbers in brackets below are
   the generic ones, with Owyn's after them where they differ.
 - **Per-phoneme table** (`src/phonemeshapes.ts`): for each ARPAbet phoneme a jaw value, a lip shape (round, pucker,
-  spread, flare, upper, lower, drop, arch, cover, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
+  spread, flare, upper, lower, drop, arch, cover, wide, down, closed, tuck) and a tongue position, each with its own dominance (JALI's split of jaw
   and lips). Tongue consonants barely touch the lips, so the vowels around them shape the mouth through them.
 - **Coarticulation**: each item is a segment with a dominance curve rising `LIP_ATTACK_MS` (50; Owyn 85) before it and falling
   `LIP_RELEASE_MS` (65; 85) after it; overlapping segments blend (Cohen-Massaro). Rounding starts about twice as early
   (anticipatory rounding). The tongue is independent of the lips.
 - **Flow** (`owyn` only, `flowChannels`): the curves are bell-shaped movements instead of plateaus with ramps, so short sounds are
   passed through on an arc; the lips stay parted in short pauses and open for a breath before the next phrase; the jaw stays
-  loose behind p/b/m; loudness is averaged over a syllable. Measured against his video in
+  loose behind p/b/m; loudness is averaged over a syllable. The lips press together in a pause of 0.8 to 3 s inside what he says, and purse
+  in every third one over 1.2 s (`pausing`); an expression takes over from that. Measured against his video in
   [lipsync-spec.md](lipsync-spec.md#43-flow-how-the-mouth-moves-between-sounds-owyn-vwb27).
 - **Stress**: a stressed vowel drops the jaw fully, secondary stress and function words about 3/4, unstressed about half
   (schwa less).
@@ -213,7 +214,8 @@ flowchart LR
 - **Rigs**: a head with `lipClosed`, `lipTuck` and `lipRound` (`tools/blender/mouth_keys.py`) is driven with its
   lips-only, jaw and tongue keys, including `lipSeal`, the corrective that holds the lips together over an open jaw.
   With `lipDrop`, `lipArch` and `lipCover` as well (`tools/blender/lip_keys.py`, since b11) the upper lip and corners come down on open
-  and rounded vowels, the upper lip arches over the lower one, and the lower lip covers its teeth.
+  and rounded vowels, the upper lip arches over the lower one, and the lower lip covers its teeth. On those heads `wide` and `down` move the
+  corners alone, with `mouthSmile*` and `mouthFrown*`.
   Other heads use their ARKit mouth keys (plus `viseme_PP` for closure); they have no real F/V tuck or tongue.
 - **Asymmetry and variation**: one corner leads a little (`LIP_ASYMMETRY`, 0.15; Owyn 0.05) and each sound differs by up to
   `LIP_VARIATION` (10 %), deterministically.

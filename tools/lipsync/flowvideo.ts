@@ -1,7 +1,7 @@
-// Side-by-side videos of two ways of speaking on the clay head, with sound: before | after, over the lip opening and mouth
-// width of both and (for his reading) of Owyn himself, as curves only, never his face. Output goes to the art share.
+// Side-by-side videos of two ways of speaking on the clay head, with sound: before | after, over the lip opening and the
+// mouth corners' height of both and (for his reading) of Owyn himself, as curves only, never his face. Output goes to the art share.
 // Usage: npx tsx tools/lipsync/flowvideo.ts <outDir> --head <glb> [--profiles owyn-1,owyn] [--clip reading|<corpus or filler id>]
-//   [--from 0 --to 10] [--slow 1] [--yaw 0] [--name <file>]
+//   [--from 0 --to 10] [--slow 1] [--yaw 0] [--name <file>] [--seen <head>: whose overlay --sample reads the curves]
 // Needs ffmpeg (FFMPEG=<path>) and the measuring Python (response.ts PYTHON, with cv2 and matplotlib).
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,9 +12,9 @@ import { DEFAULT_LIPSYNC, Envelope, lipWeights } from '../../src/lipsync.ts';
 import { PROFILES } from '../../src/lipprofile.ts';
 import { MouthDriver } from '../../src/mouth.ts';
 import { decodeAll, findChrome, loadClips } from './audio.ts';
-import { loadReading, ours } from './fit.ts';
+import { loadOverlay, ours } from './fit.ts';
 import { prepare } from './flow.ts';
-import { CACHE, FEATURES, loadResponse, PYTHON } from './response.ts';
+import { CACHE, FEATURES, PYTHON } from './response.ts';
 
 const args = process.argv.slice(2);
 const opt = (k: string, d: string) => (args.includes(k) ? args[args.indexOf(k) + 1]! : d);
@@ -27,7 +27,8 @@ const EYE_MM = 34;
 const ffmpeg = process.env.FFMPEG ?? 'ffmpeg';
 const dir = mkdtempSync(join(tmpdir(), 'flow-'));
 
-const reading = id === 'reading' ? loadReading() : null;
+const seen = loadOverlay(opt('--seen', 'head-owyn-b15'));
+const reading = id === 'reading' ? seen.r : null;
 const clip = reading ? null : loadClips().find((c) => c.id === id)!;
 let track = reading?.track;
 let env = reading?.env;
@@ -56,11 +57,10 @@ for (const p of profiles) {
     if (t >= from - 1e-6) frames[p]!.push(w);
   }
 }
-const model = loadResponse('response-b11');
-const col = (c: number[][], f: 'gap' | 'width') => c.map((x) => x[FEATURES.indexOf(f)]! * EYE_MM);
+const col = (c: number[][], f: 'gap' | 'corner') => c.map((x) => x[FEATURES.indexOf(f)]! * EYE_MM);
 const plot: Record<string, unknown> = { fps: FPS / slow, from, profiles, curves: {} };
-for (const f of ['gap', 'width'] as const) {
-  const c: Record<string, number[]> = Object.fromEntries(profiles.map((p) => [p, col(ours(model, frames[p]!), f)]));
+for (const f of ['gap', 'corner'] as const) {
+  const c: Record<string, number[]> = Object.fromEntries(profiles.map((p) => [p, col(ours(seen.m, frames[p]!), f)]));
   if (reading) {
     const y = prepare(reading, reading.his, f).y;
     c.owyn_himself = frames[profiles[0]!]!.map((_, i) => y[Math.min(y.length - 1, Math.round((from + i * step) * 60))]!);

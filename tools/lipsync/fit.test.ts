@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as vfs from '../test/vfs.ts';
 import { captureConsole, Exit, run } from '../test/run.ts';
 import { readingInVfs, row, LINES } from './test/reading.ts';
-import { drive, errors, fit, fresh, loadReading, ours } from './fit.ts';
+import { drive, errors, fit, fresh, loadOverlay, loadReading, ours } from './fit.ts';
 import { even, flow, prepare, strokes, withJitter } from './flow.ts';
 import { CACHE, FEATURES, featuresOf, KEYS, loadResponse, predict, vectorOf } from './response.ts';
 
@@ -45,6 +45,23 @@ describe('the reading', () => {
     const e = errors(r.his, r.his, r.line.map((l) => l >= 0));
     expect(e.gap).toMatchObject({ rmse: 0, r: 1, bias: 0 });
     expect(e.gap!['our sd']).toBe(e.gap!['his sd']);
+  });
+});
+
+describe('the reading as the overlay sees it', () => {
+  it('measures both faces from the same quiet frames', () => {
+    const { r, m } = loadOverlay('head-owyn-b15');
+    expect(r.rest).toEqual([0, 2, 4, 6]);
+    expect(r.his[3]).toEqual(expect.arrayContaining([expect.any(Number)]));
+    const w = drive(r, fresh().o);
+    const seen = new Map<string, number[]>();
+    const mine = ours(m, w, r.rest, seen);
+    const gaps = r.rest!.map((i) => mine[i]![at('gap')]!).sort((a, b) => a - b);
+    expect(gaps[2]).toBeCloseTo(0);
+    // a mouth seen before isn't worked out again
+    const n = seen.size;
+    expect(ours(m, w, r.rest, seen)).toEqual(mine);
+    expect(seen.size).toBe(n);
   });
 });
 
@@ -94,9 +111,10 @@ describe('fit', { timeout: 120_000 }, () => {
     const { o, params } = fit(r, m, use, 0.01);
     expect(params.every((q) => q.get() >= q.lo && q.get() <= q.hi)).toBe(true);
     expect(params.some((q) => Math.abs(q.get() - q.prior) > 0.01)).toBe(true);
+    // as the fit counts: against how much he moves there
     const err = (opts: typeof o) => {
       const e = errors(r.his, ours(m, drive(r, opts)), use);
-      return ['gap', 'width', 'chin', 'jawOpen', 'mouthPucker'].reduce((s, k) => s + e[k]!.rmse, 0);
+      return ['gap', 'width', 'chin', 'jawOpen', 'mouthPucker', 'corner', 'upper', 'lower'].reduce((s, k) => s + e[k]!.rmse / e[k]!['his sd'], 0);
     };
     expect(err(o)).toBeLessThan(err(fresh().o));
   });

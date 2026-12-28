@@ -209,7 +209,7 @@ describe('flowvideo.ts', () => {
     const { out } = captureConsole();
     await load(['/virtual/video', '--from', '1', '--to', '1.5', '--yaw', '20']);
     expect(plot.profiles).toEqual(['owyn-1', 'owyn']);
-    expect(plot.curves.width).toHaveProperty('owyn_himself');
+    expect(plot.curves.corner).toHaveProperty('owyn_himself');
     expect(drawn).toHaveLength(2 * plot.curves.gap.owyn.length);
     expect(loaded[0]).toEqual(['/tools/lipsync/_render.glb', 20]);
     expect(execFileSync.mock.calls[1]![0]).toBe('/bin/ff');

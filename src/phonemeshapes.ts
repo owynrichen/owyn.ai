@@ -14,6 +14,10 @@ export type LipShape = {
   arch?: number;
   /** lower lip up over its teeth while the jaw is open */
   cover?: number;
+  /** the corners outward, as in the start of a smile */
+  wide?: number;
+  /** the corners down and a little outward; the upper lip stays */
+  down?: number;
   closed?: number;
   tuck?: number;
 };

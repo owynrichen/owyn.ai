@@ -2,6 +2,7 @@
 import type { LipSyncOptions } from './lipsync';
 import { FLOW, FLOW_ROUND_AHEAD, FLOW_SCHWA, FLOW_SHAPES, FLOW_STRESS, FLOW_TIMING } from './owynflow';
 import { FLOW2, FLOW2_ROUND_AHEAD, FLOW2_SCHWA, FLOW2_SHAPES, FLOW2_STRESS, FLOW2_TIMING } from './owynflow2';
+import { FLOW3, FLOW3_ROUND_AHEAD, FLOW3_SCHWA, FLOW3_SHAPES, FLOW3_STRESS, FLOW3_TIMING } from './owynflow3';
 import { OWYN_SCHWA, OWYN_SHAPES, OWYN_STRESS, OWYN_TIMING } from './owynshapes';
 import { SHAPES, type Shape } from './phonemeshapes';
 
@@ -23,6 +24,12 @@ export type Flow = {
   breathMs: number;
   /** how much of its opening the jaw gives up while the lips are shut on p/b/m: 0 = the lips do it alone */
   jawShut: number;
+  /** how much of its opening the jaw gets for the quietest voice; the rest comes with loudness (default 0.25) */
+  quiet?: number;
+  /** how far the shapes that don't open the mouth (rounding, spreading, the lips coming down) are formed before and after the voice, 0..1 (default 0) */
+  ready?: number;
+  /** the lips press together in a long pause (0..1, default 0), and now and then he purses them */
+  press?: number;
 };
 
 export type LipProfile = {
@@ -65,6 +72,17 @@ export const OWYN_2: LipProfile = {
   options: { ...FLOW2_TIMING, asymmetry: 0.05 },
 };
 
+/** the same with those keys, before it was fitted in mm on the overlay (5.7), for A/B */
+export const OWYN_3: LipProfile = {
+  shapes: Object.fromEntries(Object.entries(SHAPES).map(([p, s]) => [p, { ...s, ...FLOW3_SHAPES[p] }])),
+  stressJaw: FLOW3_STRESS,
+  schwa: FLOW3_SCHWA,
+  roundAhead: FLOW3_ROUND_AHEAD,
+  flow: FLOW3,
+  without: OWYN_2,
+  options: { ...FLOW3_TIMING, asymmetry: 0.05 },
+};
+
 /** fitted to how his mouth moves as well as where it goes (tools/lipsync/fit.ts, measured by tools/lipsync/flow.ts) */
 export const OWYN: LipProfile = {
   shapes: Object.fromEntries(Object.entries(SHAPES).map(([p, s]) => [p, { ...s, ...FLOW_SHAPES[p] }])),
@@ -76,5 +94,5 @@ export const OWYN: LipProfile = {
   options: { ...FLOW_TIMING, asymmetry: 0.05 },
 };
 
-export const PROFILES: Record<string, LipProfile> = { owyn: OWYN, 'owyn-2': OWYN_2, 'owyn-1': OWYN_1, generic: GENERIC };
+export const PROFILES: Record<string, LipProfile> = { owyn: OWYN, 'owyn-3': OWYN_3, 'owyn-2': OWYN_2, 'owyn-1': OWYN_1, generic: GENERIC };
 export const DEFAULT_PROFILE = 'owyn';

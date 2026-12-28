@@ -13,7 +13,7 @@ import { FEATURES, featuresOf, loadResponse, measureFaces, type Feature } from '
 const EYE_MM = 34;
 /** what a front view measures well on both faces; mm for the distances, 0..1 for the blendshapes */
 export const CHANNELS = ['gap', 'chin', 'width', 'mouthPucker'] as const satisfies Feature[];
-const unit = (f: Feature) => (f === 'gap' || f === 'chin' || f === 'width' || f === 'up' || f === 'outer' ? EYE_MM : 100);
+const unit = (f: Feature) => (f === 'gap' || f === 'chin' || f === 'width' || f === 'up' || f === 'outer' || f === 'corner' ? EYE_MM : 100);
 const RATE = 60;
 const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 const sd = (a: number[]) => { const m = mean(a); return Math.sqrt(mean(a.map((x) => (x - m) ** 2))); };

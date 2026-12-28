@@ -16,6 +16,8 @@ export const TUCK_JAW = 0.1;
 const HELD = /^mouth(Smile|Frown|Dimple|Stretch)/;
 /** expression keys that move the mouth at all (the rest, brows, eyes and cheeks, never give way) */
 const MOUTHY = /^(mouth|jaw|tongue)/;
+/** what the lips do in a pause (src/lipsync.ts): not talking, and gone when an expression has the face */
+const PAUSE = /^mouth(Press|Shrug|Smile)/;
 /** how fast the expression's mouth gives way to speech, and comes back after it (ms) */
 const TALK_IN = 40;
 const TALK_OUT = 350;
@@ -77,9 +79,14 @@ export class MouthDriver {
     if (this.current.lipClosed !== undefined) {
       this.current.lipSeal = Math.min(1, this.current.lipClosed * (this.current.jawOpen ?? 0) / SEAL_JAW);
     }
-    const now = Math.min(1, Math.max(0, ...Object.values(this.current)) * 3);
+    const now = this.talking();
     this.talk += (now - this.talk) * (1 - Math.exp(-(dt * 1000) / (now > this.talk ? TALK_IN : TALK_OUT)));
     return (this.speech = Math.min(1, this.current.jawOpen ?? 0));
+  }
+
+  /** 0..1: is a sound being made with the mouth */
+  private talking(): number {
+    return Math.min(1, Object.entries(this.current).reduce((m, [k, v]) => (PAUSE.test(k) ? m : Math.max(m, v)), 0) * 3);
   }
 
   /**
@@ -88,12 +95,14 @@ export class MouthDriver {
    */
   combine(all: Record<string, number>, expression?: Record<string, number>): VisemeWeights {
     const c = this.current;
-    const talking = Math.min(1, Math.max(0, ...Object.values(c)) * 3);
+    const talking = this.talking();
     const narrow = Math.min(1, (c.mouthPucker ?? 0) + (c.mouthFunnel ?? 0) + (c.lipRound ?? 0) + (c.lipArch ?? 0) * 0.5 + (c.viseme_PP ?? 0) + (c.lipClosed ?? 0));
     for (const k of FIGHTS) if (all[k]) all[k] *= 1 - talking;
     for (const k of CORNERS) if (all[k]) all[k] *= 1 - 0.7 * narrow;
     if (expression) this.layer(all, expression, narrow);
-    for (const [k, v] of Object.entries(c)) all[k] = (all[k] ?? 0) + v;
+    const busy = Math.max(0, ...Object.values(expression ?? {}));
+    const pause = 1 - Math.min(1, 3 * busy) * (1 - talking);
+    for (const [k, v] of Object.entries(c)) all[k] = (all[k] ?? 0) + v * (PAUSE.test(k) ? pause : 1);
     return c;
   }
 

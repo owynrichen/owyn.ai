@@ -155,7 +155,7 @@ export const SMOKE: Array<{ name: string; match: RegExp; what: string }> = [
   { name: '`lipsync.aperture *`, `jaw r`, `clips with |lag| <= 20 ms %`', match: /^lipsync\.(aperture|jaw r|clips with)/, what: 'Does the mouth open in step with the loudness of the sound (`r`: 1 = perfectly in step) and without delay (lag, ms).' },
   { name: '`lipsync.stressed/unstressed *`', match: /^lipsync\.stressed\//, what: 'Stressed vowels open the mouth more than unstressed ones (ratio).' },
   { name: '`lipsync.jaw velocity violations /s`, `jaw jerk rms m/s3`', match: /^lipsync\.jaw (velocity|jerk)/, what: 'Smoothness: impossibly fast jaw moves per second, and how abrupt the movement is.' },
-  { name: '`lipsync.silent aperture`, `same-phoneme peak spread`, `lip asymmetry`', match: /^lipsync\.(silent|same-phoneme|lip asymmetry)/, what: 'Mouth open during silence, variation between repeats of one sound, left-right difference (all %).' },
+  { name: '`lipsync.silent aperture`, `same-phoneme peak spread`, `lip asymmetry`', match: /^lipsync\.(silent|same-phoneme|lip asymmetry)/, what: 'Mouth open during silence, variation between repeats of one sound (not p/b/m), left-right difference (all %).' },
   { name: '`lipsync.tokens *`', match: /^lipsync\.tokens /, what: 'How many sounds of each kind were tested. Recorded only.' },
   { name: '`render.calls`, `render.triangles`', match: /^render\.(calls|triangles)$/, what: 'Draw cost of one frame on the clay head with hair.' },
   { name: '`render.shaderErrors`', match: /^render\.shaderErrors$/, what: 'Page or graphics shader errors while rendering and while loading the real client. None allowed.' },

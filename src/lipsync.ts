@@ -233,12 +233,17 @@ const TUCK_HOLD = 0.08;
 const TUCK_MOVE = 0.04;
 /** the same for ch/sh */
 const FLARE_MOVE = 0.065;
-const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower', 'drop', 'arch', 'cover'] as const;
+/** a flare from here on is ch/sh's own (r and er only borrow a little) */
+export const FLARED = 0.7;
+const LIP_KEYS = ['round', 'pucker', 'spread', 'flare', 'upper', 'lower', 'drop', 'arch', 'cover', 'wide', 'down'] as const;
 
 /** the lip shapes that belong to rounding, and start as early */
 const ROUNDS = new Set<string>(['round', 'pucker', 'arch']);
+/** the lip shapes that don't open the mouth: they can be ready before the voice */
+const SILENT = new Set<string>(['round', 'pucker', 'arch', 'spread', 'drop', 'wide', 'down']);
 
-export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required<TongueShape> };
+/** `pause`: what the lips do in a long pause: press together, purse */
+export type Channels = { jaw: number; lips: Required<LipShape>; tongue: Required<TongueShape>; pause?: { press: number; purse: number } };
 
 /** The three channels at `t` seconds of the track's audible clock, or null when the mouth is at rest. */
 export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFAULT_LIPSYNC, env?: Envelope | null): Channels | null {
@@ -256,7 +261,7 @@ export function lipChannels(track: Viseme[], t: number, o: LipSyncOptions = DEFA
     if (track[mid]!.t < tt - 1.6 * release - 0.5) lo = mid + 1;
     else hi = mid;
   }
-  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, drop: 0, arch: 0, cover: 0, closed: 0, tuck: 0 };
+  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, drop: 0, arch: 0, cover: 0, wide: 0, down: 0, closed: 0, tuck: 0 };
   const tongue: Required<TongueShape> = { tip: 0, forward: 0, back: 0 };
   let jaw = 0;
   let jawTotal = 0;
@@ -357,6 +362,8 @@ function settle(jaw: number, lips: Required<LipShape>, tongue: Required<TongueSh
   lips.arch *= 1 - busy;
   lips.cover *= 1 - busy;
   lips.drop *= 1 - lips.closed;
+  lips.wide *= 1 - busy;
+  lips.down *= 1 - lips.closed;
   lips.tuck *= 1 - lips.closed;
   return { jaw, lips, tongue };
 }
@@ -390,6 +397,38 @@ function parting(track: Viseme[], t: number, flow: Flow): number {
   return Math.max(after, ahead);
 }
 
+/** a pause inside what he says this long (s) presses his lips together; every third one of at least the second, he purses them */
+const PRESS_PAUSE = 0.8;
+const PURSE_PAUSE = 1.2;
+/** longer than this (s) he isn't pausing but done, or making a face */
+const LONGEST_PAUSE = 3;
+/** not at once after the voice, and gone in time for the breath: how long both take (s) */
+const PRESS_AFTER = 0.2;
+const PRESS_EASE = 0.3;
+const pauses = new WeakMap<Viseme[], { n: number; found: Array<{ from: number; to: number; purse: boolean }> }>();
+
+/** pressed or pursed lips at `t`, 0..1; none while it isn't known when he goes on */
+function pausing(track: Viseme[], t: number, flow: Flow): { press: number; purse: number } | undefined {
+  let c = pauses.get(track);
+  if (c?.n !== track.length) {
+    c = { n: track.length, found: [] };
+    let long = 0;
+    for (let i = 1; i < track.length - 1; i++) {
+      const [from, to] = [track[i]!.t, track[i + 1]!.t];
+      if (track[i]!.viseme !== 'viseme_sil' || to - from < PRESS_PAUSE || to - from > LONGEST_PAUSE) continue;
+      c.found.push({ from, to, purse: to - from >= PURSE_PAUSE && ++long % 3 === 0 });
+    }
+    pauses.set(track, c);
+  }
+  for (const p of c.found) {
+    if (t <= p.from || t >= p.to) continue;
+    // he opens again just before the next word
+    const x = Math.min(ease((t - p.from - PRESS_AFTER) / PRESS_EASE), ease((p.to - 0.12 - t) / PRESS_EASE)) * flow.press!;
+    return x > 0 ? { press: x, purse: p.purse ? x : 0 } : undefined;
+  }
+  return undefined;
+}
+
 /** lipChannels for a profile with `flow`: the same sounds and rules, moved between continuously. */
 function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envelope | null): Channels | null {
   const { shapes, stressJaw, schwa, roundAhead, flow } = o.profile as LipProfile & { flow: Flow };
@@ -407,12 +446,13 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
     if (track[mid]!.t < tt - reach) lo = mid + 1;
     else hi = mid;
   }
-  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, drop: 0, arch: 0, cover: 0, closed: 0, tuck: 0 };
+  const lips: Required<LipShape> = { round: 0, pucker: 0, spread: 0, flare: 0, upper: 0, lower: 0, drop: 0, arch: 0, cover: 0, wide: 0, down: 0, closed: 0, tuck: 0 };
   const tongue: Required<TongueShape> = { tip: 0, forward: 0, back: 0 };
   let jaw = 0;
   let teeth = 0;
   // before the first sound, after the last and in pauses the parted or resting lips pull, a little weaker than a sound
-  const open = parting(track, tt, flow);
+  const pause = flow.press ? pausing(track, tt, flow) : undefined;
+  const open = parting(track, tt, flow) * (1 - (pause?.press ?? 0));
   const share = { jaw: 0, lips: 0, round: 0 };
   const total = { jaw: 0, lips: 0, round: 0 };
   for (let i = Math.max(0, lo - 1); i < track.length; i++) {
@@ -424,7 +464,7 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
     const l = shape?.lips;
     if (shape) {
       // ch/sh must be out over shut teeth by its middle, however short: quicker, and started early enough
-      const quick = l?.flare === 1;
+      const quick = (l?.flare ?? 0) >= FLARED;
       const early = quick ? Math.max(0, FLARE_MOVE - (end - start) / 2) : 0;
       const wj = quick ? pull(tt, start - early, end + early, FLARE_MOVE, FLARE_MOVE) : pull(tt, start, end, jawBefore, jawAfter);
       const wl = quick ? wj : pull(tt, start, end, before, after);
@@ -432,8 +472,8 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
       const wr = l?.round || l?.pucker ? pull(tt, start, end, roundBefore, after) : wl;
       const vary = 1 + o.variation * jitter(v);
       const vowel = v.stress !== undefined;
-      // h is a breath through the next vowel's mouth, already most of the way open
-      const size = v.phoneme === 'HH' ? 0.75 : vowel ? 0.6 + 0.4 * v.weight : 1;
+      // h is a breath through the next vowel's mouth, already most of the way open; before a hum it goes through the nose
+      const size = v.phoneme === 'HH' ? (track[i + 1]?.phoneme === 'M' ? 0 : 0.75) : vowel ? 0.6 + 0.4 * v.weight : 1;
       const stress = vowel ? (stressJaw[v.stress!] ?? 1) * (v.stress === 0 && v.phoneme === 'AH' ? schwa : 1) : size;
       const insist = quick ? 1.6 : 1;
       const dj = wj * (shape.jawDom ?? 1) * insist;
@@ -467,7 +507,7 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
       else lips.tuck = Math.max(lips.tuck, w);
     }
   }
-  if (share.jaw + share.lips + share.round + lips.closed + lips.tuck + open <= 1e-4) return null;
+  if (share.jaw + share.lips + share.round + lips.closed + lips.tuck + open + (pause?.press ?? 0) <= 1e-4) return null;
   const parted = (k: string) => open * ((flow.parted as Record<string, number>)[k] ?? 0);
   const blend = (k: string, sum: number, c: keyof typeof share) => {
     const rest = Math.max(0, 1 - share[c]) * flow.restDom;
@@ -480,6 +520,7 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
   let ja = o.jaw * o.gain;
   let li = o.lips * o.gain;
   let gate = 1;
+  const quiet = flow.quiet ?? 0.25;
   const e = env && o.envelope > 0 ? env.smooth(tt, flow.loudMs / 1000) : null;
   if (e !== null) {
     // the voice breaking off leaves the lips parted; it doesn't slam them. Heard over a longer stretch than the
@@ -487,12 +528,15 @@ function flowChannels(track: Viseme[], t: number, o: LipSyncOptions, env?: Envel
     const voice = ease((env!.smooth(tt, (2 * flow.loudMs) / 1000) ?? e) / 0.15);
     // CH and JH start silent, with the lips already out
     gate = Math.max(voice, teeth * 0.85);
-    ja *= 1 - o.envelope + o.envelope * Math.min(1.35, 0.25 + 1.2 * e);
+    ja *= 1 - o.envelope + o.envelope * Math.min(1.35, quiet + (1.45 - quiet) * e);
     li *= 1 + 0.12 * Math.max(-1, Math.min(1, e - 0.6));
   }
   jaw = Math.min(1, jaw * ja * gate + parted('jaw') * (1 - gate));
-  for (const k of LIP_KEYS) lips[k] = Math.min(1, lips[k] * li * gate + parted(k) * (1 - gate));
-  return settle(jaw, lips, tongue);
+  for (const k of LIP_KEYS) {
+    const g = SILENT.has(k) ? gate + (1 - gate) * (flow.ready ?? 0) : gate;
+    lips[k] = Math.min(1, lips[k] * li * g + parted(k) * (1 - g));
+  }
+  return { ...settle(jaw, lips, tongue), ...(pause && { pause }) };
 }
 
 /** A head's morph weights for the channels. */
@@ -522,6 +566,9 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
       add('lipDrop', l.drop);
       add('lipArch', l.arch);
       add('lipCover', l.cover);
+      // nothing of the lips' own moves the corners without the rest of the lip: the smile's and the frown's keys do
+      pair('mouthSmile', l.wide);
+      pair('mouthFrown', l.down);
     }
     add('lipClosed', l.closed * 1.15);
     // the corrective that keeps the lips together over an open jaw
@@ -545,6 +592,16 @@ export function rigWeights(c: Channels, o: LipSyncOptions = DEFAULT_LIPSYNC): Vi
     pair('mouthPress', l.tuck * 0.45);
     add('tongueOut', c.tongue.forward * 0.22);
   }
+  if (c.pause) {
+    // his mouth widens as it presses; pursed, the lower lip pushes the upper one up
+    const { press, purse } = c.pause;
+    for (const side of ['Left', 'Right']) {
+      add(`mouthPress${side}`, press * 0.4);
+      add(`mouthSmile${side}`, purse * 0.4);
+    }
+    add('mouthShrugLower', purse * 0.8);
+    add('mouthShrugUpper', purse * 0.35);
+  }
   add('jawOpen', jaw);
   // one side leads: its corner and upper lip pull a touch more, and the jaw drifts that way
   const open = Math.min(1, jaw * 2.5) * o.asymmetry * (1 - l.closed);
@@ -567,7 +624,7 @@ export function lipWeights(track: Viseme[], t: number, o: LipSyncOptions = DEFAU
 }
 
 /**
- * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|owyn-2|owyn-1|generic (whose table; it
+ * Lip-sync knobs from /api/config (`voice.lip*`) and, in debug, URL params: ?lipProfile=owyn|owyn-3|owyn-2|owyn-1|generic (whose table; it
  * also sets the defaults of the knobs it was fitted with) ?lipAhead= ?lipAttack= ?lipRelease=
  * ?lipJaw= ?lipLips= ?lipAsym= ?lipVary= ?lipEnv= ?lipGain= ?lipSmooth= ?lipRefine=
  * ?lipLatency= (ms, or a factor).

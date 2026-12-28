@@ -1,7 +1,7 @@
 // A made-up reading in the place of Owyn's private one (~/.cache/owyn-ai/fit): three script lines with their alignment,
 // a WAV that is loud while they are spoken, MediaPipe rows that move with the sounds, and a small response model.
 import * as vfs from '../../test/vfs.ts';
-import { CACHE, FEATURES, KEYS } from '../response.ts';
+import { CACHE, FEATURES, featuresOf, KEYS, type Row } from '../response.ts';
 
 export const LINES = ['P AA1 M AH0 F OW1 T', 'CH UW1 TH AH0 W IY1', 'B AA1 V AH0 SH OW1'];
 const PHONE = 0.12;
@@ -90,5 +90,7 @@ export function readingInVfs() {
   vfs.put(`${CACHE}/reading.json`, [null, ...rows]);
   vfs.put(`${CACHE}/response-b11.json`, response());
   vfs.put(`${CACHE}/response.json`, response());
+  // the same mouth as the overlay would hand it over, one frame without a face
+  vfs.put(`${CACHE}/overlay-head-owyn-b15.json`, { ...response(), his: rows.map((r, i) => (i === 3 ? null : featuresOf(r as Row))), t: rows.map((r) => r.t), rest: [0, 2, 4, 6] });
   return { phones, seconds, rows };
 }

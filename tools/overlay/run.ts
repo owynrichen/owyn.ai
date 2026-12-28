@@ -3,12 +3,15 @@
 //   npm run overlay -- [--clips reading,expressions] [--heads b10,b9] [--profile owyn] [--seconds 10] [--record]
 //                      [--nudge x,y,scale] [--focal <px>] [--out <dir>] [--config <clips.json>] [--report-only] [--clay]
 //                      [--preset owyn|b9|video|mid] [--numbers]
+//                      [--sample 2400]
 //   npx tsx tools/overlay/run.ts align <wav> <utterances.json> <out.json>    MFA for a recording cut into [start, end, text]
 // --heads: b10 = head-owyn-b10.glb from the share, or a .glb path. --nudge: px right, px down, size factor, for every frame.
 // --clay: a clay head in the pictures too (with a clip that isn't of Owyn, an agent may then look at the player).
 // --record: write the averages to tools/lipsync/owyn-video.json, which tools/lipsync/eval.ts prints next to its metrics.
 // --preset: with one of the head's built-in face-pull presets (src/pullpresets.ts), as a head of its own (<head>-<preset>).
 // --numbers: only the clay measurement: no skin render, no video, and nothing written to the share.
+// --sample: instead of measuring, writes how the overlay reads this many mouths on the head and on him
+//   (~/.cache/owyn-ai/fit/overlay-<head>.json), which tools/lipsync/fit.ts fits with. Clay only.
 // PRIVACY: the pictures show Owyn's face. They go to the share (review/video-overlay) and ~/.cache/owyn-ai/overlay only;
 // agents read the printed numbers and never open them. MediaPipe measures clay renders of the head, not the textured ones.
 import { execFileSync } from 'node:child_process';
@@ -20,7 +23,7 @@ import { build, createServer } from 'vite';
 import { eyeLookMorphs } from '../../src/gaze.ts';
 import { findChrome } from '../lipsync/audio.ts';
 import { loadSpeech } from '../lipsync/fit.ts';
-import { CACHE as FIT, PYTHON } from '../lipsync/response.ts';
+import { CACHE as FIT, corners, featuresOfOverlay, PYTHON, randomMouths, train, vectorOf } from '../lipsync/response.ts';
 import { TAKES } from '../lipsync/takes.ts';
 import type { Pulls } from '../../src/facepulls.ts';
 import { builtins } from '../../src/pullpresets.ts';
@@ -234,6 +237,24 @@ async function overlay(clip: Clip, glb: string, out: string) {
       const has = (k: string) => head.info.keys.includes(k);
       const gaze = gazeOf(lm, bs, camera.poses, cam(), await head.eyeballs());
       const weights: Record<Mode, Weights[]> = { lips: driveLips(speech, bs, times, gaze, has, clip.takes, opt('profile', 'owyn')), curves: driveCurves(bs, gaze, has) };
+      const samples = Number(opt('sample', '0'));
+      if (samples) {
+        // half anywhere the lips can go, half near where speech takes them, each at one of his poses
+        const [anywhere, rnd] = randomMouths(samples >> 1);
+        const near = Array.from({ length: samples - (samples >> 1) }, () => Object.fromEntries(Object.entries(weights.lips[Math.floor(rnd() * n)]!).filter(([k]) => !/^(eye|brow|cheek|corr)/.test(k)).map(([k, v]) => [k, Math.min(1, v * (0.5 + rnd()))])));
+        for (const w of near) corners(w, rnd);
+        const mouths = [...anywhere, ...near];
+        const poses = mouths.map(() => Math.floor(rnd() * n));
+        const found = await shoot(head, `${at}-samples-clay`, mouths.map((m, i) => ({ ...frameOf(poses[i]!, m), ...CLAY })));
+        const z = model.map((p) => p?.[2] ?? 0);
+        const read = (f: Face, pose: Pose, bs: Record<string, number> | null | undefined, x = 0, y = 0) =>
+          f && bs ? featuresOfOverlay(measure(liftAll(f.map(([a, b]): Pt => [a + x, b + y]), pose, cam(), z)), bs) : null;
+        const ok = found.lm.flatMap((f, i) => { const y = read(f, camera.poses[poses[i]!]!, found.bs[i], crop[0], crop[1]); return y ? [{ x: vectorOf(mouths[i]!), y }] : []; });
+        // what fit.ts needs: his mouth and a model of ours, read the same way, and the quiet moments both are measured from
+        const his = lm.map((f, k) => read(f, camera.poses[k]!, bs[k]));
+        save(`${FIT}/overlay-${id}.json`, { ...train(ok.map((r) => r.x), ok.map((r) => r.y)), neutral: ok[0]!.y, his, t: times, rest });
+        return lap(`${ok.length} mouths measured`);
+      }
       // moves the finished head on the picture, not the measurement
       const nudged = (v: ReturnType<typeof frameOf>) => ({ ...v, t: [v.t[0]! + (nx * v.t[2]!) / v.fy, v.t[1]! + (ny * v.t[2]!) / v.fy, v.t[2]! / ns] });
       // the lids follow the eyes at rest too, as his do

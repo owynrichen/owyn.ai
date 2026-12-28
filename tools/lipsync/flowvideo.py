@@ -1,4 +1,4 @@
-"""Puts flowvideo.ts's clay frames side by side over a moving plot of the lip opening and mouth width.
+"""Puts flowvideo.ts's clay frames side by side over a moving plot of the lip opening and the corners' height.
 
   python flowvideo.py <dir>    (reads plot.json and one folder of frames per profile, writes all/)
 """
@@ -17,7 +17,7 @@ SPAN = 3.0  # seconds shown
 fps = j['fps']
 os.makedirs(f'{d}/all')
 n = len(next(iter(j['curves']['gap'].values())))
-panels = [('gap', 'lip opening, mm', -1, 15), ('width', 'mouth width, mm', -14, 6)]
+panels = [('gap', 'lip opening, mm', -1, 15), ('corner', 'mouth corners up, mm', -8, 5)]
 for i in range(n):
     img = np.zeros((H + PH, 2 * W, 3), np.uint8)
     for k, p in enumerate(P):

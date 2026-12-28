@@ -53,6 +53,8 @@ and under-eyes, owyn-259).
   owyn clips in `owyn.ai-assets/review/lipsync-fit/`, and the open questions in section 7.
 - Mouth flow (owyn-vwb.27, `docs/architecture/lipsync-spec.md` 4.3): before/after clay clips with his curves in
   `owyn.ai-assets/review/mouth-flow/`; live with `?lipProfile=owyn` against `owyn-1`.
+- Lip-sync against his videos (owyn-vwb.34, `docs/architecture/lipsync-spec.md` 5.7): before/after clay clips and smiles in
+  `owyn.ai-assets/review/lip-corners/`; live against `?lipProfile=owyn-3`.
 - `head-owyn-a10` (a9 + jaw, lip and tongue keys) and `head-owyn-b3` (b2 + the same), F/V and CH/SH
   reworked: owyn-vwb.21.
 - `head-owyn-a11` and `head-owyn-b4` (a10 / b3 + individual teeth, gums and a new tongue): owyn-9ah.78.

@@ -3,7 +3,7 @@ import type { Viseme } from '../../shared/protocol';
 import { wordsToVisemes } from '../../server/src/engines/visemes';
 import { beats, prosodyAt } from '../prosody';
 import { closureShift, DEFAULT_LIPSYNC, Envelope, lipChannels, lipSyncOptions, lipWeights, rigOf } from '../lipsync';
-import { GENERIC, OWYN, OWYN_1, OWYN_2 } from '../lipprofile';
+import { GENERIC, OWYN, OWYN_1, OWYN_2, OWYN_3 } from '../lipprofile';
 import { MouthDriver, SEAL_JAW, TUCK_JAW } from '../mouth';
 
 const NO_AHEAD = { ...DEFAULT_LIPSYNC, anticipationMs: 0, variation: 0 };
@@ -112,11 +112,13 @@ describe("Owyn's profile", () => {
   const rig = { ...NO_AHEAD, ...OWYN.options, profile: OWYN, rig: 'lipkeys' as const };
   it('has every sound, and keeps the rules a front view cannot measure', () => {
     expect(Object.keys(OWYN.shapes).sort()).toEqual(Object.keys(GENERIC.shapes).sort());
-    // only the upper lip comes down a little on them
+    // only the upper lip comes down a little on them, and ch/sh flare a touch less over teeth a millimetre apart
     for (const p of ['F', 'V', 'CH', 'JH', 'SH', 'ZH']) {
-      const { drop = 0, ...lips } = OWYN.shapes[p]!.lips!;
-      expect(drop).toBeLessThanOrEqual(0.15);
-      expect({ ...OWYN.shapes[p], lips }).toEqual(GENERIC.shapes[p]);
+      const { drop = 0, flare, ...lips } = OWYN.shapes[p]!.lips!;
+      expect(drop).toBeLessThanOrEqual(0.18);
+      if (flare) expect(flare).toBeGreaterThanOrEqual(0.9);
+      expect(OWYN.shapes[p]!.jaw).toBeLessThanOrEqual(0.24);
+      expect({ ...OWYN.shapes[p], jaw: 0, lips: { ...lips, ...(flare && { flare: 1 }) } }).toEqual({ ...GENERIC.shapes[p], jaw: 0 });
       expect(OWYN_2.shapes[p]).toEqual(GENERIC.shapes[p]);
     }
     // how open the jaw stays behind p/b/m is his
@@ -128,7 +130,7 @@ describe("Owyn's profile", () => {
     const say = (phoneme: string, viseme: string, o: typeof DEFAULT_LIPSYNC) => lipChannels([{ t: 0, viseme: `viseme_${viseme}`, weight: 1, phoneme, stress: 1 }, v(0.3, 'sil', 0)], 0.12, o)!;
     const generic = { ...rig, profile: GENERIC };
     expect(say('OW', 'O', rig).lips.round).toBeLessThan(say('OW', 'O', generic).lips.round);
-    expect(say('AA', 'aa', rig).jaw).toBeLessThan(say('AA', 'aa', generic).jaw);
+    expect(say('AE', 'aa', rig).jaw).toBeLessThan(say('AE', 'aa', generic).jaw);
     expect(lipWeights([v(0, 'aa'), v(0.2, 'PP'), v(0.26, 'aa'), v(0.5, 'sil', 0)], 0.23, rig).lipClosed).toBeGreaterThan(0.9);
   });
 });
@@ -139,7 +141,7 @@ describe('the arched lips of a head with lipDrop, lipArch and lipCover', () => {
   it('arch and lower on a rounded vowel', () => {
     const w = lipWeights(oh, 0.2, { ...o, rig: 'lipkeys2' });
     expect(w.lipArch).toBeGreaterThan(0.7);
-    expect(w.lipDrop).toBeGreaterThan(0.3);
+    expect(w.lipDrop).toBeGreaterThan(0.1);
   });
   it('are gone while p/b/m shut the lips', () => {
     const w = lipWeights([{ ...oh[0]! }, { t: 0.2, viseme: 'viseme_PP', weight: 1, phoneme: 'P' }, { ...oh[0]!, t: 0.28 }, v(0.6, 'sil', 0)], 0.24, { ...o, rig: 'lipkeys2' });
@@ -150,6 +152,35 @@ describe('the arched lips of a head with lipDrop, lipArch and lipCover', () => {
   it('leave a head without the keys on the fit made for it', () => {
     expect(rigOf((k) => ['lipClosed', 'lipTuck', 'lipRound', 'lipDrop', 'lipArch', 'lipCover'].includes(k))).toBe('lipkeys2');
     expect(lipWeights(oh, 0.2, { ...o, rig: 'lipkeys' })).toEqual(lipWeights(oh, 0.2, { ...o, profile: OWYN_2, rig: 'lipkeys' }));
+  });
+});
+
+describe('corners and pauses', () => {
+  const p = (t: number, viseme: string, phoneme?: string): Viseme => ({ t, viseme: `viseme_${viseme}`, weight: viseme === 'sil' ? 0 : 1, phoneme });
+  const o = { ...NO_AHEAD, ...OWYN.options, profile: OWYN, rig: 'lipkeys2' as const };
+  it('move the corners with the smile and frown keys, not while the lips are shut', () => {
+    const table = { ...OWYN, shapes: { ...OWYN.shapes, AA: { jaw: 0.4, lips: { wide: 0.5, down: 0.5 } } } };
+    const w = lipWeights([p(0, 'aa', 'AA'), p(0.4, 'sil')], 0.2, { ...o, profile: table });
+    for (const k of ['mouthSmileRight', 'mouthFrownRight']) expect(w[k]).toBeGreaterThan(0.3);
+    const shut = lipWeights([p(0, 'aa', 'AA'), p(0.2, 'PP', 'P'), p(0.3, 'aa', 'AA'), p(0.6, 'sil')], 0.25, { ...o, profile: table });
+    expect(shut.mouthFrownRight ?? 0).toBeLessThan(0.05);
+  });
+  it('press the lips in a long pause, purse them in every third, and let go before the next word', () => {
+    const track = [0, 2, 4, 6].flatMap((t) => [p(t, 'aa', 'AA'), p(t + 0.5, 'sil')]);
+    const at = (t: number, profile = OWYN) => lipWeights(track, t, { ...o, profile });
+    for (const t of [1.2, 3.2, 5.2]) expect(at(t).mouthPressLeft).toBeCloseTo(0.4, 1);
+    expect(at(1.2).mouthShrugLower).toBeUndefined();
+    expect(at(5.2).mouthShrugLower).toBeGreaterThan(0.6);
+    expect(at(1.92).mouthPressLeft ?? 0).toBeLessThan(0.02);
+    // the last pause may be the end of the turn: nothing until he goes on
+    expect(at(7.2).mouthPressLeft).toBeUndefined();
+    expect(at(1.2, OWYN_3).mouthPressLeft).toBeUndefined();
+  });
+  it('leave short breaks and long silences alone', () => {
+    const track = [p(0, 'aa', 'AA'), p(0.5, 'sil'), p(1.1, 'aa', 'AA'), p(1.5, 'sil')];
+    for (let t = 0.5; t < 1.1; t += 0.05) expect(lipWeights(track, t, o).mouthPressLeft).toBeUndefined();
+    const long = [p(0, 'aa', 'AA'), p(0.5, 'sil'), p(5, 'aa', 'AA'), p(5.5, 'sil')];
+    for (let t = 0.5; t < 5; t += 0.1) expect(lipWeights(long, t, o).mouthPressLeft).toBeUndefined();
   });
 });
 

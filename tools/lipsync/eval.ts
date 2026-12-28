@@ -197,7 +197,8 @@ export function summarise(rows: ReturnType<typeof measureClip>[]): Summary {
     'jaw velocity violations /s': n(rows.reduce((a, r) => a + r.violations, 0) / rows.reduce((a, r) => a + r.seconds, 0)),
     'jaw jerk rms m/s3': n(mean(rows.map((r) => r.jerk)), 1),
     'silent aperture % of peak': n(mean(rows.map((r) => r.silent).filter(Number.isFinite)) * 100, 1),
-    'same-phoneme peak spread %': n(mean(Object.values(peaks).filter((v) => v.length >= 4 && mean(v) > 1).map((v) => sd(v) / mean(v))) * 100, 1),
+    // not p/b/m: the opening in a shut sound is its neighbours', and closure is measured above
+    'same-phoneme peak spread %': n(mean(Object.entries(peaks).filter(([p, v]) => !/^[PBM]$/.test(p) && v.length >= 4 && mean(v) > 1).map(([, v]) => v).map((v) => sd(v) / mean(v))) * 100, 1),
     'lip asymmetry %': n(mean(rows.map((r) => r.asym).filter(Number.isFinite)) * 100, 1),
     'tokens p/b/m': closure.length,
     'tokens f/v': ff.length,

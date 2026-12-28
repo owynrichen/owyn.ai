@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-28
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -356,7 +356,7 @@ measured against tier A on the same clips, then C if B wins on the metrics.
   sheets from those CSVs. `--phones F,V` instead makes one labelled sheet with the middle frame of every such phone;
   `--hair` keeps the beard. The camera looks down on the mouth by 11 degrees, as the client's does (`tools/lipsync/view.ts`).
 - `npx tsx tools/lipsync/flow.ts [--render <head>]`: how the mouth moves, against Owyn's video (4.3; needs the private data).
-  `blend.ts` checks in-between shapes; `flowvideo.ts` makes before/after clay videos with sound and curves.
+  `blend.ts` checks in-between shapes; `flowvideo.ts` makes before/after clay videos with sound and curves (needs the overlay's `--sample`, 5.7).
 - `npx tsx tools/lipsync/pulls.ts`: keys as pull point, direction, distance and width; `compare` checks a bake (1.5).
   `eval.ts`, `exprs.ts` and `poses.ts` take `--pulls <json>` to try changes without baking.
 - `npm run overlay`: the head over Owyn's own videos, a player for him and the gaps in mm (5.3). `eval.ts` prints its last
@@ -767,7 +767,7 @@ So the shapes and the amount of movement are his now; the frame-by-frame error h
 extra brow raises cost what the right ones gain.
 
 **Still off.** Quiet sounds stay too small: on "oh, wow" our lips nearly shut where his open 5 mm. "ch", "sh" and "judge" keep the upper lip
-4 mm above his, because the rule shows the teeth (4). Open vowels don't widen (his mouth widens 4 mm on "yeah" and "five"). At 0:33 he
+4 mm above his, because the rule shows the teeth (4). (Later work: 5.7.) Open vowels don't widen (his mouth widens 4 mm on "yeah" and "five"). At 0:33 he
 purses his lips and lifts the whole mouth in a pause; nothing drives that.
 
 **Section 4** on the 32 clips, b10 and b11: p/b/m 100 and 100 %, f/v 95.5 and 95.5 %, ch/sh 95.2 and 95.2 %, clips within 20 ms 83 and 86 %,
@@ -863,6 +863,58 @@ Error score per note (0 = same as him): big grin 0.58 / 0.57, amused 0.45 / 0.44
 agreement 0.29 / 0.29, warm smile 0.29 / 0.29, sheepish 0.21 / 0.20, polite smile 0.20 / 0.20, skeptical 0.19 / 0.18, considering 0.18 / 0.19,
 encouraging listener 0.18 / 0.17. The two heads move alike, so most of these differences are how MediaPipe reads the new nose. Slightly worse:
 mouth width, lip gap and corner height in the expressions clip (0.06 to 0.16 mm). The large gap is still b12's: big smiles open and widen a third to a half as far as his.
+
+### 5.7 Corners, quiet sounds and pauses (owyn-vwb.34, owyn-m1v)
+
+What the overlay still showed on b15 (5.3's method): corners too stiff, the upper lip too high on "judge", "oh" nearly shut, a pause where he
+purses his lips and ours do nothing, and smiles that stay closed where his open. Fixed in the client only; the head's keys are the same.
+
+- **The fit works in the overlay's millimetres.** Before, it used the older MediaPipe units and scaled `lipDrop` by hand afterwards.
+  `npm run overlay -- --clips reading --heads b15 --numbers --sample 3400` renders 3400 clay mouths at his poses and writes what they measure next to his own
+  movement (`overlay-head-owyn-b15.json`, private); `fit.ts --prior 5 --write` fits against that, from `owyn-3` (the fit before, kept in
+  `src/owynflow3.ts`). Corners that move too little cost extra. ch/sh, f/v and rounding keep limits, so section 4 still holds.
+- **Corners on their own.** The lip keys can't lift or lower the corners without the rest of the lip, so a sound has two new values, `wide`
+  (`mouthSmile*`) and `down` (`mouthFrown*`).
+- **Quiet voice.** `quiet` sets how much the jaw opens for the softest voice; with `ready`, shapes that don't open the mouth form a little before the voice.
+- **Pauses.** In a pause of 0.8 to 3 s his lips press; in every third one over 1.2 s he purses them. That happens at 0:33 of the reading. The rule comes
+  from that one take. Any expression takes over from it.
+- **"hm"**: an h before m goes through the nose, so it no longer opens the mouth.
+- **Expressions.** Amused, big grin and proud part the lips; the brows of encouraging listener, confused, sheepish and skeptical are lower (`measured` keeps his weights).
+  The smile's corners stay as Owyn chose them.
+
+b15 against his videos, mean error in mm, before / after, and range as % of his:
+
+| | reading | range | r | expressions | range |
+|---|---|---|---|---|---|
+| lip gap | 2.49 / 2.36 | 99 / 103 | 0.56 / 0.60 | 3.01 / **2.02** | 57 / 80 |
+| upper lip | 1.50 / 1.37 | 116 / 102 | 0.24 / 0.27 | 2.01 / 1.89 | 53 / 59 |
+| lower lip | 2.85 / 2.67 | 88 / 82 | 0.58 / 0.61 | 3.33 / **3.68** | 52 / 62 |
+| corners, height | 1.56 / 1.42 | 82 / **73** | 0.46 / 0.53 | 2.67 / **2.85** | 45 / 41 |
+| mouth width | 2.64 / 2.60 | 98 / 99 | 0.55 / 0.58 | 4.75 / **4.92** | 47 / 44 |
+| chin | 2.11 / 1.99 | 74 / 72 | 0.45 / 0.48 | 2.44 / 2.49 | 52 / 52 |
+| brows, inner | 1.23 / 1.22 | 86 / 86 | 0.60 / 0.61 | 1.99 / 1.85 | 139 / 116 |
+
+At the worst moments, mm from rest at the frame with the largest error:
+
+| | Owyn | before | after |
+|---|---|---|---|
+| "judge": upper lip / corners' height / lower lip | -0.3 / -2.3 / -3.1 | 3.0 / 1.1 / 0.6 | 2.9 / 0.6 / -0.5 |
+| "for": lower lip | -0.8 | 5.7 | 4.6 |
+| "five": lip gap / width | 6.8 / 3.4 | 2.8 / -1.8 | 3.9 / -1.8 |
+| "chose": lower lip | -4.9 | -0.8 | -1.8 |
+| "oh": chin | -5.5 | -1.5 | -2.3 |
+
+Medians over the whole word or held expression, now: "oh" opens 6.9 mm (his 9.9), "yeah" 7.6 (7.6), big grin 8.0 (11.0), proud 7.2 (6.9), amused 2.4 (5.1).
+Before, the smiles parted by 4.1, -0.5 and -0.7 where his were at 10.5, 7.6 and 6.1.
+
+Section 4 on the 32 clips, `owyn-3` / `owyn`: p/b/m 100 / 100 %, f/v 95.5 / 95.5 %, ch/sh 95.2 / 95.2 %, clips within 20 ms 86 / 86 % (the five live ones 100 / 80 %: one is
+25 ms early), mean absolute lag 25.5 / 16.9 ms, jaw jerk 81 / 69 m/s3, open in silence 9.1 / 7.5 %, rounded protrusion 2.11 / 2.00 mm, teeth shown on f/v 2.04 / 1.91 mm.
+The same-phoneme spread (23.1 / 24.0 %) now leaves out p/b/m: a shut sound's opening is its neighbours', and /b/ crossing the metric's 1 mm
+threshold alone moved it by 5 points. The CI baseline (`data/art/realism-baseline.json`) has the new numbers.
+
+**Still off.** The corners' errors are smaller but they move no further than before. "Judge" and the other ch/j/sh keep the upper lip 3 mm above his: the
+rule shows the teeth (4). Open vowels still don't widen ("five"). Big smiles reach a quarter of his width and lift, which is Owyn's
+choice of pull, and opening them costs the corners a little more. In the pause at 0:33 the mouth widens 4 mm (his 10) and the upper lip doesn't lift.
 
 ## 6. Steps (beads under owyn-vwb)
 

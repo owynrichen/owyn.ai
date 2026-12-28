@@ -1,6 +1,6 @@
 # What the realism checks do
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-28
 
 A plain reference for the automatic checks on the 3D head: what each one measures, what you would see if it failed, and
 where it is weak. The tables are generated from the code (`npx tsx scripts/realism-checks-doc.ts`; a test fails when
@@ -250,7 +250,7 @@ refresh the baseline in the same commit and say why.
 | `lipsync.aperture *`, `jaw r`, `clips with \|lag\| <= 20 ms %` | Does the mouth open in step with the loudness of the sound (`r`: 1 = perfectly in step) and without delay (lag, ms). | `aperture r`, `jaw r`: falls by more than 0.03; `aperture lag ms (mean)`: recorded only; `aperture \|lag\| ms`: rises by more than 3; `clips with \|lag\| <= 20 ms %`: falls by more than 3 |
 | `lipsync.stressed/unstressed *` | Stressed vowels open the mouth more than unstressed ones (ratio). | falls by more than 0.05 |
 | `lipsync.jaw velocity violations /s`, `jaw jerk rms m/s3` | Smoothness: impossibly fast jaw moves per second, and how abrupt the movement is. | `jaw velocity violations /s`: rises by more than 0.1; `jaw jerk rms m/s3`: rises by more than 1 or 10 % (the larger) |
-| `lipsync.silent aperture`, `same-phoneme peak spread`, `lip asymmetry` | Mouth open during silence, variation between repeats of one sound, left-right difference (all %). | rises by more than 1 or 10 % (the larger) |
+| `lipsync.silent aperture`, `same-phoneme peak spread`, `lip asymmetry` | Mouth open during silence, variation between repeats of one sound (not p/b/m), left-right difference (all %). | rises by more than 1 or 10 % (the larger) |
 | `lipsync.tokens *` | How many sounds of each kind were tested. Recorded only. | recorded only |
 | `render.calls`, `render.triangles` | Draw cost of one frame on the clay head with hair. | rises by more than 2 % |
 | `render.shaderErrors` | Page or graphics shader errors while rendering and while loading the real client. None allowed. | rises at all |

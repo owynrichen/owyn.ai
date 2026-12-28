@@ -673,6 +673,8 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   part of the half-size room picture. Flicker amplitudes fall with frequency so the quick ripples are too small to count as flashes.
 - 2026-12-28 — Loosening him (owyn-wkk.57): arm poses carry how far the elbow is held out; wrists take only part of a bend asked for; steps and weight shifts stay
   procedural (`Stance`) with foot IK, not clips. Clothing poke-through is held by a build test that poses the suit in every gesture, not by looking at stills.
+- 2026-12-28 — Lip-sync fitted in the overlay's mm (owyn-vwb.34, owyn-m1v): the last gaps on b15 are closed in the client, not by new shape keys, so the live head stays as approved. The mouth's corners in speech use
+  the smile and frown keys, because the lip keys can't move them alone. ch/sh keep showing teeth although he does it less: that rule is about reading the sound, not about copying him. The old fit stays as `lipProfile=owyn-3`.
 - 2026-12-28 — Rig (owyn-wkk.62): Mixamo's bone names and tree, but the rest pose stays as modelled: clips are retargeted for
   the difference rather than the body and every garment rebuilt in a T-pose. Shoulder deformation is fixed in the rig and
   weights, not the shape (Owyn). A clip is opt-in and gestures blend over it rather than adding to it (adding bent the

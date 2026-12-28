@@ -76,6 +76,22 @@ describe('expression mouth under speech', () => {
     expect(all.mouthSmileLeft).toBeGreaterThan(smile.mouthSmileLeft! * 0.5);
     expect(all.mouthUpperUpLeft ?? 0).toBeLessThan(0.05);
   });
+
+  it('takes over the lips he presses in a pause, whatever part of the face it moves', () => {
+    const d = new MouthDriver();
+    d.setTarget({ mouthPressLeft: 0.4, mouthShrugLower: 0.8 }, 18, true);
+    for (let i = 0; i < 60; i++) d.step(1 / 60);
+    const paused: Record<string, number> = {};
+    d.combine(paused);
+    expect(paused.mouthShrugLower).toBeGreaterThan(0.7);
+    const raised: Record<string, number> = {};
+    d.combine(raised, { browInnerUp: 0.6 });
+    expect(raised.mouthShrugLower).toBeLessThan(0.01);
+    // and he isn't talking: a smile shows in full
+    const smile: Record<string, number> = {};
+    d.combine(smile, { mouthUpperUpLeft: 0.6 });
+    expect(smile.mouthUpperUpLeft).toBeCloseTo(0.6);
+  });
 });
 
 describe('expression director', () => {

@@ -143,6 +143,21 @@ describe('overlay', () => {
     expect((await overlay('--clips', 'reading', '--heads', 'b10', '--preset', 'nope')).error).toMatchObject({ message: expect.stringContaining('owyn, b9, video, mid') });
   });
 
+  it('--sample hands the fit his mouth and a model of ours, and nothing else', async () => {
+    const { error, out } = await overlay('--clips', 'reading', '--heads', 'b10', '--numbers', '--sample', '30');
+    expect(error).toBeUndefined();
+    expect(out).toContain('30 mouths measured');
+    const m = vfs.json(`${CACHE}/overlay-head-owyn-b10.json`);
+    expect(m.x).toHaveLength(30);
+    expect(m.his).toHaveLength(180);
+    expect(m.his[21]).toBeNull();
+    // his corners go up 10 mm, in eye-corner distances
+    expect(m.his[60][12] - m.his[0][12]).toBeCloseTo(10 / 34, 1);
+    expect(m.rest.length).toBeGreaterThan(0);
+    expect(vfs.vfs.files.has(`${KEEP}/reading/head-owyn-b10.gaps.json`)).toBe(false);
+    expect(rendered.every((r) => r.view.clayHair)).toBe(true);
+  });
+
   it('stops, and closes the browser, when the head has no face to find', async () => {
     faceFound = false;
     expect((await overlay('--clips', 'reading')).error?.message).toContain('no face found');

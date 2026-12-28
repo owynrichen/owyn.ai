@@ -5,15 +5,22 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import type { Measures } from '../overlay/measure.ts';
 import { renderFaces } from './face.ts';
 
 export const CACHE = `${homedir()}/.cache/owyn-ai/fit`;
 export const PYTHON = `${homedir()}/.cache/owyn-ai/likeness-py/bin/python`;
 /** a head's lip channels, as the driver applies them */
-export const KEYS = ['jawOpen', 'lipRound', 'mouthPucker', 'lipSpread', 'lipFlare', 'lipUpperUp', 'lipLowerDown', 'lipClosed', 'lipTuck', 'lipDrop', 'lipArch', 'lipCover'] as const;
+export const KEYS = ['jawOpen', 'lipRound', 'mouthPucker', 'lipSpread', 'lipFlare', 'lipUpperUp', 'lipLowerDown', 'lipClosed', 'lipTuck', 'lipDrop', 'lipArch', 'lipCover', 'mouthSmileLeft', 'mouthFrownLeft'] as const;
 export const FEATURES = ['gap', 'width', 'outer', 'up', 'chin', 'jawOpen', 'mouthPucker', 'mouthRollLower', 'mouthRollUpper', 'mouthPressLeft', 'mouthSmileLeft', 'mouthFunnel', 'corner', 'upper', 'lower'] as const;
 export type Feature = (typeof FEATURES)[number];
 export type Row = { t: number; bs: Record<string, number>; rot: number[]; pos: number[]; cornerL: number[]; cornerR: number[]; browL: number; browR: number; browIn: number } & Record<'gap' | 'width' | 'outer' | 'up' | 'chin' | 'corner' | 'upper' | 'lower', number>;
+/** the same features from what the overlay measured (mm on the head, up is positive): in units of the inner eye corners' distance */
+export const EYE_MM = 34;
+export const featuresOfOverlay = (mm: Measures, bs: Record<string, number>): number[] => {
+  const d: Partial<Record<Feature, number>> = { gap: mm.lipGap, width: mm.width, outer: mm.upperLip - mm.lowerLip, up: -mm.upperLip, chin: -mm.chin, corner: mm.cornerUp, upper: mm.upperLip, lower: mm.lowerLip };
+  return FEATURES.map((f) => (f in d ? d[f]! / EYE_MM : bs[f]!));
+};
 export const featuresOf = (r: Row) => FEATURES.map((f) => (f in r ? (r as never as Record<string, number>)[f]! : r.bs[f]!));
 
 export function measureFaces(head: string, weights: Array<Record<string, number>>, name: string): Promise<Array<Row | null>> {
@@ -24,7 +31,7 @@ export function measureFaces(head: string, weights: Array<Record<string, number>
 }
 
 // lengths over which the readings change: the jaw matters most near shut
-const SCALE = [0.25, 1, 1, 1.4, 1, 1.2, 1.2, 0.8, 0.8, 1.2, 1.2, 1.2];
+const SCALE = [0.25, 1, 1, 1.4, 1, 1.2, 1.2, 0.8, 0.8, 1.2, 1.2, 1.2, 1.2, 1.2];
 const kernel = (a: ArrayLike<number>, b: ArrayLike<number>) => {
   let d = 0; // a model made before a key existed doesn't know it
   for (let i = 0; i < a.length; i++) d += ((a[i]! - b[i]!) / SCALE[i]!) ** 2;
@@ -45,7 +52,7 @@ export function predict(m: Response, v: number[]): number[] {
 }
 
 /** solves (K + l I) A = Y by Cholesky */
-function train(x: number[][], y: number[][], noise = 0.01): Omit<Response, 'neutral'> {
+export function train(x: number[][], y: number[][], noise = 0.01): Omit<Response, 'neutral'> {
   const n = x.length;
   const mean = y[0]!.map((_, f) => y.reduce((s, r) => s + r[f]!, 0) / n);
   const L = x.map((a, i) => Float64Array.from({ length: n }, (_, j) => kernel(a, x[j]!) + (i === j ? noise : 0)));
@@ -73,24 +80,37 @@ function train(x: number[][], y: number[][], noise = 0.01): Omit<Response, 'neut
   return { x, alpha, mean };
 }
 
-if (process.argv[2] === 'sample') {
-  const head = process.argv[3]!;
-  const n = Number(process.argv[4] ?? 1500);
-  const name = process.argv[5] ?? 'response';
+/** sometimes moves both corners of `w` out or down as well */
+export function corners(w: Record<string, number>, rnd: () => number) {
+  if (rnd() < 0.4) w.mouthSmileLeft = w.mouthSmileRight = 0.1 + 0.7 * rnd();
+  if (rnd() < 0.4) w.mouthFrownLeft = w.mouthFrownRight = 0.8 * rnd();
+}
+
+/** `n` mouths anywhere the lip channels go (the first ten at rest), and the random numbers they came from */
+export function randomMouths(n: number): [Array<Record<string, number>>, () => number] {
   let seed = 1;
   const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
-  const weights = Array.from({ length: n }, (_, i) => {
+  const mouths = Array.from({ length: n }, (_, i) => {
     const w: Record<string, number> = { mouthSmileLeft: 0.1, mouthSmileRight: 0.1 };
     if (i < 10) return w; // the face at rest
     w.jawOpen = 0.6 * rnd() ** 1.6;
     // a few lip actions at a time, as in speech
-    for (const k of KEYS.slice(1)) if (rnd() < 0.35) w[k] = rnd() * (k === 'mouthPucker' ? 0.6 : 1);
+    for (const k of KEYS.slice(1)) if (!/Left$/.test(k) && rnd() < 0.35) w[k] = rnd() * (k === 'mouthPucker' ? 0.6 : 1);
     // the arch goes with rounding, never with shut lips
     if (w.lipArch && !w.lipRound) w.lipRound = rnd();
     if (w.lipClosed) delete w.lipArch;
     if (w.lipClosed) w.lipSeal = Math.min(1, w.lipClosed * w.jawOpen / 0.4);
+    corners(w, rnd);
     return w;
   });
+  return [mouths, rnd];
+}
+
+if (process.argv[2] === 'sample') {
+  const head = process.argv[3]!;
+  const n = Number(process.argv[4] ?? 1500);
+  const name = process.argv[5] ?? 'response';
+  const [weights] = randomMouths(n);
   const rows = await measureFaces(head, weights, `${name}-frames`);
   const ok = rows.flatMap((r, i) => (r ? [{ x: vectorOf(weights[i]!), y: featuresOf(r) }] : []));
   const test = ok.filter((_, i) => i % 8 === 7);
