@@ -1277,7 +1277,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
   downloads the 1k `.hdr` originals to the NAS share (`owyn.ai-assets/hdri/`, checked by MD5) and writes the web
   versions: box-filtered RLE RGBE, which three's `HDRLoader` reads and `PMREMGenerator` prefilters in the browser. It
   sends a User-Agent naming the app, as the [API terms](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md)
-  ask. Budget: 2 MB a file, 12 MB in all (the tool and a test enforce it).
+  ask. Budget: 2 MB a file, 12.5 MB in all (the tool and a test enforce it).
 
   | `env` | What | Size |
   | --- | --- | --- |
@@ -1318,7 +1318,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
 - **Presets**: built-in `default` (above), `plain`, `window` (soft window light, living-room HDRI), `dramatic` (hard side key, no
   fill, dark), `gallery` (overhead spot, gallery HDRI, grey wall), `rembrandt` (one warm high side key, almost no
   fill, dark brown ground), `royal` (warm key about 3:1, gilded hall, crimson ground), `vandyck` (soft terrace
-  daylight), and the rooms `musicstudio`, `study`, `hangar` (`bridge` is a room too; `rembrandt` and `royal` have their own rooms; pick **room** none for the old gradient). Copy JSON / Download / Copy URL; paste and
+  daylight), and the rooms `musicstudio`, `study`, `hangar` (`bridge` and `circus` are rooms too; `rembrandt` and `royal` have their own rooms; pick **room** none for the old gradient). Copy JSON / Download / Copy URL; paste and
   Import or upload a file. "Reset to default" loads the default scene (with `?skin=v1`, the rig as captured).
 
 **URL parameters** (work without `?debug`; the kiosk uses them): `?scenedebug=1` opens the editor;
@@ -1330,7 +1330,7 @@ refused). Presets apply once the head has loaded; an invalid one logs a warning 
 
 #### Rooms
 
-Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar | bridge` (or the editor's
+Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar | bridge | circus` (or the editor's
 **room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
 default is unchanged. A room's `bodyByDefault` flag in `config/rooms.json` opts it into the automatic body, including
 when it is named by an inline or local-file preset. The preset is resolved once before the head is parsed and reused
@@ -1344,6 +1344,7 @@ by the scene; a missing or invalid preset falls back to head-only. See [Body](#b
 | `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 240 KB atlas |
 | `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 200 KB mesh + 240 KB atlas |
 | `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, a fire in an oil drum, wet ground, the city's lights | 80 KB mesh + 130 KB atlas + 360 KB HDRI |
+| `circus` | `circus` (`circus_arena`) | a big top: striped canvas sloping up to the king pole, a marquee arch, the ring curb and sawdust, seats and an audience in the dark, a trapeze and aerial rings, a podium; a running light show | 130 KB mesh + 270 KB atlas + 100 KB HDRI |
 
 Each is a set modelled and light-baked in Blender (`tools/blender/rooms.py`, on the art PC):
 
@@ -1358,6 +1359,14 @@ flowchart LR
   smoke (`src/scenedebug/fire.ts`), drawn into the room's picture before the blur; its baked surfaces brighten and dim
   with them, more the nearer they are, and the preset's `key` and `rim` lights on his face flicker (about ±15%). With
   reduced motion the fire stands still.
+- **Light show** (the circus): a room with `show` in `config/rooms.json` gets `src/scenedebug/show.ts`, drawn into the
+  room's picture before the blur: running bulbs on the arch, the ring curb and two strings (one `Points` draw), four
+  sweeping coloured spots and a follow-spot (cones), the spots' pools of colour on the set (a few lines added to the
+  room's material), and on him the preset's `fill`, `rim` and `rim2` lights drifting through colours every few
+  seconds; the `key` is the follow-spot and stays steady. No three.js lights are added. A bulb comes to full 1.2 times
+  a second at most and never goes dark (WCAG 2.3.1 allows 3 flashes a second; `show.test.ts` checks it). With reduced
+  motion (the `motion` setting, else the device's) the bulbs, spots and colours hold still. The bulbs' places repeat
+  `ARCH` and `RING` of `rooms.py`.
 - The origin is between his eyes. About 30,000 triangles, one draw, no lights or shadows at run time (22 MB of GPU
   memory for the atlas). Only what the narrow lens can see takes atlas space (a material can ask for more or less of it, `texel`); the floor, side walls and ceiling just
   bounce light in the bake.

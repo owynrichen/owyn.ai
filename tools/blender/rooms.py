@@ -35,6 +35,7 @@ ROOMS = {
     "royal": {"hdri": "music_hall_01", "rotation": -130, "fill": 0.12, "exposure": 1.4},
     "hangar": {"hdri": "small_hangar_02", "rotation": 104, "fill": 0.5, "exposure": 0.9, "glossy": True},
     "bridge": {"hdri": "night_bridge", "rotation": 0, "fill": 0.6, "exposure": 2.3, "glossy": True},
+    "circus": {"hdri": "circus_arena", "rotation": 0, "fill": 0.12, "exposure": 1.5},
 }
 
 rng = np.random.default_rng(7)
@@ -932,7 +933,167 @@ def bridge():
     light("front", "AREA", (-1.4, -0.2, 0.6), 13, "8090c0", size=1.5, aim=(0, 2.5, -0.4))
 
 
-BUILDERS = {"bridge": bridge, "studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal, "hangar": hangar}
+# ---- the big top (owyn-wkk.43) ----
+
+# the marquee arch and the ring the page hangs its running bulbs on (src/scenedebug/show.ts has the same numbers, y up)
+ARCH = {"y": 2.2, "z": -0.35, "r": 0.98}
+RING = {"y": 3.0, "r": 2.9, "top": -0.98}
+POLE = (1.9, 7.5)
+
+
+def star(name, x, y, z, r, mat):
+    pts = [((r if i % 2 == 0 else r * 0.45) * math.sin(i * math.pi / 5), (r if i % 2 == 0 else r * 0.45) * math.cos(i * math.pi / 5)) for i in range(10)]
+    slab(name, pts, 0.012, (x, y, z), mat, bevel=0)
+
+
+def band(name, profile, a0, a1, steps, centre, mat):
+    """a (radius, z) profile swept round `centre` from angle a0 to a1 (degrees, 90 = away from the viewer)"""
+    bm = bmesh.new()
+    rings = []
+    for i in range(steps + 1):
+        a = math.radians(a0 + (a1 - a0) * i / steps)
+        rings.append([bm.verts.new((centre[0] + r * math.cos(a), centre[1] + r * math.sin(a), z)) for r, z in profile])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(len(profile) - 1):
+            bm.faces.new((a[j], b[j], b[j + 1], a[j + 1]))
+    return mesh_object(name, bm, mat)
+
+
+def circus():
+    floor_z = -1.3
+    red = material("canvas-red", "8a1018", 0.75, weave=0.12)
+    cream = material("canvas-cream", "d8c8a8", 0.75, weave=0.1)
+    sawdust = texel(material("sawdust", "a5793f", 0.95, grain=("6a4a24", (3, 3, 1), 9)), 0.8)
+    earth = texel(material("earth", "1c140e", 0.95), 0.3)
+    curb_red = material("curb-red", "a0141a", 0.35)
+    gold = material("gold", "c89838", 0.3, 0.9)
+    wood = material("tier-wood", "3a2414", 0.7)
+    pole = material("pole", "b01c20", 0.35, 0.2)
+    white = material("pole-white", "d8d0c0", 0.4)
+    steel = material("rigging", "8a8680", 0.35, 0.8)
+    rope = material("rope", "a8906a", 0.9)
+    blue = material("podium-blue", "14306a", 0.35)
+    velvet = material("velvet", "6a0a12", 0.95, weave=0.3)
+    dim = [texel(material(f"crowd{i}", c, 0.95), 0.25) for i, c in enumerate(("1c1820", "281a14", "141e22", "24221e", "2e1416", "161628"))]
+    face = texel(material("crowd-face", "4e3428", 0.9), 0.25)
+
+    unseen(box("ground", (20, 18, 0.1), (0, 6, floor_z - 0.06), earth))
+    cyl("sawdust", RING["r"], 0.012, (0, RING["y"], floor_z), sawdust, sides=64)
+    # the ring curb: the far half and the sides
+    r, top = RING["r"], RING["top"]
+    band("curb", [(r, floor_z), (r, top - 0.03), (r + 0.04, top), (r + 0.22, top), (r + 0.26, top - 0.03), (r + 0.26, floor_z)], -20, 200, 72, (0, RING["y"]), curb_red)
+    for z in (top - 0.05, floor_z + 0.08):
+        band(f"curb-line{z}", [(r - 0.006, z - 0.015), (r - 0.006, z + 0.015)], -20, 200, 72, (0, RING["y"]), gold)
+    for i in range(1, 16):
+        a = math.radians(-20 + 220 * i / 16)
+        star(f"curb-star{i}", (r - 0.012) * math.cos(a), RING["y"] + (r - 0.012) * math.sin(a), (floor_z + top) / 2, 0.07, gold)
+    # the arch behind him: a red board with gold edges, its bulbs are the page's
+    ax, ay, az, ar = 0, ARCH["y"], ARCH["z"], ARCH["r"]
+    for name, r0, r1, depth, y, mat in (("arch", ar - 0.07, ar + 0.07, 0.08, ay, curb_red), ("arch-out", ar + 0.07, ar + 0.095, 0.1, ay, gold), ("arch-in", ar - 0.095, ar - 0.07, 0.1, ay, gold)):
+        outline = [(r1, floor_z - az)] + [(r1 * math.cos(math.pi * i / 40), r1 * math.sin(math.pi * i / 40)) for i in range(41)] + [(-r1, floor_z - az), (-r0, floor_z - az)] + [(r0 * math.cos(math.pi * i / 40), r0 * math.sin(math.pi * i / 40)) for i in range(40, -1, -1)] + [(r0, floor_z - az)]
+        slab(name, outline, depth, (ax, y, az), mat, bevel=0)
+    star("arch-crest", 0, ay - 0.07, az + ar + 0.03, 0.09, gold)
+    # tiers of seats and the people on them, in the dark
+    for t in range(6):
+        rad = r + 0.9 + t * 0.55
+        z = floor_z + 0.28 + t * 0.27
+        band(f"tier{t}", [(rad, z - 0.32), (rad, z), (rad + 0.55, z)], 8, 172, 40, (0, RING["y"]), wood)
+        n = int(rad * 6)
+        for i in range(n):
+            if rng.random() < 0.18:
+                continue
+            a = math.radians(30 + 120 * (i + float(rng.random()) * 0.4) / n)
+            x, y = (rad + 0.25) * math.cos(a), RING["y"] + (rad + 0.25) * math.sin(a)
+            cyl(f"body{t}-{i}", 0.16, 0.34, (x, y, z + 0.17), dim[int(rng.integers(len(dim)))], sides=7, r2=0.09, caps=False)
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.085)
+            mesh_object(f"head{t}-{i}", bm, face, (x, y, z + 0.41 + float(rng.random()) * 0.03))
+    # the canvas: striped wall, a scalloped valance and the roof sloping up to the king pole (only the far side)
+    canvas = [texel(red, 0.45), texel(cream, 0.45)]
+    px, py = POLE
+    wall_r, eave, apex = 6.6, 0.95, 4.6
+    n = 64
+    a0, a1 = -35.0, 215.0
+
+    def at(rad, a, z):
+        a = math.radians(a)
+        return (px + rad * math.cos(a), py + rad * math.sin(a), z)
+
+    for i in range(n):
+        lo, hi = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        mid = (lo + hi) / 2
+        mat = canvas[i % 2]
+        for name, verts in (
+            ("wall", [at(wall_r, lo, floor_z), at(wall_r, mid, floor_z), at(wall_r + 0.14, mid, -0.2), at(wall_r, mid, eave), at(wall_r, lo, eave)]),
+            ("wall2", [at(wall_r, mid, floor_z), at(wall_r, hi, floor_z), at(wall_r, hi, eave), at(wall_r, mid, eave), at(wall_r + 0.14, mid, -0.2)]),
+        ):
+            bm = bmesh.new()
+            bm.faces.new([bm.verts.new(v) for v in verts])
+            mesh_object(f"{name}{i}", bm, mat)
+        # roof gore: sags between its seams
+        bm = bmesh.new()
+        rows = []
+        for j in range(9):
+            u = j / 8
+            rad = wall_r * (1 - u) + 0.15 * u
+            z = eave + (apex - eave) * u ** 1.25
+            rows.append([bm.verts.new(at(rad, lo, z)), bm.verts.new(at(rad, mid, z - 0.14 * math.sin(math.pi * u))), bm.verts.new(at(rad, hi, z))])
+        for a, b in zip(rows, rows[1:]):
+            for k in range(2):
+                bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+        mesh_object(f"roof{i}", bm, mat)
+        # the valance under the eave
+        bm = bmesh.new()
+        pts = [at(wall_r - 0.12, lo, eave + 0.08), at(wall_r - 0.12, hi, eave + 0.08)] + [at(wall_r - 0.12, hi - (hi - lo) * k / 6, eave - 0.14 - 0.16 * math.sin(math.pi * k / 6)) for k in range(7)]
+        bm.faces.new([bm.verts.new(v) for v in pts])
+        mesh_object(f"valance{i}", bm, canvas[(i + 1) % 2])
+    band("eave-rope", [(wall_r - 0.14, eave + 0.07), (wall_r - 0.14, eave + 0.11)], a0, a1, 64, POLE, gold)
+    # the king pole in its bands, a rigging ring and stays
+    cyl("king-pole", 0.09, apex - floor_z, (px, py, (apex + floor_z) / 2), pole, sides=14)
+    for i in range(9):
+        cyl(f"pole-band{i}", 0.094, 0.14, (px, py, floor_z + 0.4 + i * 0.5), white, sides=14, caps=False)
+    for i in range(20):
+        a, b = math.radians(i * 18), math.radians(i * 18 + 18)
+        rod(f"ring-truss{i}", (px + 0.9 * math.cos(a), py + 0.9 * math.sin(a), 2.0), (px + 0.9 * math.cos(b), py + 0.9 * math.sin(b), 2.0), 0.035, steel, sides=6)
+    for x, y in ((-4.5, 6.5), (4.8, 6.0), (-3.0, 11.0), (4.0, 11.5)):
+        rod(f"stay{x}", (px, py, 3.2), (x, y, floor_z), 0.012, rope, sides=4)
+    # a trapeze, a pair of aerial rings and a high-wire platform
+    for x in (-1.45, -0.7):
+        rod(f"trapeze-rope{x}", (x, 4.8, 0.62), (x * 0.92 - 0.08, 4.8, 3.4), 0.014, rope, sides=5)
+    rod("trapeze-bar", (-1.52, 4.8, 0.62), (-0.63, 4.8, 0.62), 0.03, white, sides=10)
+    for s in (-1, 1):
+        x = 1.0 + s * 0.14
+        rod(f"hoop-rope{s}", (x, 5.6, 1.0), (x, 5.6, 3.6), 0.01, rope, sides=4)
+        for i in range(12):
+            a, b = math.radians(i * 30), math.radians(i * 30 + 30)
+            rod(f"hoop{s}-{i}", (x + 0.11 * math.cos(a), 5.6, 0.9 + 0.11 * math.sin(a)), (x + 0.11 * math.cos(b), 5.6, 0.9 + 0.11 * math.sin(b)), 0.018, gold, sides=5)
+    rod("wire", (-4.5, 7.4, 1.25), (POLE[0], 7.45, 1.25), 0.008, steel, sides=4)
+    # the pedestal with its drum top, a ball, a second tub; velvet drapes framing the back entrance
+    lathe("podium", [(0.34, 0), (0.33, 0.06), (0.25, 0.1), (0.2, 0.62), (0.3, 0.68), (0.31, 0.76)], (1.3, 3.1, floor_z), blue, sides=36)
+    for z in (0.05, 0.69, 0.75):
+        lathe(f"podium-trim{z}", [(0.34 if z < 0.1 else 0.315, 0), (0.34 if z < 0.1 else 0.315, 0.025)], (1.3, 3.1, floor_z + z), gold, sides=36)
+    for k, dx in enumerate((-0.13, 0, 0.13)):
+        star(f"podium-star{k}", 1.3 + dx, 3.1 - 0.245 - 0.012, floor_z + 0.4, 0.055, gold)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=0.19)
+    mesh_object("ball", bm, curb_red, (1.3, 3.1, floor_z + 0.95))
+    band("ball-stripe", [(0.192, -0.035), (0.195, 0), (0.192, 0.035)], 0, 360, 32, (0, 0), cream).location = (1.3, 3.1, floor_z + 0.95)
+    lathe("tub", [(0.3, 0), (0.24, 0.4), (0.26, 0.43)], (-1.45, 3.4, floor_z), curb_red, sides=30)
+    lathe("tub-rim", [(0.265, 0), (0.265, 0.03)], (-1.45, 3.4, floor_z + 0.43), gold, sides=30)
+    star("tub-star", -1.45, 3.4 - 0.285, floor_z + 0.2, 0.1, cream)
+    # light: warm work light on the ring, the canvas lit from below, the seats left dim
+    light("ring", "AREA", (0, 3.6, 2.2), 90, "ffdcb0", size=1.6, aim=(0, 4.0, floor_z))
+    for x in (-3.2, 0.2, 3.6):
+        light(f"canvas{x}", "AREA", (x, 10.2, 1.2), 70, "ffd8b0", size=1.2, aim=(x, 13.5, 2.0))
+    light("roof", "AREA", (0, 7.0, 0.9), 45, "ffc890", size=2.5, aim=(1.5, 9.5, 4))
+    light("arch-glow", "AREA", (0, 1.7, 0.5), 7, "ffc070", size=0.5, aim=(0, ARCH["y"], -0.1))
+    light("pole-spot", "AREA", (0.4, 5.6, 1.8), 30, "fff0d8", size=0.4, aim=(POLE[0], POLE[1], 0.0))
+    light("red-side", "AREA", (-3.5, 4.5, 1.4), 35, "ff5040", size=0.8, aim=(-1.0, 6.5, -0.5))
+    light("blue-side", "AREA", (3.5, 4.5, 1.4), 35, "5070ff", size=0.8, aim=(1.0, 6.5, -0.5))
+    light("front", "AREA", (-1.2, -0.4, 0.9), 14, "ffe0c0", size=1.4, aim=(0, 3, -0.6))
+
+
+BUILDERS = {"circus": circus, "bridge": bridge, "studio": studio, "study": study, "rembrandt": rembrandt, "royal": royal, "hangar": hangar}
 
 
 def world(sc, cfg):

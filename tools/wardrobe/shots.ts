@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 
 type View = { yaw?: number; zoom?: number; turn?: number; nod?: number };
 type Shot = { query: string; view?: View; key?: Record<string, number>; size?: [number, number] };
-const rooms = ['musicstudio', 'study', 'hangar', 'bridge', 'rembrandt', 'royal'];
+const rooms = ['musicstudio', 'study', 'hangar', 'bridge', 'rembrandt', 'royal', 'circus'];
 const plain = (query: string, view: View = {}): Shot => ({ query: `body=1&${query}`, view: { zoom: 2.4, ...view } });
 export const SHOTS: Record<string, Shot> = {
   ...Object.fromEntries(rooms.flatMap((r) => [

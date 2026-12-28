@@ -25,7 +25,7 @@ Room defaults (`rooms` in the same file):
 | `bridge` | worn layers, beanie |
 | `rembrandt` | doublet, beret |
 | `royal` | state coat and mantle, white wig |
-| `circus` (room not built yet) | the clown outfit and its wig, paint and nose |
+| `circus` | the clown outfit and its wig, paint and nose |
 
 An outfit can bring things with it (`wear` in the catalogue: the clown's wig). An explicit choice (`?outfit=`, `?hat=`, `?glasses=`, `?wig=`, or the scene editor's **Wardrobe** section,
 [settings](../architecture/settings.md)) wins over the outfit's, that over the room's, else he wears the T-shirt and nothing else

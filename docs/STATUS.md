@@ -85,7 +85,7 @@ and under-eyes, owyn-259).
   a scan in a plain T-shirt with tape measurements (owyn-wkk.13).
 - Who may judge textured renders: local model only, or a named provider (owyn-9ah.65).
 - Rooms behind the head (owyn-wkk.2, [client](architecture/client.md#rooms)): all are modelled, baked sets, up for review: music studio `?preset=musicstudio` (and whether it becomes the default, owyn-wkk.30), study, Rembrandt corner, royal portrait setting, the hangar with N563VW and a night under a bridge with a fire
-  (`?preset=bridge`, owyn-wkk.26). None is the live default.
+  (`?preset=bridge`, owyn-wkk.26) and a circus big top with a running light show (`?preset=circus`, owyn-wkk.43). None is the live default.
 - Reviews: the heads and corpus above.
 - Voice: reference audio cut from Owyn's videos and Chatterbox clones made; and the Pocket TTS clone made; he preferred Chatterbox over ElevenLabs, he approved Pocket TTS as the backup; it is in the prod overlay with his voice on a cluster volume, active once the app image is promoted (owyn-jbm.11) ([tts.md](architecture/tts.md#cloning-owyn)). Later: the local inference hardware choice (owyn-jbm.8).
 

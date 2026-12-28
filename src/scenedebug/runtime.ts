@@ -9,6 +9,7 @@ import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
 import { ROOMS } from './rooms';
 import { flicker } from './fire';
+import { showLight } from './show';
 import { loadModel, RoomView } from './roomview';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
 
@@ -84,9 +85,13 @@ export class SceneRuntime {
     host.settings?.on('roomlight', () => this.lightRoom());
     host.onRender?.(() => {
       if (!this.roomView) return;
-      const time = this.still?.matches ? 0 : performance.now() / 1000;
-      if (this.room && ROOMS[this.room]!.fire) this.flickerLights(time);
-      this.roomView.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre(), time);
+      const motion = host.settings?.str('motion');
+      const still = motion ? motion === 'reduce' : !!this.still?.matches;
+      const time = still ? 0 : performance.now() / 1000;
+      const room = this.room ? ROOMS[this.room] : null;
+      if (room?.fire) this.flickerLights(time);
+      if (room?.show) this.colourLights(still ? null : time);
+      this.roomView.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre(), time, still);
     });
   }
 
@@ -362,9 +367,10 @@ export class SceneRuntime {
     this.roomView?.dispose(this.host.scene);
     this.roomView = null;
     this.flickerLights(null);
+    this.colourLights(null);
     this.room = id;
     if (model) {
-      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined);
+      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined, room!.show);
       this.lightRoom();
     }
     this.host.setRoomShown?.(!!id);
@@ -382,8 +388,18 @@ export class SceneRuntime {
     }
   }
 
+  /** the show's colours on his face and clothes, by way of the rims and the fill (null: back to the preset's) */
+  private colourLights(time: number | null) {
+    for (const id of ['fill', 'rim', 'rim2'] as const) {
+      const e = this.lights.get(id);
+      if (!e) continue;
+      e.light.color.set(e.spec.color);
+      if (time !== null) showLight(id, time, e.light.color);
+    }
+  }
+
   private lightRoom() {
-    this.roomView?.material.color.setScalar(this.host.settings?.num('roomlight') ?? 1);
+    this.roomView?.dim(this.host.settings?.num('roomlight') ?? 1);
   }
 
   // ---- backdrops ----

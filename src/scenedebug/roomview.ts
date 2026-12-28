@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { asset } from '../assets';
 import { Fire, flicker } from './fire';
 import { roomUrl } from './rooms';
+import { Show } from './show';
 
 export type RoomModel = { scene: THREE.Object3D; atlas: THREE.Texture };
 
@@ -49,6 +50,7 @@ export class RoomView {
   private behind: THREE.Scene['background'] = null;
   private fire: Fire | null = null;
   private glow = { value: 0 };
+  private show: Show | null = null;
 
   /** `blur`: disk radius in degrees; `scale`: of the drawing buffer */
   constructor(
@@ -56,6 +58,7 @@ export class RoomView {
     private blur: number,
     private scale = 0.5,
     fire?: [number, number, number],
+    show?: boolean,
   ) {
     // the atlas is already tone mapped
     this.material = new THREE.MeshBasicMaterial({ map: model.atlas, side: THREE.DoubleSide });
@@ -75,14 +78,25 @@ export class RoomView {
         shader.fragmentShader = `uniform float glow;\nvarying float vNear;\n${shader.fragmentShader}`.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1.0 + glow * vNear;');
       };
     }
+    if (show) {
+      this.show = new Show();
+      this.scene.add(this.show.group);
+      this.show.tint(this.material);
+    }
     this.quad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({ uniforms: { map: { value: this.sharp.texture }, radius: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BLUR, depthTest: false, depthWrite: false }),
     );
   }
 
-  /** `eye`: the world point between his eyes, the room's origin */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, eye: THREE.Vector3, time = 0) {
+  /** the `roomlight` setting */
+  dim(level: number) {
+    this.material.color.setScalar(level);
+    this.show?.dim(level);
+  }
+
+  /** `eye`: the world point between his eyes, the room's origin; `still`: reduced motion */
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, eye: THREE.Vector3, time = 0, still = false) {
     this.scene.position.copy(eye);
     renderer.getDrawingBufferSize(this.size);
     const w = Math.max(1, Math.round(this.size.x * this.scale)), h = Math.max(1, Math.round(this.size.y * this.scale));
@@ -94,6 +108,7 @@ export class RoomView {
       this.fire.update(time, h);
       this.glow.value = 1.6 * (flicker(time) - 1);
     }
+    this.show?.update(time, h, eye, still);
     const r = (this.blur / camera.fov) * h;
     this.quad.material.uniforms.radius!.value.set(r / w, r / h);
     const was = renderer.getRenderTarget();
@@ -112,6 +127,8 @@ export class RoomView {
     if (scene.background === this.soft.texture) scene.background = this.behind;
     this.fire?.group.removeFromParent();
     this.fire?.dispose();
+    this.show?.group.removeFromParent();
+    this.show?.dispose();
     this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.material.map!.dispose();
     this.material.dispose();

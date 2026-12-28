@@ -14,3 +14,4 @@ hangar.webp, hangar.glb        HDRI small_hangar_02; models metal_tool_chest, ba
                                owyn.ai from published dimensions (tools/blender/plane_pa32.py; docs/art/plane.md): no
                                third-party model, drawing or photo pixels.
 bridge.webp, bridge.glb        HDRI night_bridge; models wooden_crate_02
+circus.webp, circus.glb        HDRI circus_arena; no third-party models

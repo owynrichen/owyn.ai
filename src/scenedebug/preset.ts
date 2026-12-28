@@ -424,6 +424,16 @@ Object.assign(BUILTIN_PRESETS, {
   };
   BUILTIN_PRESETS.bridge = { ...night, lights: night.lights.map((l) => ({ ...l, ...change[l.id] }) as LightSpec) };
 }
+// the big top: a follow-spot high in front is the key; red and blue rims, which the show then colours
+{
+  const ring = roomPreset('circus', [4800, 2.5], '#ffd8c8');
+  const change: Record<string, Partial<LightSpec>> = {
+    key: { position: dir(-0.5, 1.1, 1.3) },
+    rim: { color: '#ff5a48', kelvin: undefined, intensity: 1.9, position: dir(1.2, 0.5, -1.2) },
+    rim2: { color: '#4a78ff', intensity: 1.6, position: dir(-1.2, 0.5, -1.2), enabled: true },
+  };
+  BUILTIN_PRESETS.circus = { ...ring, lights: ring.lights.map((l) => ({ ...l, ...change[l.id] }) as LightSpec) };
+}
 
 /** What ?scene=<name> / ?preset=<json | /scenes/<path>.json> asks for (the URL value is already decoded). */
 export type PresetSource = { kind: 'builtin'; name: string } | { kind: 'inline'; json: string } | { kind: 'path'; url: string };

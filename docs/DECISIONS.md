@@ -649,3 +649,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   showing, instead of relying on a few mm of offset or polygon offset. The sport coat is the torso smoothed outward-only with a shaped shoulder, not a tighter copy of the T-shirt.
 - 2026-12-28 — Owyn's twelve leadership answers (owyn-5v7.44) are in `data/knowledge/leadership-answers.md` and the persona. This repo is public for good, so company names and past employers' details were left out and marked `[...]`,
   and he doesn't say which company a lesson came from; Owyn can put any of it back. Layoffs and pay stay without a position.
+- 2026-12-27 — The circus room (owyn-wkk.43): the set is baked like the others and only the lights move, in the client (one point cloud, five cones, a tint in the
+  room's shader, and the preset's fill and rims on him), no three.js lights. Bulbs chase at 1.2 Hz and never go dark, well under the 3 flashes a second of WCAG 2.3.1; reduced
+  motion holds everything. HDRI budget raised from 12 to 12.5 MB in all for Poly Haven's `circus_arena` at 256×128 (a visitor downloads only the one in use).

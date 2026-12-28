@@ -13,7 +13,7 @@ import { downscale, readHdr, writeHdr } from './rgbe';
 const API = 'https://api.polyhaven.com';
 const HEADERS = { 'User-Agent': 'owyn.ai-hdri-fetch/1.0 (+https://owyn.ai)' };
 export const MAX_FILE_BYTES = 2_000_000;
-export const MAX_TOTAL_BYTES = 12_000_000;
+export const MAX_TOTAL_BYTES = 12_500_000;
 
 export type HdriEntry = { asset: string; label: string; width: number; res?: '1k' | '2k' };
 

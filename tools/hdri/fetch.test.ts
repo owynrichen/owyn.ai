@@ -86,7 +86,7 @@ describe('hdri:fetch', () => {
       expect(b.subarray(0, 100).toString(), id).toContain(`+X ${e.width}`);
       total += b.length;
     }
-    expect(total).toBeLessThanOrEqual(12_000_000);
+    expect(total).toBeLessThanOrEqual(12_500_000);
   });
 });
 

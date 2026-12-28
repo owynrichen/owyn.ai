@@ -17,6 +17,8 @@ export type Room = {
   bodyByDefault: boolean;
   /** a fire in the set (its place, y up): it moves, and the key and rim lights on him flicker with it */
   fire?: number[];
+  /** a light show (src/scenedebug/show.ts): running bulbs, sweeping spots, and coloured light on him */
+  show?: boolean;
 };
 
 export const ROOMS = rooms as Record<string, Room>;

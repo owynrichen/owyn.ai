@@ -2,6 +2,7 @@
   "studio_small_09": { "asset": "studio_small_09", "label": "Studio, neutral (Studio Small 09)", "width": 512 },
   "soft": { "asset": "studio_small_08", "label": "Studio, soft and flat (Studio Small 08)", "width": 512 },
   "night_bridge": { "asset": "night_bridge", "label": "Night under a bridge: street lamps (Night Bridge)", "width": 512 },
+  "circus": { "asset": "circus_arena", "label": "Circus arena: coloured show lights", "width": 256, "intensity": 0.45 },
   "study": { "asset": "wooden_lounge", "label": "Study: warm wooden lounge", "width": 1024 },
   "music": { "asset": "wooden_studio_01", "label": "Music studio stand-in: wooden studio with gear", "width": 1024, "intensity": 1.2 },
   "hangar": { "asset": "small_hangar_02", "label": "Hangar with a small plane", "width": 1024 },
