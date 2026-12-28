@@ -41,6 +41,33 @@ export function studio() {
   return scene;
 }
 
+/** What the shadow map has to cover with a body: an upright cylinder, so turning the view about it changes nothing. */
+export type ShadowBounds = { x: number; z: number; y0: number; y1: number; radius: number };
+
+/**
+ * Fits a directional light's shadow camera to the bounds as seen from the light, without moving the light. The bounds only
+ * change with the head and the framing, never per frame, so the shadow's texels stay put.
+ */
+export function fitShadowCamera(light: THREE.DirectionalLight, b: ShadowBounds) {
+  const at = light.getWorldPosition(new THREE.Vector3());
+  const back = at.clone().sub(light.target.getWorldPosition(new THREE.Vector3())).normalize();
+  const right = new THREE.Vector3(0, 1, 0).cross(back);
+  if (right.lengthSq() < 1e-8) right.set(1, 0, 0); // straight down
+  right.normalize();
+  const up = back.clone().cross(right);
+  const to = new THREE.Vector3(b.x, (b.y0 + b.y1) / 2, b.z).sub(at), half = (b.y1 - b.y0) / 2;
+  const reach = (axis: THREE.Vector3) => b.radius * Math.hypot(axis.x, axis.z) + half * Math.abs(axis.y);
+  const cam = light.shadow.camera;
+  cam.left = to.dot(right) - reach(right);
+  cam.right = to.dot(right) + reach(right);
+  cam.bottom = to.dot(up) - reach(up);
+  cam.top = to.dot(up) + reach(up);
+  // a margin in depth for what casts from outside the bounds (a hat's brim)
+  cam.near = -to.dot(back) - reach(back) - 0.1;
+  cam.far = -to.dot(back) + reach(back) + 0.1;
+  cam.updateProjectionMatrix();
+}
+
 export type Lighting = {
   key: THREE.DirectionalLight;
   fill: THREE.DirectionalLight;

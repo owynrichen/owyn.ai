@@ -506,7 +506,12 @@ that measure the head alone use. The choice applies on reload. With it on:
   head's movement (0 under the collar, 1 at the beard), the same place, weights and normal on both sides of the edge. The neck bone takes 40 % of the turn.
 - `poseBody` runs after the pivot is set. Orbit and spin turn the whole body; gaze, nods and expressions only the head.
 - Shading: the head is baked alone as before; `bakeBody` (`src/skin.ts`) has its own grid. The neck uses the skin shader with the colours along the
-  head's edge, read from its skin image on the device. The shadow map still covers only the head's surroundings.
+  head's edge, read from its skin image on the device. With a body, the key's shadow camera covers what the framing
+  shows of him: an upright cylinder about the neck's axis, down to 480 (bust), 720 (waist) or 1,250 face mm below the eyes, or
+  the floor (`SHADOWED` in `src/avatar.ts`, `fitShadowCamera` in `src/lighting.ts`). It changes with the head, the outfit's
+  floor and the framing, never per frame, so shadows don't swim, and it leaves the light where the scene put it. Without a
+  body it is fitted to the head as before.
+- Mid and low draw fewer triangles of the body and garments (`src/lod.ts`, [body spec](../art/body-spec.md#levels-of-detail)).
 - The hands (from half way down the forearm) are a mesh per quality tier (`hands`, `hands-mid`, `hands-low`); the tier's one
   is shown, in his skin colour with nails and knuckle creases from the build (`_tint`).
 - A missing file, or a head with another neck edge, leaves the page as it is without a body; `body` in the debug overlay says `on`, `none` or `off`.
@@ -526,8 +531,8 @@ that measure the head alone use. The choice applies on reload. With it on:
 The bottom stays put, so a tall screen gets headroom. Wider than `bust`, the arms move and the outfit's
 [trousers and shoes](../art/wardrobe.md#below-the-waist) are fetched and shown (`?body=0` leaves all of it out).
 They hang on a second small skeleton (`src/legs.ts`: `LegRig`), which shifts his weight with the feet planted
-(`Stance`) and draws the contact shadow ([body spec](../art/body-spec.md#17-legs-and-feet-as-built)). Trousers have two
-levels of detail, chosen by the quality tier.
+(`Stance`) and draws the contact shadow ([body spec](../art/body-spec.md#17-legs-and-feet-as-built)). Trousers are drafted
+twice (`_hi`, `_lo`), chosen by the quality tier.
 
 In a [room](#rooms) with his feet in the picture, the whole set is moved so its floor (`floor` in `config/rooms.json`) is under
 his soles: he stands, where in closer framings the set is placed as for a seated man. Every set is built for both: its
@@ -995,7 +1000,7 @@ flowchart LR
 - **Lighting**: warm key camera-left about 25° up (2.7), cool fill camera-right (0.5), two rims behind. The
   reflection environment is a tiny procedural studio (PMREM of a dark room with a round softbox exactly along the
   key, a fill card and rim strips), so the eyes' catchlight and the skin's sheen come from the key. The key casts
-  a PCF shadow (`radius` 3, 12 samples, frustum fitted to the head; 1024² high, 512² mid) so the nose and brows
+  a PCF shadow (`radius` 3, 12 samples, frustum fitted to the head, or with a body to what is framed, see [Body](#body-srcbodyts); 1024² high, 512² mid) so the nose and brows
   shadow the face; eyes receive but don't cast (a cornea sphere self-shadows into acne). Tone mapping: Khronos PBR
   Neutral at exposure 1.0. AgX (the v1 choice) washed the skin grey; ACES pushed it orange and crushed the beard.
 - **Quality tiers** (`TIER_FEATURES`): high = everything; mid = no dual lobe/sheen, 512² shadow; low = wrap

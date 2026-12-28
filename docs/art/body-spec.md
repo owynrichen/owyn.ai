@@ -283,7 +283,7 @@ triangles matter less than its download, extra passes and screen area.
 - **Draws:** two extra, plus two in the shadow pass.
 - **Frame time:** at most 0.7 ms more on the dev Mac at 390x844@2x (`tools/skin/bench.mjs --gpu`). **No phone has been measured yet**, for the head
   either. The 45 fps phone check remains open even though Owyn chose to enable the body by default everywhere.
-- LODs are three meshes with one skeleton in one file, or separate files if the size limit breaks. The ring keeps its points in all.
+- LODs: made in the browser ([Levels of detail](#levels-of-detail)). The ring keeps its points in all.
 
 ## 10. Privacy
 
@@ -435,12 +435,28 @@ this address; that doesn't matter here.
   change (`RootMorph` stays as it is) and any head with the 54-point edge fits.
 - **Nine bones** already, because MPFB2's weights for collarbones and upper arms come for free. Nothing moves them yet.
 - **The head bone is today's pivot.** Phase 3 can hang the pivot from the chest.
-- **The shadow stays fitted to the head**, so the face's shadows are unchanged. The outer shoulders get no cast shadow; `bust` needs a second look (owyn-wkk.16).
+- **The shadow covers what is framed** (owyn-v1z; at first it was fitted to the head, which left a hard edge on the outer
+  shoulder under side lights). The face's texels grow from about 0.5 to 0.8 mm in `bust` on the 1024² map. See
+  [client](../architecture/client.md#body-srcbodyts).
 - The body is the generic one. Fitted by its neck edge alone it stood far too high at the shoulders (above the chin) and
   wide in the neck, so `body_build.py` brings the shoulders down to a man's line (`SHOULDER`), flattens the upper back
   (`NAPE`) and narrows the neck's base (`NECK_HALF`), leaving the edge where the head has it (owyn-wkk.51). The widths are
   the scans' hoodie less a guess at its bulk. Neck girth, slope and chest aren't his yet; his scan replaces all this.
-- Not done yet: LODs, folds, breathing keys, collar with long hair (its shoulder shape is separate from the body).
+- Not done yet: folds, breathing keys, collar with long hair (its shoulder shape is separate from the body).
+
+### Levels of detail
+
+`src/lod.ts` makes them in the browser with meshoptimizer's simplifier, when a tier first needs one: new triangles over the same
+vertices, so weights, normals and colours stay, and any rebuilt body or garment has them without a build step or a download.
+
+| | mid | low |
+|---|---|---|
+| Triangles kept at best / surface moved at most | 60 % / 1.5 face mm | 25 % / 6 face mm |
+| Body and T-shirt (7,450 on high) | 6,100 | 3,800 |
+
+Open edges (the neck's ring, hems, cuffs) and the T-shirt's neck band stay whole. The band is why low misses the 3,000 of
+[section 9](#9-budgets): without it the collar turned into facets. The hands keep their own three meshes; `_hi` trousers are
+never thinned and `_lo` ones only on low. Garments are thinned the same way; hats and glasses are not.
 
 ## 16. Arms and hands, as built
 
@@ -459,8 +475,7 @@ so the shape and length of his arms and hands aren't his yet.
 - **Movement:** not the clips of him that [section 8](#gestures-and-hands-phase-4) plans, which wait for his video. Instead
   rules on the reply's sounds and words, with a library of hand-made poses
   ([client](../architecture/client.md#arms-hands-and-gestures-srcarmsts-srcgesturets)). The clips can later replace the poses.
-- **Not done:** shape and lengths from his scan and hand photos; no table or other furniture to avoid; no cast shadow from the
-  hands (the shadow map stays fitted to the head); phone frame rate unmeasured.
+- **Not done:** shape and lengths from his scan and hand photos; no table or other furniture to avoid; phone frame rate unmeasured.
 
 **Refitting to him.** Needed: the body scan of [section 11](#11-capture-instructions) with the arms 15-20 cm from the trunk,
 plus, for each hand, photos flat (palm and back), and a hand length and palm width by tape. Then: (1) wrap the arm vertices to
@@ -484,8 +499,8 @@ owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outf
 - **Standing** (`src/legs.ts`): every 7 to 16 s his weight moves to one leg, or back to both, over 2 s: the hips go up to 14 mm
   sideways, the hip over the standing leg a little higher, the knees give (two-bone IK) and the feet do not move. The upper body and
   head are carried along as one, so gestures and eye contact are unchanged. Reduced motion and posed tests stand still.
-- **Contact shadow:** a soft blob under each shoe and a fainter one round both; there is no cast shadow below the head (the shadow
-  map stays fitted to it).
+- **Contact shadow:** a soft blob under each shoe and a fainter one round both; the floor takes no cast shadow (he casts on himself,
+  [section 15](#15-phase-1-as-built)).
 - **Budget:** trousers about 16,000 to 21,000 triangles on the high tier and 4,000 to 8,000 on mid and low (`*_hi`, `*_lo`),
   shoes about 5,500 for all tiers; 130 to 210 KB for one outfit's lower pieces, fetched only when the framing is wider than
   head and shoulders.

@@ -9,6 +9,8 @@ import type { BodyParts } from './body';
 import type { Clip } from './hairclip';
 import { grimy } from './layers';
 import { LEG_BONES } from './legs';
+import { setLod } from './lod';
+import type { Tier } from './skin';
 import { OUTFITS, type Wear } from './wardrobe';
 
 export type Piece = { name: string; scene: THREE.Object3D; garment: boolean; /** skinned to the legs' bones (src/legs.ts) */ lower?: boolean };
@@ -195,10 +197,11 @@ export function legJoints(piece: Piece, ringMean: THREE.Vector3): THREE.Vector3[
   return LEG_BONES.map((name) => piece.scene.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).add(shift));
 }
 
-/** Trousers come in two levels of detail: meshes named `*_hi` for the high tier, `*_lo` for the others. */
-export function showDetail(root: THREE.Object3D, high: boolean) {
+/** The tier's triangles (src/lod.ts). Trousers also come in two drafts: meshes named `*_hi` for the high tier, `*_lo` for the others. */
+export function showDetail(root: THREE.Object3D, tier: Tier, mm: number) {
+  setLod(root, tier, mm);
   root.traverse((o) => {
-    if (/_(hi|lo)$/.test(o.name)) o.visible = o.name.endsWith('_hi') === high;
+    if (/_(hi|lo)$/.test(o.name)) o.visible = o.name.endsWith('_hi') === (tier === 'high');
   });
 }
 

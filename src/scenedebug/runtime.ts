@@ -4,7 +4,7 @@
 import { asset } from '../assets';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import type { Lighting } from '../lighting';
+import { fitShadowCamera, type Lighting, type ShadowBounds } from '../lighting';
 import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
 import { ROOMS } from './rooms';
@@ -20,6 +20,8 @@ export type SceneDebugHost = {
   lighting: Lighting;
   version: 'v1' | 'v2';
   headBox: () => THREE.Box3;
+  /** with a body in the picture: what the shadows have to cover */
+  shadowBounds?: () => ShadowBounds | null;
   camEnv: CameraEnvControl | null;
   /** for the Expressions panel */
   expressions?: import('../expressions').ExpressionDirector;
@@ -236,6 +238,8 @@ export class SceneRuntime {
   }
 
   private fitDirectionalShadow(l: THREE.DirectionalLight) {
+    const body = this.host.shadowBounds?.();
+    if (body) return fitShadowCamera(l, body);
     const r = this.radius();
     const d = l.position.distanceTo(l.target.position);
     const cam = l.shadow.camera;

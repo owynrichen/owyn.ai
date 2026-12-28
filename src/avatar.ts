@@ -15,7 +15,8 @@ import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
 import type { ConvState } from './state';
 import { setupEyes } from './eyes';
-import { setupLighting, studio, type ToneMap } from './lighting';
+import { lodReady } from './lod';
+import { fitShadowCamera, setupLighting, studio, type ToneMap, type ShadowBounds } from './lighting';
 import { bakeBody, bakeHands, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
@@ -56,6 +57,9 @@ export type { Framing };
 const FLOOR = -1641;
 /** face mm from the eyes: top and bottom of the wider framings, and the least width they show (`full`: below the floor) */
 const WIDE = { waist: { top: 170, bottom: -655, width: 540 }, knees: { top: 185, bottom: -1190, width: 600 }, full: { top: 200, bottom: -75, width: 700 } };
+
+/** face mm: how far below the eyes shadows reach (null = the floor) and how far from the neck's axis, per framing */
+const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 } };
 
 export type AvatarStats = { hands: string; wear: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
@@ -455,7 +459,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   async function dressUp() {
     if (!morphs) return;
     const seq = ++wearSeq, wear = { ...wanted };
-    const pieces = await loadPieces(wear, !!body, framing !== 'bust');
+    const [pieces] = await Promise.all([loadPieces(wear, !!body, framing !== 'bust'), lodReady]);
     if (seq !== wearSeq) return;
     putOn(wear, pieces);
   }
@@ -523,9 +527,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         m.userData.colour ??= (m.material as THREE.MeshStandardMaterial).color.clone();
       });
     }
-    for (const g of garments) showDetail(g, tier === 'high');
-    lighting.fitShadow(new THREE.Box3().setFromObject(model, true));
-    renderer.shadowMap.needsUpdate = true;
+    showBodyDetail();
+    refitShadows();
     worn = Object.values(wear).join(' ');
     if (framing !== 'bust') onResize();
   }
@@ -536,7 +539,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // with what he is to wear, so he never shows up in the wrong clothes first
       const wear = { ...wanted }, ws = ++wearSeq;
       const lower = framing !== 'bust';
-      const [parts, pieces] = await Promise.all([(bodyFile ??= fetchBody()).then(parseBody), loadPieces(wear, true, lower)]);
+      const [parts, pieces] = await Promise.all([(bodyFile ??= fetchBody()).then(parseBody), loadPieces(wear, true, lower), lodReady]);
       if (seq !== loadSeq) return;
       const head = model.getObjectByName('head') as THREE.SkinnedMesh;
       // joined at rest, whatever the head is doing just now
@@ -570,6 +573,25 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       bodyState = 'none';
       console.info('no body:', (err as Error)?.message ?? err);
     }
+  }
+
+  /** The body and garments at the tier's level of detail (the hands have their own meshes, showHands). */
+  function showBodyDetail() {
+    for (const root of [...(body ? [body.skin, body.shirt] : []), ...garments]) showDetail(root, tier, unitNow);
+  }
+
+  /** What the shadows cover: with a body, what the framing shows of him (and some more); else the head, as lighting.fitShadow left it. */
+  function shadowBounds(): ShadowBounds | null {
+    if (!body) return null;
+    const { down, radius } = SHADOWED[framing];
+    const y0 = eyeMid.y + (down ?? floorMm - 20) * unitNow;
+    return { x: pivotRest.x, z: pivotRest.z, y0, y1: headBox.max.y + 40 * unitNow, radius: radius * unitNow };
+  }
+
+  function refitShadows() {
+    const bounds = shadowBounds();
+    if (bounds) scene.traverse((o) => void ((o as THREE.DirectionalLight).isDirectionalLight && o.castShadow && fitShadowCamera(o as THREE.DirectionalLight, bounds)));
+    renderer.shadowMap.needsUpdate = true;
   }
 
   /** The arms' rig, measured on the body as joined (at rest). */
@@ -733,7 +755,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         was.dispose();
       }
       showHands();
-      for (const g of garments) showDetail(g, tier === 'high');
+      showBodyDetail();
       if (f.ao && !aoPatched) {
         aoPatched = true;
         const done = new Set<THREE.Material>();
@@ -1044,6 +1066,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (f === 'bust') body?.skeleton.bones.forEach((b) => /clavicle|upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky/.test(b.name) && b.quaternion.identity());
       // trousers and shoes come and go with the framing
       if ((f === 'bust') === !!legs) void dressUp();
+      refitShadows();
       onResize();
     },
     setState(s: ConvState) {
@@ -1089,7 +1112,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     /** the scene debug editor's handles (src/scenedebug/, debug only) */
     sceneDebugHost() {
       return {
-        renderer, scene, camera, lighting, version, studio, headBox: () => headBox,
+        renderer, scene, camera, lighting, version, studio, headBox: () => headBox, shadowBounds,
         setRoomShown: (on: boolean) => void (roomShown = on),
         eyePoint: () => eyeMid,
         standFloor: () => (legs && floorY !== null && framing !== 'bust' ? floorY - eyeMid.y : null),
