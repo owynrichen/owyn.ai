@@ -155,4 +155,18 @@ describe('rooms and outfits by voice', () => {
     expect(fakes.llmCalls).toHaveLength(2);
     expect(fakes.llmCalls[1]![0]!.content).not.toContain('Off to the');
   });
+
+  it.each([false, true])('kiosk scenes=%s controls help and both commands', async (enabled) => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    const c = await s.session({ device: { kiosk: true, scenes: enabled } });
+    await c.turn('what can you do');
+    const note = fakes.llmCalls[0]![0]!.content;
+    for (const phrase of ['take me to the hangar', 'put on the suit']) {
+      expect(note.includes(phrase)).toBe(enabled);
+      const got = await c.turn(phrase);
+      expect(change(got).length).toBe(enabled ? 1 : 0);
+    }
+    expect(fakes.llmCalls).toHaveLength(enabled ? 1 : 3);
+  });
 });

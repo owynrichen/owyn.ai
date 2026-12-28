@@ -653,5 +653,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   room's shader, and the preset's fill and rims on him), no three.js lights. Bulbs chase at 1.2 Hz and never go dark, well under the 3 flashes a second of WCAG 2.3.1; reduced
   motion holds everything. HDRI budget raised from 12 to 12.5 MB in all for Poly Haven's `circus_arena` at 256×128 (a visitor downloads only the one in use).
 - 2026-12-27 — Rooms and outfits by voice (owyn-5v7): whole utterances of verb and name, names generated from the room and wardrobe catalogues, lines fixed. Voice clothes are for the visit, not saved, and a new room brings its own. On the kiosk it is on by default (proposed; Owyn decides, `?kioskscenes=0`). No room is withheld by quality tier.
+
 - 2026-12-27 — Suit round three (owyn-wkk.47): collars are fitted to the neck's measured surface along a tilted collar line, with sizes from menswear fit references (docs/art/wardrobe.md, "Suit measurements"), instead of
   following the T-shirt's wide neckline or an estimated oval. Where the scarf lies there is no jacket collar, and the scarf is built standing clear of the jacket. Bridge dirt is at 100% (sweat 0.5, as in the picture Owyn approved).
+- 2026-12-27 — Owyn decided kiosk room and outfit voice switching is off by default (owyn-751), superseding the earlier proposal; `?kioskscenes=1` opts in. The web keeps it on.

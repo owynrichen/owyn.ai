@@ -1273,7 +1273,7 @@ describe('voice commands', () => {
 
   it('a kiosk keeps its calibration unless set otherwise', async () => {
     await begin('?mic=off&kiosk=1');
-    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: true });
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false });
     expect($('voice-commands').textContent).not.toContain('make eye contact');
   });
 
@@ -1309,9 +1309,32 @@ describe('rooms and outfits by voice', () => {
     expect(h.session.sent.at(-1)).toEqual({ type: 'scene.failed' });
   });
 
-  it('can be turned off for a kiosk', async () => {
-    await begin('?mic=off&kiosk=1&kioskscenes=0');
+  it.each(['?mic=off&kiosk=1', '?mic=off&kiosk=1&kioskscenes=0'])('keeps kiosk scene commands off: %s', async (query) => {
+    await begin(query);
     expect(h.session.device.scenes).toBe(false);
     expect($('voice-commands').textContent).not.toContain('take me to the hangar');
+    expect($('voice-commands').textContent).not.toContain('put on the suit');
+    h.avatar.setWear.mockClear();
+    change({ wear: { outfit: 'suit' } });
+    change({ room: 'hangar' });
+    await tick();
+    expect(h.avatar.setWear).not.toHaveBeenCalled();
+  });
+
+  it('opts a kiosk into room and outfit commands', async () => {
+    await begin('?mic=off&kiosk=1&kioskscenes=1');
+    expect(h.session.device.scenes).toBe(true);
+    expect($('voice-commands').textContent).toContain('take me to the hangar');
+    expect($('voice-commands').textContent).toContain('put on the suit');
+    change({ wear: { outfit: 'suit' } });
+    await tick();
+    expect(outfit().outfit).toBe('suit');
+  });
+
+  it('keeps web scene commands available even with the kiosk setting off', async () => {
+    await begin('?mic=off&kioskscenes=0');
+    expect(h.session.device.scenes).toBe(true);
+    expect($('voice-commands').textContent).toContain('take me to the hangar');
+    expect($('voice-commands').textContent).toContain('put on the suit');
   });
 });

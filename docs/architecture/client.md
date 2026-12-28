@@ -422,7 +422,8 @@ it is) and reports the new scene and outfit, so his manner follows
 ([outfit and scene](session-protocol.md#outfit-and-scene)). A new room brings its own clothes; clothes asked for by
 voice last until the next room change and are never saved. A choice made in the settings or the URL still wins. If a
 room doesn't load, the old scene and clothes come back and he says so (`scene.failed`). Every quality tier gets every
-room. On the kiosk this is on unless `?kioskscenes=0`; a change lasts until the page reloads.
+room. On the kiosk this is off by default; `?kioskscenes=1` opts in (or enable it in settings). When off, help and
+About omit these commands. A kiosk change lasts until the page reloads. Ordinary web visitors can still use them.
 
 ## Settings (`src/settings/`)
 

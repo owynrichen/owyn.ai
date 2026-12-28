@@ -11,7 +11,7 @@ export type CommandContext = {
   kiosk: boolean;
   /** this client can calibrate eye contact by voice: it has a camera and, on a kiosk, was set to allow it */
   eyeContact: boolean;
-  /** this client can change rooms and outfits when asked (on a kiosk, unless set otherwise) */
+  /** this client can change rooms and outfits when asked (on a kiosk, only if enabled) */
   scenes: boolean;
 };
 

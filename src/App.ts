@@ -293,7 +293,7 @@ export function initApp(root: HTMLElement) {
   const device = { camera: !!navigator.mediaDevices?.getUserMedia, kiosk: params.get('kiosk') === '1' || attractConfigFrom(params).kiosk };
   // a kiosk keeps its fixed calibration unless set otherwise
   const eyeContact = device.camera && (!device.kiosk || store.bool('kioskcal') === true);
-  const scenes = !device.kiosk || store.bool('kioskscenes') !== false;
+  const scenes = !device.kiosk || store.bool('kioskscenes') === true;
   const commandContext = { ...device, eyeContact, scenes };
   listCommands(ui, { ...commandContext, vision: false });
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
@@ -453,7 +453,7 @@ export function initApp(root: HTMLElement) {
           if (m.command === 'camera_on') void cameraOnByVoice();
           else if (m.command === 'eye_contact') void calibrateByVoice();
           else if (m.command === 'scene') {
-            if (m.change) void changeScene(m.change);
+            if (scenes && m.change) void changeScene(m.change);
           } else if (m.command === 'camera_off') {
             calibrationRun++;
             ui.cameraOffer.hidden = true;

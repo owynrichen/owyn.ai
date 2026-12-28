@@ -175,6 +175,10 @@ asks a model to decide. Show and hide the controls match voice only. The others 
 | `room`, `wear` ("take me to the hangar", "put on the suit") | `shared/scene-commands.ts`: `ui.command scene` and a line from the file. "Take off the tie" looks at the outfit last reported; with no tie on, only a line. Logged as `command room` or `command wear`, not which. |
 | `help` ("what can you do?") | An ordinary LLM turn with the commands available on this device and deployment added to the system prompt, and no tools or notes: he answers in the persona's voice and lists only those. |
 
+The kiosk advertises `device.scenes: false` by default; `?kioskscenes=1` opts in. When false, room and outfit
+requests are ordinary conversation and neither help's command list nor About includes them. Web clients advertise
+the capability by default.
+
 With looking on, "can you see me" turns the camera on first; once it is on it asks for a look. "Look at me" is eye
 contact, not a look: "what do you see?" and "take a look" ask for a picture.
 

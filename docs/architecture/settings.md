@@ -209,5 +209,5 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | --- | --- | --- | --- | --- | --- | --- |
 | `?kiosk=` | Kiosk mode | bool | off | reload | advanced | Hides the cursor, blocks zoom, heartbeats to the local kiosk agent. |
 | `?kioskcal=` | Eye contact calibration by voice | bool | off | reload | advanced | Lets "look at me" recalibrate the camera position on the kiosk. Off: the kiosk keeps its fixed calibration. |
-| `?kioskscenes=` | Rooms and outfits by voice | bool | on | reload | advanced | Lets visitors at the kiosk say "take me to the hangar" or "put on the suit". A change lasts until the page reloads. |
+| `?kioskscenes=` | Rooms and outfits by voice | bool | off | reload | advanced | Lets visitors at the kiosk say "take me to the hangar" or "put on the suit". A change lasts until the page reloads. |
 | `?kioskport=` | Kiosk agent port | number 1024..65535 (step 1) | auto | reload | advanced | On 127.0.0.1 (9333). |
