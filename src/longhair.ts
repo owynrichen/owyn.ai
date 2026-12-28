@@ -495,17 +495,27 @@ if (hairTint.w > 0.0) {
 
 /** The low tier's cards: each wide ribbon is cut into strands that thin out toward the tip. */
 const CARD_CUT = /* glsl */ `
+#ifdef LONG_FRIZZY
+// a clown's coarse fibres, each waving its own way and crossing the others (evenly cut, they look combed)
+{
+  float shade = -1.0;
+  for (int k = 0; k < 5; k++) {
+    float h = fract(sin(float(k) * 12.9898 + vLongSeed * 78.233) * 43758.5453);
+    float centre = -0.7 + 0.35 * float(k) + 0.45 * sin(vStrandS * (13.0 + 17.0 * h) + 6.2832 * fract(h * 7.0));
+    if (abs(vStrandAcross - centre) < 0.13 * (1.0 - 0.5 * vStrandS) && vStrandS < 0.65 + 0.35 * h) shade = h;
+  }
+  if (shade < 0.0) discard;
+  diffuseColor.rgb *= 0.75 + 0.5 * shade;
+}
+#else
 {
   float x = (vStrandAcross * 0.5 + 0.5) * 9.0;
-  #ifdef LONG_FRIZZY
-    // a clown's coarse fibres cross each other, or the cut would comb them into even rows
-    x = x * 0.55 + 0.45 * sin(vStrandS * 17.0 + vLongSeed * 40.0);
-  #endif
   float cell = floor(x);
   float h = fract(sin(cell * 12.9898 + vLongSeed * 78.233) * 43758.5453);
-  if (abs(fract(x) - 0.5) > CARD_FILL * (1.0 - 0.5 * vStrandS) || vStrandS > 0.65 + 0.35 * h) discard;
+  if (abs(fract(x) - 0.5) > 0.36 * (1.0 - 0.5 * vStrandS) || vStrandS > 0.65 + 0.35 * h) discard;
   diffuseColor.rgb *= 0.8 + 0.4 * h;
 }
+#endif
 `;
 
 function ribbon(segments: number) {
@@ -563,7 +573,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
   const blend = !tier.blend ? {} : { transparent: true, depthWrite: false, forceSinglePass: true };
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, ...blend });
   mat.name = 'long-hair';
-  mat.defines = { LONG_POINTS: K, CARD_FILL: style === 'clown' ? '0.4' : '0.36', ...(style === 'clown' ? { LONG_FRIZZY: 1 } : {}) };
+  mat.defines = { LONG_POINTS: K, ...(style === 'clown' ? { LONG_FRIZZY: 1 } : {}) };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);
     sh.vertexShader = sh.vertexShader

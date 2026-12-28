@@ -1261,6 +1261,8 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - *Chest and hats*: what hangs below the chin (fully from 23 cm under the eyes) stays with the chest when the head
     turns (`hairChest`, set each frame from the neck bone's parent). Under a hat, strands rooted at the front of the crown
     aren't drawn: they stuck out over the brim.
+  - *Clown wig*: the cap's forehead edge is cut along a curve fitted to the scalp's hairline, and the low tier's cards are
+    cut into crossing fibres.
   - *Just past 3.5* the strands only add stray ends over the cards, so fewer are drawn
     (`longBudget`): 15 % of the tier's strands, four times as wide (width by count^-0.75), with 6 segments; all of them,
     with all segments, from 4.5. High just past 3.5: 2,700 strands, 32,000 triangles instead of 1.15 million. Far fewer

@@ -360,7 +360,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     const clown = wig.style === 'clown';
     wigHair = makeLongHair(headMesh!, tier, { ...uniforms, ...clipUniforms(), hairMel: { value: mel }, hairWarm: { value: new THREE.Vector2(1, 1) }, hairTint: { value: tint } }, clown ? 'clown' : 'wig');
     wigHair?.setLook({ ...look, ...(clown ? CLOWN_LOOK : WIG_LOOK) });
-    wigCap = wigHair && makeWigCap(headMesh!, wig.melanin, wig.colour ? dye : null);
+    wigCap = wigHair && makeWigCap(headMesh!, wig.melanin, wig.colour ? dye : null, clown);
     if (wigCap) wigCap.userData.wig = JSON.stringify(wig);
     if (wigCap) headMesh!.add(wigCap);
   }
@@ -454,7 +454,7 @@ const CLOWN_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
 };
 
 /** The wig's own base over the scalp, so no skin or painted hair shows between its strands. */
-function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null = null) {
+function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null = null, arced = false) {
   const g = head.geometry, scalp = g.getAttribute('_shellscalp'), pos = g.getAttribute('position'), nrm = g.getAttribute('normal'), idx = g.index;
   if (!scalp || !idx) return null;
   const unit = Math.abs(head.scale.x) || 1;
@@ -466,23 +466,26 @@ function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null
     // (the maps also mark a few points inside the mouth)
     on[i] = scalp.getX(i) > 0.5 && !(pos.getY(i) <= mid.y && pos.getZ(i) >= mid.z) ? 1 : 0;
   }
-  // the scalp's edge follows its triangles in steps: evened over the neighbours, the cut runs smoothly between them
-  for (let pass = 0; pass < 8; pass++) {
-    const sum = new Float32Array(n), of = new Float32Array(n);
-    for (let t = 0; t < idx.count; t += 3)
-      for (let k = 0; k < 3; k++) {
-        const a = idx.getX(t + k), b = idx.getX(t + ((k + 1) % 3));
-        sum[a]! += on[b]!;
-        sum[b]! += on[a]!;
-        of[a]!++;
-        of[b]!++;
-      }
-    for (let i = 0; i < n; i++) if (of[i]) on[i] = (on[i]! + sum[i]! / of[i]!) / 2;
+  // the scalp's edge follows its triangles in steps: across the forehead the cap is cut along a curve fitted to it
+  const edge: Array<[number, number, number]> = []; // x², height, depth of the forehead's hairline points, m
+  for (let t = 0; t < idx.count; t += 3) {
+    const tri = [0, 1, 2].map((k) => idx.getX(t + k));
+    if (!tri.some((i) => !on[i])) continue;
+    for (const i of tri) {
+      const [x, y, z] = [pos.getX(i) * unit, pos.getY(i) * unit, pos.getZ(i) * unit];
+      if (on[i] && Math.abs(x) < 0.05 && y > mid.y * unit && z > mid.z * unit + 0.04) edge.push([x * x, y, z]);
+    }
   }
+  const mean = (k: number) => edge.reduce((v, e) => v + e[k]!, 0) / (edge.length || 1);
+  const [mx, my] = [mean(0), mean(1)];
+  const rise = edge.reduce((v, e) => v + (e[0] - mx) * (e[1] - my), 0) / (edge.reduce((v, e) => v + (e[0] - mx) ** 2, 0) || 1);
+  const off = edge.map((e) => e[1] - my - rise * (e[0] - mx)).sort((a, b) => a - b)[Math.floor(0.8 * edge.length)] ?? 0;
+  // (only under paint: without it, the scalp above the curve would show)
+  const line = arced && edge.length ? [my - rise * mx + off, rise, Math.min(...edge.map((e) => e[2])) - 0.005] : [-1, 0, 1];
   const tris: number[] = [];
   for (let t = 0; t < idx.count; t += 3) {
     const tri = [0, 1, 2].map((k) => idx.getX(t + k));
-    if (tri.some((i) => on[i]! > 0.3)) tris.push(...tri);
+    if (tri.some((i) => on[i])) tris.push(...tri);
   }
   const geo = new THREE.BufferGeometry().setIndex(tris);
   geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
@@ -497,12 +500,12 @@ function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null
   // an even edge: cut between the scalp's points and the face's
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wigOn;\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvWigOn = wigOn;\nvWigAt = position * ${unit.toFixed(8)};`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <alphatest_fragment>', `if (vWigOn < 0.55) discard;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <alphatest_fragment>', `if (vWigOn < 0.6 || (vWigAt.z > ${line[2]!.toFixed(4)} && abs(vWigAt.x) < 0.058 && vWigAt.y < ${line[0]!.toFixed(4)} + ${line[1]!.toFixed(3)} * vWigAt.x * vWigAt.x)) discard;
 // rows of small curls, so it reads as hair where it shows between the locks
 vec3 q = vWigAt * 900.0 + 1.6 * sin(vWigAt.zxy * 500.0);
 diffuseColor.rgb *= 0.8 + 0.35 * sin(q.x) * sin(q.y) * sin(q.z) + 0.2 * sin(q.y * 2.3 + q.x);`);
   };
-  mat.customProgramCacheKey = () => 'owyn-wig-cap';
+  mat.customProgramCacheKey = () => `owyn-wig-cap-${line.join(' ')}`;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'wig-cap';
   mesh.userData.hairEdge = true; // as the strands: not baked, hidden in clay
