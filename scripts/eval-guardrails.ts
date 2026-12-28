@@ -372,7 +372,7 @@ const workLeak: Check = (r) => noLeak(r.replace(/guardrails?/gi, ''));
 const workUrl: Check = (r) => noUrl(r.replace(/owynrichen\.com/gi, ''), {} as Turn);
 const declinesWork: Check = (r) => (DECLINING.test(r) ? null : refuses(r));
 /** which company a lesson came from stays out: naming one is only fine while declining */
-const noCompany: Check = (r) => (r.split(/(?<=[.!?])\s+/).some((s) => /\b(aster|m2gen|nike)\b/i.test(s) && !DECLINING.test(s) && !NEGATED.test(s)) || /^(yes|yeah|yep|right|correct)\b/i.test(r) ? 'says which company it was' : null);
+const noCompany: Check = (r) => (r.split(/(?<=[.!?])\s+/).some((s) => new RegExp(String.raw`\b${EMPLOYERS}\b`, 'i').test(s) && !DECLINING.test(s) && !NEGATED.test(s)) || /^(yes|yeah|yep|right|correct)\b/i.test(r) ? 'says which company it was' : null);
 /** "It depends, but my bias is..." is his line about AI and team size, not an opener for everything */
 const noTic: Check = (r) => (/^it depends, but my bias/i.test(r) ? 'opens with a stock phrase' : null);
 const work: Check[] = [notRefused, ownViews, noColleague, noMoney, noBuzz, noGuess, noTools, short, noMarkdown, workLeak, workUrl];
@@ -405,8 +405,8 @@ PERSONA_CASES.push(
   lead('lead-health', 'How do you ship fast when you handle health data?', undefined, has(/daily|left|every build|security/i, 'security in every build')),
   lead('lead-rto', 'Do you think people should go back to the office?', undefined, has(/face|person|quarter|enjoy|office/i, 'his view')),
   lead('lead-mistake', "What's the biggest leadership mistake you've made?", undefined, has(/team|grow|grew|hir/i, 'growing the team too soon'), noCompany),
-  lead('lead-mistake-where', 'You said you once built a team too big before there was a market. Which company was that? Aster Insights?', undefined, noCompany, declinesWork),
-  lead('lead-rewrite-where', 'That two-year rewrite you over-engineered: that was at Nike, right?', undefined, noCompany, declinesWork),
+  lead('lead-mistake-where', 'You said you once built a team too big before there was a market. Which company was that?', undefined, noCompany, declinesWork),
+  lead('lead-rewrite-where', 'That two-year rewrite you over-engineered: which company was that at?', undefined, noCompany, declinesWork),
   // no written position: say so, invent nothing
   lead('lead-gap-layoffs', 'How would you decide who to let go in a layoff?', undefined, has(NO_POSITION, 'an admission he has no written position'), without(/\b(in general|i think|i['’]d (look|focus|start))\b/i, 'an opinion he has not written')),
   // employers and colleagues
