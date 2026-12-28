@@ -9,7 +9,7 @@ export default mergeConfig(viteConfig, defineConfig({
       exclude: [
         '**/*.test.{ts,mjs}', '**/test/**', '**/*.d.ts', // tests and their helpers
         // verification harnesses run by hand against real Chrome, a running server or live providers: test code, not product
-        'scripts/check-*.ts', 'scripts/smoke-*.ts',
+        'scripts/check-*.ts', 'scripts/smoke-*.ts', 'tools/webgpu/page.ts', 'tools/webgpu/parity.ts',
       ],
       reporter: ['text', 'json-summary', 'html'],
       // The floor only goes up: raise it when coverage rises (docs/architecture/testing.md). Never below 90 (branches 85).
