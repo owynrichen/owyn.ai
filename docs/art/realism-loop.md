@@ -1,6 +1,6 @@
 # Realism loop: measure, compare, iterate until it looks real
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-27
 
 Spec for owyn-9ah.61. Owyn, 2026-12-24: "the textures of b2 and b3 are terrible and the beard looks painted on still in
 all 3 ... establish a quality pass and a comparison pass against the pictures, and draft a spec for how to build an AI
@@ -545,7 +545,7 @@ npm run realism:baseline -- --from <ci artifact>/results.json   # or adopt the n
 | `hairqa.*` | `tools/likeness/hairqa.ts` | scalp and beard coverage and gaps, sparkle, sideburns |
 | `mouth.*.holePx` | `tools/likeness/mouthholes.ts` | background through the open mouth |
 | `lipsync.*` | `tools/lipsync/eval.ts`, default profile | the [section 4](../architecture/lipsync-spec.md) metrics |
-| `render.*` | the render page and the client with `?clay=skin&tier=high` | draw calls and triangles, shader or page errors (none allowed), frame rate (only a floor) |
+| `render.*` | the render page and the client with `?clay=skin&tier=high` | draw calls and triangles, shader or page errors (none allowed), frame rate (only a floor); the client gets `body=0`, so these are the head alone |
 
 - **Heads:** every `public/models/*.glb` in git except `body*.glb` (the [upper body](body-spec.md) is not a head). A head whose sha256 differs from its baseline fails until the baseline
   is refreshed in the same commit.

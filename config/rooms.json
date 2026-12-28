@@ -2,38 +2,38 @@
   "musicstudio": {
     "label": "Music studio (modelled): guitars, keyboard, acoustic panels",
     "hdri": "music", "rotation": 0, "intensity": 0.7,
-    "model": "studio", "blur": 0.3, "bodyByDefault": true
+    "model": "studio", "blur": 0.3
   },
   "study": {
     "label": "Study (modelled): bookcase, window, reading chair",
     "hdri": "study", "rotation": 126, "intensity": 0.45,
-    "model": "study", "blur": 0.3, "bodyByDefault": true
+    "model": "study", "blur": 0.3
   },
   "rembrandt": {
     "label": "Rembrandt corner (modelled): high window, table, candle, drapery",
     "hdri": "christmas_photo_studio_01", "rotation": -90, "intensity": 0.1,
-    "model": "rembrandt", "blur": 0.25, "bodyByDefault": true
+    "model": "rembrandt", "blur": 0.25
   },
   "royal": {
     "label": "Royal state portrait (modelled): column, swags, carved chair",
     "hdri": "music_hall_01", "rotation": -130, "intensity": 0.4,
-    "model": "royal", "blur": 0.3, "bodyByDefault": true
+    "model": "royal", "blur": 0.3
   },
   "hangar": {
     "label": "Hangar (modelled) with his Cherokee Six",
     "hdri": "hangar", "rotation": 104, "intensity": 0.45,
-    "model": "hangar", "blur": 0.2, "bodyByDefault": true
+    "model": "hangar", "blur": 0.2
   },
   "bridge": {
     "label": "Under a bridge at night (modelled): cardboard shelter, fire in an oil drum",
     "hdri": "night_bridge", "rotation": 0, "intensity": 0.5,
-    "model": "bridge", "blur": 0.25, "bodyByDefault": true,
+    "model": "bridge", "blur": 0.25,
     "fire": [0.5, -0.22, -1.5]
   },
   "circus": {
     "label": "Circus big top (modelled): striped canvas, ring, running lights and sweeping spots",
     "hdri": "circus", "rotation": 0, "intensity": 0.45,
-    "model": "circus", "blur": 0.2, "bodyByDefault": true,
+    "model": "circus", "blur": 0.2,
     "show": true
   }
 }

@@ -281,7 +281,7 @@ triangles matter less than its download, extra passes and screen area.
 - **Loading:** after the head, like the default scene's HDRI, fading in from the dark. If it fails, the page looks as it does today.
 - **Draws:** two extra, plus two in the shadow pass.
 - **Frame time:** at most 0.7 ms more on the dev Mac at 390x844@2x (`tools/skin/bench.mjs --gpu`). **No phone has been measured yet**, for the head
-  either. The 45 fps phone check remains open even though Owyn chose to enable the body by default in rooms.
+  either. The 45 fps phone check remains open even though Owyn chose to enable the body by default everywhere.
 - LODs are three meshes with one skeleton in one file, or separate files if the size limit breaks. The ring keeps its points in all.
 
 ## 10. Privacy
@@ -388,8 +388,8 @@ that can't carry it. Phases 1 and 3 test these before the detailed work.
 
 ## 15. Phase 1 as built
 
-The "Upper body" setting defaults to Auto: on in modelled room presets and off in the default or plain scene. Explicit
-`?body=0` / `?body=1` wins over a saved Off / On choice; Auto restores the room default. It hangs `body-owyn-a1` under whichever head is shown.
+The "Upper body" setting is on by default in every scene (Owyn, 2026-12-27; before that only in modelled rooms);
+`?body=0` or the setting turns it off. It hangs `body-owyn-a1` under whichever head is shown.
 It needs `body.glb` in `public/models/`; without it the page looks as before. The code is `src/body.ts`, described in
 [client.md](../architecture/client.md#body-srcbodyts).
 
@@ -423,8 +423,8 @@ Frame time on the dev Mac at 390x844@2x, clay skin, 6 alternating runs each, med
 8.3 to 8.8 ms, so 0.5-0.6 ms more. The limit is 0.7.
 
 **Phone check** (nobody has measured a phone yet; Owyn's has to hold 45 fps). `body.glb` in `public/models/` must be in the checkout. On the Mac:
-`npx vite --host`; it prints a "Network" address. On the phone, on the same Wi-Fi, open it with `/?debug=1&tier=mid` and then with
-`/?debug=1&tier=mid&body=1`. After half a minute each, read `fps` in the overlay. The second must say `body on`. The microphone doesn't work on
+`npx vite --host`; it prints a "Network" address. On the phone, on the same Wi-Fi, open it with `/?debug=1&tier=mid&body=0` and then with
+`/?debug=1&tier=mid`. After half a minute each, read `fps` in the overlay. The first must say `body off`, the second `body on`. The microphone doesn't work on
 this address; that doesn't matter here.
 
 **The design holds, so the fallback isn't needed.** What differs from the plan above:

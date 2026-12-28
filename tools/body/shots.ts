@@ -43,7 +43,7 @@ for (const [name, s] of Object.entries(SHOTS)) {
     if (m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) console.log(name, m.text().slice(0, 300), bad++);
   });
   page.on('pageerror', (e) => console.log(name, String(e).slice(0, 300), bad++));
-  await page.goto(`${base}/?debug=1&motion=reduce&camera=0&windviz=0&camdebug=0&expressions=0&tier=high&clay=${clay}${s.body === false ? '' : '&body=1'}${head ? `&head=${head}` : ''}`);
+  await page.goto(`${base}/?debug=1&motion=reduce&camera=0&windviz=0&camdebug=0&expressions=0&tier=high&clay=${clay}&body=${s.body === false ? 0 : 1}${head ? `&head=${head}` : ''}`);
   await page.waitForFunction((want) => document.querySelector('.debug')?.textContent?.includes(want), s.body === false ? 'head glb' : 'body on', { timeout: 60000 });
   await page.waitForTimeout(1500);
   await page.evaluate(([key, view]) => (window as unknown as { __owynPose(w: object, v: object): void }).__owynPose(key, view), [s.key ?? {}, s.view] as const);

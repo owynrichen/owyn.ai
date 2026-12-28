@@ -25,7 +25,7 @@ import { mouthPlace } from './wrinkles';
 import { setGrease, setHairPaint, type WigLook } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { extrasOf, hangGarment, headPiece, loadPieces, type Piece } from './wear';
-import { needsBody, OUTFITS, PLAIN_WEAR, WIGS, type Wear } from './wardrobe';
+import { OUTFITS, PLAIN_WEAR, WIGS, type Wear } from './wardrobe';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 /** hair covered by a wig's base: above his hairline and down to the nape (a plane, face mm) */
@@ -43,9 +43,7 @@ export type AvatarOptions = {
   features?: Partial<SkinFeatures>;
   tone?: ToneMap;
   /** the upper body under the head (src/body.ts) */
-  body?: boolean | Promise<boolean>;
-  /** false: never put a body in just because what he wears needs one (?body=0) */
-  bodyForWear?: boolean;
+  body?: boolean;
 };
 
 export type AvatarStats = { wear: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
@@ -293,9 +291,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const res = await fetch(asset(url));
     if (!res.ok || (res.headers.get('content-type') ?? '').includes('text/html')) throw new Error(res.ok ? 'no GLB at ' + url : `HTTP ${res.status}`);
     if (version === 'v2') detailTex ??= loadDetail();
-    const roomBody = await (opts.body ?? false);
-    const showBody = roomBody || (opts.bodyForWear !== false && needsBody(wanted));
-    if (!showBody) bodyState = 'off';
+    const showBody = !!opts.body;
     const saved = pullStore.get(modelOf(url));
     let edited: HeadPulls | null = null;
     const edit = (s: THREE.Object3D) => {
@@ -890,7 +886,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     if (Object.entries(w).every(([k, v]) => wanted[k as keyof Wear] === v)) return;
     wanted = { ...w };
     if (!morphs) return; // loadHead dresses him
-    if (!body && bodyState !== 'loading' && opts.bodyForWear !== false && needsBody(wanted)) void loadHead(headUrlNow).catch((err) => console.info('wardrobe:', err));
     else void dressUp();
   }
 

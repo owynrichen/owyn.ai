@@ -23,7 +23,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.route('**/api/models', (r) => r.abort());
 
 const open = async () => {
-  await page.goto(`${base}/?clay=skin&scenedebug=1&debug=1&expr=off&windviz=0&tier=high&head=${head}`);
+  await page.goto(`${base}/?clay=skin&body=0&scenedebug=1&debug=1&expr=off&windviz=0&tier=high&head=${head}`);
   await page.waitForSelector('details[data-section="pulls"]', { state: 'attached', timeout: 60000 });
   await page.addStyleTag({ content: '.intro, .caption, .toast, .debug { display: none !important }' });
   await page.evaluate(() => ((document.querySelector('details[data-section="pulls"]') as HTMLDetailsElement).open = true));

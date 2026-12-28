@@ -13,8 +13,6 @@ export type Room = {
   model: string;
   /** blur disk radius in degrees */
   blur: number;
-  /** Show the upper body by default in this modelled background. */
-  bodyByDefault: boolean;
   /** a fire in the set (its place, y up): it moves, and the key and rim lights on him flicker with it */
   fire?: number[];
   /** a light show (src/scenedebug/show.ts): running bulbs, sweeping spots, and coloured light on him */

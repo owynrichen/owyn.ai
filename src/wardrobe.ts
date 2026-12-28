@@ -30,5 +30,3 @@ export function chooseWear(chosen: Partial<Record<Slot, string | null>>, room: s
   return out;
 }
 
-/** garments hang on the body; hats, glasses and wigs don't need it */
-export const needsBody = (w: Wear) => w.outfit !== 'tshirt';

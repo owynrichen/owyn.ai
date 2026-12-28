@@ -29,8 +29,8 @@ Room defaults (`rooms` in the same file):
 
 An outfit can bring things with it (`wear` in the catalogue: the clown's wig). An explicit choice (`?outfit=`, `?hat=`, `?glasses=`, `?wig=`, or the scene editor's **Wardrobe** section,
 [settings](../architecture/settings.md)) wins over the outfit's, that over the room's, else he wears the T-shirt and nothing else
-(`src/wardrobe.ts`). Choosing a wig drops the room's hat, and the reverse. Any outfit but `tshirt` turns the body on,
-unless `?body=0` (or Upper body set to Off), in which case garments are not shown; hats, glasses and wigs still are. The
+(`src/wardrobe.ts`). Choosing a wig drops the room's hat, and the reverse. Garments hang on the body, which is on by
+default; with `?body=0` (or Upper body off) they are not shown, while hats, glasses and wigs still are. The
 outfit and room are told to the server as ids ([session protocol](../architecture/session-protocol.md#outfit-and-scene)).
 
 ## Overlays: face paint and dirt

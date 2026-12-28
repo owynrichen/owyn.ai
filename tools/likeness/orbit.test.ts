@@ -71,7 +71,7 @@ describe('orbit review shots', () => {
   it('drags to each view, frames the visible head and takes one shot per view', async () => {
     const r = await run('--head', 'h1', '--views', 'front:0:0,side:90:-35', '--zoom', '2', '--settle', '1', '--base', 'http://b', '--viewport', '900x900');
     expect(r.error).toBeUndefined();
-    expect(h.urls).toEqual(['http://b/?head=h1&orbit=1&clay=skin&scenedebug=1']);
+    expect(h.urls).toEqual(['http://b/?head=h1&orbit=1&body=0&clay=skin&scenedebug=1']);
     expect(h.shots).toEqual([path.join(out, 'h1_front.png'), path.join(out, 'h1_side.png')]);
     expect(h.view.yaw).toBeCloseTo(Math.PI / 2);
     // framed on the 0.3 m head, not the hidden 9 m box

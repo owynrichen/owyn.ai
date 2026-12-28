@@ -475,12 +475,6 @@ export async function loadPreset(params: URLSearchParams): Promise<Preset | null
   return parsePreset(await res.text());
 }
 
-/** Explicit settings win; otherwise only a room opted into a body enables it. */
-export function bodyForPreset(value: boolean | null, preset: Preset | null): boolean {
-  const room = preset?.scene.room;
-  return value ?? (room != null && ROOMS[room]?.bodyByDefault === true);
-}
-
 /** ?env= / ?envrot= / ?envint= / ?envbg= (the settings of those names) on top of whatever preset is applied; null = none */
 export function envOverride(params: URLSearchParams, current: Preset): Preset | null {
   const id = params.get('env');

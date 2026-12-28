@@ -90,7 +90,7 @@ async function app(browser: Browser, url: string, errors: string[]) {
   watch(page, errors);
   const loaded = page.waitForEvent('console', { predicate: (m) => /morph targets/.test(m.text()), timeout: 120000 });
   // the fixed rig, not the default scene, so runs stay comparable
-  await page.goto(`${url}?clay=skin&tier=high&preset=plain`);
+  await page.goto(`${url}?clay=skin&tier=high&preset=plain&body=0`);
   await loaded;
   await page.waitForTimeout(3000);
   // a string: tsx wraps named functions in a helper the page doesn't have

@@ -26,8 +26,8 @@ import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, G
 import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type SceneChange, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
-import { bodyForPreset, loadPreset, presetForRoom } from './scenedebug/preset';
-import { chooseWear, needsBody, SLOTS, type Wear } from './wardrobe';
+import { loadPreset, presetForRoom } from './scenedebug/preset';
+import { chooseWear, SLOTS, type Wear } from './wardrobe';
 import { chooseLayers, LAYER_KEYS } from './layers';
 
 export type Metrics = {
@@ -124,7 +124,6 @@ export function initApp(root: HTMLElement) {
   const preset = loadPreset(params);
   // Handle failures immediately for the body, while the scene loader reports them after the head is ready.
   const safePreset = preset.catch(() => null);
-  const bodySetting = store.bool('body');
   // the wardrobe: settings over the room's own (src/wardrobe.ts); the room follows the scene, live in the editor too
   let room: string | null = null;
   // asked for by voice: for this visit only, never saved; a new room brings its own clothes again
@@ -142,8 +141,7 @@ export function initApp(root: HTMLElement) {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
-    body: bodySetting ?? safePreset.then((p) => bodyForPreset(null, p) || needsBody(chooseWear(Object.fromEntries(SLOTS.map((k) => [k, store.str(k)])), p?.scene.room))),
-    bodyForWear: bodySetting !== false,
+    body: store.bool('body') !== false,
   });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};

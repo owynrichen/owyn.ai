@@ -160,7 +160,7 @@ Privacy rules:
 | [docs/art/realism-checks.md](docs/art/realism-checks.md) | What each realism check measures, in plain words |
 | [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, nightly job, improvement loop and publish gate |
 | [docs/art/hair-and-beard-spec.md](docs/art/hair-and-beard-spec.md) | Hair and beard grooming, rendering, motion |
-| [docs/art/body-spec.md](docs/art/body-spec.md) | Upper body and its movement (first test built, automatic in modelled rooms) |
+| [docs/art/body-spec.md](docs/art/body-spec.md) | Upper body and its movement (first test built, on by default in every scene) |
 | [docs/art/wardrobe.md](docs/art/wardrobe.md) | Outfits, hats, glasses and wigs |
 | [docs/art/hair-tech.md](docs/art/hair-tech.md) | First-round hair research (superseded for planning) |
 | [docs/art/humanoit-evaluation.md](docs/art/humanoit-evaluation.md) | Evaluation of an external character tool |

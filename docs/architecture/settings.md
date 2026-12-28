@@ -33,7 +33,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?orbit=` | Orbit | bool | off | live | public | Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset. |
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
 | `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
-| `?body=` | Upper body | bool | auto | reload | advanced | Auto: on in modelled rooms, off otherwise. Neck, shoulders and a plain T-shirt; needs /models/body.glb. |
+| `?body=` | Upper body | bool | on | reload | advanced | Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit. |
 | `?outfit=` | Outfit | `tshirt` / `casual` / `suit` / `suit-open` / `flight` / `bridge` / `doublet` / `royal` / `clown` | auto | live | public | What he wears; anything but the T-shirt puts the upper body in. Auto: the room's own. |
 | `?hat=` | Hat | `none` / `cap` / `headset` / `cap-headset` / `beanie` / `beret` | auto | live | public | A hat or headset; the hair under it is not drawn. Auto: the room's own. |
 | `?glasses=` | Glasses | `none` / `aviator` | auto | live | public | Sunglasses that reflect the room. Auto: the room's own. |

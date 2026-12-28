@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { clipUniforms, setClip } from './hairclip';
-import { CATALOGUE, chooseWear, needsBody, OUTFITS, PLAIN_WEAR, ROOM_WEAR, SLOTS } from './wardrobe';
+import { CATALOGUE, chooseWear, OUTFITS, PLAIN_WEAR, ROOM_WEAR, SLOTS } from './wardrobe';
 
 describe('chooseWear', () => {
   test('a room dresses him, an explicit choice wins, the rest is plain', () => {
@@ -19,10 +19,6 @@ describe('chooseWear', () => {
   });
   test('every room default is in the catalogue', () => {
     for (const wear of Object.values(ROOM_WEAR)) for (const s of SLOTS) if (wear[s]) expect(Object.keys(CATALOGUE[s])).toContain(wear[s]);
-  });
-  test('only garments need the body', () => {
-    expect(needsBody({ ...PLAIN_WEAR, hat: 'beret' })).toBe(false);
-    expect(needsBody({ ...PLAIN_WEAR, outfit: 'suit' })).toBe(true);
   });
 });
 

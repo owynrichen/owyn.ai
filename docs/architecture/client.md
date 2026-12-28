@@ -477,14 +477,14 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 ### Wardrobe (`src/wardrobe.ts`, `src/wear.ts`)
 
 Each room dresses him, and `?outfit=`, `?hat=`, `?glasses=`, `?wig=` or the scene editor choose otherwise; changes apply
-live, including a room change in the editor. Garments need the body (below), so any outfit but the T-shirt turns it on.
+live, including a room change in the editor. Garments need the body (below); with it switched off only hats, glasses and wigs show.
 What there is, how the pieces are built and how hair is hidden under hats: [wardrobe](../art/wardrobe.md).
 
 ### Body (`src/body.ts`)
 
-Neck, shoulders and a T-shirt under the head ([body spec](../art/body-spec.md#15-phase-1-as-built)). Auto is on for a
-modelled room preset, off for the default and plain scenes. `?body=0` or `?body=1` wins over the saved Auto/Off/On
-setting, which wins over the room default. The choice applies on reload; changing rooms in the editor does not change it live. With it on:
+Neck, shoulders and a T-shirt under the head ([body spec](../art/body-spec.md#15-phase-1-as-built)). On by default in
+every scene; the "Upper body" setting or `?body=0` turns it off (the URL wins over the saved choice), which the checks
+that measure the head alone use. The choice applies on reload. With it on:
 
 - The `head` mesh becomes a `SkinnedMesh` before hair and eyes attach to it. Its head bone sits in the pivot, so all points fixed to it move exactly as
   without a body. The face keys fade out at the neck's cut edge (`stillRing`).
@@ -1352,9 +1352,7 @@ refused). Presets apply once the head has loaded; an invalid one logs a warning 
 
 Surroundings behind him instead of a blurred environment: `?preset=musicstudio | study | rembrandt | royal | hangar | bridge | circus` (or the editor's
 **room** select, or `"room": "<id>"` in a preset's `scene`). Each lights and reflects on the face from an HDRI. The live
-default is unchanged. A room's `bodyByDefault` flag in `config/rooms.json` opts it into the automatic body, including
-when it is named by an inline or local-file preset. The preset is resolved once before the head is parsed and reused
-by the scene; a missing or invalid preset falls back to head-only. See [Body](#body-srcbodyts).
+default is unchanged. The body under him is the same in every scene (see [Body](#body-srcbodyts)).
 
 | Room | HDRI (reflections, fill) | Behind him | Download |
 | --- | --- | --- | --- |

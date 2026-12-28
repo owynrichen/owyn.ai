@@ -89,7 +89,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'orbit', url: ['orbit'], group: 'view', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset.', apply: 'live', public: true },
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
-  { key: 'body', url: ['body'], group: 'view', type: 'bool', default: null, label: 'Upper body', help: 'Auto: on in modelled rooms, off otherwise. Neck, shoulders and a plain T-shirt; needs /models/body.glb.', apply: 'reload' },
+  { key: 'body', url: ['body'], group: 'view', type: 'bool', default: true, label: 'Upper body', help: 'Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit.', apply: 'reload' },
   worn('outfit', 'Outfit', 'What he wears; anything but the T-shirt puts the upper body in.'),
   worn('hat', 'Hat', 'A hat or headset; the hair under it is not drawn.'),
   worn('glasses', 'Glasses', 'Sunglasses that reflect the room.'),

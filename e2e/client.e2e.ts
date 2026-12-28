@@ -104,10 +104,11 @@ describe('client wiring', () => {
   });
 
   it.each([
-    ['', undefined, 'off'],
+    ['', undefined, 'on'],
+    ['preset=plain', undefined, 'on'],
     ['preset=study', undefined, 'on'],
     ['preset=study&body=0', undefined, 'off'],
-    ['preset=study', false, 'off'],
+    ['', false, 'off'],
     ['preset=plain&body=1', false, 'on'],
   ] as const)('body default and overrides (%s, saved %s)', async (query, saved, body) => {
     const p = await open(`debug=1&windviz=0&${query}`, saved);
