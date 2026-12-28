@@ -59,20 +59,12 @@ jobs:
           DIGEST: ${{ steps.image.outputs.digest }}
         run: scripts/verify-image.sh "ghcr.io/owynrichen/owyn.ai@$DIGEST"
 
-      - name: Install kustomize
-        run: |
-          mkdir -p "$HOME/bin"
-          curl -fsSL -o /tmp/kustomize.tar.gz https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.7.1/kustomize_v5.7.1_linux_amd64.tar.gz
-          echo "ea375e7372f9aa029129d4b2d16c66b7750b7f1213c4f66f910d981c895818d8  /tmp/kustomize.tar.gz" | sha256sum -c -
-          tar xzf /tmp/kustomize.tar.gz -C "$HOME/bin" kustomize
-          echo "$HOME/bin" >> "$GITHUB_PATH"
-
       - name: Bump the prod overlay and push to main
         env:
           TAG: ${{ steps.tag.outputs.value }}
           DIGEST: ${{ steps.image.outputs.digest }}
         run: |
-          (cd deploy/k8s/overlays/prod && kustomize edit set image "ghcr.io/owynrichen/owyn.ai:$TAG@$DIGEST")
+          python3 scripts/promote-image.py deploy/k8s/overlays/prod/kustomization.yaml "$TAG" "$DIGEST"
           if git diff --quiet; then echo "already at $TAG"; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

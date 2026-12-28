@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -89,10 +89,12 @@ Check with `curl -sI 'https://owyn.ai/<path>?v=<hash from /asset-manifest.json>'
 ## GitOps flow
 
 1. Push to `main` -> CI publishes the image.
-2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). It runs `kustomize edit set image`
-   with the tag and its digest in `deploy/k8s/overlays/prod`, after verifying that CI signed that digest (images built
-   before signing was added can't be promoted; roll back to one by reverting its deploy commit), and commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. If `main` ever
-   gets a branch ruleset, switch to a deploy key that can bypass it (as wiz-war does).
+2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). After verifying that CI signed the digest,
+   `scripts/promote-image.py` updates only the app image's tag and digest in the prod kustomization, preserving all other
+   bytes. It rejects unexpected image layouts rather than rewriting the YAML; tests check repeated edits are idempotent.
+   The workflow commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. Images built before signing was added
+   can't be promoted; roll back to one by reverting its deploy commit. If `main` ever gets a branch ruleset, switch to a
+   deploy key that can bypass it (as wiz-war does).
 3. Argo CD (`owyn-ai-prod`, auto-sync with prune + self-heal) rolls the Deployment. Rollback = revert the deploy
    commit.
 
