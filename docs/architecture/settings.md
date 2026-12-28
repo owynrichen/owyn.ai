@@ -37,7 +37,8 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |
 | `?head=` | Head model | string | `head` | live | public | Which head to show (/models/NAME.glb), from the models this server lists. |
 | `?body=` | Upper body | bool | on | reload | advanced | Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit. |
-| `?framing=` | Framing | `bust` / `waist` / `knees` / `full` | auto | live | public | How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders. |
+| `?framing=` | Framing | `bust` / `waist` / `knees` / `full` / `life` | auto | live | public | How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders. |
+| `?pose=` | Pose | string | auto | live | advanced | How he stands or sits, when the framing shows him: a name in config/poses.json, or off. Auto: the scene's own. |
 | `?clip=` | Animation clip | string | auto | live | advanced | A clip played under his gestures when the framing shows his arms: a file in /anims (idle-subtle, idle-talking, or a .fbx you put there). Auto: none. |
 | `?outfit=` | Outfit | `tshirt` / `casual` / `suit` / `suit-open` / `flight` / `bridge` / `doublet` / `royal` / `clown` | auto | live | public | What he wears; anything but the T-shirt puts the upper body in. Auto: the room's own. |
 | `?hat=` | Hat | `none` / `cap` / `headset` / `cap-headset` / `beanie` / `beret` | auto | live | public | A hat or headset; the hair under it is not drawn. Auto: the room's own. |
@@ -216,4 +217,5 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?kiosk=` | Kiosk mode | bool | off | reload | advanced | Hides the cursor, blocks zoom, heartbeats to the local kiosk agent. |
 | `?kioskcal=` | Eye contact calibration by voice | bool | off | reload | advanced | Lets "look at me" recalibrate the camera position on the kiosk. Off: the kiosk keeps its fixed calibration. |
 | `?kioskscenes=` | Rooms and outfits by voice | bool | off | reload | advanced | Lets visitors at the kiosk say "take me to the hangar" or "put on the suit". A change lasts until the page reloads. |
+| `?screenheight=` | Screen height (cm) | number 30..300 (step 1) | auto | live | advanced | The height of the picture on the screen, for the life-size framing. Auto: 144, a 65-inch screen on its side. |
 | `?kioskport=` | Kiosk agent port | number 1024..65535 (step 1) | auto | reload | advanced | On 127.0.0.1 (9333). |

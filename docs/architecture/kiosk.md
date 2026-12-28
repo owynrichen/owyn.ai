@@ -1,6 +1,6 @@
 # Kiosk shell (installation)
 
-Last reviewed: 2026-12-23
+Last reviewed: 2026-12-28
 
 The installation runs the normal client in Chromium on a small Linux box with a portrait screen, a USB webcam, a mic
 and speakers: no keyboard, no tap needed, recovers by itself. Code: `kiosk/` (install script, agent, units, policy;
@@ -55,6 +55,12 @@ flowchart LR
 - **A heartbeat agent instead of the DevTools protocol**: the CDP port would give anything local full control of the
   browser, and DevTools stays disabled by policy. The agent is ~400 lines of Python stdlib (no pip), bound to
   127.0.0.1 only.
+
+## Screen and framing
+
+The screen is a 65-inch panel on its side ([decision](../DECISIONS.md)). With `?kiosk=1` the page shows him
+[life size](client.md#framing) on it. For another screen, or a picture that doesn't fill it, add `screenheight=<cm>` to
+`KIOSK_PARAMS`; `framing=bust` gives the close-up back.
 
 ## Watchdog and recovery
 

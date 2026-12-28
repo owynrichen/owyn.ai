@@ -29,7 +29,7 @@ date.
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-27 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-26 |
-| [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-23 |
+| [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-28 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
 | [vision-spec.md](vision-spec.md) | Server, face covering and web page built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation only); models, legal notes, decisions | 2026-12-28 |
 
@@ -46,6 +46,6 @@ date.
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
 | [../art/body-spec.md](../art/body-spec.md) | Body: phase 1, arms and legs built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-28 |
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-28 |
-| [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (proposal, nothing built) | 2026-12-28 |
+| [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-28 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

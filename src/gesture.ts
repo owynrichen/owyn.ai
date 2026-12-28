@@ -5,6 +5,7 @@
 // springs, so a change of mind half way is as smooth as any other. Pure: no DOM, randomness injected.
 import type { Viseme } from '../shared/protocol';
 import { SHAPES, type ArmsPose, type HandPose, type ShapeName, type V } from './arms';
+import type { Key } from './pose';
 import type { ConvState } from './state';
 
 export type Phrase = { start: number; end: number; /** times of stressed syllables */ beats: number[]; /** index of its first syllable */ syllable: number; syllables: number };
@@ -71,7 +72,7 @@ export function sentences(text: string): Array<{ text: string; from: number; to:
 }
 
 // ---- the poses, for his left hand: x outward, y from the eyes down, z to the viewer (face mm)
-type Key = { at: V; point: V; palm: V; shape: ShapeName; flare: number };
+export type Style = { rests?: Array<[Key, Key]>; held?: [boolean, boolean]; size?: number };
 const key = (at: V, point: V, palm: V, shape: ShapeName, flare = 0.9): Key => ({ at, point, palm, shape, flare });
 
 /** the hands when he isn't using them */
@@ -132,8 +133,17 @@ export class Gestures {
   force: { gesture: Gesture; hand?: Plan['hand']; count?: number } | null = null;
   /** one way to stand at rest, instead of changing now and then (under a clip: src/clips.ts) */
   still: keyof typeof REST | null = null;
+  /** the scene's pose (src/pose.ts): its ways of resting, the hands that stay put, how big the gestures are */
+  private style: Style = {};
+  private way = 0;
 
   constructor(private random: () => number = Math.random) {}
+
+  setStyle(style: Style) {
+    this.style = style;
+    this.way = 0;
+    this.restFor = 0;
+  }
 
   /** a new turn: its text starts again */
   newTurn() {
@@ -218,7 +228,11 @@ export class Gestures {
   private aim(input: GestureInput): number[] {
     const speaking = input.state === 'speaking' && !!input.speech;
     const listening = input.state === 'hearing';
-    let base = listening && !this.still ? LISTEN : REST[this.rest];
+    const { rests, held = [false, false], size = 1 } = this.style;
+    const own = !this.still && rests ? rests[this.way % rests.length]! : null;
+    let base = own ?? REST[this.rest];
+    // listening, the hands come together, but for those that stay where they are
+    if (listening && !this.still) base = [held[0] ? base[0] : LISTEN[0], held[1] ? base[1] : LISTEN[1]];
     let [left, right] = base.map((k) => this.hand(k)) as [HandPose, HandPose];
     let shrug = 0;
     const plan: Plan | null = this.force
@@ -244,6 +258,10 @@ export class Gestures {
         if (plan.hand !== 'left') right = moved(make.one, plan.hand === 'both' ? 0.5 : 1);
       }
       if (plan.gesture === 'shrug') shrug = 1;
+      // the pose's hands: those held stay, the others reach as far as suits it
+      const posed = (h: HandPose, k: Key, i: number): HandPose =>
+        held[i] ? this.hand(k) : size === 1 ? h : { ...h, at: [h.at[0] * size, -500 + (h.at[1] + 500) * size, h.at[2]] };
+      [left, right] = [posed(left, base[0], 0), posed(right, base[1], 1)];
     }
     return [...flat(left), ...flat(right), shrug];
   }
@@ -259,10 +277,14 @@ export class Gestures {
     if (speaking && !input.reduced && !this.force) this.follow(input.speech!);
     else if (!speaking && input.state !== 'speaking') this.plan = null;
     if (input.state === 'idle' && !input.reduced && (this.restFor -= dt) <= 0) {
-      if (this.restFor > -1 && this.time > 5) this.rest = this.pick((['clasp', 'clasp', 'hold', 'hang'] as const).filter((r) => r !== this.rest));
+      if (this.restFor > -1 && this.time > 5) {
+        const ways = this.style.rests?.length ?? 0;
+        if (ways > 1) this.way = (this.way + 1 + Math.floor(this.random() * (ways - 1))) % ways;
+        else if (!ways) this.rest = this.pick((['clasp', 'clasp', 'hold', 'hang'] as const).filter((r) => r !== this.rest));
+      }
       this.restFor = 18 + this.random() * 25;
     }
-    if (input.reduced) this.rest = 'clasp';
+    if (input.reduced) [this.rest, this.way] = ['clasp', 0];
     if (this.still) this.rest = this.still;
     const goal = this.aim(input);
     if (!this.pos || input.reduced) {

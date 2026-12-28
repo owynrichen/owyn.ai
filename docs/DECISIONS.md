@@ -679,3 +679,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   elbows twice). Only CC0 clips are committed (Mesh2Motion); Mixamo clips can be loaded locally but not redistributed.
 - 2026-12-28 — The too-dark refusal stays as it is (owyn-5v7.40), though it refuses dark-skinned people more often (FHIBE, light changed by us: 4.3% against 2.7%). Going by the faces found narrowed that to 3.5% against 2.5%, but left a face
   uncovered in 5 of 1,993 newly accepted held-out pictures, and no uncovered face outranks fewer refusals. Vision stays off until two people in bad light are safe (owyn-5v7.46).
+
+## 2026-12-28: scene poses, and the kiosk screen (owyn-wkk.63)
+
+- The kiosk is a **65-inch screen on its side** (about 81 x 144 cm; Owyn). He is shown life size on it by default
+  (`framing=life`): a seated man fits head to floor, a standing one is cut at about the knees. The build is 0.9 of life
+  (head scale), so the picture shows 9 face mm per cm of screen.
+- A pose is data (`config/poses.json`) over the procedural layers, not a clip: the eyes stay at the origin, the trunk turns
+  and leans about the neck (rotating trunk bones would tear the neck's ring), the floor comes up to a seated man, and
+  feet and hands go to their places by IK. Turn plus sway stays within the neck's tested 25 degrees.
+- Base poses and clips come from CC0 libraries where one fits (Owyn); Mixamo's are not committed.

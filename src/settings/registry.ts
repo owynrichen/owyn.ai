@@ -4,6 +4,7 @@
 // (npx tsx scripts/settings-doc.ts).
 
 import hdris from '../../config/hdris.json';
+import { POSE_NAME } from '../pose';
 import { CLIP_NAME } from '../clips-name';
 import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
@@ -94,7 +95,8 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
   { key: 'body', url: ['body'], group: 'view', type: 'bool', default: true, label: 'Upper body', help: 'Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit.', apply: 'reload' },
-  { key: 'framing', url: ['framing'], group: 'view', type: 'enum', default: null, options: [{ value: 'bust', label: 'Head and shoulders' }, { value: 'waist', label: 'To the waist, with his hands' }, { value: 'knees', label: 'To the knees' }, { value: 'full', label: 'Head to foot' }], label: 'Framing', help: 'How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders.', apply: 'live', public: true },
+  { key: 'framing', url: ['framing'], group: 'view', type: 'enum', default: null, options: [{ value: 'bust', label: 'Head and shoulders' }, { value: 'waist', label: 'To the waist, with his hands' }, { value: 'knees', label: 'To the knees' }, { value: 'full', label: 'Head to foot' }, { value: 'life', label: 'Life size on this screen' }], label: 'Framing', help: 'How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders.', apply: 'live', public: true },
+  { key: 'pose', url: ['pose'], group: 'view', type: 'string', default: null, pattern: POSE_NAME, label: 'Pose', help: 'How he stands or sits, when the framing shows him: a name in config/poses.json, or off. Auto: the scene\'s own.', apply: 'live' },
   { key: 'clip', url: ['clip'], group: 'view', type: 'string', default: null, pattern: CLIP_NAME, label: 'Animation clip', help: 'A clip played under his gestures when the framing shows his arms: a file in /anims (idle-subtle, idle-talking, or a .fbx you put there). Auto: none.', apply: 'live' },
   worn('outfit', 'Outfit', 'What he wears; anything but the T-shirt puts the upper body in.'),
   worn('hat', 'Hat', 'A hat or headset; the hair under it is not drawn.'),
@@ -254,6 +256,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },
   { key: 'kioskcal', url: ['kioskcal'], group: 'kiosk', type: 'bool', default: false, label: 'Eye contact calibration by voice', help: 'Lets "look at me" recalibrate the camera position on the kiosk. Off: the kiosk keeps its fixed calibration.', apply: 'reload' },
   { key: 'kioskscenes', url: ['kioskscenes'], group: 'kiosk', type: 'bool', default: false, label: 'Rooms and outfits by voice', help: 'Lets visitors at the kiosk say "take me to the hangar" or "put on the suit". A change lasts until the page reloads.', apply: 'reload' },
+  { key: 'screenheight', url: ['screenheight'], group: 'kiosk', type: 'number', default: null, min: 30, max: 300, step: 1, label: 'Screen height (cm)', help: 'The height of the picture on the screen, for the life-size framing. Auto: 144, a 65-inch screen on its side.', apply: 'live' },
   { key: 'kioskport', url: ['kioskport'], group: 'kiosk', type: 'number', default: null, min: 1024, max: 65535, step: 1, label: 'Kiosk agent port', help: 'On 127.0.0.1 (9333).', apply: 'reload' },
 ];
 

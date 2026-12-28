@@ -3,8 +3,8 @@
 import catalogue from '../config/wardrobe.json';
 
 /** how much of him is in the picture (src/avatar.ts) */
-export type Framing = 'bust' | 'waist' | 'knees' | 'full';
-export const framingOf = (v: string | null | undefined): Framing => (v === 'waist' || v === 'knees' || v === 'full' ? v : 'bust');
+export type Framing = 'bust' | 'waist' | 'knees' | 'full' | 'life';
+export const framingOf = (v: string | null | undefined): Framing => (v === 'waist' || v === 'knees' || v === 'full' || v === 'life' ? v : 'bust');
 
 export type Slot = 'outfit' | 'hat' | 'glasses' | 'wig';
 export type Wear = Record<Slot, string>;

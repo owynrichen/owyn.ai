@@ -28,6 +28,7 @@ import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type SceneChange, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 import { loadPreset, presetForRoom } from './scenedebug/preset';
+import { poseFor } from './pose';
 import { chooseWear, SLOTS, type Wear, framingOf } from './wardrobe';
 import { chooseLayers, LAYER_KEYS } from './layers';
 
@@ -138,18 +139,22 @@ export function initApp(root: HTMLElement) {
   const models = fetchModels();
   const modelNames = models.then((m) => m?.map((x) => x.name) ?? null);
   const wantHead = () => store.str('head') ?? DEFAULT_MODEL;
+  // the kiosk shows him life size unless told otherwise
+  const framingAsked = () => store.str('framing') ?? (params.get('kiosk') === '1' ? 'life' : null);
   const avatar = createAvatar(ui.canvas, {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
     body: store.bool('body') !== false,
-    framing: framingOf(store.str('framing')),
+    framing: framingOf(framingAsked()),
+    screenHeight: store.num('screenheight') ?? undefined,
   });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
   const dress = () => {
     const w = wear();
     avatar.setWear(w);
+    avatar.setStance(poseFor(room, store.str('pose')));
     avatar.setLayers(chooseLayers(Object.fromEntries(LAYER_KEYS.map((k) => [k, store.num(k)])), w.outfit, room));
     reportScene();
   };
@@ -160,6 +165,8 @@ export function initApp(root: HTMLElement) {
   });
   for (const k of SLOTS) store.on(k, () => (delete voiceWear[k], dress()));
   for (const k of LAYER_KEYS) store.on(k, dress);
+  store.on('pose', dress);
+  store.on('screenheight', (v) => avatar.setScreenHeight(typeof v === 'number' ? v : 144));
   // the clown horn (src/honk.ts): with the clown outfit unless the setting says otherwise, and never when muted
   const honker = new Honker();
   const honkLevel = () => store.num('honkvolume') ?? 0.5;
@@ -210,7 +217,7 @@ export function initApp(root: HTMLElement) {
   avatar.setSpin(store.num('spin') ?? 0);
   store.on('orbit', (v) => avatar.setOrbit(v === true));
   store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
-  store.on('framing', (v) => avatar.setFraming(framingOf(typeof v === 'string' ? v : null)));
+  store.on('framing', () => avatar.setFraming(framingOf(framingAsked())));
   void avatar.setAnimation(store.str('clip'));
   store.on('clip', () => void avatar.setAnimation(store.str('clip')));
   store.on('head', async () => {
@@ -1036,7 +1043,7 @@ export function initApp(root: HTMLElement) {
     const moved = () => serverBusy || state === 'hearing' || state === 'thinking';
     if (honker.tick(performance.now() / 1000, player.playing || player.fillerPlaying, moved()) && player.context)
       honker.load(player.context).then(
-        (buf) => !moved() && !player.playing && honkWanted() && player.playEffect(buf, honkLevel()),
+        (buf) => !moved() && !player.playing && honkWanted() && (player.playEffect(buf, honkLevel()), avatar.bow()),
         (err) => console.info('honk unavailable:', err),
       );
     player.lip.rig = avatar.rig();

@@ -529,7 +529,7 @@ that measure the head alone use. The choice applies on reload. With it on:
 
 ### Framing
 
-**View > Framing** (`?framing=bust|waist|knees|full`, default `bust`, changes apply live):
+**View > Framing** (`?framing=bust|waist|knees|full|life`, default `bust`, on the kiosk `life`; changes apply live):
 
 | Value | Shows (face mm from the eyes) | At least as wide as |
 | --- | --- | --- |
@@ -537,6 +537,7 @@ that measure the head alone use. The choice applies on reload. With it on:
 | `waist` | 170 above to 655 below | 660 |
 | `knees` | 185 above to 1,190 below | 700 |
 | `full` | 200 above to 75 below the floor | 700 |
+| `life` | life size on a screen `screenheight` cm high (auto 144, a 65-inch screen on its side): the floor at the lower edge where all of him fits, else 180 above at the upper one | the screen's |
 
 The bottom stays put, so a tall screen gets headroom. Wider than `bust`, the arms move and the outfit's
 [trousers and shoes](../art/wardrobe.md#below-the-waist) are fetched and shown (`?body=0` leaves all of it out).
@@ -548,6 +549,27 @@ In a [room](#rooms) with his feet in the picture, the whole set is moved so its 
 his soles: he stands, where in closer framings the set is placed as for a seated man. Every set is built for both: its
 floor (from just in front of where he stands, `FRONT` in `rooms.py`), side walls and the furniture's legs are modelled and
 baked, so the page draws nothing of its own.
+
+### Scene poses (`src/pose.ts`, `config/poses.json`)
+
+How he stands in each scene ([options and choices](../art/scene-poses.md)). The entry named after the room is used, else
+`default`; `?pose=<name>|off` overrides it (View > Pose). **His eyes never move**: the camera, gaze and lip-sync are the
+same in every pose.
+
+| Field | Does |
+| --- | --- |
+| `turn`, `pitch`, `roll` | the trunk, about the neck, under a head that keeps facing the visitor |
+| `nod`, `tip` | added to the head |
+| `feet` | planted where given instead of the weight shifting (`src/legs.ts`) |
+| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him |
+| `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s |
+| `held` | hands no gesture takes |
+| `gesture` | size of the gestures |
+| `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
+
+Every pose also lifts the shoulders a little with a slow breath. In `bust` only the trunk and head part applies, without
+movement. Reduced motion and posed tests hold the pose still. No protocol or server change.
+`npx tsx tools/body/poses.ts <dev server> <out dir> <scene ...>` makes clay stills and a video of each.
 
 ### Arms, hands and gestures (`src/arms.ts`, `src/gesture.ts`)
 

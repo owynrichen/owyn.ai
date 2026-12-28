@@ -458,14 +458,14 @@ function about(out: THREE.Matrix4, c: THREE.Vector3, q: THREE.Quaternion, t: THR
  * Per frame, after the head's pivot is set: the whole body turns with the view (`orbit`) about `centre` (the pivot at rest), the neck
  * bone takes its part of what the head does beyond that.
  */
-export function poseBody(b: BodyParts, pivot: THREE.Object3D, centre: THREE.Vector3, orbit: THREE.Quaternion) {
+export function poseBody(b: BodyParts, pivot: THREE.Object3D, centre: THREE.Vector3, orbit: THREE.Quaternion, shift = none) {
   b.group.matrixAutoUpdate = false;
-  about(b.group.matrix, centre, orbit, none);
+  about(b.group.matrix, centre, orbit, shift);
   b.group.updateMatrixWorld(true);
   const { neck } = b;
   q0.copy(orbit).invert().multiply(pivot.quaternion); // the head's own turn
   q1.identity().slerp(q0, NECK_PART).premultiply(orbit);
-  about(m0, centre, q1, pivot.position.clone().sub(centre).multiplyScalar(NECK_PART));
+  about(m0, centre, q1, pivot.position.clone().sub(centre).sub(shift).multiplyScalar(NECK_PART).add(shift));
   neck.matrixAutoUpdate = false;
   neck.matrix.copy(neck.parent!.matrixWorld).invert().multiply(m0).multiply(b.neckRest);
   neck.updateMatrixWorld(true);

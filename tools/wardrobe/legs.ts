@@ -63,12 +63,13 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
   const mid = (s: number, y: number) => mids[s > 0 ? 0 : 1]!(y);
 
   // ---- weights: of the nearest point of the form, on the same leg
-  const weigh = (m: Mesh) =>
+  // (`leg`: a piece that goes round one leg, past the middle, follows that leg all round)
+  const weigh = (m: Mesh, leg?: number) =>
     m.P.map((p) => {
       let best = 0, d = Infinity;
       for (let i = 0; i < form.P.length; i++) {
         const q = form.P[i]!;
-        if (p[1] < CROTCH && side(q) !== side(p)) continue;
+        if (p[1] < CROTCH && side(q) !== (leg ?? side(p))) continue;
         const e = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2;
         if (e < d) [best, d] = [i, e];
       }
@@ -272,7 +273,7 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
       const disc = ellipsoid([0, 0, 0], [15, 15, 3], 6);
       dots[spots.length % 3]!.push({ F: disc.F, P: disc.P.map((q) => add(mid_, add(add(mul(across, q[0]), mul(up, q[1])), mul(o, q[2])))) });
     });
-    const frill = merge(...[1, -1].map((s) => {
+    const frills = [1, -1].map((s) => {
       const rows = [0, 1, 2].map((k) => Array.from({ length: 49 }, (_, i): V => {
         const a = -Math.PI + (i / 48) * 2 * Math.PI, wave = Math.sin(i * 1.6);
         const m = mid(s, floor + 140), r = [108, 128, 146][k]! + 7 * k * wave;
@@ -280,8 +281,9 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
       }));
       const g = grid(rows);
       return rim(s > 0 ? g : flip(g), 1.5);
-    }));
-    out['trousers-clown'] = [...t.parts, part('plain:trouser-red-dots', merge(...dots[0]!), '#d3141c', 0.7), part('plain:trouser-blue-dots', merge(...dots[1]!), '#1356c4', 0.7), part('plain:trouser-green-dots', merge(...dots[2]!), '#12914a', 0.7), part('linen:trouser-frill', frill, '#d3141c', 0.75), part('plain:ankles', stockings(floor + 230), '#f4f0ea', 0.8)];
+    });
+    const frill = { ...part('linen:trouser-frill', merge(...frills), '#d3141c', 0.75), W: frills.flatMap((m, i) => weigh(m, i ? -1 : 1)) };
+    out['trousers-clown'] = [...t.parts, part('plain:trouser-red-dots', merge(...dots[0]!), '#d3141c', 0.7), part('plain:trouser-blue-dots', merge(...dots[1]!), '#1356c4', 0.7), part('plain:trouser-green-dots', merge(...dots[2]!), '#12914a', 0.7), frill, part('plain:ankles', stockings(floor + 230), '#f4f0ea', 0.8)];
   }
 
   // ---- shoes, lasted round the form's feet

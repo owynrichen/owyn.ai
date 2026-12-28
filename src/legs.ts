@@ -114,6 +114,22 @@ export class Stance {
 /** the ankle above the floor when no floor is set, and how far the ball of the foot is ahead of it (metres) */
 const ANKLE = 0.085, BALL = 0.15;
 
+/**
+ * How the body sits over its feet (world metres, within its turn): leaning by `lean` about `about` (the neck), moved by
+ * `move`, the floor under him `raise` above where he would stand (a seated man's comes up to him).
+ */
+export type Placed = { lean: THREE.Quaternion; about: THREE.Vector3; move: THREE.Vector3; raise: number };
+const PLACED: Placed = { lean: new THREE.Quaternion(), about: new THREE.Vector3(), move: new THREE.Vector3(), raise: 0 };
+
+/** feet put and kept where a pose says (src/pose.ts), the hips as at rest */
+export function planted(feet: ReadonlyArray<{ out?: number; fwd?: number; turn?: number; lift?: number; heel?: number }>): Shift {
+  const [l, r] = [0, 1].map((i) => {
+    const f = feet[i] ?? {}, side = i ? -1 : 1;
+    return { x: side * (f.out ?? 0), z: f.fwd ?? 0, yaw: (side * (f.turn ?? 0) * Math.PI) / 180, lift: f.lift ?? 0, heel: f.heel ?? 0 };
+  }) as [Foot, Foot];
+  return { x: 0, y: -0.004 - 0.05 * Math.max(l.x - r.x - 0.1, 0), z: 0, roll: 0, yaw: 0, feet: [l, r] };
+}
+
 /** the bones this moves, hips first, by their short names */
 const NAMES = ['hips', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
 
@@ -183,7 +199,7 @@ export class LegRig {
    * Stands him as `s` says: the hips moved and tipped, each foot where it is put, the knees giving to suit. Returns how far the
    * hips really moved (lower than asked where a leg wouldn't reach), for what is carried on them.
    */
-  pose(s: Shift): THREE.Vector3 {
+  pose(s: Shift, at: Placed = PLACED): THREE.Vector3 {
     const bones = this.bones;
     const hips = bones[0]!;
     hips.quaternion.setFromAxisAngle(UP, s.yaw).multiply(q.setFromAxisAngle(FWD, s.roll));
@@ -194,8 +210,10 @@ export class LegRig {
       const tip = new THREE.Quaternion().setFromAxisAngle(SIDE, f.heel);
       // a raised heel turns about the ball of the foot, which stays where it was
       const ball = new THREE.Vector3(0, -(this.floor === null ? ANKLE : a0.y - this.floor), BALL);
-      const ankle = ball.clone().negate().applyQuaternion(tip).add(ball).applyQuaternion(turn).add(a0).add(tmp.set(f.x, f.lift, f.z));
-      return { ankle, turn: turn.multiply(tip) };
+      const ankle = ball.clone().negate().applyQuaternion(tip).add(ball).applyQuaternion(turn).add(a0).add(tmp.set(f.x, f.lift + at.raise, f.z));
+      // the trunk leans over the feet: they are put where they are on the floor, then taken into the body's space
+      ankle.sub(at.about).sub(at.move).applyQuaternion(back.copy(at.lean).invert()).add(at.about);
+      return { ankle, turn: back.clone().multiply(turn).multiply(tip) };
     });
     // never a leg stretched past itself: the hips come down to it
     [1, 5].forEach((first, i) => {
@@ -218,28 +236,33 @@ export class LegRig {
       bones[first + 1]!.quaternion.copy(thigh).invert().multiply(shin);
       bones[first + 2]!.quaternion.copy(shin).invert().multiply(turn);
       // the toes stay flat on the floor under a raised heel
-      bones[first + 3]!.quaternion.copy(turn).invert().multiply(q.setFromAxisAngle(UP, s.feet[i]!.yaw));
+      bones[first + 3]!.quaternion.copy(turn).invert().multiply(q.copy(at.lean).invert()).multiply(tmpQ.setFromAxisAngle(UP, s.feet[i]!.yaw));
     });
     if (this.spine) {
-      const back = hips.quaternion.clone().invert();
-      this.spine.quaternion.copy(back);
-      this.spine.position.copy(this.local.at(-1)![1]).applyQuaternion(back);
+      const inv = hips.quaternion.clone().invert();
+      this.spine.quaternion.copy(inv);
+      this.spine.position.copy(this.local.at(-1)![1]).applyQuaternion(inv);
     }
-    // the shadows go with the feet, fainter under a foot in the air
+    // the shadows go with the feet, fainter under a foot in the air, and stay flat on the floor however the body leans
+    const inv = back.copy(at.lean).invert();
     this.shadows.forEach((m, i) => {
       const f = s.feet[i];
       const a0 = this.rest[i === 1 ? 7 : 3]!;
       if (f) {
-        m.position.x = a0.x + f.x;
-        m.position.z = a0.z + 0.07 + f.z;
-        m.rotation.y = f.yaw;
+        m.position.set(a0.x + f.x, this.floor ?? 0, a0.z + 0.07 + f.z);
+        m.quaternion.copy(inv).multiply(tmpQ.setFromAxisAngle(UP, f.yaw));
         (m.material as THREE.ShaderMaterial).uniforms.dark!.value = 0.85 * (1 - 8 * f.lift);
-      } else m.position.x = (this.rest[3]!.x + this.rest[7]!.x + s.feet[0].x + s.feet[1].x) / 2;
+      } else {
+        m.position.set((this.rest[3]!.x + this.rest[7]!.x + s.feet[0].x + s.feet[1].x) / 2, this.floor ?? 0, this.rest[3]!.z + 0.04 + (s.feet[0].z + s.feet[1].z) / 2);
+        m.quaternion.copy(inv);
+      }
+      m.position.sub(at.about).sub(at.move).applyQuaternion(inv).add(at.about);
     });
     return hips.position.clone().sub(this.rest[0]!);
   }
 }
 
+const back = new THREE.Quaternion(), tmpQ = new THREE.Quaternion();
 const tmp = new THREE.Vector3(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), FWD = new THREE.Vector3(0, 0, 1);
 
 /**

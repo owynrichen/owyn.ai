@@ -1,0 +1,107 @@
+// How he stands or sits in each scene (config/poses.json, docs/art/scene-poses.md). A pose says how high his eyes are above the
+// floor, how the trunk is turned and leans under a head that stays where it is, where the feet go, where the hands rest and
+// which of them may talk. Pure: no DOM, randomness injected. src/avatar.ts applies it.
+import poses from '../config/poses.json';
+import type { ShapeName, V } from './arms';
+
+/** a hand's place, said for his left hand (x outward, face mm from the eyes); the right mirrors it */
+export type Key = { at: V; point: V; palm: V; shape: ShapeName; flare: number };
+/** a foot against where it stands at rest: metres out from the middle, forward, lifted; degrees turned out; radians of heel */
+export type FootDef = { out?: number; fwd?: number; turn?: number; lift?: number; heel?: number };
+
+export type PoseDef = {
+  /** what it is, for the docs and the debug overlay */
+  label: string;
+  /** metres from the floor to the eyes, where he isn't standing: the floor comes up to him */
+  eye?: number;
+  /** degrees the trunk is turned (to his left), pitched (forward) and rolled, under a head that keeps facing the visitor */
+  turn?: number;
+  pitch?: number;
+  roll?: number;
+  /** degrees added to the head: down, and tipped */
+  nod?: number;
+  tip?: number;
+  /** feet held where they are put (his left, his right); without, he shifts his weight as he likes (src/legs.ts) */
+  feet?: [FootDef, FootDef];
+  /** metres he rises and falls on his heels */
+  bounce?: number;
+  /** ways to hold the hands when not using them (his left, his right), changed now and then; without, the usual ones */
+  rests?: Array<[string, string]>;
+  /** hands that stay on their place: no gesture takes them */
+  held?: [boolean, boolean];
+  /** how big the gestures are, 1 as usual */
+  gesture?: number;
+  /** degrees of slow settling of the trunk */
+  sway?: number;
+  /** a bow when the horn honks */
+  bow?: boolean;
+};
+
+const file = poses as unknown as { hands: Record<string, Key>; poses: Record<string, PoseDef> };
+export const HANDS: Record<string, Key> = file.hands;
+export const POSE_DEFS: Record<string, PoseDef> = file.poses;
+export const POSE_NAME = /^[\w-]{1,40}$/;
+
+/**
+ * The pose of a scene: `asked` (the `pose` setting) wins, `off` for none; a scene without one of its own stands as the
+ * default does.
+ */
+export function poseFor(scene: string | null, asked: string | null = null): PoseDef | null {
+  if (asked === 'off') return null;
+  return POSE_DEFS[asked ?? scene ?? 'default'] ?? POSE_DEFS.default!;
+}
+
+const RAD = Math.PI / 180;
+/** s between settlings, and how long one takes */
+const SETTLE = [15, 40] as const, EASE = 2.2;
+/** s of a bow, and how far down it goes (degrees) */
+const BOW = 2.6, BOW_DEEP = 24;
+
+export type Trunk = { turn: number; pitch: number; roll: number; nod: number; tip: number; bounce: number; shrug: number; bow: number };
+export const UPRIGHT: Trunk = { turn: 0, pitch: 0, roll: 0, nod: 0, tip: 0, bounce: 0, shrug: 0, bow: 0 };
+
+/** The trunk's life on top of a pose: breathing in the shoulders, a slow settling now and then, the bounce, a bow. */
+export class PoseLife {
+  private time = 0;
+  private wait = 6;
+  private from = [0, 0];
+  private to = [0, 0];
+  private t = EASE;
+  private bowing = BOW;
+  constructor(private random: () => number = Math.random) {}
+
+  bow() {
+    this.bowing = 0;
+  }
+
+  /** angles in radians, `bounce` in metres, `shrug` 0..1; `still`: the pose alone (reduced motion) */
+  update(dt: number, pose: PoseDef, still: boolean): Trunk {
+    const base = { turn: (pose.turn ?? 0) * RAD, pitch: (pose.pitch ?? 0) * RAD, roll: (pose.roll ?? 0) * RAD, nod: (pose.nod ?? 0) * RAD, tip: (pose.tip ?? 0) * RAD };
+    if (still) return { ...base, bounce: 0, shrug: 0, bow: 0 };
+    this.time += dt;
+    const k = () => {
+      const x = Math.min(this.t / EASE, 1);
+      return x * x * (3 - 2 * x);
+    };
+    const at = (i: number) => this.from[i]! + (this.to[i]! - this.from[i]!) * k();
+    if ((this.wait -= dt) <= 0) {
+      this.from = [at(0), at(1)];
+      this.to = [this.random() * 2 - 1, this.random() * 2 - 1];
+      this.t = 0;
+      this.wait = SETTLE[0] + (SETTLE[1] - SETTLE[0]) * this.random();
+    }
+    this.t += dt;
+    const sway = (pose.sway ?? 0) * RAD;
+    const bowing = (this.bowing = Math.min(this.bowing + dt, BOW));
+    return {
+      turn: base.turn + at(0) * sway * 2,
+      pitch: base.pitch,
+      roll: base.roll + at(1) * sway * 0.6,
+      nod: base.nod,
+      tip: base.tip,
+      bounce: (pose.bounce ?? 0) * Math.abs(Math.sin(this.time * Math.PI * 1.1)),
+      shrug: 0.035 * (1 - Math.cos(this.time * 2 * Math.PI * 0.23)),
+      bow: bowing < BOW ? BOW_DEEP * RAD * Math.sin((Math.PI * bowing) / BOW) ** 2 : 0,
+    };
+  }
+}

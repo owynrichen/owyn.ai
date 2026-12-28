@@ -2,6 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
+import { PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
 import { asset } from './assets';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
@@ -30,7 +31,7 @@ import { ArmRig, type V } from './arms';
 import { ClipLayer, loadClip, retarget, type Source } from './clips';
 import { Gestures, restPose, type GestureInput } from './gesture';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
-import { LegRig, Stance, STILL } from './legs';
+import { LegRig, Stance, STILL, planted } from './legs';
 import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
@@ -52,6 +53,8 @@ export type AvatarOptions = {
   body?: boolean;
   /** how much of him is shown: the face with what little of the body that includes, to the waist, the knees or head to foot */
   framing?: Framing;
+  /** the height of the screen he is shown on, cm: for the life-size framing (the kiosk) */
+  screenHeight?: number;
 };
 
 export type { Framing };
@@ -61,7 +64,7 @@ const FLOOR = -1641;
 const WIDE = { waist: { top: 170, bottom: -655, width: 660 }, knees: { top: 185, bottom: -1190, width: 700 }, full: { top: 200, bottom: -75, width: 700 } };
 
 /** face mm: how far below the eyes shadows reach (null = the floor) and how far from the neck's axis, per framing */
-const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 } };
+const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 }, life: { down: null, radius: 450 } };
 
 export type AvatarStats = { hands: string; wear: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
@@ -234,6 +237,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   // trousers and shoes (src/legs.ts): loaded and shown when the framing reaches them
   let legs: LegRig | null = null;
   const stance = new Stance();
+  // how the scene has him stand or sit (src/pose.ts); his eyes stay where they are
+  let posed: PoseDef | null = null;
+  const poseLife = new PoseLife();
+  let screenHeight = opts.screenHeight ?? 144;
+  /** face mm from the eyes to the floor he stands on by his shoes, and to the floor of the pose */
+  let soles = FLOOR;
   let floorMm = FLOOR;
   let floorY: number | null = null; // world height of the floor under him
   // the wardrobe (src/wear.ts): what is wanted, what hangs on the head now, and the hair it covers
@@ -500,7 +509,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
             if (!legs) {
               legs = new LegRig(body.skeleton.bones);
               scene.add(legs.group);
-              floorMm = extrasOf(p).floor ?? FLOOR;
+              soles = extrasOf(p).floor ?? FLOOR;
+              floorMm = posed?.eye ? -posed.eye * 1000 : soles;
               floorY = eyeMid.y + floorMm * unit;
               legs.shadow(floorY);
               legs.group.updateMatrixWorld(true);
@@ -873,7 +883,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     let top = eyeMid.y + ipd * 1.05;
     let visibleH = top - bottom;
     let visibleW = ipd * 2.05; // portrait: cheek to cheek, edge to edge
-    if (wide) {
+    if (wide === 'life') {
+      // as large as he is: the screen's height in face mm (the head is built 0.9 of life), the floor at its lower edge where
+      // all of him fits, else the top of his head at its upper one
+      visibleH = screenHeight * 9 * mm;
+      bottom = Math.max(eyeMid.y + floorMm * mm, eyeMid.y + 180 * mm - visibleH);
+      visibleW = 0;
+      top = bottom + visibleH;
+    } else if (wide) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
       const box = WIDE[wide];
       bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm : 0)) * mm;
@@ -914,6 +931,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const lastApplied = new Set<string>();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
+  const lean = new THREE.Quaternion(), tmpHip = new THREE.Vector3(), tmpMove = new THREE.Vector3();
+  const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0);
   function apply(dt: number) {
     // how open the mouth is (0..1): drives speech brows/nods and the placeholder
     const speech = driver.step(dt);
@@ -951,19 +970,35 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pivot.position.z = -holder.position.z + (pose ? 0 : lf.headZ);
     if (body) {
       legs?.reset();
-      poseBody(body, pivot, pivotRest, q.setFromEuler(e.set(orbitPitch, orbitYaw, 0, 'YXZ')));
+      const still = !!pose || director.player.reducedMotion;
+      const wide = framing !== 'bust';
+      // (the head alone: the trunk turns and leans as the pose says, and moves only where it shows)
+      const tr = posed && !pose ? poseLife.update(dt, posed, still || !wide) : UPRIGHT;
+      pivot.rotation.x += tr.nod + tr.bow;
+      pivot.rotation.z += tr.tip;
+      // a bow turns about his hips, the lean about his neck
+      const hip = tmpHip.set(0, -650 * unitNow, 0);
+      const bowed = tmpMove.copy(hip).negate().applyAxisAngle(AXIS_X, tr.bow).add(hip);
+      lean.setFromEuler(e.set(orbitPitch + tr.pitch + tr.bow, 0, tr.roll, 'YXZ'));
+      const yaw = q.setFromAxisAngle(AXIS_Y, orbitYaw + tr.turn);
+      const move = bowed.applyQuaternion(yaw);
+      pivot.position.add(move);
+      poseBody(body, pivot, pivotRest, yaw.clone().multiply(lean), move);
       if (legs) {
         // his weight: the hips carry the whole of him, the knees give, the feet stay but for a step now and then
-        const shift = pose || director.player.reducedMotion ? STILL : stance.update(dt, false, state === 'speaking');
+        const shift = posed?.feet && !pose ? planted(posed.feet) : still ? STILL : stance.update(dt, false, state === 'speaking');
+        const bounce = tr.bounce ? { ...shift, y: shift.y + tr.bounce, feet: shift.feet.map((f) => ({ ...f, heel: f.heel + tr.bounce * 12 })) as typeof shift.feet } : shift;
         legs.group.matrix.copy(body.group.matrix);
         legs.group.matrixWorldNeedsUpdate = true;
-        const by = legs.pose(shift);
+        const inYaw = move.clone().applyQuaternion(yaw.clone().invert());
+        const by = legs.pose(bounce, { lean, about: pivotRest, move: inYaw, raise: (floorMm - soles) * unitNow });
         body.group.updateMatrixWorld(true);
         legs.group.updateMatrixWorld(true);
-        pivot.position.add(by.applyQuaternion(q));
+        pivot.position.add(by.applyQuaternion(yaw.clone().multiply(lean)));
       }
       if (arms && framing !== 'bust') {
-        arms.apply(gestures.update(dt, { state, speech: pose ? null : heard, reduced: !!pose || director.player.reducedMotion }));
+        const hands = gestures.update(dt, { state, speech: pose ? null : heard, reduced: still });
+        arms.apply({ ...hands, shrug: hands.shrug + tr.shrug });
         if (!pose && !director.player.reducedMotion) layer?.apply(dt);
       }
       if (bodyFade < 1) {
@@ -1108,6 +1143,30 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     /** the reply's text and turns, and the gesture forced for reviews */
     gestures,
     setAnimation,
+    /** how the scene has him stand or sit (src/pose.ts); null: as modelled */
+    setStance(next: PoseDef | null) {
+      if (next === posed) return;
+      posed = next;
+      const key = (n: string) => POSE_HANDS[n] ?? POSE_HANDS.hang!;
+      gestures.setStyle({ rests: next?.rests?.map(([l, r]) => [key(l), key(r)]), held: next?.held, size: next?.gesture });
+      floorMm = next?.eye ? -next.eye * 1000 : soles;
+      if (legs && floorY !== null) {
+        floorY = eyeMid.y + floorMm * unitNow;
+        legs.shadow(floorY);
+      }
+      if (body) bodyFade = 0;
+      refitShadows();
+      onResize();
+    },
+    /** a bow, where the pose takes one */
+    bow() {
+      if (posed?.bow && !director.player.reducedMotion) poseLife.bow();
+    },
+    /** the screen's height in cm, for the life-size framing */
+    setScreenHeight(cm: number) {
+      screenHeight = cm;
+      onResize();
+    },
     /** View > Framing */
     setFraming(f: Framing) {
       if (f === framing) return;
