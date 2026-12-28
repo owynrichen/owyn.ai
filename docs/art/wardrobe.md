@@ -104,4 +104,5 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
   leaves a few strays at a brim.
 - A wig's lower curls don't follow the chest when the head turns far.
 - Watches and earrings are not built; a new accessory is a new slot in `config/wardrobe.json` and `headitems.ts`.
-- The CI realism check measures the head with the plain room, so with no wardrobe.
+- The CI realism check measures the head with the plain room, so with no wardrobe. It takes heads from `public/models/`
+  itself only, not from this folder.

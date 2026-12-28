@@ -211,7 +211,7 @@ async function main() {
   if (update && from) return write(JSON.parse(fs.readFileSync(from, 'utf8')));
 
   process.chdir(ROOT); // the lip-sync tools use paths from the repo root
-  const heads = execFileSync('git', ['ls-files', 'public/models/*.glb']).toString().split('\n').filter((f) => f && isHeadModel(path.basename(f, '.glb')));
+  const heads = execFileSync('git', ['ls-files', ':(glob)public/models/*.glb']).toString().split('\n').filter((f) => f && isHeadModel(path.basename(f, '.glb')));
   if (!heads.length) throw new Error('no committed head in public/models');
   const out = path.resolve(opt('--out') ?? path.join(os.tmpdir(), 'owyn-realism'));
   const baseline: Baseline = fs.existsSync(BASELINE) ? JSON.parse(fs.readFileSync(BASELINE, 'utf8')) : {};
