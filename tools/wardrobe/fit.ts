@@ -87,7 +87,9 @@ export async function fit(headFile = 'public/models/head.glb', bodyFile = 'publi
   // the hands' meshes start half way down the forearm: one skin with the rest, for the sleeves
   const hand = body.hands.high ? rest(body.hands.high) : { P: [] as V[], F: [] as Tri[], W: [] as number[][] };
   const n0 = neckAndArms.P.length;
-  const skin = { P: [...neckAndArms.P, ...hand.P], F: [...neckAndArms.F, ...hand.F.map((t) => t.map((i) => i + n0) as Tri)], W: [...neckAndArms.W, ...hand.W] };
+  // (the two are quantised each on its own: their shared edge is made the same again)
+  const seam = hand.P.map((p) => neckAndArms.P.find((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < 0.6) ?? p);
+  const skin = { P: [...neckAndArms.P, ...seam], F: [...neckAndArms.F, ...hand.F.map((t) => t.map((i) => i + n0) as Tri)], W: [...neckAndArms.W, ...hand.W] };
   const band = body.shirt.geometry.getAttribute('_band');
   const bones = Object.fromEntries(body.skeleton.bones.map((b, i) => [names[i]!, b === bone ? [0, 0, 0] as V : mm(b.getWorldPosition(new THREE.Vector3()).toArray(), 0)]));
   // the bone names as the GLB writes them (three.js drops the dots)
