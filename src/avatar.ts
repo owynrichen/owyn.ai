@@ -3,6 +3,8 @@
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import { PROPS, type Prop } from './props';
+import { seatMesh } from './seat';
+import { shortBone } from './rig';
 import { PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
 import { asset } from './assets';
 import * as THREE from 'three';
@@ -459,6 +461,27 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     legs = null;
   }
 
+  /** Seated, what hangs below his hips goes with his thighs (src/seat.ts). */
+  function seatHems() {
+    const b = body;
+    if (!b) return;
+    const bones = b.skeleton.bones, short = bones.map((x) => shortBone(x.name));
+    const thighs: [number, number] = [short.indexOf('thighL'), short.indexOf('thighR')];
+    if (thighs.includes(-1)) return;
+    const on = !!posed?.eye && framing !== 'bust';
+    atRest(() => {
+      const v = new THREE.Vector3();
+      // (the trousers are weighted to the legs already; the state coat's skirts hang from the hips, so they are hems)
+      for (const root of [b.shirt, ...garments.filter((g) => g.parent === b.group || g.name === 'coat-royal-skirt')])
+        root.traverse((o) => {
+          const m = o as THREE.SkinnedMesh;
+          if (!m.isSkinnedMesh) return;
+          const p = m.geometry.getAttribute('position');
+          seatMesh(m, on, (i) => v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).sub(eyeMid).divideScalar(unitNow), thighs, (k) => /^(upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky|clavicle)/.test(short[k]!));
+        });
+    });
+  }
+
   /** The pose's things, on its floor, where the picture shows more than his face. */
   function placeProps() {
     props.visible = framing !== 'bust' && !!body;
@@ -577,6 +600,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       });
     }
     showBodyDetail();
+    seatHems();
     placeProps();
     refitShadows();
     worn = Object.values(wear).join(' ');
@@ -923,7 +947,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     } else if (wide) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
       const box = WIDE[wide];
-      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm : 0)) * mm;
+      // (seated, his feet are nearer the lens than he is: more floor under them)
+      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm - (posed?.eye ? 110 : 0) : 0)) * mm;
       visibleW = box.width * mm;
       visibleH = Math.max(eyeMid.y + box.top * mm - bottom, visibleW / camera.aspect);
       top = bottom + visibleH;
@@ -1003,7 +1028,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const still = !!pose || director.player.reducedMotion;
       const wide = framing !== 'bust';
       // (the head alone: the trunk turns and leans as the pose says, and moves only where it shows)
-      const tr = posed && !pose ? poseLife.update(dt, posed, still || !wide) : UPRIGHT;
+      const tr = posed && !pose ? poseLife.update(dt, posed, still || !wide, state === 'hearing') : UPRIGHT;
       pivot.rotation.x += tr.nod + tr.bow;
       pivot.rotation.z += tr.tip;
       // a bow turns about his hips, the lean about his neck
@@ -1189,6 +1214,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       if (body) bodyFade = 0;
       buildProps();
+      seatHems();
       refitShadows();
       onResize();
     },
@@ -1206,6 +1232,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (f === framing) return;
       framing = f;
       placeProps();
+      seatHems();
       // out of the frame the arms hang as modelled
       if (f === 'bust') layer?.reset();
       if (f === 'bust') body?.skeleton.bones.forEach((b) => /Shoulder|Arm|Hand/.test(b.name) && b.quaternion.identity());

@@ -37,6 +37,10 @@ for (const scene of scenes) {
     const page = await browser.newPage({ viewport: process.env.FRAMINGS === 'life' ? { width: 540, height: 960 } : { width: 700, height: 1000 } });
     await page.goto(url(scene, framing));
     await ready(page, scene);
+    if (process.env.YAW) {
+      await page.evaluate((yaw) => (window as unknown as { __owynPose(k: null, v: object): void }).__owynPose(null, { yaw }), Number(process.env.YAW));
+      await page.waitForTimeout(1500);
+    }
     await page.screenshot({ path: `${out}/${scene}-${framing}.png` });
     await page.close();
     console.log(scene, framing);

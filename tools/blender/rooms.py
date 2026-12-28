@@ -538,8 +538,7 @@ def study():
     box("sill", (ww + 0.16, 0.16, 0.035), (wx, back - 0.09, wz - wh / 2 - 0.035), frame, bevel=0.01)
     drape("curtain", 1.32, 1.66, FLOOR, 1.15, back - 0.14, 4, 0.045, material("velvet-green", "23382c", 0.95, weave=0.25), gather=0.35, waist=-0.25)
     cyl("pole", 0.016, 1.2, (1.15, back - 0.14, 1.16), brass, rot=(0, 90, 0), sides=10)
-    # a reading chair and a side table with the lamp
-    place("mid_century_lounge_chair", (1.12, 2.3, FLOOR), height=0.9, turn=-28, tris=7000)
+    # a side table with the lamp (the armchair he sits in is the page's: src/props.ts)
     place("side_table_tall_01", (-1.0, 2.25, FLOOR), height=0.66, tris=2500)
     lamp(-1.0, 2.25, -0.2, 0.13, power=12, floor_stand=False)
     cyl("lamp-foot", 0.035, 0.22, (-1.0, 2.25, -0.38), brass)

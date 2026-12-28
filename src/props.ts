@@ -2,6 +2,7 @@
 // scene's lights. Built from code, so there is nothing to download. Sizes are scene metres (0.9 of life, as he is), y up from
 // the floor, +z toward the viewer.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Fire } from './scenedebug/fire';
 
 export type Prop = {
@@ -116,4 +117,32 @@ function stateChair(): Prop {
   return { group, radius: 0.35 };
 }
 
-export const PROPS: Record<string, () => Prop> = { drum, 'state-chair': stateChair };
+/** how high the armchair's seat is, under a man sitting with his eyes at 1.2 m */
+export const SEAT = 0.415;
+
+/** A buttoned-down leather armchair (the study): rolled arms, a high back, dark wooden feet. */
+function armchair(): Prop {
+  const group = new THREE.Group();
+  const leather = std('#2e1208', 0.68, 0, { envMapIntensity: 0.5 });
+  const worn = std('#38160a', 0.6, 0, { envMapIntensity: 0.5 });
+  const wood = std('#1e0f08', 0.4);
+  const cushion = (w: number, h: number, d: number, at: [number, number, number], material = leather, turn: [number, number, number] = [0, 0, 0]) => mesh(group, new RoundedBoxGeometry(w, h, d, 4, Math.min(w, h, d) * 0.4), material, at, turn);
+  cushion(0.72, 0.22, 0.6, [0, SEAT - 0.18, -0.02]);
+  // the apron under the seat, down to near the floor: nothing shows underneath
+  cushion(0.68, 0.19, 0.56, [0, 0.15, -0.03]);
+  cushion(0.5, 0.11, 0.52, [0, SEAT - 0.055, 0.01], worn);
+  cushion(0.62, 0.78, 0.17, [0, SEAT + 0.34, -0.33], leather, [-0.08, 0, 0]);
+  cushion(0.44, 0.5, 0.07, [0, SEAT + 0.32, -0.245], worn, [-0.08, 0, 0]);
+  for (const x of [-0.31, 0.31]) {
+    cushion(0.11, 0.3, 0.56, [x, SEAT + 0.04, -0.03]);
+    mesh(group, new THREE.CapsuleGeometry(0.068, 0.46, 6, 16), worn, [x, SEAT + 0.165, -0.03], [Math.PI / 2, 0, 0]);
+    for (const z of [-0.27, 0.23]) mesh(group, lathe([[0.001, 0], [0.022, 0], [0.034, 0.05], [0.028, 0.14]], 12), wood, [x * 1.05, 0, z]);
+  }
+  // brass nails down the front of the arms
+  const brass = std('#a8823c', 0.3, 0.8);
+  for (const x of [-0.31, 0.31]) for (let i = 0; i < 6; i++) mesh(group, new THREE.SphereGeometry(0.007, 8, 6), brass, [x, SEAT - 0.06 + 0.038 * i, 0.252]);
+  shadow(group, 1.15, 1.0);
+  return { group, radius: 0.45 };
+}
+
+export const PROPS: Record<string, () => Prop> = { drum, 'state-chair': stateChair, armchair };

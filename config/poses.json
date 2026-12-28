@@ -76,6 +76,41 @@
       "palm": [0.15, -1, 0],
       "shape": "relaxed",
       "flare": 1.6
+    },
+    "arm": {
+      "at": [285, -548, 40],
+      "point": [0.02, -0.2, 1],
+      "palm": [-0.15, -1, 0],
+      "shape": "relaxed",
+      "flare": 2
+    },
+    "lap": {
+      "at": [75, -590, 90],
+      "point": [-0.6, -0.15, 0.78],
+      "palm": [-0.6, -0.75, 0],
+      "shape": "clasp",
+      "flare": 1.4
+    },
+    "lap-under": {
+      "at": [68, -575, 115],
+      "point": [-0.65, -0.1, 0.75],
+      "palm": [-0.6, -0.75, 0],
+      "shape": "clasp",
+      "flare": 1.4
+    },
+    "thigh": {
+      "at": [125, -600, 110],
+      "point": [-0.1, -0.25, 1],
+      "palm": [0, -1, 0],
+      "shape": "relaxed",
+      "flare": 1.3
+    },
+    "steeple": {
+      "at": [55, -440, 150],
+      "point": [-0.45, 0.75, 0.45],
+      "palm": [-1, 0, 0],
+      "shape": "open",
+      "flare": 1.5
     }
   },
   "poses": {
@@ -178,6 +213,40 @@
           "id": "state-chair",
           "at": [-0.5, -0.02],
           "turn": 28
+        }
+      ]
+    },
+    "study": {
+      "label": "seated in a leather armchair",
+      "eye": 1.2,
+      "pitch": -5,
+      "listen": 8,
+      "nod": 2,
+      "sway": 1.2,
+      "gesture": 0.85,
+      "feet": [
+        {
+          "out": -0.04,
+          "fwd": 0.47,
+          "turn": 10
+        },
+        {
+          "out": -0.035,
+          "fwd": 0.38,
+          "turn": 12
+        }
+      ],
+      "rests": [
+        ["arm", "arm"],
+        ["lap", "lap-under"],
+        ["arm", "thigh"],
+        ["steeple", "steeple"],
+        ["thigh", "arm"]
+      ],
+      "props": [
+        {
+          "id": "armchair",
+          "at": [0, -0.1]
         }
       ]
     }

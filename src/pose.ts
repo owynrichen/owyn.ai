@@ -37,6 +37,8 @@ export type PoseDef = {
   bow?: boolean;
   /** things he touches or stands at (src/props.ts): where they stand, metres from under his eyes (x to his left, z to the viewer), and degrees turned */
   props?: Array<{ id: string; at: [number, number]; turn?: number }>;
+  /** degrees he leans forward while the visitor talks */
+  listen?: number;
   /** he rubs his hands now and then when he isn't talking */
   rub?: boolean;
 };
@@ -72,6 +74,7 @@ export class PoseLife {
   private to = [0, 0];
   private t = EASE;
   private bowing = BOW;
+  private leant = 0;
   constructor(private random: () => number = Math.random) {}
 
   bow() {
@@ -79,10 +82,11 @@ export class PoseLife {
   }
 
   /** angles in radians, `bounce` in metres, `shrug` 0..1; `still`: the pose alone (reduced motion) */
-  update(dt: number, pose: PoseDef, still: boolean): Trunk {
+  update(dt: number, pose: PoseDef, still: boolean, listening = false): Trunk {
     const base = { turn: (pose.turn ?? 0) * RAD, pitch: (pose.pitch ?? 0) * RAD, roll: (pose.roll ?? 0) * RAD, nod: (pose.nod ?? 0) * RAD, tip: (pose.tip ?? 0) * RAD };
     if (still) return { ...base, bounce: 0, shrug: 0, bow: 0, rub: 0 };
     this.time += dt;
+    this.leant += ((listening ? (pose.listen ?? 0) : 0) * RAD - this.leant) * (1 - Math.exp(-dt / 0.7));
     const k = () => {
       const x = Math.min(this.t / EASE, 1);
       return x * x * (3 - 2 * x);
@@ -99,7 +103,7 @@ export class PoseLife {
     const bowing = (this.bowing = Math.min(this.bowing + dt, BOW));
     return {
       turn: base.turn + at(0) * sway * 2,
-      pitch: base.pitch,
+      pitch: base.pitch + this.leant,
       roll: base.roll + at(1) * sway * 0.6,
       nod: base.nod,
       tip: base.tip,

@@ -4,7 +4,7 @@ made for owyn.ai. HDRI authors: see ../hdri/NOTICE.
 
 studio.webp, studio.glb        HDRI wooden_studio_01; models boombox, potted_plant_02, potted_plant_04,
                                side_table_tall_01
-study.webp, study.glb          HDRI wooden_lounge; models mid_century_lounge_chair, mantel_clock_01, brass_vase_01,
+study.webp, study.glb          HDRI wooden_lounge; models mantel_clock_01, brass_vase_01,
                                potted_plant_02, side_table_tall_01
 rembrandt.webp, rembrandt.glb  HDRI christmas_photo_studio_01; models wooden_candlestick, book_encyclopedia_set_01,
                                brass_goblets

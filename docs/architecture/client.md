@@ -561,11 +561,12 @@ same in every pose.
 | `turn`, `pitch`, `roll` | the trunk, about the neck, under a head that keeps facing the visitor |
 | `nod`, `tip` | added to the head |
 | `feet` | planted where given instead of the weight shifting (`src/legs.ts`) |
-| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him |
+| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. Seated, the hems of shirts, jackets and the state coat's skirts are weighted to his thighs (`src/seat.ts`; `bust` leaves them) |
+| `listen` | degrees he leans forward while the visitor talks |
 | `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
-| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair), sharp on the pose's floor, shown wider than `bust`; `rub` warms his hands |
+| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair, the study's armchair), sharp on the pose's floor, shown wider than `bust`; `rub` warms his hands |
 | `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
 
 Every pose also lifts the shoulders a little with a slow breath. In `bust` only the trunk and head part applies, without
@@ -1451,7 +1452,7 @@ Use the editor with `?clay=1` or `?clay=skin` for screenshots (privacy), and wit
   | `env` | What | Size |
   | --- | --- | --- |
   | `studio_small_09`, `soft` | neutral photo studios (soft is low contrast) | 512×256, ~0.4 MB |
-  | `study` | warm wooden lounge | 260 KB mesh + 330 KB atlas |
+  | `study` | warm wooden lounge | 250 KB mesh + 320 KB atlas |
   | `music` | wooden studio with gear (Poly Haven has no recording studio); dark | 1024×512, 1.6 MB |
   | `hangar` | hangar with a small plane | 1024×512, 1.7 MB |
   | `airfield` | disused airfield, clear day | 1024×512, 1.4 MB |
@@ -1506,7 +1507,7 @@ default is unchanged. The body under him is the same in every scene (see [Body](
 | Room | HDRI (reflections, fill) | Behind him | Download |
 | --- | --- | --- | --- |
 | `musicstudio` | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 290 KB mesh + 410 KB atlas |
-| `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 290 KB mesh + 350 KB atlas |
+| `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, a side table with a lamp, curtain | 250 KB mesh + 320 KB atlas |
 | `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
 | `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains | 160 KB mesh + 200 KB atlas |
 | `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 260 KB atlas |

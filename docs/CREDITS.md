@@ -17,6 +17,7 @@ Built with Llama.
 | --- | --- | --- | --- | --- |
 | [MPFB2](https://static.makehumancommunity.org/mpfb.html) / [MakeHuman](https://static.makehumancommunity.org) base mesh, skeleton weights and expression units | MakeHuman Community | Assets CC0 1.0 (add-on code GPL-3.0) | The template under the head and body, its eyes, teeth, tongue and face movements | `public/models/head.glb`, `public/models/body.glb`, `tools/blender/` |
 | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) animation clips `idle-subtle`, `idle-talking`, unchanged ([notice](../public/anims/NOTICE)) | Scott Petrovic | CC0 1.0 | Optional base animation under his gestures (`?clip=`) | `public/anims/` |
+| Mesh2Motion clips `sitting-idle`, `sitting-talking` (not bundled) | Scott Petrovic | CC0 1.0 | Reference for how the seated pose places hips, knees and feet (`config/poses.json`, `study`) | |
 | [HDRIs](https://polyhaven.com/hdris), listed one by one in [their notice](../public/scenes/hdri/NOTICE) | Poly Haven: Sergej Majboroda, Greg Zaal, Alexander Scholten, Oliksiy Yakovlyev, Jarod Guest, Dario Barresi | CC0 1.0 | Lighting and reflections; fill light in the rooms | `public/scenes/hdri/`, `config/hdris.json` |
 | Poly Haven 3D models (below) | See below | CC0 1.0 | Furniture and props, baked into the rooms | `public/scenes/rooms/`, `tools/blender/rooms.py` |
 | Poly Haven textures (below) | See below | CC0 1.0 | Fabric weave normal maps | `public/textures/fabric/` |
@@ -32,8 +33,7 @@ No web fonts or icon sets: the page uses the device's own fonts.
 Poly Haven models: [Boombox](https://polyhaven.com/a/boombox) (Thomas Paul Mouilleron),
 [Potted Plant 02](https://polyhaven.com/a/potted_plant_02) (Rico Cilliers),
 [Potted Plant 04](https://polyhaven.com/a/potted_plant_04) and [Side Table Tall 01](https://polyhaven.com/a/side_table_tall_01)
-(James Ray Cock), [Mid Century Lounge Chair](https://polyhaven.com/a/mid_century_lounge_chair) (Kuutti Siitonen),
-[Mantel Clock 01](https://polyhaven.com/a/mantel_clock_01) (Yann Kervran, Rico Cilliers),
+(James Ray Cock), [Mantel Clock 01](https://polyhaven.com/a/mantel_clock_01) (Yann Kervran, Rico Cilliers),
 [Brass Vase 01](https://polyhaven.com/a/brass_vase_01) (Rico Cilliers),
 [Wooden Candlestick](https://polyhaven.com/a/wooden_candlestick) (Josh Dean),
 [Book Encyclopedia Set 01](https://polyhaven.com/a/book_encyclopedia_set_01) (John Malcolm),
