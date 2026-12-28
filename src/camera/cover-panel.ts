@@ -8,6 +8,9 @@ export type CoverSource = () => { video: ImageBitmapSource; recent: readonly Box
 /** Pause between two pictures, ms; never less than twice what the last one took. */
 export const EVERY_MS = 1500;
 export const EVERY_SLOW_MS = 5000;
+/** The visitor flow gives up on a picture after this (FaceCover's default). The preview waits longer and says so. */
+export const VISITOR_LIMIT_MS = 2000;
+export const PANEL_LIMITS = { timeoutMs: 15_000, loadTimeoutMs: 90_000 };
 
 export const AREA_KINDS: Record<Area['by'], { colour: string; label: string }> = {
   face: { colour: '#ffd400', label: 'face found' },
@@ -107,6 +110,8 @@ export class CoverPanel {
         this.note = 'loading detectors...';
         this.describe();
         await this.cover.load();
+        this.note = 'taking...';
+        this.describe();
       }
       if (generation !== this.generation) return;
       const frame = this.source();
@@ -174,7 +179,7 @@ export class CoverPanel {
       this.note
         ? `${this.note}\n`
         : pic
-          ? `${pic.width}x${pic.height}  find+cover ${Math.round(pic.ms)} ms  total ${Math.round(this.tookMs)} ms\n`
+          ? `${pic.width}x${pic.height}  find+cover ${Math.round(pic.ms)} ms  total ${Math.round(this.tookMs)} ms\n${this.tookMs > VISITOR_LIMIT_MS ? `over ${VISITOR_LIMIT_MS / 1000} s: the visitor flow would give up on this one\n` : ''}`
           : 'no picture\n',
       ...counts.flatMap(([k, n]) => {
         const s = document.createElement('span');

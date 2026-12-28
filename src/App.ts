@@ -23,7 +23,7 @@ import { HAIR_LOOK, type HairLook } from './hairlook';
 import { DEFAULT_FILLER_OPTIONS, FillerScheduler, fetchFillers, loadFillers } from './fillers';
 import { clientConfig } from './guard/config';
 import { FaceCover, LookFlow } from './vision';
-import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration } from './camera';
+import { CameraDebugWindow, CameraEnvControl, CameraGaze, cameraEnvConfigFrom, GazeMarker, Calibrator, applyCalibration, cameraConfigFrom, cameraHelp, cssPxPerMetre, eyesOnScreen, loadCalibration, PANEL_LIMITS } from './camera';
 import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type SceneChange, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
@@ -756,7 +756,7 @@ export function initApp(root: HTMLElement) {
   // camdebug: auto = on with ?debug=1
   // the camera debug window's preview of what would be sent (src/camera/cover-panel.ts), and checks: a FaceCover of its
   // own, the visitor's is in startLooking
-  const faceCover = store.bool('vision') ? new FaceCover({ enabled: true }) : null;
+  const faceCover = store.bool('vision') ? new FaceCover({ enabled: true, ...PANEL_LIMITS }) : null;
   if (debug && faceCover) Object.assign(window, { __owynCover: faceCover }); // checks
   let camWin: CameraDebugWindow | null = null;
   let gazeMarker: GazeMarker | null = null;

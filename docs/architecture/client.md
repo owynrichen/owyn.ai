@@ -795,7 +795,8 @@ outline itself isn't drawn: the public API only gives the areas covered. Below: 
 picture ("too dark" included). If the detectors fail there is no picture and only "take" loads them again.
 
 - **Refresh**: "auto" takes a new one 1.5 s after the last (5 s on phones and the low tier), and never less than twice the last run's time; "take" takes
-  one now. Runs never overlap. Tapping the picture covers that spot and turns "auto" off so it stays.
+  one now. Runs never overlap. The preview's `FaceCover` waits longer than the visitor's (15 s a picture, 90 s to load) and says when a
+  picture took over the visitor flow's 2 s, so a slow device shows what it would cover and that it would be refused. Tapping the picture covers that spot and turns "auto" off so it stays.
 - **Local only**: nothing is sent or stored. A picture lives only while on screen and is discarded on the next one, and when the window is closed or
   collapsed, the panel unticked or the tab hidden; then nothing runs. It also takes none while the visitor's "What do you see?"
   dialog is open.

@@ -70,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const p of panels.splice(0)) p.active = false;
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('covered picture panel', () => {
@@ -178,6 +179,16 @@ describe('covered picture panel', () => {
     $('[data-cover-take]').click();
     await tick();
     expect($('img').hidden).toBe(false);
+  });
+
+  it('says when a picture took longer than the visitor flow allows', async () => {
+    const cover = fake();
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (now += 2500));
+    const { panel, text } = open(cover);
+    panel.active = true;
+    await tick();
+    expect(text()).toContain('over 2 s: the visitor flow would give up');
   });
 
   it('says why there is no picture: too dark, no frame, another error', async () => {
