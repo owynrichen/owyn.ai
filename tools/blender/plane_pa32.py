@@ -250,9 +250,12 @@ def pillar_u(w):
 
 
 def windshield():
-    """two panes over the top with a centre post, from the cowl back to the roof; each side ends at its A-pillar"""
-    n, end = 14, math.pi / 2 - 0.035
-    low, high = 0.30, 0.66  # the pillar's foot and head
+    """two panes over the top with a centre post, from the cowl back to the roof; each side ends at its A-pillar.
+    As a PA-32's: the side glass reaches down to the side windows' sill, the lower edge runs low along the side before it
+    sweeps up over the cowl, and the corners at the pillar are rounded."""
+    n, end = 24, math.pi / 2 - 0.035
+    low, high = 0.26, 0.68  # the pillar's foot and head
+    foot_r, head_r = 0.24, 0.32  # the rounding of the pillar's corners, as parts of the pillar and of the way in
 
     def side(s):
         w = low + (high - low) * s
@@ -261,23 +264,34 @@ def windshield():
 
     foot, head = side(0), side(1)
 
-    def base(t):  # along the cowl, sweeping forward to the middle
-        return 2.13 + (foot[0] - 2.13) * (1 - t) ** 2, foot[1] + (end - foot[1]) * t
+    def base(t):  # along the cowl, sweeping forward to the middle; it rises late, so it is curved from the side
+        return 2.13 + (foot[0] - 2.13) * (1 - t) ** 2, foot[1] + (end - foot[1]) * t ** 1.7
 
     def header(t):  # along the roof
         return 2.93 - (2.93 - head[0]) * (1 - t) ** 2, head[1] + (end - head[1]) * t
 
+    def corner(s):
+        """how far in from the pillar the glass starts at height s: a quarter ellipse at each end"""
+        for r, d in ((foot_r, s), (head_r, 1 - s)):
+            if d < r:
+                return r * 0.8 * (1 - math.sqrt(1 - (1 - d / r) ** 2))
+        return 0.0
+
     def at(s, t, half, out):
+        t = corner(s) + (1 - corner(s)) * t
         b, h, e = base(t), header(t), side(s)
         u, th = (b[k] * (1 - s) + h[k] * s + (1 - t) * (e[k] - foot[k] * (1 - s) - head[k] * s) for k in (0, 1))
         return ring_point(u, th if half > 0 else math.pi - th, out)
 
+    def even(i):  # closer together at both ends, where the corners turn
+        return (1 - math.cos(math.pi * i / n)) / 2
+
     for half in (1, -1):
-        grid("glass", [[at(i / n, j / n, half, 0.009) for j in range(n + 1)] for i in range(n + 1)], flip=half > 0)
+        grid("glass", [[at(even(i), j / n, half, 0.009) for j in range(n + 1)] for i in range(n + 1)], flip=half > 0)
         # the rubber seal round each pane
         edge = 0.035
         for strip in (lambda i, d: (i, d), lambda i, d: (i, 1 - d), lambda i, d: (d, i), lambda i, d: (1 - d, i)):
-            grid("trim", [[at(*strip(i / n, d), half, 0.011) for d in (0, edge)] for i in range(n + 1)], flip=half > 0, smooth=False)
+            grid("trim", [[at(*strip(even(i), d), half, 0.011) for d in (0, edge)] for i in range(n + 1)], flip=half > 0, smooth=False)
 
 
 def stripes():

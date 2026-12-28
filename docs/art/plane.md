@@ -1,6 +1,6 @@
 # The plane: N563VW in the hangar
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 Owyn's 1968 Piper PA-32-260 Cherokee Six (serial 32-1029) stands in the [hangar room](../architecture/client.md#rooms)
 (owyn-wkk.24). He chose to model it rather than buy a model.
@@ -19,7 +19,9 @@ Owyn's 1968 Piper PA-32-260 Cherokee Six (serial 32-1029) stands in the [hangar 
 ## Windows
 
 A two-pane wrap-around windshield with a centre post, from the cowl to the roof. Each side stops at a painted pillar
-parallel to the slanted front of the first of three side windows, each with its own frame. The front door is on the
+parallel to the slanted front of the first of three side windows, each with its own frame. The side glass
+reaches down to the side windows' sill, its corners at the pillar are rounded and its lower edge runs low along the side
+before sweeping up over the cowl (owyn-wkk.42). The front door is on the
 right, over the wing; its front seam runs up that pillar (owyn-wkk.38; Owyn approved the model with this fix).
 
 ## Registration
