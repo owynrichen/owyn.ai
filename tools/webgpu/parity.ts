@@ -22,6 +22,12 @@ process.env.OWYN_REALISM_PORT ??= '14900';
 const head = stripPhotoTextures(fs.readFileSync(opt('--head', 'public/models/head.glb')));
 
 const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
+  { name: 'skin, clay', view: 'skin', skin: 'clay', tier: 'high' },
+  { name: 'skin, clay', view: 'skin', skin: 'clay', tier: 'mid' },
+  { name: 'skin, clay', view: 'skin', skin: 'clay', tier: 'low' },
+  { name: 'skin, made-up maps', view: 'skin', skin: 'maps', tier: 'high' },
+  { name: 'skin, made-up maps, baked eye lines', view: 'skin', skin: 'baked', tier: 'high' },
+  { name: 'skin, clay, skinned', view: 'skin', skin: 'skinned', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'low' },
   { name: 'teeth+tongue', view: 'mouth', tier: 'high' },

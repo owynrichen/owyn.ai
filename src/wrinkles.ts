@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 
 /** half extent of the map (mm at 60 mm between the eyes, from the eye midpoint): x to both sides; y from LOW to HIGH */
-const X = 72, LOW = -84, HIGH = 60;
-const SIZE = 512;
+export const X = 72, LOW = -84, HIGH = 60;
+export const SIZE = 512;
 
 type Curve = { pts: Array<[number, number]>; width: number; depth: number; channel: 0 | 1 | 2 | 3 };
 
@@ -107,7 +107,7 @@ export const RESTING = { forehead: 0.1, eyes: 0.35, fold: 0.35 };
 
 /** Relief of the lines around his eyes that the skin image holds, mm per unit of log brightness: at rest, and added when he
  * squeezes them. Measured on lit renders against his photos (docs/art/pipeline.md, head-owyn-b12). */
-const EYE_LINES = { rest: 1.3, squeezed: 0.6 };
+export const EYE_LINES = { rest: 1.3, squeezed: 0.6 };
 const EYE_LINES_REST = EYE_LINES.rest + EYE_LINES.squeezed * RESTING.eyes;
 
 /** Heads whose normal map has these lines (head-owyn-b14 on: only long ones, so pores stay shallow) just deepen them for a squeeze. */

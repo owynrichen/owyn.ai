@@ -3,7 +3,7 @@ import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu
 import { float, vec3 } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { makeOralMaterial } from '../oral';
-import { patchAo, TIER_FEATURES } from '../skin';
+import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { fabric } from '../wear';
 import { nodeMaterial } from '.';
 import { OwynLighting } from './lighting';
@@ -42,7 +42,9 @@ describe('node materials', () => {
     const reflectedLight = { directDiffuse: sum(), directSpecular: sum(), indirectDiffuse: sum(), indirectSpecular: sum() };
     const model = lighting(m) as unknown as OwynLighting & { clearcoatSpecularDirect: unknown; clearcoatSpecularIndirect: unknown; sheenSpecularIndirect: unknown };
     if (clearcoat) Object.assign(model, { clearcoatSpecularDirect: sum(), clearcoatSpecularIndirect: sum() });
-    model.direct({ lightDirection: vec3(0, 0, 1), lightColor: vec3(1), reflectedLight });
+    Object.assign(model, { sheenSpecularDirect: sum(), sheenSpecularIndirect: sum(), multiScatteringCompensation: vec3(1) });
+    const lightNode = { shadowNode: float(0.5), baseColorNode: vec3(1) };
+    model.direct({ lightDirection: vec3(0, 0, 1), lightColor: vec3(1), lightNode, reflectedLight }, { object: { receiveShadow: true } } as never);
     model.ambientOcclusion({ context: { reflectedLight, ambientOcclusion: float(1).toVar() } } as never);
   };
 
@@ -64,6 +66,34 @@ describe('node materials', () => {
       eyeBasisW: { value: new THREE.Matrix3() }, eyeOn: { value: new THREE.Vector3(1, 1, 1) }, eyeCorners: { value: new THREE.Vector2(-0.6, 0.6) },
     };
     expect(() => shade(nodeMaterial(m), true)).not.toThrow();
+  });
+
+  const skin = (tier: 'high' | 'mid' | 'low', map: boolean, eyeLines: boolean) => {
+    const frame = { eyeMid: new THREE.Vector3(), ipd: 0.06, wrinkles: new THREE.DataTexture(), eyeLines };
+    const base = new THREE.MeshStandardMaterial({ map: map ? new THREE.Texture() : null, normalMap: map ? new THREE.Texture() : null });
+    return makeSkinMaterial(base, TIER_FEATURES[tier], frame, new THREE.Texture(), map ? undefined : new THREE.Color(1, 1, 1));
+  };
+
+  it('builds the skin at every tier, with and without the skin image and its normal map', () => {
+    for (const tier of ['high', 'mid', 'low'] as const)
+      for (const [map, eyeLines] of [[false, false], [true, false], [true, true]] as const) {
+        const n = nodeMaterial(skin(tier, map, eyeLines)) as MeshPhysicalNodeMaterial;
+        expect(n.roughnessNode).toBeTruthy();
+        expect(() => shade(n)).not.toThrow();
+      }
+  });
+
+  it('gives setWrinkles the uniforms the node material reads', () => {
+    const n = nodeMaterial(skin('high', false, false));
+    setWrinkles(n, { jawOpen: 1 });
+    expect(n.userData.skinUniforms.skinLipsMeet.value).toBeLessThan(0.1);
+    expect(n.userData.skinUniforms.skinLipsMeet.isUniformNode).toBe(true);
+  });
+
+  it('takes the position before skinning and the normal after it', () => {
+    const n = nodeMaterial(skin('high', false, false)) as MeshPhysicalNodeMaterial;
+    const object = { isSkinnedMesh: false }, geometry = { morphAttributes: {} };
+    expect(() => n.setupPosition({ object, geometry } as never)).not.toThrow();
   });
 
   it('weaves every kind of cloth', () => {

@@ -7,10 +7,10 @@ export type N = any;
 
 export type Reflected = { directDiffuse: N; directSpecular: N; indirectDiffuse: N; indirectSpecular: N };
 /** what a lighting model gets per light */
-export type DirectLight = { lightDirection: N; lightColor: N; reflectedLight: Reflected };
+export type DirectLight = { lightDirection: N; lightColor: N; reflectedLight: Reflected; lightNode?: N };
 export type After = (light: Reflected, model: N) => void;
 
-export type Shading = { direct?: (light: DirectLight) => void; after: After[] };
+export type Shading = { direct?: (light: DirectLight, model: N, builder: N) => void; after: After[] };
 
 export class OwynLighting extends PhysicalLightingModel {
   constructor(private shading: Shading, clearcoat: boolean, sheen: boolean) {
@@ -18,7 +18,7 @@ export class OwynLighting extends PhysicalLightingModel {
   }
 
   override direct(data: any, builder?: NodeBuilder) {
-    if (this.shading.direct) this.shading.direct(data);
+    if (this.shading.direct) this.shading.direct(data, this, builder);
     else (super.direct as N)(data, builder);
   }
 

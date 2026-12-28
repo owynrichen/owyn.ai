@@ -8,14 +8,96 @@ import { setupEyes } from '../../src/eyes';
 import { parseHeadGlb } from '../../src/head';
 import { setupLighting } from '../../src/lighting';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
-import { bakeHead, isTeeth, patchAo, TIER_FEATURES, type Tier } from '../../src/skin';
+import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type Tier } from '../../src/skin';
+import { skinHead } from '../../src/body';
 import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth'; tier: Tier; piece?: string; port: boolean; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
+
+/** clay as the page shows it; `maps`: a made-up skin image and normal map (nothing of his) for the paths that read them;
+ * `baked`: the same with the eye lines taken to be in the normal map; `skinned`: clay on a turned head bone, as with a body */
+export type Skin = 'clay' | 'maps' | 'baked' | 'skinned';
+
+// a face that moves: smile, squint, brows up, so wrinkles and the lip line show
+const POSE = { jawOpen: 0.12, mouthSmileLeft: 0.7, mouthSmileRight: 0.7, eyeSquintLeft: 0.7, eyeSquintRight: 0.7, browInnerUp: 0.8, browOuterUpLeft: 0.6, browOuterUpRight: 0.6, noseSneerLeft: 0.4, noseSneerRight: 0.4 };
+
+/** seeded blotches and fine lines, as a colour image or as the normal map of the same height */
+function madeUp(kind: 'colour' | 'normal', size = 512) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const h = new Float32Array(size * size).fill(0.5);
+  for (let k = 0; k < 2600; k++) {
+    const cx = rnd() * size, cy = rnd() * size, rx = 2 + rnd() * 14, ry = 1 + rnd() * 2.5, a = (rnd() - 0.5) * 0.5;
+    for (let y = -16; y <= 16; y++)
+      for (let x = -16; x <= 16; x++) {
+        const d = ((x + y * a) / rx) ** 2 + (y / ry) ** 2;
+        if (d < 1) h[((Math.floor(cy) + y + size) % size) * size + ((Math.floor(cx) + x + size) % size)]! -= a * (1 - d) * 0.5 + (1 - d) * 0.06;
+      }
+  }
+  const at = (x: number, y: number) => h[((y + size) % size) * size + ((x + size) % size)]!;
+  const data = new Uint8Array(size * size * 4).fill(255);
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const o = (y * size + x) * 4;
+      if (kind === 'colour') data.set([185 * (0.5 + at(x, y)), 174 * (0.5 + at(x, y)), 164 * (0.5 + at(x, y))].map((v) => Math.min(255, v)), o);
+      else {
+        const n = new THREE.Vector3((at(x - 1, y) - at(x + 1, y)) * 2, (at(x, y - 1) - at(x, y + 1)) * 2, 1).normalize();
+        data.set([(n.x * 0.5 + 0.5) * 255, (n.y * 0.5 + 0.5) * 255, (n.z * 0.5 + 0.5) * 255], o);
+      }
+    }
+  const t = new THREE.DataTexture(data, size, size);
+  if (kind === 'colour') t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+const pose = (model: THREE.Object3D, weights: Record<string, number>) =>
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    for (const [k, w] of Object.entries(weights)) {
+      const i = m.morphTargetDictionary?.[k];
+      if (i !== undefined) m.morphTargetInfluences![i] = w;
+    }
+  });
+
+/** the skin shader on the head, as avatar.ts sets it up */
+async function skinScene(tier: Tier, variant: Skin) {
+  const s = await headScene(tier, 'eyes');
+  const head = s.model.getObjectByName('head') as THREE.Mesh;
+  const detail = await new THREE.TextureLoader().loadAsync(DETAIL_URL);
+  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+  detail.anisotropy = 4;
+  const f = TIER_FEATURES[tier];
+  const frame = faceFrame(s.model)!;
+  if (f.wrinkle) headWrinkles(head, frame);
+  frame.eyeLines = variant === 'baked';
+  const clay = variant === 'clay' || variant === 'skinned';
+  const base = new THREE.MeshStandardMaterial({ roughness: 0.55, map: clay ? null : madeUp('colour'), normalMap: clay ? null : madeUp('normal') });
+  const material = makeSkinMaterial(base, f, frame, detail, clay ? new THREE.Color(0xb9aea4) : undefined);
+  head.material = material;
+  let root = s.model, target = head;
+  if (variant === 'skinned') {
+    const holder = new THREE.Group(), bone = new THREE.Bone();
+    holder.add(s.model, bone);
+    target = skinHead(s.model, bone)!; // replaces the head mesh
+    bone.rotation.set(0.05, 0.25, 0.04);
+    root = holder;
+  }
+  pose(s.model, POSE);
+  setWrinkles(material, POSE);
+  root.updateMatrixWorld(true);
+  const box = s.box;
+  const size = box.getSize(new THREE.Vector3());
+  return { model: root, targets: [target], at: box.getCenter(new THREE.Vector3()), dist: Math.max(size.x, size.y) * 1.25, box };
+}
 
 async function headScene(tier: Tier, view: 'eyes' | 'mouth') {
   const { scene: model } = await parseHeadGlb(await (await fetch('/__glb')).arrayBuffer(), '/models/');
@@ -49,12 +131,7 @@ async function headScene(tier: Tier, view: 'eyes' | 'mouth') {
   }
   if (view === 'eyes') model.getObjectByName('eye-occlusion')!.traverse((o) => void ((o as THREE.Mesh).isMesh && targets.push(o as THREE.Mesh)));
   else
-    for (const [k, w] of [['jawOpen', 0.7], ['mouthSmileLeft', 0.4], ['mouthSmileRight', 0.4]] as const)
-      model.traverse((o) => {
-        const m = o as THREE.Mesh;
-        const i = m.morphTargetDictionary?.[k];
-        if (i !== undefined) m.morphTargetInfluences![i] = w;
-      });
+    pose(model, { jawOpen: 0.7, mouthSmileLeft: 0.4, mouthSmileRight: 0.4 });
   model.updateMatrixWorld(true);
   eyes.update();
   const at = new THREE.Vector3(), eye = (n: string) => model.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
@@ -113,7 +190,7 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'cloth' ? await clothScene(c.piece!) : await headScene(c.tier, c.view);
+  const s = c.view === 'cloth' ? await clothScene(c.piece!) : c.view === 'skin' ? await skinScene(c.tier, c.skin!) : await headScene(c.tier, c.view);
   if (c.plain)
     for (const m of s.targets) {
       const mat = m.material as THREE.Material;

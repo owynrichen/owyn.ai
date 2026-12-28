@@ -444,6 +444,8 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   };
   m.customProgramCacheKey = () => 'skin-v2:' + Object.keys(defines).sort().join(',');
   m.userData.skinUniforms = uniforms;
+  // for the node material (src/tsl/); paint and dirt (`layers`) are not ported
+  m.userData.skin = { sss: f.sss, detail: !!(f.detail && detail), wrinkle, eyeLinesBaked: defines.SKIN_EYE_LINES_BAKED !== undefined, ao: f.ao, dual: f.dual, trans: f.trans };
   return m;
 }
 

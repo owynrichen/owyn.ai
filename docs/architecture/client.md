@@ -1036,10 +1036,14 @@ the parity tool does, so the visitor's bundle is unchanged.
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
+Two things the skin twin has to get right: the GLSL reads the position before skinning but the normal after it
+(`setupPosition` is replaced to do the same), and the red-shifted penumbra needs the light's shadow factor apart from
+its colour (`lightNode.shadowNode`).
+
 | Patch | State |
 | --- | --- |
 | AO bake (`patchAo`), eyeball shading (`eyes.ts`), teeth/gums/tongue (`oral.ts`), garment weave (`wear.ts`) | ported |
-| skin, wrinkles, lip line (owyn-9ah.127) | not yet |
+| skin, wrinkles, lip line, shadow tint (`skin.ts`, `wrinkles.ts`, `lipline.ts`) | ported |
 | hair cards, long hair, brows, beard shells (owyn-9ah.128) | not yet |
 | beard strands (owyn-9ah.129) | not yet |
 | paint, dirt, grime overlays (owyn-9ah.130) | not yet |
@@ -1053,12 +1057,17 @@ both sides: what the two renderers differ by anyway (shadows mostly).
 
 | Material, tier | WebGPU | WebGL2 backend | Floor | Without the port |
 | --- | --- | --- | --- | --- |
+| skin, clay, high / mid / low | 1.3 / 1.4 / 0.8 | 0.6 / 0.8 / 0.3 | 1.2 / 1.4 / 0.9 | 4.1 / 3.5 / 9.6 |
+| skin with a made-up image and normal map, high (eye lines from the image / in the map) | 1.5 / 1.5 | 0.7 / 0.7 | 1.4 / 1.4 | 4.4 / 4.1 |
+| skin on a turned bone, high | 0.3 | 0.1 | 0.3 | 6.0 |
 | eyes, high / low | 5.3 / 1.6 | 4.9 / 1.0 | 5.4 / 2.1 | 31 / 32 |
 | teeth and tongue, high / low | 1.6 / 0.7 | 0.4 / 0.4 | 1.0 / 0.9 | 103 / 99 |
 | hopsack | 1.7 | 1.3 | 1.7 | 1.8 |
 | flannel | 4.7 | 4.2 | 4.9 | 18 |
 | velvet | 1.2 | 0.6 | 1.1 | 1.1 |
 | leather and fur | 3.8 | 3.4 | 3.9 | 6.7 |
+
+The skin image and normal map are his, so the tool never loads them: those rows use seeded blotches in their place.
 
 The tool also times each path, but only on that one material's scene and with different GPU waits per backend, on a
 busy machine: no frame-time claim comes from it (owyn-9ah.132 measures the page).
