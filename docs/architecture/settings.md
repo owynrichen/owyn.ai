@@ -17,6 +17,8 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?mic=` | Microphone | `handsfree` / `ptt` / `off` | `handsfree` | live | public | How you talk to Owyn. |
 | `?captions=` | Captions | bool | off | live | public | Show what you said and what Owyn answers. |
 | `?volume=` | Volume | number 0..1 (step 0.05) | `1` | live | public | Owyn's voice volume. |
+| `?honk=` | Clown horn | bool | auto | live | public | A honk now and then after one of his jokes. Auto: with the clown outfit. |
+| `?honkvolume=` | Horn volume | number 0..1 (step 0.05) | `0.5` | live | public | How loud the clown horn is, under the overall volume. 0 is off. |
 | `?vad=` | Speech detector | `silero` / `energy` | auto | live | advanced | Auto: neural unless the server says VAD_NEURAL=0 or on the low tier. |
 | `?hangover=` | Hangover | number 100..3000 (step 10, ms) | auto | live | advanced | Silence before your turn ends. Auto: the server value. |
 | `?extend=` | Hangover extension | number 0..3000 (step 10, ms) | auto | live | advanced | Extra wait after a trailing-off phrase. |

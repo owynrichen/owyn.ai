@@ -148,7 +148,7 @@ session; the generator's name hash changes, so the Deployment rolls too. HTML co
 editors and are left out of the prompt.
 
 `scene-notes.md` beside it, in the same ConfigMap, holds the lines for each outfit and room
-([session protocol](session-protocol.md#outfit-and-scene)). Same rule: edit and push.
+([session protocol](session-protocol.md#outfit-and-scene)) and how to mark a joke for the clown horn. Same rule: edit and push.
 
 ## First deploy checklist (by hand, in order)
 

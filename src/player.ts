@@ -76,6 +76,24 @@ export class SpeechPlayer {
   }
   private volume = 1;
 
+  private effectEnd = 0;
+  /** A sound that isn't his voice (the clown horn), at `level` under the volume setting. */
+  playEffect(buf: AudioBuffer, level: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const gain = ctx.createGain();
+    gain.gain.value = Math.max(0, Math.min(1, level * this.volume));
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    this.effectEnd = ctx.currentTime + buf.duration;
+  }
+
+  get effectPlaying() {
+    return !!this.ctx && this.ctx.currentTime < this.effectEnd;
+  }
+
   /** The sound of a picture being taken: two soft clicks. */
   shutter() {
     const ctx = this.ctx;

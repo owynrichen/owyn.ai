@@ -85,7 +85,7 @@ export type ClientMessage =
    * digits, `-` and `_`, max 40). Sent once the session is ready and when either changes; each message replaces the last, and
    * an absent id means unknown. The server may adjust his manner to them; ids it doesn't know do nothing.
    */
-  | { type: 'scene'; outfit?: string; scene?: string }
+  | { type: 'scene'; outfit?: string; scene?: string; jokes?: boolean }
   /** additive: the room asked for by `ui.command scene` couldn't be shown; he says so. Sent at most once per request */
   | { type: 'scene.failed' }
   /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
@@ -177,7 +177,8 @@ export type ServerMessage =
   | { type: 'audio.start'; mimeType: string; sampleRate: number }
   | { type: 'visemes'; items: Viseme[] }
   /** `timings`: per-stage server times for this turn in ms (TurnTimings), for the ?debug=1 overlay; optional */
-  | { type: 'turn.end'; reason: TurnEndReason; timings?: TurnTimings }
+  /** `joke` (additive): the reply was a joke and the client asked to know (`scene.jokes`), for a honk after it */
+  | { type: 'turn.end'; reason: TurnEndReason; timings?: TurnTimings; joke?: boolean }
   | { type: 'error'; code: ErrorCode; message: string };
 
 /**

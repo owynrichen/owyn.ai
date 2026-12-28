@@ -2,6 +2,7 @@
 // complete (the next one is prefetched while the current one plays out), and audio + visemes are re-based onto one
 // clock per turn: seconds from the turn's first audio sample.
 import type { ChatMessage, CheckResult, ConversationEngine, LLM, SpeechChunk, ToolCall, ToolOptions, TTS, TurnContext, TurnOutput, VoiceSettings } from './types.ts';
+import { JokeMark } from './joke-mark.ts';
 import { SentenceChunker, type ChunkerOptions } from './chunker.ts';
 import { PCM16_MIME } from '../../../shared/protocol.ts';
 import { withNotes } from '../persona.ts';
@@ -98,6 +99,7 @@ export class CascadeEngine implements ConversationEngine {
     const sentences: string[] = [];
     let llmDone = false;
     let moderated = false;
+    const jokes = new JokeMark();
     let wakeSpeaker: (() => void) | null = null;
     const notify = () => wakeSpeaker?.();
 
@@ -183,26 +185,32 @@ export class CascadeEngine implements ConversationEngine {
             ? { tools: tools!.specs, choice: tools!.remaining() > 0 && round < MAX_TOOL_ROUNDS ? 'auto' : 'none', onToolCalls: (c) => (calls = c) }
             : undefined;
           let roundText = '';
+          const take = (delta: string) => {
+            reply += delta;
+            roundText += delta;
+            const done = chunker.push(delta);
+            if (done.length) mark('llm_first_chunk');
+            if (gated) done.forEach(release);
+            else {
+              if (done.length) mark('first_release');
+              if (delta) out.send({ type: 'reply.text.delta', text: delta });
+              sentences.push(...done);
+              notify();
+            }
+          };
           try {
             for await (let delta of this.llm.streamChat(convo, llmAbort.signal, onUsage, events, toolOpts)) {
+              if (delta) mark('llm_first_token');
+              delta = jokes.push(delta);
               if (reply.length + delta.length > this.o.maxReplyChars) {
                 delta = delta.slice(0, this.o.maxReplyChars - reply.length);
                 llmAbort.abort();
               }
-              reply += delta;
-              roundText += delta;
-              if (delta) mark('llm_first_token');
-              const done = chunker.push(delta);
-              if (done.length) mark('llm_first_chunk');
-              if (gated) done.forEach(release);
-              else {
-                if (done.length) mark('first_release');
-                if (delta) out.send({ type: 'reply.text.delta', text: delta });
-                sentences.push(...done);
-                notify();
-              }
+              take(delta);
               if (llmAbort.signal.aborted) break;
             }
+            const rest = jokes.flush();
+            if (rest && !llmAbort.signal.aborted) take(rest.slice(0, this.o.maxReplyChars - reply.length));
           } finally {
             if (!reported.has(current)) {
               // aborted early or no usage support: estimate (~4 chars per token)
@@ -349,7 +357,7 @@ export class CascadeEngine implements ConversationEngine {
 
     try {
       const [reply] = await Promise.all([producer, speaker]);
-      return { reply, moderated };
+      return { reply, moderated, ...(jokes.found && !moderated ? { joke: true } : {}) };
     } finally {
       signal.removeEventListener('abort', onAbort);
     }

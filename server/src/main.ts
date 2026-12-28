@@ -362,6 +362,8 @@ function fixHeard(text: string, source: 'stream' | 'batch') {
 const CALIBRATION_MS = 90_000;
 /** how long after a room change its failure is taken */
 const SCENE_MS = 90_000;
+/** moods after which a joke mark is ignored */
+const SERIOUS: readonly Mood[] = ['frustrated', 'sad', 'distressed', 'hostile'];
 const phrases = {
   reveal: config.commands.reveal.length ? config.commands.reveal : DEFAULT_REVEAL_PHRASES,
   hide: config.commands.hide.length ? config.commands.hide : DEFAULT_HIDE_PHRASES,
@@ -1015,7 +1017,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         metrics.stageSeconds.observe(v / 1000, { stage, model, variant: config.metrics.variant });
       }
     };
-    const run = (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean }> => {
+    const run = (async (): Promise<{ reply: string; moderated?: boolean; skip?: boolean; joke?: boolean }> => {
       if ('text' in input) {
         text = input.text;
         if (input.say !== undefined) return answer({ say: input.say });
@@ -1128,7 +1130,10 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         },
       });
       // clothes and rooms don't matter to someone in distress
-      const base = where && !distressed && estimateMood(text) !== 'distressed' ? withNotes(persona_, where) : persona_;
+      const calm = !distressed && estimateMood(text) !== 'distressed';
+      let base = where && calm ? withNotes(persona_, where) : persona_;
+      // how to mark a joke, only while the page wants to honk at them
+      if (around.jokes && sceneNotes?.jokes && calm && !fixed.say && !fixed.data && !fixed.notes) base = withNotes(base, sceneNotes.jokes);
       let prompt = base;
       if (fixed.data) prompt = withNotes(base, visionPrompts!.answer);
       else if (fixed.notes) prompt = withNotes(base, fixed.notes);
@@ -1220,7 +1225,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       );
     }
     run
-      .then(({ reply, moderated, skip }) => {
+      .then(({ reply, moderated, skip, joke }) => {
         if (!live) return;
         // the reply LLM saw a crisis both mood readers missed: later turns stay careful
         if (config.tone.enabled && /\b988\b/.test(reply)) distressed = true;
@@ -1228,7 +1233,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
         metrics.turns.inc({ outcome: moderated ? 'moderated' : reason });
-        send({ type: 'turn.end', reason, timings: timings() });
+        // never after a turn that wasn't light, or one that wasn't spoken
+        const honk = joke && around.jokes && reason === 'complete' && !distressed && !SERIOUS.includes(mood) && shownState(state) === 'normal';
+        send({ type: 'turn.end', reason, timings: timings(), ...(honk ? { joke: true } : {}) });
       })
       .catch((err) => {
         if (!live) return;

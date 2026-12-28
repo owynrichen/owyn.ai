@@ -664,3 +664,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-28 — Legs and feet (owyn-wkk.52): the generic lower body is only a dressmaker's form. Every outfit has trousers and shoes drafted on it in code, so no skin
   is shipped and a scan refits everything by running two scripts. Lower pieces load only when the framing shows them (bust stays the default, and costs nothing
   more). Rooms were not re-baked for a standing man: the set is moved down to his feet and the floor it lacks is drawn by the page.
+- 2026-12-28 — Clown horn (owyn-wkk.48): the reply LLM marks jokes (`[joke]`, asked for in the scene notes) rather than a second classifier: no extra call or latency. The server strips it and sends `turn.end joke`; the page decides when (after his speech) and how often. The sound is a CC0 recording of a bulb horn.

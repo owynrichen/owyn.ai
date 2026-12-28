@@ -11,6 +11,7 @@ import { DEFAULT_HEAD_URL, fetchModels, headUrl } from './head';
 import { DEFAULT_MODEL } from '../shared/models';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
+import { Honker } from './honk';
 import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
@@ -159,6 +160,11 @@ export function initApp(root: HTMLElement) {
   });
   for (const k of SLOTS) store.on(k, () => (delete voiceWear[k], dress()));
   for (const k of LAYER_KEYS) store.on(k, dress);
+  // the clown horn (src/honk.ts): with the clown outfit unless the setting says otherwise, and never when muted
+  const honker = new Honker();
+  const honkLevel = () => store.num('honkvolume') ?? 0.5;
+  const honkWanted = () => (store.bool('honk') ?? wear().outfit === 'clown') && honkLevel() > 0 && (store.num('volume') ?? 1) > 0;
+  for (const k of ['honk', 'honkvolume', 'volume']) store.on(k, () => reportScene());
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
   const applyMotion = () => {
@@ -316,6 +322,7 @@ export function initApp(root: HTMLElement) {
     }
     player.stop();
     fillers.cancel();
+    honker.cancel();
     avatar.expressions.interrupt();
     dispatch({ type: 'interrupt' });
   }
@@ -373,9 +380,9 @@ export function initApp(root: HTMLElement) {
   // what he wears and the room he's in, for the server (ids only): on every new session and whenever one changes
   let reported = '';
   reportScene = (newSession) => {
-    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}) };
+    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}) };
     // the plain T-shirt and no room is what the server assumes anyway
-    if (!connected || (!reported && !room && msg.outfit === 'tshirt') || (!newSession && JSON.stringify(msg) === reported)) return;
+    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !msg.jokes) || (!newSession && JSON.stringify(msg) === reported)) return;
     reported = JSON.stringify(msg);
     session.send(msg);
   };
@@ -484,6 +491,8 @@ export function initApp(root: HTMLElement) {
           serverBusy = false;
           fillers.cancel();
           dispatch({ type: 'turnEnd' });
+          honker.turnEnd(!!m.joke && m.reason === 'complete' && honkWanted());
+          if (m.joke && player.context) honker.load(player.context).catch((err) => console.info('honk unavailable:', err));
           break;
         case 'error':
           toast(ui, m.message);
@@ -1005,7 +1014,13 @@ export function initApp(root: HTMLElement) {
       }
     }
     // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
-    voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying;
+    voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying || player.effectPlaying;
+    const moved = () => serverBusy || state === 'hearing' || state === 'thinking';
+    if (honker.tick(performance.now() / 1000, player.playing || player.fillerPlaying, moved()) && player.context)
+      honker.load(player.context).then(
+        (buf) => !moved() && !player.playing && honkWanted() && player.playEffect(buf, honkLevel()),
+        (err) => console.info('honk unavailable:', err),
+      );
     player.lip.rig = avatar.rig();
     avatar.setVisemes(player.weights(), player.lip.smoothMs, !!player.lip.profile?.flow);
     avatar.setProsody(player.prosody());

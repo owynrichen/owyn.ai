@@ -157,7 +157,7 @@ export type TurnOutput = {
 export interface ConversationEngine {
   /** optional: a visitor started talking, get connections ready for the reply */
   prewarm?(): void;
-  runTextTurn(input: string, ctx: TurnContext, out: TurnOutput): Promise<{ reply: string; moderated?: boolean }>;
+  runTextTurn(input: string, ctx: TurnContext, out: TurnOutput): Promise<{ reply: string; moderated?: boolean; joke?: boolean }>;
 }
 
 /**

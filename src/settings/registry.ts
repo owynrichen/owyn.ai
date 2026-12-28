@@ -76,6 +76,8 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'mode', url: ['mic'], group: 'voice', type: 'enum', default: 'handsfree', options: [{ value: 'handsfree', label: 'Hands-free' }, { value: 'ptt', label: 'Push to talk' }, { value: 'off', label: 'Off (type instead)' }], label: 'Microphone', help: 'How you talk to Owyn.', apply: 'live', public: true },
   { key: 'captions', url: ['captions'], group: 'voice', type: 'bool', default: false, label: 'Captions', help: 'Show what you said and what Owyn answers.', apply: 'live', public: true },
   { key: 'volume', url: ['volume'], group: 'voice', type: 'number', default: 1, min: 0, max: 1, step: 0.05, label: 'Volume', help: "Owyn's voice volume.", apply: 'live', public: true },
+  { key: 'honk', url: ['honk'], group: 'voice', type: 'bool', default: null, label: 'Clown horn', help: 'A honk now and then after one of his jokes. Auto: with the clown outfit.', apply: 'live', public: true },
+  { key: 'honkvolume', url: ['honkvolume'], group: 'voice', type: 'number', default: 0.5, min: 0, max: 1, step: 0.05, label: 'Horn volume', help: 'How loud the clown horn is, under the overall volume. 0 is off.', apply: 'live', public: true },
   { key: 'vad', url: ['vad'], group: 'voice', type: 'enum', default: null, options: [{ value: 'silero', label: 'Neural (Silero)' }, { value: 'energy', label: 'Energy' }], label: 'Speech detector', help: 'Auto: neural unless the server says VAD_NEURAL=0 or on the low tier.', apply: 'live' },
   ms('hangover', 'hangover', 'voice', 'Hangover', 'Silence before your turn ends. Auto: the server value.', 100, 3000),
   ms('extend', 'extend', 'voice', 'Hangover extension', 'Extra wait after a trailing-off phrase.', 0, 3000),

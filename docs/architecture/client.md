@@ -137,6 +137,20 @@ audio arrived 2.3-3.4 s after the end of speech (6.8-7.9 s on slow STT runs); wi
 After a barge-in the client ignores everything from the interrupted turn until its `turn.end`, so late audio can't
 restart playback.
 
+## Clown horn
+
+A honk after some of his jokes (`src/honk.ts`). On with the clown outfit; the "Clown horn" setting (`?honk=1` / `0`)
+overrides that either way, and "Horn volume" (`?honkvolume=`, 0.5) sets it under the overall volume: either volume at 0
+is muted. The kiosk follows the same settings. The page asks for joke marks only while it would honk
+([marking jokes](session-protocol.md#marking-jokes)).
+
+It never plays over speech: after `turn.end` with `joke`, it waits for his audio to finish plus 0.3 s, and is dropped if
+the visitor starts talking or another turn starts first. At most one honk in three turns, and then 70% of the time.
+While it plays, the mic uses the higher barge-in bar, as for his voice.
+
+The sound is [`public/sounds/honk.mp3`](../../public/sounds/NOTICE.txt) (29 KB, versioned like other assets): "Honk!
+(Vintage Bicycle Horn)" by Breviceps, [CC0 1.0](https://freesound.org/people/Breviceps/sounds/468441/).
+
 ## Lip-sync
 
 The server sends one item per phoneme with its stress (session-protocol.md, `visemes.ts`). `src/lipsync.ts` turns

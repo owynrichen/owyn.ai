@@ -13,6 +13,7 @@ Live at <https://owyn.ai>.
 - Streaming speech-to-text with server-side end of turn (Deepgram Flux on Workers AI, batch fallback).
 - LLM with a fallback model when the primary is slow or fails; a replaceable Markdown persona, with a manner that can follow his outfit and room.
 - Speech in Owyn's ElevenLabs voice clone, streamed as it is generated, with short pre-baked "hmm" fillers.
+- A [clown horn](docs/architecture/client.md#clown-horn) honks after some jokes when he's dressed for it.
 - [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), rooms and outfits (kiosk opt-in), "what can you do?", show and hide
   the controls.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).

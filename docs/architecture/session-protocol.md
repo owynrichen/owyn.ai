@@ -16,7 +16,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
-| C -> S | `scene {outfit?, scene?}` | Additive, optional: what Owyn is wearing and the room he's in, as ids only (`suit`, `study`; max 40 letters, digits, `-`, `_`). Sent on every new session and when either changes; each replaces the last. [Outfit and scene](#outfit-and-scene). Old servers ignore it; no protocol bump. |
+| C -> S | `scene {outfit?, scene?, jokes?}` | Additive, optional: what Owyn is wearing and the room he's in, as ids only (`suit`, `study`; max 40 letters, digits, `-`, `_`). Sent on every new session and when either changes; each replaces the last. [Outfit and scene](#outfit-and-scene). Old servers ignore it; no protocol bump. `jokes: true`: the page wants to know which replies were jokes ([jokes](#marking-jokes)). |
 | C -> S | binary | Voice input: raw PCM16 mono at `inputSampleRate` (default `INPUT_SAMPLE_RATE` = 16000), 20 ms frames. Frames accumulate into the current utterance; past `MAX_UTTERANCE_SECONDS` (15; `MAX_UTTERANCE_SECONDS` env may lower it) the rest is dropped. |
 | C -> S | `audio.end` | End of the utterance: the server transcribes it, sends `transcript.final`, then answers on the same path as `text.input`. Under 0.2 s of audio just gets `turn.end`. Counts against the same turn limits. |
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
@@ -41,7 +41,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
 | S -> C | `visemes {items: [{t, viseme, weight, phoneme?, stress?}]}` | Timed mouth shapes; `t` is seconds from the turn's first audio sample, each held until the next (one item per phoneme since owyn-vwb.8). `phoneme` (ARPAbet, no stress digit) and, on vowels, `stress` (1 primary in a content word, 2 secondary or function word, 0 unstressed) are optional additions (owyn-vwb.12); old clients ignore them. Items may arrive slightly out of order across messages; the client sorts. Optional: engines without alignment send none. |
-| S -> C | `turn.end {reason, timings?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. |
+| S -> C | `turn.end {reason, timings?, joke?}` | `complete`, `interrupted` or `error`. Sent when the server has sent everything; the client may still be playing. `timings` (optional, `TurnTimings`): the turn's server stage times in ms (`stt`, `llmFirstToken`, `llmFirstChunk`, `guard`, `ttsFirstAudio`, `firstAudio`) and the model behind each, shown in the `?debug=1` overlay ([latency](latency.md)). Additive: no protocol bump. `joke` (additive): see [jokes](#marking-jokes). |
 | S -> C | `error {code, message}` | `bad_json`, `bad_request`, `busy`, `rate_limited`, `too_long`, `protocol`, `engine`, `internal`, `challenge_failed`, `closed` (spend cap), `limited` (session caps; then close 4029; a message flood sends `rate_limited`, then close 4029 with reason `flood`), `session_ended` (idle 4000 or time limit 4001). `message` is safe to show. |
 
 Close codes 4000/4001/4003/4029 (`CLOSE_CODES`) mean the server ended the session on purpose; the client then waits
@@ -239,6 +239,15 @@ image rebuild. `server/src/scene.ts` looks the ids up:
 - No file, no lines: the default persona has none.
 
 `scripts/eval-guardrails.ts --persona` compares outfits (`suit-`, `casual-` cases).
+
+## Marking jokes
+
+For the [clown horn](client.md#clown-horn). While `scene.jokes` is on, the server adds the `## jokes` section of the
+scene notes to the system prompt (no file or section, no jokes), which asks the reply LLM to end a joke with `[joke]`.
+`server/src/engines/joke-mark.ts` takes the mark out of the LLM stream, also when split across pieces and whether or not
+it was asked for, so captions, moderation, speech and history never see it. `turn.end` then carries `joke: true`, but
+only for a complete, spoken, unmoderated reply to a visitor who didn't sound frustrated, sad, distressed or hostile,
+and never after distress earlier in the session. Fixed lines are never jokes.
 
 ## Looking at a picture
 

@@ -63,11 +63,13 @@ vi.mock('../player', () => ({
     lip: any = { smoothMs: 10, latencyMs: 0, anticipationMs: 0, profile: null };
     context: any = null;
     unlock = vi.fn(() => {
-      this.context ??= { decodeAudioData: (_d: ArrayBuffer, ok: (b: unknown) => void) => ok({ duration: 0.5 }) };
+      this.context ??= { decodeAudioData: (_d: ArrayBuffer, ok?: (b: unknown) => void) => (ok?.({ duration: 0.5 }), Promise.resolve({ duration: 0.5 })) };
     });
     setVolume = vi.fn();
     stop = vi.fn(() => (this.playing = false));
     stopFiller = vi.fn();
+    playEffect = vi.fn();
+    effectPlaying = false;
     begin = vi.fn();
     addAudio = vi.fn();
     addVisemes = vi.fn();
@@ -1337,5 +1339,61 @@ describe('rooms and outfits by voice', () => {
     expect(h.session.device.scenes).toBe(true);
     expect($('voice-commands').textContent).toContain('take me to the hangar');
     expect($('voice-commands').textContent).toContain('put on the suit');
+  });
+});
+
+describe('clown horn', () => {
+  const end = (extra: object = { joke: true }) => server({ type: 'turn.end', reason: 'complete', ...extra });
+  const honks = () => h.player.playEffect.mock.calls;
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+  });
+
+  it('honks after he has finished a joke, in the clown outfit, and not again for a few turns', async () => {
+    await begin('?mic=off&outfit=clown');
+    expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'clown', jokes: true });
+    h.player.playing = true;
+    end();
+    await frame(1000);
+    expect(honks()).toHaveLength(0);
+    h.player.playing = false;
+    await frame();
+    await frame(400);
+    await vi.waitFor(() => expect(honks()).toEqual([[expect.anything(), 0.5]]), WAIT);
+    for (let i = 0; i < 2; i++) {
+      end();
+      await frame();
+      await frame(400);
+    }
+    expect(honks()).toHaveLength(1);
+    end();
+    await frame();
+    await frame(400);
+    await vi.waitFor(() => expect(honks()).toHaveLength(2), WAIT);
+  });
+
+  it.each([
+    ['without the outfit', '?mic=off'],
+    ['switched off', '?mic=off&outfit=clown&honk=0'],
+    ['muted', '?mic=off&outfit=clown&volume=0'],
+  ])('is silent %s', async (_name, query) => {
+    await begin(query);
+    end();
+    await frame();
+    await frame(400);
+    await tick();
+    expect(honks()).toHaveLength(0);
+    expect(h.session.sent.filter((m: any) => m.jokes)).toEqual([]);
+  });
+
+  it('can be on without the outfit, and is quiet after an ordinary or interrupted turn', async () => {
+    await begin('?mic=off&honk=1');
+    expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'tshirt', jokes: true });
+    end({});
+    server({ type: 'turn.end', reason: 'interrupted', joke: true });
+    await frame();
+    await frame(400);
+    await tick();
+    expect(honks()).toHaveLength(0);
   });
 });
