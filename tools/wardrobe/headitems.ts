@@ -10,17 +10,23 @@ export type Clip = { plane?: [number, number, number, number]; balls?: [number, 
 
 export function headItems(f: Fit): Record<string, { parts: Part[]; clip: Clip }> {
   const { P, F } = f.head;
+  // each triangle's corner and two edges, flat: the ray test runs tens of thousands of times
+  const tri = new Float64Array(9 * F.length);
+  F.forEach(([a, b, c], i) => tri.set([...P[a]!, ...sub(P[b]!, P[a]!), ...sub(P[c]!, P[a]!)], 9 * i));
   /** the furthest hit of the ray from `o` along `d` on the head, mm */
   const reach = (o: V, d: V) => {
+    const [ox, oy, oz] = o, [dx, dy, dz] = d;
     let best = 0;
-    for (const [a, b, c] of F) {
-      const A = P[a]!, e1 = sub(P[b]!, A), e2 = sub(P[c]!, A), p = cross(d, e2), det = dot(e1, p);
-      if (Math.abs(det) < 1e-9) continue;
-      const s = sub(o, A), u = dot(s, p) / det;
+    for (let i = 0; i < tri.length; i += 9) {
+      const ax = tri[i + 3]!, ay = tri[i + 4]!, az = tri[i + 5]!, bx = tri[i + 6]!, by = tri[i + 7]!, bz = tri[i + 8]!;
+      const px = dy * bz - dz * by, py = dz * bx - dx * bz, pz = dx * by - dy * bx, det = ax * px + ay * py + az * pz;
+      if (det < 1e-9 && det > -1e-9) continue;
+      const sx = ox - tri[i]!, sy = oy - tri[i + 1]!, sz = oz - tri[i + 2]!, u = (sx * px + sy * py + sz * pz) / det;
       if (u < 0 || u > 1) continue;
-      const q = cross(s, e1), v = dot(d, q) / det;
+      const qx = sy * az - sz * ay, qy = sz * ax - sx * az, qz = sx * ay - sy * ax, v = (dx * qx + dy * qy + dz * qz) / det;
       if (v < 0 || u + v > 1) continue;
-      best = Math.max(best, dot(e2, q) / det);
+      const t = (bx * qx + by * qy + bz * qz) / det;
+      if (t > best) best = t;
     }
     return best;
   };

@@ -76,5 +76,5 @@ export async function fit(headFile = 'public/models/head.glb', bodyFile = 'publi
   const band = body.shirt.geometry.getAttribute('_band');
   const bones = Object.fromEntries(body.skeleton.bones.map((b, i) => [names[i]!, b === bone ? [0, 0, 0] as V : mm(b.getWorldPosition(new THREE.Vector3()).toArray(), 0)]));
   // the bone names as the GLB writes them (three.js drops the dots)
-  return { unit, eyeMid: eyeMid.toArray() as V, neck: neck.toArray() as V, head, scalp, eyes, keys, keyed, shirt, skin, band: Array.from({ length: shirt.P.length }, (_, i) => band.getX(i)), boneAt: bones, boneNames: names };
+  return { joined: { body, skinned, bone, eyeMid }, unit, eyeMid: eyeMid.toArray() as V, neck: neck.toArray() as V, head, scalp, eyes, keys, keyed, shirt, skin, band: Array.from({ length: shirt.P.length }, (_, i) => band.getX(i)), boneAt: bones, boneNames: names };
 }
