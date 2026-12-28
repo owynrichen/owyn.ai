@@ -13,6 +13,7 @@ import { ExpressionDirector } from './expressions';
 import { HeadPulls, PullStore } from './facepulls';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
+import { drunkSway } from './sway';
 import type { ConvState } from './state';
 import { setupEyes } from './eyes';
 import { lodReady } from './lod';
@@ -261,6 +262,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   const gaze = new Gaze();
   const life = new FaceLife();
+  let drunk = 0;
+  let drunkWanted = 0;
+  let drunkTime = 0;
   const director = new ExpressionDirector();
   let shown: string | null = null;
   let state: ConvState = 'intro';
@@ -882,6 +886,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const speech = driver.step(dt);
     const mouthCurrent = driver.current;
     // emphasis plays with whatever is being heard, a filler included
+    // drunk mode eases in and out; reduced motion keeps the lids and drops the sway
+    drunk += (drunkWanted - drunk) * (1 - Math.exp(-dt / 0.8));
+    life.droop = drunk;
+    const sw = drunkSway((drunkTime += dt), director.player.reducedMotion ? 0 : drunk);
     const lf = life.update(dt, gaze, prosody);
     const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
     const ex = director.update(dt, state, life.phase);
@@ -903,9 +911,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     for (const k of Object.keys(mouthApplied)) delete mouthApplied[k];
     for (const [k, v] of Object.entries(mouthW)) if (v > 0.002) mouthApplied[k] = v;
 
-    pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + orbitYaw, lf.headRoll + ex.roll, 'YXZ');
+    pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch + sw.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + sw.yaw + orbitYaw, lf.headRoll + ex.roll + sw.roll, 'YXZ');
     if (pose) pivot.rotation.set(orbitPitch + poseNod, orbitYaw + poseTurn, 0, 'YXZ');
-    pivot.position.x = -holder.position.x; // (his weight's shift is added below)
+    pivot.position.x = -holder.position.x + (pose ? 0 : sw.x); // (his weight's shift is added below)
     pivot.position.y = -holder.position.y + (pose ? 0 : lf.headY);
     pivot.position.z = -holder.position.z + (pose ? 0 : lf.headZ);
     if (body) {
@@ -1084,6 +1092,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     },
     /** when the face shows which expression (src/expressions.ts) */
     expressions: director,
+    /** drunk mode: sway and heavy lids (src/sway.ts) */
+    setDrunk: (on: boolean) => void (drunkWanted = on ? 1 : 0),
     /** attract mode: nobody there (the waiting idle) */
     setWaiting: (on: boolean) => life.setWaiting(on),
     /** attract mode: the greeting / nudge face */

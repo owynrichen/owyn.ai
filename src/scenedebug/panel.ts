@@ -395,7 +395,9 @@ export class ScenePanel {
       for (const k of LAYER_KEYS) store.set(k, null);
       this.render();
     });
-    return [section('Wardrobe', ...SLOTS.map(pick), ...layers.map(layer), auto)];
+    const drunk = h('input', { type: 'checkbox', checked: store.bool('drunk') === true });
+    drunk.addEventListener('change', () => store.set('drunk', drunk.checked));
+    return [section('Wardrobe', ...SLOTS.map(pick), ...layers.map(layer), auto, row(label('drunk mode', drunk)))];
   }
 
   /** the same settings as Settings > Hair and beard (saved with them, not in the preset) */

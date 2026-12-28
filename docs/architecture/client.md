@@ -151,6 +151,15 @@ While it plays, the mic uses the higher barge-in bar, as for his voice.
 The sound is [`public/sounds/honk.mp3`](../../public/sounds/NOTICE.txt) (29 KB, versioned like other assets): "Honk!
 (Vintage Bicycle Horn)" by Breviceps, [CC0 1.0](https://freesound.org/people/Breviceps/sounds/468441/).
 
+## Drunk mode
+
+Off by default everywhere and not tied to any room: the "Drunk mode" setting (`?drunk=1`), the scene editor's Wardrobe
+section, or "have a drink" / "sober up". By voice it lasts for the visit and needs voice switching, so a kiosk ignores it
+unless `kioskscenes` is on. The page sends `scene.drunk` so the server changes [his voice](tts.md#drunk-mode).
+
+On screen (`src/sway.ts`): a slow sway added to the head pose, which the body and hands follow (no bones of its own, so
+it works with any rig), heavier eyelids and slower blinks. Reduced motion drops the sway and keeps the eyelids.
+
 ## Lip-sync
 
 The server sends one item per phoneme with its stress (session-protocol.md, `visemes.ts`). `src/lipsync.ts` turns

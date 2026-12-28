@@ -1,4 +1,5 @@
-// "Take me to the hangar", "put on the suit": whole utterances that change the room or what he wears. The names come
+// "Take me to the hangar", "put on the suit", "have a drink": whole utterances that change the room, what he wears or
+// drunk mode. The names come
 // from the catalogues (config/rooms.json, config/wardrobe.json), so a new room or outfit is heard without a change
 // here; verbs, synonyms and lines are in config/commands.json.
 import registry from '../config/commands.json' with { type: 'json' };
@@ -41,7 +42,7 @@ for (const [key, e] of Object.entries(wearCfg)) {
 }
 
 export type SceneCommand = {
-  id: 'room' | 'wear';
+  id: 'room' | 'wear' | 'drink';
   /** absent: nothing to change, only the line */
   change?: SceneChange;
   say: string;
@@ -78,6 +79,8 @@ export function matchScene(text: string, outfit?: string): SceneCommand | null {
   for (const said of saidForms(text)) {
     if (cfg.default.some((p) => commandNorm(p) === said)) return { id: 'room', change: { room: 'default' }, say: lines.roomDefault };
     if (cfg.plain.some((p) => commandNorm(p) === said)) return { id: 'room', change: { room: 'plain' }, say: lines.roomPlain };
+    if (cfg.drink.some((p) => commandNorm(p) === said)) return { id: 'drink', change: { drunk: true }, say: lines.drunk };
+    if (cfg.sober.some((p) => commandNorm(p) === said)) return { id: 'drink', change: { drunk: false }, say: lines.sober };
     const bare = BARE.get(said);
     if (bare) return roomCommand(bare);
     // "go under the bridge": the verb "go" leaves "under bridge", a name of its own

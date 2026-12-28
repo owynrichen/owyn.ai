@@ -11,7 +11,8 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { config } from './config.ts';
 import { loadGuardrails, loadPersona, loadSceneNotes, loadTone, loadToolsPrompt, presenceNote, systemPrompt, withNotes } from './persona.ts';
-import { estimateMood, mergeMood, MoodClassifier, moodVoice, parseTone, toneNote, type Tone } from './mood.ts';
+import { estimateMood, mergeMood, MoodClassifier, moodVoice, drunkVoice, parseTone, toneNote, type Tone } from './mood.ts';
+import { slurred } from './engines/slur.ts';
 import { sceneIds, sceneNote, type SceneIds, type SceneNotes } from './scene.ts';
 import { createTools } from './tools/index.ts';
 import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
@@ -1076,6 +1077,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         console.log(`session ${sessionId.slice(0, 8)} command ${scene.id}`);
         if (scene.change) {
           if (scene.change.room) sceneUntil = performance.now() + SCENE_MS;
+          // his line about it is already said that way; the page reports it again
+          if (scene.change.drunk !== undefined) around = { ...around, drunk: scene.change.drunk };
           send({ type: 'ui.command', command: 'scene', change: scene.change });
         }
         return answer({ say: scene.say });
@@ -1134,6 +1137,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       let base = where && calm ? withNotes(persona_, where) : persona_;
       // how to mark a joke, only while the page wants to honk at them
       if (around.jokes && sceneNotes?.jokes && calm && !fixed.say && !fixed.data && !fixed.notes) base = withNotes(base, sceneNotes.jokes);
+      // drunk mode: never for someone upset, also when that only shows while he is answering
+      const tipsy = () => !!around.drunk && calm && !distressed && !SERIOUS.includes(mood);
+      if (around.drunk && calm && sceneNotes?.drunk && !fixed.say) base = withNotes(base, sceneNotes.drunk);
       let prompt = base;
       if (fixed.data) prompt = withNotes(base, visionPrompts!.answer);
       else if (fixed.notes) prompt = withNotes(base, fixed.notes);
@@ -1162,7 +1168,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           history: history.slice(),
           signal: ctl.signal,
           voice: shownState(state) === 'normal',
-          tts: turnVoice,
+          tts: around.drunk ? slurred(turnVoice ?? tts, tipsy) : turnVoice,
           refusal: REFUSAL,
           screen: (sentence) => {
             const hit = screen.check(sentence);
@@ -1176,11 +1182,12 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           say: fixed.say,
           data: fixed.data,
           knowledge: fixed.say || fixed.data || fixed.notes ? undefined : recall(text, ctl.signal, tmeter),
-          voiceSettings: toneVoice
+          voiceSettings: toneVoice || around.drunk
             ? async () => {
                 if (refined) await Promise.race([refined, new Promise((r) => setTimeout(r, config.tone.waitMs).unref())]);
                 const saved = await Promise.race([tts.voiceSettings?.() ?? null, new Promise<null>((r) => setTimeout(r, config.tone.waitMs, null).unref())]);
-                return moodVoice(saved, tone[mood]?.voice);
+                const voiced = toneVoice ? moodVoice(saved, tone[mood]?.voice) : undefined;
+                return tipsy() ? drunkVoice(voiced ?? saved) : voiced;
               }
             : undefined,
           tools:

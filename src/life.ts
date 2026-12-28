@@ -58,6 +58,8 @@ export function noise(t: number, seed: number): number {
 
 export class FaceLife {
   private t = 0;
+  /** drunk mode: heavier lids and slower blinks, 0..1 */
+  droop = 0;
   private nextBlink = 1.5;
   private blinkStart = -1;
   private doubleBlink = false;
@@ -164,7 +166,7 @@ export class FaceLife {
     if (this.blinkStart < 0 && t >= this.nextBlink) this.blinkStart = t;
     let blink = 0;
     if (this.blinkStart >= 0) {
-      const p = (t - this.blinkStart) / 0.16;
+      const p = (t - this.blinkStart) / (0.16 + 0.24 * this.droop);
       if (p >= 1) {
         this.blinkStart = this.doubleBlink ? t + 0.08 : -1;
         this.doubleBlink = !this.doubleBlink && this.rand() < 0.15;
@@ -174,8 +176,8 @@ export class FaceLife {
         blink = p < 0.4 ? p / 0.4 : 1 - (p - 0.4) / 0.6; // fast close, slower open
       }
     }
-    morphs.eyeBlinkLeft = blink;
-    morphs.eyeBlinkRight = blink;
+    morphs.eyeBlinkLeft = blink + (1 - blink) * 0.3 * this.droop;
+    morphs.eyeBlinkRight = morphs.eyeBlinkLeft;
 
     // expression: ease toward the state's targets
     const goal = EXPRESSIONS[s];

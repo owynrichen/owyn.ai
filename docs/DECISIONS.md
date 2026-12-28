@@ -673,3 +673,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   part of the half-size room picture. Flicker amplitudes fall with frequency so the quick ripples are too small to count as flashes.
 - 2026-12-28 — Loosening him (owyn-wkk.57): arm poses carry how far the elbow is held out; wrists take only part of a bend asked for; steps and weight shifts stay
   procedural (`Stance`) with foot IK, not clips. Clothing poke-through is held by a build test that poses the suit in every gesture, not by looking at stills.
+- 2026-12-28 — Drunk mode (owyn-wkk.49): off by default, not tied to a room (Owyn). Neither TTS engine can slur, so the server bends only the TTS input and, on ElevenLabs, lowers stability and speed; captions and every check keep the clean text. Upset visitors get a sober turn.

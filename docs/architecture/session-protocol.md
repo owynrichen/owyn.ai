@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -16,7 +16,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
-| C -> S | `scene {outfit?, scene?, jokes?}` | Additive, optional: what Owyn is wearing and the room he's in, as ids only (`suit`, `study`; max 40 letters, digits, `-`, `_`). Sent on every new session and when either changes; each replaces the last. [Outfit and scene](#outfit-and-scene). Old servers ignore it; no protocol bump. `jokes: true`: the page wants to know which replies were jokes ([jokes](#marking-jokes)). |
+| C -> S | `scene {outfit?, scene?, jokes?, drunk?}` | Additive, optional: what Owyn is wearing and the room he's in, as ids only (`suit`, `study`; max 40 letters, digits, `-`, `_`). Sent on every new session and when either changes; each replaces the last. [Outfit and scene](#outfit-and-scene). Old servers ignore it; no protocol bump. `jokes: true`: the page wants to know which replies were jokes ([jokes](#marking-jokes)). `drunk: true`: [drunk mode](tts.md#drunk-mode); `ui.command scene` may carry `change.drunk`. |
 | C -> S | binary | Voice input: raw PCM16 mono at `inputSampleRate` (default `INPUT_SAMPLE_RATE` = 16000), 20 ms frames. Frames accumulate into the current utterance; past `MAX_UTTERANCE_SECONDS` (15; `MAX_UTTERANCE_SECONDS` env may lower it) the rest is dropped. |
 | C -> S | `audio.end` | End of the utterance: the server transcribes it, sends `transcript.final`, then answers on the same path as `text.input`. Under 0.2 s of audio just gets `turn.end`. Counts against the same turn limits. |
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |

@@ -49,7 +49,7 @@ describe('voice command intents', () => {
 
   it('offers only what works on the device and deployment', () => {
     const ids = (ctx: Partial<CommandContext>) => availableCommands({ ...web, ...ctx }).map((c) => c.id);
-    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'room', 'wear', 'help', 'controls_show', 'controls_hide', 'interrupt']);
+    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'room', 'wear', 'drink', 'help', 'controls_show', 'controls_hide', 'interrupt']);
     expect(ids({ camera: false })).not.toContain('camera_on');
     expect(ids({ vision: true })).toContain('look');
     expect(ids({ kiosk: true })).not.toContain('camera_off');

@@ -44,7 +44,7 @@ vi.mock('../avatar', () => ({
       ready: Promise.resolve(),
       setState: vi.fn(), setOrbit: vi.fn(), setSpin: vi.fn(), setParallax: vi.fn(), setWear: vi.fn(), setLayers: vi.fn(), loadHead: vi.fn(async () => {}), viewDebug: vi.fn(() => ({ orbit: false })),
       addOverlay: vi.fn(), debugEyes: vi.fn(() => ({ eyes: [], lens: {} })), tier: vi.fn(() => 'high'), lookAt: vi.fn(), dragging: vi.fn(() => false),
-      screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(), setSpeech: vi.fn(), setFraming: vi.fn(), gestures: { say: vi.fn(), newTurn: vi.fn() },
+      screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(), setSpeech: vi.fn(), setDrunk: vi.fn(), setFraming: vi.fn(), gestures: { say: vi.fn(), newTurn: vi.fn() },
       mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
       thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
       facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
@@ -1411,5 +1411,32 @@ describe('clown horn', () => {
     await frame(400);
     await tick();
     expect(honks()).toHaveLength(0);
+  });
+});
+
+describe('drunk mode', () => {
+  const drinking = () => h.avatar.setDrunk.mock.calls.at(-1)?.[0];
+
+  it('is off unless asked for, by the URL or by voice', async () => {
+    await begin('?mic=off');
+    expect(drinking()).toBe(false);
+    server({ type: 'ui.command', command: 'scene', change: { drunk: true } });
+    expect(drinking()).toBe(true);
+    expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'tshirt', drunk: true });
+    server({ type: 'ui.command', command: 'scene', change: { drunk: false } });
+    expect(drinking()).toBe(false);
+    expect(h.session.sent.at(-1)).toEqual({ type: 'scene', outfit: 'tshirt' });
+  });
+
+  it('starts drunk with ?drunk=1', async () => {
+    await begin('?mic=off&drunk=1');
+    expect(drinking()).toBe(true);
+    expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'tshirt', drunk: true });
+  });
+
+  it('is not switched by voice at a kiosk', async () => {
+    await begin('?mic=off&kiosk=1');
+    server({ type: 'ui.command', command: 'scene', change: { drunk: true } });
+    expect(drinking()).toBe(false);
   });
 });

@@ -18,9 +18,13 @@
     "wear": "Sure, {name} it is.",
     "takeOff": "Done.",
     "noTie": "I'm not wearing a tie.",
-    "sceneFailed": "I couldn't get that to load here, so we'll stay put."
+    "sceneFailed": "I couldn't get that to load here, so we'll stay put.",
+    "drunk": "All right, I'll play it tipsy. Nobody let me near an airplane.",
+    "sober": "Sober again. That's better."
   },
   "scenes": {
+    "drink": ["have a drink", "have a beer", "have a cocktail", "get drunk", "get tipsy", "act drunk", "drunk mode", "drunk mode on"],
+    "sober": ["sober up", "be sober", "stop being drunk", "drunk mode off"],
     "roomVerbs": ["take me to", "take us to", "take me", "take us", "lets go to", "lets go", "go to", "go", "go back to", "head to", "switch to", "change to", "move to", "change room to", "switch room to", "show me", "bring me to"],
     "wearVerbs": ["put on", "wear", "dress as", "dress up as", "dress like", "change into", "switch to", "try on", "put on some"],
     "offVerbs": ["take off", "remove", "lose", "ditch"],
@@ -91,6 +95,12 @@
       "id": "wear",
       "phrases": ["put on the suit", "take off the hat"],
       "description": "changes what he wears (suit, flight jacket, clown outfit, hats, sunglasses, wigs)",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "drink",
+      "phrases": ["have a drink", "sober up"],
+      "description": "plays him tipsy, slurred speech and a sway, until told to sober up",
       "requires": ["scenes"]
     },
     {

@@ -165,6 +165,15 @@ export function initApp(root: HTMLElement) {
   const honkLevel = () => store.num('honkvolume') ?? 0.5;
   const honkWanted = () => (store.bool('honk') ?? wear().outfit === 'clown') && honkLevel() > 0 && (store.num('volume') ?? 1) > 0;
   for (const k of ['honk', 'honkvolume', 'volume']) store.on(k, () => reportScene());
+  // drunk mode: the setting, or what was last asked for by voice (this visit only)
+  let voiceDrunk: boolean | null = null;
+  const drunk = () => voiceDrunk ?? store.bool('drunk') === true;
+  const showDrunk = () => {
+    avatar.setDrunk(drunk());
+    reportScene();
+  };
+  store.on('drunk', () => ((voiceDrunk = null), showDrunk()));
+  avatar.setDrunk(drunk());
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
   const applyMotion = () => {
@@ -372,7 +381,7 @@ export function initApp(root: HTMLElement) {
     },
     onUtterance(s, speech) {
       metrics.sttSeconds += s;
-      fillers.begin(speechEndAt, { voice: true, service, speechSeconds: speech });
+      if (!drunk()) fillers.begin(speechEndAt, { voice: true, service, speechSeconds: speech });
       if (slowEarly) fillers.slowHint();
       slowEarly = false;
     },
@@ -380,9 +389,9 @@ export function initApp(root: HTMLElement) {
   // what he wears and the room he's in, for the server (ids only): on every new session and whenever one changes
   let reported = '';
   reportScene = (newSession) => {
-    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}) };
+    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}) };
     // the plain T-shirt and no room is what the server assumes anyway
-    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !msg.jokes) || (!newSession && JSON.stringify(msg) === reported)) return;
+    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !msg.jokes && !msg.drunk) || (!newSession && JSON.stringify(msg) === reported)) return;
     reported = JSON.stringify(msg);
     session.send(msg);
   };
@@ -805,6 +814,10 @@ export function initApp(root: HTMLElement) {
   // rooms load when first asked for: his line covers the wait, and one that fails leaves things as they were
   let sceneRun = 0;
   async function changeScene(change: SceneChange) {
+    if (change.drunk !== undefined) {
+      voiceDrunk = change.drunk;
+      showDrunk();
+    }
     if (change.wear) {
       Object.assign(voiceWear, change.wear);
       dress();
@@ -899,7 +912,7 @@ export function initApp(root: HTMLElement) {
         metrics.lastTranscriptMs = metrics.lastFirstAudioMs = metrics.lastFirstSampleMs = metrics.lastFillerMs = metrics.lastEndpointMs = 0;
         metrics.lastTimings = null;
         metrics.lastFiller = '';
-        fillers.begin(speechEndAt, { voice: true, service });
+        if (!drunk()) fillers.begin(speechEndAt, { voice: true, service });
         fillers.transcript('look');
         ui.caption.textContent = '';
         avatar.expressions.newTurn();

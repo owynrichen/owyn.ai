@@ -2,26 +2,27 @@
 // few prompt lines from a replaceable file beside the persona (docs/architecture/session-protocol.md#outfit-and-scene).
 // The ids only pick sections of that file: nothing the client sends reaches the prompt.
 
-export type SceneIds = { outfit?: string; scene?: string; jokes?: boolean };
-export type SceneNotes = { jokes: string; general: string; outfit: Map<string, string>; scene: Map<string, string> };
+export type SceneIds = { outfit?: string; scene?: string; jokes?: boolean; drunk?: boolean };
+export type SceneNotes = { drunk: string; jokes: string; general: string; outfit: Map<string, string>; scene: Map<string, string> };
 
 const ID = /^[a-z0-9_-]{1,40}$/i;
 
 /** the ids of a `scene` message; anything that isn't one is dropped */
-export function sceneIds(m: { outfit?: unknown; scene?: unknown; jokes?: unknown }): SceneIds {
+export function sceneIds(m: { outfit?: unknown; scene?: unknown; jokes?: unknown; drunk?: unknown }): SceneIds {
   const id = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v.toLowerCase() : undefined);
-  return { outfit: id(m.outfit), scene: id(m.scene), ...(m.jokes === true ? { jokes: true } : {}) };
+  return { outfit: id(m.outfit), scene: id(m.scene), ...(m.jokes === true ? { jokes: true } : {}), ...(m.drunk === true ? { drunk: true } : {}) };
 }
 
-/** `## jokes` (how to mark a joke, while the page wants honks), `## general`, `## outfit: id, id` and `## scene: id, id`; text before the first `##` and other sections are ignored */
+/** `## jokes` (how to mark a joke, while the page wants honks), `## drunk` (the looser delivery, in drunk mode), `## general`, `## outfit: id, id` and `## scene: id, id`; text before the first `##` and other sections are ignored */
 export function parseSceneNotes(markdown: string): SceneNotes {
-  const notes: SceneNotes = { jokes: '', general: '', outfit: new Map(), scene: new Map() };
+  const notes: SceneNotes = { drunk: '', jokes: '', general: '', outfit: new Map(), scene: new Map() };
   for (const section of markdown.split(/^## +/m).slice(1)) {
     const end = section.indexOf('\n');
     const head = (end < 0 ? section : section.slice(0, end)).trim();
     const text = end < 0 ? '' : section.slice(end).trim();
     if (head === 'general') notes.general = text;
     if (head === 'jokes') notes.jokes = text;
+    if (head === 'drunk') notes.drunk = text;
     const m = /^(outfit|scene):\s*(.+)$/.exec(head);
     if (m) for (const id of m[2]!.split(',')) notes[m[1] as 'outfit' | 'scene'].set(id.trim().toLowerCase(), text);
   }

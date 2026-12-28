@@ -1,6 +1,6 @@
 # Speech output and the fallback voice
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-28
 
 Owyn speaks with his ElevenLabs voice clone. A second, self-hosted voice (Kyutai's
 [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), on CPU) takes over when ElevenLabs fails or the day's spend
@@ -78,6 +78,22 @@ silence, then stay shut. Pocket TTS reports no timings, so `EstimatedVisemes` pl
 punctuation, and fits the last words to where the sound ended. Visemes reach the client with or before their audio
 (at most 80 ms late in a local run). It is rougher than ElevenLabs' character timings; the client's onset refinement
 and loudness gate hide part of it.
+
+## Drunk mode
+
+Off unless asked for ([client](client.md#drunk-mode)). What each engine can do:
+
+- **ElevenLabs** takes voice settings per request (stability, style, speed 0.7-1.2) but has no slur. `drunkVoice`
+  (`server/src/mood.ts`) lowers stability by 0.2, raises style by 0.2 and slows to 0.85, over the mood's settings.
+- **Pocket TTS** takes only text and a voice per request (temperature is fixed at startup), so only the text changes.
+- **Both** get the text bent by `server/src/engines/slur.ts`: about two lowercase words in five get a drawn-out vowel, a
+  softened s or a dropped g, and about one piece in four a "hic". Names, sentence starts and numbers are left alone.
+  Captions, moderation, the reply filter and history see only the clean text; visemes follow the audio.
+
+The `## drunk` section of the [scene notes](session-protocol.md#outfit-and-scene) asks for a looser manner, and says not
+to encourage drinking; guardrails and the reply filter are unchanged. A visitor who sounds frustrated, sad, distressed or
+hostile gets a sober turn, also when that only shows while he is answering, and the session stays sober after distress.
+The recorded fillers were made sober, so none play.
 
 ## The Pocket TTS service
 
