@@ -36,7 +36,7 @@ describe('wardrobe build', () => {
       const g = gltf(join(out, `${name}.raw.glb`));
       const tris = g.meshes.reduce((s, m) => s + g.accessors[m.primitives[0]!.indices]!.count / 3, 0);
       expect(tris, name).toBeGreaterThan(100);
-      expect(tris, name).toBeLessThan(23000); // sleeves to the wrists and cloth to the waist (the clown suit is the most)
+      expect(tris, name).toBeLessThan(25000); // sleeves to the wrists and cloth to the waist (the clown suit is the most)
       expect(g.scenes[0]!.extras.unit, name).toBeGreaterThan(0);
       // the committed, optimised file
       expect(existsSync(`public/models/wardrobe/${name}.glb`), name).toBe(true);

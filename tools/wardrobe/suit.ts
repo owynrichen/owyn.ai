@@ -288,7 +288,8 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
 
   // ---- the shirt: its front lies `SHIRT` under the jacket's, the band stands on the neck, the leaves turn down from it
   const inner: Mesh = { P: torso.P.map((p, i) => sub(p, mul(torsoN[i]!, SHIRT))), F: torso.F };
-  const shirtFront = clip(inner, (p) => (p[2] < -80 ? -1 : OPEN + 26 - Math.abs(p[0] - cx)));
+  // (no lower than the tie: below it the jacket is closed)
+  const shirtFront = clip(inner, (p) => (p[2] < -80 ? -1 : Math.min(OPEN + 26 - Math.abs(p[0] - cx), p[1] - TIE_END + 20)));
   const innerN = normals(shirtFront);
   const bandSheet = (gap: number) => {
     const round = Array.from({ length: 97 }, (_, i) => gap + ((2 * Math.PI - 2 * gap) * i) / 96);
@@ -368,7 +369,7 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
   };
   const shirt = (tie: boolean): { parts: Part[]; collar: ReturnType<typeof collarLeaves>; band: Mesh } => {
     const collar = collarLeaves(tie), band = bandSheet(collar.gap);
-    const placket = (): Mesh => rim(flip(grid(Array.from({ length: 31 }, (_, i) => [-9, 0, 9].map((x) => at(shirtFront, innerN, x, COLLAR.front - 8 + ((HEM - COLLAR.front + 8) * i) / 30, 1.6))))), 1.5);
+    const placket = (): Mesh => rim(flip(grid(Array.from({ length: 31 }, (_, i) => [-9, 0, 9].map((x) => at(shirtFront, innerN, x, COLLAR.front - 8 + ((TIE_END - COLLAR.front + 8) * i) / 30, 1.6))))), 1.5);
     const parts = [
       collarPart('linen:dress-shirt', merge(rim(shirtFront, 2), ...(tie ? [] : [placket()])), '#d5dce8', 0.75),
       collarPart('linen:collar', merge(solid(band, 1.8), solid(collar.leaves, 2)), '#f1f4f9', 0.6),

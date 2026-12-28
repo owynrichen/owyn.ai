@@ -274,38 +274,23 @@ def build(share, head_id, asset):
     now = [np.ptp(P[np.abs(P[:, 1] - y) < 8][:, 0]) + 2 * CLOTH for y in ys]
     wide = np.interp(np.arange(-500, 0), ys, [WIDTHS[y] / n for y, n in zip(ys, now)])
     grow = lambda p: cx + (p[:, 0] - cx) * (1 + (np.interp(p[:, 1], np.arange(-500, 0), wide) - 1) * smooth(80, 190, np.abs(p[:, 0] - cx)))
-    # the arms are carried by their shoulders, not reshaped: moved as far as the shoulder joint is
+    # widths and shoulders shape the trunk and the upper arm; from below them the arms are only carried out, not reshaped
     names = [n for n, *_ in BONES]
-    limb = {s: arms.weight(W, names, arms.LIMB, s) for s in "LR"}
     bare = P.copy()
     P[:, 0] = grow(P)
-    for s in "LR":
-        dx = grow(J[f"upperarm.{s}"][None])[0] - J[f"upperarm.{s}"][0]
-        P += limb[s][:, None] * (bare + [dx, 0, 0] - P)
+    for s, side in (("L", 1), ("R", -1)):
+        at = np.array([[J[f"upperarm.{s}"][0] + side * 30, ys[0] - 50, 0.]])
+        dx = grow(at)[0] - at[0, 0]
+        low = arms.weight(W, names, arms.LIMB, s) * smooth(60, 160, ys[-1] + 40 - bare[:, 1])
+        P[:, 0] += low * (bare[:, 0] + dx - P[:, 0])
         for n in J:
-            if n.endswith(f".{s}") and n.startswith(arms.LIMB):
+            if n.endswith(f".{s}") and n.startswith(arms.BARE):
                 J[n] = J[n] + [dx, 0, 0]
     for n in J:
-        if not n.startswith(arms.LIMB):
+        if not n.startswith(arms.BARE):
             J[n][0] = grow(J[n][None])[0]
     tails = {f"{f}3.{s}": place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, 3:]))[0] + (J[f"{f}3.{s}"] - place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, :3]))[0])
              for s in "LR" for k, f in enumerate(arms.FINGERS)}
-
-    # ---- the shoulders down, the neck in (the ring is put back below)
-    bare = P.copy()
-    P = shoulders(P, cx)
-    for s in "LR":
-        was = J[f"upperarm.{s}"]
-        drop = shoulders(was[None], cx)[0] - was
-        P += limb[s][:, None] * smooth(0, 60, was[1] - bare[:, 1])[:, None] * (bare + drop - P)
-        for n in J:
-            if n.endswith(f".{s}") and n.startswith(arms.LIMB):
-                J[n] = J[n] + drop
-        for f in arms.FINGERS:
-            tails[f"{f}3.{s}"] = tails[f"{f}3.{s}"] + drop
-    for n in J:
-        if n.startswith("clavicle"):
-            J[n] = shoulders(J[n][None], cx)[0]
 
     # ---- the shoulders down, the neck in (the ring is put back below)
     P = shoulders(P, cx)
@@ -335,7 +320,7 @@ def build(share, head_id, asset):
     joints = dict(zip(b["bones"], place(axes(b["joints"][:, :3]))))
     along = np.full(len(U), -1.)
     for s in "LR":
-        a, e = J[f"upperarm.{s}"], J[f"forearm.{s}"]
+        a, e = joints[f"upperarm01.{s}"], joints[f"lowerarm01.{s}"]   # (unshaped, as the sleeve was always cut)
         arm = arms.weight(UW, names, arms.LIMB, s) > .5
         along[arm] = ((U[arm] - a) @ (e - a)) / ((e - a) @ (e - a))
     lower = arms.weight(UW, names, arms.BARE) > .5

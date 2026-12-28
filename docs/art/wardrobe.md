@@ -91,7 +91,8 @@ The suit isn't grown from the T-shirt like the other garments. It is drafted lik
 
 - **Jacket:** its own torso, one column for every angle round him, from the neckline over a straight shoulder line to the
   hem, so the front is flat and the shoulder has a corner. Sleeves are separate, with a sleeve head; seams run along each
-  shoulder and armhole. Lapels lie on the front; the collar is a solid piece outside the shirt's.
+  shoulder and armhole, and go down the arm to the wrist, round the skin's own reach, with a shirt cuff below. The jacket
+  ends at the hips. Lapels lie on the front; the collar is a solid piece outside the shirt's.
 - **Shirt front:** 9 mm under the jacket. **Tie:** 3.5 mm over the shirt, its knot between the collar band and the leaves.
 - **Shirt collar:** a band and two leaves with thickness, fitted to the neck ray by ray; the leaves are forced to lie at
   least 5 mm over the knot. The collar's sides and back move with the neck's skin, its front with the chest.
@@ -120,7 +121,7 @@ Held by `tools/wardrobe/build.test.ts`. The head is in face mm, about 1.11 real 
 The silhouette check: the collar's width over the neck's at the same heights is 1.2 from the front, 1.22 at three quarters
 and 1.18 from the side (kept between 1 and 1.25). The neck measured along the collar line is about 60 cm, more than most
 men's (38 to 46 cm): the line runs low, where the head's own neck edge already flares, and the head build left that edge
-generic. His scan will give the real one. A shirt cuff can't be checked: the body model ends above the elbow.
+generic. His scan will give the real one. A shirt cuff shows below each jacket sleeve at the wrist; its width isn't measured by the test.
 
 Sources (read 2026-12-27):
 
@@ -157,12 +158,13 @@ moves with wind and springs.
 
 | Piece | Triangles | KB |
 | --- | --- | --- |
-| Largest garment (scarf) | about 15,000 | 85 |
-| Heaviest outfit (royal: coat + mantle) | 26,029 | 171 |
+| Largest garment (suit jacket) | about 24,000 | 132 |
+| Heaviest outfit (suit: jacket, shirt, tie) | about 36,000 | 220 |
 | Hats, glasses | 2,900 to 7,500 | 18 to 39 |
-| All of `public/models/wardrobe/` | | about 860 |
+| All of `public/models/wardrobe/` | | about 1,300 |
 
-Scene totals at `tier=mid`, 390x844 on a Mac (frame rates there say nothing about a phone, which is untested):
+Scene totals at `tier=mid`, 390x844 on a Mac, measured before the sleeves and arms (add about 20,000 for them; frame rates
+there say nothing about a phone, which is untested):
 T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, bridge 420k, royal with wig 499k.
 
 ## Limits
