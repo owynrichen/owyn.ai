@@ -1059,7 +1059,7 @@ export const STRAND_COLOUR = /* glsl */ `
 `;
 
 /** The share of the pixel a strand's true width covers (a box filter): changes smoothly as the hair moves. */
-const STRAND_COVERAGE = /* glsl */ `
+export const STRAND_COVERAGE = /* glsl */ `
 diffuseColor.a = clamp(min(vStrandPx.x + 0.5, 0.5 * vStrandPx.y) - max(vStrandPx.x - 0.5, -0.5 * vStrandPx.y), 0.0, 1.0);
 `;
 

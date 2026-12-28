@@ -1,6 +1,6 @@
 # Likeness tests
 
-Last reviewed: 2026-12-26
+Last reviewed: 2026-12-28
 
 `npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
 last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
@@ -165,7 +165,7 @@ colour doesn't matter. All of these are safe to view; no photo pixels are used. 
 
 | Key | Meaning |
 | --- | --- |
-| `hairqa.<scalp\|beard>.cv2`, `.cv5`, `.cv15` | Coverage uniformity: coefficient of variation of the hair coverage in 2, 5 and 15 mm windows inside the region's hair envelope (front view; the hair closed over 6 mm, holes filled, eroded by 2 mm). Spec target: CV15 ≤ 0.15 (beard interior ≤ 0.1). Regions in the face frame as `hair.py`: scalp above brows + 0.3 IOD, beard 0.25-1.0 IOD below the mouth corners, \|x\| < 0.9 IOD. |
+| `hairqa.<scalp\|beard>.cv2`, `.cv5`, `.cv15` | Coverage uniformity: coefficient of variation of the hair coverage in 2, 5 and 15 mm windows inside the region's hair envelope (front view; the hair closed over 6 mm, holes filled, eroded by 2 mm; for the scalp, only its mass starts the envelope (hair where a 2 mm radius is at least 40 % hair), so the skin between the fine hairs in front of the hairline isn't a gap, since 2026-12-28, owyn-9ah.86: older scalp values don't compare). Spec target: CV15 ≤ 0.15 (beard interior ≤ 0.1). Regions in the face frame as `hair.py`: scalp above brows + 0.3 IOD, beard 0.25-1.0 IOD below the mouth corners, \|x\| < 0.9 IOD. |
 | `hairqa.<r>.coverage` | Mean hair coverage over that interior (higher is better). |
 | `hairqa.<r>.gapMm2` | Largest connected bald patch inside the interior (skin with < 10 % hair within 1 mm), mm². Spec: ≤ 4 (beard), ≤ 15 (scalp). |
 | `hairqa.<r>.hiRatio`, `.hiFrac2x`, `.peakMean` | Highlight energy of the hair pixels (linear luminance): p99 / median, the share above 2 × median, max / mean. Absolute here; the photo comparison is `hair.real.<r>.hiEnergy`. |
@@ -365,6 +365,11 @@ front of the ear); flicker orbit 4.1 L* (ratio 0.74), wind 0.52 L* (motion 0.11,
 `hiEnergy` scalp 0.83, beard 0.55, moustache 0.26, brows 0.72 (`hiExcess` 0 except brows 0.07); hair colour ΔE
 scalp 12.1, beard 14.8, moustache 13.4. `hairqa.beard.cv*` is missing on a9: the front view's beard interior is
 under the 15 mm × 15 mm minimum after the envelope erosion (a thin, patchy beard), so read `gapMm2`/sideburns there.
+
+Head-owyn-b15, 2026-12-28 (owyn-agv): the sideburns are continuous (dip 0.01 / 0.11, no gaps; spec ≤ 0.25) and the
+beard's interior is large enough for its CV (CV15 0.13), so no lower crop is needed. Scalp, with the mass-only envelope
+(owyn-9ah.86): CV15 0.22 → 0.13 (target ≤ 0.15), largest gap 104 → 18 mm² (target ≤ 15), coverage 0.90 → 0.97; the
+hair itself didn't change.
 
 ## Shading runs (2026-12-22, owyn-9ah.20)
 

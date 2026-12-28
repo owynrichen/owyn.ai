@@ -69,7 +69,7 @@ export async function hairQuality(opts: {
     };
     const L = lightness(front.img), Y = luminance(front.img);
     for (const [r, m] of Object.entries(regions)) {
-      const u = coverageUniformity(front.mask, m, w, h, mmPx(front.v));
+      const u = coverageUniformity(front.mask, m, w, h, mmPx(front.v), 6, r === 'scalp');
       if (u) {
         for (const [k, cv] of Object.entries(u.cv)) put(`${r}.cv${k}`, cv);
         put(`${r}.coverage`, u.coverage);

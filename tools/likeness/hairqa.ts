@@ -107,13 +107,20 @@ export interface Uniformity {
  * Coverage uniformity of `hair` inside `region`: the region's hair envelope (hair closed over `closeMm`, enclosed holes
  * of any size filled, so bald patches count) eroded by 2 mm;
  * coverage = box mean of the hair mask in windows of 2, 5 and 15 mm whose centre lies in that interior (grid step half
- * a window); CV = std / mean. Null if the interior is too small for a 15 mm window.
+ * a window); CV = std / mean. Null if the interior is too small for a 15 mm window. With `body`, the envelope starts
+ * from the hair's mass only (hair where a 2 mm radius is at least 40 % hair): the sparse fine hairs in front of the
+ * hairline don't pull the forehead's skin into it (owyn-9ah.86).
  */
-export function coverageUniformity(hair: Uint8Array, region: Uint8Array, w: number, h: number, mmPx: number, closeMm = 6): Uniformity | null {
+export function coverageUniformity(hair: Uint8Array, region: Uint8Array, w: number, h: number, mmPx: number, closeMm = 6, body = false): Uniformity | null {
   const inR = new Uint8Array(hair.length);
   for (let k = 0; k < inR.length; k++) inR[k] = hair[k]! & region[k]!;
   const rc = closeMm / mmPx;
-  let env = morph(morph(inR, w, h, rc, 'max'), w, h, rc, 'min');
+  let mass = inR;
+  if (body) {
+    const near = boxMean(inR, w, h, 2 / mmPx);
+    mass = Uint8Array.from(inR, (v, k) => (v && near[k]! >= 0.4 ? 1 : 0));
+  }
+  let env = morph(morph(mass, w, h, rc, 'max'), w, h, rc, 'min');
   env = fillHoles(env, w, h);
   for (let k = 0; k < env.length; k++) env[k] = env[k]! & region[k]!;
   env = morph(env, w, h, 2 / mmPx, 'min');

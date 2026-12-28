@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HAIR_SPRING_GLSL } from './hair';
 import { CARD_MAX, hairLengthAt, longestHair, scalpRegion, smooth, type HairLook } from './hairlook';
-import { eyeMid, rng, STRAND_COLOUR, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
+import { eyeMid, rng, STRAND_COLOUR, STRAND_COVERAGE, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
 import { WIND_GLSL } from './wind';
 
 /*
@@ -25,10 +25,13 @@ export interface LongTier {
   width: number;
   /** a few hundred wide ribbons cut into strands by the fragment shader (card fallback) */
   cards: boolean;
+  /** strands fine enough to fade by pixel coverage (blended); thick ones and cards are opaque */
+  blend?: boolean;
 }
 export const LONG_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
-  high: { strands: 14000, segments: 40, guides: 340, points: 20, width: 0.00032, cards: false },
-  mid: { strands: 6500, segments: 28, guides: 280, points: 16, width: 0.0005, cards: false },
+  // thinner than the first 0.32 / 0.5 mm, which read as too thick (owyn-9ah.109): more of them, in fewer segments
+  high: { strands: 18000, segments: 32, guides: 340, points: 20, width: 0.00022, cards: false, blend: true },
+  mid: { strands: 7800, segments: 24, guides: 280, points: 16, width: 0.00034, cards: false, blend: true },
   low: { strands: 750, segments: 16, guides: 200, points: 12, width: 0.0045, cards: true },
 };
 
@@ -371,6 +374,7 @@ uniform float hairGain;
 uniform vec4 longCurl; // diameter (m), pitch (m), clump, frizz
 uniform vec2 longMore; // volume, segments
 uniform float longStretch; // the ribbon's segments over the ones drawn
+uniform float longBlend; // 1: blended by pixel coverage
 uniform float longWide; // width factor: fewer strands are drawn thicker
 uniform mat4 hairChest;
 uniform float longEyeY; // m
@@ -384,6 +388,7 @@ varying float vStrandAo;
 varying float vStrandShade;
 varying float vStrandAcross;
 varying float vStrandS;
+varying vec2 vStrandPx;
 flat varying float vStrandGrey;
 flat varying float vStrandKind;
 varying float vStrandFine;
@@ -457,7 +462,11 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   float sl = length(side);
   side = sl > 1e-3 ? side / sl : vec3(1.0, 0.0, 0.0);
   float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * longViewH);
-  float w = max(lLook.x * longWide * (1.0 - 0.6 * longSmooth(0.6, 1.0, strandS)), 0.5 * px);
+  float wide = lLook.x * longWide * (1.0 - 0.6 * longSmooth(0.6, 1.0, strandS));
+  // strands fade by the share of each pixel they cover, as the beard's (src/strands.ts); the opaque cards don't
+  float t = wide / px;
+  vStrandPx = vec2(position.x * (0.5 * t + 1.0), t);
+  float w = longBlend > 0.5 ? (t + 2.0) * px : max(wide, 0.5 * px);
   mvPosition.xyz += side * (position.x * 0.5 * w);
   vStrandT = T;
   vStrandAcross = position.x;
@@ -548,8 +557,11 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     longStretch: { value: 1 },
     longWide: { value: 1 },
     longEyeY: { value: hair.eye[1]! },
+    longBlend: { value: tier.blend ? 1 : 0 },
   };
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  // fine strands blend (unsorted, in one pass: src/strands.ts)
+  const blend = !tier.blend ? {} : { transparent: true, depthWrite: false, forceSinglePass: true };
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, ...blend });
   mat.name = 'long-hair';
   mat.defines = { LONG_POINTS: K, CARD_FILL: style === 'clown' ? '0.4' : '0.36', ...(style === 'clown' ? { LONG_FRIZZY: 1 } : {}) };
   mat.onBeforeCompile = (sh) => {
@@ -561,17 +573,18 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       .replace('#include <project_vertex>', PROJECT);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nflat varying float vLongSeed;\nflat varying float vLongLock;\nuniform vec4 hairTint;\n${STRAND_FRAGMENT_PARS}`)
-      .replace('#include <alphatest_fragment>', STRAND_COLOUR + TINT + (tier.cards ? CARD_CUT : ''))
+      .replace('#include <alphatest_fragment>', STRAND_COLOUR + TINT + (tier.cards ? CARD_CUT : tier.blend ? STRAND_COVERAGE : ''))
       .replace('#include <normal_fragment_begin>', STRAND_NORMAL)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${STRAND_DIRECT}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => `owyn-long-hair-5-${K}-${tier.cards}-${style === 'clown'}`;
+  mat.customProgramCacheKey = () => `owyn-long-hair-6-${K}-${tier.cards}-${!!tier.blend}-${style === 'clown'}`;
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';
   mesh.frustumCulled = false;
+  if (tier.blend) mesh.renderOrder = 4; // after the cards' soft edge pass, which would paint over them
   mesh.castShadow = false;
   mesh.receiveShadow = true;
   mesh.userData.hairEdge = true; // as the other strands: not baked, hidden in clay, no shadow cast

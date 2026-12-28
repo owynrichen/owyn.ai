@@ -40,6 +40,19 @@ describe('hair quality metrics', () => {
     expect(p.gapMm2).toBeGreaterThan(300);
   });
 
+  it('leaves the skin between sparse hairs in front of the hairline out of the envelope (owyn-9ah.86)', () => {
+    // a solid head of hair below row 80, a fine hair every 8 mm in the 20 mm in front of it
+    const hair = Uint8Array.from({ length: W * H }, (_, k) => {
+      const x = k % W, y = (k - x) / W;
+      return y >= 80 ? x % 2 === 0 ? 1 : 0 : y >= 40 && x % 16 === 0 ? 1 : 0;
+    });
+    expect(coverageUniformity(hair, full(), W, H, MM, 12)!.gapMm2).toBeGreaterThan(100);
+    expect(coverageUniformity(hair, full(), W, H, MM, 12, true)!.gapMm2).toBeLessThan(15);
+    // a bald patch inside the mass still counts
+    for (let y = 120; y < 160; y++) for (let x = 70; x < 110; x++) hair[y * W + x] = 0;
+    expect(coverageUniformity(hair, full(), W, H, MM, 12, true)!.gapMm2).toBeGreaterThan(300);
+  });
+
   it('highlight energy: a few hot pixels raise the ratio and the above-2x share', () => {
     const hair = full();
     const flat = new Float32Array(W * H).fill(0.1);

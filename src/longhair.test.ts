@@ -288,3 +288,16 @@ describe('under a hat', () => {
     long.dispose();
   });
 });
+
+describe('long hair blending', () => {
+  it('blends fine strands by pixel coverage in one pass, and keeps thick ones and the cards opaque (owyn-9ah.109)', () => {
+    for (const tier of [LONG_BY_TIER.mid, LONG_BY_TIER.low, { ...LONG_BY_TIER.mid, width: 0.002, blend: false }]) {
+      const made = makeLongHair(scalped().head, { ...tier, strands: 60, guides: 20 }, {})!;
+      const mat = made.mesh.material as THREE.MeshStandardMaterial;
+      expect(mat.transparent).toBe(!!tier.blend);
+      expect(mat.forceSinglePass).toBe(!!tier.blend);
+      expect(mat.depthWrite).toBe(!tier.blend);
+      made.dispose();
+    }
+  });
+});

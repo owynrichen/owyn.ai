@@ -1251,7 +1251,11 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     **Volume**, **Frizz**, **Curl at sides and nape** are the rest of the `hair` settings (URL `?hairlength=8&curlsize=20`;
     scene editor, *Hair and beard*). The defaults are by eye: nothing is measured from Owyn yet (owyn-9ah.43).
   - *Motion*: the springs and wind above, larger with length; the part into the head is dropped, so it stays stable.
-  - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
+  - *Tiers*: high 18,000 strands x 32 segments, 0.22 mm thick; mid 7,800 x 24, 0.34 mm (owyn-9ah.109; 14,000 and
+    6,500 strands at 0.32 and 0.5 mm read as too thick). High and mid strands are blended by pixel coverage like the
+    beard's (above), after the cards' soft edge pass. At hair length 7 the hair covers the same area, frame time is
+    unchanged within noise, and flicker in a slow turn went from 5.3 to 1.7 on high and 4.5 to 1.5 on mid (at length
+    16: 8.5 to 3.5, mid 7.6 to 3.6). Low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
   - *Chest and hats*: what hangs below the chin (fully from 23 cm under the eyes) stays with the chest when the head
@@ -1259,7 +1263,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     aren't drawn: they stuck out over the brim.
   - *Just past 3.5* the strands only add stray ends over the cards, so fewer are drawn
     (`longBudget`): 15 % of the tier's strands, four times as wide (width by count^-0.75), with 6 segments; all of them,
-    with all segments, from 4.5. High just past 3.5: 2,100 strands, 25,000 triangles instead of 1.1 million. Far fewer
+    with all segments, from 4.5. High just past 3.5: 2,700 strands, 32,000 triangles instead of 1.15 million. Far fewer
     left single strays standing off the head, which the realism smoke read as holes and sparkle.
   - *Cost*: frame rate on a dev Mac, headless Chrome, uncapped, 390x844@2, today's length against hair length 8: high
     147 to 30 fps, mid 173 to 52, low 269 to 148. Re-laying the guides takes about 90 ms there. No phone measured, and
