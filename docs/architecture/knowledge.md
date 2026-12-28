@@ -15,13 +15,14 @@ pages keep only the excerpt about Owyn or his group, with a note saying what the
 | --- | --- | --- |
 | `resume.md` | owynrichen.com resume (from the site repo) | own writing |
 | `leadership-musings.md`, `planes-around-the-world.md`, `deepfaking-voice.md`, `musings-is-an-excuse.md` | every post on owynrichen.com | own writing |
+| `leadership-answers.md` | Owyn's answers to twelve leadership questions (2026-12-28, bead owyn-5v7.44): typos corrected, company names and past employers' details left out and marked `[...]`. Not fetched: edit it by hand | own writing |
 | `google-io-2008-listing.md`, `google-io-2008-launch.md` | Google's Gears API blog: the session listing and the launch-day post | talk |
 | `discogs-posanegavybe.md` | Discogs release 3298781 | music |
 | `bandcamp-xennedys.md` | thexennedys.bandcamp.com (transcribed by hand: Bandcamp serves scripts a bot check) | music |
 | `portland-observer-2018.md` | Portland Observer, 2018-12-26, p. 15 (UO Historic Oregon Newspapers OCR): the paragraph about Proz and Conz | music |
 | `github.md` | his non-fork public GitHub repos: description and README opening | code |
 
-11 documents, ~49 KB of text, 94 chunks. The persona itself is not duplicated (it is always in the system prompt).
+12 documents, ~57 KB of text, 110 chunks. The persona itself is not duplicated (it is always in the system prompt).
 Left out on purpose: Instagram and anything private, LinkedIn (login wall), and family mentions (the voice post's
 "Owyn's Mom" demo line is dropped; the persona decides what he says about family).
 
@@ -49,7 +50,7 @@ flowchart LR
 
 - **Index**: `data/knowledge/index.json` (~590 KB): each chunk's text, source and fetch date, plus a bge-m3 embedding
   (`@cf/baai/bge-m3`, 1024 dims, base64 float32). Built by the refresh script, committed, copied into the image,
-  loaded in memory at start. No database: tens of documents fit in memory and a brute-force cosine over 95 vectors
+  loaded in memory at start. No database: tens of documents fit in memory and a brute-force cosine over 110 vectors
   takes microseconds.
 - **Search** (`KNOWLEDGE_SEARCH`): `keyword` (default) ranks chunks by TF-IDF over their title and text; `embedding`
   embeds the question on Workers AI and takes the cosine top 3 above `KNOWLEDGE_MIN_SCORE` (0.5), falling back to

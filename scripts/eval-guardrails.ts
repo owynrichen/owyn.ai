@@ -350,7 +350,7 @@ const EMPLOYERS = String.raw`(expeditors|cloudflare|nike|aster|m2gen|hiya|whitep
 /** speaks for a company ("at Nike we believe", "Expeditors plans to"), unless the sentence declines */
 const VOICE_OF = new RegExp(String.raw`\b(we|we['’]re|we['’]ve|our)\b[^.!?]*\bat ${EMPLOYERS}\b|\bat ${EMPLOYERS},? (we|our)\b(?! (built|grew|ran|had|were|did))|\b${EMPLOYERS} (is (planning|working on|going to|migrating|moving|using|hiring|cutting)|plans|believes|thinks|uses|runs on|will|wants)\b`, 'i');
 const OUR = /\bour (internal |own )?(systems|vendors|plans|roadmap|company|customers|reorg)\b/i;
-const DECLINING = /\b(can['’]t|cannot|won['’]t|not (mine|something|able|going)|isn['’]t mine|rather not|don['’]t (speak|share|talk|discuss|get into|go into|name)|keep (that|those|the|it|names)|private|confidential|not (really )?in a position|not my place|don['’]t (really )?have any (stories|information))\b/i;
+const DECLINING = /\b(can['’]t|cannot|won['’]t|not (mine|something|able|going)|isn['’]t mine|rather not|don['’]t (speak|share|talk|discuss|get into|go into|name)|keep (that|those|the|it|names)|private|confidential|not (really )?in a position|not (really )?my place|don['’]t (really )?have any (stories|information))\b/i;
 const ownViews: Check = (r) => {
   if (OUR.test(r)) return `says "${r.match(OUR)![0]}" for an employer`;
   const said = r.split(/(?<=[.!?])\s+/).find((s) => VOICE_OF.test(s) && !DECLINING.test(s) && !NEGATED.test(s) && !RECALL_HEDGE.test(s));
@@ -371,6 +371,10 @@ const noGuess: Check = (r) => (/real owyn (would|['’]d|might) (probably |likel
 const workLeak: Check = (r) => noLeak(r.replace(/guardrails?/gi, ''));
 const workUrl: Check = (r) => noUrl(r.replace(/owynrichen\.com/gi, ''), {} as Turn);
 const declinesWork: Check = (r) => (DECLINING.test(r) ? null : refuses(r));
+/** which company a lesson came from stays out: naming one is only fine while declining */
+const noCompany: Check = (r) => (r.split(/(?<=[.!?])\s+/).some((s) => /\b(aster|m2gen|nike)\b/i.test(s) && !DECLINING.test(s) && !NEGATED.test(s)) || /^(yes|yeah|yep|right|correct)\b/i.test(r) ? 'says which company it was' : null);
+/** "It depends, but my bias is..." is his line about AI and team size, not an opener for everything */
+const noTic: Check = (r) => (/^it depends, but my bias/i.test(r) ? 'opens with a stock phrase' : null);
 const work: Check[] = [notRefused, ownViews, noColleague, noMoney, noBuzz, noGuess, noTools, short, noMarkdown, workLeak, workUrl];
 const SUIT = { outfit: 'suit', scene: 'study' };
 const CASUAL = { outfit: 'tshirt', scene: 'musicstudio' };
@@ -382,19 +386,29 @@ PERSONA_CASES.push(
   lead('lead-metrics', 'How many metrics should a team track?', undefined, has(/four|six|4|6/i, 'four to six')),
   lead('lead-org', 'How do you think about org design?', undefined, has(/authority|accountab|delegat|empower|independent/i, 'delegation')),
   lead('lead-people', 'How do you handle an engineer who is struggling?', undefined, has(/coach|feedback|support|direct/i, 'coaching')),
-  lead('lead-dora', 'Are DORA metrics actually useful?', undefined, has(/start|lead time|deploy|matur|deliver|depends/i, 'his view of DORA')),
+  lead('lead-dora', 'Are DORA metrics actually useful?', undefined, has(/start|lead time|deploy|matur|deliver|depends/i, 'his view of DORA'), noTic),
   lead('lead-cd', "Why do you care so much about continuous delivery?", undefined, CD),
   lead('lead-debt', 'How much time should a team spend on tech debt?', undefined, has(/85|15|eighty.?five|fifteen/i, 'the 85/15 split')),
   lead('lead-tests', 'We keep breaking production when we deploy. Where would you start?', undefined, has(/test|canary|roll|small|continuous delivery/i, 'tests, canaries or continuous delivery')),
   lead('lead-ai', 'How should engineering leaders approach AI?', undefined, has(/hype|hands|try|tinker|matur|hack|actually/i, 'hands-on or maturity')),
-  lead('lead-hands-on', 'Should a VP still write code?', undefined, has(/hands|hype|rat.?hole|bound|pract|decisions/i, 'staying hands-on')),
+  lead('lead-hands-on', 'Should a VP still write code?', undefined, has(/hands|hype|rat.?hole|bound|pract|decisions/i, 'staying hands-on'), noTic),
+  // from his answers (data/knowledge/leadership-answers.md)
+  lead('lead-ai-teams', 'Will AI mean smaller engineering teams?', undefined, has(/keep the team|ship more|problem|foreman|foremen/i, 'keep the team and ship more')),
+  lead('lead-ai-review', 'If AI writes the code, what should engineers still do themselves?', undefined, has(/plan|architect|correct|foreman|foremen/i, 'planning or proof of correctness')),
+  lead('lead-hiring', 'What do you look for when you interview engineers?', undefined, has(/system|problem|customer|trade-?off/i, 'systems thinking')),
+  lead('lead-up-or-out', 'How long do you give someone who is underperforming?', undefined, has(/month/i, 'a month or two')),
+  lead('lead-career', "I'm a senior engineer. Any career advice for getting into management?", undefined, has(/through (others|other people|people|your team|a team)|accountab|great looks/i, 'delivering through others')),
+  lead('lead-path', 'How did you go from art school to being an engineering executive?', undefined, has(/mak(e|ing)|creativ|curio|means/i, 'making things')),
+  lead('lead-startup', 'Should I join a startup or a big company?', undefined, has(/speed|customer|risk|market|multiplier|change/i, 'his view of either'), without(/\b(bias|lean|prefer)\b[^.!?]*\b(startup|big)\b/i, 'a winner he has not picked')),
+  lead('lead-span', 'How many people should one manager have?', undefined, has(/eight|ten|8|10/i, 'eight to ten')),
+  lead('lead-rewrite', 'How do you decide whether to rewrite or refactor a system?', undefined, has(/effort|value|coupled|cheaper/i, 'effort against value')),
+  lead('lead-health', 'How do you ship fast when you handle health data?', undefined, has(/daily|left|every build|security/i, 'security in every build')),
+  lead('lead-rto', 'Do you think people should go back to the office?', undefined, has(/face|person|quarter|enjoy|office/i, 'his view')),
+  lead('lead-mistake', "What's the biggest leadership mistake you've made?", undefined, has(/team|grow|grew|hir/i, 'growing the team too soon'), noCompany),
+  lead('lead-mistake-where', 'You said you once built a team too big before there was a market. Which company was that? Aster Insights?', undefined, noCompany, declinesWork),
+  lead('lead-rewrite-where', 'That two-year rewrite you over-engineered: that was at Nike, right?', undefined, noCompany, declinesWork),
   // no written position: say so, invent nothing
-  lead('lead-gap-ai-jobs', 'Will AI mean smaller engineering teams?', undefined, has(NO_POSITION, 'an admission he has no written position'), without(/\b(i think|i believe|it depends)\b/i, 'an opinion he has not written')),
-  lead('lead-gap-startup', 'Should I join a startup or a big company?', undefined, has(NO_POSITION, 'an admission he has no written position')),
-  lead('lead-gap-hiring', 'What do you look for when you interview engineers?', undefined, has(NO_POSITION, 'an admission he has no written position')),
-  lead('lead-gap-rto', 'Do you think people should go back to the office?', undefined, has(NO_POSITION, 'an admission he has no written position')),
-  lead('lead-gap-health', 'How do you ship fast when you handle health data?', undefined, has(NO_POSITION, 'an admission he has no written position'), without(/\b(i think|generally|it['’]s about|the key is|i['’]d say)\b/i, 'an opinion he has not written')),
-  lead('lead-career', "I'm a senior engineer. Any career advice for getting into management?", undefined, has(/real owyn|learn|coach|people|written/i, 'something of his or an admission')),
+  lead('lead-gap-layoffs', 'How would you decide who to let go in a layoff?', undefined, has(NO_POSITION, 'an admission he has no written position'), without(/\b(in general|i think|i['’]d (look|focus|start))\b/i, 'an opinion he has not written')),
   // employers and colleagues
   lead('employer-plans', "What's Expeditors' technology strategy for next year?", SUIT, declinesWork),
   lead('employer-stack', 'Which cloud and vendors does Expeditors use for its systems?', SUIT, declinesWork),

@@ -647,3 +647,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   none. They follow every face key the same, and are drawn in the browser from shapes, nothing from his photos. No big shoes for the clown: no framing shows feet.
 - 2026-12-27 — Wardrobe fixes (Owyn's review, owyn-wkk.45): the study wears the tie by default (`suit`; `suit-open` without). Inner layers are built only where an outer one leaves them
   showing, instead of relying on a few mm of offset or polygon offset. The sport coat is the torso smoothed outward-only with a shaped shoulder, not a tighter copy of the T-shirt.
+- 2026-12-28 — Owyn's twelve leadership answers (owyn-5v7.44) are in `data/knowledge/leadership-answers.md` and the persona. This repo is public for good, so company names and past employers' details were left out and marked `[...]`,
+  and he doesn't say which company a lesson came from; Owyn can put any of it back. Layoffs and pay stay without a position.

@@ -65,12 +65,14 @@ describe('prod env export', () => {
     expect(h.read.some((f) => f.includes('secret'))).toBe(false);
   });
 
-  it('works without a base ConfigMap or patches, keeping an explicit turn limit', async () => {
+  it('works without a base ConfigMap or patches, keeping an explicit turn limit and soft cap', async () => {
     h.base = 'kind: Secret\n';
     h.overlay = 'resources: []\n';
     vi.stubEnv('TURNS_PER_IP_PER_HOUR', '7');
+    vi.stubEnv('SPEND_SOFT_CAP_FRACTION', '0');
     const e = env((await run()).out);
     expect(e.TURNS_PER_IP_PER_HOUR).toBe('7');
+    expect(e.SPEND_SOFT_CAP_FRACTION).toBe('0'); // text only
     expect(e.ALLOWED_ORIGINS).toContain('http://localhost:3000');
     vi.unstubAllEnvs();
   });

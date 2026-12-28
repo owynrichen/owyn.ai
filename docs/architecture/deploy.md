@@ -130,6 +130,7 @@ Local run with the real services and exactly the prod settings, without writing 
 
 ```bash
 npm run server:prod                  # port 3000 (watch mode); PORT=3100 npm run server:prod for another port
+SPEND_SOFT_CAP_FRACTION=0 npm run server:prod   # text only: no paid speech, for evals
 npm run dev                          # Vite on :5173, proxies /api and /ws
 ```
 
