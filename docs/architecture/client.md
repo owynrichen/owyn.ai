@@ -38,6 +38,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `scenedebug/` | Scene presets (the default scene), rooms and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
+| `tsl/` | Node materials for WebGPURenderer, a partial port not used by the page yet ([WebGPU port](#webgpu-port-srctsl)). |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
@@ -1023,6 +1024,44 @@ textures, re-binds the eyes, morphs and hair, and re-frames; a failed load keeps
 i.e. the hair cards): with the renderer's MSAA this gives soft strand edges without sorted blending, so
 overlapping cards have no order artefacts; in v2 a soft edge pass is added on top (see Hair). Eyes use `KHR_materials_clearcoat` (MeshPhysicalMaterial) as the
 cornea for catchlights. The skin is replaced at load by the v2 skin material (below).
+
+### WebGPU port (`src/tsl/`)
+
+The page renders with WebGL. three's `WebGPURenderer` ignores `onBeforeCompile` and refuses `ShaderMaterial`, so every
+patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in the page imports `src/tsl/` yet**; only
+the parity tool does, so the visitor's bundle is unchanged.
+
+`nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`), so both paths choose materials the same way. Custom lighting is
+`OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
+to a ported GLSL patch needs the same change in its twin.
+
+| Patch | State |
+| --- | --- |
+| AO bake (`patchAo`), eyeball shading (`eyes.ts`), teeth/gums/tongue (`oral.ts`), garment weave (`wear.ts`) | ported |
+| skin, wrinkles, lip line (owyn-9ah.127) | not yet |
+| hair cards, long hair, brows, beard shells (owyn-9ah.128) | not yet |
+| beard strands (owyn-9ah.129) | not yet |
+| paint, dirt, grime overlays (owyn-9ah.130) | not yet |
+| camera environment, rooms, fire, show, props, leg shadow, pull heat (owyn-9ah.131) | not yet |
+| `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
+
+**Parity** (`npx tsx tools/webgpu/parity.ts`): each ported material in Chrome on the dev Mac, `WebGLRenderer` against
+`WebGPURenderer` on its WebGPU and WebGL2 backends; the head has no photo textures and clay skin. Numbers are the mean
+difference in levels (0-255) on the material's pixels (2026-12-28). "Floor" is the same scene with the patch removed on
+both sides: what the two renderers differ by anyway (shadows mostly).
+
+| Material, tier | WebGPU | WebGL2 backend | Floor | Without the port |
+| --- | --- | --- | --- | --- |
+| eyes, high / low | 5.3 / 1.6 | 4.9 / 1.0 | 5.4 / 2.1 | 31 / 32 |
+| teeth and tongue, high / low | 1.6 / 0.7 | 0.4 / 0.4 | 1.0 / 0.9 | 103 / 99 |
+| hopsack | 1.7 | 1.3 | 1.7 | 1.8 |
+| flannel | 4.7 | 4.2 | 4.9 | 18 |
+| velvet | 1.2 | 0.6 | 1.1 | 1.1 |
+| leather and fur | 3.8 | 3.4 | 3.9 | 6.7 |
+
+The tool also times each path, but only on that one material's scene and with different GPU waits per backend, on a
+busy machine: no frame-time claim comes from it (owyn-9ah.132 measures the page).
 
 ### Skin shading and lighting
 

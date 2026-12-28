@@ -12,8 +12,8 @@ import * as THREE from 'three';
 
 export type EyeFeatures = { eyeocc: boolean; tear: boolean; eyeedge: boolean };
 
-const BINS = 13; // samples across the eye opening
-const AZ = 0.85; // rad: half the azimuth range sampled (the opening is narrower; the corners close it)
+export const BINS = 13; // samples across the eye opening
+export const AZ = 0.85; // rad: half the azimuth range sampled (the opening is narrower; the corners close it)
 
 type Margin = { upper: number[]; lower: number[]; gap: number[] }; // gap: rest opening per bin (rad) // head vertex index per bin (-1: none)
 
@@ -155,6 +155,7 @@ function patchEye(m: THREE.Material, uniforms: Record<string, THREE.IUniform>) {
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${EYE_FRAGMENT}`);
   };
   m.customProgramCacheKey = () => prevKey() + '|eye-occ-2';
+  m.userData.eye = uniforms; // for the node material (src/tsl/)
   m.needsUpdate = true;
 }
 

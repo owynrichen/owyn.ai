@@ -54,7 +54,7 @@ export async function loadPieces(wear: Wear, body: boolean, legs = false): Promi
 export const extrasOf = (p: Piece) => p.scene.userData as Extras;
 
 /** the fabric of a material named `<fabric>:<what>` */
-const FABRIC: Record<string, { map?: string; tile: number; bump: number }> = {
+export const FABRIC: Record<string, { map?: string; tile: number; bump: number }> = {
   wool: { map: 'wool', tile: 0.09, bump: 0.8 },
   linen: { map: 'linen', tile: 0.08, bump: 0.6 },
   velvet: { map: 'velvet', tile: 0.12, bump: 0.5 },
@@ -68,7 +68,7 @@ const FABRIC: Record<string, { map?: string; tile: number; bump: number }> = {
   silk: { map: 'linen', tile: 0.03, bump: 0.3 },
 };
 const maps = new Map<string, THREE.Texture>();
-const weave = (name: string) => {
+export const weave = (name: string) => {
   let t = maps.get(name);
   if (!t) {
     t = new THREE.TextureLoader().load(asset(`/textures/fabric/${name}.webp`));
@@ -135,6 +135,7 @@ export function fabric(m: THREE.MeshStandardMaterial, scale: number) {
       );
   };
   m.customProgramCacheKey = () => `owyn-fabric-${kind}`;
+  m.userData.fabric = { kind, scale }; // for the node material (src/tsl/)
   return m;
 }
 

@@ -10,7 +10,7 @@ const ATTR = '_mouth';
 
 export const isOral = (m: THREE.Mesh) => /^(teeth|tongue)/.test(m.name) && !!m.geometry.getAttribute(ATTR);
 
-const TILE_MM = 7;
+export const TILE_MM = 7;
 let tile: THREE.DataTexture | null = null;
 
 /** Tileable papillae: RG = normal, B = height, A = the sparse round (redder) ones. Also used, faintly, as gum stippling. */
@@ -125,6 +125,7 @@ vOralAo = aoBake;`);
   };
   m.customProgramCacheKey = () => 'oral:' + Object.keys(defines).sort().join(',');
   m.userData.oral = uniforms;
+  m.userData.oralParts = { tongue, detail: f.detail, sss: f.sss, ao: f.ao }; // for the node material (src/tsl/)
   return m;
 }
 

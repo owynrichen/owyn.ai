@@ -246,7 +246,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Pre-baked clips are timed offline from MFA**; live replies only correct word boundaries and snap onsets to the
   loudness envelope (no server-side aligner: latency and CPU for little gain).
 
-
 ## 2026-12-23: mouth keys for lip-sync (owyn-vwb.11)
 
 - **Applied to the base mesh before the hair step**, not to a finished head: beard, moustache and mouth bag then follow
@@ -397,7 +396,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Voice moves only a little** from his saved settings, so it still sounds like him.
 - **The crisis wording doesn't depend on the label**: it is in the `general` lines of every turn, because both readers
   miss some indirect phrasing ("giving my things away"), and distress is remembered for the rest of the session.
-
 
 ## 2026-12-24: the upper face is rebuilt as code, with wrinkles in the shader (owyn-vwb.25)
 
@@ -695,3 +693,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-28 (owyn-5v7.34): mirror mode is off by default and never remembered between visits (like the camera toggle). It
   layers like a library expression so lip-sync keeps the mouth, and uses per-key limits rather than calibrating to the
   visitor's face.
+
+## 2026-12-28: WebGPU port, material by material (owyn-9ah.49)
+
+- The GLSL patches stay the live path. TSL twins go in `src/tsl/` and are picked by tags the patches leave in
+  `material.userData`, so material choice and uniform inputs aren't written twice. A twin and its patch change together.
+- No `?renderer=webgpu` until skin and hair are ported (owyn-9ah.132): with them missing the page would draw something
+  that isn't him, and strands, whose vertex shader is the patch, would be garbage.
+- Parity is judged against the "floor", the two renderers' difference with the patch removed on both sides, not against zero.

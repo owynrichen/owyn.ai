@@ -618,5 +618,6 @@ export function patchAo(m: THREE.Material, direct = 0.4) {
     );
   };
   m.customProgramCacheKey = () => prevKey() + '|ao-bake:' + direct + m.type;
+  m.userData.aoDirect = direct; // for the node material (src/tsl/)
   m.needsUpdate = true;
 }

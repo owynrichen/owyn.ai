@@ -83,8 +83,9 @@ function nameLights(lights: Record<string, THREE.Light>) {
   for (const [name, l] of Object.entries(lights)) l.name = name;
 }
 
-export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene, version: SkinVersion, tone?: ToneMap): Lighting {
-  const pmrem = new THREE.PMREMGenerator(renderer);
+/** `makePmrem`: WebGPURenderer has a generator of its own (three/webgpu). */
+export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene, version: SkinVersion, tone?: ToneMap, makePmrem = (r: THREE.WebGLRenderer) => new THREE.PMREMGenerator(r)): Lighting {
+  const pmrem = makePmrem(renderer);
   if (version === 'v1') {
     renderer.toneMapping = TONE[tone ?? 'agx'];
     renderer.toneMappingExposure = 1.05;
