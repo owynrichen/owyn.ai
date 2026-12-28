@@ -51,11 +51,13 @@ describe('poses', () => {
 describe('props', () => {
   it('stand on the floor, the drum under its fire', () => {
     for (const [id, make] of Object.entries(PROPS)) {
+      // (what he holds is made about his hand)
+      if (['palette', 'brush'].includes(id)) continue;
       const box = new THREE.Box3().setFromObject(make().group.children[0]!);
       expect(box.min.y, id).toBeGreaterThan(-0.05);
     }
     expect(ROOMS.bridge!.fireDrawn).toBe(false);
-    const [x, z] = POSE_DEFS.bridge!.props![0]!.at;
+    const [x, z] = POSE_DEFS.bridge!.props![0]!.at!;
     expect([x, z]).toEqual([ROOMS.bridge!.fire![0], expect.closeTo(ROOMS.bridge!.fire![2]!, 0)]);
     expect(ROOMS.bridge!.fire![1]! - ROOMS.bridge!.floor).toBeCloseTo(DRUM_TOP, 2);
   });

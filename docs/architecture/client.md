@@ -568,7 +568,7 @@ same in every pose.
 | `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
-| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair, the study's armchair), sharp on the pose's floor, shown wider than `bust`; `rub` warms his hands |
+| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair, the study's armchair, the music studio's stool and mixing desk, the painter's easel); a prop with `hand` follows that hand's bones (the brush turns with it, the palette is `level`), sharp on the pose's floor, shown wider than `bust`; `rub` warms his hands |
 | `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
 
 Every pose also lifts the shoulders a little with a slow breath. In `bust` only the trunk and head part applies, without

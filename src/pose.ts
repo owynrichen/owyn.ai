@@ -35,8 +35,11 @@ export type PoseDef = {
   sway?: number;
   /** a bow when the horn honks */
   bow?: boolean;
-  /** things he touches or stands at (src/props.ts): where they stand, metres from under his eyes (x to his left, z to the viewer), and degrees turned */
-  props?: Array<{ id: string; at: [number, number]; turn?: number }>;
+  /**
+   * things he touches, stands at or holds (src/props.ts). Standing ones: where, metres from under his eyes (x to his left, z to
+   * the viewer), and degrees turned. With `hand`, the thing is in that hand; a level one is turned by `turn` and `tilt`.
+   */
+  props?: Array<{ id: string; at?: [number, number]; turn?: number; tilt?: number; hand?: 'left' | 'right' }>;
   /** degrees he leans forward while the visitor talks */
   listen?: number;
   /** he rubs his hands now and then when he isn't talking */

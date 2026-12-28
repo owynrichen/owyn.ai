@@ -4,7 +4,7 @@
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import { PROPS, type Prop } from './props';
 import { seatMesh } from './seat';
-import { shortBone } from './rig';
+import { bone, shortBone } from './rig';
 import { PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
 import { asset } from './assets';
 import * as THREE from 'three';
@@ -246,6 +246,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const props = new THREE.Group();
   props.name = 'props';
   let things: Prop[] = [];
+  let inHand: Array<{ thing: Prop; side: 'L' | 'R' }> = [];
   scene.add(props);
   let screenHeight = opts.screenHeight ?? 144;
   /** face mm from the eyes to the floor he stands on by his shoes, and to the floor of the pose */
@@ -461,6 +462,20 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     legs = null;
   }
 
+  /** What he holds goes where his hand is: in the palm, and (unless it is held level) turned with it. */
+  const grip = { wrist: new THREE.Vector3(), knuckle: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), basis: new THREE.Matrix4() };
+  function holdThings() {
+    for (const { thing, side } of inHand) {
+      const at = (name: string, into: THREE.Vector3) => body?.skeleton.bones.find((b) => b.name === bone(name + side))?.getWorldPosition(into);
+      const { wrist, knuckle, x, y, z, basis } = grip;
+      if (!at('hand', wrist) || !at('middle1', knuckle) || !at('index1', x) || !at('pinky1', z)) continue;
+      y.subVectors(knuckle, wrist).normalize();
+      x.sub(z).addScaledVector(y, -x.dot(y)).normalize();
+      thing.group.position.copy(props.worldToLocal(wrist.lerp(knuckle, 0.6)));
+      if (!thing.level) thing.group.quaternion.setFromRotationMatrix(basis.makeBasis(x, y, z.crossVectors(x, y)));
+    }
+  }
+
   /** Seated, what hangs below his hips goes with his thighs (src/seat.ts). */
   function seatHems() {
     const b = body;
@@ -494,11 +509,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       t.group.removeFromParent();
       disposeModel(t.group);
     }
-    things = (posed?.props ?? []).flatMap(({ id, at, turn = 0 }) => {
+    inHand = [];
+    things = (posed?.props ?? []).flatMap(({ id, at = [0, 0], turn = 0, tilt = 0, hand }) => {
       const t = PROPS[id]?.();
       if (!t) return [];
       t.group.position.set(at[0], 0, at[1]);
-      t.group.rotation.y = THREE.MathUtils.degToRad(turn);
+      t.group.rotation.set(THREE.MathUtils.degToRad(tilt), THREE.MathUtils.degToRad(turn), 0);
+      if (hand) inHand.push({ thing: t, side: hand === 'left' ? 'L' : 'R' });
       props.add(t.group);
       return [t];
     });
@@ -1110,7 +1127,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     frameHook?.(dt);
     stepSway(dt, now / 1000);
     apply(dt);
-    if (props.visible) for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
+    if (props.visible) {
+      holdThings();
+      for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
+    }
     renderHook();
     renderer.render(scene, camera);
   });

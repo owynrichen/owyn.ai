@@ -111,6 +111,41 @@
       "palm": [-1, 0, 0],
       "shape": "open",
       "flare": 1.5
+    },
+    "desk": {
+      "at": [360, -632, 80],
+      "point": [0.15, -0.15, 1],
+      "palm": [0, -1, 0],
+      "shape": "relaxed",
+      "flare": 1.8
+    },
+    "fader": {
+      "at": [388, -630, 145],
+      "point": [0.2, -0.2, 1],
+      "palm": [0, -1, 0],
+      "shape": "pinch",
+      "flare": 1.8
+    },
+    "palette": {
+      "at": [215, -475, 205],
+      "point": [-0.6, 0.1, 0.8],
+      "palm": [0, 1, 0.25],
+      "shape": "relaxed",
+      "flare": 1.7
+    },
+    "brush": {
+      "at": [130, -415, 260],
+      "point": [-0.3, 0.35, 0.9],
+      "palm": [-0.85, -0.45, 0],
+      "shape": "pinch",
+      "flare": 1.6
+    },
+    "brush-low": {
+      "at": [220, -580, 160],
+      "point": [0, -0.5, 0.85],
+      "palm": [-0.95, -0.2, 0],
+      "shape": "pinch",
+      "flare": 1.5
     }
   },
   "poses": {
@@ -247,6 +282,92 @@
         {
           "id": "armchair",
           "at": [0, -0.1]
+        }
+      ]
+    },
+    "musicstudio": {
+      "label": "perched on a stool by the mixing desk",
+      "eye": 1.4,
+      "turn": 16,
+      "pitch": 3,
+      "roll": -3,
+      "listen": 6,
+      "tip": -2,
+      "sway": 1.2,
+      "gesture": 0.9,
+      "feet": [
+        {
+          "out": 0.02,
+          "fwd": 0.22,
+          "lift": 0.2,
+          "turn": 10
+        },
+        {
+          "out": 0.03,
+          "fwd": 0.36,
+          "turn": 18
+        }
+      ],
+      "rests": [
+        ["desk", "thigh"],
+        ["fader", "lap"],
+        ["desk", "lap"],
+        ["desk", "thigh"]
+      ],
+      "held": [true, false],
+      "props": [
+        {
+          "id": "stool",
+          "at": [0, -0.13]
+        },
+        {
+          "id": "desk",
+          "at": [0.54, 0.02],
+          "turn": -8
+        }
+      ]
+    },
+    "rembrandt": {
+      "label": "painter at the easel",
+      "turn": 18,
+      "pitch": 1,
+      "nod": 2,
+      "tip": 2,
+      "sway": 1,
+      "gesture": 0.85,
+      "feet": [
+        {
+          "out": 0.04,
+          "fwd": 0.1,
+          "turn": 20
+        },
+        {
+          "out": 0.04,
+          "fwd": -0.06,
+          "turn": 30
+        }
+      ],
+      "rests": [
+        ["palette", "brush"],
+        ["palette", "brush"],
+        ["palette", "brush-low"]
+      ],
+      "held": [true, false],
+      "props": [
+        {
+          "id": "easel",
+          "at": [-0.62, 0.1],
+          "turn": -55
+        },
+        {
+          "id": "palette",
+          "hand": "left",
+          "tilt": -62,
+          "turn": -10
+        },
+        {
+          "id": "brush",
+          "hand": "right"
         }
       ]
     }

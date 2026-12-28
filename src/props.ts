@@ -9,6 +9,8 @@ export type Prop = {
   group: THREE.Group;
   /** how far it reaches from where it stands, for the shadows */
   radius: number;
+  /** held in the hand it is given to, not turning with it: it stays the way its def turns it */
+  level?: boolean;
   /** per frame, where something on it moves; `height`: of the picture drawn, pixels */
   update?(t: number, height: number, still: boolean): void;
 };
@@ -145,4 +147,108 @@ function armchair(): Prop {
   return { group, radius: 0.45 };
 }
 
-export const PROPS: Record<string, () => Prop> = { drum, 'state-chair': stateChair, armchair };
+/** how high the stool's seat is, under a man perched with his eyes at 1.4 m, and the mixing desk's top */
+export const STOOL = 0.62, DESK = 0.7;
+
+/** A plain wooden stool with a rung for one foot. */
+function stool(): Prop {
+  const group = new THREE.Group();
+  const wood = std('#6a4020', 0.5);
+  mesh(group, lathe([[0.001, 0], [0.165, 0], [0.18, 0.02], [0.17, 0.045], [0.001, 0.05]]), std('#241c18', 0.8), [0, STOOL - 0.05, 0]);
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    const foot = new THREE.Vector3(0.19 * Math.cos(a), 0, 0.19 * Math.sin(a)), top = new THREE.Vector3(0.11 * Math.cos(a), STOOL - 0.05, 0.11 * Math.sin(a));
+    const leg = mesh(group, new THREE.CylinderGeometry(0.018, 0.022, foot.distanceTo(top), 10), wood);
+    leg.position.copy(foot).add(top).multiplyScalar(0.5);
+    leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.sub(foot).normalize());
+  }
+  mesh(group, new THREE.TorusGeometry(0.16, 0.012, 8, 32), wood, [0, 0.22, 0], [Math.PI / 2, 0, 0]);
+  shadow(group, 0.65, 0.65);
+  return { group, radius: 0.2 };
+}
+
+/** The corner of a mixing desk at his side: faders, knobs and lit meters. */
+function desk(): Prop {
+  const group = new THREE.Group();
+  const shell = std('#17181c', 0.5, 0.3), panel = std('#2a2c33', 0.45, 0.4), cap = std('#d8d4cc', 0.4), wood = std('#4a2c16', 0.45);
+  const top = DESK;
+  mesh(group, new THREE.BoxGeometry(0.4, 0.1, 0.72), shell, [0, top - 0.06, 0]);
+  mesh(group, new THREE.BoxGeometry(0.36, 0.012, 0.68), panel, [0, top - 0.006, 0]);
+  for (const z of [-0.375, 0.375]) mesh(group, new RoundedBoxGeometry(0.42, 0.13, 0.035, 3, 0.012), wood, [0, top - 0.055, z]);
+  for (const x of [-0.16, 0.16]) for (const z of [-0.31, 0.31]) mesh(group, new THREE.CylinderGeometry(0.016, 0.016, top - 0.11, 10), shell, [x, (top - 0.11) / 2, z]);
+  for (let i = 0; i < 8; i++) {
+    const z = -0.28 + 0.08 * i;
+    mesh(group, new THREE.BoxGeometry(0.15, 0.002, 0.008), shell, [0.04, top + 0.001, z]);
+    mesh(group, new THREE.BoxGeometry(0.02, 0.022, 0.034), cap, [0.01 + 0.05 * Math.sin(i * 2.3), top + 0.011, z]);
+    for (const x of [-0.085, -0.135]) mesh(group, new THREE.CylinderGeometry(0.012, 0.014, 0.022, 12), x < -0.1 ? std('#9a3020', 0.4) : cap, [x, top + 0.011, z]);
+  }
+  // the meter bridge along the far side, its lamps moving
+  mesh(group, new THREE.BoxGeometry(0.05, 0.09, 0.7), shell, [0.19, top + 0.03, 0]);
+  const lamps: THREE.MeshStandardMaterial[] = [];
+  for (let i = 0; i < 16; i++) {
+    const lamp = std('#101010', 0.4, 0, { emissive: i % 8 > 5 ? '#ff5020' : '#40ff70', emissiveIntensity: 0.2 });
+    lamps.push(lamp);
+    mesh(group, new THREE.BoxGeometry(0.006, 0.02, 0.028), lamp, [0.163, top + 0.045, -0.3 + 0.04 * i]);
+  }
+  shadow(group, 0.8, 1.1);
+  return {
+    group,
+    radius: 0.42,
+    update: (t, _h, still) => lamps.forEach((m, i) => (m.emissiveIntensity = !still && Math.sin(t * 3.1 + i * 1.7) + Math.sin(t * 7.3 + i) > 0.2 ? 1.4 : 0.2)),
+  };
+}
+
+/** A painter's easel with the canvas's painted side toward -z. */
+function easel(): Prop {
+  const group = new THREE.Group();
+  const oak = std('#5a3818', 0.55), linen = std('#b8a47c', 0.9), pine = std('#8a6a40', 0.7);
+  const rod = (a: [number, number, number], b: [number, number, number], r: number) => {
+    const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+    const m = mesh(group, new THREE.CylinderGeometry(r, r, from.distanceTo(to), 8), oak);
+    m.position.copy(from).add(to).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
+  };
+  for (const x of [-0.27, 0.27]) rod([x, 0, 0.03], [x * 0.25, 1.62, 0.03], 0.017);
+  rod([0, 0, 0.55], [0, 1.55, 0.05], 0.015);
+  mesh(group, new THREE.BoxGeometry(0.62, 0.035, 0.07), oak, [0, 0.78, 0]);
+  mesh(group, new THREE.BoxGeometry(0.5, 0.64, 0.012), linen, [0, 1.12, -0.012]);
+  // the stretcher he sees from behind
+  for (const y of [0.815, 1.12, 1.425]) mesh(group, new THREE.BoxGeometry(0.5, 0.04, 0.018), pine, [0, y, 0.004]);
+  for (const x of [-0.23, 0.23]) mesh(group, new THREE.BoxGeometry(0.04, 0.64, 0.018), pine, [x, 1.12, 0.004]);
+  // what is on it so far
+  for (const [x, y, w, h, c] of [[0, 1.08, 0.3, 0.42, '#3a2010'], [0.02, 1.2, 0.13, 0.17, '#a87850'], [-0.02, 0.98, 0.2, 0.2, '#1c1410']] as const)
+    mesh(group, new THREE.CircleGeometry(0.5, 24), std(c, 0.6), [x, y, -0.019 - h * 0.002], [0, Math.PI, 0]).scale.set(w, h, 1);
+  shadow(group, 0.8, 0.8, 0.6);
+  return { group, radius: 0.4 };
+}
+
+/** The painter's palette, flat in x y, its paints toward +z; the thumb end at the origin. */
+function palette(): Prop {
+  const group = new THREE.Group();
+  const s = new THREE.Shape();
+  s.absellipse(0.06, 0, 0.15, 0.11, 0, 2 * Math.PI);
+  const hole = new THREE.Path();
+  hole.absellipse(-0.035, -0.025, 0.018, 0.024, 0, 2 * Math.PI, true);
+  s.holes.push(hole);
+  mesh(group, new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false, curveSegments: 32 }).translate(0.03, 0.02, 0.042), std('#8a5a28', 0.45));
+  for (const [i, c] of ['#e8e0d0', '#d8a020', '#a82818', '#5a2410', '#24502c', '#1c2c60', '#100c0a'].entries()) {
+    const a = 0.35 + i * 0.4;
+    mesh(group, new THREE.SphereGeometry(0.016, 10, 8), std(c, 0.3), [0.09 + 0.115 * Math.cos(a), 0.02 + 0.08 * Math.sin(a), 0.05]).scale.z = 0.4;
+  }
+  return { group, radius: 0.2, level: true };
+}
+
+/** The brush, in the frame of a right hand (x: little finger to forefinger, y: along the fingers, z: out of the palm). */
+function brush(): Prop {
+  const group = new THREE.Group();
+  const shaft = new THREE.Group();
+  mesh(shaft, new THREE.CylinderGeometry(0.0055, 0.0035, 0.27, 8), std('#6a2410', 0.3), [0, 0.035, 0]);
+  mesh(shaft, new THREE.CylinderGeometry(0.0065, 0.0065, 0.03, 8), std('#c8c8c8', 0.3, 0.9), [0, 0.185, 0]);
+  mesh(shaft, new THREE.ConeGeometry(0.008, 0.035, 8), std('#a82818', 0.5), [0, 0.217, 0]);
+  shaft.position.set(0.02, 0.01, 0.018);
+  shaft.rotation.z = -0.85;
+  group.add(shaft);
+  return { group, radius: 0.2 };
+}
+
+export const PROPS: Record<string, () => Prop> = { drum, 'state-chair': stateChair, armchair, stool, desk, easel, palette, brush };
