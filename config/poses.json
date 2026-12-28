@@ -146,6 +146,13 @@
       "palm": [-0.95, -0.2, 0],
       "shape": "pinch",
       "flare": 1.5
+    },
+    "wing": {
+      "at": [470, -495, -80],
+      "point": [0.1, -0.7, 0.7],
+      "palm": [-0.8, -0.2, -0.5],
+      "shape": "relaxed",
+      "flare": 2.8
     }
   },
   "poses": {
@@ -368,6 +375,41 @@
         {
           "id": "brush",
           "hand": "right"
+        }
+      ]
+    },
+    "hangar": {
+      "label": "leaning back on the wing",
+      "turn": 16,
+      "pitch": -5,
+      "roll": -3,
+      "nod": 1,
+      "sway": 0.6,
+      "gesture": 0.9,
+      "feet": [
+        {
+          "out": -0.2,
+          "fwd": 0.2,
+          "turn": -4,
+          "heel": 0.3
+        },
+        {
+          "out": -0.02,
+          "fwd": 0.12,
+          "turn": 14
+        }
+      ],
+      "rests": [
+        ["wing", "hang"],
+        ["wing", "pocket"],
+        ["wing", "hang"]
+      ],
+      "held": [true, false],
+      "props": [
+        {
+          "id": "plane",
+          "at": [0.3, -0.17],
+          "turn": 12
         }
       ]
     }

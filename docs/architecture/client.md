@@ -568,7 +568,7 @@ same in every pose.
 | `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
-| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair, the study's armchair, the music studio's stool and mixing desk, the painter's easel); a prop with `hand` follows that hand's bones (the brush turns with it, the palette is `level`), sharp on the pose's floor, shown wider than `bust`; `rub` warms his hands |
+| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair, the study's armchair, the music studio's stool and mixing desk, the painter's easel, and his plane, loaded from `public/scenes/props/plane.glb`); a prop with `hand` follows that hand's bones (the brush turns with it, the palette is `level`), sharp on the pose's floor, shown wider than `bust` (the plane, which was part of the set, in `bust` too); `rub` warms his hands |
 | `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
 
 Every pose also lifts the shoulders a little with a slow breath. In `bust` only the trunk and head part applies, without
@@ -1512,7 +1512,7 @@ default is unchanged. The body under him is the same in every scene (see [Body](
 | `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, a side table with a lamp, curtain | 250 KB mesh + 320 KB atlas |
 | `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
 | `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains | 160 KB mesh + 200 KB atlas |
-| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 260 KB atlas |
+| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end; N563VW ([the plane](../art/plane.md)) is the pose's prop | 160 KB mesh + 220 KB atlas |
 | `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, firelight, wet ground, the city's lights | 70 KB mesh + 140 KB atlas + 360 KB HDRI |
 | `circus` | `circus` (`circus_arena`) | a big top: striped canvas sloping up to the king pole, a marquee arch, the ring curb and sawdust, seats and an audience in the dark, a trapeze and aerial rings, a podium; a running light show | 130 KB mesh + 280 KB atlas + 100 KB HDRI |
 

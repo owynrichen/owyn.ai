@@ -13,5 +13,6 @@ hangar.webp, hangar.glb        HDRI small_hangar_02; models metal_tool_chest, ba
                                wooden_crate_02, old_tyre. The plane is Owyn's Piper PA-32-260 N563VW, modelled for
                                owyn.ai from published dimensions (tools/blender/plane_pa32.py; docs/art/plane.md): no
                                third-party model, drawing or photo pixels.
+../props/plane.glb               the same plane by itself, sharp beside him in the hangar (its own model, no third parties)
 bridge.webp, bridge.glb        HDRI night_bridge; models wooden_crate_02
 circus.webp, circus.glb        HDRI circus_arena; no third-party models

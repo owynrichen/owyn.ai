@@ -25,8 +25,8 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
-- Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio and
-  Rembrandt, and life-size kiosk framing; next the hangar.
+- Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,
+  Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
 - Third body round (owyn-wkk.62): the shoulders move with the arms, hands 8 % smaller, a Mixamo-named skeleton with a
   clip loader ([body spec](art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)); waiting for Owyn's review.
 - Owyn's first review of arms and legs is in (owyn-wkk.57): wider arms, straighter wrists, weight shifts and small steps,

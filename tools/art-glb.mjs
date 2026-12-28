@@ -5,6 +5,7 @@
 //   node tools/art-glb.mjs check <file.glb>                        list meshes/targets, verify the 67 required names
 //   node tools/art-glb.mjs room  <dir> <out>                       a room of tools/blender/rooms.py: <dir>/room.raw.glb ->
 //                                                                  <out>.glb (meshopt), <dir>/atlas.png -> <out>.webp (cwebp)
+//   node tools/art-glb.mjs prop  <in.glb> <out.glb>                a prop with plain materials: joined, meshopt
 // gltf-transform and meshoptimizer aren't repo deps: point GLTF_TRANSFORM_DIR at a folder where
 // `npm i @gltf-transform/core@4 @gltf-transform/extensions@4 @gltf-transform/functions@4 meshoptimizer` was run.
 import { execFileSync } from 'node:child_process';
@@ -69,6 +70,12 @@ if (cmd === 'fix') {
   await io.write(`${out}.glb`, doc);
   execFileSync('cwebp', ['-quiet', '-q', '82', path.join(file, 'atlas.png'), '-o', `${out}.webp`]);
   console.log(`wrote ${out}.glb and ${out}.webp`);
+} else if (cmd === 'prop') {
+  // a plain-material thing to stand beside him (src/props.ts): <dir>/<name>.raw.glb -> <out>.glb
+  const { dedup, join, meshopt, weld } = await load('@gltf-transform/functions');
+  await doc.transform(dedup(), join(), weld(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  await io.write(out, doc);
+  console.log(`wrote ${out}`);
 } else if (cmd === 'check') {
   let ok = true;
   for (const m of root.listMeshes()) {

@@ -499,7 +499,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   /** The pose's things, on its floor, where the picture shows more than his face. */
   function placeProps() {
-    props.visible = framing !== 'bust' && !!body;
+    props.visible = !!body;
+    for (const t of things) t.group.visible = framing !== 'bust' || !!t.always;
     props.position.set(eyeMid.x, eyeMid.y + floorMm * unitNow, eyeMid.z);
     props.scale.setScalar(unitNow * 1000);
   }

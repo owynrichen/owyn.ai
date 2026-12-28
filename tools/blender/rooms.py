@@ -714,23 +714,6 @@ def royal():
 
 # ---- the hangar, with N563VW (owyn-wkk.24) ----
 
-def aircraft(loc, heading):
-    """his Cherokee Six as tools/blender/plane_pa32.py built it, copied in; its painted-on shadow is left out"""
-    with bpy.data.libraries.load(f"{SHARE}/source/plane-pa32-scene.blend") as (have, want):
-        want.objects = [n for n in have.objects if n.startswith("plane-") and n != "plane-cam"]
-    pivot = link(bpy.data.objects.new("n563vw", None))
-    pivot.location = loc
-    pivot.rotation_euler = (0, 0, math.radians(-heading))
-    for o in want.objects:
-        link(o)
-        if not o.parent:
-            o.parent = pivot
-        if o.type == "MESH":
-            for m in o.data.materials:
-                # many of its faces are wound either way: the bake turns them to the camera
-                m["texel"], m["face_camera"] = 3.0, True
-
-
 def texel(m, k):
     """how much of the atlas a material's surfaces get, against their size"""
     m["texel"] = k
@@ -822,7 +805,7 @@ def hangar():
     box("locker", (1.5, 0.5, 1.9), (-8.6, 24.0, floor_z + 0.95), red, bevel=0.03)
     for i in range(3):
         place("old_tyre", (-3.2 - i * 0.08, 20.0, floor_z + i * 0.19), height=0.2, turn=i * 47, tris=900)
-    aircraft((3.5, 18.0, floor_z), 72)
+    # (the plane is the page's, sharp and beside him: src/props.ts)
     light("door", "AREA", (4, back - 0.6, floor_z + 2.8), 900, "e4eeff", size=6, aim=(2, 8, floor_z))
     light("key", "AREA", (-5, 7, floor_z + 4.6), 420, "ffe6c8", size=2.5, aim=(3, 15, floor_z + 1))
     light("plane-fill", "AREA", (1.5, 10.5, 1.2), 110, "fff6ec", size=3, aim=(4, 18, floor_z + 1.3))

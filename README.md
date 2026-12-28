@@ -22,7 +22,8 @@ Live at <https://owyn.ai>.
   ([tools](docs/architecture/tools.md)).
 
 **The face**
-- Optional [rooms](docs/architecture/client.md#rooms) behind the head (`?preset=musicstudio|study|hangar|rembrandt|royal|bridge|circus`), modelled and light-baked in Blender (the hangar with a [model of his plane](docs/art/plane.md)), lit to match an HDRI, with a little parallax.
+- Optional [rooms](docs/architecture/client.md#rooms) behind the head (`?preset=musicstudio|study|hangar|rembrandt|royal|bridge|circus`), modelled and light-baked in Blender (in the hangar he leans on a [model of his plane](docs/art/plane.md)), lit to match an HDRI, with a little parallax.
+- [A pose per room](docs/art/scene-poses.md): he sits in the study, warms his hands at the bridge's fire, paints at an easel, with the things he touches.
 - `?framing=waist|knees|full` shows more of him, up to head to foot on the room's floor, with trousers and shoes for each outfit; he shifts his weight and talks with his hands, gestures that follow the reply's stresses and words ([client](docs/architecture/client.md#framing)). The skeleton is Mixamo's, and `?clip=` plays an animation clip under the
   gestures ([clips](docs/architecture/client.md#skeleton-and-clips-srcrigts-srcclipsts)).
 - A [wardrobe](docs/art/wardrobe.md): each room dresses him (suit in the study, flight jacket and aviators in the hangar, a wig for the state portrait, a clown in the circus with its running lights), or pick with `?outfit=`, `?hat=`, `?glasses=`, `?wig=`; `?outfit=clown` paints his face, and the bridge room leaves him sooty.

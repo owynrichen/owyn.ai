@@ -2,6 +2,8 @@
 // scene's lights. Built from code, so there is nothing to download. Sizes are scene metres (0.9 of life, as he is), y up from
 // the floor, +z toward the viewer.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Fire } from './scenedebug/fire';
 
@@ -11,6 +13,8 @@ export type Prop = {
   radius: number;
   /** held in the hand it is given to, not turning with it: it stays the way its def turns it */
   level?: boolean;
+  /** drawn in the close-up too: it is part of what is behind him */
+  always?: boolean;
   /** per frame, where something on it moves; `height`: of the picture drawn, pixels */
   update?(t: number, height: number, still: boolean): void;
 };
@@ -251,4 +255,29 @@ function brush(): Prop {
   return { group, radius: 0.2 };
 }
 
-export const PROPS: Record<string, () => Prop> = { drum, 'state-chair': stateChair, armchair, stool, desk, easel, palette, brush };
+/** where on the model he leans: metres out along its right wing, and its leading edge (tools/blender/plane_pa32.py) */
+const LEAN = { x: -3.9, z: 0.77, scale: 1.06, lift: 0.13 };
+
+/** His Cherokee Six (the hangar): the origin is the point of the wing's leading edge he leans on. */
+function plane(): Prop {
+  const group = new THREE.Group();
+  // (no plane on a failed load; he still stands there)
+  if (typeof document !== 'undefined')
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('/scenes/props/plane.glb', ({ scene }) => {
+      scene.scale.setScalar(LEAN.scale);
+      scene.position.set(-LEAN.x, 0, -LEAN.z).multiplyScalar(LEAN.scale).setY(LEAN.lift);
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+        // many of its faces are wound either way
+        if (m.isMesh) m.material.side = THREE.DoubleSide;
+      });
+      group.add(scene);
+    });
+  const under = new THREE.Group();
+  under.position.set(-LEAN.x, 0, -LEAN.z).multiplyScalar(LEAN.scale);
+  shadow(under, 5, 7, 0.45);
+  group.add(under);
+  return { group, radius: 0.5, always: true };
+}
+
+export const PROPS: Record<string, () => Prop> = { plane,  drum, 'state-chair': stateChair, armchair, stool, desk, easel, palette, brush };

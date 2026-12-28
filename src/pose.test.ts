@@ -52,7 +52,7 @@ describe('props', () => {
   it('stand on the floor, the drum under its fire', () => {
     for (const [id, make] of Object.entries(PROPS)) {
       // (what he holds is made about his hand)
-      if (['palette', 'brush'].includes(id)) continue;
+      if (['palette', 'brush', 'plane'].includes(id)) continue;
       const box = new THREE.Box3().setFromObject(make().group.children[0]!);
       expect(box.min.y, id).toBeGreaterThan(-0.05);
     }

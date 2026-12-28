@@ -43,8 +43,12 @@ Rebuild: copy both scripts to the share's `scripts/`, run them on the art PC wit
 
 ## In the room
 
-The hangar is a modelled [room](../architecture/client.md#rooms): `tools/blender/rooms.py` copies the plane's objects
-from `source/plane-pa32-scene.blend` into the set (leaving out its painted-on shadow) and bakes both into one mesh, so
-it has real contact shadows and the room's depth of field. Two things the bake corrects, which a double-sided render
-doesn't show: many of the plane's faces are wound inward (they are turned to the camera), and the far skin of the thin
-fin and wings is dropped, as it would flicker through.
+He leans on its right wing in the hangar ([scene poses](scene-poses.md#hangar-with-n563vw-bessie)), so the page draws it
+itself, sharp, beside him: `public/scenes/props/plane.glb` (230 KB), placed by `plane()` in `src/props.ts`, a little over
+his scale and lifted so the wing meets his elbow (its wheels are out of the picture). The hangar
+[room](../architecture/client.md#rooms) behind no longer contains it. Its faces are wound either way, so the page draws
+both sides.
+
+To rebuild: after the scripts above, export the `plane-*` meshes of the `plane-pa32` scene (not the shadow) as
+`rooms/plane/plane.raw.glb` on the share, then
+`node tools/art-glb.mjs prop <share>/rooms/plane/plane.raw.glb public/scenes/props/plane.glb`.

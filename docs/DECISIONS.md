@@ -691,3 +691,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   and leans about the neck (rotating trunk bones would tear the neck's ring), the floor comes up to a seated man, and
   feet and hands go to their places by IK. Turn plus sway stays within the neck's tested 25 degrees.
 - Base poses and clips come from CC0 libraries where one fits (Owyn); Mixamo's are not committed.
+- 2026-12-28 (owyn-wkk.63): contact props are drawn by the page, sharp, not baked into the blurred rooms: simple ones are built in code (`src/props.ts`), the plane is its own GLB; held ones follow the hand bones.
