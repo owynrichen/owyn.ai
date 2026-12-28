@@ -318,7 +318,9 @@ export function initApp(root: HTMLElement) {
   // a kiosk keeps its fixed calibration unless set otherwise
   const eyeContact = device.camera && (!device.kiosk || store.bool('kioskcal') === true);
   const scenes = !device.kiosk || store.bool('kioskscenes') === true;
-  const commandContext = { ...device, eyeContact, scenes };
+  // ?mirror=1 on a kiosk's address is the operator turning it on
+  const mirrorable = device.camera && (!device.kiosk || store.bool('kioskmirror') === true || store.bool('mirror') === true);
+  const commandContext = { ...device, eyeContact, scenes, mirror: mirrorable };
   listCommands(ui, { ...commandContext, vision: false });
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
 
@@ -477,6 +479,12 @@ export function initApp(root: HTMLElement) {
           fillers.cancel();
           if (m.command === 'camera_on') void cameraOnByVoice();
           else if (m.command === 'eye_contact') void calibrateByVoice();
+          else if (m.command === 'mirror_off') store.set('mirror', false);
+          else if (m.command === 'mirror_on') {
+            if (!mirrorable) break;
+            store.set('mirror', true);
+            void cameraOnByVoice();
+          }
           else if (m.command === 'scene') {
             if (scenes && m.change) void changeScene(m.change);
           } else if (m.command === 'camera_off') {
@@ -524,7 +532,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes });
+  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable });
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -879,7 +887,19 @@ export function initApp(root: HTMLElement) {
     void camera.start();
   });
   ui.cameraDismiss.addEventListener('click', () => (ui.cameraOffer.hidden = true));
+  camera.onExpression = (r, flipX) => avatar.mirror.feed(r, flipX);
+  const applyMirror = () => {
+    camera.mirroring = avatar.mirror.on = store.bool('mirror') === true;
+  };
+  applyMirror();
+  store.on('mirror', () => {
+    applyMirror();
+    // from the menu or the scene editor this runs in the click; by voice there is no gesture (cameraOnByVoice)
+    if (camera.mirroring && !camera.active && navigator.userActivation?.isActive) void camera.start();
+  });
   camera.onStatus = (s) => {
+    // turning the camera off ends the copying, so turning it on again doesn't resume it
+    if (s === 'off') store.set('mirror', false);
     lightCamera();
     if (s === 'on' || s === 'starting') ui.cameraOffer.hidden = true;
     reportCamera();
@@ -898,8 +918,8 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
   if (debug) Object.assign(window, { __owynGestures: avatar.gestures }); // tools/body/gestures.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
-  if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
-  if (camCfg.autoStart) void camera.autoStart();
+  if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv, __owynMirror: avatar.mirror }); // checks inject face boxes, bench the env
+  if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
 
   function startLooking() {
     allowPictures();

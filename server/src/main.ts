@@ -437,7 +437,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
   // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
-  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false };
+  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false };
   // until when the client may report that the room asked for didn't load (single use)
   let sceneUntil = 0;
   // until when the client may report the calibration it was asked for (single use); 0 = not asked
@@ -686,7 +686,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
-      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true };
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -1067,6 +1067,10 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           calibrationUntil = 0;
           send({ type: 'ui.command', command: 'camera_off' });
           return answer({ say: cameraState.on ? COMMAND_LINES.cameraStopped : COMMAND_LINES.cameraAlreadyOff });
+        }
+        if (intent === 'mirror_on' || intent === 'mirror_off') {
+          send({ type: 'ui.command', command: intent });
+          return answer({ say: intent === 'mirror_off' ? COMMAND_LINES.mirrorOff : cameraState.on || cameraState.granted ? COMMAND_LINES.mirrorOn : COMMAND_LINES.mirrorTap });
         }
         if (cameraState.on) return answer({ say: COMMAND_LINES.cameraAlreadyOn });
         send({ type: 'ui.command', command: 'camera_on' });

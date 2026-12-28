@@ -37,6 +37,23 @@ describe('voice commands', () => {
     expect(s.logs.join('\n')).not.toContain('stop looking');
   });
 
+  it('starts and stops copying for a client that can, without the LLM', async () => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    const c = await s.session({ device: { camera: true, mirror: true } });
+    let got = await c.turn('Copy me');
+    expect(command(got)).toEqual(['mirror_on']);
+    expect(said(got)).toBe(COMMAND_LINES.mirrorTap);
+    state(c, true, true);
+    expect(said(await c.turn('mirror me'))).toBe(COMMAND_LINES.mirrorOn);
+    got = await c.turn('stop copying');
+    expect(command(got)).toEqual(['mirror_off']);
+    expect(said(got)).toBe(COMMAND_LINES.mirrorOff);
+    expect(fakes.llmCalls).toHaveLength(0);
+    expect(s.logs.join('\n')).toContain('command mirror_off');
+    expect(command(await (await s.session(DEVICE)).turn('copy me'))).toEqual([]);
+  });
+
   it('works by voice too', async () => {
     const fakes = createFakes();
     fakes.transcribe = async () => 'Owyn, turn on your camera.';

@@ -418,7 +418,7 @@ with a link to [credits and sources](../CREDITS.md).
 
 The commands he responds to beyond conversation are one file, [`config/commands.json`](../../config/commands.json):
 id, phrases, what it does, `requires` (`camera` = the device has a camera API, `vision` = "what do you see?" works,
-`kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
+`mirror` = it can copy the visitor's face, `kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
 ([session-protocol.md](session-protocol.md#voice-commands)) and for About's "Voice commands" list, which shows only what
 works on this device.
 
@@ -429,6 +429,7 @@ works on this device.
   because a spoken command is no user gesture and iOS Safari and some Chrome setups refuse or drop the permission
   prompt without one. The tap opens the browser's own prompt; the "camera on" light and refusal help are as for the
   toggle.
+- **Mirror me** ("copy me", "mirror me", "stop copying"): [mirror mode](#mirror-mode), with the camera coming on as above.
 - **Camera off** ("turn off the camera", "stop looking"): at once. Not on the kiosk.
 - **Rooms** ("take me to the hangar", "let's go to the study", "under the bridge", "back to normal", "back to plain")
   and **what he wears** ("put on the suit", "dress as a clown", "take off the tie", "put your sunglasses on"), see
@@ -631,6 +632,33 @@ pointer drives it through `avatar.screenToWorld(ndcX, ndcY)` (a point on the vie
 after 2.5 s. When the camera is on and sees someone, the camera look-at drives it instead (pointer moves are ignored
 while it has a target).
 
+## Mirror mode
+
+He copies the visitor's face (`src/camera/mirror.ts`, owyn-5v7.34). Off by default; turned on by the "Mirror me"
+setting, `?mirror=1`, the scene editor's Expressions section, or [by voice](#voice-commands) ("copy me", "stop
+copying"). It lasts for the page view only (a `session` setting, never saved), starts the camera if needed (the usual
+notice and red dot), and turning the camera off ends it. On a kiosk, voice works only with `?kioskmirror=1`;
+`?mirror=1` in the kiosk's address also turns it on.
+
+- **Source**: the Face Landmarker that already runs in the camera worker, asked for blendshapes and the face's
+  transform while mirroring, on the person he is looking at (else the closest). One face: it searches for one only.
+- **As in a mirror**: left and right are swapped (the visitor's left smile is on his right), as are head turn and
+  tilt; `?camflip=0` (an image that is already mirrored) does neither.
+- **Kept in his likeness** (`LIMITS`, `HEAD_LIMITS`): per key, what a resting face reads is taken off, then a gain and
+  a ceiling; the head copies at most 15° of turn, 10° of nod and 11° of tilt, with the eyes staying on the visitor.
+  The nod is measured from where the chin sits at ease (a camera above or below the face), which follows slowly. Gaze
+  keys (`eyeLook*`) are not copied; lids only for a clear blink or wink, over his own blinks.
+- **Smoothing and speech**: eased (~90 ms, blinks ~35 ms), released 0.8 s after the face is lost. While he talks only
+  the mouth corners are copied (brows and eyes still are); it layers like a library expression, so lip-sync wins over
+  the mouth. **Reduced motion**: the face is copied, the head is not.
+- **Cost**: the landmarker runs at up to the detection rate, and at most half the time on a slow device, so finding
+  faces keeps going. Headless Chrome on a busy dev Mac: 70-130 ms a pass in the worker, detection 11 fps or more. Not
+  measured on phones.
+- **Privacy**: blendshapes and head angles go from the worker to the page and no further; nothing is sent, stored or
+  logged. The server only learns that the command was said.
+- **Check**: `npx tsx scripts/check-mirror.ts [url] [outDir]` plays clay renders of his own head to the page as its
+  camera. MediaPipe reads little of one-sided mouth shapes on clay; the wink and the head turns show the mirroring.
+
 ## Camera look-at (`src/camera/`)
 
 The face looks at the people in front of the screen. **Off by default**; it starts only after an explicit choice:
@@ -672,7 +700,7 @@ flowchart LR
   sent at 480 px with `mouths: true`, and the worker also runs the MediaPipe **Face Landmarker**
   (`public/camera/face_landmarker.task`, 3.7 MB, Apache-2.0, loaded on first use only, up to 3 faces). Only a face
   centre and one number per face come back: mouth openness, the inner-lip gap (landmarks 13-14) over face height
-  (10-152); no landmarks, no blendshapes. The estimator correlates that with the VAD (one mic, so over time):
+  (10-152); no landmarks, no blendshapes (those come back only in [mirror mode](#mirror-mode)). The estimator correlates that with the VAD (one mic, so over time):
   activity = the openness spread over 0.6 s; evidence rises when a mouth moves while the VAD hears speech, falls when
   it is still during speech or moves in silence (chewing, a silent laugh); score = evidence / 2 + activity during
   speech; a new speaker must lead for `?spkswitch=` (250 ms). Without mouth data (one face, `cammouth=0`, model

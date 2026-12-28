@@ -5,7 +5,7 @@ import { presetForRoom } from '../scenedebug/preset';
 import { ROOMS } from '../scenedebug/rooms';
 import { HATS, OUTFITS, WIGS } from '../wardrobe';
 
-const web: CommandContext = { camera: true, vision: false, kiosk: false, eyeContact: true, scenes: true };
+const web: CommandContext = { camera: true, vision: false, kiosk: false, eyeContact: true, scenes: true, mirror: true };
 
 describe('voice command intents', () => {
   it.each([
@@ -21,6 +21,11 @@ describe('voice command intents', () => {
     ['Okay, stop looking.', 'camera_off'],
     ['Will you stop looking at me now, thanks', 'camera_off'],
     ["Don't look at me", 'camera_off'],
+    ['Copy me!', 'mirror_on'],
+    ['Owyn, can you mirror me please?', 'mirror_on'],
+    ['Copy my face', 'mirror_on'],
+    ['Okay, stop copying.', 'mirror_off'],
+    ['Stop copying me now', 'mirror_off'],
     ['What can you do?', 'help'],
     ['What commands do you know?', 'help'],
     ['Help', 'help'],
@@ -29,6 +34,16 @@ describe('voice command intents', () => {
 
   it.each([
     'Do you have a camera?',
+    'Copy that.',
+    'Can you copy me on the email?',
+    'Do you mirror me?',
+    'Never copy me.',
+    "Don't copy me.",
+    'My brother likes to copy me.',
+    'Stop copying your homework.',
+    'Mirror mirror on the wall.',
+    'Tell me about mirrors.',
+    'Copy my expression of thanks to your team.',
     'Is your camera on?',
     'What camera do you use?',
     'How do I turn on the camera on my phone?',
@@ -49,9 +64,11 @@ describe('voice command intents', () => {
 
   it('offers only what works on the device and deployment', () => {
     const ids = (ctx: Partial<CommandContext>) => availableCommands({ ...web, ...ctx }).map((c) => c.id);
-    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'room', 'wear', 'drink', 'help', 'controls_show', 'controls_hide', 'interrupt']);
+    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'mirror_on', 'mirror_off', 'room', 'wear', 'drink', 'help', 'controls_show', 'controls_hide', 'interrupt']);
     expect(ids({ camera: false })).not.toContain('camera_on');
     expect(ids({ vision: true })).toContain('look');
+    expect(ids({ mirror: false })).not.toContain('mirror_on');
+    expect(ids({ camera: false })).not.toContain('mirror_on');
     expect(ids({ kiosk: true })).not.toContain('camera_off');
     expect(matchIntent('turn on your camera', { ...web, camera: false })).toBe(null);
     expect(matchIntent('turn off the camera', { ...web, kiosk: true })).toBe(null);

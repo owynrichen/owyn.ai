@@ -92,6 +92,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `?camera=` | Camera on at load | bool | off | reload | advanced | Starts the camera without the panel toggle (the installation). Visitors use the "Camera" switch above. |
+| `?mirror=` | Mirror me | bool | off | live | public | He copies your expression and head movement, worked out on this device; nothing is sent or stored. Turns the camera on. Also by voice: "copy me", "stop copying". Not remembered between visits. |
 | `?camfov=` | Camera field of view | number 20..150 (step 1, °) | auto | live | advanced | Horizontal FOV of the webcam (60). |
 | `?camx=` | Camera x | number -2..2 (step 0.005, m) | auto | live | advanced | Position from the screen centre, + right. Overrides the calibration. |
 | `?camy=` | Camera y | number -2..2 (step 0.005, m) | auto | live | advanced | + up (0.12). Overrides the calibration. |
@@ -217,5 +218,6 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?kiosk=` | Kiosk mode | bool | off | reload | advanced | Hides the cursor, blocks zoom, heartbeats to the local kiosk agent. |
 | `?kioskcal=` | Eye contact calibration by voice | bool | off | reload | advanced | Lets "look at me" recalibrate the camera position on the kiosk. Off: the kiosk keeps its fixed calibration. |
 | `?kioskscenes=` | Rooms and outfits by voice | bool | off | reload | advanced | Lets visitors at the kiosk say "take me to the hangar" or "put on the suit". A change lasts until the page reloads. |
+| `?kioskmirror=` | Mirror mode by voice | bool | off | reload | advanced | Lets visitors at the kiosk say "copy me". |
 | `?screenheight=` | Screen height (cm) | number 30..300 (step 1) | auto | live | advanced | The height of the picture on the screen, for the life-size framing. Auto: 144, a 65-inch screen on its side. |
 | `?kioskport=` | Kiosk agent port | number 1024..65535 (step 1) | auto | reload | advanced | On 127.0.0.1 (9333). |

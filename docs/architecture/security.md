@@ -197,8 +197,10 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
 - **Who's speaking** (`src/camera/speaker.ts`): with two or more faces in view, the same worker runs MediaPipe's
   Face Landmarker (self-hosted `/camera/face_landmarker.task`) on a few frames a second; it returns only each face's
   centre and how open its mouth is (one number). That number, over the last 0.6 s, against the local VAD, picks who
-  is talking so Owyn can look at them. No landmarks or blendshapes leave the worker; nothing is stored, sent or
+  is talking so Owyn can look at them. No landmarks leave the worker, and no blendshapes outside mirror mode; nothing is stored, sent or
   logged; it cannot tell who anyone is.
+- **Mirror mode** (`src/camera/mirror.ts`, opt-in): the same worker also returns the watched face's blendshapes and
+  head angles, which the page applies to Owyn's face and drops. They are not sent, stored or logged.
 - **Presence hint**: the only thing derived from the camera that reaches the server is a count, `presence {people}`
   (0-9, people facing the screen), so the persona can say "you two". No identities, positions, images or
   timings; the server keeps it in memory for the session only and adds one line to the prompt (`presenceNote`).

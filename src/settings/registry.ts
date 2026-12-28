@@ -39,6 +39,8 @@ type Base = {
   debugOnly?: boolean;
   /** only in dev builds (import.meta.env.DEV) */
   devOnly?: boolean;
+  /** lasts for this page view only, never saved */
+  session?: boolean;
 };
 
 /** `null` default = "auto": the module's own default, or the server's (/api/config) where it has one. */
@@ -141,6 +143,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // camera and attract
   { key: 'camera', url: ['camera'], group: 'camera', type: 'bool', default: false, label: 'Camera on at load', help: 'Starts the camera without the panel toggle (the installation). Visitors use the "Camera" switch above.', apply: 'reload' },
+  { key: 'mirror', url: ['mirror'], group: 'camera', type: 'bool', default: false, label: 'Mirror me', help: 'He copies your expression and head movement, worked out on this device; nothing is sent or stored. Turns the camera on. Also by voice: "copy me", "stop copying". Not remembered between visits.', apply: 'live', public: true, session: true },
   { key: 'camfov', url: ['camfov'], group: 'camera', type: 'number', default: null, min: 20, max: 150, step: 1, unit: '°', label: 'Camera field of view', help: 'Horizontal FOV of the webcam (60).', apply: 'live' },
   { key: 'camx', url: ['camx'], group: 'camera', type: 'number', default: null, min: -2, max: 2, step: 0.005, unit: 'm', label: 'Camera x', help: 'Position from the screen centre, + right. Overrides the calibration.', apply: 'live' },
   { key: 'camy', url: ['camy'], group: 'camera', type: 'number', default: null, min: -2, max: 2, step: 0.005, unit: 'm', label: 'Camera y', help: '+ up (0.12). Overrides the calibration.', apply: 'live' },
@@ -256,6 +259,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },
   { key: 'kioskcal', url: ['kioskcal'], group: 'kiosk', type: 'bool', default: false, label: 'Eye contact calibration by voice', help: 'Lets "look at me" recalibrate the camera position on the kiosk. Off: the kiosk keeps its fixed calibration.', apply: 'reload' },
   { key: 'kioskscenes', url: ['kioskscenes'], group: 'kiosk', type: 'bool', default: false, label: 'Rooms and outfits by voice', help: 'Lets visitors at the kiosk say "take me to the hangar" or "put on the suit". A change lasts until the page reloads.', apply: 'reload' },
+  { key: 'kioskmirror', url: ['kioskmirror'], group: 'kiosk', type: 'bool', default: false, label: 'Mirror mode by voice', help: 'Lets visitors at the kiosk say "copy me".', apply: 'reload' },
   { key: 'screenheight', url: ['screenheight'], group: 'kiosk', type: 'number', default: null, min: 30, max: 300, step: 1, label: 'Screen height (cm)', help: 'The height of the picture on the screen, for the life-size framing. Auto: 144, a 65-inch screen on its side.', apply: 'live' },
   { key: 'kioskport', url: ['kioskport'], group: 'kiosk', type: 'number', default: null, min: 1024, max: 65535, step: 1, label: 'Kiosk agent port', help: 'On 127.0.0.1 (9333).', apply: 'reload' },
 ];

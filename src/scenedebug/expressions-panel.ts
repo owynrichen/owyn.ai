@@ -56,6 +56,7 @@ export function expressionSection(director: ExpressionDirector, settings: Settin
         check('hold at peak', player.freeze, (on) => (player.freeze = on)),
         check('loop', player.loop, (on) => (player.loop = on)),
         check('automatic expressions', settings?.bool('expressions') === true, (on) => settings?.set('expressions', on)),
+        check('mirror me (camera)', settings?.bool('mirror') === true, (on) => settings?.set('mirror', on)),
       ),
       label('overall', slider(0, MAX_LEVEL, 0.01, player.strength, (v) => (player.strength = v))),
       row(

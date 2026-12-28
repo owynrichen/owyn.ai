@@ -47,7 +47,7 @@ vi.mock('../avatar', () => ({
       screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(), setSpeech: vi.fn(), setDrunk: vi.fn(), setFraming: vi.fn(), setAnimation: vi.fn(), setStance: vi.fn(), setScreenHeight: vi.fn(), bow: vi.fn(), gestures: { say: vi.fn(), newTurn: vi.fn() },
       mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
       thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
-      facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
+      mirror: { on: false, feed: vi.fn() }, facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
     };
     return h.avatar;
   }),
@@ -1225,7 +1225,7 @@ describe('voice commands', () => {
 
   it('lists what works here in About, and tells the server about the camera', async () => {
     await begin('?mic=off');
-    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true });
+    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true });
     expect($('voice-commands').textContent).toContain('turn on your camera');
     expect($('voice-commands').textContent).not.toContain('what do you see');
     expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
@@ -1246,6 +1246,38 @@ describe('voice commands', () => {
     server({ type: 'ui.command', command: 'camera_off' });
     expect(h.camera.stop).toHaveBeenCalled();
     expect($('panel').hidden).toBe(true);
+  });
+
+  it('mirror_on copies the face and asks for the camera; mirror_off and camera off stop it', async () => {
+    await begin('?mic=off');
+    expect(h.avatar.mirror.on).toBe(false);
+    server({ type: 'ui.command', command: 'mirror_on' });
+    await tick();
+    expect(h.avatar.mirror.on).toBe(true);
+    expect(h.camera.mirroring).toBe(true);
+    expect($('camera-offer').hidden).toBe(false);
+    $('camera-allow').click();
+    h.camera.onExpression({ blendshapes: {}, yaw: 0, pitch: 0, roll: 0 }, true);
+    expect(h.avatar.mirror.feed).toHaveBeenCalled();
+    server({ type: 'ui.command', command: 'mirror_off' });
+    expect(h.avatar.mirror.on).toBe(false);
+    expect(h.camera.stop).not.toHaveBeenCalled();
+    server({ type: 'ui.command', command: 'mirror_on' });
+    server({ type: 'ui.command', command: 'camera_off' });
+    expect(h.avatar.mirror.on).toBe(false);
+    expect(localStorage.getItem('owyn:settings') ?? '').not.toContain('mirror');
+  });
+
+  it('?mirror=1 starts the camera; off by default and on a kiosk not asked to', async () => {
+    await begin('?mic=off&mirror=1');
+    expect(h.avatar.mirror.on).toBe(true);
+    expect(h.camera.autoStart).toHaveBeenCalled();
+  });
+
+  it('a kiosk ignores mirror_on unless set', async () => {
+    await begin('?mic=off&kiosk=1');
+    server({ type: 'ui.command', command: 'mirror_on' });
+    expect(h.avatar.mirror.on).toBe(false);
   });
 
   it('camera_on with the permission granted starts it; the offer can be dismissed', async () => {
@@ -1292,7 +1324,7 @@ describe('voice commands', () => {
 
   it('a kiosk keeps its calibration unless set otherwise', async () => {
     await begin('?mic=off&kiosk=1');
-    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false });
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false });
     expect($('voice-commands').textContent).not.toContain('make eye contact');
   });
 

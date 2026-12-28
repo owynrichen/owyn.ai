@@ -16,6 +16,8 @@ export type SettingsOptions = { search?: string; storage?: Store | null; dev?: b
 export class Settings {
   private url = new Map<string, SettingValue>();
   private saved: Record<string, SettingValue> = {};
+  /** `session` settings changed on this page view; never saved */
+  private visit: Record<string, SettingValue> = {};
   private listeners = new Map<string, Set<(v: SettingValue) => void>>();
   /** settings changed this session that only apply on reload */
   readonly pending = new Set<string>();
@@ -57,7 +59,7 @@ export class Settings {
     for (const [k, raw] of Object.entries(data.values ?? {})) {
       const d = SETTING[k];
       const v = d ? validate(d, raw) : undefined;
-      if (d && v !== undefined && v !== null) this.saved[k] = v;
+      if (d && !d.session && v !== undefined && v !== null) this.saved[k] = v;
     }
   }
 
@@ -84,6 +86,7 @@ export class Settings {
   private raw(key: string): SettingValue {
     const d = def(key);
     if (this.url.has(key)) return this.url.get(key)!;
+    if (key in this.visit) return this.visit[key]!;
     if (key in this.saved) return this.saved[key]!;
     return d.default;
   }
@@ -105,7 +108,7 @@ export class Settings {
 
   source(key: string): Source {
     if (this.url.has(key)) return 'url';
-    return key in this.saved ? 'saved' : 'default';
+    return key in this.saved || key in this.visit ? 'saved' : 'default';
   }
 
   /** Saves a value for this device (null or the default clears it). A URL value is overridden for this page view. */
@@ -115,8 +118,9 @@ export class Settings {
     if (v === undefined) return;
     const before = this.get(key);
     this.url.delete(key);
-    if (v === null || v === d.default) delete this.saved[key];
-    else this.saved[key] = v;
+    const into = d.session ? this.visit : this.saved;
+    if (v === null || v === d.default) delete into[key];
+    else into[key] = v;
     this.persist();
     this.changed(d, before);
   }

@@ -74,7 +74,7 @@ export function renderShell(root: HTMLElement) {
         It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
         are found on this device only and the camera image also lights Owyn's face there; <span data-pictures="off">no video or images leave
         your browser.</span><span data-pictures="on" hidden>images stay on your device, with one exception: a picture you
-        approve when you ask Owyn what he sees (below).</span> With several people in view it also watches, on this device, whose mouth is moving, to look at
+        approve when you ask Owyn what he sees (below).</span> If you turn on "mirror me" (or ask him to copy you), your expression and head movement are read on this device so he can copy them. With several people in view it also watches, on this device, whose mouth is moving, to look at
         whoever is talking, and tells the server only how many people are there. With "greet me when I walk up" on, the camera only notices that a face is there and getting
         closer, so Owyn can say hi: nobody is identified and nothing is stored.</p>
         <section id="your-data" data-pictures="on" hidden>

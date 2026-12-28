@@ -923,6 +923,11 @@ a personal, non-commercial site is itself uncertain.
 | Illinois BIPA | A public written policy on how long biometrics are kept and how they are destroyed, plus a written release | Face templates; a voiceprint, which we never make. Plain recordings and pictures less likely |
 | California CCPA | A notice when collecting, and a privacy policy | Probably not reached: for-profit businesses over size limits |
 
+**Mirror mode** (built, [client.md](client.md#mirror-mode)) measures a visitor's expression on their own device when they
+ask for it. Nothing leaves the device or is kept and it identifies nobody, but whether momentary on-device measurement
+counts as face geometry under laws like Illinois BIPA is the same open question as "does finding faces in order to
+cover them count?" below.
+
 **What the choice means in practice:** if one of these applies and we publish nothing, that is a breach in itself, whatever care we take with the data. Without
 advice we also won't know whether a spoken yes is enough, how long we may keep it, or whether other venues or countries change the answer. The exposure is
 **small while every face is covered and nothing is stored**, and grows when "show my face" and its recordings start, and again with recognition.

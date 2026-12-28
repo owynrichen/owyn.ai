@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import { rigOf, type Rig, type VisemeWeights } from './lipsync';
 import { faceRig, smileOf } from './facerig';
+import { Mirror } from './camera/mirror';
 import { MouthDriver } from './mouth';
 import { NO_PROSODY, type Prosody } from './prosody';
 import { ExpressionDirector } from './expressions';
@@ -1006,6 +1007,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const e = new THREE.Euler();
   const lean = new THREE.Quaternion(), tmpHip = new THREE.Vector3(), tmpMove = new THREE.Vector3();
   const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0);
+  const mirror = new Mirror();
   function apply(dt: number) {
     // how open the mouth is (0..1): drives speech brows/nods and the placeholder
     const speech = driver.step(dt);
@@ -1025,8 +1027,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
     const all: Record<string, number> = { ...lf.morphs };
     for (const [k, v] of Object.entries(gp.morphs)) all[k] = (all[k] ?? 0) + v;
-    const smile = smileOf(all, ex.morphs);
-    const mouthW = driver.combine(all, ex.morphs);
+    // mirror mode layers like an expression (lip-sync wins over the mouth); blinks add to his own, never stack
+    const mi = mirror.update(dt, state === 'speaking', director.player.reducedMotion);
+    const face = { ...ex.morphs };
+    for (const [k, v] of Object.entries(mi.morphs)) if (!k.startsWith('eyeBlink')) face[k] = Math.max(face[k] ?? 0, v);
+    const smile = smileOf(all, face);
+    const mouthW = driver.combine(all, face);
+    for (const k of ['eyeBlinkLeft', 'eyeBlinkRight']) if (mi.morphs[k]) all[k] = Math.max(all[k] ?? 0, mi.morphs[k]);
     if (pose) {
       for (const k of Object.keys(all)) delete all[k];
       Object.assign(all, pose);
@@ -1036,7 +1043,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     for (const k of Object.keys(mouthApplied)) delete mouthApplied[k];
     for (const [k, v] of Object.entries(mouthW)) if (v > 0.002) mouthApplied[k] = v;
 
-    pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch + sw.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + sw.yaw + orbitYaw, lf.headRoll + ex.roll + sw.roll, 'YXZ');
+    pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch + sw.pitch) + mi.pitch + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + sw.yaw + mi.yaw + orbitYaw, lf.headRoll + ex.roll + sw.roll + mi.roll, 'YXZ');
     if (pose) pivot.rotation.set(orbitPitch + poseNod, orbitYaw + poseTurn, 0, 'YXZ');
     pivot.position.x = -holder.position.x + (pose ? 0 : sw.x); // (his weight's shift is added below)
     pivot.position.y = -holder.position.y + (pose ? 0 : lf.headY);
@@ -1094,7 +1101,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       setClip(headHair.uniforms as ClipUniforms, clip, view.multiplyMatrices(camera.matrixWorldInverse, headBone.matrixWorld), eyeMid, unitNow);
     }
     for (const { node, base } of eyes) {
-      node.quaternion.copy(base).premultiply(q.setFromEuler(pose ? e.set(0, 0, 0) : e.set(-gp.eyePitch, gp.eyeYaw, 0, 'YXZ')));
+      node.quaternion.copy(base).premultiply(q.setFromEuler(pose ? e.set(0, 0, 0) : e.set(-gp.eyePitch - mi.pitch, gp.eyeYaw - mi.yaw, 0, 'YXZ')));
     }
 
     if (morphs) {
@@ -1276,6 +1283,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       orbitZoom = view.zoom ?? 1;
       onResize();
     },
+    /** mirror mode (src/camera/mirror.ts) */
+    mirror,
     /** when the face shows which expression (src/expressions.ts) */
     expressions: director,
     /** drunk mode: sway and heavy lids (src/sway.ts) */

@@ -116,6 +116,25 @@ describe('detector worker', () => {
     expect(JSON.stringify(m)).not.toContain('faceLandmarks');
   });
 
+  it('in mirror mode also gives the expression and head angles of even one face, still without landmarks', async () => {
+    mp.detector = { detectForVideo: () => ({ detections: [detection(0)] }) };
+    const setOptions = vi.fn(async () => {});
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    mp.landmarker = {
+      setOptions,
+      detectForVideo: () => ({ faceLandmarks: [[{ x: 0.2, y: 0.4 }, { x: 0.4, y: 0.6 }]], faceBlendshapes: [{ categories: [{ categoryName: 'jawOpen', score: 0.5 }] }], facialTransformationMatrixes: [{ data: identity }] }),
+    };
+    await send({ type: 'init', base: '/camera/' });
+    await send({ type: 'frame', bitmap: bitmap(), ts: 1, mirror: true });
+    await send({ type: 'frame', bitmap: bitmap(), ts: 2, mirror: true });
+    const m = posted[2] as Extract<WorkerOut, { type: 'faces' }>;
+    expect(m.expressions).toEqual([{ cx: expect.closeTo(0.3), cy: expect.closeTo(0.5), blendshapes: { jawOpen: 0.5 }, yaw: 0, pitch: -0, roll: 0 }]);
+    expect(m).not.toHaveProperty('mouths');
+    expect(setOptions).not.toHaveBeenCalled(); // made expressive from the start
+    await send({ type: 'frame', bitmap: bitmap(), ts: 3 });
+    expect(posted[3]).not.toHaveProperty('expressions');
+  });
+
   it('gives up on mouths if the landmarker fails, and reports a failed frame', async () => {
     mp.fail = 'landmarker';
     mp.detector = { detectForVideo: () => ({ detections: [detection(0), detection(160)] }) };

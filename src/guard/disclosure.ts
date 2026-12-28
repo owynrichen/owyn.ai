@@ -46,7 +46,7 @@ export function mountDisclosure(parent: HTMLElement = document.body) {
       aren't stored. The tone of the answer follows the words you use; nothing about your mood is kept.
       Please don't share personal information.</p>
       <p>The camera is off unless you turn it on. When it's on (red dot), faces are found on this device only, so the
-      likeness can look at you, and the camera image also lights Owyn's face, on this device only<span data-pictures="off">: no video, images or
+      likeness can look at you (and copy your expression if you ask him to), and the camera image also lights Owyn's face, on this device only<span data-pictures="off">: no video, images or
       face data ever leave your browser.</span><span data-pictures="on" hidden>. Images stay on your device, with one exception: if you ask Owyn what
       he sees and approve the picture, the camera takes that one picture and it is sent to Cloudflare Workers AI to be described. Your device covers every face
       first. The picture isn't stored.</span> At the installation (or with "greet me" on) it also notices when someone walks

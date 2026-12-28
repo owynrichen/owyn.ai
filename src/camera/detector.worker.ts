@@ -3,18 +3,22 @@
 // request that isn't same-origin, so nothing (frames, detections, usage stats) can leave the device from here.
 // With several people in view the main thread asks for mouth movement on some frames (`mouths`): the Face Landmarker
 // (loaded on first use, up to 3 faces) runs on the same frame and only a centre and a mouth-openness number per face
-// come back (speaker.ts); no landmarks, no blendshapes, nothing that identifies anyone.
+// come back (speaker.ts). In mirror mode (`mirror`, mirror.ts) the same pass also gives each face's expression
+// (blendshapes) and head angles, for the page to copy. No landmarks, nothing that identifies anyone, nothing kept.
 import { asset } from '../assets';
 import { FaceDetector, FaceLandmarker } from '@mediapipe/tasks-vision';
 import { mouthOpenness } from './speaker';
+import { headAngles } from './head-angles';
+import type { FaceReading } from './mirror';
 import { guardNetwork } from './worker-net';
 
 export type Mouth = { cx: number; cy: number; open: number };
-export type WorkerIn = { type: 'init'; base: string } | { type: 'frame'; bitmap: ImageBitmap; ts: number; mouths?: boolean };
+export type WorkerIn = { type: 'init'; base: string } | { type: 'frame'; bitmap: ImageBitmap; ts: number; mouths?: boolean; mirror?: boolean };
+export type Expression = FaceReading & { cx: number; cy: number };
 export type WorkerOut =
   | { type: 'ready' }
   | { type: 'error'; message: string }
-  | { type: 'faces'; ts: number; ms: number; faces: Array<{ x: number; y: number; w: number; h: number; score: number }>; mouths?: Mouth[]; lmMs?: number };
+  | { type: 'faces'; ts: number; ms: number; faces: Array<{ x: number; y: number; w: number; h: number; score: number }>; mouths?: Mouth[]; expressions?: Expression[]; lmMs?: number };
 
 const scope = self as unknown as { postMessage: (m: WorkerOut) => void; onmessage: ((e: MessageEvent<WorkerIn>) => void) | null };
 guardNetwork('camera worker');
@@ -25,10 +29,18 @@ let landmarker: FaceLandmarker | null = null;
 let landmarkerLoading: Promise<void> | null = null;
 let landmarkerFailed = false;
 
-function loadLandmarker() {
+/** the landmarker was asked for blendshapes and head matrices too */
+let expressive = false;
+/** faces it looks for: more than are there costs a search on every frame */
+let faceCount = 3;
+const EXPRESSIVE = { outputFaceBlendshapes: true, outputFacialTransformationMatrixes: true };
+
+function loadLandmarker(mirror: boolean, numFaces: number) {
+  expressive ||= mirror;
+  faceCount = numFaces;
   landmarkerLoading ??= FaceLandmarker.createFromOptions(
     { wasmLoaderPath: asset(`${base}wasm/vision_wasm_internal.js`), wasmBinaryPath: asset(`${base}wasm/vision_wasm_internal.wasm`) },
-    { baseOptions: { modelAssetPath: asset(`${base}face_landmarker.task`), delegate: 'CPU' }, runningMode: 'VIDEO', numFaces: 3, minFaceDetectionConfidence: 0.5 },
+    { baseOptions: { modelAssetPath: asset(`${base}face_landmarker.task`), delegate: 'CPU' }, runningMode: 'VIDEO', numFaces, minFaceDetectionConfidence: 0.5, ...(expressive ? EXPRESSIVE : {}) },
   ).then(
     (l) => void (landmarker = l),
     (err) => {
@@ -79,12 +91,21 @@ scope.onmessage = async (e) => {
       const ms = performance.now() - t0;
       let mouths: Mouth[] | undefined;
       let lmMs: number | undefined;
-      if (m.mouths && faces.length > 1 && !landmarkerFailed) {
-        if (!landmarker) loadLandmarker();
+      let expressions: Expression[] | undefined;
+      const wantMouths = !!m.mouths && faces.length > 1;
+      const wantMirror = !!m.mirror && faces.length > 0;
+      if ((wantMouths || wantMirror) && !landmarkerFailed) {
+        const numFaces = faces.length > 1 ? 3 : 1;
+        if (!landmarker) loadLandmarker(wantMirror, numFaces);
         else {
+          if ((wantMirror && !expressive) || numFaces !== faceCount) {
+            expressive ||= wantMirror;
+            faceCount = numFaces;
+            await landmarker.setOptions({ numFaces, ...(expressive ? EXPRESSIVE : {}) });
+          }
           const t1 = performance.now();
           const r = landmarker.detectForVideo(bitmap, m.ts);
-          mouths = r.faceLandmarks.map((pts) => {
+          const boxes = r.faceLandmarks.map((pts) => {
             let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
             for (const p of pts) {
               x0 = Math.min(x0, p.x);
@@ -94,10 +115,17 @@ scope.onmessage = async (e) => {
             }
             return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, open: mouthOpenness(pts, W / H) };
           });
+          if (wantMouths) mouths = boxes;
+          if (wantMirror)
+            expressions = boxes.flatMap(({ cx, cy }, i) => {
+              const shapes = r.faceBlendshapes?.[i]?.categories;
+              const matrix = r.facialTransformationMatrixes?.[i]?.data;
+              return shapes && matrix ? [{ cx, cy, blendshapes: Object.fromEntries(shapes.map((c) => [c.categoryName, c.score])), ...headAngles(matrix) }] : [];
+            });
           lmMs = performance.now() - t1;
         }
       }
-      scope.postMessage({ type: 'faces', ts: m.ts, ms, faces, ...(mouths ? { mouths, lmMs } : {}) });
+      scope.postMessage({ type: 'faces', ts: m.ts, ms, faces, ...(mouths ? { mouths } : {}), ...(expressions ? { expressions } : {}), ...(lmMs === undefined ? {} : { lmMs }) });
     } catch (err) {
       scope.postMessage({ type: 'error', message: String((err as Error)?.message ?? err) });
     } finally {

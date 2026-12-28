@@ -15,7 +15,7 @@ Live at <https://owyn.ai>.
 - Speech in Owyn's ElevenLabs voice clone, streamed as it is generated, with short pre-baked "hmm" fillers.
 - An optional [drunk mode](docs/architecture/client.md#drunk-mode), off unless asked for.
 - A [clown horn](docs/architecture/client.md#clown-horn) honks after some jokes when he's dressed for it.
-- [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), rooms and outfits (kiosk opt-in), "what can you do?", show and hide
+- [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), mirror mode ("copy me"), rooms and outfits (kiosk opt-in), "what can you do?", show and hide
   the controls.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).
 - Tools: web search (self-hosted SearXNG), news (RSS feeds, GDELT, SearXNG), page fetch, time, weather and live flights
@@ -30,8 +30,8 @@ Live at <https://owyn.ai>.
 - A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are on ([client](docs/architecture/client.md#expressions)). The scene editor shows and adjusts [where each face movement pulls](docs/architecture/client.md#face-pulls).
 - Tone that follows what the visitor says (glad, gentle, calm), in words, voice and expression; text only, nothing stored ([mood and tone](docs/architecture/session-protocol.md#visitor-mood-and-tone)).
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
-- Optional camera look-at, on-device: eye contact, attention across several people, and an attract mode that greets
-  people who walk up.
+- Optional camera look-at, on-device: eye contact, attention across several people, an attract mode that greets
+  people who walk up, and a mirror mode ("copy me") where he copies your expression.
 - A settings menu (every URL parameter is a setting) behind a triple-tap, long-press or the `` ` `` key.
 
 **Safety and running it**

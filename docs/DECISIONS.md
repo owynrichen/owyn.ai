@@ -692,3 +692,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   feet and hands go to their places by IK. Turn plus sway stays within the neck's tested 25 degrees.
 - Base poses and clips come from CC0 libraries where one fits (Owyn); Mixamo's are not committed.
 - 2026-12-28 (owyn-wkk.63): contact props are drawn by the page, sharp, not baked into the blurred rooms: simple ones are built in code (`src/props.ts`), the plane is its own GLB; held ones follow the hand bones.
+- 2026-12-28 (owyn-5v7.34): mirror mode is off by default and never remembered between visits (like the camera toggle). It
+  layers like a library expression so lip-sync keeps the mouth, and uses per-key limits rather than calibrating to the
+  visitor's face.

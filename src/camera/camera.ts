@@ -9,7 +9,8 @@ import type { CameraConfig } from './config';
 import { faceToScreenSpace, screenToHead, type FaceBox } from './mapping';
 import { AttentionPolicy, FaceTracker, type Attention } from './attention';
 import { SpeakerEstimator } from './speaker';
-import type { Mouth, WorkerIn, WorkerOut } from './detector.worker';
+import type { Expression, Mouth, WorkerIn, WorkerOut } from './detector.worker';
+import type { FaceReading } from './mirror';
 
 export type CameraStatus = 'off' | 'starting' | 'on' | 'denied' | 'error';
 
@@ -35,6 +36,7 @@ export class CameraGaze {
   private policy = new AttentionPolicy();
   readonly speaker = new SpeakerEstimator();
   private mouthAt = 0;
+  private mirrorAt = 0;
   private lmMs = 0;
   private speech = false;
   private aspect = 4 / 3;
@@ -50,6 +52,9 @@ export class CameraGaze {
   eyes: Vec3 = { x: 0, y: 0, z: 0 };
   private sampling: FaceSample[] | null = null;
   private current: Attention = { target: null, id: null, reason: 'none' };
+  /** mirror mode: also read the watched face's expression, at up to the detection rate */
+  mirroring = false;
+  onExpression: (r: FaceReading, flipX: boolean) => void = () => {};
   /** called whenever the status changes (indicator, toggle) */
   onStatus: (s: CameraStatus) => void = () => {};
 
@@ -82,7 +87,7 @@ export class CameraGaze {
           if (this.status === 'starting') reject(new Error(m.message));
           console.warn('camera:', m.message);
           this.busy = false;
-        } else this.onFaces(m.faces, m.ms, m.mouths, m.lmMs);
+        } else this.onFaces(m.faces, m.ms, m.mouths, m.lmMs, m.expressions);
       };
       w.onerror = (e) => reject(new Error(e.message));
       w.postMessage({ type: 'init', base: `${import.meta.env.BASE_URL}camera/` } satisfies WorkerIn);
@@ -160,23 +165,27 @@ export class CameraGaze {
       const t = performance.now();
       const mouths = this.cfg.mouthFps > 0 && this.tracker.tracks.length > 1 && t - this.mouthAt >= 1000 / this.cfg.mouthFps - 20;
       if (mouths) this.mouthAt = t;
+      // at the detection rate if the device keeps up, else at most half the time, so finding faces isn't starved
+      const mirror = this.mirroring && t - this.mirrorAt >= Math.max(1000 / this.cfg.maxFps - 20, 2 * this.lmMs);
+      if (mirror) this.mirrorAt = t;
       const w = mouths ? Math.max(480, this.cfg.frameWidth) : this.cfg.frameWidth;
-      const bitmap = await createImageBitmap(v, { resizeWidth: w, resizeHeight: Math.round(w / this.aspect), resizeQuality: mouths ? 'medium' : 'low' });
-      this.worker.postMessage({ type: 'frame', bitmap, ts: performance.now(), mouths } satisfies WorkerIn, [bitmap]);
+      const bitmap = await createImageBitmap(v, { resizeWidth: w, resizeHeight: Math.round(w / this.aspect), resizeQuality: mouths || mirror ? 'medium' : 'low' });
+      this.worker.postMessage({ type: 'frame', bitmap, ts: performance.now(), mouths, ...(mirror ? { mirror } : {}) } satisfies WorkerIn, [bitmap]);
     } catch {
       this.busy = false;
     }
     this.schedule(this.interval);
   }
 
-  private onFaces(faces: FaceBox[], ms: number, mouths?: Mouth[], lmMs?: number) {
+  private onFaces(faces: FaceBox[], ms: number, mouths?: Mouth[], lmMs?: number, expressions?: Expression[]) {
     this.busy = false;
     if (lmMs !== undefined) this.lmMs += (lmMs - this.lmMs) * 0.2;
     const round = performance.now() - this.sentAt;
     this.ms += (ms - this.ms) * 0.2;
     // adaptive rate: back off when a detection takes most of the frame budget, recover slowly
     const min = 1000 / this.cfg.maxFps;
-    this.interval = round > this.interval * 0.7 ? Math.min(250, this.interval * 1.25) : Math.max(min, this.interval * 0.95);
+    // (mirror frames carry the landmarker and are paced on their own, in grab)
+    if (!this.mirroring || lmMs === undefined) this.interval = round > this.interval * 0.7 ? Math.min(250, this.interval * 1.25) : Math.max(min, this.interval * 0.95);
     const t = now();
     if (this.lastFaceAt) this.fps += (1 / Math.max(1e-3, t - this.lastFaceAt) - this.fps) * 0.2;
     this.lastFaceAt = t;
@@ -184,6 +193,7 @@ export class CameraGaze {
     this.recent = [...this.recent.filter((r) => t - r.at <= 1), { at: t, faces }];
     this.tracker.update(t, faces.map((box) => ({ box, pos: faceToScreenSpace(box, this.aspect, this.cfg) })));
     if (mouths) this.addMouths(t, mouths);
+    if (expressions && this.mirroring) this.addExpressions(expressions);
     const tr = this.sampling && this.tracker.tracks.find((x) => x.id === this.current.id);
     if (tr) {
       const o = this.cfg.offset;
@@ -202,6 +212,20 @@ export class CameraGaze {
       }
       if (best) this.speaker.mouth(t, best.id, m.open);
     }
+  }
+
+  /** Passes on the expression of the person looked at (else the closest face). */
+  addExpressions(faces: Expression[]) {
+    const tracks = this.tracker.tracks;
+    const track = tracks.find((t) => t.id === this.current.id) ?? [...tracks].sort((a, b) => b.box.w - a.box.w)[0];
+    if (!track) return;
+    const b = track.box;
+    let best: { e: Expression; d: number } | null = null;
+    for (const e of faces) {
+      const d = Math.hypot(e.cx - (b.x + b.w / 2), e.cy - (b.y + b.h / 2));
+      if (d < Math.max(b.w, b.h) * 0.6 && (!best || d < best.d)) best = { e, d };
+    }
+    if (best) this.onExpression(best.e, this.cfg.flipX);
   }
 
   /** Applies the speaker and attention tuning from the config. */

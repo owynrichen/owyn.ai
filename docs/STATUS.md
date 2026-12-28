@@ -25,6 +25,8 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
+- Mirror mode (owyn-5v7.34, [mirror mode](architecture/client.md#mirror-mode)): "copy me" or `?mirror=1`; on `main`, not promoted. Clay demo
+  in `owyn.ai-assets/review/mirror-mode/`.
 - Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,
   Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
 - Third body round (owyn-wkk.62): the shoulders move with the arms, hands 8 % smaller, a Mixamo-named skeleton with a

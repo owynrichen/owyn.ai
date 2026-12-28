@@ -53,8 +53,9 @@ export type ClientMessage =
    * `device` (additive): `camera` = this client can turn a camera on and off by voice; without it no camera command
    * comes. `kiosk` = an installation. `calibrate` = it can calibrate eye contact when asked (`eye_contact`).
    * `scenes` = it can change the room and what he wears when asked (`scene`).
+   * `mirror` = it can copy the visitor's expression when asked (`mirror_on` / `mirror_off`).
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean } }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -169,6 +170,8 @@ export type ServerMessage =
    * `camera_on` / `camera_off` (only to a `device.camera` client, additive): a short spoken confirmation follows.
    * `eye_contact` (only to a `device.calibrate` client): he asks for a look into his eyes; the client turns the camera
    * on if needed, calibrates once he has said it, and answers `calibration.result`.
+   * `mirror_on` / `mirror_off` (only to a `device.mirror` client, additive): copy the visitor's face, on the device
+   * (the client turns the camera on if needed), or stop; a spoken line follows.
    * `scene` (only to a `device.scenes` client, with `change`): switch the room or clothes; a spoken line follows.
    */
   | { type: 'ui.command'; command: UiCommand; change?: SceneChange }
@@ -253,7 +256,7 @@ export type VoiceTuning = {
   serverEndpoint?: boolean;
 };
 
-export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene';
+export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene' | 'mirror_on' | 'mirror_off';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

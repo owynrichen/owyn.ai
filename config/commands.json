@@ -6,6 +6,9 @@
     "cameraAlreadyOn": "My camera's already on.",
     "cameraStopped": "Done. Camera's off.",
     "cameraAlreadyOff": "My camera's already off.",
+    "mirrorOn": "Alright, I'll copy you.",
+    "mirrorTap": "Sure. Tap the Allow camera button and I'll copy you.",
+    "mirrorOff": "Okay, I'll stop.",
     "calibrateLook": "Look right into my eyes for a second.",
     "calibrateTap": "Tap Allow camera, then look right into my eyes for a second.",
     "calibrate_ok": "Got you.",
@@ -78,6 +81,18 @@
       "phrases": ["turn off the camera", "stop looking", "turn the camera off", "switch off the camera", "switch the camera off", "disable the camera", "stop the camera", "close the camera", "stop looking at me", "stop watching", "stop watching me", "dont look at me"],
       "description": "turns the camera off",
       "requires": ["camera", "notKiosk"]
+    },
+    {
+      "id": "mirror_on",
+      "phrases": ["copy me", "mirror me", "copy my face", "copy my expressions", "copy my expression", "mimic me", "imitate me", "start copying me", "start mirroring me"],
+      "description": "he copies your expression, as in a mirror (worked out on this device)",
+      "requires": ["mirror"]
+    },
+    {
+      "id": "mirror_off",
+      "phrases": ["stop copying", "stop copying me", "stop mirroring", "stop mirroring me", "stop mimicking me", "stop imitating me"],
+      "description": "stops copying you",
+      "requires": ["mirror"]
     },
     {
       "id": "look",
