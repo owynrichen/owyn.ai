@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Calibrator, type ScreenGeometry } from '../camera/calibrate-flow';
 import { loadCalibration } from '../camera/calibration';
+import type { FaceSample } from '../camera/camera';
 import { CameraGaze } from '../camera/camera';
 import { CameraEnvControl } from '../camera/env-control';
 import { CameraDebugWindow, DEFAULT_CAMERA_CONFIG, GazeMarker } from '../camera';
@@ -465,5 +466,84 @@ describe('gaze marker', () => {
     expect(m.group.children.map((c) => c.visible)).toEqual([true, true, false]);
     m.update(eyes, null, { x: 0, y: 0, z: 1 });
     expect(m.group.visible).toBe(false);
+  });
+});
+
+describe('calibration by voice (checked)', () => {
+  const geom: ScreenGeometry = { eyes: { x: 0.05, y: 0.02, z: 0 }, left: { x: -0.2, y: 0.02, z: 0 }, right: { x: 0.2, y: 0.02, z: 0 }, screen: { width: 0.4, height: 0.25 } };
+  const sampled = (patch: Array<Partial<FaceSample>>): Calibrator => {
+    const cam = new CameraGaze(cfg());
+    cam.sampleFaces = async () => patch.map((p) => ({ x: 0, y: -0.12, z: 0.6, faces: 1, ...p }));
+    return new Calibrator(cam, () => geom);
+  };
+  const six = (p: Partial<FaceSample> = {}) => Array.from({ length: 6 }, () => p);
+
+  beforeEach(() => localStorage.clear());
+
+  it('saves a steady face that looks straight at the screen', async () => {
+    const cal = sampled(six());
+    expect(await cal.eyeContactChecked()).toBe('ok');
+    expect(loadCalibration()!.offset.y).toBeCloseTo(0.14);
+    expect(loadCalibration()!.residualDeg).toBeCloseTo(0);
+  });
+
+  it.each([
+    ['nobody', [], 'no_face'],
+    ['a glimpse', [{}, {}], 'no_face'],
+    ['a moving face', [...six(), { x: 0.15 }], 'unsteady'],
+    ['leaning in', [...six(), { z: 0.4 }], 'unsteady'],
+    ['a turned head', six({ yaw: 0.4 }), 'unsteady'],
+    ['two people', six({ faces: 2 }), 'unsteady'],
+    ['a camera a metre to the side', six({ x: -1 }), 'kept'],
+    ['a camera far below the screen', six({ y: 0.5 }), 'kept'],
+  ])('keeps the old one for %s', async (_name, samples, result) => {
+    expect(await sampled(samples).eyeContactChecked()).toBe(result);
+    expect(loadCalibration()).toBeNull();
+  });
+
+  it('does not replace a good calibration with a much shakier one', async () => {
+    expect(await sampled(six()).eyeContactChecked()).toBe('ok');
+    const before = loadCalibration();
+    const shaky = Array.from({ length: 6 }, (_, i) => ({ x: i % 2 ? 0.035 : -0.035 }));
+    expect(await sampled(shaky).eyeContactChecked()).toBe('kept');
+    expect(loadCalibration()).toEqual(before);
+  });
+
+  it('collects each detection with its yaw and how many faces there were', async () => {
+    const cam = await started();
+    await detect([face(0.5)]);
+    cam.update('idle', viewer);
+    const p = cam.sampleFaces(1000);
+    for (let i = 0; i < 4; i++) {
+      await detect([face(0.5)], {}, 100);
+      cam.update('idle', viewer);
+    }
+    await vi.advanceTimersByTimeAsync(700);
+    const got = await p;
+    expect(got.length).toBeGreaterThanOrEqual(4);
+    expect(got[0]).toMatchObject({ faces: 1 });
+  });
+});
+
+describe('camera restarted while still starting', () => {
+  it('leaves the newer start alone', async () => {
+    const stops: Array<() => void> = [];
+    const gum = vi.mocked(navigator.mediaDevices.getUserMedia);
+    const real = gum.getMockImplementation()!;
+    const cam = await started();
+    cam.stop();
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const track = { stop: vi.fn(() => stops.length) };
+    gum.mockImplementationOnce(async () => (await slow, { getTracks: () => [track] }) as unknown as MediaStream);
+    gum.mockImplementation(real);
+    const first = cam.start();
+    cam.stop();
+    const second = cam.start();
+    release();
+    await vi.advanceTimersByTimeAsync(10);
+    await Promise.all([first, second]);
+    expect(cam.status).toBe('on');
+    expect(track.stop).toHaveBeenCalled();
   });
 });

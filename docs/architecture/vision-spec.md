@@ -46,8 +46,9 @@ anyone by voice or clothes, and remarking on things unasked (`owyn-5v7.4`; the c
 | Voice or typed phrase | Server, on the final transcript, as `shared/commands.ts` does for "show controls" | Short whole-utterance phrases: "what do you see", "can you see us", "who's here", "what am I wearing", "take a look at this" |
 | Button | Client, "Show Owyn" in the panel | Sends the same request, so there is one server path |
 
-"Can you see me" and "look at me" are also the [camera-on voice command](session-protocol.md#voice-commands): while
-the device's camera is off they turn it on; once it is on they ask for a look.
+"Can you see me" is also the [camera-on voice command](session-protocol.md#voice-commands): while the device's camera
+is off it turns it on; once it is on it asks for a look. "Look at me" is not a way to ask for a look: it asks for
+[eye contact](client.md#camera-look-at-srccamera).
 
 "Who's here" gets a description, not names. The reply model gets no "look" tool: if it did, a web page, a search result or a clever
 prompt could ask for a picture. A near miss ("do you see what I mean?") is an ordinary turn. A false match costs a dismissed preview,

@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { availableCommands, helpNote, matchIntent, type CommandContext } from '../../shared/command-registry';
 
-const web: CommandContext = { camera: true, vision: false, kiosk: false };
+const web: CommandContext = { camera: true, vision: false, kiosk: false, eyeContact: true };
 
 describe('voice command intents', () => {
   it.each([
     ['Turn on your camera.', 'camera_on'],
     ['Owyn, can you turn on the camera please?', 'camera_on'],
     ['Hey Owen, turn your webcam on', 'camera_on'],
-    ['Look at me!', 'camera_on'],
+    ['Look at me!', 'eye_contact'],
+    ['Make eye contact', 'eye_contact'],
+    ['Owyn, can you look me in the eyes?', 'eye_contact'],
     ['Can you see me?', 'camera_on'],
     ['So, switch on your camara', 'camera_on'],
     ['Turn off the camera', 'camera_off'],
@@ -30,6 +32,7 @@ describe('voice command intents', () => {
     'Tell me about the first time you turned on a camera.',
     'My mom says turn off the camera when I sing.',
     'Are you looking at me?',
+    'Why do people make eye contact?',
     "Don't turn on your camera.",
     'Never stop looking.',
     'Stop cooking.',
@@ -42,13 +45,17 @@ describe('voice command intents', () => {
 
   it('offers only what works on the device and deployment', () => {
     const ids = (ctx: Partial<CommandContext>) => availableCommands({ ...web, ...ctx }).map((c) => c.id);
-    expect(ids({})).toEqual(['camera_on', 'camera_off', 'help', 'controls_show', 'controls_hide', 'interrupt']);
+    expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'help', 'controls_show', 'controls_hide', 'interrupt']);
     expect(ids({ camera: false })).not.toContain('camera_on');
     expect(ids({ vision: true })).toContain('look');
     expect(ids({ kiosk: true })).not.toContain('camera_off');
     expect(matchIntent('turn on your camera', { ...web, camera: false })).toBe(null);
     expect(matchIntent('turn off the camera', { ...web, kiosk: true })).toBe(null);
-    expect(helpNote(web)).toContain('"turn on your camera" or "look at me"');
+    expect(helpNote(web)).toContain('"look at me" or "make eye contact"');
+    expect(helpNote(web)).toContain('"turn on your camera" or "can you see me"');
+    // no calibration (a kiosk not set to allow it): "look at me" only turns the camera on
+    expect(matchIntent('look at me', { ...web, eyeContact: false })).toBe('camera_on');
+    expect(matchIntent('make eye contact', { ...web, eyeContact: false })).toBe(null);
     expect(helpNote({ ...web, camera: false })).not.toContain('camera');
   });
 });

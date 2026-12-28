@@ -111,6 +111,9 @@ function shadingOptions(store: Settings): Pick<AvatarOptions, 'skin' | 'tier' | 
   return out;
 }
 
+/** quiet between his "look into my eyes" and the sample */
+const BEAT_MS = 700;
+
 export function initApp(root: HTMLElement) {
   // every URL param goes through the settings registry (URL > saved on this device > default); `params` is the
   // effective values in URL form for the module parsers (camera/, attract/, scenedebug/)
@@ -265,7 +268,10 @@ export function initApp(root: HTMLElement) {
   let lookCamera = false;
   // voice commands (shared/command-registry.ts): what this device can do
   const device = { camera: !!navigator.mediaDevices?.getUserMedia, kiosk: params.get('kiosk') === '1' || attractConfigFrom(params).kiosk };
-  listCommands(ui, { ...device, vision: false });
+  // a kiosk keeps its fixed calibration unless set otherwise
+  const eyeContact = device.camera && (!device.kiosk || store.bool('kioskcal') === true);
+  const commandContext = { ...device, eyeContact };
+  listCommands(ui, { ...commandContext, vision: false });
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
 
   const refresh = () => {
@@ -273,6 +279,10 @@ export function initApp(root: HTMLElement) {
     ui.startBtn.disabled = !connected && !metrics.started;
     ui.pttBtn.hidden = mode() !== 'ptt';
   };
+
+  /** bumped to drop an eye-contact calibration that was asked for and hasn't run */
+  let calibrationRun = 0;
+  let calibrating = false;
 
   /** Stops whatever Owyn is doing (barge-in, stop button, new typed question). */
   function interrupt() {
@@ -407,7 +417,9 @@ export function initApp(root: HTMLElement) {
         case 'ui.command':
           fillers.cancel();
           if (m.command === 'camera_on') void cameraOnByVoice();
+          else if (m.command === 'eye_contact') void calibrateByVoice();
           else if (m.command === 'camera_off') {
+            calibrationRun++;
             ui.cameraOffer.hidden = true;
             camera.stop();
           } else setPanel(ui, m.command === 'reveal');
@@ -448,7 +460,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook, device);
+  }, undefined, canLook, { ...device, calibrate: eyeContact });
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -588,6 +600,7 @@ export function initApp(root: HTMLElement) {
     dispatch({ type: 'textSent' });
   });
   ui.stopBtn.addEventListener('click', () => {
+    calibrationRun++;
     voice.cancel();
     interrupt();
   });
@@ -679,6 +692,7 @@ export function initApp(root: HTMLElement) {
       eyes: eyesOnScreen({ ...g, clientX: page.x, clientY: page.y }, pxPerM),
       left: eyesOnScreen({ ...g, clientX: 0, clientY: page.y }, pxPerM),
       right: eyesOnScreen({ ...g, clientX: innerWidth, clientY: page.y }, pxPerM),
+      screen: { width: screen.width / pxPerM, height: screen.height / pxPerM },
     };
   };
   const calibrator = new Calibrator(camera, screenGeometry);
@@ -724,6 +738,33 @@ export function initApp(root: HTMLElement) {
     if (await cameraPermission()) return void camera.start();
     ui.cameraOffer.hidden = false;
   }
+  const until = async (ok: () => boolean, ms: number, run: number) => {
+    for (let waited = 0; !ok(); waited += 100) {
+      if (waited >= ms || run !== calibrationRun) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    return run === calibrationRun;
+  };
+  // "look at me": camera on, let him finish asking, a beat, then one checked sample while he looks straight out
+  async function calibrateByVoice() {
+    const run = ++calibrationRun;
+    await cameraOnByVoice();
+    // the permission tap may take a while; a refusal or "not now" ends it quietly (the camera help says why)
+    if (!(await until(() => camera.status === 'on' || (!camera.active && ui.cameraOffer.hidden !== false), 60_000, run)) || camera.status !== 'on') return;
+    if (!(await until(() => !serverBusy && !player.playing, 20_000, run))) return;
+    // a camera just opened needs a moment to find the face
+    await until(() => camera.tracks().length > 0, 4000, run);
+    calibrating = true;
+    avatar.lookAt(null);
+    await new Promise((r) => setTimeout(r, BEAT_MS));
+    if (run !== calibrationRun || camera.status !== 'on') return void (calibrating = false);
+    const result = await calibrator.eyeContactChecked();
+    calibrating = false;
+    if (run !== calibrationRun || !session.send({ type: 'calibration.result', result })) return;
+    serverBusy = true;
+    speechEndAt = 0;
+    dispatch({ type: 'textSent' });
+  }
   ui.cameraAllow.addEventListener('click', () => {
     ui.cameraOffer.hidden = true;
     void camera.start();
@@ -754,7 +795,7 @@ export function initApp(root: HTMLElement) {
 
   function startLooking() {
     allowPictures();
-    listCommands(ui, { ...device, vision: true });
+    listCommands(ui, { ...commandContext, vision: true });
     const toYourData = () => location.hash === '#your-data' && showYourData(ui);
     window.addEventListener('hashchange', toYourData);
     // again after closing the panel, when the address already has it
@@ -908,7 +949,8 @@ export function initApp(root: HTMLElement) {
         eyesAt = performance.now();
         camera.eyes = screenGeometry().eyes;
       }
-      const target = camera.update(state, avatar.screenToWorld(0, 0));
+      // while calibrating he looks straight out, where the visitor is asked to look
+      const target = calibrating ? null : camera.update(state, avatar.screenToWorld(0, 0));
       if (target) avatar.lookAt(target);
       else if (cameraLooking) avatar.lookAt(null);
       cameraLooking = !!target;

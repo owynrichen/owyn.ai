@@ -9,6 +9,8 @@ export type CommandContext = {
   /** "what do you see?" works: the server has vision on and this client can send a picture */
   vision: boolean;
   kiosk: boolean;
+  /** this client can calibrate eye contact by voice: it has a camera and, on a kiosk, was set to allow it */
+  eyeContact: boolean;
 };
 
 export type Command = { id: string; phrases: string[]; description: string; requires: string[]; example?: string };
@@ -17,7 +19,7 @@ export const COMMANDS: Command[] = registry.commands;
 export const COMMAND_LINES = registry.lines;
 
 export function availableCommands(ctx: CommandContext): Command[] {
-  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
+  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
   return COMMANDS.filter((c) => c.requires.every((r) => has[r] === true));
 }
 
@@ -29,8 +31,8 @@ export function helpNote(ctx: CommandContext): string {
   return `${registry.helpNote}\n${availableCommands(ctx).map((c) => `- ${examples(c)}: ${c.description}`).join('\n')}`;
 }
 
-export type Intent = 'camera_on' | 'camera_off' | 'help';
-const INTENTS: readonly string[] = ['camera_on', 'camera_off', 'help'] satisfies Intent[];
+export type Intent = 'eye_contact' | 'camera_on' | 'camera_off' | 'help';
+const INTENTS: readonly string[] = ['eye_contact', 'camera_on', 'camera_off', 'help'] satisfies Intent[];
 
 const LEAD = /^(?:(?:so|well|and|hi|hello|alright|right|then|can you|could you|will you|would you|go ahead and|just) )+/;
 const TAIL = /(?: (?:here|there|then|today|for me|again|thanks|thank you|buddy|man))+$/;

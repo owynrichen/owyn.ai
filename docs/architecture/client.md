@@ -394,7 +394,9 @@ id, phrases, what it does, `requires` (`camera` = the device has a camera API, `
 ([session-protocol.md](session-protocol.md#voice-commands)) and for About's "Voice commands" list, which shows only what
 works on this device.
 
-- **Camera on** ("turn on your camera", "look at me", "can you see me"): if the browser has already granted the camera
+- **Eye contact** ("look at me", "make eye contact", "look me in the eyes"): the camera comes on as below if needed,
+  then he calibrates ([Calibration by voice](#camera-look-at-srccamera)). On a kiosk without `?kioskcal=1`, "look at me" only turns the camera on.
+- **Camera on** ("turn on your camera", "can you see me"): if the browser has already granted the camera
   it starts at once; otherwise an "Allow camera" button appears (`#camera-offer`, dismissable) and he says to tap it,
   because a spoken command is no user gesture and iOS Safari and some Chrome setups refuse or drop the permission
   prompt without one. The tap opens the browser's own prompt; the "camera on" light and refusal help are as for the
@@ -548,6 +550,15 @@ flowchart LR
   positions from a box don't depend on the FOV (x = n * faceWidth / 2w), so what it fits is the assumed face width
   (`?camface=`), which also scales distance; the residual (degrees each edge sample lands off its edge) is shown.
   Stored per device in `localStorage` (`owyn.camera.calibration`); `?camx=`/`?camy=` in the URL win over it.
+- **Calibration by voice** (`calibrateByVoice` in `App.ts`,
+  `Calibrator.eyeContactChecked`): the server has him say "look right into my eyes"; once he has finished (and any
+  permission tap is done) and after a 0.7 s beat, 1 s of detections is taken while he looks straight out. It is saved
+  only if there are at least 4, from one face, within 4 cm sideways and 10% in depth of their average, with mean head
+  yaw at most 0.25; the solved camera position is within 15 cm of the screen's sides, 10 cm below and 25 cm above it
+  (screen size as estimated above); and the scatter (saved as the residual, degrees) is no more than 3° worse than the
+  saved calibration's. Otherwise the old one stays and he says why. Stop, "turn off the camera", or "not now" on the
+  Allow button drops it. Off on a kiosk, which has a fixed calibration, unless `?kioskcal=1` (URL `camx`/`camy` still
+  win on the next load). The look-at then uses the new position from the next detection.
 - **Smoothing**: each tracked face's position goes through a One Euro filter (min cutoff 0.5 Hz, beta 0.6): still
   faces don't jitter, walking ones lag ~0.1 s. Switching people is not smoothed: the gaze module turns it into a
   saccade with a head turn, as people do.

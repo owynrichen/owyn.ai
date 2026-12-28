@@ -13,6 +13,9 @@ import type { Mouth, WorkerIn, WorkerOut } from './detector.worker';
 
 export type CameraStatus = 'off' | 'starting' | 'on' | 'denied' | 'error';
 
+/** One detection of the person looked at: where (relative to the camera), head yaw (0 = facing it) and faces in view. */
+export type FaceSample = Vec3 & { yaw?: number; faces: number };
+
 export type CameraStats = { status: CameraStatus; fps: number; ms: number; faces: number; target: string; interval: number; lmMs: number; speaker: string };
 
 const now = () => performance.now() / 1000;
@@ -20,6 +23,8 @@ const now = () => performance.now() / 1000;
 export class CameraGaze {
   status: CameraStatus = 'off';
   private stream: MediaStream | null = null;
+  /** bumped by every start and stop, so a start that was overtaken leaves the newer one alone */
+  private runs = 0;
   private video: HTMLVideoElement | null = null;
   private worker: Worker | null = null;
   private ready: Promise<void> | null = null;
@@ -43,7 +48,7 @@ export class CameraGaze {
   private headTarget: Vec3 | null = null;
   /** where the avatar's eyes are drawn on the physical screen, metres from its centre (see eyesOnScreen) */
   eyes: Vec3 = { x: 0, y: 0, z: 0 };
-  private sampling: Vec3[] | null = null;
+  private sampling: FaceSample[] | null = null;
   private current: Attention = { target: null, id: null, reason: 'none' };
   /** called whenever the status changes (indicator, toggle) */
   onStatus: (s: CameraStatus) => void = () => {};
@@ -88,6 +93,7 @@ export class CameraGaze {
   /** Asks for the camera (the permission prompt) and starts detecting. Resolves to the resulting status. */
   async start(): Promise<CameraStatus> {
     if (this.active) return this.status;
+    const run = ++this.runs;
     this.setStatus('starting');
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera API');
@@ -95,7 +101,7 @@ export class CameraGaze {
         navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }),
         this.initWorker(),
       ]);
-      if (this.status !== 'starting') {
+      if (run !== this.runs) {
         stream.getTracks().forEach((t) => t.stop());
         return this.status;
       }
@@ -103,10 +109,12 @@ export class CameraGaze {
       const v = (this.video ??= Object.assign(document.createElement('video'), { muted: true, playsInline: true }));
       v.srcObject = stream;
       await v.play();
+      if (run !== this.runs) return this.status;
       this.aspect = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 4 / 3;
       this.setStatus('on');
       this.schedule(0);
     } catch (err) {
+      if (run !== this.runs) return this.status;
       this.stopStream();
       const name = (err as Error)?.name;
       this.setStatus(name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'error');
@@ -116,6 +124,7 @@ export class CameraGaze {
   }
 
   stop() {
+    this.runs++;
     this.stopStream();
     this.tracker.tracks = [];
     this.speaker.update(now(), [], false);
@@ -178,7 +187,7 @@ export class CameraGaze {
     const tr = this.sampling && this.tracker.tracks.find((x) => x.id === this.current.id);
     if (tr) {
       const o = this.cfg.offset;
-      this.sampling!.push({ x: tr.pos.x - o.x, y: tr.pos.y - o.y, z: tr.pos.z - o.z });
+      this.sampling!.push({ x: tr.pos.x - o.x, y: tr.pos.y - o.y, z: tr.pos.z - o.z, yaw: tr.box.yaw, faces: faces.length });
     }
   }
 
@@ -276,12 +285,17 @@ export class CameraGaze {
     };
   }
 
+  /** The current target's detections over `ms`, each relative to the camera (metres). */
+  async sampleFaces(ms = 1000): Promise<FaceSample[]> {
+    const into: FaceSample[] = (this.sampling = []);
+    await new Promise((r) => setTimeout(r, ms));
+    this.sampling = null;
+    return into;
+  }
+
   /** The current target's position relative to the camera (metres), averaged over `ms`; null if nobody was seen. */
   async sampleTarget(ms = 1000): Promise<Vec3 | null> {
-    this.sampling = [];
-    await new Promise((r) => setTimeout(r, ms));
-    const s = this.sampling;
-    this.sampling = null;
+    const s = await this.sampleFaces(ms);
     if (!s.length) return null;
     const sum = s.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y, z: a.z + p.z }), { x: 0, y: 0, z: 0 });
     return { x: sum.x / s.length, y: sum.y / s.length, z: sum.z / s.length };

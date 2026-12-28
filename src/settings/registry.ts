@@ -225,6 +225,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // kiosk
   { key: 'kiosk', url: ['kiosk'], group: 'kiosk', type: 'bool', default: false, label: 'Kiosk mode', help: 'Hides the cursor, blocks zoom, heartbeats to the local kiosk agent.', apply: 'reload' },
+  { key: 'kioskcal', url: ['kioskcal'], group: 'kiosk', type: 'bool', default: false, label: 'Eye contact calibration by voice', help: 'Lets "look at me" recalibrate the camera position on the kiosk. Off: the kiosk keeps its fixed calibration.', apply: 'reload' },
   { key: 'kioskport', url: ['kioskport'], group: 'kiosk', type: 'number', default: null, min: 1024, max: 65535, step: 1, label: 'Kiosk agent port', help: 'On 127.0.0.1 (9333).', apply: 'reload' },
 ];
 

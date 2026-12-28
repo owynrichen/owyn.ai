@@ -37,14 +37,17 @@ export const MAX_PICTURE_SIDE = 512;
 export const VISION_CANCEL_REASONS = ['declined', 'timeout', 'no_camera', 'no_detector'] as const;
 export type VisionCancelReason = (typeof VISION_CANCEL_REASONS)[number];
 
+export const CALIBRATION_RESULTS = ['ok', 'no_face', 'unsteady', 'kept'] as const;
+export type CalibrationResult = (typeof CALIBRATION_RESULTS)[number];
+
 export type ClientMessage =
   /**
    * `turnstileToken`: a fresh Cloudflare Turnstile token when `/api/config` returns a `turnstileSiteKey`. `vision`
    * (additive): this client can ask for consent, cover faces and send one picture; without it no `vision.request` comes.
    * `device` (additive): `camera` = this client can turn a camera on and off by voice; without it no camera command
-   * comes. `kiosk` = an installation.
+   * comes. `kiosk` = an installation. `calibrate` = it can calibrate eye contact when asked (`eye_contact`).
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean } }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -64,6 +67,12 @@ export type ClientMessage =
    * has already granted it (`granted` false: turning it on needs a tap). Sent when the session is ready and on changes.
    */
   | { type: 'camera.state'; on: boolean; granted: boolean }
+  /**
+   * additive: how the calibration asked for by `ui.command eye_contact` went; he says a line about it. `ok` = saved;
+   * the others kept the old calibration: no face, not steady or not facing the screen, or an implausible or much worse
+   * reading. Sent once per request; a calibration that never ran (no camera) sends nothing.
+   */
+  | { type: 'calibration.result'; result: CalibrationResult }
   /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
   | { type: 'vision.ask' }
   /**
@@ -143,6 +152,8 @@ export type ServerMessage =
   /**
    * a command matched on the final transcript. `reveal` / `hide`: the controls; `turn.end` follows, nothing is said.
    * `camera_on` / `camera_off` (only to a `device.camera` client, additive): a short spoken confirmation follows.
+   * `eye_contact` (only to a `device.calibrate` client): he asks for a look into his eyes; the client turns the camera
+   * on if needed, calibrates once he has said it, and answers `calibration.result`.
    */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }
@@ -225,7 +236,7 @@ export type VoiceTuning = {
   serverEndpoint?: boolean;
 };
 
-export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off';
+export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 describe('voice commands', { timeout: 120_000 }, () => {
-  it('turns the camera on with one tap, then off by words alone', async () => {
+  it('turns the camera on with one tap, then off by words alone, and asks for eye contact', async () => {
     const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
     const errors: string[] = [];
     // a browser that hasn't granted the camera yet (the fake UI says it has); no drawing, software GL is slow
@@ -62,6 +62,12 @@ describe('voice commands', { timeout: 120_000 }, () => {
     await say('Stop looking');
     await page.waitForSelector('#ai-disclosure .cam', { state: 'hidden' });
     expect(fakes.spoken).toContain(COMMAND_LINES.cameraStopped);
+    // "look at me": he asks, then samples; the fake camera shows no face, so the calibration is left alone
+    await say('Look at me');
+    await page.getByRole('button', { name: 'Allow camera' }).click();
+    // the speech engine gets a long line in pieces
+    await expect.poll(() => fakes.spoken.join(' '), { timeout: 60_000 }).toContain(COMMAND_LINES.calibrate_no_face);
+    expect(await page.evaluate(() => localStorage.getItem('owyn.camera.calibration'))).toBeNull();
     expect(fakes.llmCalls).toHaveLength(0);
     expect(errors).toEqual([]);
     await page.close();

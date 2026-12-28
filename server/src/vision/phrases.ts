@@ -1,6 +1,6 @@
 // Which whole utterances ask Owyn to look (docs/architecture/vision-spec.md, section 2). A closed list, so the visitor's
 // own words never reach the describing model: it learns only whether short text may be read. "Do you see what I mean?"
-// is an ordinary turn.
+// is an ordinary turn. "Look at me" is not here: it asks for eye contact (config/commands.json).
 import { normalizePhrase } from '../../../shared/commands.ts';
 
 const LOOK = [
@@ -8,7 +8,7 @@ const LOOK = [
   'can you see me', 'can you see us', 'can you see anything', 'can you see this', 'can you see what im holding', 'do you see me', 'do you see us', 'do you see this',
   'who is here', 'whos here', 'who is there', 'whos there', 'who do you see', 'who can you see', 'how many people are here', 'how many people do you see', 'how many people can you see', 'how many of us are there',
   'what am i wearing', 'what are we wearing', 'what am i holding', 'what are we holding', 'what am i doing', 'what are we doing', 'what is this', 'whats this', 'what do i have in my hand', 'what is in my hand', 'whats in my hand',
-  'take a look', 'take a look at this', 'take a look at me', 'take a look at us', 'have a look', 'have a look at this', 'look at this', 'look at me', 'look at us', 'look at what im holding',
+  'take a look', 'take a look at this', 'take a look at me', 'take a look at us', 'have a look', 'have a look at this', 'look at this', 'look at us', 'look at what im holding',
   'take a picture', 'take a picture of me', 'take a picture of us', 'describe me', 'describe us', 'describe the room', 'describe this', 'what does the room look like', 'what does it look like here',
 ];
 const READ = [

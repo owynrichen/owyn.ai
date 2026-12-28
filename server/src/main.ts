@@ -52,6 +52,7 @@ import {
   type ServiceState,
   type TurnTimings,
   VISION_CANCEL_REASONS,
+  CALIBRATION_RESULTS,
 } from '../../shared/protocol.ts';
 
 /** the decoded path of a request URL, or null when it is malformed (`/%`, a NUL byte) */
@@ -355,6 +356,8 @@ function fixHeard(text: string, source: 'stream' | 'batch') {
   if (r.fixed) metrics.sttNameFix.inc({ source });
   return r.text;
 }
+/** how long after `eye_contact` its result is taken (the permission tap included) */
+const CALIBRATION_MS = 90_000;
 const phrases = {
   reveal: config.commands.reveal.length ? config.commands.reveal : DEFAULT_REVEAL_PHRASES,
   hide: config.commands.hide.length ? config.commands.hide : DEFAULT_HIDE_PHRASES,
@@ -424,7 +427,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
   // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
-  let device = { camera: false, kiosk: false };
+  let device = { camera: false, kiosk: false, eyeContact: false };
+  // until when the client may report the calibration it was asked for (single use); 0 = not asked
+  let calibrationUntil = 0;
   let cameraState = { on: false, granted: false };
   let asked: { id: string; until: number; question: string; readText: boolean } | null = null;
   let looks = 0;
@@ -669,7 +674,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
-      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true };
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -709,6 +714,11 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       people = n;
     } else if (msg.type === 'camera.state') {
       cameraState = { on: msg.on === true, granted: msg.granted === true };
+    } else if (msg.type === 'calibration.result') {
+      if (!CALIBRATION_RESULTS.includes(msg.result) || performance.now() > calibrationUntil) return;
+      calibrationUntil = 0;
+      console.log(`session ${sessionId.slice(0, 8)} calibration ${msg.result}`);
+      startTurn({ text: '', say: COMMAND_LINES[`calibrate_${msg.result}`], quiet: true });
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'vision.ask') {
@@ -856,7 +866,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
    * `say`: a fixed line of ours as the whole reply. `picture`: look at it, then answer. True = a turn started.
    */
   function startTurn(
-    input: { text: string; say?: string; picture?: { id: string; jpeg: Buffer; readText: boolean } } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
+    input: { text: string; say?: string; quiet?: boolean; picture?: { id: string; jpeg: Buffer; readText: boolean } } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
     spec?: { confirm: Promise<{ pcm: Buffer; endpoint: 'server' | 'client' } | null> },
   ): boolean {
     const no = (m: ServerMessage) => (send(m), false);
@@ -865,7 +875,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     if (spec) {
       // admission happens on confirm
     } else if ('text' in input) {
-      if (!input.text) return no({ type: 'error', code: 'bad_request', message: 'Empty message' });
+      if (!input.text && input.say === undefined) return no({ type: 'error', code: 'bad_request', message: 'Empty message' });
       if (input.text.length > MAX_INPUT_CHARS) return no({ type: 'error', code: 'too_long', message: `Keep it under ${MAX_INPUT_CHARS} characters` });
     } else if (input.audio.length < inputRate * 2 * 0.2) {
       return no({ type: 'turn.end', reason: 'complete' }); // under 0.2 s: nothing to hear
@@ -1026,7 +1036,13 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (intent && !(intent === 'camera_on' && cameraState.on && wants)) {
         console.log(`session ${sessionId.slice(0, 8)} command ${intent}`);
         if (intent === 'help') return answer({ notes: helpNote(commandContext()) });
+        if (intent === 'eye_contact') {
+          calibrationUntil = performance.now() + CALIBRATION_MS;
+          send({ type: 'ui.command', command: 'eye_contact' });
+          return answer({ say: cameraState.on || cameraState.granted ? COMMAND_LINES.calibrateLook : COMMAND_LINES.calibrateTap });
+        }
         if (intent === 'camera_off') {
+          calibrationUntil = 0;
           send({ type: 'ui.command', command: 'camera_off' });
           return answer({ say: cameraState.on ? COMMAND_LINES.cameraStopped : COMMAND_LINES.cameraAlreadyOff });
         }
@@ -1178,7 +1194,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         if (!live) return;
         // the reply LLM saw a crisis both mood readers missed: later turns stay careful
         if (config.tone.enabled && /\b988\b/.test(reply)) distressed = true;
-        if (!skip) history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+        if (!skip && !('quiet' in input && input.quiet)) history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
         metrics.turns.inc({ outcome: moderated ? 'moderated' : reason });

@@ -12,7 +12,7 @@ JSON text frames carry messages; binary frames carry audio.
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
-| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?, vision?, device?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. `vision: true` says the client can ask for consent, cover faces and send one picture ([Looking at a picture](#looking-at-a-picture)). `device {camera?, kiosk?}` (additive): what [voice commands](#voice-commands) can do there. |
+| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?, vision?, device?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. `vision: true` says the client can ask for consent, cover faces and send one picture ([Looking at a picture](#looking-at-a-picture)). `device {camera?, kiosk?, calibrate?}` (additive): what [voice commands](#voice-commands) can do there. |
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
@@ -21,6 +21,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
 | C -> S | `audio.mode` | `{mode: 'ptt' \| 'handsfree'}`, from the next utterance (the client sends it at each speech start). `ptt`: only `audio.end` ends the utterance, never the server's streaming end of turn. `session.start` may carry the same as `audioMode`. Additive: no protocol bump; default `handsfree`. |
 | C -> S | `camera.state {on, granted}` | Additive, from a `device.camera` client, when ready and on changes: is its camera on, and has the browser granted it (else turning it on needs a tap). |
+| C -> S | `calibration.result {result}` | Additive: how the calibration asked for by `eye_contact` went: `ok`, `no_face`, `unsteady` or `kept`. Taken once, within 90 s of the request; he says that result's line. |
 | C -> S | `vision.ask` | Additive: the "Show Owyn" button. The same as saying "What do you see?". |
 | C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown}` | Additive: the approved picture as base64, for the open request. `shown` lists uncovered faces and must be `[]` until permissions exist. |
 | C -> S | `vision.cancel {id, reason}` | Additive: no picture will come: `declined`, `timeout`, `no_camera` or `no_detector`. For the last two he says a fixed line; otherwise nothing. |
@@ -33,7 +34,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `input.endpoint` | Streaming STT only (`/api/config` `voice.serverEndpoint`): the server decided the utterance is over (Flux end of turn) and is answering it. The client stops sending, sends `audio.end` as the acknowledgement (the server drops frames until then and ignores that `audio.end`) and shows "thinking". Additive: no protocol bump. |
 | S -> C | `transcript.final {text}` | What STT heard (may be empty: then `turn.end`, no reply). `transcript.partial` is reserved; Whisper over REST is batch only. |
 | S -> C | `mood {mood}` | Additive, optional: how the visitor sounded this turn (`upbeat`, `neutral`, `curious`, `frustrated`, `sad`, `distressed`, `hostile`; `MOODS`), from the words only. Sent after the input (voice: after `transcript.final`; a speculative turn: after its commit) and again if the second reading changes it, normally before the first audio. See [Visitor mood and tone](#visitor-mood-and-tone). Clients that don't know it ignore it; no protocol bump. |
-| S -> C | `ui.command {command}` | A [voice command](#voice-commands), matched server-side. `reveal` / `hide` the controls (`shared/commands.ts`, `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES`), then `turn.end`. `camera_on` / `camera_off` (additive; only to a `device.camera` client), then a short spoken confirmation and `turn.end`. |
+| S -> C | `ui.command {command}` | A [voice command](#voice-commands), matched server-side. `reveal` / `hide` the controls (`shared/commands.ts`, `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES`), then `turn.end`. `camera_on` / `camera_off` (additive; only to a `device.camera` client) and `eye_contact` (only to a `device.calibrate` one), then a short spoken line and `turn.end`. |
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
@@ -168,9 +169,11 @@ asks a model to decide. Show and hide the controls match voice only. The others 
 | Command | What the server does |
 | --- | --- |
 | `camera_on`, `camera_off` | `ui.command`, then a fixed line from the file, through TTS like a reply (no LLM). "Already on" or "already off" from the last `camera.state`. |
+| `eye_contact` ("look at me") | `ui.command`, a fixed line asking for a look into his eyes, then another for the client's `calibration.result` (a turn without a transcript or history entry). Listed ahead of `camera_on`, which also has "look at me" for clients that can't calibrate. |
 | `help` ("what can you do?") | An ordinary LLM turn with the commands available on this device and deployment added to the system prompt, and no tools or notes: he answers in the persona's voice and lists only those. |
 
-With looking on, "can you see me" and "look at me" turn the camera on first; once it is on they ask for a look.
+With looking on, "can you see me" turns the camera on first; once it is on it asks for a look. "Look at me" is eye
+contact, not a look: "what do you see?" and "take a look" ask for a picture.
 
 ## Visitor mood and tone
 

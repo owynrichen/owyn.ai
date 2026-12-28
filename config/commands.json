@@ -5,12 +5,24 @@
     "cameraTap": "Sure. Tap the Allow camera button and I'll have you in view.",
     "cameraAlreadyOn": "My camera's already on.",
     "cameraStopped": "Done. Camera's off.",
-    "cameraAlreadyOff": "My camera's already off."
+    "cameraAlreadyOff": "My camera's already off.",
+    "calibrateLook": "Look right into my eyes for a second.",
+    "calibrateTap": "Tap Allow camera, then look right into my eyes for a second.",
+    "calibrate_ok": "Got you.",
+    "calibrate_no_face": "I couldn't find your face, so I've left things as they were.",
+    "calibrate_unsteady": "You moved or looked away, so I've left things as they were. Ask me again any time.",
+    "calibrate_kept": "That reading looked off, so I'm keeping what I had."
   },
   "commands": [
     {
+      "id": "eye_contact",
+      "phrases": ["look at me", "make eye contact", "look me in the eyes", "look me in the eye", "look into my eyes", "look in my eyes", "make eye contact with me"],
+      "description": "turns the camera on and lines his eyes up with yours",
+      "requires": ["eyeContact"]
+    },
+    {
       "id": "camera_on",
-      "phrases": ["turn on your camera", "look at me", "can you see me", "turn your camera on", "switch on your camera", "switch your camera on", "enable your camera", "start your camera", "open your camera", "use your camera"],
+      "phrases": ["turn on your camera", "can you see me", "look at me", "turn your camera on", "switch on your camera", "switch your camera on", "enable your camera", "start your camera", "open your camera", "use your camera"],
       "description": "turns the camera on, so he can look at you (faces are found on this device)",
       "requires": ["camera"]
     },

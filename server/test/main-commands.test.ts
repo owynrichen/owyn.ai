@@ -22,7 +22,7 @@ describe('voice commands', () => {
     expect(said(got)).toBe(COMMAND_LINES.cameraTap);
     expect(fakes.spoken.join(' ')).toContain('Allow camera');
     state(c, false, true);
-    expect(said(await c.turn('look at me'))).toBe(COMMAND_LINES.cameraStarting);
+    expect(said(await c.turn('can you see me'))).toBe(COMMAND_LINES.cameraStarting);
     state(c, true, true);
     got = await c.turn('can you see me?');
     expect(command(got)).toEqual([]);
@@ -70,15 +70,40 @@ describe('voice commands', () => {
     expect(fakes.llmCalls).toHaveLength(1);
   });
 
-  it('with looking on, "look at me" turns the camera on first and asks for a look once it is', async () => {
+  it('asks for eye contact, then says how the calibration went, once', async () => {
+    const fakes = createFakes();
+    s = await startServer({ TURNS_PER_MINUTE: '30' }, fakes);
+    const c = await s.session({ device: { camera: true, calibrate: true } });
+    c.send({ type: 'calibration.result', result: 'ok' }); // never asked: ignored
+    let got = await c.turn('look at me');
+    expect(command(got)).toEqual(['eye_contact']);
+    expect(said(got)).toBe(COMMAND_LINES.calibrateTap);
+    state(c, true, true);
+    expect(said(await c.turn('make eye contact'))).toBe(COMMAND_LINES.calibrateLook);
+    const from = c.messages.length;
+    c.send({ type: 'calibration.result', result: 'ok' });
+    await c.next('turn.end');
+    expect(said(c.messages.slice(from))).toBe(COMMAND_LINES.calibrate_ok);
+    c.send({ type: 'calibration.result', result: 'ok' });
+    c.send({ type: 'calibration.result', result: 'nonsense' } as never);
+    await c.turn('look me in the eyes');
+    for (const r of ['no_face', 'unsteady', 'kept'] as const) {
+      c.send({ type: 'calibration.result', result: r });
+      await c.next('turn.end');
+      expect(fakes.spoken.at(-1)).toBeTruthy();
+      await c.turn('look at me');
+    }
+    expect(fakes.llmCalls).toHaveLength(0);
+    expect(s.logs.join('\n')).toContain('calibration unsteady');
+  });
+
+  it('with looking on, "look at me" is eye contact and "take a look" asks for a picture', async () => {
     const fakes = createFakes();
     s = await startServer({ CF_ACCOUNT_ID: 'a', CF_API_TOKEN: 't', VISION: 'on' }, fakes);
-    const c = await s.session({ ...DEVICE, vision: true });
-    let got = await c.turn('look at me');
-    expect(command(got)).toEqual(['camera_on']);
+    const c = await s.session({ device: { camera: true, calibrate: true }, vision: true });
     state(c, true, true);
-    got = await c.turn('look at me');
-    expect(got.map((m) => m.type)).toContain('vision.request');
+    expect(command(await c.turn('look at me'))).toEqual(['eye_contact']);
+    expect((await c.turn('take a look')).map((m) => m.type)).toContain('vision.request');
     await c.turn('what can you do');
     expect(fakes.llmCalls.at(-1)![0]!.content).toContain('what do you see');
   });

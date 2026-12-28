@@ -209,6 +209,7 @@ vi.mock('../camera', async (actual) => {
     },
     Calibrator: class {
       eyeContact = vi.fn(async () => 'calibrated');
+      eyeContactChecked = vi.fn(async () => 'ok');
       constructor(_c: unknown, public geometry: () => unknown) {
         h.calibrator = this;
       }
@@ -1184,7 +1185,7 @@ describe('voice commands', () => {
 
   it('lists what works here in About, and tells the server about the camera', async () => {
     await begin('?mic=off');
-    expect(h.session.device).toEqual({ camera: true, kiosk: false });
+    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true });
     expect($('voice-commands').textContent).toContain('turn on your camera');
     expect($('voice-commands').textContent).not.toContain('what do you see');
     expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
@@ -1218,4 +1219,41 @@ describe('voice commands', () => {
     await tick();
     expect(h.camera.start).toHaveBeenCalledTimes(1);
   });
+
+  it('eye contact: turns the camera on, waits until he has asked, samples and reports', async () => {
+    granted = true;
+    await begin('?mic=off');
+    h.player.playing = true;
+    server({ type: 'ui.command', command: 'eye_contact' });
+    await tick(500);
+    expect(h.camera.start).toHaveBeenCalled();
+    expect(h.calibrator.eyeContactChecked).not.toHaveBeenCalled(); // he is still talking
+    h.player.playing = false;
+    h.camera.faces = [{}];
+    await tick(1000);
+    expect(h.calibrator.eyeContactChecked).toHaveBeenCalledTimes(1);
+    expect(h.session.sent.at(-1)).toEqual({ type: 'calibration.result', result: 'ok' });
+  });
+
+  it('eye contact: waits for the tap, and gives up quietly when dismissed or stopped', async () => {
+    await begin('?mic=off');
+    server({ type: 'ui.command', command: 'eye_contact' });
+    await tick(300);
+    $('camera-dismiss').click();
+    await tick(10_000);
+    server({ type: 'ui.command', command: 'eye_contact' });
+    await tick(300);
+    $('camera-allow').click();
+    $('stop-btn').click();
+    await tick(10_000);
+    expect(h.calibrator.eyeContactChecked).not.toHaveBeenCalled();
+    expect(sentTypes()).not.toContain('calibration.result');
+  });
+
+  it('a kiosk keeps its calibration unless set otherwise', async () => {
+    await begin('?mic=off&kiosk=1');
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false });
+    expect($('voice-commands').textContent).not.toContain('make eye contact');
+  });
+
 });

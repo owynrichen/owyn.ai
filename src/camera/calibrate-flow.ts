@@ -1,11 +1,26 @@
 // The calibration steps behind the debug window's and the panel's buttons (see calibration.ts for the maths).
+import type { CalibrationResult } from '../../shared/protocol';
 import type { Vec3 } from '../gaze';
 import type { CameraGaze } from './camera';
 import { loadCalibration, offAxisDeg, saveCalibration, solveFaceWidth, solveOffset, type Calibration } from './calibration';
 import { DEFAULT_CAMERA_CONFIG } from './config';
 
 /** On-screen geometry in metres from the screen centre: the drawn eyes and the window's left/right edges at eye height. */
-export type ScreenGeometry = { eyes: Vec3; left: Vec3; right: Vec3 };
+export type ScreenGeometry = { eyes: Vec3; left: Vec3; right: Vec3; screen?: { width: number; height: number } };
+
+// limits for a calibration nobody checks by hand (asked for by voice)
+const MIN_SAMPLES = 4;
+/** furthest a detection may be from the average, metres sideways and as a share of the distance in depth */
+const STEADY_M = 0.04;
+const STEADY_DEPTH = 0.1;
+/** head yaw, -1..1 */
+const FRONTAL = 0.25;
+/** a saved calibration is kept when the new reading's spread is this much worse than its residual, degrees */
+const WORSE_DEG = 3;
+/** how far outside the screen a webcam can plausibly be, metres: sides, below the bottom edge and above the top */
+const NEAR = { side: 0.15, below: 0.1, above: 0.25 };
+/** a screen's size when the browser can't tell, metres (a large monitor) */
+const SCREEN = { width: 0.7, height: 0.45 };
 
 const scaleV = (p: Vec3, k: number): Vec3 => ({ x: p.x * k, y: p.y * k, z: p.z * k });
 const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -43,6 +58,31 @@ export class Calibrator {
     const residualDeg = offAxisDeg(add(c, offset), eyes);
     this.commit({ offset, faceWidthM: this.cal?.faceWidthM, residualDeg, at: new Date().toISOString() });
     return `Calibrated: camera at x ${offset.x.toFixed(2)} m, y ${offset.y.toFixed(2)} m from the screen centre.`;
+  }
+
+  /**
+   * The same, unattended (by voice): taken only from one face, steady and facing the screen, that puts the camera
+   * somewhere plausible and isn't much worse than what is saved. Anything else keeps the old calibration.
+   */
+  async eyeContactChecked(): Promise<CalibrationResult> {
+    const s = await this.camera.sampleFaces(1000);
+    if (s.length < MIN_SAMPLES) return 'no_face';
+    const mean = (f: (p: (typeof s)[number]) => number) => s.reduce((a, p) => a + f(p), 0) / s.length;
+    const c = { x: mean((p) => p.x), y: mean((p) => p.y), z: mean((p) => p.z) };
+    const off = (p: Vec3) => Math.hypot(p.x - c.x, p.y - c.y);
+    if (s.some((p) => p.faces > 1 || off(p) > STEADY_M || Math.abs(p.z - c.z) > STEADY_DEPTH * c.z)) return 'unsteady';
+    if (mean((p) => Math.abs(p.yaw ?? 0)) > FRONTAL) return 'unsteady';
+    const g = this.geom();
+    const offset = solveOffset(c, g.eyes, this.camera.debugView().cfg.offset.z);
+    const { width, height } = g.screen ?? SCREEN;
+    if (Math.abs(offset.x) > width / 2 + NEAR.side || offset.y < -height / 2 - NEAR.below || offset.y > height / 2 + NEAR.above) return 'kept';
+    // how much the detections scatter, as seen from the eyes
+    const residualDeg = (Math.atan2(Math.sqrt(mean((p) => off(p) ** 2)), Math.max(0.1, c.z + offset.z)) * 180) / Math.PI;
+    const old = loadCalibration();
+    if (old?.residualDeg !== undefined && residualDeg > old.residualDeg + WORSE_DEG) return 'kept';
+    this.centre = c;
+    this.commit({ offset, faceWidthM: this.cal?.faceWidthM, residualDeg, at: new Date().toISOString() });
+    return 'ok';
   }
 
   /** Optional 2-point refinement: face in line with the window's left, then right edge. */
