@@ -400,7 +400,8 @@ Reveal the panel with any of:
 
 Hide with the close button, <kbd>Esc</kbd>, the corner, <kbd>`</kbd>, or "hide controls". The panel holds the text
 input, push-to-talk button, stop, mic mode, captions toggle (off by default; captions show the visitor's transcript
-and the reply), volume, the Settings menu and About.
+and the reply), volume, the Settings menu and About. About ends
+with a link to [credits and sources](../CREDITS.md).
 
 ## Voice commands
 

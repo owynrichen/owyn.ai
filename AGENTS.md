@@ -33,6 +33,8 @@ Every change keeps the docs true in the same commit; a change isn't finished unt
   with `npx -y -p @mermaid-js/mermaid-cli mmdc -i <file> -o <tmp>`.
 - **README.md:** update it when the change affects anything it describes: features, how to run or deploy, commands,
   the repo layout, or the list of docs. Keep links pointing at files that exist.
+- **Credits:** any new external source (asset, sound, texture, model, service, dataset, library, tool, reference) gets an
+  entry in [docs/CREDITS.md](docs/CREDITS.md) in the same commit, with author, link and licence, even if none is required.
 - **Settings:** a new or changed setting goes in `src/settings/registry.ts` and `docs/architecture/settings.md` is
   regenerated (`npx tsx scripts/settings-doc.ts`).
 - **Decisions and status:** non-obvious choices go in `docs/DECISIONS.md`; phase or direction changes in

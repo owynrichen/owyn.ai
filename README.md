@@ -140,6 +140,7 @@ Privacy rules:
 
 | Doc | What it covers |
 | --- | --- |
+| [docs/CREDITS.md](docs/CREDITS.md) | Every outside source used: assets, models, services, data, libraries, tools, licences |
 | [docs/STATUS.md](docs/STATUS.md) | What is live, in review and waiting |
 | [docs/PLAN.md](docs/PLAN.md) | Goals and phases |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Dated, append-only decision log |

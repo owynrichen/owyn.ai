@@ -95,6 +95,7 @@ export function renderShell(root: HTMLElement) {
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
         <p>Lighting environments and rooms from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</p>
+        <p><a href="https://github.com/owynrichen/owyn.ai/blob/main/docs/CREDITS.md" target="_blank" rel="noopener">Credits and sources</a></p>
       </details>
       <div id="log" class="log"></div>
     </aside>
