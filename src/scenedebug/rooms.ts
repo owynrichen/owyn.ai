@@ -15,6 +15,8 @@ export type Room = {
   blur: number;
   /** a fire in the set (its place, y up): it moves, and the key and rim lights on him flicker with it */
   fire?: number[];
+  /** false: the fire is drawn sharp with the drum (src/props.ts), not into the room's picture */
+  fireDrawn?: boolean;
   /** the height of the set's floor, metres from the eyes: the set is moved down to his feet when they are in the picture */
   floor: number;
   /** a light show (src/scenedebug/show.ts): running bulbs, sweeping spots, and coloured light on him */

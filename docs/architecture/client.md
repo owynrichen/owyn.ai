@@ -565,6 +565,7 @@ same in every pose.
 | `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
+| `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair), sharp on the pose's floor, shown wider than `bust`; `rub` warms his hands |
 | `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
 
 Every pose also lifts the shoulders a little with a slow breath. In `bust` only the trunk and head part applies, without
@@ -1507,9 +1508,9 @@ default is unchanged. The body under him is the same in every scene (see [Body](
 | `musicstudio` | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 290 KB mesh + 410 KB atlas |
 | `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 290 KB mesh + 350 KB atlas |
 | `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
-| `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 250 KB atlas |
+| `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains | 160 KB mesh + 200 KB atlas |
 | `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 260 KB atlas |
-| `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, a fire in an oil drum, wet ground, the city's lights | 80 KB mesh + 130 KB atlas + 360 KB HDRI |
+| `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, firelight, wet ground, the city's lights | 70 KB mesh + 140 KB atlas + 360 KB HDRI |
 | `circus` | `circus` (`circus_arena`) | a big top: striped canvas sloping up to the king pole, a marquee arch, the ring curb and sawdust, seats and an audience in the dark, a trapeze and aerial rings, a podium; a running light show | 130 KB mesh + 280 KB atlas + 100 KB HDRI |
 
 Each is a set modelled and light-baked in Blender (`tools/blender/rooms.py`, on the art PC):
@@ -1521,9 +1522,11 @@ flowchart LR
   P --> R[roomview.ts: draw at half size, disk blur, scene background]
 ```
 
-- **Fire** (the bridge): a room with `fire` in `config/rooms.json` (the drum's mouth) gets `src/scenedebug/fire.ts`:
+- **Fire** (the bridge): a room with `fire` in `config/rooms.json` (the drum's mouth) gets `src/scenedebug/fire.ts`, drawn
+  by the [pose's drum](#scene-poses-srcposets-configposesjson) when `fireDrawn` is false (its glow and flicker on the set stay):
   three sheets of flame made of rising noise, a soft glow, 48 embers and 14 puffs of smoke lit from below, drawn into the
-  room's picture before the blur, and a heat shimmer above the drum (an offset in the blur pass). Its baked surfaces
+  room's picture before the blur, and, for a fire drawn in the room's picture, a heat shimmer above the drum (an offset in the blur pass; the bridge's
+  has none now that its drum is beside him). Its baked surfaces
   brighten and dim with it, more the nearer they are, and the preset's `key` and `rim` lights on his face follow (within
   ±18%). The flicker is mostly slow, with only small quick ripples, so it never makes three swings of a tenth within a
   second (`fire.test.ts`). With reduced motion the flames move at a quarter speed, the light is steady and the air still.

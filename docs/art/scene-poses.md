@@ -3,7 +3,8 @@
 Last reviewed: 2026-12-28
 
 Options for owyn-wkk.63. Owyn approved the recommended pose per room (owyn-ed9, 2026-12-28); they are being built in the
-order below. **Built:** the [pose system](../architecture/client.md#scene-poses-srcposets-configposesjson), default and circus. Owyn: "each scene needs the body to be posed in a certain way so they
+order below. **Built:** the [pose system](../architecture/client.md#scene-poses-srcposets-configposesjson), default, circus, bridge and royal. Contact props are code (`src/props.ts`); the far drum and throne were taken out of
+the `bridge` and `royal` bakes. In `bust` no prop is drawn, so the bridge's close-up keeps the firelight without the fire. Owyn: "each scene needs the body to be posed in a certain way so they
 don't look so rigid at full scale but still work when up-close or at the scale." Today every room has the same stance: he
 stands, shifting his weight ([body spec](body-spec.md#17-legs-and-feet-as-built)). Owyn picks per room
 ([questions](#questions-for-owyn)); the picks become build beads, after the Mixamo-compatible rig (owyn-wkk.62).

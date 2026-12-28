@@ -4,6 +4,7 @@ import { HANDS, POSE_DEFS, PoseLife, poseFor, UPRIGHT } from './pose';
 import { planted } from './legs';
 import { Gestures } from './gesture';
 import { SHAPES } from './arms';
+import { DRUM_TOP, PROPS } from './props';
 import { ROOMS } from './scenedebug/rooms';
 
 describe('poses', () => {
@@ -12,6 +13,7 @@ describe('poses', () => {
     for (const [id, p] of Object.entries(POSE_DEFS)) {
       expect(id === 'default' || id in ROOMS, id).toBe(true);
       for (const n of (p.rests ?? []).flat()) expect(HANDS[n], `${id}: ${n}`).toBeDefined();
+      for (const t of p.props ?? []) expect(PROPS[t.id], `${id}: ${t.id}`).toBeDefined();
       // the neck is tested to 25 degrees of turn against the trunk
       expect(Math.abs(p.turn ?? 0) + 2 * (p.sway ?? 0), id).toBeLessThanOrEqual(25);
     }
@@ -43,6 +45,19 @@ describe('poses', () => {
     expect(s.feet[1].x).toBe(-s.feet[0].x);
     expect(s.feet[0].yaw).toBeGreaterThan(0);
     expect(s.feet[1].yaw).toBeLessThan(0);
+  });
+});
+
+describe('props', () => {
+  it('stand on the floor, the drum under its fire', () => {
+    for (const [id, make] of Object.entries(PROPS)) {
+      const box = new THREE.Box3().setFromObject(make().group.children[0]!);
+      expect(box.min.y, id).toBeGreaterThan(-0.05);
+    }
+    expect(ROOMS.bridge!.fireDrawn).toBe(false);
+    const [x, z] = POSE_DEFS.bridge!.props![0]!.at;
+    expect([x, z]).toEqual([ROOMS.bridge!.fire![0], expect.closeTo(ROOMS.bridge!.fire![2]!, 0)]);
+    expect(ROOMS.bridge!.fire![1]! - ROOMS.bridge!.floor).toBeCloseTo(DRUM_TOP, 2);
   });
 });
 

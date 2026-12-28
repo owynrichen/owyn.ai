@@ -10,7 +10,7 @@ const [base = 'http://127.0.0.1:14700', out = 'tmp/poses', ...scenes] = process.
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 let bad = 0;
-const url = (scene: string, framing: string) => `${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin&tier=high&framing=${framing}&${scene === 'default' ? 'preset=default' : `scene=${scene}`}`;
+const url = (scene: string, framing: string) => `${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin&tier=high&framing=${framing}&${process.env.QUERY ?? ''}&${scene === 'default' ? 'preset=default' : `scene=${scene}`}`;
 async function ready(page: Page, name: string) {
   page.on('pageerror', (e) => console.log(name, String(e).slice(0, 300), bad++));
   await page.waitForFunction(() => /body on/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 120000 }).catch(() => console.log(name, 'no body', bad++));

@@ -2,6 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
+import { PROPS, type Prop } from './props';
 import { PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
 import { asset } from './assets';
 import * as THREE from 'three';
@@ -240,6 +241,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   // how the scene has him stand or sit (src/pose.ts); his eyes stay where they are
   let posed: PoseDef | null = null;
   const poseLife = new PoseLife();
+  const props = new THREE.Group();
+  props.name = 'props';
+  let things: Prop[] = [];
+  scene.add(props);
   let screenHeight = opts.screenHeight ?? 144;
   /** face mm from the eyes to the floor he stands on by his shoes, and to the floor of the pose */
   let soles = FLOOR;
@@ -454,6 +459,29 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     legs = null;
   }
 
+  /** The pose's things, on its floor, where the picture shows more than his face. */
+  function placeProps() {
+    props.visible = framing !== 'bust' && !!body;
+    props.position.set(eyeMid.x, eyeMid.y + floorMm * unitNow, eyeMid.z);
+    props.scale.setScalar(unitNow * 1000);
+  }
+
+  function buildProps() {
+    for (const t of things) {
+      t.group.removeFromParent();
+      disposeModel(t.group);
+    }
+    things = (posed?.props ?? []).flatMap(({ id, at, turn = 0 }) => {
+      const t = PROPS[id]?.();
+      if (!t) return [];
+      t.group.position.set(at[0], 0, at[1]);
+      t.group.rotation.y = THREE.MathUtils.degToRad(turn);
+      props.add(t.group);
+      return [t];
+    });
+    placeProps();
+  }
+
   /** The body and what is on it at `k` of their colours: they come up from the dark. */
   function fadeIn(k: number) {
     for (const root of body ? [body.skin, body.shirt, ...Object.values(body.hands), ...garments, ...(legs ? [legs.group] : [])] : [])
@@ -549,6 +577,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       });
     }
     showBodyDetail();
+    placeProps();
     refitShadows();
     worn = Object.values(wear).join(' ');
     if (framing !== 'bust') onResize();
@@ -607,7 +636,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     if (!body) return null;
     const { down, radius } = SHADOWED[framing];
     const y0 = eyeMid.y + (down ?? floorMm - 20) * unitNow;
-    return { x: pivotRest.x, z: pivotRest.z, y0, y1: headBox.max.y + 40 * unitNow, radius: radius * unitNow };
+    const around = framing !== 'bust' && things.length ? 750 : radius;
+    return { x: pivotRest.x, z: pivotRest.z, y0, y1: headBox.max.y + 40 * unitNow, radius: around * unitNow };
   }
 
   function refitShadows() {
@@ -998,7 +1028,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       if (arms && framing !== 'bust') {
         const hands = gestures.update(dt, { state, speech: pose ? null : heard, reduced: still });
-        arms.apply({ ...hands, shrug: hands.shrug + tr.shrug });
+        // rubbing them: one up as the other goes down
+        const rub = (h: typeof hands.left, k: number) => (tr.rub && state !== 'speaking' ? { ...h, at: [h.at[0] - 14 * Math.abs(tr.rub), h.at[1] + 16 * tr.rub * k, h.at[2] + 22 * tr.rub * k] as typeof h.at } : h);
+        arms.apply({ left: rub(hands.left, 1), right: rub(hands.right, -1), shrug: hands.shrug + tr.shrug });
         if (!pose && !director.player.reducedMotion) layer?.apply(dt);
       }
       if (bodyFade < 1) {
@@ -1053,6 +1085,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     frameHook?.(dt);
     stepSway(dt, now / 1000);
     apply(dt);
+    if (props.visible) for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
     renderHook();
     renderer.render(scene, camera);
   });
@@ -1155,6 +1188,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         legs.shadow(floorY);
       }
       if (body) bodyFade = 0;
+      buildProps();
       refitShadows();
       onResize();
     },
@@ -1171,6 +1205,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     setFraming(f: Framing) {
       if (f === framing) return;
       framing = f;
+      placeProps();
       // out of the frame the arms hang as modelled
       if (f === 'bust') layer?.reset();
       if (f === 'bust') body?.skeleton.bones.forEach((b) => /Shoulder|Arm|Hand/.test(b.name) && b.quaternion.identity());

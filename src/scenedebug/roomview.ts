@@ -71,6 +71,8 @@ export class RoomView {
     show?: boolean,
     /** the set's floor (metres from the eyes) */
     private floor = 0,
+    /** false: the fire itself is drawn with him (src/props.ts); here only its light on the set flickers */
+    drawFire = true,
   ) {
     // the atlas is already tone mapped
     this.material = new THREE.MeshBasicMaterial({ map: model.atlas, side: THREE.DoubleSide });
@@ -79,8 +81,10 @@ export class RoomView {
     });
     this.scene.add(model.scene);
     if (fire) {
-      this.fire = new Fire(fire);
-      this.scene.add(this.fire.group);
+      if (drawFire) {
+        this.fire = new Fire(fire);
+        this.scene.add(this.fire.group);
+      }
       // the baked firelight flickers with the fire, the more the nearer a surface is to it
       this.material.onBeforeCompile = (shader) => {
         shader.uniforms.glow = this.glow;
@@ -118,6 +122,7 @@ export class RoomView {
       this.sharp.setSize(w, h);
       this.soft.setSize(w, h);
     }
+    this.glow.value = still ? 0 : 1.6 * (flicker(time) - 1);
     if (this.fire) {
       // reduced motion: slow flames, a steady light and still air
       const t = still ? performance.now() / 4000 : time;

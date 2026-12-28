@@ -35,6 +35,10 @@ export type PoseDef = {
   sway?: number;
   /** a bow when the horn honks */
   bow?: boolean;
+  /** things he touches or stands at (src/props.ts): where they stand, metres from under his eyes (x to his left, z to the viewer), and degrees turned */
+  props?: Array<{ id: string; at: [number, number]; turn?: number }>;
+  /** he rubs his hands now and then when he isn't talking */
+  rub?: boolean;
 };
 
 const file = poses as unknown as { hands: Record<string, Key>; poses: Record<string, PoseDef> };
@@ -57,8 +61,8 @@ const SETTLE = [15, 40] as const, EASE = 2.2;
 /** s of a bow, and how far down it goes (degrees) */
 const BOW = 2.6, BOW_DEEP = 24;
 
-export type Trunk = { turn: number; pitch: number; roll: number; nod: number; tip: number; bounce: number; shrug: number; bow: number };
-export const UPRIGHT: Trunk = { turn: 0, pitch: 0, roll: 0, nod: 0, tip: 0, bounce: 0, shrug: 0, bow: 0 };
+export type Trunk = { turn: number; pitch: number; roll: number; nod: number; tip: number; bounce: number; shrug: number; bow: number; rub: number };
+export const UPRIGHT: Trunk = { turn: 0, pitch: 0, roll: 0, nod: 0, tip: 0, bounce: 0, shrug: 0, bow: 0, rub: 0 };
 
 /** The trunk's life on top of a pose: breathing in the shoulders, a slow settling now and then, the bounce, a bow. */
 export class PoseLife {
@@ -77,7 +81,7 @@ export class PoseLife {
   /** angles in radians, `bounce` in metres, `shrug` 0..1; `still`: the pose alone (reduced motion) */
   update(dt: number, pose: PoseDef, still: boolean): Trunk {
     const base = { turn: (pose.turn ?? 0) * RAD, pitch: (pose.pitch ?? 0) * RAD, roll: (pose.roll ?? 0) * RAD, nod: (pose.nod ?? 0) * RAD, tip: (pose.tip ?? 0) * RAD };
-    if (still) return { ...base, bounce: 0, shrug: 0, bow: 0 };
+    if (still) return { ...base, bounce: 0, shrug: 0, bow: 0, rub: 0 };
     this.time += dt;
     const k = () => {
       const x = Math.min(this.t / EASE, 1);
@@ -102,6 +106,8 @@ export class PoseLife {
       bounce: (pose.bounce ?? 0) * Math.abs(Math.sin(this.time * Math.PI * 1.1)),
       shrug: 0.035 * (1 - Math.cos(this.time * 2 * Math.PI * 0.23)),
       bow: bowing < BOW ? BOW_DEEP * RAD * Math.sin((Math.PI * bowing) / BOW) ** 2 : 0,
+      // for three seconds in every eleven
+      rub: pose.rub ? Math.sin(this.time * Math.PI * 3) * Math.max(0, Math.sin(Math.min((this.time % 11) / 3, 1) * Math.PI)) : 0,
     };
   }
 }

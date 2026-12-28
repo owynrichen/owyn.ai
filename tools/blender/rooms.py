@@ -680,7 +680,6 @@ def royal():
     crimson = material("crimson", "7a0c14", 0.75, weave=0.22)
     deep = material("crimson-deep", "4a060c", 0.85, weave=0.25)
     marble = material("marble", "d8d0c0", 0.2, grain=("8a7e70", (3, 3, 0.7), 2.2))
-    gildwood = material("gildwood", "a87c2a", 0.35, 0.85, weave=0.2)
     parquet = material("parquet", "5a3416", 0.65, grain=("321a0a", (6, 6, 1), 3))
     dark = material("ceiling-dark", "2a1a10", 0.8)
     back = 3.0
@@ -700,25 +699,7 @@ def royal():
     lathe("column-base", [(0.21, 0), (0.22, 0.035), (0.19, 0.07), (0.165, 0.09), (0.185, 0.125), (0.155, 0.16)], (cx, cy, base), marble)
     lathe("column", [(0.145, 0), (0.142, 0.9), (0.132, 1.8)], (cx, cy, base + 0.16), marble, sides=80, flutes=20, depth=0.08)
     lathe("collar", [(0.155, 0), (0.168, 0.02), (0.155, 0.04)], (cx, cy, base + 0.15), gilt)
-    # the chair's carved back, right: a gilt frame round crimson velvet, finials and a crest
-    hx, hy, tilt = 0.8, 2.3, -12
-    back_outline = [(-0.23, -0.35), (0.23, -0.35), (0.24, 0.12), (0.2, 0.25), (0.11, 0.3), (0, 0.36), (-0.11, 0.3), (-0.2, 0.25), (-0.24, 0.12)]
-    slab("throne-frame", back_outline, 0.07, (hx, hy, -0.17), gildwood, rot=(0, 0, tilt), bevel=0.018)
-    slab("throne-velvet", [(x * 0.74, z * 0.76) for x, z in back_outline], 0.035, (hx - 0.01, hy - 0.04, -0.17), crimson, rot=(0, 0, tilt), bevel=0.016)
-    c, sn = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
-    for s in (-1, 1):
-        px, py = hx + s * 0.26 * c, hy + s * 0.26 * sn
-        lathe(f"post{s}", [(0.035, -0.75), (0.028, -0.3), (0.04, 0.0), (0.026, 0.08), (0.03, 0.26), (0.045, 0.29), (0.02, 0.32), (0.04, 0.36), (0.03, 0.39), (0.004, 0.43)], (px, py, -0.17), gildwood, sides=14)
-    for i, (x, z, r) in enumerate(((0, 0.385, 0.042), (-0.055, 0.355, 0.028), (0.055, 0.355, 0.028), (-0.1, 0.325, 0.02), (0.1, 0.325, 0.02))):
-        cyl(f"crest{i}", r, 0.04, (hx + x * c, hy + x * sn - 0.03, -0.17 + z), gilt, rot=(90, 0, 0), sides=16)
-    for i in range(22):
-        u = i / 21
-        x = -0.165 + 0.33 * u
-        cyl(f"stud{i}", 0.008, 0.012, (hx + x * c, hy + x * sn - 0.062, -0.17 + 0.2 + 0.05 * math.sin(math.pi * u)), gilt, rot=(90, 0, 0), sides=8)
-    box("throne-seat", (0.56, 0.46, 0.09), (hx - 0.03, hy - 0.2, -0.6), crimson, rot=(0, 0, tilt), bevel=0.03, segments=3)
-    box("throne-apron", (0.58, 0.48, 0.07), (hx - 0.03, hy - 0.2, -0.675), gildwood, rot=(0, 0, tilt), bevel=0.015)
-    for dx, dy in ((-0.25, -0.4), (0.25, -0.4), (-0.25, -0.0), (0.25, -0.0)):
-        lathe(f"throne-leg{dx}{dy}", [(0.022, 0), (0.038, 0.04), (0.024, 0.12), (0.045, 0.36), (0.035, -0.69 - FLOOR)], (hx - 0.03 + dx * c - dy * sn, hy + dx * sn + dy * c, FLOOR), gildwood, sides=10)
+    # (the chair he rests his hand on is the page's: src/props.ts)
     # heavy drapery: a curtain tied back on the right, swags across the top
     drape("curtain", 1.05, 1.85, FLOOR, 1.35, back - 0.2, 6, 0.08, crimson, gather=0.45, waist=0.0)
     drape("curtain-left", -1.95, -1.3, FLOOR, 1.35, back - 0.2, 5, 0.07, deep)
@@ -853,7 +834,9 @@ def hangar():
 
 # ---- under a bridge at night (owyn-wkk.26) ----
 
-FIRE = (0.5, 1.5, -0.22)  # the top of the drum; config/rooms.json "fire" is the same point, y up
+# the top of the drum he warms his hands at; config/rooms.json "fire" is the same point, y up. The drum itself is the page's
+# (src/props.ts, sharp and beside him); the set keeps only its light
+FIRE = (0.2, -0.3, -0.22)
 
 
 def carton(name, x, y, z, w, d, h, mat, tape, turn=0.0, tilt=0.0):
@@ -875,9 +858,6 @@ def bridge():
     concrete = texel(material("concrete", "6e6c66", 0.85, grain=("4c4a45", (1.2, 1.2, 0.5), 2.0)), 0.8)
     wet = texel(material("wet-ground", "1c1b1a", 0.32, grain=("262422", (1.5, 1.5, 1), 3)), 0.6)
     puddle = texel(material("puddle", "0c0d10", 0.04, 0.6), 0.6)
-    rust = material("drum-rust", "4a2616", 0.6, 0.55, grain=("1c1410", (5, 5, 2), 3))
-    ember = material("ember", "ff6a18", 1, emit="ff5a10", strength=9)
-    hole = material("drum-hole", "200602", 1, emit="ff4206", strength=0.5)
     sky = texel(material("night", "101a30", 1, emit="16223e", strength=0.55), 0.15)
     tower = texel(material("tower", "0b0e16", 1, emit="0d111c", strength=0.5), 0.3)
     panes = [material(f"pane{i}", c, 1, emit=c, strength=k) for i, (c, k) in enumerate((("ffc878", 2.6), ("a8c8ff", 1.8), ("ff9a50", 3.0)))]
@@ -927,23 +907,7 @@ def bridge():
         cyl(f"strap{dx}", 0.114, 0.035, (-0.42 + dx, 1.98 + dx * 0.1, -0.73), strap, rot=(0, 90, 6), sides=24)
     box("blanket", (0.34, 0.4, 0.09), (0.06, 1.98, -0.795), wool, rot=(0, 0, -7), bevel=0.035, segments=3)
     place("wooden_crate_02", (0.95, 2.25, FLOOR), height=0.42, turn=-18, tris=800)
-    # the oil drum, ribbed, holed, glowing inside
     fx, fy, fz = FIRE
-    lathe("drum", [(0.2, FLOOR - fz), (0.215, FLOOR - fz + 0.03), (0.2, FLOOR - fz + 0.05), (0.2, -0.64), (0.213, -0.62), (0.2, -0.6), (0.2, -0.33), (0.213, -0.31), (0.2, -0.29), (0.2, -0.02), (0.214, -0.005), (0.205, 0.012)], (fx, fy, fz), rust, sides=36)
-    me = bpy.context.scene.collection.objects["drum"].data
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bm.faces.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[bm.faces[-1]], context="FACES_ONLY")  # open at the top
-    bm.to_mesh(me)
-    bm.free()
-    cyl("coals", 0.195, 0.02, (fx, fy, fz - 0.06), ember, sides=24)
-    for i, a in enumerate((-128, -104, -80, -55)):
-        r = math.radians(a)
-        z = fz - 0.42 - 0.05 * (i % 2)
-        box(f"hole{i}", (0.05, 0.006, 0.075), (fx + 0.202 * math.cos(r), fy + 0.202 * math.sin(r), z), hole, rot=(0, 0, a + 90), bevel=0.002, segments=1)
-    for i in range(4):
-        rod(f"stick{i}", (fx + (i - 1.5) * 0.06, fy + 0.04, fz - 0.07), (fx + (1.5 - i) * 0.07, fy - 0.02 + 0.03 * i, fz + 0.05 + 0.015 * i), 0.014, material(f"char{i}", "0c0806", 0.95))
     # beyond the bridge: the night, the city across, street lamps
     box("sky", (60, 0.1, 26), (0, 30, 6), sky)
     for i in range(34):
@@ -960,9 +924,9 @@ def bridge():
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.065)
         mesh_object(f"lamp{i}", bm, white if i % 3 == 2 else sodium, (x, y, z))
         light(f"street{i}", "POINT", (x, y - 0.1, z - 0.08), 45, "d8e4ff" if i % 3 == 2 else "ff9c40", size=0.1)
-    light("fire", "POINT", (fx, fy, fz + 0.24), 30, "ff7a28", size=0.09)
+    light("fire", "POINT", (fx, fy, fz + 0.24), 42, "ff7a28", size=0.09)
     light("city", "AREA", (1.2, 6.5, 0.2), 60, "ffb070", size=3, aim=(-0.6, 2.5, -0.3))
-    light("fire-low", "POINT", (fx - 0.05, fy - 0.38, fz - 0.45), 2, "ff5a14", size=0.05)
+    light("fire-low", "POINT", (fx + 0.3, fy + 0.3, fz - 0.45), 2, "ff5a14", size=0.05)
     light("moon", "AREA", (-2.5, 5.5, 1.0), 85, "7f9cd8", size=1.5, aim=(0.2, 2.5, -0.6))
     light("front", "AREA", (-1.4, -0.2, 0.6), 13, "8090c0", size=1.5, aim=(0, 2.5, -0.4))
 
