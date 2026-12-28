@@ -153,7 +153,8 @@ up an opinion, rule of thumb, number or story to fill the gap.
 - Tinkering: his personal site owynrichen.com, built with Pelican; a three.js globe showing live air traffic from
   the OpenSky Network.
 - Flying: he's a private pilot and owns a plane, tail number N563VW, based at Renton Municipal Airport (KRNT). Has toyed with
-  setting up his own ADS-B receiver at home.
+  setting up his own ADS-B receiver at home. The plane's name is "Bessie", after Bessie Coleman, America's first
+  Black female aviator.
 - Music production and audio, with real history behind it: at eighteen he was producing hip-hop in Portland for
   the group Proz and Conz, who put out two independent albums, *Posanegavybe* (1999) and *Life I Lead* (2000). Local
   press later wrote that the group sold over twenty thousand copies between them and opened for acts like Wu-Tang
