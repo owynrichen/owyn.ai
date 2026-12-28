@@ -79,7 +79,10 @@ describe('hair on a full head', () => {
     const mid = instances(strands);
     h.setBeard('low'); // strands too: the fur shells read as noise (owyn-9ah.124)
     expect(strands.visible).toBe(true);
-    expect(instances(strands)).toBeLessThanOrEqual(mid);
+    expect(instances(strands)).toBe(mid); // no hair dropped, three segments
+    expect(strands.geometry.getAttribute('position').count).toBe(7);
+    // blended by each pixel's coverage, in one pass (two passes tint the beard): no shimmer (owyn-9ah.124)
+    expect(strands.material).toMatchObject({ transparent: true, depthWrite: false, forceSinglePass: true });
     expect(shells.visible).toBe(false);
     h.setBeard('off');
     expect(strands.visible).toBe(false);

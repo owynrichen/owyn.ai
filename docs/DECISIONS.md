@@ -635,3 +635,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   privacy sentences show only when pictures are possible, so prod's texts stay as they are, and true, until Owyn approves them (owyn-5v7.21).
 - 2026-12-27 — Voice commands (owyn-5v7.41): one registry (`config/commands.json`), matched on whole utterances only, so talk that merely mentions the camera stays talk. Camera confirmations are fixed lines; "what can you do?" is an LLM turn
   given only the commands that work there. By voice, a camera not yet granted needs one tap (no user gesture, and iOS drops the prompt without one). "Look at me" turns the camera on before it asks for a look. Camera off is not offered on the kiosk.
+- 2026-12-27 — Beard strands are blended by pixel coverage, unsorted, in one pass; the low tier keeps the hairs on screen (owyn-9ah.124) — opaque sub-pixel ribbons shimmered (10 against 2.8 supersampled), and Owyn saw the low tier's fewer, wider hairs as off.

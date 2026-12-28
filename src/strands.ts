@@ -18,8 +18,9 @@ import { MORPHS_CHANGED } from './facepulls';
  * is regrown.
  */
 
-/** Strands per tier. The low tier draws strands too: the fur shells it had read as noise (owyn-9ah.124). */
-export const STRANDS_BY_TIER = { high: 42000, mid: 20000, low: 9000 } as const;
+/** Strands per tier. The low tier keeps the hairs already on screen (at least this many), in fewer segments: fur shells
+ * read as noise there and 9,000 wider strands as a thinned beard (owyn-9ah.124). */
+export const STRANDS_BY_TIER = { high: 42000, mid: 20000, low: 20000 } as const;
 const SEGMENTS = { high: 5, mid: 3 } as const;
 
 const LEN = 0.0085; // m, full beard, when the head has no `_beardlen`
@@ -662,10 +663,11 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
   };
   const geos = { high: geo(SEGMENTS.high), mid: geo(SEGMENTS.mid) };
 
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  // blended by coverage, unsorted (the hairs are alike; sorting changes the picture by under 2/255). Alpha-to-coverage
+  // dithers in a fixed screen pattern (the jaw showed through as a checkerboard). forceSinglePass: three would otherwise
+  // draw a transparent double-sided material twice, back faces first, which tinted the beard gold
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true });
   mat.name = name;
-  // plain opaque ribbons: MSAA gives the soft edges. Alpha-to-coverage was tried and dropped: GPUs dither it in a fixed
-  // screen pattern, so overlapping strands never add up to full cover and the jaw shows through as a checkerboard
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);
     sh.vertexShader = sh.vertexShader
@@ -675,18 +677,19 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
       .replace('#include <project_vertex>', STRAND_PROJECT);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\n${STRAND_FRAGMENT_PARS}`)
-      .replace('#include <alphatest_fragment>', STRAND_COLOUR)
+      .replace('#include <alphatest_fragment>', STRAND_COLOUR + STRAND_COVERAGE)
       .replace('#include <normal_fragment_begin>', STRAND_NORMAL)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${STRAND_DIRECT}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => 'owyn-strands-6';
+  mat.customProgramCacheKey = () => 'owyn-strands-7';
 
   const mesh = new THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>(geos.high, mat);
   mesh.name = name;
   mesh.frustumCulled = false;
   mesh.castShadow = false;
+  mesh.renderOrder = 2; // over the undercoat
   mesh.receiveShadow = true;
   mesh.userData.hairEdge = true; // as the shells: not baked, hidden in clay, no shadow cast
   mesh.raycast = () => {};
@@ -769,10 +772,10 @@ export function makeStrands(head: THREE.Mesh, facial: THREE.Mesh | undefined, un
       under.mesh.geometry.dispose();
       under.mesh.material.dispose();
     },
-    /** Draws `n` strands (0 hides them and the undercoat). */
-    setCount(n: number) {
+    /** Draws `n` strands (0 hides them and the undercoat), each of `segments` high or mid. */
+    setCount(n: number, segments: keyof typeof SEGMENTS = n > (STRANDS_BY_TIER.mid + STRANDS_BY_TIER.high) / 2 ? 'high' : 'mid') {
       const m = Math.min(n, set.count);
-      draw.shape(m > (STRANDS_BY_TIER.mid + STRANDS_BY_TIER.high) / 2 ? 'high' : 'mid', m > 0 ? Math.min(Math.max(STRANDS_BY_TIER.high / m, 1) ** 0.7, 2.5) : 1);
+      draw.shape(segments, m > 0 ? Math.min(Math.max(STRANDS_BY_TIER.high / m, 1) ** 0.7, 2.5) : 1);
       shown = m;
       mesh.geometry.instanceCount = 0;
       mesh.visible = under.mesh.visible = m > 0;
@@ -934,6 +937,7 @@ varying float vStrandAo;
 varying float vStrandShade;
 varying float vStrandAcross;
 varying float vStrandS;
+varying vec2 vStrandPx;
 flat varying float vStrandGrey;
 flat varying float vStrandKind;
 varying float vStrandFine; // the hair's true width in pixels, at most 1
@@ -967,9 +971,13 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   float sl = length(side);
   side = sl > 1e-3 ? side / sl : vec3(1.0, 0.0, 0.0);
   float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * strandViewH); // m per pixel here
-  // even width, tapering over the last part (brows and lashes: all the way to a point); not under ~half a pixel, where MSAA would break the hair into dots
+  // even width, tapering over the last part (brows and lashes: all the way to a point)
   float trueW = sLook.x * sMod.y * strandWide * (sLook.z > 2.5 ? 1.0 - 0.85 * smoothstep(0.15, 1.0, strandS) : 1.0 - 0.7 * smoothstep(0.4, 1.0, strandS));
-  float w = sMod.y <= 0.0 ? 0.0 : max(trueW, 0.5 * px);
+  // the ribbon is a pixel wider on each side than the hair: the fragment shader fades it by the share of each pixel the
+  // true width covers, so a hair thinner than a pixel dims smoothly instead of jumping between MSAA samples (owyn-9ah.124)
+  float t = trueW / px;
+  float w = sMod.y <= 0.0 ? 0.0 : (t + 2.0) * px;
+  vStrandPx = vec2(position.x * (0.5 * t + 1.0), t); // px from the hair's middle, its width in px
   // beard hairs only: moustache, hairline, brows and lashes are drawn as reviewed
   vStrandFine = sLook.z > 0.5 ? 1.0 : clamp(sLook.x * sMod.y * strandWide / px, 0.0, 1.0);
   mvPosition.xyz += side * (position.x * 0.5 * w);
@@ -997,6 +1005,7 @@ varying float vStrandAo;
 varying float vStrandShade;
 varying float vStrandAcross;
 varying float vStrandS;
+varying vec2 vStrandPx;
 flat varying float vStrandGrey;
 flat varying float vStrandKind;
 varying float vStrandFine;
@@ -1020,6 +1029,11 @@ export const STRAND_COLOUR = /* glsl */ `
   diffuseColor.rgb = min(c * shade * max(tip, 0.05), 0.95);
   diffuseColor.a = 1.0;
 }
+`;
+
+/** The share of the pixel a strand's true width covers (a box filter): changes smoothly as the hair moves. */
+const STRAND_COVERAGE = /* glsl */ `
+diffuseColor.a = clamp(min(vStrandPx.x + 0.5, 0.5 * vStrandPx.y) - max(vStrandPx.x - 0.5, -0.5 * vStrandPx.y), 0.0, 1.0);
 `;
 
 export const STRAND_NORMAL = /* glsl */ `

@@ -1030,16 +1030,34 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     skipped while no key changes) into a 128-wide RGBA32F texture; the vertex shader rebuilds the root frame from it.
     One texture upload, no per-strand morph data; every key of every head works, including keys added later.
   - *Drawing*: one instanced draw of camera-facing ribbons, `STRANDS_BY_TIER` high 42,000 × 5 segments, mid 20,000 × 3
-    (thicker), low 9,000 × 3 (up to 2.5x as thick; before owyn-9ah.124 low drew the fur
-    shells below, which read as noise: per-pixel flicker 30 on the beard in a slow turn, against 10 for the high tier's
-    strands and 2.7 for a 4x supersampled render). Opaque, tapered, never thinner than half a pixel, with MSAA for the edges.
-    Alpha-to-coverage was tried and dropped: GPUs dither it in a fixed screen pattern, so overlapping hairs never add
-    up to full cover and the jaw showed through as a checkerboard.
+    (thicker). Low keeps the hairs already on screen (at least 20,000) in 3 segments, so stepping down drops no hair.
+  - *No shimmer* (owyn-9ah.124): beard hairs are thinner than a pixel. Each ribbon is a pixel wider on both sides than
+    its hair, and the fragment's alpha is the share of the pixel the true width covers, blended (no depth write, after
+    the undercoat), so a moving hair dims and brightens smoothly. Before, opaque ribbons at least half a pixel wide
+    jumped between MSAA samples. The strands aren't sorted (sorting changes the picture by under 2/255).
+    `forceSinglePass` matters: three.js otherwise draws a transparent double-sided material twice, which tinted the
+    beard gold. Alpha-to-coverage was tried and dropped: GPUs dither it in a fixed screen pattern, so overlapping hairs
+    never add up to full cover and the jaw showed through as a checkerboard.
+
+    Measured on clay, slow turn (flicker: mean second difference of each hair pixel's luma; 4x supersampled render:
+    2.8 high/desktop, 2.4 high/phone). Beard coverage is how much the hair changes the bare skin, against the old high
+    tier. Frame time: uncapped, 1440×900 @2x, Apple GPU.
+
+    | Tier | Beard flicker (desktop / phone) | Hairline flicker | Beard coverage | Frame ms |
+    | --- | --- | --- | --- | --- |
+    | High, before | 10.1 / 8.7 | 4.7 / 3.9 | 101 % / 110 % | 16.2 |
+    | High | 2.5 / 1.5 | 3.3 / 2.2 | 104 % / 104 % | 16.1 |
+    | Mid, before | 7.3 / 7.0 | 4.0 / 3.1 | 89 % / 91 % | 14.8 |
+    | Mid | 2.3 / 1.4 | 3.2 / 2.2 | 92 % / 93 % | 15.0 |
+    | Low, fur shells | 35.3 / 33.8 | 16.0 / 14.8 | 90 % / 91 % | 12.0 |
+    | Low, 9,000 wide strands | 2.7 / 2.7 | 3.4 / 2.6 | 78 % / 79 % | 11.4 |
+    | Low, keeping 20,000 | 1.4 / 0.9 | 3.1 / 2.1 | 92 % / 93 % | 11.7 |
+    | Low, keeping 42,000 | 1.7 / 1.1 | 3.2 / 2.2 | 104 % / 104 % | 12.3 |
   - *Shading*: per-strand tangent Marschner-lite (wrapped multiple scattering, weak R and TRT lobes), roots darker the
     deeper the coat, the skin's baked AO, melanin colours as below with per-strand brightness. Against shimmer
     (owyn-9ah.85), a beard hair thinner than a pixel (`vStrandFine`, its true width in pixels) carries less of its own
     brightness, gets wider, weaker highlight lobes and a flat round-fibre normal; the across coordinate is clamped,
-    since MSAA pixel centres can fall outside the ribbon.
+    since a pixel's centre can fall outside the hair.
   - *Shape* (owyn-9ah.104, from Owyn's description; `beardAt`, all live settings):
     - **Neckline** (`beardneckline`, mm, default 14): hair on the underside of the jaw is kept that far back from the
       jawline (per 10 mm of jaw: the front-most underside vertex) and fades out over 8 mm with a ragged edge; 60 is the
