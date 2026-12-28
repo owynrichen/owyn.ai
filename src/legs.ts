@@ -1,51 +1,128 @@
-// The legs under him (docs/art/body-spec.md, section 17): their own small skeleton for the trousers and shoes, the slow
-// shifting of his weight with the feet planted, and the shadow under his shoes. Positions are world metres with the head at rest.
+// The legs under him (docs/art/body-spec.md, section 17): their own small skeleton for the trousers and shoes, how he stands
+// (weight from leg to leg, small steps and heel lifts, the feet planted otherwise), and the shadow under his shoes.
+// Positions are world metres with the head at rest.
 import * as THREE from 'three';
 
 /** the bones, as tools/wardrobe/fit.ts names them (three.js drops the dots) */
 export const LEG_BONES = ['hips', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 const PARENT = [-1, 0, 1, 2, 0, 4, 5];
 
-export type Shift = { x: number; y: number; roll: number };
-export const STILL: Shift = { x: 0, y: 0, roll: 0 };
+/** a foot against where it stands at rest: moved (x to his left, z forward), turned (to his left), lifted, the heel raised */
+export type Foot = { x: number; z: number; yaw: number; lift: number; heel: number };
+/** the hips against where they are at rest, and the two feet (his left, his right) */
+export type Shift = { x: number; y: number; z: number; roll: number; yaw: number; feet: [Foot, Foot] };
+const foot = (): Foot => ({ x: 0, z: 0, yaw: 0, lift: 0, heel: 0 });
+export const STILL: Shift = { x: 0, y: 0, z: 0, roll: 0, yaw: 0, feet: [foot(), foot()] };
 
-/** how far his hips go to one side (metres), and how long he stays */
-const REACH = 0.014, HOLD = [7, 16] as const, TAKES = 2.2;
+/** how far his hips go to one side (metres), and how long he stays; quicker while he talks */
+const REACH = 0.042, HOLD = [4, 9] as const, TAKES = 1.5, LIVELY = 0.65;
+/** how long a step takes, how high the foot comes, and between steps */
+const STEP = 0.75, RISE = 0.045, PACE = [6, 14] as const;
+/** where a foot may go from where it stands at rest: out from the middle, forward, and turned out */
+const OUT = [-0.012, 0.085], AHEAD = [-0.06, 0.08], TURN = [-0.08, 0.3];
 
-/** Where his weight is: now on one leg, now on the other or on both. */
+const ease = (k: number) => k * k * (3 - 2 * k);
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+
+/** Where his weight is and where his feet are: now on one leg, now on the other, now a step. */
 export class Stance {
   private from = 0;
   private to = 0;
   private t = TAKES;
-  private wait = 5;
+  private wait = 3;
+  private pace = 5;
+  private feet: [Foot, Foot] = [foot(), foot()];
+  private step: { i: 0 | 1; from: Foot; to: Foot; t: number } | null = null;
+  /** how far up on its toes the idle foot is */
+  private tip = 0;
+  private toes = false;
+  private time = 0;
   constructor(private random: () => number = Math.random) {}
-  update(dt: number, still: boolean): Shift {
+
+  private range(r: readonly number[]) {
+    return r[0]! + (r[1]! - r[0]!) * this.random();
+  }
+
+  private shift(to: number) {
+    this.from = this.at();
+    this.to = to;
+    this.t = 0;
+    this.wait = this.range(HOLD);
+    this.toes = this.random() < 0.45;
+  }
+
+  update(dt: number, still: boolean, lively = false): Shift {
     if (still) return STILL;
-    this.wait -= dt;
-    if (this.wait <= 0) {
-      this.from = this.at();
+    const speed = lively ? 1 / LIVELY : 1;
+    this.time += dt;
+    this.wait -= dt * speed;
+    this.pace -= dt * speed;
+    if (this.wait <= 0 && !this.step) {
       // usually over to the other leg, sometimes back to both
       const side = this.to > 0 ? -1 : this.to < 0 ? 1 : this.random() < 0.5 ? -1 : 1;
-      this.to = this.to && this.random() < 0.25 ? 0 : side * (0.6 + 0.4 * this.random());
-      this.t = 0;
-      this.wait = HOLD[0] + (HOLD[1] - HOLD[0]) * this.random();
+      this.shift(this.to && this.random() < 0.2 ? 0 : side * (0.65 + 0.35 * this.random()));
     }
     this.t += dt;
     const w = this.at();
-    // the hip over the standing leg is a little higher, and he is a little shorter than standing to attention
-    return { x: REACH * w, y: -0.003 * Math.min(Math.abs(w) * 2, 1), roll: 0.02 * w };
+    // a step, with the foot he isn't standing on, once his weight is off it
+    if (this.pace <= 0 && !this.step && this.t > TAKES && Math.abs(w) > 0.5) {
+      const i = w > 0 ? 1 : 0, out = i ? -1 : 1, now = this.feet[i];
+      const x = this.range(OUT);
+      this.step = { i, t: 0, from: { ...now, heel: this.tip * clamp(Math.abs(w) * 2 - 0.6, 0, 1) }, to: { x: out * x, z: this.range(AHEAD), yaw: out * this.range(TURN), lift: 0, heel: 0 } };
+      this.tip = 0;
+      this.toes = false;
+      this.pace = this.range(PACE);
+    }
+    const feet = [{ ...this.feet[0] }, { ...this.feet[1] }] as [Foot, Foot];
+    if (this.step) {
+      const { i, from, to } = this.step;
+      this.step.t += dt;
+      const k = Math.min(this.step.t / STEP, 1), over = ease(clamp((k - 0.15) / 0.75, 0, 1)), up = Math.sin(Math.PI * clamp((k - 0.1) / 0.85, 0, 1));
+      feet[i] = {
+        x: from.x + (to.x - from.x) * over, z: from.z + (to.z - from.z) * over, yaw: from.yaw + (to.yaw - from.yaw) * over,
+        lift: RISE * up,
+        // the heel leaves the floor first and is down again before the step ends
+        heel: from.heel * (1 - over) + 0.32 * Math.sin(Math.PI * clamp(k / 0.85, 0, 1)),
+      };
+      if (k >= 1) {
+        this.feet[i] = { ...to };
+        feet[i] = { ...to };
+        this.step = null;
+      }
+    } else {
+      // the idle leg rests on the ball of its foot now and then
+      const idle = w > 0 ? 1 : 0;
+      const want = this.toes && Math.abs(this.to) > 0.5 ? 0.28 : 0;
+      this.tip += (want - this.tip) * (1 - Math.exp(-4 * dt));
+      feet[idle]!.heel = this.tip * clamp(Math.abs(w) * 2 - 0.6, 0, 1);
+    }
+    const x = (feet[0].x + feet[1].x) / 2, z = (feet[0].z + feet[1].z) / 2, wide = feet[0].x - feet[1].x;
+    const sway = Math.sin(this.time * 0.9) * 0.004;
+    // over the standing leg, a little lower (the knees give), lower still with the feet apart
+    return {
+      x: x + REACH * w + sway,
+      y: -0.003 - 0.007 * Math.min(Math.abs(w), 1) - 0.07 * Math.max(wide, 0) - (lively ? 0.002 * (1 - Math.cos(this.time * 2.1)) : 0),
+      z: z * 0.6,
+      roll: 0.035 * w,
+      yaw: 0.05 * w,
+      feet,
+    };
   }
+
   private at() {
-    const k = Math.min(this.t / TAKES, 1);
-    return this.from + (this.to - this.from) * k * k * (3 - 2 * k);
+    return this.from + (this.to - this.from) * ease(Math.min(this.t / TAKES, 1));
   }
 }
+
+/** the ankle above the floor when no floor is set, and how far the ball of the foot is ahead of it (metres) */
+const ANKLE = 0.085, BALL = 0.15;
 
 export class LegRig {
   readonly group = new THREE.Group();
   readonly skeleton: THREE.Skeleton;
   private readonly rest: THREE.Vector3[];
   private readonly shadows: THREE.Mesh[] = [];
+  private floor: number | null = null;
 
   /** `joints`: LEG_BONES' places at rest */
   constructor(joints: THREE.Vector3[]) {
@@ -64,6 +141,7 @@ export class LegRig {
 
   /** A soft shadow where the soles meet the floor at height `y`: darkest under each shoe, fainter round both. */
   shadow(y: number) {
+    this.floor = y;
     for (const m of this.shadows.splice(0)) {
       m.removeFromParent();
       m.geometry.dispose();
@@ -91,35 +169,76 @@ export class LegRig {
     blob((l.x + r.x) / 2, l.z + 0.04, 1.1, 0.8, 0.45);
   }
 
-  /** Hips moved and tipped by `s`, the knees giving so that the ankles stay where they are. */
-  pose(s: Shift) {
+  /**
+   * Stands him as `s` says: the hips moved and tipped, each foot where it is put, the knees giving to suit. Returns how far the
+   * hips really moved (lower than asked where a leg wouldn't reach), for what is carried on them.
+   */
+  pose(s: Shift): THREE.Vector3 {
     const bones = this.skeleton.bones;
     const hips = bones[0]!;
-    hips.position.copy(this.rest[0]!).add(tmp.set(s.x, s.y, 0));
-    hips.quaternion.setFromAxisAngle(FWD, s.roll);
-    for (const first of [1, 4]) {
+    hips.quaternion.setFromAxisAngle(UP, s.yaw).multiply(q.setFromAxisAngle(FWD, s.roll));
+    hips.position.copy(this.rest[0]!).add(tmp.set(s.x, s.y, s.z));
+    const feet = [1, 4].map((first, i) => {
+      const f = s.feet[i]!, a0 = this.rest[first + 2]!;
+      const turn = new THREE.Quaternion().setFromAxisAngle(UP, f.yaw);
+      const tip = new THREE.Quaternion().setFromAxisAngle(SIDE, f.heel);
+      // a raised heel turns about the ball of the foot, which stays where it was
+      const ball = new THREE.Vector3(0, -(this.floor === null ? ANKLE : a0.y - this.floor), BALL);
+      const ankle = ball.clone().negate().applyQuaternion(tip).add(ball).applyQuaternion(turn).add(a0).add(tmp.set(f.x, f.lift, f.z));
+      return { ankle, turn: turn.multiply(tip) };
+    });
+    // never a leg stretched past itself: the hips come down to it
+    [1, 4].forEach((first, i) => {
       const [h0, k0, a0] = [this.rest[first]!, this.rest[first + 1]!, this.rest[first + 2]!];
+      const long = (k0.distanceTo(h0) + a0.distanceTo(k0)) * 0.9995;
+      const off = h0.clone().sub(this.rest[0]!).applyQuaternion(hips.quaternion);
+      const hip = off.clone().add(hips.position), ankle = feet[i]!.ankle;
+      const flat = (hip.x - ankle.x) ** 2 + (hip.z - ankle.z) ** 2;
+      const high = ankle.y + Math.sqrt(Math.max(long * long - flat, 0));
+      if (hip.y > high) hips.position.y -= hip.y - high;
+    });
+    [1, 4].forEach((first, i) => {
+      const [h0, k0, a0] = [this.rest[first]!, this.rest[first + 1]!, this.rest[first + 2]!];
+      const { ankle, turn } = feet[i]!;
       const hip = h0.clone().sub(this.rest[0]!).applyQuaternion(hips.quaternion).add(hips.position);
-      const knee = solveKnee(hip, a0, h0, k0);
+      const knee = solveKnee(hip, ankle, h0, k0, a0, s.feet[i]!.yaw);
       const thigh = new THREE.Quaternion().setFromUnitVectors(k0.clone().sub(h0).normalize(), knee.clone().sub(hip).normalize());
-      const shin = new THREE.Quaternion().setFromUnitVectors(a0.clone().sub(k0).normalize(), a0.clone().sub(knee).normalize());
+      const shin = new THREE.Quaternion().setFromUnitVectors(a0.clone().sub(k0).normalize(), ankle.clone().sub(knee).normalize());
       bones[first]!.quaternion.copy(hips.quaternion).invert().multiply(thigh);
       bones[first + 1]!.quaternion.copy(thigh).invert().multiply(shin);
-      bones[first + 2]!.quaternion.copy(shin).invert();
-    }
+      bones[first + 2]!.quaternion.copy(shin).invert().multiply(turn);
+    });
+    // the shadows go with the feet, fainter under a foot in the air
+    this.shadows.forEach((m, i) => {
+      const f = s.feet[i];
+      const a0 = this.rest[i === 1 ? 6 : 3]!;
+      if (f) {
+        m.position.x = a0.x + f.x;
+        m.position.z = a0.z + 0.07 + f.z;
+        m.rotation.y = f.yaw;
+        (m.material as THREE.ShaderMaterial).uniforms.dark!.value = 0.85 * (1 - 8 * f.lift);
+      } else m.position.x = (this.rest[3]!.x + this.rest[6]!.x + s.feet[0].x + s.feet[1].x) / 2;
+    });
+    return hips.position.clone().sub(this.rest[0]!);
   }
 }
 
-const tmp = new THREE.Vector3(), FWD = new THREE.Vector3(0, 0, 1);
+const tmp = new THREE.Vector3(), q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), FWD = new THREE.Vector3(0, 0, 1);
 
-/** The knee between `hip` and `ankle`, bent the way it is at rest (`h0`, `k0`), with the rest's bone lengths. */
-export function solveKnee(hip: THREE.Vector3, ankle: THREE.Vector3, h0: THREE.Vector3, k0: THREE.Vector3): THREE.Vector3 {
-  const upper = k0.distanceTo(h0), lower = ankle.distanceTo(k0);
+/**
+ * The knee between `hip` and `ankle`, with the lengths of the bones at rest (`h0`, `k0`, `a0`). It bends forwards, the way
+ * the foot points (`yaw`), never in towards the other one.
+ */
+export function solveKnee(hip: THREE.Vector3, ankle: THREE.Vector3, h0: THREE.Vector3, k0: THREE.Vector3, a0 = ankle, yaw = 0): THREE.Vector3 {
+  const upper = k0.distanceTo(h0), lower = a0.distanceTo(k0);
   const to = ankle.clone().sub(hip), d = Math.min(to.length(), upper + lower - 1e-6);
   to.normalize();
   const along = (upper * upper - lower * lower + d * d) / (2 * d);
-  const out = k0.clone().sub(h0);
-  out.z += 1e-4; // a straight leg bends forwards
+  // where the knee stands out of the straight leg at rest, mostly forwards
+  const line = a0.clone().sub(h0).normalize(), out = k0.clone().sub(h0);
+  out.addScaledVector(line, -out.dot(line));
+  out.z += 0.1;
+  out.applyAxisAngle(UP, yaw);
   out.addScaledVector(to, -out.dot(to)).normalize();
   return hip.clone().addScaledVector(to, along).addScaledVector(out, Math.sqrt(Math.max(upper * upper - along * along, 0)));
 }

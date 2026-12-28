@@ -484,6 +484,9 @@ nothing changes there); (2) set nail length and crease places from the photos in
 the [wardrobe](wardrobe.md#a-new-head-or-body), and look at `tools/body/gestures.ts`. Gesture clips tracked from his video
 (section 8) replace the hand-made poses.
 
+**Armpits** (owyn-wkk.57): with the arms held further out, the shirt's weights are evened out below the shoulder when the body is
+joined to the head (`src/body.ts`, `evenArmpits`), and garments are weighted from the result.
+
 ## 17. Legs and feet, as built
 
 owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outfit"). Still the **generic** body.
@@ -496,10 +499,14 @@ owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outf
 - **Never shown.** Every outfit has trousers and shoes, so the form is only what they are drafted on
   ([wardrobe](wardrobe.md#below-the-waist)); the page downloads no legs of skin. The soles' underside is about 1,646 face mm
   below the eyes: the floor.
-- **Standing** (`src/legs.ts`): every 7 to 16 s his weight moves to one leg, or back to both, over 2 s: the hips go up to 14 mm
-  sideways, the hip over the standing leg a little higher, the knees give (two-bone IK) and the feet do not move. The upper body and
-  head are carried along as one, so gestures and eye contact are unchanged. Reduced motion and posed tests stand still.
-- **Contact shadow:** a soft blob under each shoe and a fainter one round both; the floor takes no cast shadow (he casts on himself,
+- **Standing** (`src/legs.ts`: `Stance`; reworked after Owyn's review, owyn-wkk.57): every 4 to 9 s his weight moves to one
+  leg, or back to both, over 1.5 s: the hips go up to 42 mm sideways, tip and turn a little, and drop as the knees give. Sometimes
+  the free leg rests on the ball of its foot. Every 6 to 14 s that foot takes a small step (heel first off the floor, then
+  lifted and set down), out to about 85 mm wider, a little forward or back, turned out up to 17 degrees. While he talks it all
+  comes about half again as often. Two-bone IK keeps a planted foot exactly where it is, and lowers the hips if a leg would have
+  to stretch. The upper body and head are carried along as one, so gestures and eye contact are unchanged. Reduced motion
+  and posed tests stand still.
+- **Contact shadow:** a soft blob under each shoe (it follows the foot, fading when lifted) and a fainter one round both; the floor takes no cast shadow (he casts on himself,
   [section 15](#15-phase-1-as-built)).
 - **Budget:** trousers about 16,000 to 21,000 triangles on the high tier and 4,000 to 8,000 on mid and low (`*_hi`, `*_lo`),
   shoes about 5,500 for all tiers; 130 to 210 KB for one outfit's lower pieces, fetched only when the framing is wider than

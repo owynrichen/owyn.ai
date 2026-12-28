@@ -71,7 +71,7 @@ function speech(text: string): Viseme[] {
 for (const [name, query] of [
   ['talk-tshirt', 'framing=waist&outfit=tshirt'], ['talk-casual', 'framing=waist&outfit=casual'], ['talk-suit', 'framing=waist&outfit=suit'],
   // head to foot: the weight shifting, the feet on the room's floor
-  ['full-casual', 'framing=full&scene=musicstudio'], ['full-suit', 'framing=full&scene=study'], ['full-royal', 'framing=full&scene=royal'], ['full-clown', 'framing=full&scene=circus'],
+  ['full-tshirt', 'framing=full&outfit=tshirt'], ['full-casual', 'framing=full&scene=musicstudio'], ['full-suit', 'framing=full&scene=study'], ['full-royal', 'framing=full&scene=royal'], ['full-clown', 'framing=full&scene=circus'],
 ] as const) {
   if (only.length && !only.some((o) => name.startsWith(o) || o === 'video')) continue;
   const context = await browser.newContext({ viewport: { width: 720, height: 880 }, recordVideo: { dir: out, size: { width: 720, height: 880 } } });

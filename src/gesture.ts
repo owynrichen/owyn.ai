@@ -71,36 +71,39 @@ export function sentences(text: string): Array<{ text: string; from: number; to:
 }
 
 // ---- the poses, for his left hand: x outward, y from the eyes down, z to the viewer (face mm)
-type Key = { at: V; point: V; palm: V; shape: ShapeName };
-const key = (at: V, point: V, palm: V, shape: ShapeName): Key => ({ at, point, palm, shape });
+type Key = { at: V; point: V; palm: V; shape: ShapeName; flare: number };
+const key = (at: V, point: V, palm: V, shape: ShapeName, flare = 0.9): Key => ({ at, point, palm, shape, flare });
 
 /** the hands when he isn't using them */
 export const REST: Record<'clasp' | 'hang' | 'hold', [Key, Key]> = {
-  clasp: [key([62, -545, 90], [-0.8, -0.35, 0.3], [-0.35, -0.1, -0.93], 'clasp'), key([56, -532, 118], [-0.82, -0.4, 0.25], [-0.3, -0.2, -0.93], 'clasp')],
-  hang: [key([232, -735, 0], [0.05, -1, 0.15], [-1, 0, 0.1], 'relaxed'), key([232, -735, 0], [0.05, -1, 0.15], [-1, 0, 0.1], 'relaxed')],
-  hold: [key([30, -565, 95], [-0.9, -0.2, 0.35], [-0.2, 0, -1], 'relaxed'), key([2, -550, 135], [-0.9, -0.15, 0.1], [0, -0.3, -0.95], 'clasp')],
+  clasp: [key([68, -545, 112], [-0.8, -0.35, 0.3], [-0.35, -0.1, -0.93], 'clasp', 1.1), key([62, -532, 138], [-0.82, -0.4, 0.25], [-0.3, -0.2, -0.93], 'clasp', 1.1)],
+  hang: [key([264, -720, 5], [0.08, -1, 0.15], [-1, 0, 0.1], 'relaxed', 1), key([264, -720, 5], [0.08, -1, 0.15], [-1, 0, 0.1], 'relaxed', 1)],
+  hold: [key([34, -565, 100], [-0.9, -0.2, 0.35], [-0.2, 0, -1], 'relaxed', 1.1), key([4, -550, 138], [-0.9, -0.15, 0.1], [0, -0.3, -0.95], 'clasp', 1.1)],
 };
 /** while the visitor talks: hands together and a little raised, still */
-export const LISTEN: [Key, Key] = [key([36, -525, 110], [-0.7, 0.1, 0.55], [-0.75, 0, -0.65], 'relaxed'), key([36, -525, 110], [-0.7, 0.1, 0.55], [-0.75, 0, -0.65], 'relaxed')];
+export const LISTEN: [Key, Key] = [key([42, -525, 115], [-0.7, 0.1, 0.55], [-0.75, 0, -0.65], 'relaxed', 1.1), key([42, -525, 115], [-0.7, 0.1, 0.55], [-0.75, 0, -0.65], 'relaxed', 1.1)];
 
 /** one hand's gestures, and two hands'; `null`: that hand stays at rest */
 type Make = { one?: Key; other?: Key | null; two?: [Key, Key] };
 const UP: V = [0, 1, 0];
+// (away from his sides, elbows out: held close the arms look stuck to him)
+const OPEN = key([252, -440, 130], [0.55, 0.05, 1], [-0.15, 1, 0.1], 'open', 1.7);
+const SHRUG = key([262, -425, 100], [0.7, 0.1, 0.75], [0.05, 1, 0.25], 'open', 2);
 export const POSES: Record<Exclude<Gesture, 'count'>, Make> = {
-  offer: { one: key([125, -455, 170], [0.25, -0.05, 1], UP, 'offer') },
-  open: { two: [key([150, -450, 155], [0.45, 0.05, 1], [-0.2, 1, 0.1], 'offer'), key([150, -450, 155], [0.45, 0.05, 1], [-0.2, 1, 0.1], 'offer')] },
-  beat: { one: key([110, -440, 175], [0, 0.35, 1], [-0.8, 0.55, 0], 'relaxed') },
-  chop: { one: key([105, -410, 185], [-0.1, 0.45, 1], [-1, 0, 0.1], 'open') },
-  precise: { one: key([85, -390, 180], [-0.25, 0.75, 0.6], [-0.7, -0.1, -0.7], 'pinch') },
-  weigh: { two: [key([150, -430, 170], [0.3, 0, 1], UP, 'offer'), key([140, -500, 160], [0.3, -0.05, 1], UP, 'offer')] },
-  self: { one: key([75, -385, 95], [-0.93, 0.35, 0.05], [0, 0, -1], 'relaxed') },
-  you: { one: key([60, -430, 215], [-0.2, 0.1, 1], [-0.45, 0.9, 0], 'offer') },
-  shrug: { two: [key([155, -430, 140], [0.6, 0.1, 0.8], [0.05, 1, 0.25], 'open'), key([155, -430, 140], [0.6, 0.1, 0.8], [0.05, 1, 0.25], 'open')] },
-  wave: { one: key([185, -340, 175], [0.05, 1, 0.15], [-0.1, 0, 1], 'open') },
+  offer: { one: key([185, -450, 165], [0.35, -0.05, 1], UP, 'offer', 1.3) },
+  open: { two: [OPEN, OPEN] },
+  beat: { one: key([165, -435, 170], [0.1, 0.3, 1], [-0.8, 0.55, 0], 'relaxed', 1.3) },
+  chop: { one: key([155, -405, 180], [0, 0.4, 1], [-1, 0, 0.1], 'open', 1.3) },
+  precise: { one: key([120, -390, 180], [-0.2, 0.7, 0.65], [-0.7, -0.1, -0.7], 'pinch', 1.2) },
+  weigh: { two: [key([232, -420, 150], [0.45, 0, 1], UP, 'offer', 1.6), key([215, -505, 145], [0.45, -0.05, 1], UP, 'offer', 1.4)] },
+  self: { one: key([80, -385, 95], [-0.93, 0.35, 0.05], [0, 0, -1], 'relaxed', 1.4) },
+  you: { one: key([95, -430, 220], [-0.1, 0.1, 1], [-0.45, 0.9, 0], 'offer') },
+  shrug: { two: [SHRUG, SHRUG] },
+  wave: { one: key([262, -330, 140], [0.1, 1, 0.15], [-0.1, 0, 1], 'open', 1.5) },
 };
 /** counting: the hand held up, a finger more each time */
 const COUNT: ShapeName[] = ['one', 'two', 'three', 'four', 'open'];
-export const counting = (n: number): Key => key([92, -385, 185], [-0.35, 0.93, 0.1], [-0.35, -0.1, -0.93], COUNT[Math.min(Math.max(n, 1), 5) - 1]!);
+export const counting = (n: number): Key => key([140, -385, 180], [-0.2, 0.95, 0.1], [-0.35, -0.1, -0.93], COUNT[Math.min(Math.max(n, 1), 5) - 1]!, 1.1);
 
 type Plan = { gesture: Gesture; hand: 'left' | 'right' | 'both'; from: number; until: number; beats: number[]; jitter: V; size: number; count: number };
 
@@ -209,7 +212,7 @@ export class Gestures {
     if (this.plan && t > this.plan.until) this.plan = null;
   }
 
-  /** the pose aimed at, flattened: per hand at(3) point(3) palm(3) curls(15) spread(1), then the shrug */
+  /** the pose aimed at, flattened: per hand at(3) point(3) palm(3) curls(15) spread(1) flare(1), then the shrug */
   private aim(input: GestureInput): number[] {
     const speaking = input.state === 'speaking' && !!input.speech;
     const listening = input.state === 'hearing';
@@ -244,7 +247,7 @@ export class Gestures {
   }
 
   private hand(k: Key): HandPose {
-    return { at: [...k.at], point: [...k.point], palm: [...k.palm], ...SHAPES[k.shape] };
+    return { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, ...SHAPES[k.shape] };
   }
 
   /** Advances by dt and returns the pose to show. */
@@ -277,9 +280,9 @@ export class Gestures {
   }
 }
 
-const N = 25;
-const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread];
+const N = 26;
+const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, h.flare!];
 const unflat = (p: number[], i: number): HandPose => ({
   at: p.slice(i, i + 3) as V, point: p.slice(i + 3, i + 6) as V, palm: p.slice(i + 6, i + 9) as V,
-  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!,
+  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, flare: p[i + 25]!,
 });

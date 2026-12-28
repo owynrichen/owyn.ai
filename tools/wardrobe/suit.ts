@@ -23,7 +23,11 @@ const SHOWS = 13;
 /** the lapel at its widest, where the jacket closes, and half the opening at the collar */
 const LAPEL = 74, BREAK = -372, OPEN = 66;
 /** the shoulder seam's end: half width and height; the hem */
-const SHOULDER = { x: 196, y: -188 }, HEM = -665;
+const SHOULDER = { x: 196, y: -188 };
+/** the jacket's hem: over the seat, level with the thumb's knuckle when the arm hangs */
+const HEM = -795;
+/** the bones the collar may move with */
+const NECK = ['chest', 'neck', 'head'];
 /** where the tie's blade ends: its point just over the belt (tools/wardrobe/legs.ts, WAIST) */
 const TIE_END = WAIST - 6;
 /** where the jacket's fronts begin to part under the buttons */
@@ -50,7 +54,7 @@ function curve(keys: V[], per: number): V[] {
   return out;
 }
 
-export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Record<string, Part[]> {
+export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][], sleeved: (m: Mesh) => Mesh): Record<string, Part[]> {
   const cx = f.boneAt.chest![0];
   const chest = BONES.map((b) => (b === 'chest' ? 1 : 0));
   /** what lies on the chest and round the collar moves with the chest alone, so no layer slides through another */
@@ -64,12 +68,16 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
       const e = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2;
       if (e < d) [best, d] = [i, e];
     });
-    return f.skin.W[best]!;
+    // only the neck's own bones: under the collar the nearest skin can be an arm's, which would drag the shirt
+    // through the jacket in a gesture
+    const w = f.skin.W[best]!.map((v, i) => (NECK.includes(BONES[i]!) ? v : 0)), sum = w.reduce((a, b) => a + b, 0);
+    return sum > 0.01 ? w.map((v) => v / sum) : chest;
   };
   const collarPart = (name: string, mesh: Mesh, colour: string, rough: number): Part => ({
     ...part(name, mesh, colour, rough),
     W: mesh.P.map((p) => {
-      const k = p[2] > -70 ? smooth(30, 75, Math.abs(p[0] - cx)) : 1;
+      // and only round the neck: further down the shirt stays with the chest, as the jacket over it does
+      const k = (p[2] > -70 ? smooth(30, 75, Math.abs(p[0] - cx)) : 1) * smooth(-235, -190, p[1]);
       const w = skinAt(p);
       return chest.map((c, i) => c + (w[i]! - c) * k);
     }),
@@ -129,13 +137,13 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
     const c = Math.cos(a), high = (v: number) => SHOULDER.y + (v - SHOULDER.y) * c * c;
     // the shoulder line runs straight from the neck to the sleeve: square, with its edge where the seam is
     const S = ringAt(a, SHOULDER.x, 6, -222, high(c > 0 ? -256 : -244), 3.2);
-    const keys = [ringAt(a, 180, 22, -232, -308 + 10 * (1 - c * c)), ringAt(a, 166, 26, -230, -382), ringAt(a, 170, 26, -226, -465), ringAt(a, 168, 30, -224, -560), ringAt(a, 176, 36, -244, HEM)];
+    const keys = [ringAt(a, 180, 22, -232, -308 + 10 * (1 - c * c)), ringAt(a, 166, 26, -230, -382), ringAt(a, 170, 26, -226, -465), ringAt(a, 168, 30, -224, -560), ringAt(a, 184, 38, -256, -690), ringAt(a, 188, 34, -252, HEM)];
     const yoke = Array.from({ length: 18 }, (_, i) => {
       const t = i / 18, p = lerp(N, S, t);
       // a little hollow by the neck, full out at the shoulder's end (the pad)
       return add(p, [0, -5 * Math.sin(Math.PI * Math.min(t / 0.85, 1)) * (1 - c * c), 3 * Math.sin(Math.PI * t) * Math.max(c, 0)]);
     });
-    return [...yoke, ...curve([S, ...keys], 8)];
+    return [...yoke, ...curve([S, ...keys], 7)];
   };
   const angles = Array.from({ length: COLUMNS + 1 }, (_, i) => -Math.PI + (2 * Math.PI * i) / COLUMNS);
   const columns = angles.map(column);
@@ -192,7 +200,7 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
   };
   /** the shirt's cuff, showing a finger below the jacket's sleeve */
   const cuffs = merge(...[1, -1].map((s) => {
-    const rows = [1.84, 1.91, 1.98].map((t) => armRing(s, t, 4));
+    const rows = [1.84, 1.91, 1.98].map((t) => armRing(s, t, 7));
     const m = grid(rows);
     return rim(s > 0 ? m : flip(m), 2);
   }));
@@ -212,10 +220,10 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
       ring([196, -322, NECK_Z - 8], [45, 8], 66),
       ring([204, -386, NECK_Z - 8], [44, 0], 58),
       // on down the arm: round its own axis from above the elbow to the wrist
-      armRing(s, 0.82, 12),
-      armRing(s, 1.12, 12),
-      armRing(s, 1.5, 10),
-      armRing(s, 1.92, 8),
+      armRing(s, 0.82, 13),
+      armRing(s, 1.12, 17),
+      armRing(s, 1.5, 17),
+      armRing(s, 1.92, 13),
     ];
     const lines = rings[0]!.map((_, i) => curve(rings.map((r) => r[i]!), 4));
     const m = grid(lines[0]!.map((_, r) => lines.map((l) => l[r]!)));
@@ -283,7 +291,7 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
   const jacket: Part[] = [
     still('hopsack:suit', merge(rim(jacketBody, 3), under, pocket(112, -545, 36, 20, 2.5), pocket(-112, -545, 36, 20, 2.5), pocket(114, -300, 27, 8, 2.5)), '#2c3850', 0.88),
     // the sleeves alone hang from the arms
-    part('hopsack:sleeves', merge(rim(sleeveL.mesh, 3), rim(sleeveR.mesh, 3)), '#2c3850', 0.88),
+    part('hopsack:sleeves', sleeved(merge(rim(sleeveL.mesh, 3), rim(sleeveR.mesh, 3))), '#2c3850', 0.88),
     still('hopsack:lapels', merge(lapels[0]!.face, lapels[1]!.face, solid(jacketCollar.mesh, 3)), '#35445f', 0.72),
     still('plain:seams', merge(seams, lapels[0]!.seam, lapels[1]!.seam, jacketCollar.seam), '#141a28', 0.8),
     still('plain:suit-buttons', merge(button(BREAK - 6), button(-428)), '#151821', 0.35),

@@ -524,13 +524,13 @@ that measure the head alone use. The choice applies on reload. With it on:
 | Value | Shows (face mm from the eyes) | At least as wide as |
 | --- | --- | --- |
 | `bust` | the face, as ever | |
-| `waist` | 170 above to 655 below | 540 |
-| `knees` | 185 above to 1,190 below | 600 |
+| `waist` | 170 above to 655 below | 660 |
+| `knees` | 185 above to 1,190 below | 700 |
 | `full` | 200 above to 75 below the floor | 700 |
 
 The bottom stays put, so a tall screen gets headroom. Wider than `bust`, the arms move and the outfit's
 [trousers and shoes](../art/wardrobe.md#below-the-waist) are fetched and shown (`?body=0` leaves all of it out).
-They hang on a second small skeleton (`src/legs.ts`: `LegRig`), which shifts his weight with the feet planted
+They hang on a second small skeleton (`src/legs.ts`: `LegRig`), which shifts his weight, with small steps and heel lifts and the planted feet held still
 (`Stance`) and draws the contact shadow ([body spec](../art/body-spec.md#17-legs-and-feet-as-built)). Trousers are drafted
 twice (`_hi`, `_lo`), chosen by the quality tier.
 
@@ -544,8 +544,9 @@ baked, so the page draws nothing of its own.
 The arms move when the [framing](#framing) is wider than `bust`; in `bust` they hang as modelled.
 
 - **`ArmRig`** (`src/arms.ts`): the body's clavicle, upper arm, forearm, wrist twist, hand and 15 finger bones per side.
-  Two-bone IK places the wrist, the elbow hanging down, out and back; the hand's direction and palm are set with the forearm
-  taking part of the twist, and its bend is limited. Fingers curl from named hand shapes. Hands and elbows are kept in front
+  Two-bone IK places the wrist, the elbow hanging down, out and back, as far out as the pose's `flare` says (wide for open
+  gestures, so the arms don't look stuck to his sides); the hand's direction and palm are set with the forearm
+  taking part of the twist, and the wrist takes only part of the bend asked for (never more than about 35 degrees). Fingers curl from named hand shapes. Hands and elbows are kept in front
   of the trunk (a depth map of the shirt, with room for clothes) and the two wrists apart.
 - **`Gestures`** (`src/gesture.ts`): pure, with randomness injected. It reads the same viseme track the mouth plays
   (`SpeechPlayer.speech()`; it runs ahead of the sound) and cuts it into phrases at pauses, with their stressed syllables.

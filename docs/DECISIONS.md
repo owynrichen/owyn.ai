@@ -671,3 +671,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-28 — owyn-v1z: body and garment levels of detail are made at run time with meshoptimizer (new dependency, MIT, about 20 KB gzip) over the same vertices, not stored in the GLBs: nothing extra to download and no rebuild step. The T-shirt's neck band is never thinned, so low draws 3.8k for body and shirt against a 3k budget.
 - 2026-12-28 — The oil-drum fire (owyn-wkk.41) is shaders, not a flipbook or a volume: three noise sheets, a glow sprite, two point clouds and a few lines in the blur pass, so there is nothing to download and a phone pays only a small
   part of the half-size room picture. Flicker amplitudes fall with frequency so the quick ripples are too small to count as flashes.
+- 2026-12-28 — Loosening him (owyn-wkk.57): arm poses carry how far the elbow is held out; wrists take only part of a bend asked for; steps and weight shifts stay
+  procedural (`Stance`) with foot IK, not clips. Clothing poke-through is held by a build test that poses the suit in every gesture, not by looking at stills.

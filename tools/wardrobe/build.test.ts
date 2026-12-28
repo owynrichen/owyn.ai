@@ -8,7 +8,10 @@ import { GLASSES, HATS, OUTFITS } from '../../src/wardrobe.ts';
 import { Box3, Vector3 } from 'three';
 import { loadMeshes, worldDelta, worldPos } from '../lipsync/geom.ts';
 import { fighting } from './fights.ts';
+import { fit } from './fit.ts';
+import { garments } from './garments.ts';
 import type { Mesh } from './geo.ts';
+import { poser, sweep } from './pose.ts';
 import { measured, sheets } from './suit.ts';
 import { through } from './through.ts';
 
@@ -128,6 +131,43 @@ describe('wardrobe build', () => {
       for (let yaw = -90; yaw <= 90; yaw += 15)
         for (const pitch of [-10, 0, 20]) expect(through(s[under]!, s[over]!, yaw, pitch), `${under} through ${over} at ${yaw}/${pitch}`).toBeLessThan(0.001);
   }, 120_000);
+
+  test('no gesture brings the shirt through the jacket', async () => {
+    const f = await fit(), g = garments(f), at = poser(f);
+    const jacket = g['jacket-suit']!, sleeves = jacket.filter((p) => p.name.endsWith('sleeves'));
+    const cloth = jacket.filter((p) => !/sleeves|cuffs/.test(p.name));
+    for (const [name, pose] of Object.entries(sweep())) {
+      const posed = at(pose);
+      for (const shirt of ['shirt-dress', 'shirt-open']) {
+        // (the shirt's front; its collar lies over the jacket's)
+        const under = posed(...g[shirt]!.filter((p) => p.name.endsWith('dress-shirt')));
+        for (const yaw of [-60, -45, -20, 0, 20, 45, 60]) {
+          expect(through(under, posed(...cloth), yaw, 0, 2), `${shirt} through the jacket, ${name} at ${yaw}`).toBeLessThan(0.001);
+          // (a forearm laid against him may press in a little)
+          expect(through(under, posed(...sleeves), yaw, 0, 2), `${shirt} through a sleeve, ${name} at ${yaw}`).toBeLessThan(0.005);
+        }
+      }
+    }
+  }, 300_000);
+
+  test('no gesture tears a garment out into sheets', async () => {
+    const f = await fit(), g = garments(f), at = poser(f);
+    for (const [name, pose] of Object.entries(sweep())) {
+      const posed = at(pose);
+      for (const [garment, parts] of Object.entries(g))
+        for (const part of parts) {
+          const moved = posed(part).P;
+          let worst = 0;
+          for (const t of part.mesh.F)
+            for (let k = 0; k < 3; k++) {
+              const a = t[k]!, b = t[(k + 1) % 3]!;
+              worst = Math.max(worst, Math.hypot(...moved[a]!.map((v, i) => v - moved[b]![i]!)) - Math.hypot(...part.mesh.P[a]!.map((v, i) => v - part.mesh.P[b]![i]!)));
+            }
+          // (it was 230 mm, sleeves weighted to the trunk beside them)
+          expect(worst, `${garment} ${part.name}, ${name}`).toBeLessThan(90);
+        }
+    }
+  }, 300_000);
 
   test('the scarf does not fight the jacket or the shirt for depth', async () => {
     const load = async (n: string): Promise<Mesh> => {

@@ -189,8 +189,8 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
     const t = pair('hopsack:suit-trousers', c, '#2c3850', 0.88, (m) => merge(band(m, c.waist, 42, 1.5), loopsAt(m, c.waist), fly(m, c.waist)));
     out['trousers-suit'] = [...t.parts, part('plain:creases', merge(seam(c, t.fine, 0, -920, () => floor + 140, 0.9), seam(c, t.fine, Math.PI, -950, () => floor + 110, 0.9)), '#3a4764', 0.8), ...belt(t.fine, c.waist, '#17120f', '#c9cbd0')];
   }
-  // ---- jeans: a little slimmer, stitched seams, bunched at the ankle
-  const jeansCut = (worn: number): Cut => ({ waist: WAIST - 18, ease: 4.5, radius: [[-880, 86], [knee, 66], [floor + 250, 60], [floor, 58]], hem: (a) => floor + 72 + 12 * Math.cos(a), broken: 0.6 + worn * 0.4, wrinkle: 0.3 + worn * 0.5 });
+  // ---- jeans: straight in the leg (no closer at the calf than at the knee), stitched seams, bunched at the ankle
+  const jeansCut = (worn: number): Cut => ({ waist: WAIST - 18, ease: 4.5, radius: worn ? [[-880, 86], [knee, 70], [floor + 250, 66], [floor, 62]] : [[-880, 90], [knee, 75], [floor + 250, 73], [floor, 68]], hem: (a) => floor + 72 + 12 * Math.cos(a), broken: 0.6 + worn * 0.4, wrinkle: 0.3 + worn * 0.5 });
   const stitching = (c: Cut, fine: Mesh, colour: string) =>
     part('plain:stitching', merge(seam(c, fine, Math.PI / 2, -700, (s) => floor + 90 + 0 * s, 0.9, 0.3), seam(c, fine, -Math.PI / 2, -880, () => floor + 90, 0.9, 0.3), fly(fine, c.waist)), colour, 0.8);
   {

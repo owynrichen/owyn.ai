@@ -9,11 +9,12 @@ export const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const;
 /** Curl (radians) of each finger's three joints, thumb first, and how far the fingers fan out. */
 export type Shape = { curl: number[][]; spread: number };
 const shape = (thumb: number[], index: number[], middle = index, ring = middle, pinky = ring, spread = 0): Shape => ({ curl: [thumb, index, middle, ring, pinky], spread });
-const FIST = [1.25, 1.5, 1.0], OUT = [0.03, 0.05, 0.03];
+const FIST = [1.25, 1.5, 1.0], OUT = [0.03, 0.05, 0.03], FLAT = [-0.1, -0.1, -0.06];
 export const SHAPES = {
-  relaxed: shape([0.1, 0.15, 0.15], [0.2, 0.35, 0.2], [0.3, 0.45, 0.25], [0.38, 0.5, 0.3], [0.45, 0.55, 0.3]),
-  open: shape([-0.05, 0, 0], OUT, OUT, OUT, OUT, 0.07),
-  offer: shape([0, 0.05, 0.05], [0.08, 0.14, 0.1], [0.14, 0.22, 0.14], [0.2, 0.3, 0.18], [0.24, 0.34, 0.2], 0.04),
+  relaxed: shape([0.05, 0.08, 0.08], [0.08, 0.18, 0.1], [0.14, 0.24, 0.14], [0.2, 0.3, 0.18], [0.26, 0.34, 0.2]),
+  // (the modelled hand is a little curled already: an open one is bent back past it)
+  open: shape([-0.08, -0.05, -0.03], FLAT, FLAT, FLAT, FLAT, 0.08),
+  offer: shape([-0.04, -0.02, 0], [-0.06, -0.04, 0], [-0.02, 0.02, 0.02], [0.02, 0.08, 0.05], [0.06, 0.12, 0.08], 0.05),
   pinch: shape([0.3, 0.35, 0.35], [0.45, 0.6, 0.4], [0.35, 0.5, 0.35], [0.5, 0.65, 0.4], [0.6, 0.75, 0.45]),
   point: shape([0.45, 0.5, 0.5], OUT, FIST, FIST, FIST),
   one: shape([0.55, 0.6, 0.6], OUT, FIST, FIST, FIST),
@@ -28,7 +29,7 @@ export type ShapeName = keyof typeof SHAPES;
  * What one hand is to do, said for his left hand (x outward, to his left); the right hand mirrors it.
  * `at`: the wrist. `point`: from the wrist to the knuckles. `palm`: the way the palm faces.
  */
-export type HandPose = { at: V; point: V; palm: V; curl: number[][]; spread: number };
+export type HandPose = { at: V; point: V; palm: V; curl: number[][]; spread: number; /** how far the elbow is held out from his side */ flare?: number };
 export type ArmsPose = { left: HandPose; right: HandPose; /** shoulders lifted, 0..1 */ shrug: number };
 
 const v3 = (a: V, side: number) => new THREE.Vector3(a[0] * side, a[1], a[2]);
@@ -75,8 +76,10 @@ export class Trunk {
 const THICK = 20;
 /** the least distance between the two wrists, mm */
 const APART = 75;
-/** the most the hand bends against the forearm, radians */
-const BEND = 1.15;
+/** the most the hand bends against the forearm, radians, and how much of a smaller bend asked for is taken */
+const BEND = 0.6, EASE = 0.65;
+/** how far out an elbow is held when the pose doesn't say */
+const FLARE = 0.7;
 
 /** `p` brought forward until a hand from there toward `point` is in front of him. */
 export function clear(trunk: Trunk, p: THREE.Vector3, point: THREE.Vector3): THREE.Vector3 {
@@ -161,8 +164,9 @@ export class ArmRig {
       const wrist = shoulder.clone().addScaledVector(to, d);
       const along = (d * d + up * up - low * low) / (2 * d), off = Math.sqrt(Math.max(up * up - along * along, 0));
       let elbow!: THREE.Vector3;
-      // the elbow hangs down, out and back; further out while it would be inside him
-      for (let out = 0.45; out <= 2.5; out += 0.25) {
+      // the elbow hangs down, out (`flare`) and back; further out while it would be inside him
+      const p = a.side > 0 ? pose.left : pose.right;
+      for (let out = p.flare ?? FLARE; out <= 2.8; out += 0.25) {
         const pole = new THREE.Vector3(a.side * out, -0.7, -0.55);
         pole.addScaledVector(to, -pole.dot(to)).normalize();
         elbow = shoulder.clone().addScaledVector(to, along).addScaledVector(pole, off);
@@ -192,7 +196,8 @@ export class ArmRig {
       const axis = low0.clone().normalize();
       const tw = twistOf(rel, axis), swing = rel.clone().multiply(tw.clone().invert());
       const angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
-      if (angle > BEND) swing.slerp(new THREE.Quaternion(), 1 - BEND / angle);
+      // a wrist stays near straight: it takes part of the bend asked for, and never more than BEND
+      if (angle > 1e-3) swing.slerp(new THREE.Quaternion(), 1 - (BEND * Math.tanh((angle * EASE) / BEND)) / angle);
       a.twist.quaternion.identity().slerp(tw, 0.6);
       a.hand.quaternion.copy(a.twist.quaternion).invert().multiply(swing.multiply(tw));
       a.fingers.forEach((f, n) => {

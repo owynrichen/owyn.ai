@@ -1,7 +1,7 @@
 // The garments (docs/art/wardrobe.md), in layers over the body's T-shirt surface: every one is that surface (and the skin of
 // the arms below its sleeves) cut to shape and moved out by its layer's distance, with collars, lapels and trim of its own.
 // Face mm. Weights come from the nearest point of the body, so a garment moves as the body does.
-import { ARM_BONES, HAND_BONES, type fit, type V } from './fit.ts';
+import { ARM_BONES, BONES, HAND_BONES, type fit, type V } from './fit.ts';
 import { add, clip, compact, cross, dot, ellipsoid, flip, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, relax, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
 import { clown } from './clown.ts';
@@ -11,6 +11,12 @@ type Fit = Awaited<ReturnType<typeof fit>>;
 
 /** how far the body's shirt is from the skin (tools/blender/body_build.py) */
 const CLOTH = 7;
+
+/** the most a forearm's sleeve is let out, mm */
+const SLEEVE_EASE = 6;
+
+/** rounds of evening out the weights under the shoulder */
+const EVEN = 14;
 
 /** the scarf's room over the jacket */
 const CLEAR = 5;
@@ -28,6 +34,14 @@ export function garments(f: Fit): Record<string, Part[]> {
     return Math.abs(p[0] - cx) < 160 ? 1 : dot(sub(w.at, p), along) - 6;
   };
   const arms = clip(weld(compact({ P: f.skin.P, F: f.skin.F.filter((t) => t.every((i) => Math.abs(f.skin.P[i]![0] - cx) > 160 && sum(f.skin.W[i]!, ARM_BONES) > 0.35)) })), aboveWrist);
+
+  /** extra room in a sleeve below the elbow, mm: most along the forearm, a little still at the cuff */
+  const forearm = (p: V) => {
+    const w = wrists[p[0] > cx ? 0 : 1]!;
+    if (Math.abs(p[0] - cx) < 160) return 0;
+    const along = sub(w.at, w.from), t = dot(sub(p, w.from), along) / dot(along, along);
+    return SLEEVE_EASE * smooth(-0.35, 0.2, t) * (1 - 0.35 * smooth(0.7, 1, t));
+  };
 
   // ---- the neck: its axis, and how far the skin reaches from it, so collars stay outside
   const axis = (y: number): V => [cx, y, -95];
@@ -51,10 +65,16 @@ export function garments(f: Fit): Record<string, Part[]> {
     return Math.hypot(d[0] / 98, Math.min(d[1], 0) / low, d[2] / 122);
   };
 
+  /** where sleeves were cut, by 4 mm cells: their edges and bumps stay within one of them */
+  const cells = new Set<string>();
+  const cell = (p: V, x = 0, y = 0, z = 0) => `${Math.round(p[0] / 4) + x},${Math.round(p[1] / 4) + y},${Math.round(p[2] / 4) + z}`;
+  const sleeves_ = (m: Mesh) => (m.P.forEach((p) => cells.add(cell(p))), m);
+  const sleeved = (p: V) => [-1, 0, 1].some((x) => [-1, 0, 1].some((y) => [-1, 0, 1].some((z) => cells.has(cell(p, x, y, z)))));
+
   /** a layer: the torso and arms cut where `cut` > 0, moved out `layer` mm, edges turned in */
   const layer = (out: number, cut: Field, neck = 1.02, sleeves = true) => {
     const body = offset(clip(torso, (p) => Math.min((collar(p) - neck) * 60, cut(p))), out);
-    const sleeve = sleeves ? offset(clip(arms, cut), CLOTH + out - 1.8) : { P: [], F: [] };
+    const sleeve = sleeves ? sleeves_(offset(clip(arms, cut), (p) => CLOTH + out - 1.8 + forearm(p))) : { P: [], F: [] };
     return { body, all: rim(merge(body, sleeve), 3), n: normals(body) };
   };
 
@@ -168,15 +188,56 @@ export function garments(f: Fit): Record<string, Part[]> {
 
   // ---- the weights: of the nearest point of the body
   const source = [...shirt.P.map((p, i) => [p, shirt.W[i]!] as const), ...f.skin.P.map((p, i) => [p, f.skin.W[i]!] as const).filter(([p, w]) => p[1] < -150 && sum(w, HAND_BONES) < 0.3)];
-  const weigh = (m: Mesh) =>
-    m.P.map((p) => {
-      let best = source[0]!, d = Infinity;
-      for (const s of source) {
-        const e = (s[0][0] - p[0]) ** 2 + (s[0][1] - p[1]) ** 2 + (s[0][2] - p[2]) ** 2;
-        if (e < d) [best, d] = [s, e];
-      }
-      return best[1];
+  // Below the shoulder a sleeve goes with the arm alone: at rest it lies close to the trunk, and the nearest point of the body
+  // can be the trunk's, which tears the cloth out into sheets as the arm lifts.
+  const ofArm = source.filter(([p, w]) => Math.abs(p[0] - cx) > 150 && sum(w, ARM_BONES) > 0.5);
+  const nearest = (from: typeof source, p: V) => {
+    let best = from[0]!, d = Infinity;
+    for (const s of from) {
+      if ((s[0][0] - cx) * (p[0] - cx) < 0 && from === ofArm) continue;
+      const e = (s[0][0] - p[0]) ** 2 + (s[0][1] - p[1]) ** 2 + (s[0][2] - p[2]) ** 2;
+      if (e < d) [best, d] = [s, e];
+    }
+    return best[1];
+  };
+  // (the body of a garment goes exactly as the T-shirt under it does, its sleeve stubs included)
+  const ofShirt = source.slice(0, shirt.P.length);
+  /** which points of `m` belong to a sleeve: a piece joined by its triangles that lies mostly where sleeves were cut */
+  const inSleeve = (m: Mesh) => {
+    const up = m.P.map((_, i) => i);
+    const top = (i: number): number => (up[i] === i ? i : (up[i] = top(up[i]!)));
+    for (const [a, b, c] of m.F) up[top(b)] = up[top(c)] = top(a);
+    const count = new Map<number, [number, number]>();
+    m.P.forEach((p, i) => {
+      const n = count.get(top(i)) ?? count.set(top(i), [0, 0]).get(top(i))!;
+      n[0] += sleeved(p) ? 1 : 0;
+      n[1]++;
     });
+    return m.P.map((_, i) => count.get(top(i))![0] > 0.7 * count.get(top(i))![1]);
+  };
+  /** under the shoulder, weights evened out along the cloth: offset from the body, it can pick up both sides of an armpit */
+  const even = (m: Mesh, W: number[][]) => {
+    const near = m.P.map(() => new Set<number>());
+    for (const t of m.F) for (const a of t) for (const b of t) if (a !== b) near[a]!.add(b);
+    let now = W;
+    for (let round = 0; round < EVEN; round++)
+      now = now.map((w, i) => {
+        const k = 0.6 * smooth(-270, -330, m.P[i]![1]);
+        if (!k || !near[i]!.size) return w;
+        return w.map((v, b) => v + ([...near[i]!].reduce((s, j) => s + now[j]![b]!, 0) / near[i]!.size - v) * k);
+      });
+    return now;
+  };
+  const weigh = (m: Mesh) => {
+    const sleeve = inSleeve(m);
+    return even(m, m.P.map((p, i) => {
+      const any = nearest(source, p), k = smooth(-285, -370, p[1]);
+      if (!sleeve[i]) return p[1] < -220 && Math.abs(p[0] - cx) < 190 ? nearest(ofShirt, p) : any;
+      if (!k) return any;
+      const own = nearest(ofArm, p);
+      return any.map((v, b) => v + (own[b]! - v) * k);
+    }));
+  };
   const part = (name: string, mesh: Mesh, colour: string, rough: number, metal = 0): Part => ({ name, mesh, colour: hex(colour), rough, metal, W: weigh(mesh) });
   const out: Record<string, Part[]> = {};
 
@@ -212,7 +273,7 @@ export function garments(f: Fit): Record<string, Part[]> {
     return lerp(p, q, (t - a) / (b - a));
   };
 
-  Object.assign(out, suit(f, part, weigh));
+  Object.assign(out, suit(f, part, weigh, sleeves_));
   // the flannel shows only in the field jacket's opening, and is built only there
   const work = under(2.5, inV(-420, 56, 30, 0.6));
   {
@@ -324,7 +385,8 @@ export function garments(f: Fit): Record<string, Part[]> {
     const edge = (s: number) => tube(Array.from({ length: 30 }, (_, i) => {
       const y = -215 - 8 * i;
       return on(mantle.body, mantle.n, s * (92 + Math.max(-y - 180, 0) * 0.28), y, 5);
-    }), 12, 10);
+      // (low down there is no front left to lie on, and the point falls round to his side: the trim stops before that)
+    }).filter((p) => p[2] > -60), 12, 10);
     const trim = bumpy(merge(edge(1), edge(-1)), 1.8, 0.45);
     // the ermine tails: small dark tufts, evenly over the cape
     const n = normals(cape);

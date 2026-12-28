@@ -344,10 +344,49 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
     mesh.bind(skeleton, head.matrixWorld.clone());
   }
   evenNormals(head, ring, skin, mine, of);
+  evenArmpits(shirt, cloth, eyeMid.y - ARMPIT * unit);
   // which vertex of the head's edge is nearest, and how far (mm): its colour and shade go on below it (src/skin.ts bakeBody)
   skin.geometry.setAttribute('ringFar', new THREE.BufferAttribute(far, 2));
   head.bind(skeleton, head.matrixWorld.clone());
   return { group, skin, shirt, hands: Object.fromEntries(hands.map((h) => [h.tier, h.mesh])), skeleton, neck: bones[iNeck]!, neckRest: bones[iNeck]!.matrixWorld.clone(), ring, shares: Float32Array.from(nodeOf, (n) => shares[n]!) };
+}
+
+/** where the shirt's weights are evened out: below this, mm under the eyes, and how many rounds */
+const ARMPIT = 270, ROUNDS = 12;
+
+/**
+ * Under the arms the shirt's weights change from trunk to arm within a couple of cm, which creases sharply when an arm is held
+ * out: each point there takes the mean of its neighbours, round by round. Garments are weighted from the result, so they
+ * fold as the shirt does (tools/wardrobe/fit.ts). `at`: its points' world places.
+ */
+function evenArmpits(shirt: THREE.SkinnedMesh, at: Float32Array, below: number) {
+  const g = shirt.geometry, { of, count } = weld(new THREE.BufferAttribute(at, 3)), tris = trianglesOf(shirt, of);
+  const near = Array.from({ length: count }, () => new Set<number>()), low = new Uint8Array(count);
+  for (let t = 0; t < tris.length; t += 3) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (a !== b) near[tris[t + a]!]!.add(tris[t + b]!);
+  const si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+  let weights = Array.from({ length: count }, () => new Map<number, number>());
+  of.forEach((n, i) => {
+    low[n] = at[3 * i + 1]! < below ? 1 : 0;
+    weights[n] = new Map();
+    for (let k = 0; k < 4; k++) if (sw.getComponent(i, k)) weights[n]!.set(si.getComponent(i, k), (weights[n]!.get(si.getComponent(i, k)) ?? 0) + sw.getComponent(i, k));
+  });
+  for (let r = 0; r < ROUNDS; r++)
+    weights = weights.map((w, n) => {
+      if (!low[n] || !near[n]!.size) return w;
+      const out = new Map([...w].map(([b, v]) => [b, v / 2]));
+      for (const j of near[n]!) for (const [b, v] of weights[j]!) out.set(b, (out.get(b) ?? 0) + v / 2 / near[n]!.size);
+      return out;
+    });
+  const idx = new Uint16Array(4 * of.length), wt = new Float32Array(4 * of.length);
+  of.forEach((n, i) => {
+    const top = [...weights[n]!].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((s, [, v]) => s + v, 0);
+    top.forEach(([b, v], k) => {
+      idx[4 * i + k] = b;
+      wt[4 * i + k] = v / sum;
+    });
+  });
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4));
 }
 
 /** The same normal on both sides of the edge (area weighted over both meshes), in every face key. */

@@ -50,6 +50,15 @@ Suit and ruff are garments (`tools/wardrobe/clown.ts`), the baggy trousers and h
 tight, coarse curls, dyed; wind moves it), the nose a glossy ball placed at run time on the tip of his. Big shoes are
 **not built**: the body ends at the chest, so no framing can show feet.
 
+## While he moves
+
+Sleeves follow the arm bones alone below the shoulder, and the rest of a garment with the T-shirt under it, so an armpit folds instead of
+tearing (the test also bounds how far any edge stretches); a jacket's body moves with the chest. Sleeves grown from the body (overshirt, flight and field
+jackets, doublet, coats, clown suit) get up to 6 face mm of extra room along the forearm. A shirt's collar may move only with the
+chest, neck and head, and only round the neck: further down it stays with the chest, so a gesture can't pull it through the
+jacket. The build's test poses the suit in every gesture (`tools/wardrobe/pose.ts`, `through.ts`) and fails if the shirt
+shows through.
+
 ## Below the waist
 
 `tools/wardrobe/legs.ts` drafts these on the [lower-body form](body-spec.md#17-legs-and-feet-as-built). Trousers are the form's
@@ -57,7 +66,7 @@ surface pushed off and each leg reshaped to the pattern's widths by height; shoe
 
 | Outfit | Legs | Feet |
 | --- | --- | --- |
-| `tshirt` | jeans with stitched seams, leather belt | white-soled sneakers |
+| `tshirt` | straight-leg jeans with stitched seams, leather belt | white-soled sneakers |
 | `casual` | chinos, belt | brown boots |
 | `suit`, `suit-open` | trousers in the jacket's cloth with pressed creases, a break over the shoe, black belt and buckle | black oxfords |
 | `flight` | roomy flight trousers with cargo pockets, bloused into the boots | black boots |
@@ -66,7 +75,8 @@ surface pushed off and each leg reshaped to the pattern's widths by height; shoe
 | `royal` | ivory breeches with knee buttons, white stockings, the state coat's braided skirts to the knee | buckled heeled shoes |
 | `clown` | baggy dotted trousers with a frill | huge red shoes |
 
-**Tucks and hems.** The T-shirt, overshirt and jackets hang over the waistband, which lies closer to the body than they do.
+**Tucks and hems.** The suit jacket is long enough to cover the seat, ending about level with the thumb's knuckle when
+his arms hang. The T-shirt, overshirt and jackets hang over the waistband, which lies closer to the body than they do.
 The suit jacket's fronts part below its lower button, showing the belt and the tie's point, which ends just above the waist line
 (`WAIST`). The trousers' hems stop at the shoe: higher in front, lower at the heel.
 
@@ -115,7 +125,7 @@ The suit isn't grown from the T-shirt like the other garments. It is drafted lik
 
 - **Jacket:** its own torso, one column for every angle round him, from the neckline over a straight shoulder line to the
   hem, so the front is flat and the shoulder has a corner. Sleeves are separate, with a sleeve head; seams run along each
-  shoulder and armhole, and go down the arm to the wrist, round the skin's own reach, with a shirt cuff below. The jacket
+  shoulder and armhole, and go down the arm to the wrist, round the skin's own reach with room at the forearm, with a shirt cuff below. The jacket
   ends at the hips. Lapels lie on the front; the collar is a solid piece outside the shirt's.
 - **Shirt front:** 9 mm under the jacket. **Tie:** 3.5 mm over the shirt, its knot between the collar band and the leaves.
 - **Shirt collar:** a band and two leaves with thickness, fitted to the neck ray by ray; the leaves are forced to lie at

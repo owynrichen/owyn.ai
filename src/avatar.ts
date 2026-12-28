@@ -56,7 +56,7 @@ export type { Framing };
 /** face mm below the eyes where his soles stand, until the shoes say (tools/wardrobe/legs.ts) */
 const FLOOR = -1641;
 /** face mm from the eyes: top and bottom of the wider framings, and the least width they show (`full`: below the floor) */
-const WIDE = { waist: { top: 170, bottom: -655, width: 540 }, knees: { top: 185, bottom: -1190, width: 600 }, full: { top: 200, bottom: -75, width: 700 } };
+const WIDE = { waist: { top: 170, bottom: -655, width: 660 }, knees: { top: 185, bottom: -1190, width: 700 }, full: { top: 200, bottom: -75, width: 700 } };
 
 /** face mm: how far below the eyes shadows reach (null = the floor) and how far from the neck's axis, per framing */
 const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 } };
@@ -911,12 +911,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     if (body) {
       poseBody(body, pivot, pivotRest, q.setFromEuler(e.set(orbitPitch, orbitYaw, 0, 'YXZ')));
       if (legs) {
-        // his weight: the hips carry the whole of him, the knees give, the feet stay
-        const shift = pose || director.player.reducedMotion ? STILL : stance.update(dt, false);
+        // his weight: the hips carry the whole of him, the knees give, the feet stay but for a step now and then
+        const shift = pose || director.player.reducedMotion ? STILL : stance.update(dt, false, state === 'speaking');
         legs.group.matrix.copy(body.group.matrix);
         legs.group.matrixWorldNeedsUpdate = true;
-        legs.pose(shift);
-        const by = new THREE.Vector3(shift.x, shift.y, 0);
+        const by = legs.pose(shift);
         body.group.matrix.multiply(new THREE.Matrix4().makeTranslation(by));
         body.group.updateMatrixWorld(true);
         pivot.position.add(by.applyQuaternion(q));

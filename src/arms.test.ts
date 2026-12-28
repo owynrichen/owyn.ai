@@ -62,8 +62,16 @@ describe('arm rig', () => {
     // the elbow hangs out and below
     expect(at('forearmL').x).toBeGreaterThan(150);
     expect(at('forearmL').y).toBeLessThan(at('upperarmL').y);
-    // the hand points where asked
-    expect(at('middle1L').sub(at('handL')).normalize().z).toBeGreaterThan(0.9);
+    // the hand points mostly where asked, the wrist staying near straight
+    const along = at('handL').sub(at('forearmL')).normalize(), hand = at('middle1L').sub(at('handL')).normalize();
+    expect(hand.z).toBeGreaterThan(0.75);
+    expect(hand.angleTo(along)).toBeLessThan(0.65);
+  });
+
+  it('holds the elbows further from his sides the more a pose flares them', () => {
+    const { rig: r } = rig();
+    const out = (flare: number) => r.solve({ ...pose([150, -450, 170]), left: { ...pose([150, -450, 170]).left, flare } })[0]!.elbow.x;
+    expect(out(1.7)).toBeGreaterThan(out(0.45) + 20);
   });
 
   it('never puts a hand or wrist into the trunk, nor both into one place, and stops at full reach', () => {
