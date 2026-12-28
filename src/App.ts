@@ -211,6 +211,8 @@ export function initApp(root: HTMLElement) {
   store.on('orbit', (v) => avatar.setOrbit(v === true));
   store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
   store.on('framing', (v) => avatar.setFraming(framingOf(typeof v === 'string' ? v : null)));
+  void avatar.setAnimation(store.str('clip'));
+  store.on('clip', () => void avatar.setAnimation(store.str('clip')));
   store.on('head', async () => {
     await avatar.ready;
     const url = headUrl(wantHead(), await modelNames, import.meta.env.DEV);

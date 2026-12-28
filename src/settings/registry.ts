@@ -4,6 +4,7 @@
 // (npx tsx scripts/settings-doc.ts).
 
 import hdris from '../../config/hdris.json';
+import { CLIP_NAME } from '../clips-name';
 import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
 import { CATALOGUE, type Slot } from '../wardrobe';
@@ -94,6 +95,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
   { key: 'body', url: ['body'], group: 'view', type: 'bool', default: true, label: 'Upper body', help: 'Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit.', apply: 'reload' },
   { key: 'framing', url: ['framing'], group: 'view', type: 'enum', default: null, options: [{ value: 'bust', label: 'Head and shoulders' }, { value: 'waist', label: 'To the waist, with his hands' }, { value: 'knees', label: 'To the knees' }, { value: 'full', label: 'Head to foot' }], label: 'Framing', help: 'How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders.', apply: 'live', public: true },
+  { key: 'clip', url: ['clip'], group: 'view', type: 'string', default: null, pattern: CLIP_NAME, label: 'Animation clip', help: 'A clip played under his gestures when the framing shows his arms: a file in /anims (idle-subtle, idle-talking, or a .fbx you put there). Auto: none.', apply: 'live' },
   worn('outfit', 'Outfit', 'What he wears; anything but the T-shirt puts the upper body in.'),
   worn('hat', 'Hat', 'A hat or headset; the hair under it is not drawn.'),
   worn('glasses', 'Glasses', 'Sunglasses that reflect the room.'),

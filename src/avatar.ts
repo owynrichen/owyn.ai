@@ -27,7 +27,8 @@ import { mouthPlace } from './wrinkles';
 import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { ArmRig, type V } from './arms';
-import { Gestures, type GestureInput } from './gesture';
+import { ClipLayer, loadClip, retarget, type Source } from './clips';
+import { Gestures, restPose, type GestureInput } from './gesture';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
 import { LegRig, Stance, STILL } from './legs';
 import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
@@ -227,6 +228,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let framing: Framing = opts.framing ?? 'bust';
   let arms: ArmRig | null = null;
   const gestures = new Gestures();
+  // a clip under them (src/clips.ts), once the arms are there to lay it on
+  let wantedClip: string | null = null, source: Source | null = null, layer: ClipLayer | null = null;
   let heard: GestureInput['speech'] = null;
   // trousers and shoes (src/legs.ts): loaded and shown when the framing reaches them
   let legs: LegRig | null = null;
@@ -418,6 +421,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     disposeModel(body.group);
     body = null;
     arms = null;
+    layer = null;
   }
 
   function dropWear() {
@@ -563,6 +567,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         if (version === 'v2' && head.geometry.getAttribute('skinBake')) bakeBody(body.skin, body.shirt, head, eyeMid, unit!);
         dressBody(body, head);
         arms = armRig(body, unit!);
+        layClip();
         grimy(body.shirt.material as THREE.Material, head.getWorldScale(new THREE.Vector3()).x);
       }
       pivot.position.copy(now.p);
@@ -609,6 +614,31 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     b.skeleton.update();
     const trunk = Array.from({ length: n }, (_, i): V => mm(b.shirt.getVertexPosition(i, p).applyMatrix4(b.shirt.matrixWorld)).toArray());
     return ArmRig.of(b.skeleton.bones, mm, trunk);
+  }
+
+  /** The loaded clip on this body's bones, the arms' own rest being what gestures are added from. */
+  function layClip() {
+    layer?.reset();
+    layer = null;
+    gestures.still = null;
+    if (!source || !arms || !body) return;
+    const bones = body.skeleton.bones;
+    const was = bones.map((b) => b.quaternion.clone());
+    arms.apply(restPose('hang'));
+    const neutral = new Map(bones.map((b) => [b, b.quaternion.clone()]));
+    bones.forEach((b, i) => b.quaternion.copy(was[i]!));
+    layer = new ClipLayer(retarget(source, bones), bones, neutral);
+    gestures.still = 'hang';
+  }
+
+  /** View > Animation clip */
+  async function setAnimation(name: string | null) {
+    if (name === wantedClip) return;
+    wantedClip = name;
+    const got = name ? await loadClip(name).catch((err) => void console.info('no clip:', (err as Error).message)) : null;
+    if (wantedClip !== name) return;
+    source = got ?? null;
+    layClip();
   }
 
   /** the hands' mesh for the tier; in clay as the rest of the skin */
@@ -934,6 +964,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       if (arms && framing !== 'bust') {
         arms.apply(gestures.update(dt, { state, speech: pose ? null : heard, reduced: !!pose || director.player.reducedMotion }));
+        if (!pose && !director.player.reducedMotion) layer?.apply(dt);
       }
       if (bodyFade < 1) {
         bodyFade = Math.min(1, bodyFade + dt / 0.6);
@@ -1076,11 +1107,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     },
     /** the reply's text and turns, and the gesture forced for reviews */
     gestures,
+    setAnimation,
     /** View > Framing */
     setFraming(f: Framing) {
       if (f === framing) return;
       framing = f;
       // out of the frame the arms hang as modelled
+      if (f === 'bust') layer?.reset();
       if (f === 'bust') body?.skeleton.bones.forEach((b) => /Shoulder|Arm|Hand/.test(b.name) && b.quaternion.identity());
       // trousers and shoes come and go with the framing
       if ((f === 'bust') === !!legs) void dressUp();

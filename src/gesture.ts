@@ -130,6 +130,8 @@ export class Gestures {
   private vel: number[] = [];
   /** for reviews and tests: hold one gesture (with a count) */
   force: { gesture: Gesture; hand?: Plan['hand']; count?: number } | null = null;
+  /** one way to stand at rest, instead of changing now and then (under a clip: src/clips.ts) */
+  still: keyof typeof REST | null = null;
 
   constructor(private random: () => number = Math.random) {}
 
@@ -216,7 +218,7 @@ export class Gestures {
   private aim(input: GestureInput): number[] {
     const speaking = input.state === 'speaking' && !!input.speech;
     const listening = input.state === 'hearing';
-    let base = listening ? LISTEN : REST[this.rest];
+    let base = listening && !this.still ? LISTEN : REST[this.rest];
     let [left, right] = base.map((k) => this.hand(k)) as [HandPose, HandPose];
     let shrug = 0;
     const plan: Plan | null = this.force
@@ -261,6 +263,7 @@ export class Gestures {
       this.restFor = 18 + this.random() * 25;
     }
     if (input.reduced) this.rest = 'clasp';
+    if (this.still) this.rest = this.still;
     const goal = this.aim(input);
     if (!this.pos || input.reduced) {
       this.pos = [...goal];
@@ -278,6 +281,13 @@ export class Gestures {
     const p = this.pos;
     return { left: unflat(p, 0), right: unflat(p, N), shrug: mix(0, 1, p[2 * N]!) };
   }
+}
+
+/** the arms standing at rest one way, settled */
+export function restPose(kind: keyof typeof REST): ArmsPose {
+  const g = new Gestures(() => 0.5);
+  g.still = kind;
+  return g.update(0, { state: 'idle', speech: null, reduced: true });
 }
 
 const N = 26;
