@@ -9,7 +9,8 @@ import { Box3, Vector3 } from 'three';
 import { loadMeshes, worldDelta, worldPos } from '../lipsync/geom.ts';
 import { fighting } from './fights.ts';
 import type { Mesh } from './geo.ts';
-import { measured } from './garments.ts';
+import { measured, sheets } from './suit.ts';
+import { through } from './through.ts';
 
 const out = mkdtempSync(join(tmpdir(), 'wardrobe-'));
 const names = [...new Set([...Object.values(OUTFITS).flatMap((o) => o.parts), ...Object.keys(HATS), ...Object.keys(GLASSES)])].filter((n) => n !== 'none');
@@ -86,9 +87,21 @@ describe('wardrobe build', () => {
     within(m.spread!, 50, 70, 'point collar spread, degrees');
     within(real(m.showsAboveJacket!), 13, 19, 'shirt collar above the jacket');
     within(real(m.lapel!), 76, 89, 'lapel');
+    // a padded but natural shoulder: the line's fall from the neck, and its width over the upper arms
+    within(m.shoulderSlope!, 18, 28, 'shoulder slope, degrees');
+    within(real(m.shoulderWidth!), 480, 560, 'width across the shoulders');
     // from the front, three quarters and the side the collar stays close to the neck's own outline
     for (const k of ['silhouetteFront', 'silhouetteThreeQuarter', 'silhouetteSide']) within(m[k]!, 1, 1.25, k);
   });
+
+  test('from every side the tie passes under the collar and nothing comes through what covers it', () => {
+    const s = sheets as Record<string, Mesh>;
+    // [under, over], inside out; the knot lies over the band's front and under the leaves
+    const pairs = [['knot', 'leaves'], ['blade', 'leaves'], ['shirt', 'leaves'], ['shirt', 'blade'], ['blade', 'jacket'], ['blade', 'lapels'], ['shirt', 'jacket'], ['shirt', 'lapels'], ['leaves', 'lapels']] as const;
+    for (const [under, over] of pairs)
+      for (let yaw = -90; yaw <= 90; yaw += 15)
+        for (const pitch of [-10, 0, 20]) expect(through(s[under]!, s[over]!, yaw, pitch), `${under} through ${over} at ${yaw}/${pitch}`).toBeLessThan(0.001);
+  }, 120_000);
 
   test('the scarf does not fight the jacket or the shirt for depth', async () => {
     const load = async (n: string): Promise<Mesh> => {

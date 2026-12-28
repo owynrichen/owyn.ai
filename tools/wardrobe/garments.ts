@@ -5,16 +5,15 @@ import { BONES, type fit, type V } from './fit.ts';
 import { add, clip, compact, cross, dot, ellipsoid, flip, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, relax, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
 import { clown } from './clown.ts';
+import { suit } from './suit.ts';
 
 type Fit = Awaited<ReturnType<typeof fit>>;
 
 /** how far the body's shirt is from the skin (tools/blender/body_build.py) */
 const CLOTH = 7;
 
-/** the suit as built, in face mm (angles in degrees): held against the references by the build's test */
-export const measured: Record<string, number> = {};
-/** how much of the shirt collar shows above the jacket's behind, the widest of the lapel, the scarf's room over the jacket */
-const SHOWS = 13, LAPEL = 72, CLEAR = 5;
+/** the scarf's room over the jacket */
+const CLEAR = 5;
 
 export function garments(f: Fit): Record<string, Part[]> {
   const shirt = f.shirt;
@@ -41,8 +40,8 @@ export function garments(f: Fit): Record<string, Part[]> {
   /** < 1 inside the neck hole of a crew neck (tools/blender/body_build.py) */
   const collar = (p: V) => {
     const d = sub(p, [cx, -122, -106]);
-    const low = 40 + 32 * smooth(-45, 45, d[2]);
-    return Math.hypot(d[0] / 73, Math.min(d[1], 0) / low, d[2] / 122);
+    const low = 68 + 10 * smooth(-45, 45, d[2]);
+    return Math.hypot(d[0] / 98, Math.min(d[1], 0) / low, d[2] / 122);
   };
 
   /** a layer: the torso and arms cut where `cut` > 0, moved out `layer` mm, edges turned in */
@@ -185,68 +184,7 @@ export function garments(f: Fit): Record<string, Part[]> {
     const off = (p: V) => Math.abs(Math.atan2(Math.sin(Math.atan2(p[0] - cx, p[2] + 95) - a), Math.cos(Math.atan2(p[0] - cx, p[2] + 95) - a)));
     return loop.reduce((best, p) => (off(p) < off(best) ? p : best));
   };
-  // ---- the neck's own surface, ray by ray from its axis, so a collar fits this neck and no other (docs/art/wardrobe.md,
-  // "Suit measurements")
-  const NECK_Z = -105;
-  const near = ([[f.head.P, f.head.F], [f.skin.P, f.skin.F]] as const).flatMap(([P, F]) =>
-    F.map((t) => t.map((i) => P[i]!) as [V, V, V]).filter((t) => t.some((p) => p[1] > -215 && p[1] < -80 && Math.abs(p[0] - cx) < 160)));
-  const reach = (a: number, y: number) => {
-    const dx = Math.sin(a), dz = Math.cos(a);
-    let best = 0;
-    for (const [A, B, C] of near) {
-      if ((A[1] < y && B[1] < y && C[1] < y) || (A[1] > y && B[1] > y && C[1] > y)) continue;
-      // the triangle's edge points at this height, then where the ray crosses the line between them
-      const cut: [number, number][] = [];
-      for (const [p, q] of [[A, B], [B, C], [C, A]] as const) if (p[1] > y !== q[1] > y) {
-        const k = (y - p[1]) / (q[1] - p[1]);
-        cut.push([p[0] + (q[0] - p[0]) * k - cx, p[2] + (q[2] - p[2]) * k - NECK_Z]);
-      }
-      if (cut.length < 2) continue;
-      const [[ax, az], [bx, bz]] = cut as [[number, number], [number, number]];
-      // t * d = a + u * e
-      const ex = bx - ax, ez = bz - az, det = dx * ez - dz * ex;
-      if (Math.abs(det) < 1e-9) continue;
-      const t = (ax * ez - az * ex) / det, u = (ax * dz - az * dx) / det;
-      if (u >= 0 && u <= 1 && t > best && t < 135) best = t;
-    }
-    return best;
-  };
-  const seen = new Map<string, number>();
-  /** the neck's radius at angle `a` (0 = front) and height `y`, evened out round and up the neck but never inside the skin */
-  const radius = (a: number, y: number) => {
-    const key = `${a.toFixed(3)},${y.toFixed(1)}`;
-    let r = seen.get(key);
-    if (r === undefined) {
-      // (where the skin under the T-shirt is gone, the last of it above)
-      for (let up = 4; up <= 40 && !reach(a, y); up += 4) y += 4;
-      const around = [-0.24, -0.12, 0, 0.12, 0.24].flatMap((d) => [-5, 0, 5].map((e) => reach(a + d, y + e))).filter((v) => v > 0);
-      seen.set(key, (r = around.length ? Math.max(reach(a, y), around.reduce((t, v) => t + v, 0) / around.length) : 65));
-    }
-    return r;
-  };
-  /** `gap` mm off the neck */
-  const hug = (a: number, y: number, gap: number): V => {
-    const r = radius(a, y) + gap;
-    return [cx + Math.sin(a) * r, y, NECK_Z + Math.cos(a) * r];
-  };
-  // the collar line: low at the throat, high at the nape, with the band taller behind
-  const COLLAR = { front: -172, back: -132, standFront: 17, standBack: 32, gap: 3.5, point: 64 };
-  const rise = (a: number) => (1 - Math.cos(a)) / 2;
-  const collarFoot = (a: number) => COLLAR.front + (COLLAR.back - COLLAR.front) * rise(a);
-  const standTall = (a: number) => COLLAR.standFront + (COLLAR.standBack - COLLAR.standFront) * rise(a);
   const out_ = (p: V, by: number, up = 0): V => add(p, add(mul(norm([p[0] - cx, 0, p[2] + 95]), by), [0, up, 0]));
-  /** the shirt's collar band on the collar line, open `gap` radians each side of the front, and the yoke down to `loop` */
-  const band = (loop: V[], gap: number) => {
-    const angles = Array.from({ length: 73 }, (_, i) => gap + ((2 * Math.PI - 2 * gap) * i) / 72);
-    const stand = [0, 0.5, 1].map((k) => angles.map((a) => hug(a, collarFoot(a) + k * standTall(a), COLLAR.gap - 0.5 * k)));
-    const yoke = [0, 0.33, 0.67].map((k) => angles.map((a, i) => {
-      const from = neckAt(loop, a), y = from[1] + (stand[0]![i]![1] - from[1]) * k;
-      const r0 = Math.hypot(from[0] - cx, from[2] - NECK_Z), r1 = radius(a, collarFoot(a)) + COLLAR.gap;
-      const r = Math.max(r0 + (r1 - r0) * k, k > 0 ? radius(a, y) + 2 : r0);
-      return [cx + Math.sin(a) * r, y, NECK_Z + Math.cos(a) * r] as V;
-    }));
-    return rim(grid([...yoke, ...stand]), 2);
-  };
   /** collar leaves turned down from `fold` to `edge` (both by t: 0 = front, 1 = middle of the back), one per side */
   const leaves = (fold: (t: number, s: number) => V, edge: (t: number, s: number) => V, swell: number, steps = 50) =>
     merge(...[1, -1].map((s) => {
@@ -267,87 +205,7 @@ export function garments(f: Fit): Record<string, Part[]> {
     return lerp(p, q, (t - a) / (b - a));
   };
 
-  const record = (shirt: { gap: number; top: number; fold: (t: number, s: number) => V; edge: (t: number, s: number) => V }, tie: { knotWide: number; knotTall: number }) => {
-    const round = (gap: number) => {
-      const p = Array.from({ length: 144 }, (_, i) => hug((2 * Math.PI * i) / 144, collarFoot((2 * Math.PI * i) / 144), gap));
-      return p.reduce((t, a, i) => t + len(sub(p[(i + 1) % p.length]!, a)), 0);
-    };
-    const tip = shirt.edge(0.2, 1), front = shirt.edge(0, 1);
-    // the silhouette from the front, three quarters and the side: the collar's width over the neck's at the same heights
-    const silhouette = (yaw: number) => {
-      const across = (p: V) => (p[0] - cx) * Math.cos(yaw) - (p[2] - NECK_Z) * Math.sin(yaw);
-      const span = (p: V[]) => Math.max(...p.map(across)) - Math.min(...p.map(across));
-      const turns = Array.from({ length: 72 }, (_, i) => (2 * Math.PI * i) / 72);
-      const collar = [1, -1].flatMap((s) => Array.from({ length: 21 }, (_, i) => [shirt.fold(i / 20, s), ...(i / 20 >= 0.5 ? [shirt.edge(i / 20, s)] : [])]).flat());
-      return span(collar) / span(turns.map((a) => hug(a, collarFoot(a) + standTall(a) / 2, 0)));
-    };
-    Object.assign(measured, {
-      neck: round(0), collarBand: round(COLLAR.gap), easeAllRound: COLLAR.gap,
-      standFront: COLLAR.standFront, standBack: COLLAR.standBack,
-      pointLength: len(sub(tip, front)), spread: (2 * Math.atan2(tip[0] - front[0], front[1] - tip[1]) * 180) / Math.PI,
-      showsAboveJacket: SHOWS, lapel: LAPEL, ...tie,
-      silhouetteFront: silhouette(0), silhouetteThreeQuarter: silhouette(Math.PI / 4), silhouetteSide: silhouette(Math.PI / 2),
-    });
-  };
-  // ---- the dress shirt: a point collar on its band, fitted to the neck; a placket where no tie covers it
-  const dressShirt = (tie: boolean) => {
-    const full = layer(1.5, () => 100, 1.0, false);
-    const shown = under(1.5, inV(-365, 74, 34));
-    const loop = neckLoop(full.body);
-    const gap = tie ? 0.06 : 0.22;
-    const top = collarFoot(gap) + standTall(gap), angle = (t: number) => gap + t * (Math.PI - gap);
-    const fold = (t: number, s: number) => hug(s * angle(t), collarFoot(angle(t)) + standTall(angle(t)) + 0.5, COLLAR.gap + 1.5);
-    // behind, the leaf comes down over the band
-    const ring = (t: number, s: number) => hug(s * angle(t), collarFoot(angle(t)) - 4, 8.5);
-    // the points: their length and the spread between them as the references give them
-    const spread = tie ? 0.56 : 0.66;
-    const tipX = (tie ? 7 : 17) + COLLAR.point * Math.sin(spread), tipY = top - COLLAR.point * Math.cos(spread);
-    const edge = (t: number, s: number) =>
-      // (round the back by angle: straight lines between a few points would cut through the neck)
-      t >= 0.52 ? ring(t, s) : through([
-        [0, [cx + s * (tie ? 7 : 17), top - 1, hug(s * gap, top, COLLAR.gap + 3)[2]]],
-        [0.2, [cx + s * tipX, tipY, on(full.body, full.n, s * tipX, tipY, 8)[2]]],
-        [0.38, hug(s * 1.15, collarFoot(1.15) - 6, 13)],
-        [0.52, ring(0.52, s)],
-      ], t);
-    // the stitched edge of each leaf: what draws a white collar on a white shirt
-    const lines = merge(...[1, -1].map((s) => tube(Array.from({ length: 41 }, (_, i) => add(edge((0.52 * i) / 40, s), [0, 0, 1])), 1.1, 6)));
-    return { full, shown, loop, top, lines, fold, edge, gap, mesh: merge(shown.all, band(loop, gap), leaves(fold, edge, 2.5, 60), ...(tie ? [] : [ribbon(full, COLLAR.front - 6, -450, () => 0, () => 9, 1.4)])) };
-  };
-  {
-    const closed = dressShirt(true), open = dressShirt(false);
-    out['shirt-dress'] = [part('linen:dress-shirt', closed.mesh, '#e4e9f1', 0.75), part('plain:collar-stitch', closed.lines, '#9aa6b8', 0.8)];
-    out['shirt-open'] = [
-      part('linen:dress-shirt', open.mesh, '#e4e9f1', 0.75),
-      part('plain:collar-stitch', open.lines, '#9aa6b8', 0.8),
-      part('plain:pearl-buttons', buttons(open.full, 0, [-226, -266, -306, -346], 4, 4), '#c9cbd0', 0.35),
-    ];
-    // ---- the tie: a double Windsor seated in the collar (wide, symmetric, triangular), a dimple, the blade widening down
-    const { full, top: bandTop, gap } = closed;
-    const top = bandTop - 1, tall = 44, knotFoot = top - tall, wide = 46;
-    const zTop = hug(gap, bandTop, COLLAR.gap)[2] - 4, zFoot = on(full.body, full.n, 0, knotFoot, 7)[2];
-    const knot = grid(Array.from({ length: 12 }, (_, i) => {
-      const v = (i - 1) / 10, k = Math.max(v, 0);
-      const half = wide / 2 - (wide / 2 - 10) * k ** 1.15 - (v < 0 ? 4 : 0);
-      return Array.from({ length: 17 }, (_, c): V => {
-        const u = c / 8 - 1;
-        const deep = 9 * (1 - Math.abs(u) ** 4) * (v < 0 ? 0.2 : v > 0.95 ? 0.75 : 1);
-        return [cx + u * half, top - tall * k + (v < 0 ? -2 : -3 * u * u * (1 - k)), zTop + (zFoot - zTop) * k + deep];
-      });
-    }));
-    const foot = -456;
-    const blade = grid(Array.from({ length: 49 }, (_, i) => {
-      const t = i / 48, y = knotFoot + 8 + (foot - knotFoot - 8) * t;
-      const half = 9 + 26 * t ** 0.9, dimple = 4 * Math.exp(-(((knotFoot - y - 16) / 34) ** 2));
-      return Array.from({ length: 13 }, (_, c): V => {
-        const u = c / 6 - 1;
-        const at = on(full.body, full.n, u * half, Math.min(y, knotFoot - 2), 0);
-        return [cx + u * half, y, at[2] + 4.5 + 2 * (1 - u * u) - dimple * Math.exp(-((u / 0.3) ** 2)) + 2.5 * (1 - smooth(0, 0.12, t))];
-      });
-    }));
-    record(closed, { knotWide: wide, knotTall: tall });
-    out['tie'] = [part('silk:tie', merge(knot, rim(blade, 2)), '#6a1a28', 0.42)];
-  }
+  Object.assign(out, suit(f, part, weigh));
   // the flannel shows only in the field jacket's opening, and is built only there
   const work = under(2.5, inV(-420, 56, 30, 0.6));
   {
@@ -357,82 +215,6 @@ export function garments(f: Fit): Record<string, Part[]> {
     out['shirt-flannel'] = [part('flannel:check-shirt', merge(shown, ribbon(work, -255, -450, () => 0, () => 10, 1.5)), '#6e3a30', 0.95)];
   }
   // ---- jackets and coats
-  {
-    // a tailored body over the torso: the T-shirt's surface smoothed (never inwards) so it hangs, not clings, with padded
-    // shoulders, and sleeves with a little fold
-    let draped = torso;
-    for (let pass = 0; pass < 6; pass++) {
-      const soft = relax(draped, 10, 0.6), softN = normals(soft);
-      draped = { P: soft.P.map((p, i) => add(p, mul(softN[i]!, Math.max(0, dot(sub(torso.P[i]!, p), softN[i]!))))), F: torso.F };
-    }
-    const pad = (p: V) => smooth(90, 175, Math.abs(p[0] - cx)) * smooth(-300, -235, p[1]);
-    const low = -368, wide = 74;
-    const cut = opening(low, wide);
-    const cutBody = offset(clip(draped, (p) => Math.min((collar(p) - 1.03) * 60, cut(p))), (p) => 11 + 5 * pad(p), 3);
-    // a jacket's shoulder: the line runs on out from the neck and the upper arm's swell is pressed in
-    const tailor = (m: Mesh): Mesh => ({
-      P: m.P.map((p): V => {
-        const dx = p[0] - cx, a = Math.abs(dx), high = smooth(-390, -280, p[1]);
-        return [cx + Math.sign(dx) * (a - 0.3 * high * Math.max(a - 225, 0)), p[1] + 9 * smooth(95, 165, a) * smooth(255, 200, a) * smooth(-290, -235, p[1]), p[2]];
-      }),
-      F: m.F,
-    });
-    const shoulder = tailor(cutBody);
-    const hem = Math.min(...torso.P.filter((p) => Math.abs(p[0] - cx) > 215).map((p) => p[1]));
-    const sleeves = tailor(bumpy(offset(clip(arms, (p) => hem + 22 - p[1]), CLOTH + 12, 8), 1.6, 0.075));
-    const suit = { body: shoulder, all: rim(merge(shoulder, sleeves), 3), n: normals(shoulder) };
-
-    // notched lapels: rolled strips along the V, widest at their peak, cut in at the notch below the collar
-    const widths: [number, number][] = [[low, 1], [-335, 28], [-300, 47], [-266, 62], [-238, LAPEL], [-222, 40], [-206, 58], [-192, 40], [-180, 26]];
-    const lapel = (s: number) => {
-      const rows = widths.flatMap(([y, w], i) => {
-        const next = widths[i + 1];
-        return (next ? [0, 0.34, 0.67] : [0]).map((k) => {
-          const yy = y + ((next?.[0] ?? y) - y) * k, ww = w + ((next?.[1] ?? w) - w) * k;
-          const inner = wide * Math.min((yy - low) / (-170 - low), 1) - 3;
-          return [[0, 3], [0.14, 9], [0.34, 11], [0.62, 9], [0.86, 8], [1, 6]].map(([u, lift]) => on(suit.body, suit.n, s * Math.max(inner + ww * u!, 1), yy, lift!));
-        });
-      });
-      const m = grid(rows);
-      // the stitched edge, which draws the lapel's outline and notch
-      return { face: rim(s > 0 ? m : flip(m), 5), seam: tube(rows.map((r) => r.at(-1)!), 1.6, 6) };
-    };
-    const [left, right] = [lapel(1), lapel(-1)];
-    // the collar behind, from the gorge round the neck
-    const loop = neckLoop(suit.body);
-    // from the top of each lapel back round the neck, a finger's width below the shirt's collar
-    // it hugs the shirt's collar from outside, lower by what of that should show, and folds down onto the shoulders
-    const jacketTop = (a: number) => collarFoot(a) + standTall(a) - SHOWS;
-    const down = (a: number, s: number): V => {
-      const from = out_(neckAt(loop, s * a), 7, 4), r = Math.max(Math.hypot(from[0] - cx, from[2] - NECK_Z), radius(s * a, from[1]) + 30);
-      return [cx + Math.sin(s * a) * r, from[1], NECK_Z + Math.cos(s * a) * r];
-    };
-    // from the top of each lapel (its last row) round to the middle of the back
-    const turn = (t: number) => 1.4 + ((t - 0.3) / 0.7) * (Math.PI - 1.4);
-    const coatFold = (t: number, s: number): V => hug(s * turn(t), jacketTop(turn(t)), 12);
-    const coatEdge = (t: number, s: number): V => down(turn(t), s);
-    const gorge = (s: number, x: number) => on(suit.body, suit.n, s * x, -180, 7);
-    const coatCollar = leaves(
-      (t, s) => (t >= 0.3 ? coatFold(t, s) : lerp(gorge(s, wide - 3), coatFold(0.3, s), t / 0.3)),
-      (t, s) => (t >= 0.3 ? coatEdge(t, s) : lerp(gorge(s, wide + 23), coatEdge(0.3, s), t / 0.3)),
-      3,
-    );
-    // closes the back: from the collar's fold down to the jacket's own neck line, under the leaf
-    const behind = Array.from({ length: 49 }, (_, i) => -1.2 - ((2 * Math.PI - 2.4) * i) / 48).map((a) => -a);
-    const yoke = rim(grid([
-      behind.map((a) => hug(a, jacketTop(Math.acos(Math.cos(a))) - 3, 10)),
-      behind.map((a) => down(Math.acos(Math.cos(a)), Math.sign(Math.sin(a)) || 1)),
-      behind.map((a) => neckAt(loop, a)),
-    ]), 2);
-    const flap = (x: number, y0: number, y1: number, w: number) => ribbon(suit, y0, y1, () => x, () => w, 3.5, 6, 1);
-    out['jacket-suit'] = [
-      part('hopsack:suit', merge(suit.all, coatCollar, yoke, flap(122, -424, -446, 36), flap(-122, -424, -446, 36), flap(122, -290, -299, 27)), '#2c3850', 0.88),
-      part('hopsack:lapels', merge(left.face, right.face), '#3a4a68', 0.72),
-      part('plain:seams', merge(left.seam, right.seam), '#141a28', 0.8),
-      part('plain:suit-buttons', merge(buttons(suit, 5, [low - 6], 8.5, 4), buttons(suit, 5, [-420], 8.5, 4)), '#151821', 0.35),
-      part('linen:pocket-square', ribbon(suit, -281, -291, () => 122, () => 18, 3, 3, 0.5), '#e8e8e6', 0.8),
-    ];
-  }
   {
     const over = layer(6, opening(-470, 52, 0.35), 1.1);
     const loop = neckLoop(over.body);

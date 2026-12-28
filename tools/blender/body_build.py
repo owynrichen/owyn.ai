@@ -1,7 +1,7 @@
 """body-owyn step 2: fits the generic body (body_base.py) to a head's lower edge, dresses it in a plain T-shirt and writes a GLB with
 its bones (docs/art/body-spec.md, phase 1). Runs on the Mac, no Blender; numbers and shape only, no texture is read.
 
-  ~/.cache/owyn-ai/realism-py/bin/python tools/blender/body_build.py <share root> [--head head-owyn-b14] [--asset body-owyn-a1]
+  ~/.cache/owyn-ai/realism-py/bin/python tools/blender/body_build.py <share root> [--head head-owyn-b14] [--asset body-owyn-a2]
   ... body_build.py --self-test
 
 - Everything is worked out in face mm (origin between the eyes, eyes 60 mm apart) and written in the head's metres.
@@ -20,7 +20,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 from head_b11_relief import read_glb
 
 FADE = 70.
-WIDTHS = {-200: 472, -240: 501, -280: 520}     # face mm across, mean of the two scans (body-spec.md, section 2)
+WIDTHS = {-270: 430, -320: 470}                # face mm across the shirt: the scans' hoodie less its bulk (body-spec.md, section 15)
+# The generic body, fitted to the head by its neck edge alone, stands far too high at the shoulders (above the chin). So they are
+# brought down to a man's: (mm beside the neck's middle, height of the shoulder's top there), and the upper back's hump with them.
+SHOULDER = ((60, -112), (78, -163), (100, -183), (185, -216), (210, -232), (240, -270), (300, -360))
+NAPE = (-168., -128., 1.25)                    # behind z, no higher than y, falling by this much per mm further back
+NECK_HALF = (82., 76.)                         # the neck's half width, and its reach forward of its axis, below the ring
 CLOTH = 7.                                     # mm between skin and shirt
 STILL = (1.0, 1.25)                            # `collar` value where the skin starts and stops following the head
 SINK = 6.                                      # mm
@@ -110,8 +115,28 @@ def normals(P, F):
 def collar(p, c):
     """< 1 inside the neck hole of a crew-neck shirt, > 1 on the shirt: an ellipsoid, lower in front than at the back"""
     d = p - c
-    low = 40 + 32 * smooth(-45, 45, d[:, 2])
-    return np.sqrt((d[:, 0] / 73) ** 2 + (np.minimum(d[:, 1], 0) / low) ** 2 + (d[:, 2] / 122) ** 2)
+    low = 68 + 10 * smooth(-45, 45, d[:, 2])
+    return np.sqrt((d[:, 0] / 98) ** 2 + (np.minimum(d[:, 1], 0) / low) ** 2 + (d[:, 2] / 122) ** 2)
+
+
+def shoulders(p, cx):
+    """the points brought under the shoulder line: untouched well below it, never above it"""
+    p = p.copy()
+    dx = p[:, 0] - cx
+    # the neck: a column a little wider than the ring, not the generic body's cone
+    lowish = smooth(-135, -165, p[:, 1]) * (1 - smooth(-200, -235, p[:, 1]))
+    wide = np.clip(np.abs(dx) - NECK_HALF[0], 0, None) * (1 - smooth(95, 150, np.abs(dx)))
+    p[:, 0] -= np.sign(dx) * wide * .8 * lowish
+    fore = np.clip(p[:, 2] - (-105 + NECK_HALF[1]), 0, None) * (np.abs(dx) < 110)
+    p[:, 2] -= fore * .8 * lowish
+    top = np.interp(np.abs(dx), *zip(*SHOULDER))
+    behind = NAPE[1] - np.clip(NAPE[0] - p[:, 2], 0, None) * NAPE[2]
+    top = np.minimum(top, np.where(p[:, 2] < NAPE[0], behind, 1e3))
+    top = np.minimum(top, 0.)
+    half = 45.
+    over = p[:, 1] - (top - 2 * half)
+    p[:, 1] = np.where(over > half, top - 2 * half + half + half * np.tanh((over - half) / half), p[:, 1])
+    return p
 
 
 def clip(P, F, W, f, level):
@@ -252,6 +277,12 @@ def build(share, head_id, asset):
     for n in J:
         J[n][0] = grow(J[n][None])[0]
 
+    # ---- the shoulders down, the neck in (the ring is put back below)
+    P = shoulders(P, cx)
+    for n in J:
+        if n.startswith(("clavicle", "upperarm")):
+            J[n] = shoulders(J[n][None], cx)[0]
+
     # ---- onto the ring
     d, i = cKDTree(P[mine]).query(P, 6)
     w = 1 / np.maximum(d, 1e-6) ** 2
@@ -381,4 +412,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
     opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
-    build(sys.argv[1], opt("--head", "head-owyn-b14"), opt("--asset", "body-owyn-a1"))
+    build(sys.argv[1], opt("--head", "head-owyn-b14"), opt("--asset", "body-owyn-a2"))

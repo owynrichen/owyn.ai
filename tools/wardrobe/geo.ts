@@ -147,6 +147,20 @@ export function rim(m: Mesh, depth: number): Mesh {
   return compact({ P: all, F });
 }
 
+/** a sheet given a thickness: its own face, the back `depth` mm behind it, and the edges between */
+export function solid(m: Mesh, depth: number): Mesh {
+  const n = normals(m), at = m.P.length;
+  const P = [...m.P, ...m.P.map((p, i) => sub(p, mul(n[i]!, depth)))];
+  const F: Tri[] = [...m.F, ...m.F.map(([a, b, c]) => [a + at, c + at, b + at] as Tri)];
+  const edge = new Set(m.F.flatMap((t) => [0, 1, 2].map((k) => `${t[k]},${t[(k + 1) % 3]}`)));
+  for (const t of m.F)
+    for (let k = 0; k < 3; k++) {
+      const a = t[k]!, b = t[(k + 1) % 3]!;
+      if (!edge.has(`${b},${a}`)) F.push([b, a, a + at], [b, a + at, b + at]);
+    }
+  return compact({ P, F });
+}
+
 /** a grid of points (rows x columns) as triangles; `closed`: the columns go round */
 export function grid(rows: V[][], closed = false): Mesh {
   const w = rows[0]!.length, F: Tri[] = [];
