@@ -877,6 +877,7 @@ def bridge():
     puddle = texel(material("puddle", "0c0d10", 0.04, 0.6), 0.6)
     rust = material("drum-rust", "4a2616", 0.6, 0.55, grain=("1c1410", (5, 5, 2), 3))
     ember = material("ember", "ff6a18", 1, emit="ff5a10", strength=9)
+    hole = material("drum-hole", "200602", 1, emit="ff4206", strength=0.5)
     sky = texel(material("night", "101a30", 1, emit="16223e", strength=0.55), 0.15)
     tower = texel(material("tower", "0b0e16", 1, emit="0d111c", strength=0.5), 0.3)
     panes = [material(f"pane{i}", c, 1, emit=c, strength=k) for i, (c, k) in enumerate((("ffc878", 2.6), ("a8c8ff", 1.8), ("ff9a50", 3.0)))]
@@ -940,7 +941,7 @@ def bridge():
     for i, a in enumerate((-128, -104, -80, -55)):
         r = math.radians(a)
         z = fz - 0.42 - 0.05 * (i % 2)
-        box(f"hole{i}", (0.05, 0.006, 0.075), (fx + 0.202 * math.cos(r), fy + 0.202 * math.sin(r), z), ember, rot=(0, 0, a + 90), bevel=0.002, segments=1)
+        box(f"hole{i}", (0.05, 0.006, 0.075), (fx + 0.202 * math.cos(r), fy + 0.202 * math.sin(r), z), hole, rot=(0, 0, a + 90), bevel=0.002, segments=1)
     for i in range(4):
         rod(f"stick{i}", (fx + (i - 1.5) * 0.06, fy + 0.04, fz - 0.07), (fx + (1.5 - i) * 0.07, fy - 0.02 + 0.03 * i, fz + 0.05 + 0.015 * i), 0.014, material(f"char{i}", "0c0806", 0.95))
     # beyond the bridge: the night, the city across, street lamps
@@ -961,7 +962,7 @@ def bridge():
         light(f"street{i}", "POINT", (x, y - 0.1, z - 0.08), 45, "d8e4ff" if i % 3 == 2 else "ff9c40", size=0.1)
     light("fire", "POINT", (fx, fy, fz + 0.24), 30, "ff7a28", size=0.09)
     light("city", "AREA", (1.2, 6.5, 0.2), 60, "ffb070", size=3, aim=(-0.6, 2.5, -0.3))
-    light("fire-low", "POINT", (fx - 0.05, fy - 0.3, fz - 0.45), 3, "ff5a14", size=0.05)
+    light("fire-low", "POINT", (fx - 0.05, fy - 0.38, fz - 0.45), 2, "ff5a14", size=0.05)
     light("moon", "AREA", (-2.5, 5.5, 1.0), 85, "7f9cd8", size=1.5, aim=(0.2, 2.5, -0.6))
     light("front", "AREA", (-1.4, -0.2, 0.6), 13, "8090c0", size=1.5, aim=(0, 2.5, -0.4))
 

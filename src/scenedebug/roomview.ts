@@ -23,13 +23,23 @@ const TAPS = 40;
 const BLUR = `
 uniform sampler2D map;
 uniform vec2 radius;
+// the air over a fire: where it is (uv), how wide and high, and how far it bends the picture
+uniform vec4 heat;
+uniform float bend;
+uniform float time;
 varying vec2 vUv;
 void main() {
+  vec2 at = vUv;
+  if (bend > 0.0) {
+    vec2 d = (vUv - heat.xy) / heat.zw;
+    float over = smoothstep(1.0, 0.2, abs(d.x)) * smoothstep(0.1, 0.4, d.y) * smoothstep(1.0, 0.5, d.y);
+    at.x += bend * over * (sin(d.y * 23.0 - time * 7.0 + 3.0 * sin(d.x * 4.0 + time * 1.3)) + 0.5 * sin(d.y * 41.0 - time * 11.0 + d.x * 9.0));
+  }
   vec3 sum = vec3(0.0);
   for (int i = 0; i < ${TAPS}; i++) {
     float r = sqrt((float(i) + 0.5) / ${TAPS}.0);
     float a = float(i) * 2.39996323;
-    sum += texture2D(map, vUv + radius * r * vec2(cos(a), sin(a))).rgb;
+    sum += texture2D(map, at + radius * r * vec2(cos(a), sin(a))).rgb;
   }
   gl_FragColor = vec4(sum / ${TAPS}.0, 1.0);
 }`;
@@ -87,7 +97,7 @@ export class RoomView {
     }
     this.quad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
-      new THREE.ShaderMaterial({ uniforms: { map: { value: this.sharp.texture }, radius: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BLUR, depthTest: false, depthWrite: false }),
+      new THREE.ShaderMaterial({ uniforms: { map: { value: this.sharp.texture }, radius: { value: new THREE.Vector2() }, heat: { value: new THREE.Vector4() }, bend: { value: 0 }, time: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BLUR, depthTest: false, depthWrite: false }),
     );
   }
 
@@ -109,8 +119,11 @@ export class RoomView {
       this.soft.setSize(w, h);
     }
     if (this.fire) {
-      this.fire.update(time, h);
-      this.glow.value = 1.6 * (flicker(time) - 1);
+      // reduced motion: slow flames, a steady light and still air
+      const t = still ? performance.now() / 4000 : time;
+      this.fire.update(t, h, still);
+      this.glow.value = still ? 0 : 1.6 * (flicker(t) - 1);
+      this.shimmer(camera, t, still);
     }
     this.show?.update(time, h, this.scene.position, still);
     const r = (this.blur / camera.fov) * h;
@@ -125,6 +138,19 @@ export class RoomView {
       this.behind = scene.background;
       scene.background = this.soft.texture;
     }
+  }
+
+  /** where the hot air over the drum is in the picture */
+  private shimmer(camera: THREE.PerspectiveCamera, time: number, still: boolean) {
+    const u = this.quad.material.uniforms;
+    u.bend!.value = still ? 0 : 0.0025;
+    u.time!.value = time;
+    camera.updateMatrixWorld();
+    const foot = this.fire!.group.position.clone().add(this.scene.position);
+    const top = foot.clone().setY(foot.y + 0.9).project(camera);
+    const side = foot.clone().setX(foot.x + 0.22).project(camera);
+    foot.project(camera);
+    u.heat!.value.set((foot.x + 1) / 2, (foot.y + 1) / 2, Math.max(1e-3, Math.abs(side.x - foot.x) / 2), Math.max(1e-3, (top.y - foot.y) / 2));
   }
 
   dispose(scene: THREE.Scene) {

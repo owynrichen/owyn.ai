@@ -1454,10 +1454,12 @@ flowchart LR
   P --> R[roomview.ts: draw at half size, disk blur, scene background]
 ```
 
-- **Fire** (the bridge): a room with `fire` in `config/rooms.json` (the drum's mouth) gets flames, embers and faint
-  smoke (`src/scenedebug/fire.ts`), drawn into the room's picture before the blur; its baked surfaces brighten and dim
-  with them, more the nearer they are, and the preset's `key` and `rim` lights on his face flicker (about ±15%). With
-  reduced motion the fire stands still.
+- **Fire** (the bridge): a room with `fire` in `config/rooms.json` (the drum's mouth) gets `src/scenedebug/fire.ts`:
+  three sheets of flame made of rising noise, a soft glow, 48 embers and 14 puffs of smoke lit from below, drawn into the
+  room's picture before the blur, and a heat shimmer above the drum (an offset in the blur pass). Its baked surfaces
+  brighten and dim with it, more the nearer they are, and the preset's `key` and `rim` lights on his face follow (within
+  ±18%). The flicker is mostly slow, with only small quick ripples, so it never makes three swings of a tenth within a
+  second (`fire.test.ts`). With reduced motion the flames move at a quarter speed, the light is steady and the air still.
 - **Light show** (the circus): a room with `show` in `config/rooms.json` gets `src/scenedebug/show.ts`, drawn into the
   room's picture before the blur: running bulbs on the arch, the ring curb and two strings (one `Points` draw), four
   sweeping coloured spots and a follow-spot (cones), the spots' pools of colour on the set (a few lines added to the
