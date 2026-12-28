@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import type { Mesh } from './geo.ts';
 import { normals } from './geo.ts';
-import { BONES, type V } from './fit.ts';
+import { BONES, PARENTS, type V } from './fit.ts';
 
 export type Part = { name: string; mesh: Mesh; colour: V; rough: number; metal?: number; W?: number[][] };
 export type Info = { eyeMid: V; unit: number; extras: Record<string, unknown>; boneAt?: Record<string, V> };
@@ -30,7 +30,7 @@ export function writeGlb(path: string, parts: Part[], info: Info) {
   const roots: number[] = [];
   if (skinned) {
     const world = BONES.map((n) => at(info.boneAt![n.replace('.', '')]!));
-    const parent = [null, 'root', 'spine', 'chest', 'neck', 'chest', 'clavicle.L', 'chest', 'clavicle.R'];
+    const parent = PARENTS;
     BONES.forEach((name, i) => {
       const up = parent[i] ? BONES.indexOf(parent[i]!) : -1;
       const kids = parent.flatMap((p, k) => (p === name ? [k] : []));

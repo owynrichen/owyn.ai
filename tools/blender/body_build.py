@@ -18,6 +18,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 sys.path.insert(0, str(Path(__file__).parent))
 from head_b11_relief import read_glb
+import body_arms as arms
 
 FADE = 70.
 WIDTHS = {-270: 430, -320: 470}                # face mm across the shirt: the scans' hoodie less its bulk (body-spec.md, section 15)
@@ -30,12 +31,12 @@ CLOTH = 7.                                     # mm between skin and shirt
 STILL = (1.0, 1.25)                            # `collar` value where the skin starts and stops following the head
 SINK = 6.                                      # mm
 BAND = 112                                     # points round the neck band
-HEM, SLEEVE = -455., .62                       # lower edge; how far down the upper arm the sleeve goes
+HEM, SLEEVE = -680., .62                       # lower edge; how far down the upper arm the sleeve goes
 BONES = [("root", None, "spine04"), ("spine", "root", "spine02"), ("chest", "spine", "spine01"), ("neck", "chest", "neck01"), ("head", "neck", "neck02"),
          ("clavicle.L", "chest", "clavicle.L"), ("upperarm.L", "clavicle.L", "upperarm01.L"),
-         ("clavicle.R", "chest", "clavicle.R"), ("upperarm.R", "clavicle.R", "upperarm01.R")]
+         ("clavicle.R", "chest", "clavicle.R"), ("upperarm.R", "clavicle.R", "upperarm01.R")] + arms.bones()
 OF = {"spine02": "spine", "spine03": "spine", "spine04": "root", "spine05": "root", "root": "root", **{f"{a}.{s}": f"{b}.{s}" for s in "LR" for a, b in (
-    ("clavicle", "clavicle"), ("shoulder01", "clavicle"), ("upperarm01", "upperarm"), ("upperarm02", "upperarm"), ("lowerarm01", "upperarm"), ("lowerarm02", "upperarm"))}}
+    ("clavicle", "clavicle"), ("shoulder01", "clavicle"), ("upperarm01", "upperarm"), ("upperarm02", "upperarm"))}, **arms.of()}
 
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
 
@@ -228,7 +229,7 @@ def write(path, meshes, joints, unit, mid):
         at = {"POSITION": put((P * unit + mid).astype(np.float32), "VEC3", 34962, True), "NORMAL": put(N.astype(np.float32), "VEC3", 34962),
               "JOINTS_0": put(np.where(w > 0, top, 0).astype(np.uint8), "VEC4", 34962), "WEIGHTS_0": put(w, "VEC4", 34962)}
         for k, v in extra.items():
-            at[k] = put(v.astype(np.float32), "SCALAR", 34962)
+            at[k] = put(v.astype(np.float32), "VEC3" if v.ndim > 1 else "SCALAR", 34962)
         mats.append({"name": name, "pbrMetallicRoughness": {"baseColorFactor": [*colour, 1], "metallicFactor": 0, "roughnessFactor": .9 if name == "shirt" else .55}})
         out.append({"name": name, "primitives": [{"attributes": at, "indices": put(F.astype(np.uint32).ravel(), "SCALAR", 34963), "material": len(mats) - 1}]})
         nodes.append({"name": name, "mesh": len(out) - 1, "skin": 0})
@@ -246,7 +247,7 @@ def build(share, head_id, asset):
     mid, unit = (eyes[0] + eyes[1]) / 2, np.linalg.norm(eyes[0] - eyes[1]) / 60
     H, HF = weld((h["head"][0] - mid) / unit, h["head"][1])
     ring = H[max((l for l in loops(HF) if H[l][:, 1].max() < -100), key=len)]
-    b = np.load(f"{share}/source/body-owyn-base.npz")
+    b = np.load(f"{share}/source/body-owyn-base2.npz")
     axes = lambda p: np.c_[p[:, 0], p[:, 2], -p[:, 1]]
     P, q, tri = axes(b["P"]), b["quads"], b["tris"]
     F = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]], tri])
@@ -273,9 +274,38 @@ def build(share, head_id, asset):
     now = [np.ptp(P[np.abs(P[:, 1] - y) < 8][:, 0]) + 2 * CLOTH for y in ys]
     wide = np.interp(np.arange(-500, 0), ys, [WIDTHS[y] / n for y, n in zip(ys, now)])
     grow = lambda p: cx + (p[:, 0] - cx) * (1 + (np.interp(p[:, 1], np.arange(-500, 0), wide) - 1) * smooth(80, 190, np.abs(p[:, 0] - cx)))
+    # the arms are carried by their shoulders, not reshaped: moved as far as the shoulder joint is
+    names = [n for n, *_ in BONES]
+    limb = {s: arms.weight(W, names, arms.LIMB, s) for s in "LR"}
+    bare = P.copy()
     P[:, 0] = grow(P)
+    for s in "LR":
+        dx = grow(J[f"upperarm.{s}"][None])[0] - J[f"upperarm.{s}"][0]
+        P += limb[s][:, None] * (bare + [dx, 0, 0] - P)
+        for n in J:
+            if n.endswith(f".{s}") and n.startswith(arms.LIMB):
+                J[n] = J[n] + [dx, 0, 0]
     for n in J:
-        J[n][0] = grow(J[n][None])[0]
+        if not n.startswith(arms.LIMB):
+            J[n][0] = grow(J[n][None])[0]
+    tails = {f"{f}3.{s}": place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, 3:]))[0] + (J[f"{f}3.{s}"] - place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, :3]))[0])
+             for s in "LR" for k, f in enumerate(arms.FINGERS)}
+
+    # ---- the shoulders down, the neck in (the ring is put back below)
+    bare = P.copy()
+    P = shoulders(P, cx)
+    for s in "LR":
+        was = J[f"upperarm.{s}"]
+        drop = shoulders(was[None], cx)[0] - was
+        P += limb[s][:, None] * smooth(0, 60, was[1] - bare[:, 1])[:, None] * (bare + drop - P)
+        for n in J:
+            if n.endswith(f".{s}") and n.startswith(arms.LIMB):
+                J[n] = J[n] + drop
+        for f in arms.FINGERS:
+            tails[f"{f}3.{s}"] = tails[f"{f}3.{s}"] + drop
+    for n in J:
+        if n.startswith("clavicle"):
+            J[n] = shoulders(J[n][None], cx)[0]
 
     # ---- the shoulders down, the neck in (the ring is put back below)
     P = shoulders(P, cx)
@@ -305,9 +335,11 @@ def build(share, head_id, asset):
     joints = dict(zip(b["bones"], place(axes(b["joints"][:, :3]))))
     along = np.full(len(U), -1.)
     for s in "LR":
-        a, e = joints[f"upperarm01.{s}"], joints[f"lowerarm01.{s}"]
-        arm = UW[:, names.index(f"upperarm.{s}")] > .5
+        a, e = J[f"upperarm.{s}"], J[f"forearm.{s}"]
+        arm = arms.weight(UW, names, arms.LIMB, s) > .5
         along[arm] = ((U[arm] - a) @ (e - a)) / ((e - a) @ (e - a))
+    lower = arms.weight(UW, names, arms.BARE) > .5
+    along[lower] = np.maximum(along[lower], 1.)
     trunk = lambda lo, sl: np.minimum(np.minimum(U[:, 1] - lo, 1e3), (sl - along) * 200)
 
     # ---- shirt: the surface moved out, evened out, never closer to the skin than half the cloth's distance
@@ -320,11 +352,14 @@ def build(share, head_id, asset):
         edge[l] = True
     n = normals(relax(S, SF, 6), SF)
     S = relax(S, SF, 3, hold=edge.astype(float)) + n * CLOTH
-    skin = cKDTree(U)
+    # (the hands hang by the hips: the trunk's cloth has nothing to do with them)
+    body = np.flatnonzero(~lower)
+    skin = cKDTree(U[body])
     un = normals(U, UF)
     for _ in range(12):
         S = relax(S, SF, 1, hold=edge.astype(float))
         dd, i = skin.query(S, 4)
+        i = body[i]
         out = ((S[:, None] - U[i]) * un[i]).sum(-1).min(1)
         S += n * np.clip(CLOTH * .9 - out, 0, 4)[:, None]
     # the neck hole: an even loop, then a knitted band of its own: over the edge, down the outside, and in to the skin so nothing
@@ -371,7 +406,8 @@ def build(share, head_id, asset):
     e = collar(P, c)
     along = along[:len(P)]
     keep = (e < 1.52) | (along > SLEEVE - .12)
-    K = F[keep[F].all(1) & (along[F] < 1.0).all(1)]
+    hands = arms.hand_region(P, F, W, names, J)
+    K = F[keep[F].all(1) & ~hands]
     used = np.unique(K)
     m = np.full(len(P), -1)
     m[used] = np.arange(len(used))
@@ -380,9 +416,10 @@ def build(share, head_id, asset):
     B, BF, BW = P[used], m[K], W[used]
     still = smooth(STILL[0], STILL[1], e[used])
     # under the shirt the skin sinks a little, so a turned neck has room before it touches the cloth
-    B = B - normals(P, F)[used] * (SINK * smooth(1.04, 1.2, e[used]) * (order[used] == 0))[:, None]
+    B = B - normals(P, F)[used] * (SINK * smooth(1.04, 1.2, e[used]) * (order[used] == 0) * (1 - smooth(SLEEVE - .1, SLEEVE + .05, along[used])))[:, None]
     meshes = {"body": (B, normals(P, F)[used], BF, BW, {"_RING": order[used], "_STILL": still}, (.62, .47, .4)),
               "shirt": (S, normals(S, SF), SF, SW, {"_BAND": band}, (.012, .024, .075))}
+    meshes.update(arms.meshes(P, F[hands], W, names, J, tails, normals, split, loops, (.62, .47, .4)))
     path = f"{share}/export/models/{asset}.raw.glb"
     write(path, meshes, J, unit, mid)
     wid = {y: round(float(np.ptp(S[np.abs(S[:, 1] - y) < 8][:, 0]))) for y in ys}

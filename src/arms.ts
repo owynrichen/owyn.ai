@@ -1,0 +1,209 @@
+// The arms and hands of the body (docs/architecture/client.md, "Arms, hands and gestures"): two-bone IK for the arms, curls for
+// the fingers, and keeping them out of the trunk and each other. Positions are face mm (origin between the eyes, eyes 60 mm
+// apart, +y up, +z to the viewer, +x his left), in the body's rest space. What the hands are to do comes from src/gesture.ts.
+import * as THREE from 'three';
+
+export type V = [number, number, number];
+export const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'] as const;
+
+/** Curl (radians) of each finger's three joints, thumb first, and how far the fingers fan out. */
+export type Shape = { curl: number[][]; spread: number };
+const shape = (thumb: number[], index: number[], middle = index, ring = middle, pinky = ring, spread = 0): Shape => ({ curl: [thumb, index, middle, ring, pinky], spread });
+const FIST = [1.25, 1.5, 1.0], OUT = [0.03, 0.05, 0.03];
+export const SHAPES = {
+  relaxed: shape([0.1, 0.15, 0.15], [0.2, 0.35, 0.2], [0.3, 0.45, 0.25], [0.38, 0.5, 0.3], [0.45, 0.55, 0.3]),
+  open: shape([-0.05, 0, 0], OUT, OUT, OUT, OUT, 0.07),
+  offer: shape([0, 0.05, 0.05], [0.08, 0.14, 0.1], [0.14, 0.22, 0.14], [0.2, 0.3, 0.18], [0.24, 0.34, 0.2], 0.04),
+  pinch: shape([0.3, 0.35, 0.35], [0.45, 0.6, 0.4], [0.35, 0.5, 0.35], [0.5, 0.65, 0.4], [0.6, 0.75, 0.45]),
+  point: shape([0.45, 0.5, 0.5], OUT, FIST, FIST, FIST),
+  one: shape([0.55, 0.6, 0.6], OUT, FIST, FIST, FIST),
+  two: shape([0.55, 0.6, 0.6], OUT, OUT, FIST, FIST, 0.08),
+  three: shape([0.55, 0.6, 0.6], OUT, OUT, OUT, FIST, 0.07),
+  four: shape([0.55, 0.6, 0.6], OUT, OUT, OUT, OUT, 0.06),
+  clasp: shape([0.2, 0.3, 0.35], [0.55, 0.8, 0.5], [0.7, 0.9, 0.55], [0.75, 0.95, 0.6], [0.8, 1.0, 0.6]),
+} satisfies Record<string, Shape>;
+export type ShapeName = keyof typeof SHAPES;
+
+/**
+ * What one hand is to do, said for his left hand (x outward, to his left); the right hand mirrors it.
+ * `at`: the wrist. `point`: from the wrist to the knuckles. `palm`: the way the palm faces.
+ */
+export type HandPose = { at: V; point: V; palm: V; curl: number[][]; spread: number };
+export type ArmsPose = { left: HandPose; right: HandPose; /** shoulders lifted, 0..1 */ shrug: number };
+
+const v3 = (a: V, side: number) => new THREE.Vector3(a[0] * side, a[1], a[2]);
+
+/** an orientation from a main direction and a second one square to it (as far as they are) */
+function frame(out: THREE.Quaternion, main: THREE.Vector3, other: THREE.Vector3) {
+  const x = main.clone().normalize();
+  const z = x.clone().cross(other);
+  if (z.lengthSq() < 1e-10) z.copy(x).cross(new THREE.Vector3(0, 0, 1));
+  z.normalize();
+  return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+}
+/** the turn that takes the pair (a0, b0) to (a, b) */
+const turn = (a0: THREE.Vector3, b0: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) =>
+  frame(new THREE.Quaternion(), a, b).multiply(frame(new THREE.Quaternion(), a0, b0).invert());
+
+/** the part of `q` that turns about `axis` */
+export function twistOf(q: THREE.Quaternion, axis: THREE.Vector3): THREE.Quaternion {
+  const d = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+  const t = new THREE.Quaternion(axis.x * d, axis.y * d, axis.z * d, q.w);
+  return t.lengthSq() < 1e-12 ? t.identity() : t.normalize();
+}
+
+/** The trunk as seen from the front: how far forward it reaches at each place, with the clothes' room on it. */
+export class Trunk {
+  private z = new Map<number, number>();
+  private static key = (x: number, y: number) => (Math.round(x / 20) + 500) * 1000 + Math.round(y / 20) + 500;
+  constructor(points: Iterable<V>, readonly clothes = 30) {
+    for (const [x, y, z] of points) {
+      if (Math.abs(x) > 185) continue; // past this it is the sleeves
+      const k = Trunk.key(x, y);
+      this.z.set(k, Math.max(this.z.get(k) ?? -1e9, z));
+    }
+  }
+  /** the front of him at (x, y); -Infinity beside him */
+  front(x: number, y: number): number {
+    let best = -Infinity;
+    for (const dx of [-20, 0, 20]) for (const dy of [-20, 0, 20]) best = Math.max(best, this.z.get(Trunk.key(x + dx, y + dy)) ?? -Infinity);
+    return best + this.clothes;
+  }
+}
+
+/** how far a hand's flesh is from its wrist-to-finger line, mm */
+const THICK = 20;
+/** the least distance between the two wrists, mm */
+const APART = 75;
+/** the most the hand bends against the forearm, radians */
+const BEND = 1.15;
+
+/** `p` brought forward until a hand from there toward `point` is in front of him. */
+export function clear(trunk: Trunk, p: THREE.Vector3, point: THREE.Vector3): THREE.Vector3 {
+  const d = point.clone().normalize();
+  for (const along of [0, 55, 100, 145]) {
+    const q = p.clone().addScaledVector(d, along);
+    const need = trunk.front(q.x, q.y) + THICK - q.z;
+    if (need > 0) p.z += need;
+  }
+  return p;
+}
+
+type Arm = {
+  side: number;
+  clavicle: THREE.Bone; upper: THREE.Bone; fore: THREE.Bone; twist: THREE.Bone; hand: THREE.Bone;
+  fingers: THREE.Bone[][];
+  /** at rest, mm */
+  root: THREE.Vector3; shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3;
+  /** at rest: the bend of the elbow, the hand's direction and its palm, and each finger's hinge and the palm's axis */
+  bend: THREE.Vector3; point: THREE.Vector3; palm: THREE.Vector3; hinge: THREE.Vector3[];
+};
+
+export class ArmRig {
+  private constructor(private arms: Arm[], readonly trunk: Trunk) {}
+
+  /**
+   * `bones` by name (without dots: upperarmL), at rest; `mm`: a world position in face mm; `trunkPoints`: the shirt's points in
+   * face mm. Null when the body has no hands.
+   */
+  static of(bones: THREE.Bone[], mm: (world: THREE.Vector3) => THREE.Vector3, trunkPoints: Iterable<V>): ArmRig | null {
+    const by = new Map(bones.map((b) => [b.name, b]));
+    const at = (b: THREE.Bone) => mm(b.getWorldPosition(new THREE.Vector3()));
+    const arms: Arm[] = [];
+    for (const [s, side] of [['L', 1], ['R', -1]] as const) {
+      const named = ['clavicle', 'upperarm', 'forearm', 'twist', 'hand'].map((n) => by.get(n + s));
+      const fingers = FINGERS.map((f) => [1, 2, 3].map((i) => by.get(`${f}${i}${s}`)!));
+      if (named.some((b) => !b) || fingers.flat().some((b) => !b)) return null;
+      const [clavicle, upper, fore, twist, hand] = named as THREE.Bone[];
+      const root = at(clavicle!), shoulder = at(upper!), elbow = at(fore!), wrist = at(hand!);
+      const bend = elbow.clone().sub(shoulder).cross(wrist.clone().sub(elbow)).normalize();
+      const joint = fingers.map((f) => f.map(at));
+      const point = joint[2]![0]!.clone().sub(wrist).normalize();
+      // the palm faces the way the fingers curl, the generic hand being a little curled
+      const palm = joint[1]![0]!.clone().sub(wrist).cross(joint[4]![0]!.clone().sub(wrist)).normalize();
+      const curled = joint.slice(1).reduce((n, j) => n.add(j[2]!.clone().sub(j[1]!).normalize().sub(j[1]!.clone().sub(j[0]!).normalize())), new THREE.Vector3());
+      if (curled.dot(palm) < 0) palm.negate();
+      const hinge = joint.map((j) => j[2]!.clone().sub(j[0]!).normalize().cross(palm).normalize());
+      arms.push({ side, clavicle: clavicle!, upper: upper!, fore: fore!, twist: twist!, hand: hand!, fingers, root, shoulder, elbow, wrist, bend, point, palm, hinge });
+    }
+    return new ArmRig(arms, new Trunk(trunkPoints));
+  }
+
+  /** where the arms hang as modelled */
+  restPose(): ArmsPose {
+    const one = (a: Arm): HandPose => {
+      const m = (p: THREE.Vector3): V => [p.x * a.side, p.y, p.z];
+      return { at: m(a.wrist), point: m(a.point), palm: m(a.palm), ...SHAPES.relaxed };
+    };
+    return { left: one(this.arms[0]!), right: one(this.arms[1]!), shrug: 0 };
+  }
+
+  /** where the wrists and elbows end up for a pose, mm (also the reach and the trunk applied) */
+  solve(pose: ArmsPose): Array<{ shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3 }> {
+    const wrists = this.arms.map((a) => {
+      const p = a.side > 0 ? pose.left : pose.right;
+      return clear(this.trunk, v3(p.at, a.side), v3(p.point, a.side));
+    });
+    // two hands never in one place
+    const [l, r] = wrists as [THREE.Vector3, THREE.Vector3];
+    const near = APART - (l.x - r.x);
+    if (near > 0 && Math.hypot(l.y - r.y, l.z - r.z) < 90) {
+      l.x += near / 2;
+      r.x -= near / 2;
+    }
+    return this.arms.map((a, i) => {
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a.side * 0.16 * pose.shrug);
+      const shoulder = a.shoulder.clone().sub(a.root).applyQuaternion(q).add(a.root);
+      const [up, low] = [a.elbow.distanceTo(a.shoulder), a.wrist.distanceTo(a.elbow)];
+      const to = wrists[i]!.clone().sub(shoulder);
+      const d = THREE.MathUtils.clamp(to.length(), Math.abs(up - low) + 30, (up + low) * 0.995);
+      to.normalize();
+      const wrist = shoulder.clone().addScaledVector(to, d);
+      const along = (d * d + up * up - low * low) / (2 * d), off = Math.sqrt(Math.max(up * up - along * along, 0));
+      let elbow!: THREE.Vector3;
+      // the elbow hangs down, out and back; further out while it would be inside him
+      for (let out = 0.45; out <= 2.5; out += 0.25) {
+        const pole = new THREE.Vector3(a.side * out, -0.7, -0.55);
+        pole.addScaledVector(to, -pole.dot(to)).normalize();
+        elbow = shoulder.clone().addScaledVector(to, along).addScaledVector(pole, off);
+        if (Math.abs(elbow.x) > 215 || elbow.z > this.trunk.front(elbow.x, elbow.y) - this.trunk.clothes * 0.3) break;
+      }
+      return { shoulder, elbow, wrist };
+    });
+  }
+
+  /** Sets the bones for a pose. The chest stands still, so every turn is against the rest pose. */
+  apply(pose: ArmsPose) {
+    const solved = this.solve(pose);
+    this.arms.forEach((a, i) => {
+      const p = a.side > 0 ? pose.left : pose.right, { shoulder, elbow, wrist } = solved[i]!;
+      const clav = a.clavicle.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), a.side * 0.16 * pose.shrug);
+      const upDir = elbow.clone().sub(shoulder), lowDir = wrist.clone().sub(elbow);
+      const bend = upDir.clone().cross(lowDir);
+      // a nearly straight arm has no bend of its own to go by
+      if (bend.length() < upDir.length() * lowDir.length() * 0.02) bend.copy(a.bend);
+      const up0 = a.elbow.clone().sub(a.shoulder), low0 = a.wrist.clone().sub(a.elbow);
+      const upper = turn(up0, a.bend, upDir, bend), fore = turn(low0, a.bend, lowDir, bend);
+      a.upper.quaternion.copy(clav).invert().multiply(upper);
+      a.fore.quaternion.copy(upper).invert().multiply(fore);
+      // the hand, against the forearm: its twist is shared with the wrist's twist bone, its bend is limited
+      const want = turn(a.point, a.palm, v3(p.point, a.side).normalize(), v3(p.palm, a.side).normalize());
+      const rel = fore.clone().invert().multiply(want);
+      const axis = low0.clone().normalize();
+      const tw = twistOf(rel, axis), swing = rel.clone().multiply(tw.clone().invert());
+      const angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
+      if (angle > BEND) swing.slerp(new THREE.Quaternion(), 1 - BEND / angle);
+      a.twist.quaternion.identity().slerp(tw, 0.6);
+      a.hand.quaternion.copy(a.twist.quaternion).invert().multiply(swing.multiply(tw));
+      a.fingers.forEach((f, n) => {
+        // fanned out from the middle finger, the thumb away from the palm's side
+        const fan = n ? (n - 2.2) * p.spread : -1.6 * p.spread;
+        const spread = new THREE.Quaternion().setFromAxisAngle(a.palm, fan * -a.side);
+        f.forEach((bone, k) => {
+          bone.quaternion.setFromAxisAngle(a.hinge[n]!, p.curl[n]![k]!);
+          if (!k) bone.quaternion.premultiply(spread);
+        });
+      });
+    });
+  }
+}

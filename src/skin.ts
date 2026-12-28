@@ -262,6 +262,13 @@ export function bakeHead(root: THREE.Object3D) {
  * The same for the body under the head (src/body.ts), on a grid of its own round the neck, so the face keeps its fine one. The neck's
  * shade starts at the head's own values along the edge (`ringFar`: nearest head vertex, mm) and goes over to the body's within 25 mm.
  */
+/** The hands stand clear of the head's light bake: open skin, a little more curved than the neck's. */
+export function bakeHands(hands: THREE.Mesh) {
+  const n = hands.geometry.getAttribute('position').count;
+  hands.geometry.setAttribute('skinBake', new THREE.BufferAttribute(Float32Array.from({ length: 4 * n }, (_, i) => [1, 0.14, 1, 1][i % 4]!), 4));
+  hands.geometry.setAttribute('lipLine', new THREE.BufferAttribute(new Float32Array(2 * n), 2));
+}
+
 export function bakeBody(skin: THREE.Mesh, shirt: THREE.Mesh, head: THREE.Mesh, eyeMid: THREE.Vector3, unit: number) {
   const box = new THREE.Box3(new THREE.Vector3(-170, -330, -260), new THREE.Vector3(170, -20, 60));
   box.min.multiplyScalar(unit).add(eyeMid);

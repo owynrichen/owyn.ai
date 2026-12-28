@@ -11,7 +11,18 @@ export type V = [number, number, number];
 export type Tri = [number, number, number];
 export type Surf = { P: V[]; F: Tri[] };
 
-export const BONES = ['root', 'spine', 'chest', 'neck', 'head', 'clavicle.L', 'upperarm.L', 'clavicle.R', 'upperarm.R'];
+const TRUNK: [string, string | null][] = [['root', null], ['spine', 'root'], ['chest', 'spine'], ['neck', 'chest'], ['head', 'neck'], ['clavicle.L', 'chest'], ['upperarm.L', 'clavicle.L'], ['clavicle.R', 'chest'], ['upperarm.R', 'clavicle.R']];
+// forearms, hands and fingers, as tools/blender/body_arms.py names them
+const ARMS = ['L', 'R'].flatMap((s): [string, string][] => [
+  [`forearm.${s}`, `upperarm.${s}`], [`twist.${s}`, `forearm.${s}`], [`hand.${s}`, `twist.${s}`],
+  ...['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((i): [string, string] => [`${f}${i}.${s}`, i > 1 ? `${f}${i - 1}.${s}` : `hand.${s}`])),
+]);
+export const BONES = [...TRUNK, ...ARMS].map(([b]) => b);
+export const PARENTS = [...TRUNK, ...ARMS].map(([, p]) => p);
+/** the bones of a hand: nothing is worn that moves with them */
+export const HAND_BONES = BONES.flatMap((b, i) => (/^(hand|thumb|index|middle|ring|pinky)/.test(b) ? [i] : []));
+/** the bones an arm moves with */
+export const ARM_BONES = BONES.flatMap((b, i) => (/^(upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky)/.test(b) ? [i] : []));
 // three.js drops the dots from node names
 export const BONE_KEYS = BONES.map((b) => b.replace('.', ''));
 
@@ -72,7 +83,11 @@ export async function fit(headFile = 'public/models/head.glb', bodyFile = 'publi
     });
     return { ...surf(m, out), W };
   };
-  const shirt = rest(body.shirt), skin = rest(body.skin);
+  const shirt = rest(body.shirt), neckAndArms = rest(body.skin);
+  // the hands' meshes start half way down the forearm: one skin with the rest, for the sleeves
+  const hand = body.hands.high ? rest(body.hands.high) : { P: [] as V[], F: [] as Tri[], W: [] as number[][] };
+  const n0 = neckAndArms.P.length;
+  const skin = { P: [...neckAndArms.P, ...hand.P], F: [...neckAndArms.F, ...hand.F.map((t) => t.map((i) => i + n0) as Tri)], W: [...neckAndArms.W, ...hand.W] };
   const band = body.shirt.geometry.getAttribute('_band');
   const bones = Object.fromEntries(body.skeleton.bones.map((b, i) => [names[i]!, b === bone ? [0, 0, 0] as V : mm(b.getWorldPosition(new THREE.Vector3()).toArray(), 0)]));
   // the bone names as the GLB writes them (three.js drops the dots)

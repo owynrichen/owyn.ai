@@ -251,6 +251,14 @@ export class SpeechPlayer {
     return {};
   }
 
+  /** The reply being heard and the time in its track, for the hands (fillers have none). */
+  speech(): { track: Viseme[]; t: number } | null {
+    if (!this.ctx || !this.turnStart) return null;
+    const now = this.audibleTime();
+    const t = now - this.turnStart;
+    return t >= -0.6 && now < this.nextTime + 0.3 ? { track: this.track, t } : null;
+  }
+
   /** Emphasis (brows, nod) for "now", from the same track and clock as weights(). */
   prosody(): Prosody {
     if (!this.ctx || !(this.lip.prosody > 0)) return NO_PROSODY;

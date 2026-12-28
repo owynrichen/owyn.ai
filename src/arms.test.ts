@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { ArmRig, clear, FINGERS, SHAPES, Trunk, twistOf, type ArmsPose, type V } from './arms';
+import { POSES, REST } from './gesture';
+
+/** a bare skeleton in face mm, arms hanging a little bent */
+function skeleton() {
+  const all: THREE.Bone[] = [];
+  const bone = (name: string, at: V, parent: THREE.Bone) => {
+    const b = new THREE.Bone();
+    b.name = name;
+    b.position.copy(new THREE.Vector3(...at).sub(parent.getWorldPosition(new THREE.Vector3())));
+    parent.add(b);
+    parent.updateMatrixWorld(true);
+    all.push(b);
+    return b;
+  };
+  const chest = new THREE.Bone();
+  chest.name = 'chest';
+  for (const [s, x] of [['L', 1], ['R', -1]] as const) {
+    const clavicle = bone(`clavicle${s}`, [20 * x, -210, -80], chest);
+    const upper = bone(`upperarm${s}`, [185 * x, -250, -100], clavicle);
+    const fore = bone(`forearm${s}`, [235 * x, -520, -100], upper);
+    const twist = bone(`twist${s}`, [265 * x, -630, -55], fore);
+    const hand = bone(`hand${s}`, [290 * x, -730, -10], twist);
+    FINGERS.forEach((f, k) => {
+      const across = 40 - 20 * k;
+      let from = bone(`${f}1${s}`, [292 * x, k ? -800 : -755, across - 10], hand);
+      from = bone(`${f}2${s}`, [290 * x, k ? -830 : -780, across - 6], from);
+      bone(`${f}3${s}`, [282 * x, k ? -852 : -800, across - 2], from);
+    });
+  }
+  return { chest, all };
+}
+/** a flat front of a trunk at z = 40 */
+const front: V[] = [];
+for (let x = -180; x <= 180; x += 15) for (let y = -760; y <= -200; y += 15) front.push([x, y, 40]);
+
+const rig = () => {
+  const { chest, all } = skeleton();
+  return { chest, all, rig: ArmRig.of(all, (v) => v, front)! };
+};
+const pose = (at: V): ArmsPose => {
+  const hand = { at, point: [0, 0, 1] as V, palm: [0, 1, 0] as V, ...SHAPES.open };
+  return { left: hand, right: hand, shrug: 0 };
+};
+
+describe('arm rig', () => {
+  it('is null without hands', () => {
+    expect(ArmRig.of([], (v) => v, [])).toBeNull();
+  });
+
+  it('puts the wrists where asked, mirrored, and keeps the arms their length', () => {
+    const { rig: r, chest, all } = rig();
+    r.apply(pose([120, -450, 180]));
+    chest.updateMatrixWorld(true);
+    const at = (n: string) => all.find((b) => b.name === n)!.getWorldPosition(new THREE.Vector3());
+    expect(at('handL').distanceTo(new THREE.Vector3(120, -450, 180))).toBeLessThan(5);
+    expect(at('handR').distanceTo(new THREE.Vector3(-120, -450, 180))).toBeLessThan(5);
+    expect(at('forearmL').distanceTo(at('upperarmL'))).toBeCloseTo(Math.hypot(50, 270), 3);
+    expect(at('handL').distanceTo(at('forearmL'))).toBeCloseTo(at('handR').distanceTo(at('forearmR')), 3);
+    // the elbow hangs out and below
+    expect(at('forearmL').x).toBeGreaterThan(150);
+    expect(at('forearmL').y).toBeLessThan(at('upperarmL').y);
+    // the hand points where asked
+    expect(at('middle1L').sub(at('handL')).normalize().z).toBeGreaterThan(0.9);
+  });
+
+  it('never puts a hand or wrist into the trunk, nor both into one place, and stops at full reach', () => {
+    const { rig: r } = rig();
+    for (const at of [[0, -450, -60], [5, -500, 0], [30, -600, 20]] as V[]) {
+      const [l, right] = r.solve(pose(at));
+      for (const s of [l!, right!]) expect(s.wrist.z).toBeGreaterThan(40);
+      expect(l!.wrist.x - right!.wrist.x).toBeGreaterThan(60);
+    }
+    const [far] = r.solve(pose([900, 900, 900]));
+    expect(far!.wrist.distanceTo(far!.shoulder)).toBeLessThan(Math.hypot(50, 270) + Math.hypot(55, 210, 90) + 1);
+  });
+
+  it('keeps every gesture of the library in front of him', () => {
+    const { rig: r } = rig();
+    const keys = [...Object.values(REST).flat(), ...Object.values(POSES).flatMap((m) => [...(m.two ?? []), ...(m.one ? [m.one] : [])])];
+    for (const k of keys)
+      for (const s of r.solve({ left: { ...k, ...SHAPES[k.shape] }, right: { ...k, ...SHAPES[k.shape] }, shrug: 0 }))
+        if (Math.abs(s.wrist.x) < 180) expect(s.wrist.z).toBeGreaterThan(40);
+  });
+
+  it('curls the fingers toward the palm', () => {
+    const { rig: r, chest, all } = rig();
+    const tip = () => {
+      chest.updateMatrixWorld(true);
+      const at = (n: string) => all.find((b) => b.name === n)!.getWorldPosition(new THREE.Vector3());
+      return at('index3L').distanceTo(at('handL'));
+    };
+    r.apply(pose([120, -450, 180]));
+    const open = tip();
+    r.apply({ ...pose([120, -450, 180]), left: { ...pose([120, -450, 180]).left, ...SHAPES.clasp } });
+    expect(tip()).toBeLessThan(open - 3);
+  });
+});
+
+describe('helpers', () => {
+  it('takes the twist about an axis out of a turn', () => {
+    const axis = new THREE.Vector3(0, 1, 0);
+    const q = new THREE.Quaternion().setFromAxisAngle(axis, 1);
+    expect(twistOf(q, axis).angleTo(q)).toBeLessThan(1e-6);
+    expect(twistOf(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 1), axis).angleTo(new THREE.Quaternion())).toBeLessThan(1e-6);
+  });
+  it('brings a hand forward out of the trunk and leaves one beside him alone', () => {
+    const trunk = new Trunk(front);
+    expect(clear(trunk, new THREE.Vector3(0, -400, 0), new THREE.Vector3(0, 0, 1)).z).toBeGreaterThan(80);
+    expect(clear(trunk, new THREE.Vector3(400, -400, 0), new THREE.Vector3(0, -1, 0)).z).toBe(0);
+  });
+});

@@ -25,6 +25,9 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
+- Arms, hands and gestures (owyn-wkk.27, [body spec](art/body-spec.md#16-arms-and-hands-as-built)): `?framing=waist`; waiting
+  on his review of the clay videos, and whether it should become the default. Generic hands until his scan.
+
 - Clown and dirt (owyn-wkk.44, owyn-wkk.29, [wardrobe](art/wardrobe.md#overlays-face-paint-and-dirt)): the `clown` outfit
   (suit, ruff, curly wig, face paint, red nose) and the dirt overlays, on by default for the bridge room; waiting on his
   review. The circus room itself is not built (owyn-wkk.43).

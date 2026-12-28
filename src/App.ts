@@ -142,6 +142,7 @@ export function initApp(root: HTMLElement) {
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
     body: store.bool('body') !== false,
+    framing: store.str('framing') === 'waist' ? 'waist' : 'bust',
   });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
@@ -194,6 +195,7 @@ export function initApp(root: HTMLElement) {
   avatar.setSpin(store.num('spin') ?? 0);
   store.on('orbit', (v) => avatar.setOrbit(v === true));
   store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
+  store.on('framing', (v) => avatar.setFraming(v === 'waist' ? 'waist' : 'bust'));
   store.on('head', async () => {
     await avatar.ready;
     const url = headUrl(wantHead(), await modelNames, import.meta.env.DEV);
@@ -463,6 +465,7 @@ export function initApp(root: HTMLElement) {
           if (!ui.caption.querySelector('.owyn')) ui.caption.append(Object.assign(document.createElement('span'), { className: 'owyn' }));
           ui.caption.querySelector('.owyn')!.append(m.text);
           avatar.expressions.replyDelta(m.text);
+          avatar.gestures.say(m.text);
           break;
         case 'audio.start':
           fillers.cancel(); // the player hands off from a filler still playing
@@ -606,6 +609,7 @@ export function initApp(root: HTMLElement) {
       speechEndAt = 0;
       ui.input.value = '';
       avatar.expressions.newTurn();
+      avatar.gestures.newTurn();
       avatar.expressions.visitorSaid(text);
       dispatch({ type: 'textSent' });
     }
@@ -631,6 +635,7 @@ export function initApp(root: HTMLElement) {
     serverBusy = true;
     speechEndAt = 0;
     avatar.expressions.newTurn();
+    avatar.gestures.newTurn();
     dispatch({ type: 'textSent' });
   });
   ui.stopBtn.addEventListener('click', () => {
@@ -855,6 +860,7 @@ export function initApp(root: HTMLElement) {
   });
   syncCamDebug();
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
+  if (debug) Object.assign(window, { __owynGestures: avatar.gestures }); // tools/body/gestures.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv }); // checks inject face boxes, bench the env
   // a FaceCover of its own for checks; the visitor's is in startLooking
@@ -885,6 +891,7 @@ export function initApp(root: HTMLElement) {
         fillers.transcript('look');
         ui.caption.textContent = '';
         avatar.expressions.newTurn();
+        avatar.gestures.newTurn();
         dispatch({ type: 'textSent' });
       },
       refused() {
@@ -1002,6 +1009,7 @@ export function initApp(root: HTMLElement) {
     player.lip.rig = avatar.rig();
     avatar.setVisemes(player.weights(), player.lip.smoothMs, !!player.lip.profile?.flow);
     avatar.setProsody(player.prosody());
+    avatar.setSpeech(player.speech());
     if (lipPlot) {
       const d = player.debugInfo();
       lipPlot.push(performance.now() / 1000, avatar.mouthDebug(), d.env, `${d.source} t=${d.t.toFixed(2)}s  out ${d.outputLatencyMs}+base ${d.baseLatencyMs}+cfg ${player.lip.latencyMs} ms  ahead ${player.lip.anticipationMs}`);
@@ -1041,7 +1049,7 @@ export function initApp(root: HTMLElement) {
         `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
         `shading ${st.shading}`,
-        `head ${st.head}  body ${st.body}  wear ${st.wear}  morphs ${st.morphs}  cam ${st.camera}`,
+        `head ${st.head}  body ${st.body}  hands ${st.hands}  wear ${st.wear}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  vad ${voice.vadKind}${voice.vad.lastProb >= 0 ? ` p ${voice.vad.lastProb.toFixed(2)}` : ''}${scorer ? ` (load ${scorer.loadMs} ms, infer ${scorer.inferMs.toFixed(2)}/${scorer.worstMs.toFixed(1)} ms, lag ${Math.round(scorer.lagMs)} ms, stale ${voice.stale}${scorer.error ? ` ${scorer.error}` : ''})` : ''}  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms (from audio.end), filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,
         `from end of speech: ${traceLine(metrics.turn)}`,

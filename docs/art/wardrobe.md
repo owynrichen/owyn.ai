@@ -167,13 +167,13 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
 
 ## Limits
 
-- Garments are shapes over a generic torso: stiff folds, no lower arms past what the framing shows.
+- Garments are shapes over a generic torso: stiff folds. Sleeves reach the wrists, except the plain T-shirt's.
 - Long hair leaves a few strays at a hat's brim, and the scarf is still simple.
-- A tie ends where the body model does, above any belt line.
+- A tie ends above any belt line. Below the chest, outfits are plain (no belt, pockets or buttons).
 - A wig's lower curls don't follow the chest when the head turns far.
 - Clown: the beard stays (the paint covers the stubble's shade on the skin, not the hairs); the wig's cap shows as a
   jagged edge at the hairline; the low tier's wig is coarse ribbons.
-- There are no hands, so no dirty nails.
+- The hands have no dirt under the nails of their own; the soot overlay covers them as it does the neck.
 - Watches and earrings are not built; a new accessory is a new slot in `config/wardrobe.json` and `headitems.ts`.
 - The CI realism check measures the head with the plain room, so with no wardrobe. It takes heads from `public/models/`
   itself only, not from this folder.

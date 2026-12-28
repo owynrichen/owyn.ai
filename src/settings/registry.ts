@@ -90,6 +90,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },
   { key: 'body', url: ['body'], group: 'view', type: 'bool', default: true, label: 'Upper body', help: 'Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit.', apply: 'reload' },
+  { key: 'framing', url: ['framing'], group: 'view', type: 'enum', default: null, options: [{ value: 'bust', label: 'Head and shoulders' }, { value: 'waist', label: 'To the waist, with his hands' }], label: 'Framing', help: 'How much of him is in the picture. To the waist he talks with his hands. Auto: head and shoulders.', apply: 'live', public: true },
   worn('outfit', 'Outfit', 'What he wears; anything but the T-shirt puts the upper body in.'),
   worn('hat', 'Hat', 'A hat or headset; the hair under it is not drawn.'),
   worn('glasses', 'Glasses', 'Sunglasses that reflect the room.'),

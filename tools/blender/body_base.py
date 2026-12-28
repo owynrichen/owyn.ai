@@ -1,8 +1,9 @@
-"""body-owyn step 1: the MPFB2 (CC0) body the head was cut from, below the same cut, arms hanging, as numbers for body_build.py.
+"""body-owyn step 1: the MPFB2 (CC0) body the head was cut from, below the same cut, arms hanging with their hands, as numbers for
+body_build.py. The trunk ends at the hips; the arms are whole.
 
 g = {"SHARE": ...}; exec(open(f"{SHARE}/scripts/body_base.py").read(), g)
-Run in an empty Blender file with the MPFB2 extension enabled. Same settings as build_head_a.py, so the cut's points are the head's
-lower edge. Writes source/body-owyn-base.npz: points, quads and triangles, weights per MPFB bone, joints. Generic: nothing of Owyn
+Run with the MPFB2 extension enabled; it works in a scene of its own. Same settings as build_head_a.py, so the cut's points are the head's
+lower edge. Writes source/body-owyn-base2.npz: points, quads and triangles, weights per MPFB bone, joints. Generic: nothing of Owyn
 in it. Removes what it made.
 """
 import math
@@ -16,7 +17,9 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService
 SHARE = globals().get("SHARE", "Y:/owyn.ai-assets")
 ZCUT, ZLOW = 1.47, 0.85
 HANG = globals().get("HANG", 14)     # degrees the upper arm stays away from the body
-assert not bpy.data.objects, "run in an empty Blender file"
+was = bpy.context.window.scene
+own = bpy.data.scenes.new("owyn-arms")
+bpy.context.window.scene = own
 
 macro = TargetService.get_default_macro_info_dict()
 macro.update(gender=1.0, age=0.6, muscle=0.5, weight=0.5)
@@ -58,7 +61,11 @@ dl = bm.verts.layers.deform.verify()
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v[dl].get(gi["body"], 0) <= 0 or v.co.z > ZCUT + 0.05], context="VERTS")
 geom = lambda: bm.verts[:] + bm.edges[:] + bm.faces[:]
 bmesh.ops.bisect_plane(bm, geom=geom(), plane_co=(0, 0, ZCUT), plane_no=(0, 0, 1), clear_outer=True)
-bmesh.ops.bisect_plane(bm, geom=geom(), plane_co=(0, 0, ZLOW), plane_no=(0, 0, 1), clear_inner=True)
+# the hands hang lower than the trunk ends: only the trunk is cut there
+arm = {gi[n] for n in bones if n in gi and n.startswith(("upperarm", "lowerarm", "wrist", "metacarpal", "finger"))}
+limb = {v for v in bm.verts if sum(w for g, w in v[dl].items() if g in arm) > .5}
+trunk = lambda: [g for g in geom() if all(v not in limb for v in (g.verts if hasattr(g, "verts") else [g]))]
+bmesh.ops.bisect_plane(bm, geom=trunk(), plane_co=(0, 0, ZLOW), plane_no=(0, 0, 1), clear_inner=True)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.verts.ensure_lookup_table()
 bm.verts.index_update()
@@ -79,9 +86,14 @@ if other:
     tris = np.array([[v.index for v in f.verts] for f in bm.faces if len(f.verts) == 3]).reshape(-1, 3)
 ring = [v.index for v in bm.verts if abs(v.co.z - ZCUT) < 1e-5 and v.is_boundary]
 bm.free()
-np.savez_compressed(f"{SHARE}/source/body-owyn-base.npz", P=P, quads=quads, tris=tris, W=W, bones=np.array(bones), ring=np.array(ring),
+np.savez_compressed(f"{SHARE}/source/body-owyn-base2.npz", P=P, quads=quads, tris=tris, W=W, bones=np.array(bones), ring=np.array(ring),
                     joints=np.array([np.r_[joints[b]] for b in bones]))
-for x in (o, rig):
+bpy.context.window.scene = was
+for x in list(own.collection.all_objects):
+    data = x.data
     bpy.data.objects.remove(x, do_unlink=True)
+    if data is not None and not data.users:
+        {bpy.types.Mesh: bpy.data.meshes, bpy.types.Armature: bpy.data.armatures}.get(type(data), bpy.data.meshes).remove(data)
+bpy.data.scenes.remove(own)
 result = {"points": len(P), "quads": len(quads), "tris": len(tris), "ring": len(ring), "unweighted": int((W.sum(1) < .5).sum()),
-          "bbox": [P.min(0).round(3).tolist(), P.max(0).round(3).tolist()]}
+          "bones": [n for n in bones if n.startswith(("finger", "metacarpal", "wrist", "lowerarm"))], "bbox": [P.min(0).round(3).tolist(), P.max(0).round(3).tolist()]}

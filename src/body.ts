@@ -1,5 +1,6 @@
 // The upper body under the head (docs/art/body-spec.md; automatic in modelled rooms). A separate GLB with the skeleton
-// (tools/blender/body_build.py: `body` = neck and arms, `shirt`) is joined to whichever head is shown:
+// (tools/blender/body_build.py: `body` = neck and arms, `shirt`, and the
+// hands with their forearms once per quality tier) is joined to whichever head is shown:
 //  - the head mesh is skinned, but every point above the beard's edge and the nape's hair stays fixed to the head bone, so hair,
 //    beard and eyes hang from the head exactly as without a body;
 //  - each neck point below gets a share of the head's movement (1 at the beard, 0 under the collar), worked out over both
@@ -193,7 +194,10 @@ export function neckWeights(s: number, base: ArrayLike<number>, neck: number, he
   return top.map(([i, v]) => [i, v / sum]);
 }
 
-export type BodyParts = { group: THREE.Group; skin: THREE.SkinnedMesh; shirt: THREE.SkinnedMesh; skeleton: THREE.Skeleton; neck: THREE.Bone; neckRest: THREE.Matrix4; ring: number[][]; shares: Float32Array };
+/** the hands' meshes in the GLB, by quality tier; a body without them has none */
+export const HANDS = { high: 'hands', mid: 'hands-mid', low: 'hands-low' } as const;
+
+export type BodyParts = { group: THREE.Group; skin: THREE.SkinnedMesh; shirt: THREE.SkinnedMesh; hands: Partial<Record<keyof typeof HANDS, THREE.SkinnedMesh>>; skeleton: THREE.Skeleton; neck: THREE.Bone; neckRest: THREE.Matrix4; ring: number[][]; shares: Float32Array };
 
 /**
  * Joins a freshly parsed body GLB to a head at rest (its head bone at the identity). `unit`: metres per face mm, `eyeMid` between
@@ -219,6 +223,10 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
     return rest;
   };
   const pos = place(skin), cloth = place(shirt);
+  const hands = Object.entries(HANDS).flatMap(([tier, name]) => {
+    const mesh = gltf.getObjectByName(name) as THREE.SkinnedMesh | undefined;
+    return mesh?.isSkinnedMesh ? [{ tier, mesh, at: place(mesh) }] : [];
+  });
   const mine: number[] = [];
   for (let i = 0; i < order.count; i++) if (Math.round(order.getX(i))) mine[Math.round(order.getX(i)) - 1] = i;
   if (mine.filter((i) => i !== undefined).length !== RING) return null;
@@ -227,7 +235,7 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
   const goal = ring.map((v) => at(headAt, v[0]!));
   const of = matchRings(mine.map((i) => at(pos, i)), goal);
   const off = mine.reduce((s, i, k) => s.add(goal[of[k]!]!).sub(at(pos, i)), new THREE.Vector3()).divideScalar(RING);
-  for (const a of [pos, cloth]) for (let i = 0; i < a.length; i++) a[i]! += off.getComponent(i % 3);
+  for (const a of [pos, cloth, ...hands.map((h) => h.at)]) for (let i = 0; i < a.length; i++) a[i]! += off.getComponent(i % 3);
   const from = mine.map((i) => at(pos, i)), gap = from.map((p, k) => goal[of[k]!]!.clone().sub(p));
   const far = new Float32Array((2 * pos.length) / 3); // the nearest vertex of the head's edge, and mm to it
   for (let i = 0; i < pos.length / 3; i++) {
@@ -322,7 +330,7 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
     for (let i = 0; i < a.length; i += 3) v.fromArray(a, i).applyMatrix4(toLocal).toArray(out, i);
     return new THREE.BufferAttribute(out, 3);
   };
-  for (const [mesh, a] of [[skin, pos], [shirt, cloth]] as const) {
+  for (const [mesh, a] of [[skin, pos], [shirt, cloth], ...hands.map((h) => [h.mesh, h.at] as const)] as const) {
     mesh.removeFromParent();
     mesh.geometry.setAttribute('position', local(a));
     mesh.geometry.deleteAttribute('normal'); // stored in bytes, too coarse to add up in
@@ -339,7 +347,7 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
   // which vertex of the head's edge is nearest, and how far (mm): its colour and shade go on below it (src/skin.ts bakeBody)
   skin.geometry.setAttribute('ringFar', new THREE.BufferAttribute(far, 2));
   head.bind(skeleton, head.matrixWorld.clone());
-  return { group, skin, shirt, skeleton, neck: bones[iNeck]!, neckRest: bones[iNeck]!.matrixWorld.clone(), ring, shares: Float32Array.from(nodeOf, (n) => shares[n]!) };
+  return { group, skin, shirt, hands: Object.fromEntries(hands.map((h) => [h.tier, h.mesh])), skeleton, neck: bones[iNeck]!, neckRest: bones[iNeck]!.matrixWorld.clone(), ring, shares: Float32Array.from(nodeOf, (n) => shares[n]!) };
 }
 
 /** The same normal on both sides of the edge (area weighted over both meshes), in every face key. */

@@ -1,7 +1,7 @@
 // The garments (docs/art/wardrobe.md), in layers over the body's T-shirt surface: every one is that surface (and the skin of
 // the arms below its sleeves) cut to shape and moved out by its layer's distance, with collars, lapels and trim of its own.
 // Face mm. Weights come from the nearest point of the body, so a garment moves as the body does.
-import { BONES, type fit, type V } from './fit.ts';
+import { ARM_BONES, HAND_BONES, type fit, type V } from './fit.ts';
 import { add, clip, compact, cross, dot, ellipsoid, flip, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, relax, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
 import { clown } from './clown.ts';
@@ -18,9 +18,16 @@ const CLEAR = 5;
 export function garments(f: Fit): Record<string, Part[]> {
   const shirt = f.shirt;
   const torso = weld({ P: shirt.P, F: shirt.F.filter((t) => t.every((i) => f.band[i]! < 0.5)) });
-  const upper = (w: number[]) => w[BONES.indexOf('upperarm.L')]! + w[BONES.indexOf('upperarm.R')]!;
+  const sum = (w: number[], bones: number[]) => bones.reduce((t, i) => t + w[i]!, 0);
   const cx = f.boneAt.chest![0];
-  const arms = weld(compact({ P: f.skin.P, F: f.skin.F.filter((t) => t.every((i) => Math.abs(f.skin.P[i]![0] - cx) > 160 && upper(f.skin.W[i]!) > 0.35)) }));
+  // the arms from the shoulder to the wrists: sleeves are cut from them
+  const wrists = [1, -1].map((s) => ({ s, at: f.boneAt[s > 0 ? 'handL' : 'handR']!, from: f.boneAt[s > 0 ? 'forearmL' : 'forearmR']! }));
+  /** > 0 above the wrist, in mm along the forearm */
+  const aboveWrist = (p: V) => {
+    const w = wrists[p[0] > cx ? 0 : 1]!, along = norm(sub(w.at, w.from));
+    return Math.abs(p[0] - cx) < 160 ? 1 : dot(sub(w.at, p), along) - 6;
+  };
+  const arms = clip(weld(compact({ P: f.skin.P, F: f.skin.F.filter((t) => t.every((i) => Math.abs(f.skin.P[i]![0] - cx) > 160 && sum(f.skin.W[i]!, ARM_BONES) > 0.35)) })), aboveWrist);
 
   // ---- the neck: its axis, and how far the skin reaches from it, so collars stay outside
   const axis = (y: number): V => [cx, y, -95];
@@ -160,7 +167,7 @@ export function garments(f: Fit): Record<string, Part[]> {
   };
 
   // ---- the weights: of the nearest point of the body
-  const source = [...shirt.P.map((p, i) => [p, shirt.W[i]!] as const), ...f.skin.P.map((p, i) => [p, f.skin.W[i]!] as const).filter(([p]) => p[1] < -150)];
+  const source = [...shirt.P.map((p, i) => [p, shirt.W[i]!] as const), ...f.skin.P.map((p, i) => [p, f.skin.W[i]!] as const).filter(([p, w]) => p[1] < -150 && sum(w, HAND_BONES) < 0.3)];
   const weigh = (m: Mesh) =>
     m.P.map((p) => {
       let best = source[0]!, d = Infinity;

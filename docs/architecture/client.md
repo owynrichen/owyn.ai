@@ -482,7 +482,7 @@ What there is, how the pieces are built and how hair is hidden under hats: [ward
 
 ### Body (`src/body.ts`)
 
-Neck, shoulders and a T-shirt under the head ([body spec](../art/body-spec.md#15-phase-1-as-built)). On by default in
+Neck, arms with hands, and a T-shirt to the hips under the head ([body spec](../art/body-spec.md#16-arms-and-hands-as-built)). On by default in
 every scene; the "Upper body" setting or `?body=0` turns it off (the URL wins over the saved choice), which the checks
 that measure the head alone use. The choice applies on reload. With it on:
 
@@ -493,8 +493,34 @@ that measure the head alone use. The choice applies on reload. With it on:
 - `poseBody` runs after the pivot is set. Orbit and spin turn the whole body; gaze, nods and expressions only the head.
 - Shading: the head is baked alone as before; `bakeBody` (`src/skin.ts`) has its own grid. The neck uses the skin shader with the colours along the
   head's edge, read from its skin image on the device. The shadow map still covers only the head's surroundings.
+- The hands (from half way down the forearm) are a mesh per quality tier (`hands`, `hands-mid`, `hands-low`); the tier's one
+  is shown, in his skin colour with nails and knuckle creases from the build (`_tint`).
 - A missing file, or a head with another neck edge, leaves the page as it is without a body; `body` in the debug overlay says `on`, `none` or `off`.
 - `window.__owynPose(keys, {yaw, zoom, turn, nod})` (`?debug=1`) holds a pose: `turn` and `nod` move only the head, breathing stops.
+
+### Arms, hands and gestures (`src/arms.ts`, `src/gesture.ts`)
+
+**View > Framing** (`?framing=bust|waist`, default `bust`) chooses how much of him is shown. `waist` frames from 170 face mm
+above the eyes to 655 below, at least 500 wide; the bottom stays put, so a tall screen gets headroom and never sees where
+the body ends. Only then do the arms move; in `bust` they hang as modelled.
+
+- **`ArmRig`** (`src/arms.ts`): the body's clavicle, upper arm, forearm, wrist twist, hand and 15 finger bones per side.
+  Two-bone IK places the wrist, the elbow hanging down, out and back; the hand's direction and palm are set with the forearm
+  taking part of the twist, and its bend is limited. Fingers curl from named hand shapes. Hands and elbows are kept in front
+  of the trunk (a depth map of the shirt, with room for clothes) and the two wrists apart.
+- **`Gestures`** (`src/gesture.ts`): pure, with randomness injected. It reads the same viseme track the mouth plays
+  (`SpeechPlayer.speech()`; it runs ahead of the sound) and cuts it into phrases at pauses, with their stressed syllables.
+  Most phrases get a gesture, its stroke on the first stress, small beats on later ones; the hands go down in longer pauses.
+  The reply's text (`reply.text.delta`, matched to the track by counting syllables) suggests the kind: counting on fingers for
+  lists, a shrug for not knowing, a hand to the chest for "I", out to the visitor for "you", weighing for "but", a wave for a
+  greeting; otherwise offers, open palms, beats, chops and pinches. Never the same twice in a row.
+- Poses are followed with critically damped springs. While the visitor talks the hands come together and stay still;
+  between turns they rest, now and then differently. Fillers get no gestures. **Reduced motion:** the hands stay clasped.
+  `setPose` (tests) keeps them still.
+- No protocol change: everything comes from messages the client already gets.
+
+`?debug=1` shows the gesture (`hands …`) and exposes it (`__owynGestures.force = { gesture: 'count', count: 2 }`).
+Clay pictures and videos: `npx tsx tools/body/gestures.ts <dev server> <folder> [name | video]`.
 
 ## Gaze API
 

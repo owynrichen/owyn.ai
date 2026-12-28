@@ -2,7 +2,8 @@
 
 Last reviewed: 2026-12-27
 
-Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), automatic in modelled rooms; the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
+Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), and generic **arms and hands with rule-driven gestures**
+([section 16](#16-arms-and-hands-as-built)); the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
 how it joins the head, and what moves it. Owyn's decisions are in [section 13](#13-decisions-for-owyn), what he needs to
 record in [section 11](#11-capture-instructions).
 
@@ -440,3 +441,30 @@ this address; that doesn't matter here.
   (`NAPE`) and narrows the neck's base (`NECK_HALF`), leaving the edge where the head has it (owyn-wkk.51). The widths are
   the scans' hoodie less a guess at its bulk. Neck girth, slope and chest aren't his yet; his scan replaces all this.
 - Not done yet: LODs, folds, breathing keys, collar with long hair (its shoulder shape is separate from the body).
+
+## 16. Arms and hands, as built
+
+owyn-wkk.27 (Owyn, 2026-12-28: model the hands and animate them; he talks with his hands). On the **generic** MPFB2 body,
+so the shape and length of his arms and hands aren't his yet.
+
+- **Shape:** `tools/blender/body_base.py` keeps the arms whole and the trunk to the hips (`source/body-owyn-base2.npz`; it
+  works in a Blender scene of its own). `body_build.py` with `body_arms.py` makes `body-owyn-a2`: the shirt to 680 face mm
+  below the eyes, and the hands with forearms as separate meshes. Nails (raised, in a groove, paler at root and edge), knuckle
+  and flexion creases, warmer tips and palms are computed from the finger joints, as small shifts of the surface and a colour
+  multiplier over the neck's skin colour. No photo of him is read.
+- **Rig:** 45 bones, MPFB's weights: forearm, wrist twist, hand and three per finger on each side.
+- **Size:** 212 KB for the whole body file (budget 600 + 900). Arms and hands in triangles: about 10,000 high, 5,000 mid,
+  3,100 low. The low tier keeps the finger bones (the plan said none). One file, so the arms are downloaded with every body,
+  not only when a wider framing shows them.
+- **Movement:** not the clips of him that [section 8](#gestures-and-hands-phase-4) plans, which wait for his video. Instead
+  rules on the reply's sounds and words, with a library of hand-made poses
+  ([client](../architecture/client.md#arms-hands-and-gestures-srcarmsts-srcgesturets)). The clips can later replace the poses.
+- **Not done:** shape and lengths from his scan and hand photos; no table or other furniture to avoid; no cast shadow from the
+  hands (the shadow map stays fitted to the head); phone frame rate unmeasured.
+
+**Refitting to him.** Needed: the body scan of [section 11](#11-capture-instructions) with the arms 15-20 cm from the trunk,
+plus, for each hand, photos flat (palm and back), and a hand length and palm width by tape. Then: (1) wrap the arm vertices to
+the scan and move the arm and finger joints to his lengths in `body_build.py` (the client reads joints from the file, so
+nothing changes there); (2) set nail length and crease places from the photos in `body_arms.py`; (3) rebuild the body and
+the [wardrobe](wardrobe.md#a-new-head-or-body), and look at `tools/body/gestures.ts`. Gesture clips tracked from his video
+(section 8) replace the hand-made poses.

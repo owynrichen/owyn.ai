@@ -21,6 +21,7 @@ Live at <https://owyn.ai>.
 
 **The face**
 - Optional [rooms](docs/architecture/client.md#rooms) behind the head (`?preset=musicstudio|study|hangar|rembrandt|royal|bridge|circus`), modelled and light-baked in Blender (the hangar with a [model of his plane](docs/art/plane.md)), lit to match an HDRI, with a little parallax.
+- `?framing=waist` shows him to the waist, and he talks with his hands: gestures that follow the reply's stresses and words ([client](docs/architecture/client.md#arms-hands-and-gestures-srcarmsts-srcgesturets)).
 - A [wardrobe](docs/art/wardrobe.md): each room dresses him (suit in the study, flight jacket and aviators in the hangar, a wig for the state portrait, a clown in the circus with its running lights), or pick with `?outfit=`, `?hat=`, `?glasses=`, `?wig=`; `?outfit=clown` paints his face, and the bridge room leaves him sooty.
 - A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are on ([client](docs/architecture/client.md#expressions)). The scene editor shows and adjusts [where each face movement pulls](docs/architecture/client.md#face-pulls).
 - Tone that follows what the visitor says (glad, gentle, calm), in words, voice and expression; text only, nothing stored ([mood and tone](docs/architecture/session-protocol.md#visitor-mood-and-tone)).
