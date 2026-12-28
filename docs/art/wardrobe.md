@@ -100,6 +100,8 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
 ## Limits
 
 - Garments are shapes over a generic torso: stiff folds, no lower arms past what the framing shows.
+- First pass in looks: the fleece collar and the scarf read as plain rolls, the suit's lapels are thin, and long hair
+  leaves a few strays at a brim.
 - A wig's lower curls don't follow the chest when the head turns far.
 - Watches and earrings are not built; a new accessory is a new slot in `config/wardrobe.json` and `headitems.ts`.
 - The CI realism check measures the head with the plain room, so with no wardrobe.
