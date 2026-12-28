@@ -1,0 +1,9 @@
+Animation clips served from this folder.
+
+idle-subtle.glb, idle-talking.glb
+  From Mesh2Motion by Scott Petrovic, unchanged.
+  https://github.com/Mesh2Motion/mesh2motion-app/tree/342da14956893dab0d2a4687588c2ce09f423e01/static/assets/human/animations
+  Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+  Mesh2Motion's licence file for models, rigs and animations: LICENSE-CC0.MD in the same repository.
+
+Do not add Mixamo clips to this repository: Adobe's terms allow their use, not passing the files on.

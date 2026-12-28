@@ -1,6 +1,7 @@
 // The garments (docs/art/wardrobe.md), in layers over the body's T-shirt surface: every one is that surface (and the skin of
 // the arms below its sleeves) cut to shape and moved out by its layer's distance, with collars, lapels and trim of its own.
 // Face mm. Weights come from the nearest point of the body, so a garment moves as the body does.
+import { HELPED } from '../../src/body.ts';
 import { ARM_BONES, BONES, HAND_BONES, type fit, type V } from './fit.ts';
 import { add, clip, compact, cross, dot, ellipsoid, flip, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, relax, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
@@ -228,15 +229,25 @@ export function garments(f: Fit): Record<string, Part[]> {
       });
     return now;
   };
+  /** the helper bone's share of the upper arm's weight by a point's own height, so a sleeve and the arm in it agree */
+  const helped = (p: V, w: number[]) => {
+    const s = p[0] > cx ? 'L' : 'R', upper = BONES.indexOf(`upperarm.${s}`), help = BONES.indexOf(`upperarmhelp.${s}`);
+    const both = w[upper]! + w[help]!;
+    if (!both) return w;
+    const from = f.boneAt[`upperarm${s}`]!, along = sub(f.boneAt[`forearm${s}`]!, from);
+    const k = 1 - smooth(HELPED[0], HELPED[1], dot(sub(p, from), along) / dot(along, along));
+    return w.map((v, b) => (b === upper ? both * (1 - k) : b === help ? both * k : v));
+  };
   const weigh = (m: Mesh) => {
     const sleeve = inSleeve(m);
-    return even(m, m.P.map((p, i) => {
+    const evened = even(m, m.P.map((p, i) => {
       const any = nearest(source, p), k = smooth(-285, -370, p[1]);
       if (!sleeve[i]) return p[1] < -220 && Math.abs(p[0] - cx) < 190 ? nearest(ofShirt, p) : any;
       if (!k) return any;
       const own = nearest(ofArm, p);
       return any.map((v, b) => v + (own[b]! - v) * k);
     }));
+    return evened.map((w, i) => helped(m.P[i]!, w));
   };
   const part = (name: string, mesh: Mesh, colour: string, rough: number, metal = 0): Part => ({ name, mesh, colour: hex(colour), rough, metal, W: weigh(mesh) });
   const out: Record<string, Part[]> = {};

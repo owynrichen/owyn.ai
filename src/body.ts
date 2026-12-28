@@ -353,10 +353,13 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
   return { group, skin, shirt, hands: Object.fromEntries(hands.map((h) => [h.tier, h.mesh])), skeleton, neck: bones[iNeck]!, neckRest: bones[iNeck]!.matrixWorld.clone(), ring, shares: Float32Array.from(nodeOf, (n) => shares[n]!) };
 }
 
-/** where weights are evened out, mm: below the eyes, and out from the middle (the neck keeps its own) */
-const SHOULDERS = { below: 125, out: 50, rounds: 30 };
+/**
+ * where weights are evened out, mm: below the eyes, out from the middle (the neck keeps its own), and near a shoulder joint:
+ * further down the arm the seam with the hands' mesh would open
+ */
+const SHOULDERS = { below: 125, out: 50, near: 200, rounds: 30 };
 /** how far down the upper arm its helper bone takes over from it, as a share of its length */
-const HELPED = [0.05, 0.6] as const;
+export const HELPED = [0.05, 0.6] as const;
 
 /**
  * The generic body's weights make a shoulder that caves in when the arm is raised, and change from trunk to arm within a couple
@@ -379,7 +382,8 @@ function shoulderWeights(mesh: THREE.SkinnedMesh, at: Float32Array, eyeMid: THRE
   const p = new THREE.Vector3();
   of.forEach((n, i) => {
     p.fromArray(at, 3 * i);
-    free[n] = p.y < eyeMid.y - SHOULDERS.below * unit && Math.abs(p.x - middle) > SHOULDERS.out * unit ? 1 : 0;
+    const near = arms.some((a) => p.distanceTo(world(a.upper)) < SHOULDERS.near * unit);
+    free[n] = near && p.y < eyeMid.y - SHOULDERS.below * unit && Math.abs(p.x - middle) > SHOULDERS.out * unit ? 1 : 0;
     const w = (weights[n] = new Map<number, number>());
     for (let k = 0; k < 4; k++) if (sw.getComponent(i, k)) w.set(si.getComponent(i, k), (w.get(si.getComponent(i, k)) ?? 0) + sw.getComponent(i, k));
     for (const a of arms) {

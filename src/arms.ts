@@ -223,7 +223,7 @@ export class ArmRig {
       // a wrist stays near straight: it takes part of the bend asked for, and never more than BEND
       if (angle > 1e-3) swing.slerp(new THREE.Quaternion(), 1 - (BEND * Math.tanh((angle * EASE) / BEND)) / angle);
       a.twist.quaternion.identity().slerp(tw, 0.6);
-      a.hand.quaternion.copy(a.twist.quaternion).invert().multiply(swing.multiply(tw));
+      a.hand.quaternion.copy(swing.multiply(tw));
       a.fingers.forEach((f, n) => {
         // fanned out from the middle finger, the thumb away from the palm's side
         const fan = n ? (n - 2.2) * p.spread : -1.6 * p.spread;

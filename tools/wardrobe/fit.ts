@@ -15,7 +15,7 @@ export type Surf = { P: V[]; F: Tri[] };
 const TRUNK: [string, string | null][] = [['root', null], ['spine', 'root'], ['chest', 'spine'], ['neck', 'chest'], ['head', 'neck'], ['clavicle.L', 'chest'], ['upperarm.L', 'clavicle.L'], ['upperarmhelp.L', 'clavicle.L'], ['clavicle.R', 'chest'], ['upperarm.R', 'clavicle.R'], ['upperarmhelp.R', 'clavicle.R']];
 // forearms, hands and fingers, as tools/blender/body_arms.py names them
 const ARMS = ['L', 'R'].flatMap((s): [string, string][] => [
-  [`forearm.${s}`, `upperarm.${s}`], [`twist.${s}`, `forearm.${s}`], [`hand.${s}`, `twist.${s}`],
+  [`forearm.${s}`, `upperarm.${s}`], [`twist.${s}`, `forearm.${s}`], [`hand.${s}`, `forearm.${s}`],
   ...['thumb', 'index', 'middle', 'ring', 'pinky'].flatMap((f) => [1, 2, 3].map((i): [string, string] => [`${f}${i}.${s}`, i > 1 ? `${f}${i - 1}.${s}` : `hand.${s}`])),
 ]);
 export const BONES = [...TRUNK, ...ARMS].map(([b]) => b);

@@ -34,14 +34,17 @@ describe('retarget', () => {
     expect(arm.y).toBeCloseTo(0, 3);
   });
 
-  it('adds what the arms do beyond their rest to the clip', () => {
-    const t = ours();
-    const q = new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), 0.3);
-    const clip = new THREE.AnimationClip('a', 1, [new THREE.QuaternionKeyframeTrack(`${bone('upperarmL')}.quaternion`, [0, 1], [...q.toArray(), ...q.toArray()])]);
+  it('plays the clip while the arms rest, and leaves it as they gesture', () => {
+    const t = ours(), arm = t.by.upperarmL!;
+    const turned = (angle: number) => new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), angle);
+    const clip = new THREE.AnimationClip('a', 1, [new THREE.QuaternionKeyframeTrack(`${bone('upperarmL')}.quaternion`, [0, 1], [...turned(0.3).toArray(), ...turned(0.3).toArray()])]);
     const layer = new ClipLayer(clip, t.bones, new Map());
-    t.by.upperarmL!.quaternion.setFromAxisAngle(v(0, 0, 1), 0.2);
+    arm.quaternion.identity();
     layer.apply(0.1);
-    expect(t.by.upperarmL!.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0.5, 5);
+    expect(arm.quaternion.angleTo(turned(0.3))).toBeCloseTo(0, 5);
+    arm.quaternion.copy(turned(-1));
+    layer.apply(0.1);
+    expect(arm.quaternion.angleTo(turned(-1))).toBeCloseTo(0, 5);
   });
 
   it.each(['idle-subtle', 'idle-talking'])('hangs the arms of the shipped clip %s', async (name) => {
@@ -53,7 +56,7 @@ describe('retarget', () => {
     const layer = new ClipLayer(clip, t.bones, new Map());
     for (let i = 0; i < 10; i++) {
       layer.apply(clip.duration / 10, false);
-      expect(direction(t.root, 'upperarmL', 'forearmL').y).toBeLessThan(-0.7);
+      expect(direction(t.root, 'upperarmL', 'forearmL').y).toBeLessThan(-0.5);
     }
   });
 

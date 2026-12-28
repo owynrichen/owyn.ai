@@ -150,6 +150,16 @@ describe('wardrobe build', () => {
     }
   }, 300_000);
 
+  test('no gesture brings his arms through the jacket sleeves', async () => {
+    const f = await fit(), at = poser(f);
+    const sleeves = garments(f)['jacket-suit']!.filter((p) => p.name.endsWith('sleeves'));
+    const arm = { name: 'arm', mesh: { P: f.skin.P, F: f.skin.F.filter((t) => t.every((i) => Math.abs(f.skin.P[i]![0]) > 160 && f.skin.P[i]![1] < -360 && f.skin.P[i]![1] > -600)) }, W: f.skin.W } as never;
+    for (const [name, pose] of Object.entries(sweep())) {
+      const posed = at(pose);
+      for (const yaw of [-60, -20, 0, 20, 60]) expect(through(posed(arm), posed(...sleeves), yaw), `${name} at ${yaw}`).toBeLessThan(0.006);
+    }
+  }, 300_000);
+
   test('no gesture tears a garment out into sheets', async () => {
     const f = await fit(), g = garments(f), at = poser(f);
     for (const [name, pose] of Object.entries(sweep())) {

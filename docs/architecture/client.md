@@ -553,7 +553,8 @@ baked, so the page draws nothing of its own.
 
 The arms move when the [framing](#framing) is wider than `bust`; in `bust` they hang as modelled.
 
-- **`ArmRig`** (`src/arms.ts`): the body's clavicle, upper arm, forearm, wrist twist, hand and 15 finger bones per side.
+- **`ArmRig`** (`src/arms.ts`): the body's clavicle, upper arm (and its half-turn helper), forearm, wrist twist, hand and 15 finger bones per side.
+  The clavicle rises and reaches with the arm ([body spec](../art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)).
   Two-bone IK places the wrist, the elbow hanging down, out and back, as far out as the pose's `flare` says (wide for open
   gestures, so the arms don't look stuck to his sides); the hand's direction and palm are set with the forearm
   taking part of the twist, and the wrist takes only part of the bend asked for (never more than about 35 degrees). Fingers curl from named hand shapes. Hands and elbows are kept in front
@@ -571,6 +572,29 @@ The arms move when the [framing](#framing) is wider than `bust`; in `bust` they 
 
 `?debug=1` shows the gesture (`hands …`) and exposes it (`__owynGestures.force = { gesture: 'count', count: 2 }`).
 Clay pictures and videos: `npx tsx tools/body/gestures.ts <dev server> <folder> [name | video]`.
+
+### Skeleton and clips (`src/rig.ts`, `src/clips.ts`)
+
+The body has one skeleton with Mixamo's names and hierarchy (`mixamorig:Hips`, `Spine`, `Spine1`, `Spine2`, `Neck`,
+`Head`, shoulders, arms, hands with three joints per finger, legs and toes), so clips and libraries made for that rig find
+their bones. The code calls them by short names (`upperarmL`); `src/rig.ts` holds the table.
+
+`?clip=<name>` (Advanced setting, off by default) plays `public/anims/<name>.glb`, or `<name>.fbx`, under the gestures when
+the framing shows the arms:
+
+- **Retargeting** (`retarget`): each bone takes the source's turn away from its own rest, after being laid the way the
+  source's bone lies at rest (a T-pose's arm against ours hanging). Mixamo names and the Unreal-style names of Quaternius's
+  and Mesh2Motion's rigs are known. The file's first animation is used.
+- **Layering** (`ClipLayer`): the clip is the base. An arm that gestures blends from the clip to the gesture by how far the
+  gesture takes it from rest (all of it at 0.7 radians), so bends are never added twice.
+- **Arms only:** hips and legs stay with the stance, neck and head with the head, and the trunk keeps still so clothes stay
+  on the neck. Reduced motion plays no clip.
+
+**Dropping in a Mixamo clip:** download it from mixamo.com as FBX, "Without Skin", "In Place" where offered; put it in
+`public/anims/` and open `?framing=waist&clip=<name>.fbx`. Adobe lets you use Mixamo clips royalty free, also
+commercially, but not hand out the files themselves: keep them out of this repository (`.gitignore` covers
+`public/anims/*.fbx`). The clips shipped here (`idle-subtle`, `idle-talking`) are CC0
+([notice](../../public/anims/NOTICE)).
 
 ## Gaze API
 

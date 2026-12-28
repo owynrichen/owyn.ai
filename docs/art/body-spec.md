@@ -495,7 +495,8 @@ owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outf
   arms (`source/body-owyn-legs.npz` on the share). `tools/blender/legs_build.py <share root>` (on the Mac, seconds) places it with
   the head's edge and shoulder widening exactly as `body_build.py` places the trunk, swings the generic body's spread legs in until
   the ankles are 128 face mm either side of the middle, turns the toes out 6 degrees, and writes `tools/wardrobe/legs-form.glb`
-  with seven bones (hips; thigh, shin and foot each side).
+  with nine bones (hips; thigh, shin, foot and toe each side). They are part of the body's skeleton
+  ([section 18](#18-rig-and-shoulders-in-motion-as-built)).
 - **Never shown.** Every outfit has trousers and shoes, so the form is only what they are drafted on
   ([wardrobe](wardrobe.md#below-the-waist)); the page downloads no legs of skin. The soles' underside is about 1,646 face mm
   below the eyes: the floor.
@@ -515,3 +516,31 @@ owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outf
 **Refitting to him.** With the body scan of [section 11](#11-capture-instructions) taken head to foot: wrap the form to the scan in
 `legs_build.py` (or take his leg lengths and girths there), run it, then `npx tsx tools/wardrobe/build.ts`. Trousers, stockings and
 shoes are drafted from the form's surface and joints.
+
+## 18. Rig and shoulders in motion, as built
+
+owyn-wkk.62 (Owyn: the shoulders look fine, but how they move with the arms does not; hands a little large; a skeleton that
+animation libraries fit). The rest shape of neck and shoulders is unchanged.
+
+- **Skeleton:** one tree from `mixamorig:Hips`, with Mixamo's names, hierarchy and fingers (`src/rig.ts`,
+  [client](../architecture/client.md#skeleton-and-clips-srcrigts-srcclipsts)). The rest pose stays as modelled (arms
+  hanging slightly out), not a T-pose; the retargeter allows for the difference. Two extra bones per side,
+  `ForeArmTwist` and `ArmHelper`, carry no animation of their own.
+- **Shoulder girdle:** the collarbone rises by a third of the arm's angle beyond 30 degrees from hanging, and comes a little
+  forward with a reaching arm (scapulohumeral rhythm, about 2:1 arm to shoulder blade: Inman, Saunders and Abbott, *J Bone
+  Joint Surg* 26, 1944).
+- **Weights** (`shoulderWeights`, `src/body.ts`): near the joint the upper arm's weight goes to the helper bone, which turns
+  half as far; then shoulders, trapezius and armpits are evened out over the mesh. Garments are weighted from the result.
+- **Measured** (`npx tsx tools/body/shoulder.ts`, every gesture, face mm; held by `tools/wardrobe/shoulder.test.ts`):
+
+  | Worst over all gestures | Before | After |
+  | --- | --- | --- |
+  | Shoulder line falls below rest | 52 | 19 |
+  | Sharpest new bend of the line, per 8 mm | 85 | 72 (counting); 35 otherwise |
+  | Edge stretch | 3.2× | 2.7× |
+
+  The shrug squeezes one spot harder than before (4.5× against 3.0×). Garments split the upper arm's weight with the helper
+  by their own height, as the arm under them does, or it shows through (`tools/wardrobe/build.test.ts`).
+- **Hands:** the generic hand is scaled to 0.92 about the wrist: length about 0.105 of the height, against 0.108 in Drillis
+  and Contini's segment tables (*Body Segment Parameters*, 1966; in Winter, *Biomechanics and Motor Control of Human
+  Movement*, figure 4.1).

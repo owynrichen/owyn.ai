@@ -673,6 +673,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   part of the half-size room picture. Flicker amplitudes fall with frequency so the quick ripples are too small to count as flashes.
 - 2026-12-28 — Loosening him (owyn-wkk.57): arm poses carry how far the elbow is held out; wrists take only part of a bend asked for; steps and weight shifts stay
   procedural (`Stance`) with foot IK, not clips. Clothing poke-through is held by a build test that poses the suit in every gesture, not by looking at stills.
-- 2026-12-28 — Drunk mode (owyn-wkk.49): off by default, not tied to a room (Owyn). Neither TTS engine can slur, so the server bends only the TTS input and, on ElevenLabs, lowers stability and speed; captions and every check keep the clean text. Upset visitors get a sober turn.
-- 2026-12-28 — Wardrobe polish (owyn-jkn): long hair below the chin follows the chest, not the head; under a hat the front of the crown's long strands are left out; the low tier's clown wig is cut into fibres like the other low-tier cards.
-  Painting the beard under face paint is a setting, off by default, until Owyn has looked (he approved the clown as it was).
+- 2026-12-28 — Rig (owyn-wkk.62): Mixamo's bone names and tree, but the rest pose stays as modelled: clips are retargeted for
+  the difference rather than the body and every garment rebuilt in a T-pose. Shoulder deformation is fixed in the rig and
+  weights, not the shape (Owyn). A clip is opt-in and gestures blend over it rather than adding to it (adding bent the
+  elbows twice). Only CC0 clips are committed (Mesh2Motion); Mixamo clips can be loaded locally but not redistributed.

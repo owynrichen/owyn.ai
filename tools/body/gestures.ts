@@ -21,6 +21,9 @@ const SHOTS: Record<string, Shot> = {
   'hand-count': { force: { gesture: 'count', count: 2 }, zoom: 0.4 },
   phone: { force: { gesture: 'open' }, size: [390, 844] },
   desktop: { force: { gesture: 'offer' }, size: [1280, 800] },
+  'clip-subtle': { query: 'framing=waist&clip=idle-subtle' },
+  'clip-talking': { query: 'framing=waist&clip=idle-talking' },
+  'clip-talking-open': { query: 'framing=waist&clip=idle-talking', force: { gesture: 'open' } },
   'bust-unchanged': { query: 'framing=bust' },
 };
 

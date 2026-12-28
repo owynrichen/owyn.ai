@@ -23,7 +23,7 @@ function skeleton() {
     const upper = bone(`upperarm${s}`, [185 * x, -250, -100], clavicle);
     const fore = bone(`forearm${s}`, [235 * x, -520, -100], upper);
     const twist = bone(`twist${s}`, [265 * x, -630, -55], fore);
-    const hand = bone(`hand${s}`, [290 * x, -730, -10], twist);
+    const hand = bone(`hand${s}`, [290 * x, -730, -10], fore);
     FINGERS.forEach((f, k) => {
       const across = 40 - 20 * k;
       let from = bone(`${f}1${s}`, [292 * x, k ? -800 : -755, across - 10], hand);

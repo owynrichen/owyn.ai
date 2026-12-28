@@ -1,7 +1,8 @@
 // Animation clips on the body (docs/architecture/client.md, "Skeleton and clips"): a clip made for a Mixamo rig, or for the
 // Unreal-named rig of the CC0 libraries, is retargeted onto the body's bones (src/rig.ts) and played as the base layer, the
-// page's own gestures (src/arms.ts) added on top. Only the trunk and arms: hips and legs stay with the stance (src/legs.ts),
-// neck and head with the head (src/body.ts).
+// page's own gestures (src/arms.ts) layered on top: an arm that gestures leaves the clip for as far as the gesture takes it.
+// Only the arms: hips and legs stay with the stance (src/legs.ts), neck and head with the head (src/body.ts), and the trunk
+// still, so the collar and clothes stay on the neck.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -29,7 +30,7 @@ const UNREAL: Record<string, string> = {
 const ours = (name: string) => UNREAL[name] ?? shortBone(name.replace(':', ''));
 
 /** the bones a base layer drives */
-const UPPER = /^(spine|chest|clavicle|upperarm|forearm|hand|thumb|index|middle|ring|pinky)/;
+const ARMS = /^(clavicle|upperarm|forearm|hand|thumb|index|middle|ring|pinky)/;
 
 /** the bone a limb's bone points at: rest poses differ there (a T-pose's arms against ours, hanging out) */
 function toward(n: string) {
@@ -109,19 +110,22 @@ export function retarget({ scene, clip }: Source, bones: THREE.Bone[], fps = 30)
   return new THREE.AnimationClip(clip.name, clip.duration, mapped.map((b) => new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, times as unknown as number[], values.get(b)! as unknown as number[])));
 }
 
+/** a gesture this far (radians) from rest has the arm altogether */
+const TAKEN = 0.7;
+
 /** A retargeted clip as the base under whatever else moves the arms. */
 export class ClipLayer {
   private time = 0;
-  private readonly tracks: Array<{ bone: THREE.Bone; at: THREE.Interpolant; undo: THREE.Quaternion }>;
+  private readonly tracks: Array<{ bone: THREE.Bone; at: THREE.Interpolant; side: string; neutral: THREE.Quaternion }>;
   private readonly helpers: Array<[THREE.Bone, THREE.Bone]>;
 
-  /** `neutral`: the bones as the page's own arms stand at rest; what they do beyond it is added to the clip */
+  /** `neutral`: the bones as the page's own arms stand at rest; how far they are from it is how much they take over */
   constructor(private readonly clip: THREE.AnimationClip, bones: THREE.Bone[], neutral: Map<THREE.Bone, THREE.Quaternion>) {
     const by = new Map(bones.map((b) => [b.name, b]));
     this.tracks = clip.tracks.flatMap((t) => {
       const b = by.get(t.name.replace('.quaternion', ''));
-      if (!b || !UPPER.test(shortBone(b.name))) return [];
-      return [{ bone: b, at: (t as THREE.QuaternionKeyframeTrack).InterpolantFactoryMethodLinear(undefined as never), undo: (neutral.get(b)?.clone() ?? new THREE.Quaternion()).invert() }];
+      if (!b || !ARMS.test(shortBone(b.name))) return [];
+      return [{ bone: b, at: (t as THREE.QuaternionKeyframeTrack).InterpolantFactoryMethodLinear(undefined as never), side: shortBone(b.name).at(-1)!, neutral: neutral.get(b)?.clone() ?? new THREE.Quaternion() }];
     });
     this.helpers = ['L', 'R'].flatMap((s) => {
       const upper = by.get(bone(`upperarm${s}`)), help = by.get(bone(`upperarmhelp${s}`));
@@ -132,11 +136,14 @@ export class ClipLayer {
   /** after the arms have been posed: `posed` false where nothing else has set the bones this frame */
   apply(dt: number, posed = true) {
     this.time = (this.time + dt) % this.clip.duration;
-    const q = new THREE.Quaternion(), delta = new THREE.Quaternion();
+    // each arm as one: by the furthest any of its long bones is from rest
+    const taken: Record<string, number> = { L: 0, R: 0 };
+    if (posed)
+      for (const t of this.tracks) if (/^(upperarm|forearm|hand)/.test(shortBone(t.bone.name))) taken[t.side] = Math.max(taken[t.side]!, t.bone.quaternion.angleTo(t.neutral) / TAKEN);
+    const q = new THREE.Quaternion();
     for (const t of this.tracks) {
       q.fromArray(t.at.evaluate(this.time) as unknown as number[]).normalize();
-      // the trunk is nobody else's: the clip alone
-      if (posed && !/^(spine|chest)/.test(shortBone(t.bone.name))) q.multiply(delta.copy(t.undo).multiply(t.bone.quaternion));
+      if (posed) q.slerp(t.bone.quaternion, THREE.MathUtils.smoothstep(taken[t.side]!, 0, 1));
       t.bone.quaternion.copy(q);
     }
     for (const [help, upper] of this.helpers) help.quaternion.identity().slerp(upper.quaternion, 0.5);
