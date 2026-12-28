@@ -45,5 +45,6 @@ date.
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
 | [../art/body-spec.md](../art/body-spec.md) | Body: phase 1, arms and legs built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-28 |
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-28 |
+| [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (proposal, nothing built) | 2026-12-28 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

@@ -25,6 +25,8 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
+- Options for posing him per room, with props ([scene poses](art/scene-poses.md), owyn-wkk.63): waiting for Owyn to pick;
+  nothing built.
 - Owyn's first review of arms and legs is in (owyn-wkk.57): wider arms, straighter wrists, weight shifts and small steps,
   looser calves and forearms, a longer suit coat, the shirt no longer through the jacket; waiting for his second look.
 - Legs, feet, trousers and shoes (owyn-wkk.52, [body spec](art/body-spec.md#17-legs-and-feet-as-built)): `?framing=knees|full`;

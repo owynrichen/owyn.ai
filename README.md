@@ -164,6 +164,7 @@ Privacy rules:
 | [docs/art/hair-and-beard-spec.md](docs/art/hair-and-beard-spec.md) | Hair and beard grooming, rendering, motion |
 | [docs/art/body-spec.md](docs/art/body-spec.md) | Upper body and its movement (first test built, on by default in every scene) |
 | [docs/art/wardrobe.md](docs/art/wardrobe.md) | Outfits, hats, glasses and wigs |
+| [docs/art/scene-poses.md](docs/art/scene-poses.md) | Per-room poses and props: options waiting for Owyn's choice |
 | [docs/art/hair-tech.md](docs/art/hair-tech.md) | First-round hair research (superseded for planning) |
 | [docs/art/humanoit-evaluation.md](docs/art/humanoit-evaluation.md) | Evaluation of an external character tool |
 | [docs/persona/draft.md](docs/persona/draft.md) | Persona drafting notes |
