@@ -29,6 +29,8 @@ export const SHOTS: Record<string, Shot> = {
   'clown-three-quarter': plain('outfit=clown&wind=fan', { zoom: 1.9, yaw: 35 }),
   'clown-side': plain('outfit=clown', { zoom: 2.1, yaw: 90 }),
   'clown-back': plain('outfit=clown', { zoom: 2.1, yaw: 160 }),
+  ...Object.fromEntries([50, 100].map((p) => [`paint-beard-${p}`, plain(`outfit=clown&paintbeard=${p / 100}`, { zoom: 0.95 })])),
+  'wig-white-front': plain('wig=white&outfit=royal', { zoom: 2.2 }),
   'clown-talking': { ...plain('outfit=clown', { zoom: 1 }), key: { jawOpen: 0.6 } },
   'clown-smile': { ...plain('outfit=clown', { zoom: 1 }), key: { mouthSmileLeft: 1, mouthSmileRight: 1, jawOpen: 0.25, browInnerUp: 0.7 } },
   'clown-pucker': { ...plain('outfit=clown', { zoom: 1 }), key: { mouthPucker: 1 } },

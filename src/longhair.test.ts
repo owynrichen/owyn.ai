@@ -269,3 +269,22 @@ describe('long hair', () => {
     vi.useRealTimers();
   }, 30000); // builds three tiers' strands: slow under coverage
 });
+
+describe('under a hat', () => {
+  it('keeps the front of the crown in, so nothing sticks out over the brim', () => {
+    const long = makeLongHair(scalped().head, { ...LONG_BY_TIER.low, strands: 400, guides: 40 }, {})!;
+    const geo = long.mesh.geometry as THREE.InstancedBufferGeometry;
+    const grown = () => [...(geo.getAttribute('lGrown').array as Float32Array)].map((v) => v > 0);
+    const l = { ...HAIR_LOOK, hairLength: 8 };
+    long.setLook(l);
+    const bare = grown();
+    // a hat over everything above the eyes
+    long.setHat([0, 1, 0, 0]);
+    long.setLook(l);
+    const [, ey, ez] = long.hair.eye as [number, number, number];
+    const front = long.hair.roots.map((r) => r.p.y - ey > 0 && r.p.z - ez > -0.06);
+    expect(front.some(Boolean)).toBe(true);
+    grown().forEach((g, i) => expect(g).toBe(front[i] ? false : bare[i]));
+    long.dispose();
+  });
+});

@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import catalogue from '../config/wardrobe.json';
 
-export const LAYER_KEYS = ['facepaint', 'rednose', 'soot', 'sweat', 'greasyhair', 'clothesgrime'] as const;
+export const LAYER_KEYS = ['facepaint', 'rednose', 'soot', 'sweat', 'greasyhair', 'clothesgrime', 'paintbeard'] as const;
 export type LayerKey = (typeof LAYER_KEYS)[number];
 export type Layers = Record<LayerKey, number>;
-export const NO_LAYERS: Readonly<Layers> = { facepaint: 0, rednose: 0, soot: 0, sweat: 0, greasyhair: 0, clothesgrime: 0 };
+export const NO_LAYERS: Readonly<Layers> = { facepaint: 0, rednose: 0, soot: 0, sweat: 0, greasyhair: 0, clothesgrime: 0, paintbeard: 0 };
 
 export const OUTFIT_LAYERS = Object.fromEntries(Object.entries(catalogue.outfit).map(([k, o]) => [k, (o as { layers?: Partial<Layers> }).layers ?? {}]));
 export const ROOM_LAYERS = catalogue.roomLayers as Record<string, Partial<Layers>>;

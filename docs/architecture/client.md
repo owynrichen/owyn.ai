@@ -1045,7 +1045,8 @@ One system for face paint (the clown) and dirt. Overlays only blend over the sha
   compiled in only while paint, soot or sweat is above 0, so the plain head (and the CI realism check) is unchanged.
   `?skin=v1` has no skin overlays.
 - **Hair and cloth:** `greasyhair` darkens cards and strands in clumps; `facepaint` removes the stubble's shade on the
-  skin (the hairs stay); `clothesgrime` is one shared uniform in every garment's material.
+  skin (the hairs stay, unless `paintbeard` takes the paint onto the tips of the beard's and moustache's strands, from the
+  same mask at each root); `clothesgrime` is one shared uniform in every garment's material.
 - **Nose:** a glossy sphere on the head bone at the tip of his nose; `rednose` is also its size.
 - **Defaults and settings:** [wardrobe](../art/wardrobe.md#overlays-face-paint-and-dirt).
 
@@ -1253,6 +1254,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - *Tiers*: high 14,000 strands x 40 segments, mid 6,500 x 28, low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
+  - *Chest and hats*: what hangs below the chin (fully from 23 cm under the eyes) stays with the chest when the head
+    turns (`hairChest`, set each frame from the neck bone's parent). Under a hat, strands rooted at the front of the crown
+    aren't drawn: they stuck out over the brim.
   - *Just past 3.5* the strands only add stray ends over the cards, so fewer are drawn
     (`longBudget`): 15 % of the tier's strands, four times as wide (width by count^-0.75), with 6 segments; all of them,
     with all segments, from 4.5. High just past 3.5: 2,100 strands, 25,000 triangles instead of 1.1 million. Far fewer

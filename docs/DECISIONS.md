@@ -674,3 +674,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-28 — Loosening him (owyn-wkk.57): arm poses carry how far the elbow is held out; wrists take only part of a bend asked for; steps and weight shifts stay
   procedural (`Stance`) with foot IK, not clips. Clothing poke-through is held by a build test that poses the suit in every gesture, not by looking at stills.
 - 2026-12-28 — Drunk mode (owyn-wkk.49): off by default, not tied to a room (Owyn). Neither TTS engine can slur, so the server bends only the TTS input and, on ElevenLabs, lowers stability and speed; captions and every check keep the clean text. Upset visitors get a sober turn.
+- 2026-12-28 — Wardrobe polish (owyn-jkn): long hair below the chin follows the chest, not the head; under a hat the front of the crown's long strands are left out; the low tier's clown wig is cut into fibres like the other low-tier cards.
+  Painting the beard under face paint is a setting, off by default, until Owyn has looked (he approved the clown as it was).

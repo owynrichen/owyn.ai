@@ -372,6 +372,8 @@ uniform vec4 longCurl; // diameter (m), pitch (m), clump, frizz
 uniform vec2 longMore; // volume, segments
 uniform float longStretch; // the ribbon's segments over the ones drawn
 uniform float longWide; // width factor: fewer strands are drawn thicker
+uniform mat4 hairChest;
+uniform float longEyeY; // m
 ${WIND_GLSL}
 attribute vec3 lRoot;
 attribute vec4 lInfo; // guide, length (m), curl, random
@@ -431,6 +433,12 @@ off += outN * max(-dot(off, outN) - room, 0.0) * longSmooth(0.0, 0.12, strandS);
 vec3 strandPm = guide + off;
 vec3 strandD = tang + (upV * -sin(th) + sideV * cos(th)) * (6.2832 * radius / pitch);
 vec3 strandP = strandPm / longUnit;
+// below the chin it lies on his chest and shoulders, and stays there when the head turns
+float onChest = smoothstep(0.11, 0.23, longEyeY - guide.y);
+if (onChest > 0.0) {
+  strandP = mix(strandP, (hairChest * vec4(strandP, 1.0)).xyz, onChest);
+  strandD = mix(strandD, mat3(hairChest) * strandD, onChest);
+}
 if (hairGain > 0.0) {
   HairWindFrame hf = hairWindFrame(modelMatrix, strandP, outN);
   float tipW = strandS * strandS * hairGain;
@@ -480,9 +488,13 @@ if (hairTint.w > 0.0) {
 const CARD_CUT = /* glsl */ `
 {
   float x = (vStrandAcross * 0.5 + 0.5) * 9.0;
+  #ifdef LONG_FRIZZY
+    // a clown's coarse fibres cross each other, or the cut would comb them into even rows
+    x = x * 0.55 + 0.45 * sin(vStrandS * 17.0 + vLongSeed * 40.0);
+  #endif
   float cell = floor(x);
   float h = fract(sin(cell * 12.9898 + vLongSeed * 78.233) * 43758.5453);
-  if (abs(fract(x) - 0.5) > 0.36 * (1.0 - 0.5 * vStrandS) || vStrandS > 0.65 + 0.35 * h) discard;
+  if (abs(fract(x) - 0.5) > CARD_FILL * (1.0 - 0.5 * vStrandS) || vStrandS > 0.65 + 0.35 * h) discard;
   diffuseColor.rgb *= 0.8 + 0.4 * h;
 }
 `;
@@ -535,10 +547,11 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     longMore: { value: new THREE.Vector2(1, tier.segments) },
     longStretch: { value: 1 },
     longWide: { value: 1 },
+    longEyeY: { value: hair.eye[1]! },
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide });
   mat.name = 'long-hair';
-  mat.defines = { LONG_POINTS: K };
+  mat.defines = { LONG_POINTS: K, CARD_FILL: style === 'clown' ? '0.4' : '0.36', ...(style === 'clown' ? { LONG_FRIZZY: 1 } : {}) };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);
     sh.vertexShader = sh.vertexShader
@@ -554,7 +567,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => `owyn-long-hair-4-${K}-${tier.cards}`;
+  mat.customProgramCacheKey = () => `owyn-long-hair-5-${K}-${tier.cards}-${style === 'clown'}`;
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';
@@ -607,7 +620,12 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       }
       infoAttr.needsUpdate = true;
       const [ex, ey, ez] = hair.eye as [number, number, number];
-      hair.roots.forEach((s, i) => (grown.array[i] = grownAt(l, s.p.x - ex, s.p.y - ey, s.p.z - ez)));
+      // under a hat's crown the front's hair stays inside it: from there it would stick out over the brim
+      const under = (x: number, y: number, z: number) => !!hat && z > -0.06 && hat[0]! * x + hat[1]! * y + hat[2]! * z > hat[3]! - 0.014;
+      hair.roots.forEach((s, i) => {
+        const [x, y, z] = [s.p.x - ex, s.p.y - ey, s.p.z - ez];
+        grown.array[i] = under(x, y, z) ? 0 : grownAt(l, x, y, z);
+      });
       grown.needsUpdate = true;
     },
     dispose() {

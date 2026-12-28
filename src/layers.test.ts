@@ -9,7 +9,7 @@ const lips = { x: 28, y: -66 };
 describe('defaults', () => {
   test('an explicit value wins (0 too), then the outfit, then the room', () => {
     expect(chooseLayers({}, 'tshirt', null)).toEqual(NO_LAYERS);
-    expect(chooseLayers({}, 'clown', 'circus')).toMatchObject({ facepaint: 1, rednose: 0.7, soot: 0 });
+    expect(chooseLayers({}, 'clown', 'circus')).toMatchObject({ facepaint: 1, rednose: 0.7, soot: 0, paintbeard: 0 });
     expect(chooseLayers({}, 'bridge', 'bridge').soot).toBeGreaterThan(0);
     expect(chooseLayers({}, 'suit', 'bridge').soot).toBe(ROOM_LAYERS.bridge!.soot);
     expect(chooseLayers({ soot: 0, facepaint: 2 }, 'bridge', 'bridge')).toMatchObject({ soot: 0, facepaint: 1 });

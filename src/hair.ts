@@ -137,6 +137,10 @@ export const setGrease = (v: number) => void (hairGrease.value = v);
 /** face paint over the stubble (src/layers.ts) */
 export const hairPaint = { value: 0 };
 export const setHairPaint = (v: number) => void (hairPaint.value = v);
+/** the paint taken onto the beard's tips: how much, the paint's mask (src/layers.ts), and the eyes' midpoint and distance */
+export const beardPaint = { hairBeardPaint: { value: 0 }, hairPaintMap: { value: null as THREE.Texture | null }, hairPaintFrame: { value: new THREE.Vector4(0, 0, 0, 1) } };
+/** what of long hair hangs below the chin stays with the chest: the chest's movement as the head sees it */
+export const hairChest = { value: new THREE.Matrix4() };
 
 let look: HairLook = { ...HAIR_LOOK };
 let lookVersion = 0;
@@ -165,6 +169,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairSoft: { value: 0 },
     hairGrease,
     hairPaint,
+    ...beardPaint,
+    hairChest,
     hairSpec: { value: 0.35 }, // Marschner R/TT/TRT gain (Owyn: matte-ish, not glossy)
     hairScatter: { value: 1 }, // multiple-scattering diffuse gain
     hairFlowMix: { value: 0.25 }, // share of the card's own tangent in the shading tangent (the rest: flow field)
@@ -443,7 +449,8 @@ const WIG_LOOK: Partial<HairLook> = { hairLength: 30, hairTop: 0.75, hairSides: 
 const CLOWN_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
   high: { strands: 9000, segments: 40, guides: 340, points: 16, width: 0.0013, cards: false },
   mid: { strands: 4500, segments: 28, guides: 260, points: 12, width: 0.0022, cards: false },
-  low: { strands: 1800, segments: 14, guides: 220, points: 10, width: 0.006, cards: false },
+  // (ribbons cut into strands by the fragment shader: as few triangles, without the flat zigzag)
+  low: { strands: 2000, segments: 18, guides: 220, points: 12, width: 0.0095, cards: true },
 };
 
 /** The wig's own base over the scalp, so no skin or painted hair shows between its strands. */
@@ -459,10 +466,23 @@ function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null
     // (the maps also mark a few points inside the mouth)
     on[i] = scalp.getX(i) > 0.5 && !(pos.getY(i) <= mid.y && pos.getZ(i) >= mid.z) ? 1 : 0;
   }
+  // the scalp's edge follows its triangles in steps: evened over the neighbours, the cut runs smoothly between them
+  for (let pass = 0; pass < 8; pass++) {
+    const sum = new Float32Array(n), of = new Float32Array(n);
+    for (let t = 0; t < idx.count; t += 3)
+      for (let k = 0; k < 3; k++) {
+        const a = idx.getX(t + k), b = idx.getX(t + ((k + 1) % 3));
+        sum[a]! += on[b]!;
+        sum[b]! += on[a]!;
+        of[a]!++;
+        of[b]!++;
+      }
+    for (let i = 0; i < n; i++) if (of[i]) on[i] = (on[i]! + sum[i]! / of[i]!) / 2;
+  }
   const tris: number[] = [];
   for (let t = 0; t < idx.count; t += 3) {
     const tri = [0, 1, 2].map((k) => idx.getX(t + k));
-    if (tri.some((i) => on[i])) tris.push(...tri);
+    if (tri.some((i) => on[i]! > 0.3)) tris.push(...tri);
   }
   const geo = new THREE.BufferGeometry().setIndex(tris);
   geo.setAttribute('position', new THREE.BufferAttribute(at, 3));
@@ -477,7 +497,7 @@ function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null
   // an even edge: cut between the scalp's points and the face's
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wigOn;\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvWigOn = wigOn;\nvWigAt = position * ${unit.toFixed(8)};`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <alphatest_fragment>', `if (vWigOn < 0.6) discard;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <alphatest_fragment>', `if (vWigOn < 0.55) discard;
 // rows of small curls, so it reads as hair where it shows between the locks
 vec3 q = vWigAt * 900.0 + 1.6 * sin(vWigAt.zxy * 500.0);
 diffuseColor.rgb *= 0.8 + 0.35 * sin(q.x) * sin(q.y) * sin(q.z) + 0.2 * sin(q.y * 2.3 + q.x);`);

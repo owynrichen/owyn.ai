@@ -1,3 +1,4 @@
+import { MASK } from './layers';
 import { HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
 import * as THREE from 'three';
 import { beardAt, greyAt, greyHair, PLACE, placeVertices, smooth, type HairLook } from './hairlook';
@@ -672,19 +673,19 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\n${STRAND_VERTEX_PARS}`)
-      .replace('#include <beginnormal_vertex>', STRAND_VERTEX)
+      .replace('#include <common>', `#include <common>\n${STRAND_VERTEX_PARS}\n${BEARD_PAINT_PARS}`)
+      .replace('#include <beginnormal_vertex>', STRAND_VERTEX + BEARD_PAINT_VERTEX)
       .replace('#include <begin_vertex>', 'vec3 transformed = strandP;')
       .replace('#include <project_vertex>', STRAND_PROJECT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${STRAND_FRAGMENT_PARS}`)
-      .replace('#include <alphatest_fragment>', STRAND_COLOUR + STRAND_COVERAGE)
+      .replace('#include <common>', `#include <common>\nflat varying vec4 vBeardPaint;\n${STRAND_FRAGMENT_PARS}`)
+      .replace('#include <alphatest_fragment>', STRAND_COLOUR + 'diffuseColor.rgb = mix(diffuseColor.rgb, vBeardPaint.rgb, vBeardPaint.a * smoothstep(0.05, 0.6, vStrandS));\n' + STRAND_COVERAGE)
       .replace('#include <normal_fragment_begin>', STRAND_NORMAL)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${STRAND_DIRECT}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => 'owyn-strands-7';
+  mat.customProgramCacheKey = () => 'owyn-strands-8';
 
   const mesh = new THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>(geos.high, mat);
   mesh.name = name;
@@ -994,6 +995,24 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vStrandS = strandS;
 }
 gl_Position = sMod.y <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
+`;
+
+/** The clown's paint on the beard and moustache under it (src/layers.ts, the same mask as the skin's). */
+const BEARD_PAINT_PARS = /* glsl */ `
+uniform float hairBeardPaint;
+uniform sampler2D hairPaintMap;
+uniform vec4 hairPaintFrame; // the eyes' midpoint, their distance
+flat varying vec4 vBeardPaint;
+`;
+const BEARD_PAINT_VERTEX = /* glsl */ `
+vBeardPaint = vec4(0.0);
+if (hairBeardPaint > 0.0 && sLook.z < 1.5) {
+  vec3 mm = (rA + strandB * vec3(sBary, 0.0) - hairPaintFrame.xyz) / hairPaintFrame.w * 60.0;
+  vec4 paint = textureLod(hairPaintMap, vec2((mm.x + ${MASK.x.toFixed(1)}) / ${(2 * MASK.x).toFixed(1)}, (mm.y - ${MASK.low.toFixed(1)}) / ${(MASK.high - MASK.low).toFixed(1)}), 0.0);
+  vec3 c = mix(vec3(0.78, 0.77, 0.73), vec3(0.02, 0.07, 0.5), paint.a);
+  c = mix(mix(c, vec3(0.55, 0.008, 0.012), paint.g), vec3(0.008), paint.b);
+  vBeardPaint = vec4(c, hairBeardPaint * smoothstep(-62.0, -40.0, mm.z) * max(paint.r, max(paint.g, max(paint.b, paint.a))));
+}
 `;
 
 export const STRAND_FRAGMENT_PARS = /* glsl */ `

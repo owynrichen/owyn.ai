@@ -325,7 +325,15 @@ export function garments(f: Fit): Record<string, Part[]> {
     const round = (lift: number, spread: number, turn: number) =>
       loop.map((p, i) => outside(add(p, add(mul(norm([p[0] - cx, 0, p[2] + 95]), spread + 3 * Math.sin((i / loop.length) * 9 + turn)), [0, lift + 4 * Math.sin((i / loop.length) * 2 * Math.PI * 2 + turn), 0])), 15));
     const folds = (turn: number) => (t: number) => 11.5 + 3 * Math.sin(t * 19 + turn) + 1.5 * Math.sin(t * 47 + 2 * turn);
-    const wraps = merge(tube(round(8, 9, 0), folds(0), 12, true), tube(round(-9, 17, 2.2), folds(2), 12, true));
+    // ribbed knit: the ridges run along each wrap
+    const ribbed = (path: V[], r: (t: number) => number): Mesh => {
+      const sides = 36, m = tube(path, r, sides, true);
+      return offset(m, (p) => {
+        const i = m.P.indexOf(p), around = (i % sides) / sides;
+        return 1.3 * Math.abs(Math.sin(Math.PI * around * 12)) - 0.65;
+      }, 0);
+    };
+    const wraps = merge(ribbed(round(8, 9, 0), folds(0)), ribbed(round(-9, 17, 2.2), folds(2)));
     const fringe = (x: number, y: number, half: number) => merge(...Array.from({ length: 9 }, (_, i) => {
       const at = x + half * (i / 4 - 1);
       return tube([on(outer.body, outer.n, at, y + 2, 14), on(outer.body, outer.n, at + 1.5 * Math.sin(i * 2.3), y - 20, 13)], 1.8, 5);
@@ -344,7 +352,18 @@ export function garments(f: Fit): Record<string, Part[]> {
       }),
       F: m.F,
     });
-    out['scarf'] = [part('knit:scarf', off(merge(bumpy(split(wraps), 1.1, 0.5), end(17, 46, -385, 12), end(-16, -30, -318, 12), fringe(46, -385, 25), fringe(-30, -318, 25))), '#77705f', 1)];
+    // where the two ends come out from under the wraps, tied once
+    const tie = tube([[-30, -200, 0], [-8, -214, 8], [16, -212, 6], [30, -196, 0]].map(([x, y, lift]) => on(outer.body, outer.n, x!, y!, 17 + lift!)), (t) => 9 + 7 * Math.sin(Math.PI * t), 16);
+    const all = off(merge(wraps, tie, end(17, 46, -385, 12), end(-16, -30, -318, 12), fringe(46, -385, 25), fringe(-30, -318, 25)));
+    // stripes: two bands near the foot of each end, and one round each wrap at intervals
+    const striped = (t: [number, number, number]) => {
+      const [x, y] = [0, 1].map((k) => (all.P[t[0]]![k]! + all.P[t[1]]![k]! + all.P[t[2]]![k]!) / 3) as [number, number];
+      const foot = x - cx > 0 ? -385 : -318;
+      if (y < -232) return (y > foot + 14 && y < foot + 26) || (y > foot + 36 && y < foot + 42);
+      return Math.sin((x - cx) * 0.085 + y * 0.03) > 0.86;
+    };
+    const cut = (keep: boolean) => compact({ P: all.P, F: all.F.filter((t) => striped(t) === keep) });
+    out['scarf'] = [part('knit:scarf', cut(false), '#8a8069', 1), part('knit:scarf-stripes', cut(true), '#5e2f2a', 1)];
   }
   // ---- period: the black doublet and its white falling band
   {

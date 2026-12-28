@@ -38,10 +38,11 @@ outfit and room are told to the server as ids ([session protocol](../architectur
 
 ## Overlays: face paint and dirt
 
-Settings `facepaint`, `rednose`, `soot`, `sweat`, `greasyhair`, `clothesgrime` (0 to 1, in the Settings menu, the URL
+Settings `facepaint`, `rednose`, `soot`, `sweat`, `greasyhair`, `clothesgrime`, `paintbeard` (0 to 1, in the Settings menu, the URL
 and the scene editor's Wardrobe section). Each is: the explicit value (0 too), else the outfit's (`layers` in
 `config/wardrobe.json`), else the room's (`roomLayers`), else nothing. The clown outfit brings paint and nose; the worn
-layers and the bridge room bring soot, sweat, greasy hair and grime. How they are drawn:
+layers and the bridge room bring soot, sweat, greasy hair and grime. `paintbeard` (the paint taken onto the beard's tips)
+is off unless asked for: nothing brings it. How they are drawn:
 [client, skin overlays](../architecture/client.md#skin-overlays-srclayersts).
 
 ## The clown
@@ -204,11 +205,11 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
 ## Limits
 
 - Garments are shapes over a generic torso: stiff folds. Sleeves reach the wrists, except the plain T-shirt's.
-- Long hair leaves a few strays at a hat's brim, and the scarf is still simple.
+- Under a hat the long hair of the front of the crown is not drawn; a few short ends can still show at the sides of a rim.
 - A tie ends above any belt line. Below the chest, outfits are plain (no belt, pockets or buttons).
-- A wig's lower curls don't follow the chest when the head turns far.
-- Clown: the beard stays (the paint covers the stubble's shade on the skin, not the hairs); the wig's cap shows as a
-  jagged edge at the hairline; the low tier's wig is coarse ribbons.
+- Long hair below the chin moves with the chest, not the head; it doesn't collide with the clothes as it does.
+- Clown: the beard's hairs stay dark over the paint unless **Paint on the beard** is turned up; the wig cap's edge at the
+  hairline still waves a little; the low tier's curls are coarser than the other tiers'.
 - The hands have no dirt under the nails of their own; the soot overlay covers them as it does the neck.
 - Watches and earrings are not built; a new accessory is a new slot in `config/wardrobe.json` and `headitems.ts`.
 - The CI realism check measures the head with the plain room, so with no wardrobe. It takes heads from `public/models/`

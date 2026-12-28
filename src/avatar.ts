@@ -24,7 +24,7 @@ import { measureNeck } from './orbit-frame';
 import { fetchBody, HANDS, joinBody, neckRing, parseBody, poseBody, skinHead, stillRing, type BodyParts } from './body';
 import { clothGrime, clownNose, fillMasks, grimy, layerUniforms, NO_LAYERS, noseTip, setSkinLayers, skinLayered, type Layers } from './layers';
 import { mouthPlace } from './wrinkles';
-import { setGrease, setHairPaint, type WigLook } from './hair';
+import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { ArmRig, type V } from './arms';
 import { Gestures, type GestureInput } from './gesture';
@@ -408,6 +408,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const tip = noseTip(head, frame.eyeMid, frame.ipd);
     // the lips' front is a little behind the nose's tip
     fillMasks(layerU, { ...lips, z: ((tip.z - frame.eyeMid.z) / frame.ipd) * 60 - 16 });
+    beardPaint.hairPaintMap.value = layerU.layerPaint.value;
+    beardPaint.hairPaintFrame.value.set(frame.eyeMid.x, frame.eyeMid.y, frame.eyeMid.z, frame.ipd);
   }
 
   function dropBody() {
@@ -939,6 +941,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // what a hat or a wig covers, followed with the head
     if (headHair) {
       headBone.updateWorldMatrix(true, false);
+      // what the chest (the neck bone's parent) has moved, as the head's hair sees it; the shirt's matrix is the head's at rest
+      const chest = body?.neck.parent as THREE.Bone | undefined;
+      const headMesh = chest ? model.getObjectByName('head') : undefined;
+      if (body && chest && headMesh)
+        hairChest.value.copy(headMesh.matrixWorld).invert().multiply(chest.matrixWorld).multiply(body.skeleton.boneInverses[body.skeleton.bones.indexOf(chest)]!).multiply(body.shirt.matrix);
+      else hairChest.value.identity();
       camera.updateMatrixWorld();
       setClip(headHair.uniforms as ClipUniforms, clip, view.multiplyMatrices(camera.matrixWorldInverse, headBone.matrixWorld), eyeMid, unitNow);
     }
@@ -1041,6 +1049,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     setSkinLayers(layerU, l);
     setGrease(l.greasyhair);
     setHairPaint(l.facepaint);
+    beardPaint.hairBeardPaint.value = l.paintbeard * l.facepaint;
     clothGrime.value = l.clothesgrime;
     // the skin shader carries the overlays only when one is on
     if (skinLayered(was) !== skinLayered(l)) applyShading();
