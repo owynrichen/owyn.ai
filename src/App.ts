@@ -27,7 +27,7 @@ import { showCameraOn, showPicture } from './guard';
 import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type SceneChange, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 import { loadPreset, presetForRoom } from './scenedebug/preset';
-import { chooseWear, SLOTS, type Wear } from './wardrobe';
+import { chooseWear, SLOTS, type Wear, framingOf } from './wardrobe';
 import { chooseLayers, LAYER_KEYS } from './layers';
 
 export type Metrics = {
@@ -142,7 +142,7 @@ export function initApp(root: HTMLElement) {
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
     body: store.bool('body') !== false,
-    framing: store.str('framing') === 'waist' ? 'waist' : 'bust',
+    framing: framingOf(store.str('framing')),
   });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
@@ -195,7 +195,7 @@ export function initApp(root: HTMLElement) {
   avatar.setSpin(store.num('spin') ?? 0);
   store.on('orbit', (v) => avatar.setOrbit(v === true));
   store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
-  store.on('framing', (v) => avatar.setFraming(v === 'waist' ? 'waist' : 'bust'));
+  store.on('framing', (v) => avatar.setFraming(framingOf(typeof v === 'string' ? v : null)));
   store.on('head', async () => {
     await avatar.ready;
     const url = headUrl(wantHead(), await modelNames, import.meta.env.DEV);

@@ -34,6 +34,28 @@ void main() {
   gl_FragColor = vec4(sum / ${TAPS}.0, 1.0);
 }`;
 
+/** A plain floor from in front of the camera to the set's back wall, darker toward the walls, with boards. */
+function groundMesh(y: number, { colour, planks, far = 3 }: { colour: string; planks?: boolean; far?: number }) {
+  const material = new THREE.ShaderMaterial({
+    uniforms: { base: { value: new THREE.Color(colour) }, planks: { value: planks ? 1 : 0 }, level: { value: 1 } },
+    vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 base; uniform float planks; uniform float level; varying vec3 vAt;
+      float noise(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+      void main() {
+        float board = floor(vAt.x / 0.14);
+        float run = vAt.z / 1.1 + noise(board) * 7.0;
+        float wood = 0.75 + 0.5 * noise(board * 31.0 + floor(run)) + 0.12 * sin(vAt.x * 260.0 + 3.0 * sin(vAt.z * 7.0 + board));
+        float gap = 1.0 - 0.45 * (step(fract(vAt.x / 0.14), 0.025) + step(fract(run), 0.006));
+        float wall = mix(1.0, 0.45 + 0.55 * smoothstep(-3.0, -1.8, vAt.z), planks);
+        float side = 1.0 - 0.5 * smoothstep(1.2, 3.5, abs(vAt.x));
+        gl_FragColor = vec4(base * mix(1.0, wood * gap, planks) * wall * side * level, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 4 + far).rotateX(-Math.PI / 2).translate(0, 0, (4 - far) / 2), material);
+  mesh.position.y = y - 0.015; // under what the bake has of its floor
+  return mesh;
+}
+
 const target = () => {
   const t = new THREE.WebGLRenderTarget(1, 1, { colorSpace: THREE.SRGBColorSpace });
   return t;
@@ -51,6 +73,7 @@ export class RoomView {
   private fire: Fire | null = null;
   private glow = { value: 0 };
   private show: Show | null = null;
+  private ground: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
 
   /** `blur`: disk radius in degrees; `scale`: of the drawing buffer */
   constructor(
@@ -59,6 +82,9 @@ export class RoomView {
     private scale = 0.5,
     fire?: [number, number, number],
     show?: boolean,
+    /** the set's floor (metres from the eyes), and one to draw where the bake has none */
+    private floor = 0,
+    ground?: { colour: string; planks?: boolean; far?: number },
   ) {
     // the atlas is already tone mapped
     this.material = new THREE.MeshBasicMaterial({ map: model.atlas, side: THREE.DoubleSide });
@@ -66,6 +92,10 @@ export class RoomView {
       if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = this.material;
     });
     this.scene.add(model.scene);
+    if (ground) {
+      this.ground = groundMesh(floor, ground);
+      this.scene.add(this.ground);
+    }
     if (fire) {
       this.fire = new Fire(fire);
       this.scene.add(this.fire.group);
@@ -92,12 +122,16 @@ export class RoomView {
   /** the `roomlight` setting */
   dim(level: number) {
     this.material.color.setScalar(level);
+    if (this.ground) this.ground.material.uniforms.level!.value = level;
     this.show?.dim(level);
   }
 
   /** `eye`: the world point between his eyes, the room's origin; `still`: reduced motion */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, eye: THREE.Vector3, time = 0, still = false) {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, eye: THREE.Vector3, time = 0, still = false, stand: number | null = null) {
     this.scene.position.copy(eye);
+    // head to foot, he stands on the set's floor
+    if (stand !== null) this.scene.position.y += stand - this.floor;
+    if (this.ground) this.ground.visible = stand !== null;
     renderer.getDrawingBufferSize(this.size);
     const w = Math.max(1, Math.round(this.size.x * this.scale)), h = Math.max(1, Math.round(this.size.y * this.scale));
     if (this.sharp.width !== w || this.sharp.height !== h) {
@@ -129,6 +163,7 @@ export class RoomView {
     this.fire?.dispose();
     this.show?.group.removeFromParent();
     this.show?.dispose();
+    this.ground?.material.dispose();
     this.scene.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     this.material.map!.dispose();
     this.material.dispose();

@@ -2,9 +2,13 @@
 // src/wear.ts puts it on him.
 import catalogue from '../config/wardrobe.json';
 
+/** how much of him is in the picture (src/avatar.ts) */
+export type Framing = 'bust' | 'waist' | 'knees' | 'full';
+export const framingOf = (v: string | null | undefined): Framing => (v === 'waist' || v === 'knees' || v === 'full' ? v : 'bust');
+
 export type Slot = 'outfit' | 'hat' | 'glasses' | 'wig';
 export type Wear = Record<Slot, string>;
-export type Outfit = { label: string; parts: string[]; hideShirt?: boolean; /** what goes with it unless chosen */ wear?: Partial<Wear> };
+export type Outfit = { label: string; parts: string[]; /** trousers and shoes: shown when the framing reaches them */ lower: string[]; hideShirt?: boolean; /** what goes with it unless chosen */ wear?: Partial<Wear> };
 export type Wig = { label: string; melanin?: number[]; colour?: string; style?: string };
 
 export const OUTFITS = catalogue.outfit as Record<string, Outfit>;

@@ -1,14 +1,14 @@
 {
   "outfit": {
-    "tshirt": { "label": "T-shirt", "parts": [] },
-    "casual": { "label": "Casual: denim overshirt over the T-shirt", "parts": ["overshirt"] },
-    "suit": { "label": "Suit and tie", "parts": ["shirt-dress", "tie", "jacket-suit"], "hideShirt": true },
-    "suit-open": { "label": "Suit, open collar", "parts": ["shirt-open", "jacket-suit"], "hideShirt": true },
-    "flight": { "label": "Leather flight jacket", "parts": ["jacket-flight"] },
-    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"], "hideShirt": true, "layers": { "soot": 1, "sweat": 0.5, "greasyhair": 1, "clothesgrime": 1 } },
-    "doublet": { "label": "Black doublet and white falling band", "parts": ["doublet", "falling-band"], "hideShirt": true },
-    "royal": { "label": "State portrait: coat and ermine mantle", "parts": ["coat-royal", "mantle-ermine"], "hideShirt": true },
-    "clown": { "label": "Clown: polka-dot suit, ruff, wig, face paint and red nose", "parts": ["clown-suit", "clown-ruff"], "hideShirt": true, "wear": { "wig": "clown" }, "layers": { "facepaint": 1, "rednose": 0.7 } }
+    "tshirt": { "label": "T-shirt", "parts": [], "lower": ["jeans", "sneakers"] },
+    "casual": { "label": "Casual: denim overshirt over the T-shirt", "parts": ["overshirt"], "lower": ["chinos", "boots-brown"] },
+    "suit": { "label": "Suit and tie", "parts": ["shirt-dress", "tie", "jacket-suit"], "lower": ["trousers-suit", "shoes-oxford"], "hideShirt": true },
+    "suit-open": { "label": "Suit, open collar", "parts": ["shirt-open", "jacket-suit"], "lower": ["trousers-suit", "shoes-oxford"], "hideShirt": true },
+    "flight": { "label": "Leather flight jacket", "parts": ["jacket-flight"], "lower": ["trousers-flight", "boots-black"] },
+    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"], "lower": ["jeans-worn", "boots-worn"], "hideShirt": true, "layers": { "soot": 1, "sweat": 0.5, "greasyhair": 1, "clothesgrime": 1 } },
+    "doublet": { "label": "Black doublet and white falling band", "parts": ["doublet", "falling-band"], "lower": ["breeches-doublet", "shoes-period"], "hideShirt": true },
+    "royal": { "label": "State portrait: coat and ermine mantle", "parts": ["coat-royal", "mantle-ermine"], "lower": ["breeches-royal", "coat-royal-skirt", "shoes-buckle"], "hideShirt": true },
+    "clown": { "label": "Clown: polka-dot suit, ruff, wig, face paint and red nose", "parts": ["clown-suit", "clown-ruff"], "lower": ["trousers-clown", "shoes-clown"], "hideShirt": true, "wear": { "wig": "clown" }, "layers": { "facepaint": 1, "rednose": 0.7 } }
   },
   "hat": {
     "none": { "label": "No hat" },

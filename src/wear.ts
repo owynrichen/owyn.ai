@@ -8,10 +8,11 @@ import { asset } from './assets';
 import type { BodyParts } from './body';
 import type { Clip } from './hairclip';
 import { grimy } from './layers';
+import { LEG_BONES } from './legs';
 import { OUTFITS, type Wear } from './wardrobe';
 
-export type Piece = { name: string; scene: THREE.Object3D; garment: boolean };
-export type Extras = { eyeMid: number[]; unit: number; ringMean?: number[]; clip?: Clip };
+export type Piece = { name: string; scene: THREE.Object3D; garment: boolean; /** skinned to the legs' bones (src/legs.ts) */ lower?: boolean };
+export type Extras = { eyeMid: number[]; unit: number; ringMean?: number[]; clip?: Clip; floor?: number };
 
 export const pieceUrl = (name: string) => `/models/wardrobe/${name}.glb`;
 const files = new Map<string, Promise<ArrayBuffer>>();
@@ -29,15 +30,16 @@ const fetchPiece = (name: string) => {
 };
 
 /** Fresh copies of everything `wear` needs; garments only with a body to hang them on. A piece that fails to load is left out. */
-export async function loadPieces(wear: Wear, body: boolean): Promise<Piece[]> {
-  const garments = body ? OUTFITS[wear.outfit]!.parts : [];
+export async function loadPieces(wear: Wear, body: boolean, legs = false): Promise<Piece[]> {
+  const lower = body && legs ? OUTFITS[wear.outfit]!.lower : [];
+  const garments = body ? [...OUTFITS[wear.outfit]!.parts, ...lower] : [];
   const names = [...garments, ...[wear.hat, wear.glasses].filter((n) => n !== 'none')];
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const loaded = await Promise.all(
     names.map(async (name, i) => {
       try {
         const data = await fetchPiece(name);
-        return { name, scene: (await loader.parseAsync(data.slice(0), '')).scene, garment: i < garments.length };
+        return { name, scene: (await loader.parseAsync(data.slice(0), '')).scene, garment: i < garments.length, lower: lower.includes(name) };
       } catch (err) {
         console.info(`wardrobe: ${name}:`, (err as Error)?.message ?? err);
         return null;
@@ -150,7 +152,7 @@ function floats(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, mat
  * Hangs a garment on the body as it was joined to this head (at rest): moved by the difference between this head's neck
  * edge and the one it was built on, then skinned to the body's bones by name.
  */
-export function hangGarment(piece: Piece, body: BodyParts, head: THREE.SkinnedMesh, ringMean: THREE.Vector3): THREE.Group {
+export function hangGarment(piece: Piece, body: Pick<BodyParts, 'skeleton'>, head: THREE.SkinnedMesh, ringMean: THREE.Vector3): THREE.Group {
   const out = new THREE.Group(), v = new THREE.Vector3();
   out.name = piece.name;
   const built = extrasOf(piece).ringMean;
@@ -183,6 +185,21 @@ export function hangGarment(piece: Piece, body: BodyParts, head: THREE.SkinnedMe
     to.bind(body.skeleton, head.matrixWorld.clone());
   });
   return out;
+}
+
+/** Where a lower piece's bones are on this head at rest, in LEG_BONES' order (the same shift as hangGarment's). */
+export function legJoints(piece: Piece, ringMean: THREE.Vector3): THREE.Vector3[] {
+  const built = extrasOf(piece).ringMean;
+  const shift = built ? ringMean.clone().sub(new THREE.Vector3(...(built as [number, number, number]))) : new THREE.Vector3();
+  piece.scene.updateMatrixWorld(true);
+  return LEG_BONES.map((name) => piece.scene.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).add(shift));
+}
+
+/** Trousers come in two levels of detail: meshes named `*_hi` for the high tier, `*_lo` for the others. */
+export function showDetail(root: THREE.Object3D, high: boolean) {
+  root.traverse((o) => {
+    if (/_(hi|lo)$/.test(o.name)) o.visible = o.name.endsWith('_hi') === high;
+  });
 }
 
 /** A hat or glasses in the head's space at rest (the head bone's), moved and scaled to this head's eyes. */

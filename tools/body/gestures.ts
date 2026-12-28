@@ -68,11 +68,15 @@ function speech(text: string): Viseme[] {
     }
   return track;
 }
-for (const [name, query] of [['talk-tshirt', 'outfit=tshirt'], ['talk-casual', 'outfit=casual'], ['talk-suit', 'outfit=suit']] as const) {
+for (const [name, query] of [
+  ['talk-tshirt', 'framing=waist&outfit=tshirt'], ['talk-casual', 'framing=waist&outfit=casual'], ['talk-suit', 'framing=waist&outfit=suit'],
+  // head to foot: the weight shifting, the feet on the room's floor
+  ['full-casual', 'framing=full&scene=musicstudio'], ['full-suit', 'framing=full&scene=study'], ['full-royal', 'framing=full&scene=royal'], ['full-clown', 'framing=full&scene=circus'],
+] as const) {
   if (only.length && !only.some((o) => name.startsWith(o) || o === 'video')) continue;
   const context = await browser.newContext({ viewport: { width: 720, height: 880 }, recordVideo: { dir: out, size: { width: 720, height: 880 } } });
   const page = await context.newPage();
-  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin&framing=waist&${query}`);
+  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin&${query}`);
   await page.waitForFunction(() => /body on/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 60000 });
   await page.addStyleTag({ content: 'body *:not(:has(.avatar-canvas)):not(.avatar-canvas){visibility:hidden!important}' });
   await page.waitForTimeout(2000);

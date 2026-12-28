@@ -1,6 +1,6 @@
 # Upper body and how it moves (spec)
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), and generic **arms and hands with rule-driven gestures**
 ([section 16](#16-arms-and-hands-as-built)); the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
@@ -468,3 +468,28 @@ the scan and move the arm and finger joints to his lengths in `body_build.py` (t
 nothing changes there); (2) set nail length and crease places from the photos in `body_arms.py`; (3) rebuild the body and
 the [wardrobe](wardrobe.md#a-new-head-or-body), and look at `tools/body/gestures.ts`. Gesture clips tracked from his video
 (section 8) replace the hand-made poses.
+
+## 17. Legs and feet, as built
+
+owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outfit"). Still the **generic** body.
+
+- **The form:** `tools/blender/body_base.py` with `PART = "legs"` keeps the MPFB2 body below 1.12 m, feet and all, without
+  arms (`source/body-owyn-legs.npz` on the share). `tools/blender/legs_build.py <share root>` (on the Mac, seconds) places it with
+  the head's edge and shoulder widening exactly as `body_build.py` places the trunk, swings the generic body's spread legs in until
+  the ankles are 128 face mm either side of the middle, turns the toes out 6 degrees, and writes `tools/wardrobe/legs-form.glb`
+  with seven bones (hips; thigh, shin and foot each side).
+- **Never shown.** Every outfit has trousers and shoes, so the form is only what they are drafted on
+  ([wardrobe](wardrobe.md#below-the-waist)); the page downloads no legs of skin. The soles' underside is about 1,646 face mm
+  below the eyes: the floor.
+- **Standing** (`src/legs.ts`): every 7 to 16 s his weight moves to one leg, or back to both, over 2 s: the hips go up to 14 mm
+  sideways, the hip over the standing leg a little higher, the knees give (two-bone IK) and the feet do not move. The upper body and
+  head are carried along as one, so gestures and eye contact are unchanged. Reduced motion and posed tests stand still.
+- **Contact shadow:** a soft blob under each shoe and a fainter one round both; there is no cast shadow below the head (the shadow
+  map stays fitted to it).
+- **Budget:** trousers about 16,000 to 21,000 triangles on the high tier and 4,000 to 8,000 on mid and low (`*_hi`, `*_lo`),
+  shoes about 5,500 for all tiers; 130 to 210 KB for one outfit's lower pieces, fetched only when the framing is wider than
+  head and shoulders.
+
+**Refitting to him.** With the body scan of [section 11](#11-capture-instructions) taken head to foot: wrap the form to the scan in
+`legs_build.py` (or take his leg lengths and girths there), run it, then `npx tsx tools/wardrobe/build.ts`. Trousers, stockings and
+shoes are drafted from the form's surface and joints.

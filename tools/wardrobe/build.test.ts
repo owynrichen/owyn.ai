@@ -13,7 +13,7 @@ import { measured, sheets } from './suit.ts';
 import { through } from './through.ts';
 
 const out = mkdtempSync(join(tmpdir(), 'wardrobe-'));
-const names = [...new Set([...Object.values(OUTFITS).flatMap((o) => o.parts), ...Object.keys(HATS), ...Object.keys(GLASSES)])].filter((n) => n !== 'none');
+const names = [...new Set([...Object.values(OUTFITS).flatMap((o) => [...o.parts, ...o.lower]), ...Object.keys(HATS), ...Object.keys(GLASSES)])].filter((n) => n !== 'none');
 const gltf = (file: string) => {
   const b = readFileSync(file);
   return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()) as { accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[]; scenes: { extras: { eyeMid: number[]; unit: number } }[]; skins?: unknown[] };
@@ -46,6 +46,32 @@ describe('wardrobe build', () => {
     const meshes = await Promise.all(['shirt-flannel', 'shirt-dress'].map((n) => loadMeshes(join(out, `${n}.raw.glb`))));
     for (const m of meshes) for (const mesh of m.values()) expect(new Box3().setFromObject(mesh).getSize(new Vector3()).x).toBeLessThan(0.3);
   }, 300_000);
+
+  test('every outfit has trousers and shoes that stand on the floor', async () => {
+    const span = async (name: string) => {
+      const meshes = await loadMeshes(join(out, `${name}.raw.glb`));
+      const { eyeMid, unit, floor } = gltf(join(out, `${name}.raw.glb`)).scenes[0]!.extras as { eyeMid: number[]; unit: number; floor: number };
+      let low = Infinity, high = -Infinity;
+      for (const m of meshes.values()) {
+        const at = worldPos(m);
+        for (let i = 1; i < at.length; i += 3) {
+          const y = (at[i]! - eyeMid[1]!) / unit;
+          [low, high] = [Math.min(low, y), Math.max(high, y)];
+        }
+      }
+      return { low, high, floor };
+    };
+    for (const [id, o] of Object.entries(OUTFITS)) {
+      expect(o.lower.length, id).toBeGreaterThanOrEqual(2);
+      const shoes = await span(o.lower.at(-1)!);
+      expect(shoes.low - shoes.floor, id).toBeCloseTo(0, 0);
+      const cloth = await span(o.lower[0]!);
+      // the legs come down to the shoes or to the stockings' ankles, and up to the waist
+      expect(cloth.low, id).toBeGreaterThan(cloth.floor + 40);
+      expect(cloth.low, id).toBeLessThan(shoes.high);
+      expect(cloth.high, id).toBeGreaterThan(-610);
+    }
+  }, 120_000);
 
   test('no face key brings brows, lashes or skin through a lens', async () => {
     const meshes = await loadMeshes('public/models/head.glb');

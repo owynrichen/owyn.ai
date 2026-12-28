@@ -4,6 +4,7 @@
 import { BONES, type fit, type V } from './fit.ts';
 import { add, clip, cross, dot, ellipsoid, flip, front, grid, len, lerp, merge, mul, normals, norm, rim, smooth, solid, sub, tube, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
+import { WAIST } from './legs.ts';
 
 type Fit = Awaited<ReturnType<typeof fit>>;
 /** builds a part; `weights` gives each point its bones */
@@ -23,8 +24,10 @@ const SHOWS = 13;
 const LAPEL = 74, BREAK = -372, OPEN = 66;
 /** the shoulder seam's end: half width and height; the hem */
 const SHOULDER = { x: 196, y: -188 }, HEM = -665;
-/** where the tie's blade ends */
-const TIE_END = -460;
+/** where the tie's blade ends: its point just over the belt (tools/wardrobe/legs.ts, WAIST) */
+const TIE_END = WAIST - 6;
+/** where the jacket's fronts begin to part under the buttons */
+const QUARTERS = -462;
 /** how far under the jacket the shirt lies, and the tie over the shirt */
 const SHIRT = 9, TIE = 3.5;
 
@@ -160,7 +163,9 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
 
   /** half the opening at a height: nothing where it buttons, wide at the collar */
   const open = (y: number) => OPEN * Math.min(Math.max((y - BREAK) / (-190 - BREAK), 0), 1);
-  const jacketBody = clip(torso, (p) => (p[2] < NECK_Z || p[1] < BREAK ? 100 : Math.abs(p[0] - cx) - open(p[1])));
+  /** below the lower button the fronts part again: the belt and the waistband show there */
+  const quarters = (y: number) => Math.min(Math.max((QUARTERS - y) * 0.3, 0), 46);
+  const jacketBody = clip(torso, (p) => (p[2] < NECK_Z ? 100 : p[1] < BREAK ? Math.abs(p[0] - cx) - quarters(p[1]) + (p[1] > QUARTERS ? 1 : 0) : Math.abs(p[0] - cx) - open(p[1])));
 
   /** a ring round the arm: `t` from the shoulder (0) over the elbow (1) to the wrist (2), `gap` mm off the skin */
   const armRing = (s: number, t: number, gap: number): V[] => {
@@ -289,7 +294,7 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
   // ---- the shirt: its front lies `SHIRT` under the jacket's, the band stands on the neck, the leaves turn down from it
   const inner: Mesh = { P: torso.P.map((p, i) => sub(p, mul(torsoN[i]!, SHIRT))), F: torso.F };
   // (no lower than the tie: below it the jacket is closed)
-  const shirtFront = clip(inner, (p) => (p[2] < -80 ? -1 : Math.min(OPEN + 26 - Math.abs(p[0] - cx), p[1] - TIE_END + 20)));
+  const shirtFront = clip(inner, (p) => (p[2] < -80 ? -1 : Math.min(OPEN + 26 - Math.abs(p[0] - cx), p[1] - WAIST + 30)));
   const innerN = normals(shirtFront);
   const bandSheet = (gap: number) => {
     const round = Array.from({ length: 97 }, (_, i) => gap + ((2 * Math.PI - 2 * gap) * i) / 96);
@@ -317,7 +322,7 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][]): Re
   })();
   const blade = flip(grid(Array.from({ length: 61 }, (_, i) => {
     const t = i / 60, y = knotFoot + 6 + (TIE_END + 2 - knotFoot - 6) * t;
-    const half = 10 + 19 * t ** 0.9, dimple = 2 * Math.exp(-(((knotFoot - y - 14) / 30) ** 2));
+    const half = (10 + 19 * t ** 0.9) * Math.min(1, 0.06 + (1 - t) / 0.08), dimple = 2 * Math.exp(-(((knotFoot - y - 14) / 30) ** 2));
     return Array.from({ length: 13 }, (_, c): V => {
       const u = c / 6 - 1, p = at(shirtFront, innerN, u * half, y);
       // under the knot it comes up to the knot's own depth

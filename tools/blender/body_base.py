@@ -2,6 +2,7 @@
 body_build.py. The trunk ends at the hips; the arms are whole.
 
 g = {"SHARE": ...}; exec(open(f"{SHARE}/scripts/body_base.py").read(), g)
+With g["PART"] = "legs" it keeps the hips, legs and feet instead (no arms), into source/body-owyn-legs.npz for legs_build.py.
 Run with the MPFB2 extension enabled; it works in a scene of its own. Same settings as build_head_a.py, so the cut's points are the head's
 lower edge. Writes source/body-owyn-base2.npz: points, quads and triangles, weights per MPFB bone, joints. Generic: nothing of Owyn
 in it. Removes what it made.
@@ -16,6 +17,8 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService
 
 SHARE = globals().get("SHARE", "Y:/owyn.ai-assets")
 ZCUT, ZLOW = 1.47, 0.85
+LEGS = globals().get("PART") == "legs"
+ZHIPS = 1.12
 HANG = globals().get("HANG", 14)     # degrees the upper arm stays away from the body
 was = bpy.context.window.scene
 own = bpy.data.scenes.new("owyn-arms")
@@ -60,12 +63,18 @@ bm.transform(o.matrix_world)
 dl = bm.verts.layers.deform.verify()
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v[dl].get(gi["body"], 0) <= 0 or v.co.z > ZCUT + 0.05], context="VERTS")
 geom = lambda: bm.verts[:] + bm.edges[:] + bm.faces[:]
-bmesh.ops.bisect_plane(bm, geom=geom(), plane_co=(0, 0, ZCUT), plane_no=(0, 0, 1), clear_outer=True)
+if LEGS:
+    arm = {gi[n] for n in bones if n in gi and n.startswith(("upperarm", "lowerarm", "wrist", "metacarpal", "finger"))}
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if sum(w for g, w in v[dl].items() if g in arm) > .5], context="VERTS")
+    bmesh.ops.bisect_plane(bm, geom=geom(), plane_co=(0, 0, ZHIPS), plane_no=(0, 0, 1), clear_outer=True)
+else:
+    bmesh.ops.bisect_plane(bm, geom=geom(), plane_co=(0, 0, ZCUT), plane_no=(0, 0, 1), clear_outer=True)
 # the hands hang lower than the trunk ends: only the trunk is cut there
 arm = {gi[n] for n in bones if n in gi and n.startswith(("upperarm", "lowerarm", "wrist", "metacarpal", "finger"))}
 limb = {v for v in bm.verts if sum(w for g, w in v[dl].items() if g in arm) > .5}
 trunk = lambda: [g for g in geom() if all(v not in limb for v in (g.verts if hasattr(g, "verts") else [g]))]
-bmesh.ops.bisect_plane(bm, geom=trunk(), plane_co=(0, 0, ZLOW), plane_no=(0, 0, 1), clear_inner=True)
+if not LEGS:
+    bmesh.ops.bisect_plane(bm, geom=trunk(), plane_co=(0, 0, ZLOW), plane_no=(0, 0, 1), clear_inner=True)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
 bm.verts.ensure_lookup_table()
 bm.verts.index_update()
@@ -86,7 +95,7 @@ if other:
     tris = np.array([[v.index for v in f.verts] for f in bm.faces if len(f.verts) == 3]).reshape(-1, 3)
 ring = [v.index for v in bm.verts if abs(v.co.z - ZCUT) < 1e-5 and v.is_boundary]
 bm.free()
-np.savez_compressed(f"{SHARE}/source/body-owyn-base2.npz", P=P, quads=quads, tris=tris, W=W, bones=np.array(bones), ring=np.array(ring),
+np.savez_compressed(f"{SHARE}/source/body-owyn-{'legs' if LEGS else 'base2'}.npz", P=P, quads=quads, tris=tris, W=W, bones=np.array(bones), ring=np.array(ring),
                     joints=np.array([np.r_[joints[b]] for b in bones]))
 bpy.context.window.scene = was
 for x in list(own.collection.all_objects):

@@ -33,6 +33,8 @@ export type SceneDebugHost = {
   /** the room changed (what he wears follows it, src/wardrobe.ts) */
   onRoom?: (id: string | null) => void;
   eyePoint?: () => THREE.Vector3;
+  /** for rooms: the floor he stands on, metres from the eyes (below: negative), when his feet are in the picture */
+  standFloor?: () => number | null;
   onRender?: (fn: () => void) => void;
 };
 
@@ -91,7 +93,7 @@ export class SceneRuntime {
       const room = this.room ? ROOMS[this.room] : null;
       if (room?.fire) this.flickerLights(time);
       if (room?.show) this.colourLights(still ? null : time);
-      this.roomView.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre(), time, still);
+      this.roomView.render(host.renderer, host.scene, host.camera, host.eyePoint?.() ?? this.centre(), time, still, host.standFloor?.() ?? null);
     });
   }
 
@@ -371,7 +373,7 @@ export class SceneRuntime {
     this.colourLights(null);
     this.room = id;
     if (model) {
-      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined, room!.show);
+      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined, room!.show, room!.floor, room!.ground);
       this.lightRoom();
     }
     this.host.setRoomShown?.(!!id);

@@ -6,7 +6,7 @@ import { normals } from './geo.ts';
 import { BONES, PARENTS, type V } from './fit.ts';
 
 export type Part = { name: string; mesh: Mesh; colour: V; rough: number; metal?: number; W?: number[][] };
-export type Info = { eyeMid: V; unit: number; extras: Record<string, unknown>; boneAt?: Record<string, V> };
+export type Info = { eyeMid: V; unit: number; extras: Record<string, unknown>; boneAt?: Record<string, V>; bones?: string[]; parents?: (string | null)[] };
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** #rrggbb as linear factors */
@@ -29,16 +29,16 @@ export function writeGlb(path: string, parts: Part[], info: Info) {
   const nodes: object[] = [], skins: object[] = [], meshes: object[] = [], materials: object[] = [];
   const roots: number[] = [];
   if (skinned) {
-    const world = BONES.map((n) => at(info.boneAt![n.replace('.', '')]!));
-    const parent = PARENTS;
-    BONES.forEach((name, i) => {
-      const up = parent[i] ? BONES.indexOf(parent[i]!) : -1;
+    const bones = info.bones ?? BONES, parent = info.parents ?? PARENTS;
+    const world = bones.map((n) => at(info.boneAt![n.replace('.', '')]!));
+    bones.forEach((name, i) => {
+      const up = parent[i] ? bones.indexOf(parent[i]!) : -1;
       const kids = parent.flatMap((p, k) => (p === name ? [k] : []));
       nodes.push({ name, translation: world[i]!.map((v, k) => v - (up < 0 ? 0 : world[up]![k]!)), ...(kids.length ? { children: kids } : {}) });
     });
-    const ibm = new Float32Array(16 * BONES.length);
+    const ibm = new Float32Array(16 * bones.length);
     world.forEach((w, i) => ibm.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -w[0], -w[1], -w[2], 1], 16 * i));
-    skins.push({ joints: BONES.map((_, i) => i), skeleton: 0, inverseBindMatrices: put(ibm, 'MAT4', BONES.length) });
+    skins.push({ joints: bones.map((_, i) => i), skeleton: 0, inverseBindMatrices: put(ibm, 'MAT4', bones.length) });
     roots.push(0);
   }
   for (const part of parts) {

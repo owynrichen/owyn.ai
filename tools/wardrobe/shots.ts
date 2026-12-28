@@ -39,6 +39,17 @@ export const SHOTS: Record<string, Shot> = {
   'dirt-default-close': plain('scene=bridge', { zoom: 0.95, yaw: 20 }),
   'dirt-studio': plain('outfit=bridge', { zoom: 1.5 }),
   'dirt-phone': { query: 'scene=bridge&tier=mid', view: { zoom: 1 }, size: [390, 844] },
+  // head to foot (and the other framings): each outfit front, three quarters and side, and the rooms' floors
+  ...Object.fromEntries(['tshirt', 'casual', 'suit', 'suit-open', 'flight', 'bridge', 'doublet', 'royal', 'clown'].flatMap((o) =>
+    ([['front', 0], ['three-quarter', 40], ['side', 90], ['back', 180]] as const).map(([v, yaw]) => [`full-${o}-${v}`, plain(`outfit=${o}&framing=full&soot=0`, { zoom: 1, yaw })]))),
+  ...Object.fromEntries(rooms.flatMap((r) => [
+    [`floor-${r}`, { query: `scene=${r}&framing=full`, view: { zoom: 1 } }],
+    [`floor-${r}-wide`, { query: `scene=${r}&framing=full`, view: { zoom: 1 }, size: [1280, 800] as [number, number] }],
+    [`floor-${r}-phone`, { query: `scene=${r}&framing=full&tier=mid`, view: { zoom: 1 }, size: [390, 844] as [number, number] }],
+  ])),
+  'framing-bust': plain('outfit=suit&framing=bust', { zoom: 1 }),
+  'framing-waist': plain('outfit=suit&framing=waist', { zoom: 1 }),
+  'framing-knees': plain('outfit=suit&framing=knees', { zoom: 1 }),
   'fix-suit': plain('outfit=suit'),
   'fix-suit-wide': plain('outfit=suit', { zoom: 4 }),
   'fix-suit-three-quarter': plain('outfit=suit', { zoom: 3.2, yaw: 40 }),

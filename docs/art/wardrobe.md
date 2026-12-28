@@ -1,6 +1,6 @@
 # Wardrobe: outfits, hats, glasses and wigs
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 What he wears over the [body](body-spec.md#15-phase-1-as-built). Built on the current **generic** body and head; his real
 build comes later from a scan and the garments are refitted to it by running the build again. Everything here is
@@ -27,6 +27,9 @@ Room defaults (`rooms` in the same file):
 | `royal` | state coat and mantle, white wig |
 | `circus` | the clown outfit and its wig, paint and nose |
 
+Every outfit also has trousers and shoes ([below the waist](#below-the-waist)); they are loaded and shown when the
+[framing](../architecture/client.md#framing) is wider than head and shoulders.
+
 An outfit can bring things with it (`wear` in the catalogue: the clown's wig). An explicit choice (`?outfit=`, `?hat=`, `?glasses=`, `?wig=`, or the scene editor's **Wardrobe** section,
 [settings](../architecture/settings.md)) wins over the outfit's, that over the room's, else he wears the T-shirt and nothing else
 (`src/wardrobe.ts`). Choosing a wig drops the room's hat, and the reverse. Garments hang on the body, which is on by
@@ -43,14 +46,34 @@ layers and the bridge room bring soot, sweat, greasy hair and grime. How they ar
 
 ## The clown
 
-Suit and ruff are garments (`tools/wardrobe/clown.ts`), the wig is a long-hair instance with its own style (a ball of
+Suit and ruff are garments (`tools/wardrobe/clown.ts`), the baggy trousers and huge shoes are in `legs.ts`, the wig is a long-hair instance with its own style (a ball of
 tight, coarse curls, dyed; wind moves it), the nose a glossy ball placed at run time on the tip of his. Big shoes are
 **not built**: the body ends at the chest, so no framing can show feet.
+
+## Below the waist
+
+`tools/wardrobe/legs.ts` drafts these on the [lower-body form](body-spec.md#17-legs-and-feet-as-built). Trousers are the form's
+surface pushed off and each leg reshaped to the pattern's widths by height; shoes are lasted round the form's feet.
+
+| Outfit | Legs | Feet |
+| --- | --- | --- |
+| `tshirt` | jeans with stitched seams, leather belt | white-soled sneakers |
+| `casual` | chinos, belt | brown boots |
+| `suit`, `suit-open` | trousers in the jacket's cloth with pressed creases, a break over the shoe, black belt and buckle | black oxfords |
+| `flight` | roomy flight trousers with cargo pockets, bloused into the boots | black boots |
+| `bridge` | worn jeans with a patched knee (the outfit's dirt layers apply) | worn boots |
+| `doublet` | full black breeches, garters, black hose | period shoes with a buckle |
+| `royal` | ivory breeches with knee buttons, white stockings, the state coat's braided skirts to the knee | buckled heeled shoes |
+| `clown` | baggy dotted trousers with a frill | huge red shoes |
+
+**Tucks and hems.** The T-shirt, overshirt and jackets hang over the waistband, which lies closer to the body than they do.
+The suit jacket's fronts part below its lower button, showing the belt and the tie's point, which ends just above the waist line
+(`WAIST`). The trousers' hems stop at the shoe: higher in front, lower at the heel.
 
 ## Build
 
 ```bash
-npx tsx tools/wardrobe/build.ts   # public/models/head.glb + body.glb -> public/models/wardrobe/*.glb
+npx tsx tools/wardrobe/build.ts   # public/models/head.glb + body.glb + legs-form.glb -> public/models/wardrobe/*.glb
 ```
 
 No Blender or GPU. `tools/wardrobe/`:
@@ -62,6 +85,7 @@ No Blender or GPU. `tools/wardrobe/`:
 | `through.ts`, `fights.ts` | checks: one layer coming through another, or lying in the same plane |
 | `garments.ts` | each other garment is the body's shirt surface (and arm skin) cut to shape and pushed out by its layer, with its own collar, lapels and trim; weights from the nearest point of the body |
 | `headitems.ts` | a hat is the head's own surface above its rim plane, moved out and shaped; the aviators rest on the nose, clear the face in every key and go over the ears |
+| `legs.ts`, `legs-form.glb` | trousers, breeches, stockings, belts and shoes on the lower-body form |
 | `glb.ts` | writes the GLB; then `gltf-transform` with meshopt |
 | `shots.ts` | clay pictures for review: `npx tsx tools/wardrobe/shots.ts <dev server> <out dir> [name prefix ...]` |
 
@@ -72,7 +96,7 @@ The GLBs are committed: they hold geometry derived from the committed head and b
 
 ### A new head or body
 
-1. Put the new `head.glb` / `body.glb` in place (the body must keep the bone names in `fit.ts` and the shirt's `_band`
+1. Put the new `head.glb` / `body.glb` in place, and remake `legs-form.glb` ([body spec](body-spec.md#17-legs-and-feet-as-built)) (the body must keep the bone names in `fit.ts` and the shirt's `_band`
    attribute, [body spec](body-spec.md)).
 2. Run the build. That is the refit: every piece is rebuilt on the new surfaces.
 3. `npm test` (`tools/wardrobe/build.test.ts`: budgets, lens clearance in every face key), then look at `shots.ts`.

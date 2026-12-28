@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-28
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -482,7 +482,7 @@ What there is, how the pieces are built and how hair is hidden under hats: [ward
 
 ### Body (`src/body.ts`)
 
-Neck, arms with hands, and a T-shirt to the hips under the head ([body spec](../art/body-spec.md#16-arms-and-hands-as-built)). On by default in
+Neck, arms with hands, and a T-shirt to the hips (legs: [framing](#framing)) under the head ([body spec](../art/body-spec.md#16-arms-and-hands-as-built)). On by default in
 every scene; the "Upper body" setting or `?body=0` turns it off (the URL wins over the saved choice), which the checks
 that measure the head alone use. The choice applies on reload. With it on:
 
@@ -498,11 +498,30 @@ that measure the head alone use. The choice applies on reload. With it on:
 - A missing file, or a head with another neck edge, leaves the page as it is without a body; `body` in the debug overlay says `on`, `none` or `off`.
 - `window.__owynPose(keys, {yaw, zoom, turn, nod})` (`?debug=1`) holds a pose: `turn` and `nod` move only the head, breathing stops.
 
+### Framing
+
+**View > Framing** (`?framing=bust|waist|knees|full`, default `bust`, changes apply live):
+
+| Value | Shows (face mm from the eyes) | At least as wide as |
+| --- | --- | --- |
+| `bust` | the face, as ever | |
+| `waist` | 170 above to 655 below | 540 |
+| `knees` | 185 above to 1,190 below | 600 |
+| `full` | 200 above to 75 below the floor | 700 |
+
+The bottom stays put, so a tall screen gets headroom. Wider than `bust`, the arms move and the outfit's
+[trousers and shoes](../art/wardrobe.md#below-the-waist) are fetched and shown (`?body=0` leaves all of it out).
+They hang on a second small skeleton (`src/legs.ts`: `LegRig`), which shifts his weight with the feet planted
+(`Stance`) and draws the contact shadow ([body spec](../art/body-spec.md#17-legs-and-feet-as-built)). Trousers have two
+levels of detail, chosen by the quality tier.
+
+In a [room](#rooms) with his feet in the picture, the whole set is moved so its floor (`floor` in `config/rooms.json`) is under
+his soles: he stands, where in closer framings the set is placed as for a seated man. Where the bake has no floor (it only
+bounces light there), `roomview.ts` draws a plain one (`ground`: colour, boards, how far back). No side walls are drawn.
+
 ### Arms, hands and gestures (`src/arms.ts`, `src/gesture.ts`)
 
-**View > Framing** (`?framing=bust|waist`, default `bust`) chooses how much of him is shown. `waist` frames from 170 face mm
-above the eyes to 655 below, at least 540 wide; the bottom stays put, so a tall screen gets headroom and never sees where
-the body ends. Only then do the arms move; in `bust` they hang as modelled.
+The arms move when the [framing](#framing) is wider than `bust`; in `bust` they hang as modelled.
 
 - **`ArmRig`** (`src/arms.ts`): the body's clavicle, upper arm, forearm, wrist twist, hand and 15 finger bones per side.
   Two-bone IK places the wrist, the elbow hanging down, out and back; the hand's direction and palm are set with the forearm

@@ -26,7 +26,38 @@ export const ARM_BONES = BONES.flatMap((b, i) => (/^(upperarm|forearm|twist|hand
 // three.js drops the dots from node names
 export const BONE_KEYS = BONES.map((b) => b.replace('.', ''));
 
-export async function fit(headFile = 'public/models/head.glb', bodyFile = 'public/models/body.glb') {
+/** the bones of the lower body (tools/blender/legs_build.py), hips first */
+export const LEG_BONES = ['hips', 'thigh.L', 'shin.L', 'foot.L', 'thigh.R', 'shin.R', 'foot.R'];
+export const LEG_PARENTS = [null, 'hips', 'thigh.L', 'shin.L', 'hips', 'thigh.R', 'shin.R'];
+export type Legs = { form: Surf; W: number[][]; joints: Record<string, V>; floor: number };
+
+/** the lower-body form, moved as the body is when it is joined to this head (`chest`: the joined chest bone, face mm) */
+async function legsForm(file: string, bodyFile: string, mm: (a: ArrayLike<number>, i: number) => V, chest: V): Promise<Legs> {
+  const bonesOf = (m: THREE.Mesh) => (m as THREE.SkinnedMesh).skeleton.bones;
+  const at = (b: THREE.Object3D) => mm(b.getWorldPosition(new THREE.Vector3()).toArray(), 0);
+  const mesh = (await loadMeshes(file)).get('legs')!;
+  const was = at(bonesOf((await loadMeshes(bodyFile)).get('shirt')!).find((b) => b.name === 'chest')!);
+  const off = chest.map((v, k) => v - was[k]!) as V;
+  const moved = (p: V) => p.map((v, k) => v + off[k]!) as V;
+  const pos = worldPos(mesh), idx = mesh.geometry.index!;
+  const P = Array.from({ length: pos.length / 3 }, (_, i) => moved(mm(pos, i)));
+  const si = mesh.geometry.getAttribute('skinIndex'), sw = mesh.geometry.getAttribute('skinWeight');
+  const names = bonesOf(mesh).map((b) => b.name);
+  const keys = LEG_BONES.map((b) => b.replace('.', ''));
+  const W = P.map((_, i) => {
+    const w = new Array<number>(LEG_BONES.length).fill(0);
+    for (let k = 0; k < 4; k++) if (sw.getComponent(i, k)) w[keys.indexOf(names[si.getComponent(i, k)]!)]! += sw.getComponent(i, k);
+    return w;
+  });
+  return {
+    form: { P, F: Array.from({ length: idx.count / 3 }, (_, t) => [0, 1, 2].map((k) => idx.getX(3 * t + k)) as Tri) },
+    W,
+    joints: Object.fromEntries(bonesOf(mesh).map((b) => [b.name, moved(at(b))])),
+    floor: Math.min(...P.map((p) => p[1])),
+  };
+}
+
+export async function fit(headFile = 'public/models/head.glb', bodyFile = 'public/models/body.glb', legsFile = 'tools/wardrobe/legs-form.glb') {
   const meshes = await loadMeshes(headFile);
   let root: THREE.Object3D = meshes.get('head')!;
   while (root.parent) root = root.parent;
@@ -92,6 +123,7 @@ export async function fit(headFile = 'public/models/head.glb', bodyFile = 'publi
   const skin = { P: [...neckAndArms.P, ...seam], F: [...neckAndArms.F, ...hand.F.map((t) => t.map((i) => i + n0) as Tri)], W: [...neckAndArms.W, ...hand.W] };
   const band = body.shirt.geometry.getAttribute('_band');
   const bones = Object.fromEntries(body.skeleton.bones.map((b, i) => [names[i]!, b === bone ? [0, 0, 0] as V : mm(b.getWorldPosition(new THREE.Vector3()).toArray(), 0)]));
+  const legs = await legsForm(legsFile, bodyFile, mm, bones.chest!);
   // the bone names as the GLB writes them (three.js drops the dots)
-  return { joined: { body, skinned, bone, eyeMid }, unit, eyeMid: eyeMid.toArray() as V, neck: neck.toArray() as V, head, scalp, eyes, keys, keyed, shirt, skin, band: Array.from({ length: shirt.P.length }, (_, i) => band.getX(i)), boneAt: bones, boneNames: names };
+  return { joined: { body, skinned, bone, eyeMid }, unit, eyeMid: eyeMid.toArray() as V, neck: neck.toArray() as V, head, scalp, eyes, keys, keyed, shirt, skin, band: Array.from({ length: shirt.P.length }, (_, i) => band.getX(i)), boneAt: bones, boneNames: names, legs };
 }

@@ -241,7 +241,8 @@ def write(path, meshes, joints, unit, mid):
     Path(path).write_bytes(struct.pack("<4sIIII", b"glTF", 2, 28 + len(t) + len(blob), len(t), 0x4E4F534A) + t + struct.pack("<II", len(blob), 0x4E4942) + blob)
 
 
-def build(share, head_id, asset):
+def fitted(share, head_id):
+    """the head, and how the generic body is placed on it: what legs_build.py shares with this build"""
     h = read_glb(f"{share}/export/models/{head_id}.raw.glb")
     eyes = [h[k][0].mean(0) for k in ("eye-L", "eye-R")]
     mid, unit = (eyes[0] + eyes[1]) / 2, np.linalg.norm(eyes[0] - eyes[1]) / 60
@@ -289,6 +290,11 @@ def build(share, head_id, asset):
     for n in J:
         if not n.startswith(arms.BARE):
             J[n][0] = grow(J[n][None])[0]
+    return h, mid, unit, H, HF, ring, b, P, F, W, J, mine, to, gap, k, place, grow, cx, ys, axes
+
+
+def build(share, head_id, asset):
+    h, mid, unit, H, HF, ring, b, P, F, W, J, mine, to, gap, k, place, grow, cx, ys, axes = fitted(share, head_id)
     tails = {f"{f}3.{s}": place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, 3:]))[0] + (J[f"{f}3.{s}"] - place(axes(b["joints"][b["bones"].tolist().index(f"finger{k + 1}-3.{s}")][None, :3]))[0])
              for s in "LR" for k, f in enumerate(arms.FINGERS)}
 
@@ -311,6 +317,7 @@ def build(share, head_id, asset):
     dist, near = cKDTree(P[mine]).query(H[used])
     m[used] = np.where(dist < .05, np.array(mine)[near], len(P) + np.cumsum(dist >= .05) - 1)
     extra = used[dist >= .05]
+    names = [n for n, *_ in BONES]
     chest = np.eye(len(BONES))[names.index("chest")]
     U, UW = np.r_[P, H[extra]], np.r_[W, np.tile(chest, (len(extra), 1))]
     UF = np.concatenate([F, m[low]])

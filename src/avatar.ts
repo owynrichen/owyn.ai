@@ -26,8 +26,9 @@ import { setGrease, setHairPaint, type WigLook } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { ArmRig, type V } from './arms';
 import { Gestures, type GestureInput } from './gesture';
-import { extrasOf, hangGarment, headPiece, loadPieces, type Piece } from './wear';
-import { OUTFITS, PLAIN_WEAR, WIGS, type Wear } from './wardrobe';
+import { extrasOf, hangGarment, headPiece, legJoints, loadPieces, showDetail, type Piece } from './wear';
+import { LegRig, Stance, STILL } from './legs';
+import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 /** hair covered by a wig's base: above his hairline and down to the nape (a plane, face mm) */
@@ -46,13 +47,15 @@ export type AvatarOptions = {
   tone?: ToneMap;
   /** the upper body under the head (src/body.ts) */
   body?: boolean;
-  /** how much of him is shown: the face with what little of the body that includes, or to the waist with his hands */
+  /** how much of him is shown: the face with what little of the body that includes, to the waist, the knees or head to foot */
   framing?: Framing;
 };
 
-export type Framing = 'bust' | 'waist';
-/** face mm from the eyes: top and bottom of the waist framing, and the least width it shows */
-const WAIST = { top: 170, bottom: -655, width: 540 };
+export type { Framing };
+/** face mm below the eyes where his soles stand, until the shoes say (tools/wardrobe/legs.ts) */
+const FLOOR = -1641;
+/** face mm from the eyes: top and bottom of the wider framings, and the least width they show (`full`: below the floor) */
+const WIDE = { waist: { top: 170, bottom: -655, width: 540 }, knees: { top: 185, bottom: -1190, width: 600 }, full: { top: 200, bottom: -75, width: 700 } };
 
 export type AvatarStats = { hands: string; wear: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
@@ -220,6 +223,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let arms: ArmRig | null = null;
   const gestures = new Gestures();
   let heard: GestureInput['speech'] = null;
+  // trousers and shoes (src/legs.ts): loaded and shown when the framing reaches them
+  let legs: LegRig | null = null;
+  const stance = new Stance();
+  let floorMm = FLOOR;
+  let floorY: number | null = null; // world height of the floor under him
   // the wardrobe (src/wear.ts): what is wanted, what hangs on the head now, and the hair it covers
   let wanted: Wear = { ...PLAIN_WEAR };
   let worn = '';
@@ -410,13 +418,21 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
     garments = [];
     headItems = [];
+    dropLegs();
     clip = null;
     worn = '';
   }
 
+  function dropLegs() {
+    if (!legs) return;
+    legs.group.removeFromParent();
+    disposeModel(legs.group);
+    legs = null;
+  }
+
   /** The body and what is on it at `k` of their colours: they come up from the dark. */
   function fadeIn(k: number) {
-    for (const root of body ? [body.skin, body.shirt, ...Object.values(body.hands), ...garments] : [])
+    for (const root of body ? [body.skin, body.shirt, ...Object.values(body.hands), ...garments, ...(legs ? [legs.group] : [])] : [])
       root.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh && m.userData.colour) (m.material as THREE.MeshStandardMaterial).color.copy(m.userData.colour as THREE.Color).multiplyScalar(k);
@@ -439,7 +455,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   async function dressUp() {
     if (!morphs) return;
     const seq = ++wearSeq, wear = { ...wanted };
-    const pieces = await loadPieces(wear, !!body);
+    const pieces = await loadPieces(wear, !!body, framing !== 'bust');
     if (seq !== wearSeq) return;
     putOn(wear, pieces);
   }
@@ -451,7 +467,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
     garments = [];
     headItems = [];
+    dropLegs();
     clip = null;
+    floorY = null;
     const head = model.getObjectByName('head') as THREE.SkinnedMesh | undefined;
     const frame = faceFrame(model);
     atRest(() => {
@@ -463,6 +481,20 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           const ring = neckRing(head);
           if (!ring) continue;
           const at = new THREE.Vector3(), mean = ring.reduce((s, v) => s.add(head.localToWorld(at.fromBufferAttribute(head.geometry.getAttribute('position'), v[0]!))), new THREE.Vector3()).divideScalar(ring.length);
+          if (p.lower) {
+            if (!legs) {
+              legs = new LegRig(legJoints(p, mean));
+              scene.add(legs.group);
+              floorMm = extrasOf(p).floor ?? FLOOR;
+              floorY = eyeMid.y + floorMm * unit;
+              legs.shadow(floorY);
+              legs.group.updateMatrixWorld(true);
+            }
+            const g = hangGarment(p, legs, head, mean);
+            legs.group.add(g);
+            garments.push(g);
+            continue;
+          }
           const g = hangGarment(p, body, head, mean);
           body.group.add(g);
           garments.push(g);
@@ -491,9 +523,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         m.userData.colour ??= (m.material as THREE.MeshStandardMaterial).color.clone();
       });
     }
+    for (const g of garments) showDetail(g, tier === 'high');
     lighting.fitShadow(new THREE.Box3().setFromObject(model, true));
     renderer.shadowMap.needsUpdate = true;
     worn = Object.values(wear).join(' ');
+    if (framing !== 'bust') onResize();
   }
 
   /** Puts the body under the head shown; without one (or one that doesn't fit) the page stays as it is. */
@@ -501,7 +535,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     try {
       // with what he is to wear, so he never shows up in the wrong clothes first
       const wear = { ...wanted }, ws = ++wearSeq;
-      const [parts, pieces] = await Promise.all([(bodyFile ??= fetchBody()).then(parseBody), loadPieces(wear, true)]);
+      const lower = framing !== 'bust';
+      const [parts, pieces] = await Promise.all([(bodyFile ??= fetchBody()).then(parseBody), loadPieces(wear, true, lower)]);
       if (seq !== loadSeq) return;
       const head = model.getObjectByName('head') as THREE.SkinnedMesh;
       // joined at rest, whatever the head is doing just now
@@ -522,7 +557,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       pivot.position.copy(now.p);
       pivot.quaternion.copy(now.q);
-      if (ws === wearSeq) putOn(wear, pieces);
+      if (ws === wearSeq && lower === (framing !== 'bust')) putOn(wear, pieces);
       else void dressUp();
       bodyState = body ? 'on' : 'none';
       bodyFade = 0;
@@ -698,6 +733,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         was.dispose();
       }
       showHands();
+      for (const g of garments) showDetail(g, tier === 'high');
       if (f.ao && !aoPatched) {
         aoPatched = true;
         const done = new Set<THREE.Material>();
@@ -772,24 +808,25 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // the head mesh may include neck, crown and ears, so frame in units of the distance between the eyes
     // (measured on head-owyn-a: eye line to chin ~1.7, cheek to cheek ~1.9)
     const ipd = eyes.length === 2 ? eyes[0]!.node.getWorldPosition(new THREE.Vector3()).distanceTo(eyes[1]!.node.getWorldPosition(new THREE.Vector3())) : size.x * 0.4;
-    const waist = framing === 'waist' && !!opts.body;
+    const wide = framing !== 'bust' && !!opts.body ? framing : null;
     const mm = ipd / 60;
     let bottom = eyeMid.y - ipd * 1.8;
     let top = eyeMid.y + ipd * 1.05;
     let visibleH = top - bottom;
     let visibleW = ipd * 2.05; // portrait: cheek to cheek, edge to edge
-    if (waist) {
+    if (wide) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
-      bottom = eyeMid.y + WAIST.bottom * mm;
-      visibleW = WAIST.width * mm;
-      visibleH = Math.max((WAIST.top - WAIST.bottom) * mm, visibleW / camera.aspect);
+      const box = WIDE[wide];
+      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm : 0)) * mm;
+      visibleW = box.width * mm;
+      visibleH = Math.max(eyeMid.y + box.top * mm - bottom, visibleW / camera.aspect);
       top = bottom + visibleH;
     }
     // three.js adds up the reach of all morph targets in a mesh's box, so more or longer keys would push the camera back:
     // heads with the face keys get the distances b5 has
-    // (to the waist, what has to fit is at the chest and hands, about level with the eyes)
-    const front = waist ? eyeMid.z : rigged ? eyeMid.z + 2.686 * ipd : headBox.max.z;
-    const depth = waist ? eyeMid.z - 1.5 * ipd : rigged ? eyeMid.z - 1.904 * ipd : centre.z;
+    // (in the wider framings, what has to fit is at the chest, hands and legs, about level with the eyes)
+    const front = wide ? eyeMid.z : rigged ? eyeMid.z + 2.686 * ipd : headBox.max.z;
+    const depth = wide ? eyeMid.z - 1.5 * ipd : rigged ? eyeMid.z - 1.904 * ipd : centre.z;
     const dist = Math.max(visibleH / 2 / tanV, visibleW / 2 / tanH) * orbitZoom;
     const lookY = (top + bottom) / 2;
     // the lens sits at eye height (eye contact) and tilts slightly down to the frame centre
@@ -846,11 +883,23 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
     pivot.rotation.set(-(gp.headPitch + lf.headPitch + ex.pitch) + orbitPitch, gp.headYaw + lf.headYaw + ex.yaw + orbitYaw, lf.headRoll + ex.roll, 'YXZ');
     if (pose) pivot.rotation.set(orbitPitch + poseNod, orbitYaw + poseTurn, 0, 'YXZ');
+    pivot.position.x = -holder.position.x; // (his weight's shift is added below)
     pivot.position.y = -holder.position.y + (pose ? 0 : lf.headY);
     pivot.position.z = -holder.position.z + (pose ? 0 : lf.headZ);
     if (body) {
       poseBody(body, pivot, pivotRest, q.setFromEuler(e.set(orbitPitch, orbitYaw, 0, 'YXZ')));
-      if (arms && framing === 'waist') {
+      if (legs) {
+        // his weight: the hips carry the whole of him, the knees give, the feet stay
+        const shift = pose || director.player.reducedMotion ? STILL : stance.update(dt, false);
+        legs.group.matrix.copy(body.group.matrix);
+        legs.group.matrixWorldNeedsUpdate = true;
+        legs.pose(shift);
+        const by = new THREE.Vector3(shift.x, shift.y, 0);
+        body.group.matrix.multiply(new THREE.Matrix4().makeTranslation(by));
+        body.group.updateMatrixWorld(true);
+        pivot.position.add(by.applyQuaternion(q));
+      }
+      if (arms && framing !== 'bust') {
         arms.apply(gestures.update(dt, { state, speech: pose ? null : heard, reduced: !!pose || director.player.reducedMotion }));
       }
       if (bodyFade < 1) {
@@ -992,7 +1041,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (f === framing) return;
       framing = f;
       // out of the frame the arms hang as modelled
-      if (f !== 'waist') body?.skeleton.bones.forEach((b) => /clavicle|upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky/.test(b.name) && b.quaternion.identity());
+      if (f === 'bust') body?.skeleton.bones.forEach((b) => /clavicle|upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky/.test(b.name) && b.quaternion.identity());
+      // trousers and shoes come and go with the framing
+      if ((f === 'bust') === !!legs) void dressUp();
       onResize();
     },
     setState(s: ConvState) {
@@ -1041,6 +1092,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         renderer, scene, camera, lighting, version, studio, headBox: () => headBox,
         setRoomShown: (on: boolean) => void (roomShown = on),
         eyePoint: () => eyeMid,
+        standFloor: () => (legs && floorY !== null && framing !== 'bust' ? floorY - eyeMid.y : null),
         onRender: (fn: () => void) => void (renderHook = fn),
       };
     },
@@ -1105,7 +1157,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         pixelRatio: renderer.getPixelRatio(),
         head: morphs ? 'glb' : 'placeholder',
         body: bodyState,
-        hands: framing === 'waist' && arms ? gestures.current : 'off',
+        hands: framing !== 'bust' && arms ? gestures.current : 'off',
         wear: worn,
         shading: version === 'v1' ? 'v1' : `v2 ${tier}${autoTier ? ' (auto)' : ''} ${Object.entries(features()).filter(([, v]) => !v).map(([k]) => '-' + k).join(' ')}`,
         camera: camera.position.toArray().map((v) => +v.toFixed(3)).join(',') + ' fov ' + camera.fov + ' aspect ' + camera.aspect.toFixed(2),
