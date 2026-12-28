@@ -75,12 +75,49 @@ The GLBs are committed: they hold geometry derived from the committed head and b
 2. Run the build. That is the refit: every piece is rebuilt on the new surfaces.
 3. `npm test` (`tools/wardrobe/build.test.ts`: budgets, lens clearance in every face key), then look at `shots.ts`.
 
-Some shapes are placed by numbers in face mm (neck hole, lapels, hat rim planes); a very different build may need those
+Collars are measured off the neck's skin ray by ray; some other shapes are placed by numbers in face mm (collar line,
+neck hole, lapels, hat rim planes); a very different build may need those
 adjusted.
 
 Between builds, the page moves a garment by the difference between this head's neck edge and the one it was built on,
 and moves and scales hats and glasses to the head's eyes (`src/wear.ts`), so another head model on the server still
 gets roughly fitting clothes.
+
+## Suit measurements
+
+The suit is built to menswear fit references, on the neck of the head and body as they are. The head is in face mm, about
+1.11 real mm each ([body spec](body-spec.md#2-what-we-have-measured)); `tools/wardrobe/build.test.ts` holds the build to
+these.
+
+| | Reference (real) | Built | Source |
+| --- | --- | --- | --- |
+| Room in the collar | one finger | 22 mm longer than the neck (4 mm all round) | [1] |
+| Band height, front / back | about 19 mm / 25 to 38 mm | 19 / 36 mm | [2] [3] |
+| Point length | 70 to 89 mm | 72 mm | [2] [3] |
+| Spread between the points | 50 to 70 degrees (point collar) | 65 degrees | [2] |
+| Leaf over the band behind | covers it | 4 mm past its foot | [4] |
+| Shirt collar above the jacket's | 13 to 19 mm | 14 mm | [5] [6] |
+| Jacket collar | hugs the neck, no gap | 9 mm outside the shirt's | [6] |
+| Lapel | 76 to 89 mm, about half the way from collar to shoulder edge | 80 mm | [7] |
+| Notch (gorge) | high, by the collarbone | at the collarbone | [7] |
+| Shoulder | ends where his shoulder does | the upper arm's swell pressed in | [6] |
+| Tie | double Windsor seated in the collar | 51 mm wide, 49 mm tall (our choice) | |
+
+The silhouette check: the collar's width over the neck's at the same heights is 1.11 from the front, 1.15 at three quarters
+and 1.2 from the side (kept between 1 and 1.25). The collar line runs from 191 mm below the eyes at the throat to 147 mm at
+the nape, and the neck measured along it is about 60 cm: thicker than most men's (38 to 46 cm), because this generic neck
+widens into the shoulders early. His scan will give the real one. A shirt cuff (6 to 13 mm should show) can't be checked:
+the body model ends above the elbow.
+
+Sources (read 2026-12-27):
+
+1. <https://gabbianoroyal.com/blogs/dress-shirts/how-a-dress-shirt-should-fit>
+2. <https://www.youtube.com/watch?v=Q2a5KIAY0Uo>
+3. <https://textiletuts.com/types-of-collars>
+4. <https://www.bondsuits.com/guide-shirt-design>
+5. <https://bespokemaestro.com/blog/the-definitive-mens-dress-shirt-fit-guide-bespoke-maestro>
+6. <https://www.menswearhouse.com/blog/custom-suits/the-complete-guide-to-mens-suit-sizing-and-fit>
+7. <https://www.bondsuits.com/the-suits-ideal-proportions>
 
 ## In the page
 

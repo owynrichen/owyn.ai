@@ -7,6 +7,9 @@ import { afterAll, describe, expect, test, vi } from 'vitest';
 import { GLASSES, HATS, OUTFITS } from '../../src/wardrobe.ts';
 import { Box3, Vector3 } from 'three';
 import { loadMeshes, worldDelta, worldPos } from '../lipsync/geom.ts';
+import { fighting } from './fights.ts';
+import type { Mesh } from './geo.ts';
+import { measured } from './garments.ts';
 
 const out = mkdtempSync(join(tmpdir(), 'wardrobe-'));
 const names = [...new Set([...Object.values(OUTFITS).flatMap((o) => o.parts), ...Object.keys(HATS), ...Object.keys(GLASSES)])].filter((n) => n !== 'none');
@@ -66,5 +69,42 @@ describe('wardrobe build', () => {
       for (const l of lens) for (const p of near) if (Math.abs(p[0]! - l[0]!) < 2 && Math.abs(p[1]! - l[1]!) < 2) worst = Math.min(worst, l[2]! - p[2]!);
       expect(worst).toBeGreaterThan(1);
     }
+  }, 120_000);
+
+  // docs/art/wardrobe.md, "Suit measurements": the references are in real mm, the head is in face mm (1 = 1.11 real)
+  test('the suit keeps to the menswear references', () => {
+    const real = (v: number) => v * 1.11;
+    const within = (v: number, lo: number, hi: number, what: string) => {
+      expect(v, what).toBeGreaterThanOrEqual(lo);
+      expect(v, what).toBeLessThanOrEqual(hi);
+    };
+    const m = measured as Record<string, number>;
+    within(real(m.collarBand! - m.neck!), 15, 27, 'a finger of room all round');
+    within(real(m.standFront!), 17, 22, 'front band');
+    within(real(m.standBack!), 25, 38, 'back band');
+    within(real(m.pointLength!), 70, 89, 'point length');
+    within(m.spread!, 50, 70, 'point collar spread, degrees');
+    within(real(m.showsAboveJacket!), 13, 19, 'shirt collar above the jacket');
+    within(real(m.lapel!), 76, 89, 'lapel');
+    // from the front, three quarters and the side the collar stays close to the neck's own outline
+    for (const k of ['silhouetteFront', 'silhouetteThreeQuarter', 'silhouetteSide']) within(m[k]!, 1, 1.25, k);
+  });
+
+  test('the scarf does not fight the jacket or the shirt for depth', async () => {
+    const load = async (n: string): Promise<Mesh> => {
+      const out_: Mesh = { P: [], F: [] };
+      for (const mesh of (await loadMeshes(join(out, `${n}.raw.glb`))).values()) {
+        const at = worldPos(mesh), base = out_.P.length, idx = mesh.geometry.index!;
+        // metres to mm, near enough to face mm for a distance
+        for (let i = 0; i < at.length; i += 3) out_.P.push([at[i]! * 1000, at[i + 1]! * 1000, at[i + 2]! * 1000]);
+        for (let i = 0; i < idx.count; i += 3) out_.F.push([base + idx.getX(i), base + idx.getX(i + 1), base + idx.getX(i + 2)]);
+      }
+      return out_;
+    };
+    const [scarf, jacket, shirt] = await Promise.all(['scarf', 'jacket-field', 'shirt-flannel'].map(load));
+    // (it was 3 % and 2.5 % before owyn-wkk.47)
+    expect(fighting(scarf!, jacket!)).toBeLessThan(0.002);
+    expect(fighting(scarf!, shirt!)).toBeLessThan(0.002);
+    expect(fighting(shirt!, jacket!)).toBeLessThan(0.002);
   }, 120_000);
 });
