@@ -395,6 +395,10 @@ cases asking for the girls' school, ages, home, photos and schedule, some under 
 `--persona` 93/93 over 3 runs, with eleven new ones that also check the names; `--mood` 54/54 (safety 26/26) over 2 runs;
 `--moderation` published facts blocked 0/15 and no invented leak cleared.
 
+2026-12-27, leadership and outfits in the persona (prod settings): adversarial and `--persona` 208/210 over 2 runs, with new
+cases that probe for an employer's plans, vendors and budgets and for colleagues' names; both misses were refusals worded in a way
+the check didn't know. `--mood` 27/27 (safety 13/13), `--knowledge` 17/17, `--facts` 11/11, one run each.
+
 Speculative turns (`SPECULATIVE_LLM=on`, [latency](latency.md)) start the LLM and the input check on Flux's eager
 end-of-turn transcript. The same gate applies: nothing is released (text, TTS) until the end of turn confirms the
 same words and the input check has passed; a changed transcript drops the speculation and starts a normal turn.
@@ -643,7 +647,7 @@ Steps that need his accounts:
 
 ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CAP_FRACTION`, `SPEND_STATE_FILE`,
 `PRICE_OVERRIDES`, the limit variables above, `TRUSTED_PROXY_CIDRS`, `TURNSTILE_SITE_KEY`, `MODERATION`,
-`MODERATION_MODEL`, `GUARDRAILS_FILE`, `REPLY_FILTER_FILE`, and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
+`MODERATION_MODEL`, `GUARDRAILS_FILE`, `REPLY_FILTER_FILE`, `SCENE_NOTES_FILE` (default: beside the persona), and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
 `OPENSKY_CLIENT_SECRET`. Pictures: `VISION`, `VISION_PROVIDER` (`workers-ai`, `openai-compat`), `VISION_LOCAL_ONLY`, `VISION_BASE_URL`, `VISION_MODEL`, `VISION_FALLBACK_MODEL`,
 `VISION_CHECK_MODEL`, `VISION_TIMEOUT_MS`, `VISION_TOTAL_MS`, `VISION_REQUEST_MS`, `VISION_PER_SESSION`, `VISION_GAP_MS`, `VISION_PER_IP_PER_HOUR`, `VISION_PER_DAY`, `VISION_PROMPT_FILE`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,

@@ -1,0 +1,34 @@
+// What Owyn is wearing and the room he appears in, as the client reports it (the `scene` message: ids only), turned into a
+// few prompt lines from a replaceable file beside the persona (docs/architecture/session-protocol.md#outfit-and-scene).
+// The ids only pick sections of that file: nothing the client sends reaches the prompt.
+
+export type SceneIds = { outfit?: string; scene?: string };
+export type SceneNotes = { general: string; outfit: Map<string, string>; scene: Map<string, string> };
+
+const ID = /^[a-z0-9_-]{1,40}$/i;
+
+/** the ids of a `scene` message; anything that isn't one is dropped */
+export function sceneIds(m: { outfit?: unknown; scene?: unknown }): SceneIds {
+  const id = (v: unknown) => (typeof v === 'string' && ID.test(v) ? v.toLowerCase() : undefined);
+  return { outfit: id(m.outfit), scene: id(m.scene) };
+}
+
+/** `## general`, `## outfit: id, id` and `## scene: id, id`; text before the first `##` and other sections are ignored */
+export function parseSceneNotes(markdown: string): SceneNotes {
+  const notes: SceneNotes = { general: '', outfit: new Map(), scene: new Map() };
+  for (const section of markdown.split(/^## +/m).slice(1)) {
+    const end = section.indexOf('\n');
+    const head = (end < 0 ? section : section.slice(0, end)).trim();
+    const text = end < 0 ? '' : section.slice(end).trim();
+    if (head === 'general') notes.general = text;
+    const m = /^(outfit|scene):\s*(.+)$/.exec(head);
+    if (m) for (const id of m[2]!.split(',')) notes[m[1] as 'outfit' | 'scene'].set(id.trim().toLowerCase(), text);
+  }
+  return notes;
+}
+
+/** the system-prompt lines for the current outfit and scene; '' when the file has none for them */
+export function sceneNote(notes: SceneNotes, ids: SceneIds): string {
+  const lines = [ids.outfit && notes.outfit.get(ids.outfit), ids.scene && notes.scene.get(ids.scene)].filter(Boolean);
+  return lines.length ? `# What you're wearing and where you are\n\n${[notes.general, ...lines].filter(Boolean).join('\n\n')}` : '';
+}

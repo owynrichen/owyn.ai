@@ -1,6 +1,6 @@
 // All runtime configuration comes from the environment (ConfigMap + Secret in k8s, .env locally), so engines and
 // the persona can be swapped without a rebuild. Secrets are never logged.
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { VoiceTuning } from '../../shared/protocol.ts';
 
 const env = (name: string, fallback = '') => process.env[name] ?? fallback;
@@ -15,6 +15,8 @@ export const config = {
   staticDir: resolve(env('STATIC_DIR', 'dist')),
   // Mounted from a ConfigMap in the cluster; re-read at every session start so a new persona needs no restart.
   personaFile: resolve(env('PERSONA_FILE', 'config/persona.default.md')),
+  // how his outfit and room colour his manner (server/src/scene.ts); by default beside the persona, and optional
+  sceneNotesFile: resolve(env('SCENE_NOTES_FILE') || join(dirname(env('PERSONA_FILE', 'config/persona.default.md')), 'scene-notes.md')),
   allowedOrigins: env('ALLOWED_ORIGINS')
     .split(',')
     .map((s) => s.trim())

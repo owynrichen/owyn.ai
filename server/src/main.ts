@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { WebSocketServer, type RawData, type WebSocket } from 'ws';
 import { config } from './config.ts';
-import { loadGuardrails, loadPersona, loadTone, loadToolsPrompt, presenceNote, systemPrompt, withNotes } from './persona.ts';
+import { loadGuardrails, loadPersona, loadSceneNotes, loadTone, loadToolsPrompt, presenceNote, systemPrompt, withNotes } from './persona.ts';
 import { estimateMood, mergeMood, MoodClassifier, moodVoice, parseTone, toneNote, type Tone } from './mood.ts';
+import { sceneIds, sceneNote, type SceneIds, type SceneNotes } from './scene.ts';
 import { createTools } from './tools/index.ts';
 import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
 import { WorkersAiEmbedder } from './knowledge/embed.ts';
@@ -415,6 +416,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // presence hint (camera on, client side): people facing the screen, and whether someone joined since the last turn
   let people = 0;
   let joined = false;
+  // what he's wearing and where, as the client says (ids only)
+  let sceneNotes: SceneNotes | null = null;
+  let around: SceneIds = {};
   let verified = !turnstileOn;
   let starting = false;
   const history: ChatMessage[] = [];
@@ -687,8 +691,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           }
           verified = true;
         }
-        const [g, p, tp, tn] = await Promise.all([loadGuardrails(), loadPersona(), tools ? loadToolsPrompt() : Promise.resolve(undefined), config.tone.enabled ? loadTone().catch((err) => (console.warn(`tone lines missing: ${err instanceof Error ? err.message : err}`), '')) : Promise.resolve('')]);
+        const [g, p, sn, tp, tn] = await Promise.all([loadGuardrails(), loadPersona(), loadSceneNotes(), tools ? loadToolsPrompt() : Promise.resolve(undefined), config.tone.enabled ? loadTone().catch((err) => (console.warn(`tone lines missing: ${err instanceof Error ? err.message : err}`), '')) : Promise.resolve('')]);
         tone = parseTone(tn);
+        sceneNotes = sn;
         persona = systemPrompt(g, p, tp, new Date(), tools?.names ?? []);
         metrics.sessions.inc();
         send({
@@ -719,6 +724,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       calibrationUntil = 0;
       console.log(`session ${sessionId.slice(0, 8)} calibration ${msg.result}`);
       startTurn({ text: '', say: COMMAND_LINES[`calibrate_${msg.result}`], quiet: true });
+    } else if (msg.type === 'scene') {
+      around = sceneIds(msg);
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'vision.ask') {
@@ -946,6 +953,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     const marks: Partial<Record<TurnMark, number>> = {};
     let text = '';
     const persona_ = persona + presenceNote(people, joined);
+    const where = sceneNotes ? sceneNote(sceneNotes, around) : '';
     joined = false;
     const toolsUsed: string[] = [];
     const picture = 'text' in input ? input.picture : undefined;
@@ -1099,13 +1107,15 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           console.warn(`session ${sessionId.slice(0, 8)} tts fallback: ${reason}`);
         },
       });
-      let prompt = persona_;
-      if (fixed.data) prompt = withNotes(persona_, visionPrompts!.answer);
-      else if (fixed.notes) prompt = withNotes(persona_, fixed.notes);
+      // clothes and rooms don't matter to someone in distress
+      const base = where && !distressed && estimateMood(text) !== 'distressed' ? withNotes(persona_, where) : persona_;
+      let prompt = base;
+      if (fixed.data) prompt = withNotes(base, visionPrompts!.answer);
+      else if (fixed.notes) prompt = withNotes(base, fixed.notes);
       else if (config.tone.enabled && text && !fixed.say) {
         mood = estimateMood(text);
         const lines = toneNote(tone, mood, lastMood, distressed);
-        if (lines) prompt = withNotes(persona_, lines);
+        if (lines) prompt = withNotes(base, lines);
         sendMood();
         if (classifier) {
           refined = classifier

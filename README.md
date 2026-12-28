@@ -11,7 +11,7 @@ Live at <https://owyn.ai>.
 **Conversation**
 - Hands-free voice after one tap, with barge-in (talk over it) and push-to-talk; typed input in the hidden panel.
 - Streaming speech-to-text with server-side end of turn (Deepgram Flux on Workers AI, batch fallback).
-- LLM with a fallback model when the primary is slow or fails; a replaceable Markdown persona.
+- LLM with a fallback model when the primary is slow or fails; a replaceable Markdown persona, with a manner that can follow his outfit and room.
 - Speech in Owyn's ElevenLabs voice clone, streamed as it is generated, with short pre-baked "hmm" fillers.
 - [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), "what can you do?", show and hide
   the controls.

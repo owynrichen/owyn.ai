@@ -1,9 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { config } from './config.ts';
+import { parseSceneNotes, type SceneNotes } from './scene.ts';
 
-/** The persona (system prompt) is a plain Markdown file, replaceable without code changes. */
+/** The persona (system prompt) is a plain Markdown file, replaceable without code changes. Its `<!-- -->` source notes are left out. */
 export async function loadPersona(): Promise<string> {
-  return (await readFile(config.personaFile, 'utf8')).trim();
+  return (await readFile(config.personaFile, 'utf8')).replace(/^[ \t]*<!--[\s\S]*?-->[ \t]*\n?/gm, '').trim();
+}
+
+/** Lines per outfit and room (SCENE_NOTES_FILE, beside the persona; server/src/scene.ts); without the file there are none. */
+export async function loadSceneNotes(): Promise<SceneNotes> {
+  return parseSceneNotes(await readFile(config.sceneNotesFile, 'utf8').catch(() => ''));
 }
 
 /** Non-persona safety rules (GUARDRAILS_FILE); always present in the system prompt, ahead of the persona. */

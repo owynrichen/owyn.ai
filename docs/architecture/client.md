@@ -577,6 +577,8 @@ flowchart LR
   {people}` message once it has been stable for 1.5 s (0 at once when the camera turns off), so the persona can
   address "you two" or welcome someone who joined ([session protocol](session-protocol.md)). A count only. `life.ts` keeps adding its offsets on top, so the thinking look-away still wins and `speaking`/`hearing`
   hold eye contact with the chosen person.
+- **Outfit and room**: the page reports the scene preset's room id in an additive `scene` message
+  ([session protocol](session-protocol.md#outfit-and-scene)).
 - **Config** (`config.ts`, URL params): `?camfov=` horizontal FOV in degrees (60), `?camx=`/`?camy=`/`?camz=` camera
   position relative to the screen centre in metres (0, 0.12, 0: a laptop's top-centre camera; set for the kiosk),
   `?camflip=0` if the camera image is already mirrored, `?camfps=` (12), `?camscale=` metres to head units (1).

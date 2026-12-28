@@ -346,6 +346,13 @@ export function initApp(root: HTMLElement) {
       slowEarly = false;
     },
   });
+  // what he wears and the room he's in, for the server (ids only): on every new session and whenever one changes
+  const around: { outfit?: string; scene?: string } = {};
+  const reportScene = (change: typeof around = {}) => {
+    Object.assign(around, change);
+    if (connected && (around.outfit || around.scene)) session.send({ type: 'scene', ...around });
+  };
+  void safePreset.then((p) => p?.scene.room && reportScene({ scene: p.scene.room }));
   const session = new SessionClient({
     onStatus(s) {
       connected = s === 'ready';
@@ -361,6 +368,7 @@ export function initApp(root: HTMLElement) {
       if (s === 'ready' && ui.toast.textContent === 'Reconnecting...') toast(ui, '');
       refresh();
       if (s === 'ready') {
+        reportScene();
         kioskStart();
         reportCamera();
       }

@@ -143,7 +143,11 @@ breaks speech-to-text.
 
 `deploy/k8s/overlays/prod/persona.md` becomes the `owyn-persona` ConfigMap (configMapGenerator), mounted read-only
 at `/config/persona.md` (`PERSONA_FILE`). Edit it and push: no image rebuild. The server re-reads the file per
-session; the generator's name hash changes, so the Deployment rolls too.
+session; the generator's name hash changes, so the Deployment rolls too. HTML comments in it (`<!-- source: ... -->`) are for
+editors and are left out of the prompt.
+
+`scene-notes.md` beside it, in the same ConfigMap, holds the lines for each outfit and room
+([session protocol](session-protocol.md#outfit-and-scene)). Same rule: edit and push.
 
 ## First deploy checklist (by hand, in order)
 

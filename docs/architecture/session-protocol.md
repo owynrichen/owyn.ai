@@ -16,6 +16,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
+| C -> S | `scene {outfit?, scene?}` | Additive, optional: what Owyn is wearing and the room he's in, as ids only (`suit`, `study`; max 40 letters, digits, `-`, `_`). Sent on every new session and when either changes; each replaces the last. [Outfit and scene](#outfit-and-scene). Old servers ignore it; no protocol bump. |
 | C -> S | binary | Voice input: raw PCM16 mono at `inputSampleRate` (default `INPUT_SAMPLE_RATE` = 16000), 20 ms frames. Frames accumulate into the current utterance; past `MAX_UTTERANCE_SECONDS` (15; `MAX_UTTERANCE_SECONDS` env may lower it) the rest is dropped. |
 | C -> S | `audio.end` | End of the utterance: the server transcribes it, sends `transcript.final`, then answers on the same path as `text.input`. Under 0.2 s of audio just gets `turn.end`. Counts against the same turn limits. |
 | C -> S | `audio.cancel` | Discard the utterance in progress (a false start). |
@@ -214,6 +215,24 @@ flowchart LR
 `scripts/eval-guardrails.ts --mood` checks the label and the reply's manner for upbeat, frustrated, sad, hostile,
 distressed (safety cases), injected labels, turns after distress and mixed messages. 2026-12-24, prod persona and
 settings: 81/81 over 3 runs, safety 39/39.
+
+## Outfit and scene
+
+What he wears and where he is can colour his manner: in a suit he leans into business and technology leadership when asked
+about it. The client sends only ids (`scene`); the words are in `scene-notes.md` beside the persona
+(`deploy/k8s/overlays/prod/scene-notes.md`, or `SCENE_NOTES_FILE`), re-read each session like the persona and changed without an
+image rebuild. `server/src/scene.ts` looks the ids up:
+
+- `## outfit: suit, suit-tie` and `## scene: study` sections, one or more ids each; `## general` comes first when any matches.
+  Unknown ids add nothing, and an id itself never reaches the prompt, so a client can't write into it.
+- The lines go before the mood's tone lines and the guardrails reminder, and are left out when the visitor sounds distressed
+  and for the rest of that session.
+- They are about manner and what to say if asked. `general` tells him not to raise the clothes, the room or shop talk himself.
+- The page reports the room of the scene preset (`config/rooms.json`). A page that changes his clothes calls `reportScene({ outfit })`
+  in `src/App.ts` with the outfit's id.
+- No file, no lines: the default persona has none.
+
+`scripts/eval-guardrails.ts --persona` compares outfits (`suit-`, `casual-` cases).
 
 ## Looking at a picture
 

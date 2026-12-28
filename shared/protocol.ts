@@ -73,6 +73,12 @@ export type ClientMessage =
    * reading. Sent once per request; a calibration that never ran (no camera) sends nothing.
    */
   | { type: 'calibration.result'; result: CalibrationResult }
+  /**
+   * additive (optional, protocol 3): what Owyn is wearing and the room he appears in, as ids only (`suit`, `study`; letters,
+   * digits, `-` and `_`, max 40). Sent once the session is ready and when either changes; each message replaces the last, and
+   * an absent id means unknown. The server may adjust his manner to them; ids it doesn't know do nothing.
+   */
+  | { type: 'scene'; outfit?: string; scene?: string }
   /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
   | { type: 'vision.ask' }
   /**

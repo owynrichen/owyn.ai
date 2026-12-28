@@ -21,7 +21,7 @@ for (const p of overlay.patches ?? []) {
 }
 
 // local differences from the cluster
-env.PERSONA_FILE = 'deploy/k8s/overlays/prod/persona.md';
+env.PERSONA_FILE = 'deploy/k8s/overlays/prod/persona.md'; // scene-notes.md is found beside it
 delete env.SPEND_STATE_FILE;
 const local = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000', 'http://127.0.0.1:3000'];
 env.ALLOWED_ORIGINS = [...new Set([...(env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean), ...local])].join(',');

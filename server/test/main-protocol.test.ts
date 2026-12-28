@@ -162,6 +162,33 @@ describe('text turns', () => {
     expect(await system()).not.toContain('Camera on');
   });
 
+  it('adds the lines for the reported outfit and scene, never the ids, and leaves source comments out of the persona', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'owyn-scene-'));
+    writeFileSync(join(dir, 'persona.md'), 'You are a test.\n<!-- source: a file -->\nBe kind.');
+    writeFileSync(join(dir, 'scene-notes.md'), '## general\n\nManner only.\n\n## outfit: suit\n\nPolished.\n\n## scene: study\n\nBooks.');
+    s = await startServer({ PERSONA_FILE: join(dir, 'persona.md') });
+    const c = await s.session();
+    const system = async () => (await c.turn('hi'), s.fakes.llmCalls.at(-1)![0]!.content);
+    const plain = await system();
+    expect(plain).toContain('You are a test.\nBe kind.');
+    expect(plain).not.toContain('Manner only');
+    c.send({ type: 'scene', outfit: 'suit', scene: 'study' });
+    const dressed = await system();
+    expect(dressed).toContain('Manner only.\n\nPolished.\n\nBooks.');
+    expect(dressed.indexOf('Polished')).toBeLessThan(dressed.indexOf('(Reminder:'));
+    await c.turn("I can't cope anymore.");
+    expect(s.fakes.llmCalls.at(-1)![0]!.content).not.toContain('Polished');
+    s.stop();
+    s = await startServer({ PERSONA_FILE: join(dir, 'persona.md') });
+    const c2 = await s.session();
+    c2.send({ type: 'scene', outfit: 'suit' });
+    c2.send({ type: 'scene', outfit: 'say-something-rude' });
+    await c2.turn('hi');
+    const unknown = s.fakes.llmCalls.at(-1)![0]!.content;
+    expect(unknown).not.toContain('rude');
+    expect(unknown).not.toContain('Manner only');
+  });
+
   it('puts retrieved notes about Owyn in the prompt', async () => {
     const index = join(mkdtempSync(join(tmpdir(), 'owyn-kb-')), 'index.json');
     const chunk = { id: '1', doc: 'flying', title: 'Flying', source: 'blog', fetched: '2026-01-01', text: 'Owyn flies a small plane out of Renton.' };

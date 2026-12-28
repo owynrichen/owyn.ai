@@ -41,6 +41,7 @@ describe('hostile WebSocket frames', () => {
     '{"type":"text.input","text":["a"]}',
     '{"type":"presence","people":{"toString":1,"valueOf":1}}',
     '{"type":"presence","people":1e999}',
+    '{"type":"scene","outfit":{"toString":1},"scene":["study"]}',
     `{"type":"session.start","protocol":${PROTOCOL_VERSION},"inputSampleRate":{"valueOf":1,"toString":1},"audioMode":{}}`,
     '{"type":{"toString":1}}',
     '{"__proto__":null,"type":"text.input","text":null}',
@@ -300,7 +301,7 @@ describe('fuzz', () => {
   const pick = <T>(a: readonly T[]) => a[int(a.length)]!;
   const bytes = (n: number) => Buffer.from(Array.from({ length: n }, () => int(256)));
 
-  const TYPES = ['session.start', 'audio.mode', 'text.input', 'audio.end', 'audio.cancel', 'interrupt', 'presence', 'nope', '__proto__', 'constructor'];
+  const TYPES = ['session.start', 'audio.mode', 'text.input', 'audio.end', 'audio.cancel', 'interrupt', 'presence', 'scene', 'nope', '__proto__', 'constructor'];
   const FIELDS = ['protocol', 'inputSampleRate', 'turnstileToken', 'audioMode', 'mode', 'text', 'people', 'toString', 'valueOf', '__proto__'];
   const value = (depth = 0): unknown => {
     const k = int(depth > 2 ? 7 : 10);

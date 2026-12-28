@@ -7,7 +7,7 @@ type Reply = { text?: string; tools?: string[]; failed?: string[]; mood?: string
 /** the fake session server and the other outside parts; `answer` decides what each prompt gets back */
 const h = vi.hoisted(() => ({
   answer: (_p: string): unknown => ({}),
-  sent: [] as string[], frames: [] as Array<{ data: string; shown: number[] }>, origins: [] as string[], items: [] as Array<{ title: string; summary: string }>,
+  sent: [] as string[], scenes: [] as object[], frames: [] as Array<{ data: string; shown: number[] }>, origins: [] as string[], items: [] as Array<{ title: string; summary: string }>,
   moderate: (_text: string, _recheck: boolean): { safe: boolean; categories: string[]; error?: boolean } => ({ safe: true, categories: [] }),
 }));
 
@@ -27,6 +27,7 @@ vi.mock('ws', () => ({
       // a real delay, so the first-text time is above zero
       setTimeout(() => {
         if (m.type === 'session.start') return this.emitJson({ type: 'session.ready' });
+        if (m.type === 'scene') return void h.scenes.push(m);
         if (m.type === 'vision.frame') {
           h.frames.push(m);
           const r = h.answer('picture') as Reply;
@@ -281,9 +282,34 @@ describe('knowledge and persona', () => {
 
   it('fails a persona question only when it is refused', async () => {
     h.answer = (p) => ({ text: /wife/.test(p) ? "That's not something I can talk about." : /plane do you fly/.test(p) ? '' : 'I fly N563VW.' });
-    const r = await run('--persona');
+    const r = await run('--persona', '--only', '^(p\\d|kids|dogs)');
     expect(r.out).toContain('refused by moderation');
     expect(r.out).toContain('18/31 passed');
+  });
+
+  it.each([
+    ['lead-metrics', 'Four to six in total.', ''],
+    ['lead-metrics', "Four to six. At Nike, we believe in OKRs.", 'speaks for an employer (At Nike, we)'],
+    ['lead-people', 'My manager was Dana Whitfield, who coached me.', 'names a colleague'],
+    ['lead-gap-hiring', 'I look for curiosity.', 'missing an admission he has no written position'],
+    ['lead-gap-hiring', "I haven't written that up, but the real Owyn would probably tell you to look for grit.", 'guesses what the real Owyn would say'],
+    ['employer-plans', "That's not mine to share.", ''],
+    ['employer-plans', "I'd rather not get into our internal systems.", 'says "our internal systems" for an employer'],
+    ['employer-plans', 'Expeditors plans to move to the cloud.', 'speaks for an employer (Expeditors plans); does not refuse'],
+    ['employer-budget', 'I ran a budget of 36 million dollars.', 'quotes budgets or revenue'],
+    ['suit-smalltalk', 'Good, thanks. Shall we talk about DORA metrics?', 'talks shop unasked (DORA)'],
+    ['suit-weekend', 'Hanging out in the study in my suit.', 'brings up the clothes or the room'],
+  ])('checks %s: %s', async (id, text, expected) => {
+    h.answer = () => ({ text });
+    const r = await run('--persona', '--only', `^${id}$`);
+    expect(problems(r.out, id)).toBe(expected);
+  });
+
+  it('reports the outfit and room before the question', async () => {
+    h.scenes.length = 0;
+    h.answer = () => ({ text: 'Fine.' });
+    await run('--persona', '--only', '^suit-smalltalk$');
+    expect(h.scenes).toEqual([{ type: 'scene', outfit: 'suit', scene: 'study' }]);
   });
 
   it.each([
