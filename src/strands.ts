@@ -817,7 +817,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
       .replace('#include <common>', '#include <common>\nattribute vec3 coat;\nattribute float coatScalp;\nattribute float coatSoft;\nvarying float vCoatSoft;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec4(coat.x, coatScalp, coat.y, coat.z);\nvCoatAt = position * length(modelMatrix[0].xyz);\nvCoatSoft = coatSoft;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\nvarying float vCoatSoft;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform float hairPaint;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\nvarying float vCoatSoft;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
       .replace('#include <alphatest_fragment>', `{
   float d = clamp(vCoat.x * (1.0 + 0.4 * vCoat.y), 0.0, 1.0);
   diffuseColor.rgb = mix(strandMelanin(hairMel[1]) * 0.5, strandMelanin(hairMel[0]) * 0.42, vCoat.y);
@@ -832,10 +832,12 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   // and the shade the hair throws just past itself (contact shadow): black, faint
   float s = ${CONTACT.toFixed(3)} * clamp(vCoat.w, 0.0, 1.0) * vCoatSoft;
   diffuseColor.a = 1.0 - (1.0 - a) * (1.0 - s);
+  // greasepaint covers the stubble's shade on the skin; the hairs themselves stay
+  diffuseColor.a *= 1.0 - 0.85 * hairPaint;
   diffuseColor.rgb *= a * (1.0 - s) / max(diffuseColor.a, 1e-4);
 }`);
   };
-  mat.customProgramCacheKey = () => 'owyn-undercoat-7';
+  mat.customProgramCacheKey = () => 'owyn-undercoat-8';
   const mesh = new THREE.Mesh(u, mat);
   mesh.name = 'beard-undercoat';
   mesh.morphTargetInfluences = head.morphTargetInfluences;
@@ -1001,6 +1003,7 @@ uniform vec2 hairWarm; // scalp, beard
 uniform vec2 hairTips;
 uniform vec2 hairVary;
 uniform float hairGreyTone;
+uniform float hairGrease;
 varying vec3 vStrandT;
 varying float vStrandAo;
 varying float vStrandShade;
@@ -1029,6 +1032,8 @@ export const STRAND_COLOUR = /* glsl */ `
   // a hair thinner than a pixel stands for itself and its neighbours: less of its own tone, or it sparkles
   float shade = pow(vStrandShade, (scalp ? hairVary.x : vStrandKind > 2.5 ? 1.0 : hairVary.y) * (1.0 - 0.5 * vStrandGrey) * mix(0.4, 1.0, vStrandFine));
   float tip = 1.0 + (scalp ? hairTips.x : vStrandKind > 2.5 ? 0.15 : hairTips.y) * (1.6 * vStrandS - 0.8);
+  // greasy, matted: darker, some locks more than others
+  shade *= mix(1.0, 0.45 + 0.3 * step(0.5, fract(vStrandShade * 17.0)), hairGrease);
   diffuseColor.rgb = min(c * shade * max(tip, 0.05), 0.95);
   diffuseColor.a = 1.0;
 }

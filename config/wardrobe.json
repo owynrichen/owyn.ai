@@ -5,9 +5,10 @@
     "suit": { "label": "Suit, open collar", "parts": ["shirt-dress", "jacket-suit"], "hideShirt": true },
     "suit-tie": { "label": "Suit and tie", "parts": ["shirt-dress", "tie", "jacket-suit"], "hideShirt": true },
     "flight": { "label": "Leather flight jacket", "parts": ["jacket-flight"] },
-    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"] },
+    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"], "layers": { "soot": 0.6, "sweat": 0.3, "greasyhair": 0.55, "clothesgrime": 0.65 } },
     "doublet": { "label": "Black doublet and white falling band", "parts": ["doublet", "falling-band"], "hideShirt": true },
-    "royal": { "label": "State portrait: coat and ermine mantle", "parts": ["coat-royal", "mantle-ermine"], "hideShirt": true }
+    "royal": { "label": "State portrait: coat and ermine mantle", "parts": ["coat-royal", "mantle-ermine"], "hideShirt": true },
+    "clown": { "label": "Clown: polka-dot suit, ruff, wig, face paint and red nose", "parts": ["clown-suit", "clown-ruff"], "hideShirt": true, "wear": { "wig": "clown" }, "layers": { "facepaint": 1, "rednose": 0.7 } }
   },
   "hat": {
     "none": { "label": "No hat" },
@@ -26,7 +27,11 @@
     "white": { "label": "Full-bottomed wig, powdered white", "melanin": [0.004, 0.002] },
     "grey": { "label": "Full-bottomed wig, grey", "melanin": [0.03, 0.01] },
     "chestnut": { "label": "Full-bottomed wig, chestnut", "melanin": [0.22, 0.12] },
-    "black": { "label": "Full-bottomed wig, black", "melanin": [1.1, 0.1] }
+    "black": { "label": "Full-bottomed wig, black", "melanin": [1.1, 0.1] },
+    "clown": { "label": "Clown wig, every colour", "melanin": [0.004, 0.002], "style": "clown", "colour": "rainbow" },
+    "clown-red": { "label": "Clown wig, red", "melanin": [0.004, 0.002], "style": "clown", "colour": "#d8150f" },
+    "clown-blue": { "label": "Clown wig, blue", "melanin": [0.004, 0.002], "style": "clown", "colour": "#1557d8" },
+    "clown-green": { "label": "Clown wig, green", "melanin": [0.004, 0.002], "style": "clown", "colour": "#17a53a" }
   },
   "rooms": {
     "musicstudio": { "outfit": "casual" },
@@ -34,6 +39,10 @@
     "hangar": { "outfit": "flight", "hat": "cap-headset", "glasses": "aviator" },
     "bridge": { "outfit": "bridge", "hat": "beanie" },
     "rembrandt": { "outfit": "doublet", "hat": "beret" },
-    "royal": { "outfit": "royal", "wig": "white" }
+    "royal": { "outfit": "royal", "wig": "white" },
+    "circus": { "outfit": "clown" }
+  },
+  "roomLayers": {
+    "bridge": { "soot": 0.6, "sweat": 0.3, "greasyhair": 0.55, "clothesgrime": 0.65 }
   }
 }

@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { asset } from './assets';
 import type { BodyParts } from './body';
 import type { Clip } from './hairclip';
+import { grimy } from './layers';
 import { OUTFITS, type Wear } from './wardrobe';
 
 export type Piece = { name: string; scene: THREE.Object3D; garment: boolean };
@@ -159,7 +160,7 @@ export function hangGarment(piece: Piece, body: BodyParts, head: THREE.SkinnedMe
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
     geo.setAttribute('skinWeight', g.getAttribute('skinWeight'));
     geo.computeVertexNormals();
-    const to = new THREE.SkinnedMesh(geo, fabric(mesh.material as THREE.MeshStandardMaterial, scale));
+    const to = new THREE.SkinnedMesh(geo, grimy(fabric(mesh.material as THREE.MeshStandardMaterial, scale), scale));
     to.name = mesh.name;
     to.matrixAutoUpdate = false;
     to.matrix.copy(head.matrixWorld);
@@ -193,7 +194,7 @@ export function headPiece(piece: Piece, eyeMid: THREE.Vector3, unit: number): TH
     if (m.name.startsWith('lens:')) out.add(...lenses(geo, m));
     else {
       // fabric() works in the geometry's units: metres here
-      const to = new THREE.Mesh(geo, fabric(m, 1));
+      const to = new THREE.Mesh(geo, grimy(fabric(m, 1), 1));
       to.name = mesh.name;
       to.castShadow = !m.name.startsWith('metal:');
       to.receiveShadow = true;

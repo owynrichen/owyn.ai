@@ -25,6 +25,9 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
+- Clown and dirt (owyn-wkk.44, owyn-wkk.29, [wardrobe](art/wardrobe.md#overlays-face-paint-and-dirt)): the `clown` outfit
+  (suit, ruff, curly wig, face paint, red nose) and the dirt overlays, on by default for the bridge room; waiting on his
+  review. The circus room itself is not built (owyn-wkk.43).
 - Wardrobe (owyn-wkk.28, [wardrobe](art/wardrobe.md)): outfits, hats, aviators and wigs on the generic body, each room
   dressing him; on `main`, not yet promoted, waiting on his review.
 - Fallback voice (owyn-jbm.11): Pocket TTS in Owyn's cloned voice (approved, owyn-jbm.12) is in the prod overlay; the

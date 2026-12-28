@@ -41,7 +41,7 @@ vi.mock('../avatar', () => ({
       frame: () => frame(),
       onFrame: (f: () => void) => (frame = f),
       ready: Promise.resolve(),
-      setState: vi.fn(), setOrbit: vi.fn(), setSpin: vi.fn(), setParallax: vi.fn(), setWear: vi.fn(), loadHead: vi.fn(async () => {}), viewDebug: vi.fn(() => ({ orbit: false })),
+      setState: vi.fn(), setOrbit: vi.fn(), setSpin: vi.fn(), setParallax: vi.fn(), setWear: vi.fn(), setLayers: vi.fn(), loadHead: vi.fn(async () => {}), viewDebug: vi.fn(() => ({ orbit: false })),
       addOverlay: vi.fn(), debugEyes: vi.fn(() => ({ eyes: [], lens: {} })), tier: vi.fn(() => 'high'), lookAt: vi.fn(), dragging: vi.fn(() => false),
       screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(),
       mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),

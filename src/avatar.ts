@@ -20,6 +20,9 @@ import { bakeBody, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeS
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
 import { fetchBody, joinBody, neckRing, parseBody, poseBody, skinHead, stillRing, type BodyParts } from './body';
+import { clothGrime, clownNose, fillMasks, grimy, layerUniforms, NO_LAYERS, noseTip, setSkinLayers, skinLayered, type Layers } from './layers';
+import { mouthPlace } from './wrinkles';
+import { setGrease, setHairPaint, type WigLook } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { extrasOf, hangGarment, headPiece, loadPieces, type Piece } from './wear';
 import { needsBody, OUTFITS, PLAIN_WEAR, WIGS, type Wear } from './wardrobe';
@@ -213,9 +216,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let garments: THREE.Group[] = [];
   let headItems: THREE.Group[] = [];
   let clip: Clip | null = null;
-  let headHair: { uniforms: object; setWig(w: { melanin: number[] } | null): void; setHat(plane: number[] | null): void } | null = null;
+  let headHair: { uniforms: object; setWig(w: WigLook | null): void; setHat(plane: number[] | null): void } | null = null;
   let unitNow = 0.001; // metres per face mm of the head shown
   const view = new THREE.Matrix4();
+  // overlays on skin, hair and clothes (src/layers.ts)
+  let layers: Layers = { ...NO_LAYERS };
+  const layerU = layerUniforms();
+  let masksFor: THREE.Object3D | null = null;
+  let nose: THREE.Mesh | null = null;
   let eyes: Array<{ node: THREE.Object3D; base: THREE.Quaternion }> = [];
   const driver = new MouthDriver();
   /** the head has the face correctives of tools/blender/face_keys.py */
@@ -317,6 +325,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
     dropBody();
     dropWear();
+    dropNose();
+    masksFor = null;
     headHair = hair;
     if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
     rigged = map.has('corrWorry');
@@ -333,9 +343,46 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     headUrlNow = url;
     pulls = edited;
     headChanged();
+    wearNose();
     if (showBody) void addBody(seq);
     else void dressUp();
     console.info(`${url} loaded: ${map.size} morph targets`);
+  }
+
+  function dropNose() {
+    if (!nose) return;
+    nose.removeFromParent();
+    nose.geometry.dispose();
+    (nose.material as THREE.Material).dispose();
+    nose = null;
+  }
+
+  /** The clown's nose over his own, on the head bone; its size is the setting. */
+  function wearNose() {
+    dropNose();
+    const head = model.getObjectByName('head') as THREE.Mesh | undefined;
+    const frame = faceFrame(model);
+    if (!layers.rednose || !head || !frame || !morphs) return;
+    atRest(() => {
+      const unit = (frame.ipd * head.getWorldScale(new THREE.Vector3()).x) / 60;
+      const at = head.localToWorld(noseTip(head, frame.eyeMid, frame.ipd));
+      at.z -= 3 * unit;
+      nose = clownNose(headBone.worldToLocal(at), (8 + 8 * layers.rednose) * unit);
+      nose.castShadow = version === 'v2' && features().shadow;
+      headBone.add(nose);
+    });
+  }
+
+  /** The mask textures for the head shown, when an overlay first needs them. */
+  function drawMasks() {
+    const head = model.getObjectByName('head') as THREE.Mesh | undefined;
+    const frame = faceFrame(model);
+    if (masksFor === model || !head || !frame) return;
+    masksFor = model;
+    const lips = mouthPlace(head, frame.eyeMid, frame.ipd);
+    const tip = noseTip(head, frame.eyeMid, frame.ipd);
+    // the lips' front is a little behind the nose's tip
+    fillMasks(layerU, { ...lips, z: ((tip.z - frame.eyeMid.z) / frame.ipd) * 60 - 16 });
   }
 
   function dropBody() {
@@ -418,11 +465,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         }
       }
     });
-    const wig = WIGS[wear.wig]?.melanin;
+    const wig = WIGS[wear.wig];
     // under a wig his own hairline and nape go too
-    if (wig) clip = { plane: WIG_CLIP };
-    headHair?.setHat(wig ? null : clip?.plane ?? null);
-    headHair?.setWig(wig ? { melanin: wig } : null);
+    if (wig?.melanin) clip = { plane: WIG_CLIP };
+    headHair?.setHat(wig?.melanin ? null : clip?.plane ?? null);
+    headHair?.setWig(wig?.melanin ? { melanin: wig.melanin, colour: wig.colour, style: wig.style } : null);
     if (opts.clay === true) for (const g of headItems) g.traverse((o) => void (o.name === 'lens-shine' && (o.visible = false)));
     if (body) body.shirt.visible = !(garments.length && OUTFITS[wear.outfit]!.hideShirt);
     for (const g of [...garments, ...headItems]) {
@@ -460,6 +507,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         scene.updateMatrixWorld(true);
         if (version === 'v2' && head.geometry.getAttribute('skinBake')) bakeBody(body.skin, body.shirt, head, eyeMid, unit!);
         dressBody(body, head);
+        grimy(body.shirt.material as THREE.Material, head.getWorldScale(new THREE.Vector3()).x);
       }
       pivot.position.copy(now.p);
       pivot.quaternion.copy(now.q);
@@ -583,7 +631,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const f = features();
       const old = head.material as THREE.Material;
       if (f.wrinkle && rigged) wrinkleMap = headWrinkles(head, frame);
-      head.material = makeSkinMaterial(base, f, frame, detail, clay);
+      const layered = skinLayered(layers);
+      if (layered) drawMasks();
+      head.material = makeSkinMaterial(base, f, frame, detail, clay, undefined, layered ? { uniforms: layerU } : undefined);
       skinMaterial = head.material as THREE.Material;
       if (old !== base) old.dispose();
       for (const m of oral) {
@@ -594,7 +644,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (body && body.skin.geometry.getAttribute('skinBake')) {
         const was = body.skin.material as THREE.MeshStandardMaterial;
         const plain = new THREE.MeshStandardMaterial({ color: was.color, roughness: base.roughness, side: base.side });
-        body.skin.material = makeSkinMaterial(plain, { ...f, wrinkle: false, trans: false }, frame, detail, clay);
+        body.skin.material = makeSkinMaterial(plain, { ...f, wrinkle: false, trans: false }, frame, detail, clay, undefined, layered ? { uniforms: layerU, body: true } : undefined);
         (body.skin.material as THREE.MeshStandardMaterial).vertexColors = was.vertexColors;
         was.dispose();
       }
@@ -844,10 +894,24 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     else void dressUp();
   }
 
+  /** How much of each overlay (src/layers.ts). */
+  function setLayers(l: Layers) {
+    const was = layers;
+    layers = { ...l };
+    setSkinLayers(layerU, l);
+    setGrease(l.greasyhair);
+    setHairPaint(l.facepaint);
+    clothGrime.value = l.clothesgrime;
+    // the skin shader carries the overlays only when one is on
+    if (skinLayered(was) !== skinLayered(l)) applyShading();
+    if (was.rednose !== l.rednose) wearNose();
+  }
+
   return {
     canvas: renderer.domElement,
     ready,
     setWear,
+    setLayers,
     setVisemes,
     /** which lip-sync keys the head shown has */
     rig: (): Rig => rigOf((k) => !!morphs?.has(k)),

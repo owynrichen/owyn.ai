@@ -16,6 +16,8 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
+| `layers.ts` | Overlays on skin, hair and clothes: face paint, dirt, sweat, grime, the clown's nose ([Skin overlays](#skin-overlays-srclayersts)). |
+| `layers.ts` | Overlays on skin, hair and clothes: face paint, dirt, sweat, grime, the clown's nose ([Skin overlays](#skin-overlays-srclayersts)). |
 | `lipline.ts` | Contact shade along the lip line ([Skin shading](#skin-shading-and-lighting)). |
 | `wrinkles.ts` | Expression wrinkle map and shader part ([Skin shading](#skin-shading-and-lighting)). |
 | `facepulls.ts` | Shape keys shown and changed as if they were face bones: where, which way, how far, how wide ([Face pulls](#face-pulls)). |
@@ -915,6 +917,25 @@ are each within noise (< 0.3 ms). At 1280×800, v1 ≈ 1–1.8 ms and v2 high �
 Eyes and hair (same bench, `?clay=skin`, 390×844 @2x, two passes each): high 4.6 ms → 5.4 ms with everything on;
 the hair edge pass is nearly all of it (≈ 0.7 ms; eye occlusion, sclera edge and tearline are within noise). Mid
 ≈ 4.4 → 5.4 ms. Low (eye occlusion only) is within noise. +2 draw calls for the hair edges, +4 for the eye strips.
+
+### Skin overlays (`src/layers.ts`)
+
+One system for face paint (the clown) and dirt. Overlays only blend over the shading; no texture of his is changed.
+
+- **Masks:** two small textures drawn at load from shapes in face mm (512² paint: white base, red, black, blue;
+  256² dirt: smudges, where sweat stands), the mouth placed from the head's own lip keys. They are a flat front
+  projection sampled at each vertex's **rest** position (`position`, before face keys and skinning), so the paint
+  stays on the skin through expressions and lip-sync: the smile stretches with the lips. This serves as the UV space
+  for them ([why](../DECISIONS.md)).
+- **Shader:** `SKIN_LAYERS` adds to the v2 skin material: albedo, roughness (greasepaint matte, sweat and beads
+  glossy), less pore detail under paint, a little noise bump. Dirt also gathers where the baked AO and wrinkles are
+  dark. The body's neck and arms (`SKIN_LAYERS_BODY`) get dirt and sweat from noise only. No extra pass; the define is
+  compiled in only while paint, soot or sweat is above 0, so the plain head (and the CI realism check) is unchanged.
+  `?skin=v1` has no skin overlays.
+- **Hair and cloth:** `greasyhair` darkens cards and strands in clumps; `facepaint` removes the stubble's shade on the
+  skin (the hairs stay); `clothesgrime` is one shared uniform in every garment's material.
+- **Nose:** a glossy sphere on the head bone at the tip of his nose; `rednose` is also its size.
+- **Defaults and settings:** [wardrobe](../art/wardrobe.md#overlays-face-paint-and-dirt).
 
 ### Teeth, gums and tongue (`src/oral.ts`, v2)
 

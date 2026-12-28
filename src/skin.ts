@@ -4,6 +4,7 @@
 // subsurface-scattering lookup table, and a procedural micro-detail tile (tools/skin/gen-detail.mjs). Injected into
 // MeshPhysicalMaterial via onBeforeCompile, so morph targets, shadows and three's lights keep working.
 import * as THREE from 'three';
+import { LAYER_NORMAL, LAYER_PARS, LAYER_SURFACE, LAYER_VERTEX, LAYER_VERTEX_PARS, type LayerUniforms } from './layers';
 import { LIP_LINE_SURFACE, lipLine, lipsMeet } from './lipline';
 import { BAKED_EYE_LINES, mouthPlace, WRINKLE_LINES, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
 
@@ -387,7 +388,7 @@ function makeUniforms(frame: SkinFrame, detail: THREE.Texture | null, look: Skin
  * Builds the v2 skin material from the head's glTF material (or a clay colour), keeping map and morph targets.
  * Features are compile-time defines, so switching them rebuilds the program.
  */
-export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatures, frame: SkinFrame, detail: THREE.Texture | null, clay?: THREE.Color, look: SkinLook = SKIN_LOOK) {
+export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatures, frame: SkinFrame, detail: THREE.Texture | null, clay?: THREE.Color, look: SkinLook = SKIN_LOOK, layers?: { uniforms: LayerUniforms; body?: boolean }) {
   const m = new THREE.MeshPhysicalMaterial({
     map: clay ? null : base.map,
     // the head's own fine relief (from his photos); clay shows the mesh alone
@@ -416,18 +417,20 @@ export function makeSkinMaterial(base: THREE.MeshStandardMaterial, f: SkinFeatur
   if (f.ao) defines.SKIN_AO = '';
   if (f.dual) defines.SKIN_DUAL = '';
   if (f.trans) defines.SKIN_TRANS = '';
+  if (layers) defines.SKIN_LAYERS = '';
+  if (layers?.body) defines.SKIN_LAYERS_BODY = '';
   m.defines = { ...(m.defines ?? {}), ...defines };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms);
+    Object.assign(s.uniforms, uniforms, layers?.uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec4 skinBake;\nattribute vec2 lipLine;\nvarying vec2 vLipLine;\nvarying vec4 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}`)
-      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvLipLine = lipLine;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;${wrinkle ? '\nvSkinRest = position;' : ''}`);
+      .replace('#include <common>', `#include <common>\nattribute vec4 skinBake;\nattribute vec2 lipLine;\nvarying vec2 vLipLine;\nvarying vec4 vSkinBake;\nvarying vec3 vSkinPos;\nvarying vec3 vSkinNrm;${wrinkle ? '\nvarying vec3 vSkinRest;' : ''}${layers ? '\n' + LAYER_VERTEX_PARS : ''}`)
+      .replace('#include <morphtarget_vertex>', `#include <morphtarget_vertex>\nvSkinBake = skinBake;\nvLipLine = lipLine;\nvSkinPos = transformed;\nvSkinNrm = objectNormal;${wrinkle ? '\nvSkinRest = position;' : ''}${layers ? '\n' + LAYER_VERTEX : ''}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SKIN_PARS}${wrinkle ? WRINKLE_PARS : ''}`)
+      .replace('#include <common>', `#include <common>\n${SKIN_PARS}${wrinkle ? WRINKLE_PARS : ''}${layers ? LAYER_PARS : ''}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${SKIN_DIRECT}`)
       .replace('#include <map_pars_fragment>', `#include <map_pars_fragment>\n${wrinkle ? WRINKLE_LINES : ''}`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}${LIP_LINE_SURFACE}`)
-      .replace('#include <normal_fragment_maps>', `${defines.SKIN_EYE_LINES_BAKED === undefined ? '#include <normal_fragment_maps>' : BAKED_EYE_LINES}\n${SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${SKIN_SURFACE}${wrinkle ? WRINKLE_SURFACE : ''}${LIP_LINE_SURFACE}${layers ? LAYER_SURFACE : ''}`)
+      .replace('#include <normal_fragment_maps>', `${defines.SKIN_EYE_LINES_BAKED === undefined ? '#include <normal_fragment_maps>' : BAKED_EYE_LINES}\n${layers ? SKIN_NORMAL.replace('skinDetailStrength *', 'skinDetailStrength * layerDetail *') : SKIN_NORMAL}${wrinkle ? WRINKLE_NORMAL : ''}${layers ? LAYER_NORMAL : ''}`)
       .replace('#include <lights_fragment_begin>', shadowTint(THREE.ShaderChunk.lights_fragment_begin))
       .replace('#include <aomap_fragment>', SKIN_AO_FRAGMENT)
       .replace(/RE_Direct\(/g, 'RE_Direct_Skin(');

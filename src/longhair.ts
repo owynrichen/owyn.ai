@@ -203,10 +203,13 @@ export function growLongHair(head: THREE.Mesh, tier: LongTier, seed = 100): Long
     v.fromBufferAttribute(nA, i).normalize().toArray(nrm, 3 * i);
   }
   const mid = box.getCenter(new THREE.Vector3());
+  const [, eyeY, eyeZ] = eyeMid(head).map((x) => x * unit) as [number, number, number];
   for (let i = 0; i < nv; i++) {
     // the maps also mark a few vertices of the mouth's inside as scalp
     const inner = Math.abs(pos[3 * i]!) <= 0.035 && pos[3 * i + 1]! <= mid.y && pos[3 * i + 2]! >= mid.z;
-    if (sA.getX(i) > 0.5 && !inner) dens[i] = Math.min(Math.max(dA.getX(i), 0), 1);
+    // and deeper in the mouth, below the eyes and well forward of the nape
+    const mouth = Math.abs(pos[3 * i]!) <= 0.05 && pos[3 * i + 1]! < eyeY - 0.025 && pos[3 * i + 2]! > eyeZ - 0.11;
+    if (sA.getX(i) > 0.5 && !inner && !mouth) dens[i] = Math.min(Math.max(dA.getX(i), 0), 1);
   }
   const eye = eyeMid(head).map((x) => x * unit);
   const collider = new HeadCollider(pos, nrm, eye);
@@ -273,7 +276,7 @@ export interface Settled {
 
 /** Lays the guides down for this look: comb, gravity, the lift of curls, and collisions. */
 /** A full-bottomed wig rather than his own hair: parted in the middle, standing high, falling to the sides and in front. */
-export type HairStyle = 'own' | 'wig';
+export type HairStyle = 'own' | 'wig' | 'clown';
 
 /** `hat`: the plane [n, d] (metres from between the eyes) above which a hat holds the hair against the skull. */
 export function settleGuides(h: LongHair, look: HairLook, style: HairStyle = 'own', hat: readonly number[] | null = null): Settled {
@@ -296,6 +299,8 @@ export function settleGuides(h: LongHair, look: HairLook, style: HairStyle = 'ow
     curl[g] = c;
     // combed back off the forehead and down over the sides and back
     const wig = style === 'wig';
+    // a clown's wig stands out all round in a ball of curls
+    const clown = style === 'clown';
     // (a wig's back hangs straight down, or the parting would leave it bare)
     const back = smooth(-0.07, -0.13, z);
     if (wig) comb.set(side * (0.6 + 0.4 * (1 - region.top)) * (1 - 0.9 * back), -0.15 - 0.85 * (1 - region.top) - back, -0.45 * (1 - back));
@@ -304,23 +309,30 @@ export function settleGuides(h: LongHair, look: HairLook, style: HairStyle = 'ow
     // a wig rises in two peaks beside the parting
     const peak = wig ? region.top * smooth(0.004, 0.03, Math.abs(x)) : 0;
     dir.copy(comb).addScaledVector(root.n, 0.3 + (0.15 + 0.4 * c) * look.curlPoof + 1.2 * peak).normalize();
+    if (clown) {
+      dir.copy(root.n);
+      dir.y += 0.25;
+      // none of it forward over the face
+      dir.z = Math.min(dir.z, 0.1);
+      dir.normalize();
+    }
     p.copy(root.p);
     const ds = axial / (K - 1);
-    const lift = 0.002 + look.curlPoof * (0.003 + 0.011 * c) + (wig ? 0.012 : 0);
+    const lift = 0.002 + look.curlPoof * (0.003 + 0.011 * c) + (wig ? 0.012 : clown ? 0.035 : 0);
     for (let k = 0; k < K; k++) {
       const arc = k * ds;
       if (k) {
         prev.copy(p);
         // gravity bends it over; curls hold their shape more
         // (a wig's heavy locks hang, curls or not)
-        dir.y -= (style === 'wig' ? 1 : 1 - 0.45 * c) * smooth(0, 0.045, arc) * Math.min(ds / 0.009, 1.5);
+        dir.y -= (clown ? 0.04 : style === 'wig' ? 1 : 1 - 0.45 * c) * smooth(0, 0.045, arc) * Math.min(ds / 0.009, 1.5);
         dir.normalize();
-        if (arc > 0.015) collider.steer(p, side, dir);
+        if (arc > 0.015 && !clown) collider.steer(p, side, dir);
         // half of a wig's sides fall forward over the shoulders
         if (wig && layer > 0.5 && p.y - eye[1]! < -0.1 && Math.abs(p.x - eye[0]!) > 0.07) dir.z += 0.25;
         dir.normalize();
         // no lock stands straight up off the forehead
-        dir.y = Math.min(dir.y, 0.4);
+        if (!clown) dir.y = Math.min(dir.y, 0.4);
         p.addScaledVector(dir, ds);
         const clear = 0.0012 + layer * lift * smooth(0, 0.035, arc);
         collider.push(p, clear);
@@ -374,6 +386,7 @@ flat varying float vStrandGrey;
 flat varying float vStrandKind;
 varying float vStrandFine;
 flat varying float vLongSeed;
+flat varying float vLongLock;
 vec4 longTexel(int i) { return texelFetch(longTex, ivec2(i % ${TEX_W}, i / ${TEX_W}), 0); }
 float longSmooth(float a, float b, float x) { return smoothstep(a, b, x); }
 float longHash(float n) { return fract(sin(n) * 43758.5453); }
@@ -449,8 +462,18 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vStrandS = strandS;
   vStrandFine = 1.0;
   vLongSeed = lInfo.w;
+  vLongLock = float(gi);
 }
 gl_Position = hidden > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
+`;
+
+/** A dyed wig (hairTint.w: 1 one colour, 2 every lock its own). Zero, as unset, leaves the fibre's melanin colour. */
+const TINT = /* glsl */ `
+if (hairTint.w > 0.0) {
+  float hue = fract(vLongLock * 0.618034);
+  vec3 dye = hairTint.w > 1.5 ? clamp(abs(fract(hue + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0) * 0.6 + 0.01 : hairTint.rgb;
+  diffuseColor.rgb = dye * clamp(vStrandShade, 0.55, 1.5) * 0.85;
+}
 `;
 
 /** The low tier's cards: each wide ribbon is cut into strands that thin out toward the tip. */
@@ -524,14 +547,14 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       .replace('#include <begin_vertex>', 'vec3 transformed = strandP;')
       .replace('#include <project_vertex>', PROJECT);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nflat varying float vLongSeed;\n${STRAND_FRAGMENT_PARS}`)
-      .replace('#include <alphatest_fragment>', STRAND_COLOUR + (tier.cards ? CARD_CUT : ''))
+      .replace('#include <common>', `#include <common>\nflat varying float vLongSeed;\nflat varying float vLongLock;\nuniform vec4 hairTint;\n${STRAND_FRAGMENT_PARS}`)
+      .replace('#include <alphatest_fragment>', STRAND_COLOUR + TINT + (tier.cards ? CARD_CUT : ''))
       .replace('#include <normal_fragment_begin>', STRAND_NORMAL)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${STRAND_DIRECT}`)
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => `owyn-long-hair-3-${K}-${tier.cards}`;
+  mat.customProgramCacheKey = () => `owyn-long-hair-4-${K}-${tier.cards}`;
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';

@@ -10,10 +10,10 @@ computed from geometry or modelled by code: no photo of him, and no third-party 
 
 | Slot | Choices (`config/wardrobe.json`) |
 | --- | --- |
-| `outfit` | `tshirt` (the body's own), `casual` (denim overshirt), `suit` (dress shirt open at the collar), `suit-tie`, `flight` (leather jacket, fleece collar), `bridge` (flannel shirt, field jacket, scarf), `doublet` (black, white falling band), `royal` (state coat, ermine mantle) |
+| `outfit` | `tshirt` (the body's own), `casual` (denim overshirt), `suit` (dress shirt open at the collar), `suit-tie`, `flight` (leather jacket, fleece collar), `bridge` (flannel shirt, field jacket, scarf), `doublet` (black, white falling band), `royal` (state coat, ermine mantle), `clown` (baggy polka-dot suit and ruff) |
 | `hat` | `none`, `cap`, `headset`, `cap-headset`, `beanie`, `beret` |
 | `glasses` | `none`, `aviator` |
-| `wig` | `none`, `white`, `grey`, `chestnut`, `black` (full-bottomed, 17th/18th century) |
+| `wig` | `none`, `white`, `grey`, `chestnut`, `black` (full-bottomed, 17th/18th century); `clown` (curls in every colour), `clown-red`, `clown-blue`, `clown-green` |
 
 Room defaults (`rooms` in the same file):
 
@@ -25,12 +25,27 @@ Room defaults (`rooms` in the same file):
 | `bridge` | worn layers, beanie |
 | `rembrandt` | doublet, beret |
 | `royal` | state coat and mantle, white wig |
+| `circus` (room not built yet) | the clown outfit and its wig, paint and nose |
 
-An explicit choice (`?outfit=`, `?hat=`, `?glasses=`, `?wig=`, or the scene editor's **Wardrobe** section,
-[settings](../architecture/settings.md)) wins over the room's, else he wears the T-shirt and nothing else
+An outfit can bring things with it (`wear` in the catalogue: the clown's wig). An explicit choice (`?outfit=`, `?hat=`, `?glasses=`, `?wig=`, or the scene editor's **Wardrobe** section,
+[settings](../architecture/settings.md)) wins over the outfit's, that over the room's, else he wears the T-shirt and nothing else
 (`src/wardrobe.ts`). Choosing a wig drops the room's hat, and the reverse. Any outfit but `tshirt` turns the body on,
 unless `?body=0` (or Upper body set to Off), in which case garments are not shown; hats, glasses and wigs still are. The
 outfit and room are told to the server as ids ([session protocol](../architecture/session-protocol.md#outfit-and-scene)).
+
+## Overlays: face paint and dirt
+
+Settings `facepaint`, `rednose`, `soot`, `sweat`, `greasyhair`, `clothesgrime` (0 to 1, in the Settings menu, the URL
+and the scene editor's Wardrobe section). Each is: the explicit value (0 too), else the outfit's (`layers` in
+`config/wardrobe.json`), else the room's (`roomLayers`), else nothing. The clown outfit brings paint and nose; the worn
+layers and the bridge room bring soot, sweat, greasy hair and grime. How they are drawn:
+[client, skin overlays](../architecture/client.md#skin-overlays-srclayersts).
+
+## The clown
+
+Suit and ruff are garments (`tools/wardrobe/clown.ts`), the wig is a long-hair instance with its own style (a ball of
+tight, coarse curls, dyed; wind moves it), the nose a glossy ball placed at run time on the tip of his. Big shoes are
+**not built**: the body ends at the chest, so no framing can show feet.
 
 ## Build
 
@@ -103,6 +118,9 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
 - First pass in looks: the fleece collar and the scarf read as plain rolls, the suit's lapels are thin, and long hair
   leaves a few strays at a brim.
 - A wig's lower curls don't follow the chest when the head turns far.
+- Clown: the beard stays (the paint covers the stubble's shade on the skin, not the hairs); the wig's cap shows as a
+  jagged edge at the hairline; the low tier's wig is coarse ribbons.
+- There are no hands, so no dirty nails.
 - Watches and earrings are not built; a new accessory is a new slot in `config/wardrobe.json` and `headitems.ts`.
 - The CI realism check measures the head with the plain room, so with no wardrobe. It takes heads from `public/models/`
   itself only, not from this folder.

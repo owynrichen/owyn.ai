@@ -14,6 +14,7 @@ import { PullsPanel } from './pulls-panel';
 const GIZMO_R = 0.17; // metres from the head's centre
 
 import { ROOMS } from './rooms';
+import { LAYER_KEYS } from '../layers';
 import { CATALOGUE, SLOTS, type Slot } from '../wardrobe';
 import { btn, h, input, label, row, section, slider, type El } from './dom';
 export class ScenePanel {
@@ -387,7 +388,14 @@ export class ScenePanel {
       sel.addEventListener('change', () => store.set(slot, sel.value || null));
       return row(label(slot, sel));
     };
-    return [section('Wardrobe', ...SLOTS.map(pick))];
+    // dragging one sets it; "auto" hands all of them back to the outfit and room
+    const layer = (d: NumberDef) => label(d.label.toLowerCase(), slider(d.min, d.max, d.step, store.num(d.key) ?? 0, (v) => store.set(d.key, v)));
+    const layers = SETTINGS.filter((d): d is NumberDef => d.type === 'number' && (LAYER_KEYS as readonly string[]).includes(d.key));
+    const auto = btn('overlays: auto', () => {
+      for (const k of LAYER_KEYS) store.set(k, null);
+      this.render();
+    });
+    return [section('Wardrobe', ...SLOTS.map(pick), ...layers.map(layer), auto)];
   }
 
   /** the same settings as Settings > Hair and beard (saved with them, not in the preset) */

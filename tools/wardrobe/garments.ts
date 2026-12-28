@@ -4,6 +4,7 @@
 import { BONES, type fit, type V } from './fit.ts';
 import { add, clip, compact, cross, ellipsoid, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
+import { clown } from './clown.ts';
 
 type Fit = Awaited<ReturnType<typeof fit>>;
 
@@ -294,5 +295,6 @@ export function garments(f: Fit): Record<string, Part[]> {
       part('metal:mantle-clasp', merge(tube([on(mantle.body, mantle.n, 90, -218, 14), on(coat.body, coat.n, 45, -252, 12), on(coat.body, coat.n, 0, -262, 12), on(coat.body, coat.n, -45, -252, 12), on(mantle.body, mantle.n, -90, -218, 14)], 4.5, 8), disc(on(mantle.body, mantle.n, 90, -218, 16), 15), disc(on(mantle.body, mantle.n, -90, -218, 16), 15)), '#c9a045', 0.3, 1),
     ];
   }
+  Object.assign(out, clown({ layer, neckLoop, outside, bumpy, part, on, axis: cx }));
   return out;
 }

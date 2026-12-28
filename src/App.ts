@@ -28,6 +28,7 @@ import { AttractController, attractConfigFrom, loadGreetings } from './attract';
 import { MAX_INPUT_CHARS, type ServerMessage, type ServiceState, type TurnTimings } from '../shared/protocol';
 import { bodyForPreset, loadPreset } from './scenedebug/preset';
 import { chooseWear, needsBody, SLOTS } from './wardrobe';
+import { chooseLayers, LAYER_KEYS } from './layers';
 
 export type Metrics = {
   state: ConvState;
@@ -145,7 +146,9 @@ export function initApp(root: HTMLElement) {
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
   const dress = () => {
-    avatar.setWear(wear());
+    const w = wear();
+    avatar.setWear(w);
+    avatar.setLayers(chooseLayers(Object.fromEntries(LAYER_KEYS.map((k) => [k, store.num(k)])), w.outfit, room));
     reportScene();
   };
   dress();
@@ -153,7 +156,7 @@ export function initApp(root: HTMLElement) {
     room ??= p?.scene.room ?? null;
     dress();
   });
-  for (const k of SLOTS) store.on(k, dress);
+  for (const k of [...SLOTS, ...LAYER_KEYS]) store.on(k, dress);
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
   const applyMotion = () => {

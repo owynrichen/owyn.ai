@@ -4,8 +4,8 @@ import catalogue from '../config/wardrobe.json';
 
 export type Slot = 'outfit' | 'hat' | 'glasses' | 'wig';
 export type Wear = Record<Slot, string>;
-export type Outfit = { label: string; parts: string[]; hideShirt?: boolean };
-export type Wig = { label: string; melanin?: number[] };
+export type Outfit = { label: string; parts: string[]; hideShirt?: boolean; /** what goes with it unless chosen */ wear?: Partial<Wear> };
+export type Wig = { label: string; melanin?: number[]; colour?: string; style?: string };
 
 export const OUTFITS = catalogue.outfit as Record<string, Outfit>;
 export const HATS = catalogue.hat as Record<string, { label: string }>;
@@ -16,12 +16,13 @@ export const ROOM_WEAR = catalogue.rooms as Record<string, Partial<Wear>>;
 export const SLOTS: readonly Slot[] = ['outfit', 'hat', 'glasses', 'wig'];
 export const PLAIN_WEAR: Wear = { outfit: 'tshirt', hat: 'none', glasses: 'none', wig: 'none' };
 
-/** An explicit choice wins, then the room's own, then the T-shirt and nothing else. A wig takes the place of a hat's default. */
+/** An explicit choice wins, then what goes with the outfit, then the room's own, then the T-shirt and nothing else. A wig takes the place of a hat's default. */
 export function chooseWear(chosen: Partial<Record<Slot, string | null>>, room: string | null | undefined): Wear {
   const scene = (room && ROOM_WEAR[room]) || {};
   const out = { ...PLAIN_WEAR };
+  const outfit = OUTFITS[chosen.outfit ?? scene.outfit ?? '']?.wear ?? {};
   for (const s of SLOTS) {
-    const v = chosen[s] ?? scene[s];
+    const v = chosen[s] ?? outfit[s] ?? scene[s];
     if (v && Object.hasOwn(CATALOGUE[s], v)) out[s] = v;
   }
   if (out.wig !== 'none' && !chosen.hat) out.hat = 'none';

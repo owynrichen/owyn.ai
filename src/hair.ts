@@ -131,6 +131,13 @@ export function setWind(w: Wind) {
   wind = { ...w };
 }
 
+/** how matted and greasy the hair is, 0..1 (src/layers.ts), for every hair material */
+export const hairGrease = { value: 0 };
+export const setGrease = (v: number) => void (hairGrease.value = v);
+/** face paint over the stubble (src/layers.ts) */
+export const hairPaint = { value: 0 };
+export const setHairPaint = (v: number) => void (hairPaint.value = v);
+
 let look: HairLook = { ...HAIR_LOOK };
 let lookVersion = 0;
 /** Length, density and colour of hair and beard (src/hairlook.ts), live: the head on screen picks it up next frame. */
@@ -156,6 +163,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairCut: { value: 0.4 }, // core-pass alpha cutoff (raised when the soft edge pass is on)
     hairBaseCut: { value: 0.4 }, // the GLB's cutoff: beard and moustache keep it (a raised cutoff makes them faint)
     hairSoft: { value: 0 },
+    hairGrease,
+    hairPaint,
     hairSpec: { value: 0.35 }, // Marschner R/TT/TRT gain (Owyn: matte-ish, not glossy)
     hairScatter: { value: 1 }, // multiple-scattering diffuse gain
     hairFlowMix: { value: 0.25 }, // share of the card's own tangent in the shading tangent (the rest: flow field)
@@ -322,13 +331,13 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     long?.setLook(look);
   }
   // a wig (docs/art/wardrobe.md): his scalp hair goes, and long curls with a cap under them take its place
-  let wig: { melanin: number[] } | null = null;
+  let wig: WigLook | null = null;
   let wigHair: ReturnType<typeof makeLongHair> = null;
   let wigCap: THREE.Mesh | null = null;
   function applyWig() {
-    const tier = !wig || longTier === 'off' || !headMesh?.isMesh ? null : WIG_BY_TIER[longTier];
+    const tier = !wig || longTier === 'off' || !headMesh?.isMesh ? null : (wig.style === 'clown' ? CLOWN_BY_TIER : WIG_BY_TIER)[longTier];
     scalp.geometry.setDrawRange(0, wig ? 0 : Infinity);
-    if (wigHair && (wigHair.hair.tier !== tier || wigCap!.userData.melanin !== wig?.melanin.join())) {
+    if (wigHair && (wigHair.hair.tier !== tier || wigCap!.userData.wig !== JSON.stringify(wig))) {
       wigHair.dispose();
       wigHair = null;
       wigCap!.removeFromParent();
@@ -340,9 +349,13 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     const mel = uniforms.hairMel.value.map((v) => v.clone());
     mel[0]!.set(wig.melanin[0]!, wig.melanin[1]!);
     // its own colour, and nothing of it under the clip that hides his
-    wigHair = makeLongHair(headMesh!, tier, { ...uniforms, ...clipUniforms(), hairMel: { value: mel }, hairWarm: { value: new THREE.Vector2(1, 1) } }, 'wig');
-    wigHair?.setLook({ ...look, ...WIG_LOOK });
-    wigCap = wigHair && makeWigCap(headMesh!, wig.melanin);
+    const dye = new THREE.Color(wig.colour === 'rainbow' || !wig.colour ? 0x804080 : wig.colour);
+    const tint = new THREE.Vector4(dye.r, dye.g, dye.b, !wig.colour ? 0 : wig.colour === 'rainbow' ? 2 : 1);
+    const clown = wig.style === 'clown';
+    wigHair = makeLongHair(headMesh!, tier, { ...uniforms, ...clipUniforms(), hairMel: { value: mel }, hairWarm: { value: new THREE.Vector2(1, 1) }, hairTint: { value: tint } }, clown ? 'clown' : 'wig');
+    wigHair?.setLook({ ...look, ...(clown ? CLOWN_LOOK : WIG_LOOK) });
+    wigCap = wigHair && makeWigCap(headMesh!, wig.melanin, wig.colour ? dye : null);
+    if (wigCap) wigCap.userData.wig = JSON.stringify(wig);
     if (wigCap) headMesh!.add(wigCap);
   }
   let hat: number[] | null = null;
@@ -352,8 +365,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     long?.setHat(hat);
     applyLong();
   }
-  /** Puts a wig on (its fibre's [eumelanin, pheomelanin]) or takes it off. */
-  function setWig(w: { melanin: number[] } | null) {
+  /** Puts a wig on or takes it off. */
+  function setWig(w: WigLook | null) {
     wig = w;
     applyLong();
     applyWig();
@@ -413,6 +426,11 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   return { uniforms, update, setSoft, setBeard, setMelanin, setTime, setWig, setHat, melanin, shells: !!shells, edges };
 }
 
+/** A wig: its fibre's [eumelanin, pheomelanin], or a dye; 'clown' is a ball of tight curls. */
+export type WigLook = { melanin: number[]; colour?: string; style?: string };
+
+const CLOWN_LOOK: Partial<HairLook> = { hairLength: 3.6, hairTop: 1, hairSides: 1.3, hairBack: 1.2, curlOnset: 0.5, curlFull: 2, curlSize: 17, curlPitch: 17, curlClump: 0.85, curlFrizz: 0.15, curlPoof: 2.2, curlNape: 1 };
+
 /** Strands of a wig per quality tier: long ringlets need segments, not numbers. */
 const WIG_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
   high: { strands: 8000, segments: 60, guides: 340, points: 28, width: 0.00045, cards: false },
@@ -421,8 +439,15 @@ const WIG_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
 };
 const WIG_LOOK: Partial<HairLook> = { hairLength: 30, hairTop: 0.75, hairSides: 1.15, hairBack: 1.1, curlOnset: 2, curlFull: 7, curlSize: 19, curlPitch: 40, curlClump: 0.9, curlFrizz: 0.12, curlPoof: 0.9, curlNape: 1.1 };
 
+/** A clown's curls are coarse synthetic fibre: fewer and much thicker, so they read as a mass. */
+const CLOWN_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
+  high: { strands: 9000, segments: 40, guides: 340, points: 16, width: 0.0013, cards: false },
+  mid: { strands: 4500, segments: 28, guides: 260, points: 12, width: 0.0022, cards: false },
+  low: { strands: 1800, segments: 14, guides: 220, points: 10, width: 0.006, cards: false },
+};
+
 /** The wig's own base over the scalp, so no skin or painted hair shows between its strands. */
-function makeWigCap(head: THREE.Mesh, melanin: number[]) {
+function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null = null) {
   const g = head.geometry, scalp = g.getAttribute('_shellscalp'), pos = g.getAttribute('position'), nrm = g.getAttribute('normal'), idx = g.index;
   if (!scalp || !idx) return null;
   const unit = Math.abs(head.scale.x) || 1;
@@ -447,6 +472,7 @@ function makeWigCap(head: THREE.Mesh, melanin: number[]) {
   const c = new THREE.Color(...([0.419, 0.697, 1.37].map((k, i) => Math.exp(-5.888 * Math.sqrt(e * k + p * [0.187, 0.4, 1.05][i]!))) as [number, number, number]));
   const grey = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
   c.lerp(new THREE.Color(grey, grey, grey), 0.65).multiplyScalar(0.7);
+  if (dye) c.copy(dye).multiplyScalar(0.55);
   const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
   // an even edge: cut between the scalp's points and the face's
   mat.onBeforeCompile = (sh) => {
@@ -460,7 +486,6 @@ diffuseColor.rgb *= 0.8 + 0.35 * sin(q.x) * sin(q.y) * sin(q.z) + 0.2 * sin(q.y 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'wig-cap';
   mesh.userData.hairEdge = true; // as the strands: not baked, hidden in clay
-  mesh.userData.melanin = melanin.join();
   mesh.raycast = () => {};
   return mesh;
 }
@@ -725,6 +750,7 @@ uniform float hairCut;
 uniform float hairBaseCut;
 uniform float hairSoft;
 uniform float hairSpec;
+uniform float hairGrease;
 uniform float hairScatter;
 uniform vec2 hairMel[6]; // eumelanin, pheomelanin: scalp, beard, moustache, brows, lashes, grey
 uniform vec2 hairWarm;
@@ -771,6 +797,8 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
     shade = pow(max(shade, 1e-3), region == 0 ? hairVary.x : hairVary.y);
     shade *= max(1.0 + (region == 0 ? hairTips.x : hairTips.y) * (1.6 * (1.0 - fract(4.0 * vMapUv.y)) - 0.8), 0.05);
   }
+  // greasy, matted: darker, in clumps across the card
+  shade *= mix(1.0, 0.35 + 0.45 * step(0.5, fract(sin(floor(vMapUv.x * 96.0) * 12.99) * 43758.5)), hairGrease);
   diffuseColor.rgb = c * shade;
 }
 #endif
@@ -882,7 +910,7 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
     diff += Lc * albedo * RECIPROCAL_PI * nl * mix(1.0, kd, 0.33) * mix(vec3(1.0), albedo / luma, 0.25) * hairScatter;
   }
   // lit from the side the card faces or not, the strands scatter the same: the card normal no longer gates them
-  reflectedLight.directSpecular = spec * ao * ao * strandRegion * hairSpec;
+  reflectedLight.directSpecular = spec * ao * ao * strandRegion * hairSpec * (1.0 + 1.5 * hairGrease);
   reflectedLight.directDiffuse = diff * ao;
   reflectedLight.indirectDiffuse *= ao;
 }

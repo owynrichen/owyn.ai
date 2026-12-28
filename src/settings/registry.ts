@@ -62,6 +62,10 @@ const look = (key: keyof HairLook, label: string, help: string, min: number, max
   key, url: [key.toLowerCase()], group: 'hair', type: 'number', default: HAIR_LOOK[key], min, max, step, unit, label, help, apply: 'live',
 });
 
+const overlay = (key: string, label: string, help: string): NumberDef => ({
+  key, url: [key], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label, help: `${help} 0 is off. Auto: the outfit's or room's own.`, apply: 'live', public: true,
+});
+
 const worn = (key: Slot, label: string, help: string): EnumDef => ({
   key, url: [key], group: 'view', type: 'enum', default: null, label, help: `${help} Auto: the room's own.`, apply: 'live', public: true,
   options: Object.entries(CATALOGUE[key]).map(([value, c]) => ({ value, label: c.label })),
@@ -89,7 +93,13 @@ export const SETTINGS: readonly SettingDef[] = [
   worn('outfit', 'Outfit', 'What he wears; anything but the T-shirt puts the upper body in.'),
   worn('hat', 'Hat', 'A hat or headset; the hair under it is not drawn.'),
   worn('glasses', 'Glasses', 'Sunglasses that reflect the room.'),
-  worn('wig', 'Wig', 'A period wig instead of his own hair.'),
+  worn('wig', 'Wig', 'A period or clown wig instead of his own hair.'),
+  overlay('facepaint', 'Face paint', "A clown's greasepaint."),
+  overlay('rednose', 'Red nose', "A clown's nose; higher is bigger."),
+  overlay('soot', 'Soot and grime', 'Dirt on his face and neck.'),
+  overlay('sweat', 'Sweat', 'A sweaty, oily shine.'),
+  overlay('greasyhair', 'Greasy hair', 'Matted, darker hair and beard.'),
+  overlay('clothesgrime', 'Dirty clothes', 'Grime on what he wears.'),
   { key: 'parallax', url: ['parallax'], group: 'view', type: 'bool', default: true, label: 'Room parallax', help: 'In a room scene the view drifts a little (and toward the pointer), so the room has depth. Off with reduced motion.', apply: 'live', public: true },
   { key: 'roomlight', url: ['roomlight'], group: 'view', type: 'number', default: null, min: 0.2, max: 1.5, step: 0.05, label: 'Room brightness', help: 'How bright the room behind him is (not the light on his face). Auto: 1.', apply: 'live', public: true },
   { key: 'wind', url: ['wind'], group: 'view', type: 'enum', default: 'off', options: [{ value: 'off', label: 'Off' }, { value: 'breeze', label: 'Idle breeze' }, { value: 'fan', label: 'Fan (steady, from the front)' }, { value: 'custom', label: 'Custom (the sliders below)' }], label: 'Wind', help: 'Stirs the hair. Off with reduced motion. Strength, direction and gusts below override the preset; moving one while Off switches to Custom.', apply: 'live', public: true },
