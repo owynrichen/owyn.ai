@@ -158,5 +158,7 @@ Looked at or read while building. No pixels, files or code from these are in the
   al. (2003) and Karis (2016); pre-integrated skin after Penner (2011) with d'Eon and Luebke's skin profile; the One Euro
   filter (Casiez et al., 2012).
 - **Naming conventions:** Apple's ARKit 52 blendshapes and the Oculus (Meta) 15 visemes.
+- **Researched, not used:** [Google GNM](https://github.com/google/GNM) head model and fitting models (Google, Apache-2.0;
+  [research](art/research-google-gnm.md)).
 - **Evaluated:** [Humanoit](https://github.com/azakhary/humanoit) ([evaluation](art/humanoit-evaluation.md)). Other options
   compared and not used are named in the spec pages.
