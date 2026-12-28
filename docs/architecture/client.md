@@ -452,6 +452,12 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
   rates on the dev Mac are in [DECISIONS](../DECISIONS.md) (2026-12-23, hair). Not yet measured on phones. Rendering
   stops while the tab is hidden (`setAnimationLoop`).
 
+### Wardrobe (`src/wardrobe.ts`, `src/wear.ts`)
+
+Each room dresses him, and `?outfit=`, `?hat=`, `?glasses=`, `?wig=` or the scene editor choose otherwise; changes apply
+live, including a room change in the editor. Garments need the body (below), so any outfit but the T-shirt turns it on.
+What there is, how the pieces are built and how hair is hidden under hats: [wardrobe](../art/wardrobe.md).
+
 ### Body (`src/body.ts`)
 
 Neck, shoulders and a T-shirt under the head ([body spec](../art/body-spec.md#15-phase-1-as-built)). Auto is on for a

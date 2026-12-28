@@ -194,7 +194,7 @@ strands (low since owyn-9ah.124), which follow that neckline.
 Recommendation: the first two. The body moves by millimetres, where a simulation would hardly show.
 
 - Colour and weave are made by us, not taken from the scan. Only shape comes from him.
-- **Wardrobe (owyn-wkk.3)** later: a garment is its own GLB on the same skeleton, listing which body parts it hides. Painting costumes
+- **Wardrobe (owyn-wkk.3)**, first version built ([wardrobe](wardrobe.md)); still to come with his scan: a garment is its own GLB on the same skeleton, listing which body parts it hides. Painting costumes
   (velvet, collar) are garments too. Free garments need a licence that allows passing the file on.
 
 ## 7. Skeleton and breathing

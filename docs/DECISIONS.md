@@ -640,3 +640,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-27 — Leadership in the persona comes only from his own writing (Owyn, owyn-5v7.42), with the source file in a comment. Where he hasn't written a position (AI and jobs, hiring, startups, remote work, health
   data) he says so and offers none; Owyn answers those himself (owyn-5v7.44) and his answers become a file in `data/knowledge/`. Outfit and room only change his manner, never the subject: the page sends ids and the
   wording sits beside the persona, so a client can't put words in the prompt.
+- 2026-12-27 — Wardrobe (owyn-wkk.28): garments are computed from the head and body GLBs by a TypeScript build (no Blender, no GPU job), so a new scan is followed by one run;
+  the built GLBs hold derived geometry only and are committed. Hair under hats is discarded in the shaders rather than re-groomed, so wind and springs are untouched. A wig is a second
+  long-hair instance in the client, not a mesh. Poly Haven has no CC0 clothing, so garments are modelled by us and only the weave normal maps are theirs.

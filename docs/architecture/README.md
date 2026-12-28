@@ -44,5 +44,6 @@ date.
 | [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-26 |
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
 | [../art/body-spec.md](../art/body-spec.md) | Upper body: phase 1 built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-27 |
+| [../art/wardrobe.md](../art/wardrobe.md) | Outfits, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-27 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

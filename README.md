@@ -21,6 +21,7 @@ Live at <https://owyn.ai>.
 
 **The face**
 - Optional [rooms](docs/architecture/client.md#rooms) behind the head (`?preset=musicstudio|study|hangar|rembrandt|royal|bridge`), modelled and light-baked in Blender (the hangar with a [model of his plane](docs/art/plane.md)), lit to match an HDRI, with a little parallax.
+- A [wardrobe](docs/art/wardrobe.md): each room dresses him (suit in the study, flight jacket and aviators in the hangar, a wig for the state portrait), or pick with `?outfit=`, `?hat=`, `?glasses=`, `?wig=`.
 - A three.js head with skin, hair, beard and eye shading, idle life and thinking reactions; automatic library expressions are on ([client](docs/architecture/client.md#expressions)). The scene editor shows and adjusts [where each face movement pulls](docs/architecture/client.md#face-pulls).
 - Tone that follows what the visitor says (glad, gentle, calm), in words, voice and expression; text only, nothing stored ([mood and tone](docs/architecture/session-protocol.md#visitor-mood-and-tone)).
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
@@ -160,6 +161,7 @@ Privacy rules:
 | [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, nightly job, improvement loop and publish gate |
 | [docs/art/hair-and-beard-spec.md](docs/art/hair-and-beard-spec.md) | Hair and beard grooming, rendering, motion |
 | [docs/art/body-spec.md](docs/art/body-spec.md) | Upper body and its movement (first test built, automatic in modelled rooms) |
+| [docs/art/wardrobe.md](docs/art/wardrobe.md) | Outfits, hats, glasses and wigs |
 | [docs/art/hair-tech.md](docs/art/hair-tech.md) | First-round hair research (superseded for planning) |
 | [docs/art/humanoit-evaluation.md](docs/art/humanoit-evaluation.md) | Evaluation of an external character tool |
 | [docs/persona/draft.md](docs/persona/draft.md) | Persona drafting notes |

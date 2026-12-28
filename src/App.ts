@@ -142,7 +142,12 @@ export function initApp(root: HTMLElement) {
     body: bodySetting ?? safePreset.then((p) => bodyForPreset(null, p) || needsBody(chooseWear(Object.fromEntries(SLOTS.map((k) => [k, store.str(k)])), p?.scene.room))),
     bodyForWear: bodySetting !== false,
   });
-  const dress = () => avatar.setWear(wear());
+  // told to the server too (ids only), once there is a session
+  let reportScene = (_newSession?: boolean) => {};
+  const dress = () => {
+    avatar.setWear(wear());
+    reportScene();
+  };
   dress();
   void safePreset.then((p) => {
     room ??= p?.scene.room ?? null;
@@ -359,12 +364,14 @@ export function initApp(root: HTMLElement) {
     },
   });
   // what he wears and the room he's in, for the server (ids only): on every new session and whenever one changes
-  const around: { outfit?: string; scene?: string } = {};
-  const reportScene = (change: typeof around = {}) => {
-    Object.assign(around, change);
-    if (connected && (around.outfit || around.scene)) session.send({ type: 'scene', ...around });
+  let reported = '';
+  reportScene = (newSession) => {
+    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}) };
+    // the plain T-shirt and no room is what the server assumes anyway
+    if (!connected || (!reported && !room && msg.outfit === 'tshirt') || (!newSession && JSON.stringify(msg) === reported)) return;
+    reported = JSON.stringify(msg);
+    session.send(msg);
   };
-  void safePreset.then((p) => p?.scene.room && reportScene({ scene: p.scene.room }));
   const session = new SessionClient({
     onStatus(s) {
       connected = s === 'ready';
@@ -380,7 +387,7 @@ export function initApp(root: HTMLElement) {
       if (s === 'ready' && ui.toast.textContent === 'Reconnecting...') toast(ui, '');
       refresh();
       if (s === 'ready') {
-        reportScene();
+        reportScene(true);
         kioskStart();
         reportCamera();
       }

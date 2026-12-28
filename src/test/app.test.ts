@@ -459,12 +459,15 @@ describe('startup', () => {
     expect(h.windViz.setVisible).toHaveBeenLastCalledWith(false);
   });
 
-  it('tells the server which room he is in, by id, and nothing without one', async () => {
-    await begin('?scene=study');
-    expect(h.session.sent).toContainEqual({ type: 'scene', scene: 'study' });
+  it('tells the server what he wears and which room he is in, by id', async () => {
+    const { store } = await begin('?scene=study');
+    await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'suit', scene: 'study' }), WAIT);
     h.session.sent.length = 0;
     h.session.ev.onStatus('ready'); // a new session after a reconnect
-    expect(h.session.sent).toContainEqual({ type: 'scene', scene: 'study' });
+    expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'suit', scene: 'study' });
+    h.session.sent.length = 0;
+    store.set('outfit', 'casual');
+    expect(h.session.sent).toEqual([{ type: 'scene', outfit: 'casual', scene: 'study' }]);
   });
 
   it('opens the scene editor from the URL or the setting', async () => {

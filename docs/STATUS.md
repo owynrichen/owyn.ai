@@ -25,6 +25,8 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
+- Wardrobe (owyn-wkk.28, [wardrobe](art/wardrobe.md)): outfits, hats, aviators and wigs on the generic body, each room
+  dressing him; on `main`, not yet promoted, waiting on his review.
 - Fallback voice (owyn-jbm.11): Pocket TTS in Owyn's cloned voice (approved, owyn-jbm.12) is in the prod overlay; the
   app uses it from its next promoted image (`docs/architecture/tts.md`, "Turning it on").
 

@@ -228,8 +228,8 @@ image rebuild. `server/src/scene.ts` looks the ids up:
 - The lines go before the mood's tone lines and the guardrails reminder, and are left out when the visitor sounds distressed
   and for the rest of that session.
 - They are about manner and what to say if asked. `general` tells him not to raise the clothes, the room or shop talk himself.
-- The page reports the room of the scene preset (`config/rooms.json`). A page that changes his clothes calls `reportScene({ outfit })`
-  in `src/App.ts` with the outfit's id.
+- The page reports the room shown (`config/rooms.json`) and the outfit chosen for it (`config/wardrobe.json`,
+  [wardrobe](../art/wardrobe.md)), again when either changes.
 - No file, no lines: the default persona has none.
 
 `scripts/eval-guardrails.ts --persona` compares outfits (`suit-`, `casual-` cases).
