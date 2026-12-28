@@ -379,6 +379,34 @@ def unseen(o):
     o["unseen"] = True
 
 
+def quad(name, points, mat):
+    """one face, wound so that its front is the side it is seen and lit from"""
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new(p) for p in points])
+    return mesh_object(name, bm, mat)
+
+
+def share_of(mat, k):
+    """the same material with its own share of the atlas"""
+    m = mat.copy()
+    m.name = f"{mat.name}-{k}"
+    return texel(m, k)
+
+
+# head to foot the page's camera stands about 3.9 m in front of him and sees the floor from just in front of his feet
+FRONT = -1.8
+
+
+def walls_and_floor(back, wall, floor, ceiling):
+    """the floor and side walls he is seen standing in; the ceiling only bounces light"""
+    quad("floor", [(-2.7, FRONT, FLOOR), (2.7, FRONT, FLOOR), (2.7, back, FLOOR), (-2.7, back, FLOOR)], share_of(floor, 0.7))
+    side = share_of(wall, 0.4)
+    top = FLOOR + 3.0
+    quad("side-left", [(-2.7, FRONT, FLOOR), (-2.7, back, FLOOR), (-2.7, back, top), (-2.7, FRONT, top)], side)
+    quad("side-right", [(2.7, back, FLOOR), (2.7, FRONT, FLOOR), (2.7, FRONT, top), (2.7, back, top)], side)
+    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), ceiling))
+
+
 def studio():
     wall = material("wall", "2b2a2e", 0.92, weave=0.12)
     wood = material("floor", "6b4426", 0.35, grain=("3b2414", (0.6, 9, 1), 3.2))
@@ -389,13 +417,10 @@ def studio():
     oat = material("felt-oat", "8a7a62", 0.95, weave=0.3)
     rug = material("rug", "5a2a24", 0.98, weave=0.5)
     back = 3.0
-    unseen(box("floor", (5.4, 4.9, 0.04), (0, 0.6, FLOOR - 0.02), wood))
-    unseen(box("rug", (2.4, 1.6, 0.012), (0.1, 1.2, FLOOR + 0.006), rug, bevel=0.004))
+    walls_and_floor(back, wall, wood, trim)
+    box("rug", (2.4, 1.6, 0.012), (0.1, 1.2, FLOOR + 0.006), share_of(rug, 0.6), bevel=0.004)
     box("back", (5.4, 0.06, 3.0), (0, back + 0.03, FLOOR + 1.5), wall)
-    for s in (-1, 1):
-        unseen(box(f"side{s}", (0.06, 4.9, 3.0), (s * 2.7, 0.6, FLOOR + 1.5), wall))
-    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), trim))
-    unseen(box("skirting", (5.2, 0.03, 0.09), (0, back - 0.015, FLOOR + 0.045), trim, bevel=0.006))
+    box("skirting", (5.2, 0.03, 0.09), (0, back - 0.015, FLOOR + 0.045), trim, bevel=0.006)
     # wooden slat diffuser behind him: calm, warm, nothing busy next to the head
     for i in range(11):
         x = -0.3 + i * 0.06
@@ -481,11 +506,9 @@ def study():
     rug = material("rug", "4a1e1c", 0.98, weave=0.5)
     brass = material("brass", "a8823c", 0.28, 1.0)
     back = 3.0
-    unseen(box("floor", (5.4, 4.9, 0.04), (0, 0.6, FLOOR - 0.02), floor))
-    unseen(box("rug", (2.4, 1.6, 0.012), (0.1, 1.2, FLOOR + 0.006), rug, bevel=0.004))
-    for side in (-1, 1):
-        unseen(box(f"side{side}", (0.06, 4.9, 3.0), (side * 2.7, 0.6, FLOOR + 1.5), panel))
-    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), trim))
+    walls_and_floor(back, panel, floor, trim)
+    box("rug", (2.4, 1.6, 0.012), (0.1, 1.2, FLOOR + 0.006), share_of(rug, 0.6), bevel=0.004)
+    box("skirting", (5.2, 0.03, 0.09), (0, back - 0.015, FLOOR + 0.045), trim, bevel=0.006)
     box("back", (5.4, 0.06, 3.0), (0, back + 0.03, FLOOR + 1.5), panel)
     # panel mouldings and a chair rail, so the plain wall behind him has depth
     for i in range(-2, 3):
@@ -493,7 +516,8 @@ def study():
     box("rail", (5.2, 0.05, 0.07), (0, back - 0.025, -0.5), trim, bevel=0.015)
     picture("landscape", 0.0, 0.74, 0.62, 0.4, back - 0.02, brass, material("oils", "4a5a48", 0.5, grain=("b08a50", (1.5, 1, 3), 2.2)))
     # the bookcase to the left
-    bookcase("case", -1.72, -0.56, back, wood, (-0.66, -0.3, 0.06, 0.42, 0.78))
+    bookcase("case", -1.72, -0.56, back, wood, (-1.02, -0.66, -0.3, 0.06, 0.42, 0.78))
+    books("base", -1.68, -0.6, back - 0.15, -1.004, 0.3)
     books("low", -1.68, -0.6, back - 0.15, -0.644, 0.3)
     books("mid", -1.68, -0.86, back - 0.15, -0.284, 0.29)
     books("eye", -1.0, -0.6, back - 0.15, 0.076, 0.3)
@@ -552,10 +576,7 @@ def drape(name, x0, x1, z0, z1, y, folds, depth, mat, gather=0.0, waist=0.0):
 
 def shell(back, wall, floor, ceiling):
     """the room around the view: only the back wall is seen, the rest bounces light"""
-    unseen(box("floor", (5.4, 4.9, 0.04), (0, 0.6, FLOOR - 0.02), floor))
-    for side in (-1, 1):
-        unseen(box(f"side{side}", (0.06, 4.9, 3.0), (side * 2.7, 0.6, FLOOR + 1.5), wall))
-    unseen(box("ceiling", (5.4, 4.9, 0.04), (0, 0.6, FLOOR + 2.9), ceiling))
+    walls_and_floor(back, wall, floor, ceiling)
     box("back", (5.4, 0.06, 3.0), (0, back + 0.03, FLOOR + 1.5), wall)
 
 
@@ -660,7 +681,7 @@ def royal():
     deep = material("crimson-deep", "4a060c", 0.85, weave=0.25)
     marble = material("marble", "d8d0c0", 0.2, grain=("8a7e70", (3, 3, 0.7), 2.2))
     gildwood = material("gildwood", "a87c2a", 0.35, 0.85, weave=0.2)
-    parquet = material("parquet", "5a3416", 0.3, grain=("321a0a", (6, 6, 1), 3))
+    parquet = material("parquet", "5a3416", 0.65, grain=("321a0a", (6, 6, 1), 3))
     dark = material("ceiling-dark", "2a1a10", 0.8)
     back = 3.0
     shell(back, damask, parquet, dark)
@@ -694,6 +715,10 @@ def royal():
         u = i / 21
         x = -0.165 + 0.33 * u
         cyl(f"stud{i}", 0.008, 0.012, (hx + x * c, hy + x * sn - 0.062, -0.17 + 0.2 + 0.05 * math.sin(math.pi * u)), gilt, rot=(90, 0, 0), sides=8)
+    box("throne-seat", (0.56, 0.46, 0.09), (hx - 0.03, hy - 0.2, -0.6), crimson, rot=(0, 0, tilt), bevel=0.03, segments=3)
+    box("throne-apron", (0.58, 0.48, 0.07), (hx - 0.03, hy - 0.2, -0.675), gildwood, rot=(0, 0, tilt), bevel=0.015)
+    for dx, dy in ((-0.25, -0.4), (0.25, -0.4), (-0.25, -0.0), (0.25, -0.0)):
+        lathe(f"throne-leg{dx}{dy}", [(0.022, 0), (0.038, 0.04), (0.024, 0.12), (0.045, 0.36), (0.035, -0.69 - FLOOR)], (hx - 0.03 + dx * c - dy * sn, hy + dx * sn + dy * c, FLOOR), gildwood, sides=10)
     # heavy drapery: a curtain tied back on the right, swags across the top
     drape("curtain", 1.05, 1.85, FLOOR, 1.35, back - 0.2, 6, 0.08, crimson, gather=0.45, waist=0.0)
     drape("curtain-left", -1.95, -1.3, FLOOR, 1.35, back - 0.2, 5, 0.07, deep)
@@ -747,10 +772,16 @@ def hangar():
     tarmac = texel(material("apron", "8a8880", 0.8, emit="9a9890", strength=0.7), 0.3)
     far = texel(material("treeline", "2c4030", 1, emit="34483a", strength=0.6), 0.3)
     back = 26.0
-    box("floor", (24, 23, 0.1), (0, 15.5, floor_z - 0.05), concrete)
-    box("line", (0.14, 20, 0.012), (-1.6, 16, floor_z + 0.006), paint)
+    def slab_floor(name, x0, x1, y0, y1, k):
+        quad(name, [(x0, y0, floor_z), (x1, y0, floor_z), (x1, y1, floor_z), (x0, y1, floor_z)], share_of(concrete, k))
+
+    # one floor, baked all the way to in front of him; more of the atlas where he stands
+    slab_floor("floor-near", -3.5, 3.5, -2.0, 6.0, 1.2)
+    slab_floor("floor-left", -12, -3.5, -2.0, 6.0, 0.35)
+    slab_floor("floor-right", 3.5, 12, -2.0, 6.0, 0.35)
+    slab_floor("floor-far", -12, 12, 6.0, 27.0, 0.6)
+    box("line", (0.14, 28, 0.012), (-1.6, 12, floor_z + 0.006), paint)
     box("line-cross", (9, 0.14, 0.012), (2.6, 9.5, floor_z + 0.006), paint)
-    unseen(box("floor-front", (24, 8, 0.1), (0, 0, floor_z - 0.05), concrete))
     unseen(box("roof", (24, 31, 0.1), (0, 11, floor_z + 8.2), roof))
     for side in (-1, 1):
         unseen(box(f"side{side}", (0.2, 31, 8.2), (side * 12, 11, floor_z + 4.1), sheet))
@@ -816,6 +847,8 @@ def hangar():
     light("key", "AREA", (-5, 7, floor_z + 4.6), 420, "ffe6c8", size=2.5, aim=(3, 15, floor_z + 1))
     light("plane-fill", "AREA", (1.5, 10.5, 1.2), 110, "fff6ec", size=3, aim=(4, 18, floor_z + 1.3))
     light("fill-front", "AREA", (3, 3, 2.0), 90, "f0f0ff", size=3, aim=(1, 16, -0.5))
+    # where he stands, head to foot
+    light("stand", "AREA", (1.5, 1.5, floor_z + 4.6), 80, "fff0d8", size=2.5, aim=(0, 1.0, floor_z))
 
 
 # ---- under a bridge at night (owyn-wkk.26) ----
@@ -977,8 +1010,11 @@ def circus():
     dim = [texel(material(f"crowd{i}", c, 0.95), 0.25) for i, c in enumerate(("1c1820", "281a14", "141e22", "24221e", "2e1416", "161628"))]
     face = texel(material("crowd-face", "4e3428", 0.9), 0.25)
 
-    unseen(box("ground", (20, 18, 0.1), (0, 6, floor_z - 0.06), earth))
-    cyl("sawdust", RING["r"], 0.012, (0, RING["y"], floor_z), sawdust, sides=64)
+    quad("ground", [(-10, -3, floor_z - 0.02), (10, -3, floor_z - 0.02), (10, 15, floor_z - 0.02), (-10, 15, floor_z - 0.02)], texel(earth, 0.15))
+    # the ring, and the sawdust in front of him
+    r = RING["r"]
+    edge = [(r * math.cos(math.pi * i / 40), RING["y"] + r * math.sin(math.pi * i / 40), floor_z) for i in range(41)]
+    quad("sawdust", edge + [(-r, FRONT, floor_z), (r, FRONT, floor_z)], sawdust)
     # the ring curb: the far half and the sides
     r, top = RING["r"], RING["top"]
     band("curb", [(r, floor_z), (r, top - 0.03), (r + 0.04, top), (r + 0.22, top), (r + 0.26, top - 0.03), (r + 0.26, floor_z)], -20, 200, 72, (0, RING["y"]), curb_red)

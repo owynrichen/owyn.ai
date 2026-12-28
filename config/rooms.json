@@ -2,27 +2,27 @@
   "musicstudio": {
     "label": "Music studio (modelled): guitars, keyboard, acoustic panels",
     "hdri": "music", "rotation": 0, "intensity": 0.7,
-    "model": "studio", "floor": -1.15, "ground": { "colour": "#3a2414", "planks": true }, "blur": 0.3
+    "model": "studio", "floor": -1.15, "blur": 0.3
   },
   "study": {
     "label": "Study (modelled): bookcase, window, reading chair",
     "hdri": "study", "rotation": 126, "intensity": 0.45,
-    "model": "study", "floor": -1.15, "ground": { "colour": "#33200f", "planks": true }, "blur": 0.3
+    "model": "study", "floor": -1.15, "blur": 0.3
   },
   "rembrandt": {
     "label": "Rembrandt corner (modelled): high window, table, candle, drapery",
     "hdri": "christmas_photo_studio_01", "rotation": -90, "intensity": 0.1,
-    "model": "rembrandt", "floor": -1.15, "ground": { "colour": "#1a100a", "planks": true }, "blur": 0.25
+    "model": "rembrandt", "floor": -1.15, "blur": 0.25
   },
   "royal": {
     "label": "Royal state portrait (modelled): column, swags, carved chair",
     "hdri": "music_hall_01", "rotation": -130, "intensity": 0.4,
-    "model": "royal", "floor": -1.15, "ground": { "colour": "#2a1a0e", "planks": true }, "blur": 0.3
+    "model": "royal", "floor": -1.15, "blur": 0.3
   },
   "hangar": {
     "label": "Hangar (modelled) with his Cherokee Six",
     "hdri": "hangar", "rotation": 104, "intensity": 0.45,
-    "model": "hangar", "floor": -1.6, "ground": { "colour": "#86837a", "far": 4.1 }, "blur": 0.2
+    "model": "hangar", "floor": -1.6, "blur": 0.2
   },
   "bridge": {
     "label": "Under a bridge at night (modelled): cardboard shelter, fire in an oil drum",
@@ -33,7 +33,7 @@
   "circus": {
     "label": "Circus big top (modelled): striped canvas, ring, running lights and sweeping spots",
     "hdri": "circus", "rotation": 0, "intensity": 0.45,
-    "model": "circus", "floor": -1.3, "ground": { "colour": "#4a3016", "far": 1.6 }, "blur": 0.2,
+    "model": "circus", "floor": -1.3, "blur": 0.2,
     "show": true
   }
 }

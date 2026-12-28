@@ -530,8 +530,9 @@ They hang on a second small skeleton (`src/legs.ts`: `LegRig`), which shifts his
 levels of detail, chosen by the quality tier.
 
 In a [room](#rooms) with his feet in the picture, the whole set is moved so its floor (`floor` in `config/rooms.json`) is under
-his soles: he stands, where in closer framings the set is placed as for a seated man. Where the bake has no floor (it only
-bounces light there), `roomview.ts` draws a plain one (`ground`: colour, boards, how far back). No side walls are drawn.
+his soles: he stands, where in closer framings the set is placed as for a seated man. Every set is built for both: its
+floor (from just in front of where he stands, `FRONT` in `rooms.py`), side walls and the furniture's legs are modelled and
+baked, so the page draws nothing of its own.
 
 ### Arms, hands and gestures (`src/arms.ts`, `src/gesture.ts`)
 
@@ -1431,13 +1432,13 @@ default is unchanged. The body under him is the same in every scene (see [Body](
 
 | Room | HDRI (reflections, fill) | Behind him | Download |
 | --- | --- | --- | --- |
-| `musicstudio` | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 300 KB mesh + 440 KB atlas |
-| `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 260 KB mesh + 330 KB atlas |
+| `musicstudio` | `music` (`wooden_studio_01`) | wooden slats; acoustic panels, two guitars, mic, keyboard, amp, shelf | 290 KB mesh + 410 KB atlas |
+| `study` | `study` (`wooden_lounge`) | bookcase, desk lamp, a window with afternoon light, reading chair, curtain | 290 KB mesh + 350 KB atlas |
 | `rembrandt` (the preset of that name) | `christmas_photo_studio_01` | dark plaster, a leaded window high on the left, a table with candle, books and goblets, russet drapery | 130 KB mesh + 120 KB atlas |
-| `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 240 KB atlas |
-| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 200 KB mesh + 240 KB atlas |
+| `royal` (the preset of that name) | `music_hall_01` | gilt-panelled crimson wall, a fluted column on its pedestal, swags, curtains, a carved chair back | 180 KB mesh + 250 KB atlas |
+| `hangar` | `hangar` (`small_hangar_02`) | a roof on trusses, the big door open to the apron, the bench end, and N563VW ([the plane](../art/plane.md)) | 210 KB mesh + 260 KB atlas |
 | `bridge` | `night_bridge` (`night_bridge`) | night under a bridge: his shelter of taped cardboard boxes and a tarp, a bedroll, a fire in an oil drum, wet ground, the city's lights | 80 KB mesh + 130 KB atlas + 360 KB HDRI |
-| `circus` | `circus` (`circus_arena`) | a big top: striped canvas sloping up to the king pole, a marquee arch, the ring curb and sawdust, seats and an audience in the dark, a trapeze and aerial rings, a podium; a running light show | 130 KB mesh + 270 KB atlas + 100 KB HDRI |
+| `circus` | `circus` (`circus_arena`) | a big top: striped canvas sloping up to the king pole, a marquee arch, the ring curb and sawdust, seats and an audience in the dark, a trapeze and aerial rings, a podium; a running light show | 130 KB mesh + 280 KB atlas + 100 KB HDRI |
 
 Each is a set modelled and light-baked in Blender (`tools/blender/rooms.py`, on the art PC):
 
@@ -1461,8 +1462,7 @@ flowchart LR
   motion (the `motion` setting, else the device's) the bulbs, spots and colours hold still. The bulbs' places repeat
   `ARCH` and `RING` of `rooms.py`.
 - The origin is between his eyes. About 30,000 triangles, one draw, no lights or shadows at run time (22 MB of GPU
-  memory for the atlas). Only what the narrow lens can see takes atlas space (a material can ask for more or less of it, `texel`); the floor, side walls and ceiling just
-  bounce light in the bake.
+  memory for the atlas). Only what the lens can see, head to foot included, takes atlas space (a material can ask for more or less of it, `texel`); the ceiling just bounces light in the bake.
 - `roomview.ts` draws the room with the page's camera into a half-size target, blurs it (40-tap disk, `blur` degrees in
   `config/rooms.json`) and uses that as `scene.background`, so the depth of field and the parallax are live.
 - Rebuild: copy `rooms.py` to the share's `scripts/`, run it with `STEP` `preview` or `bake` (see its header), then

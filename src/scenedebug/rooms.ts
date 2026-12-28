@@ -17,8 +17,6 @@ export type Room = {
   fire?: number[];
   /** the height of the set's floor, metres from the eyes: the set is moved down to his feet when they are in the picture */
   floor: number;
-  /** a floor the page draws, for the sets whose own only bounces light in the bake */
-  ground?: { colour: string; planks?: boolean; /** how far behind him it goes, metres (the set's back wall is at 3) */ far?: number };
   /** a light show (src/scenedebug/show.ts): running bulbs, sweeping spots, and coloured light on him */
   show?: boolean;
 };

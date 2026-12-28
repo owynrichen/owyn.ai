@@ -373,7 +373,7 @@ export class SceneRuntime {
     this.colourLights(null);
     this.room = id;
     if (model) {
-      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined, room!.show, room!.floor, room!.ground);
+      this.roomView = new RoomView(model, room!.blur, undefined, room!.fire as Vec3 | undefined, room!.show, room!.floor);
       this.lightRoom();
     }
     this.host.setRoomShown?.(!!id);
