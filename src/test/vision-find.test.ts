@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clampBox, grow, iou, nms, tiles } from '../vision/boxes';
 import type { Detectors, Mask } from '../vision/detectors';
-import { cover, reach, RIM } from '../vision/fill';
-import { evenLight, findAreas, findFaces, headsWithoutFaces } from '../vision/find';
-import { tooDark } from '../vision/light';
+import { cover, coverOutside, covers, reach, RIM } from '../vision/fill';
+import { evenLight, findCover, findFaces, headsWithoutFaces, stretchLight } from '../vision/find';
+import { lightIn } from '../vision/light';
 import { bareJpeg } from '../vision/jpeg';
 import { yunetFaces, yunetInput } from '../vision/yunet';
 import { FakeCanvas, jpegOf, picture } from './fake-canvas';
@@ -108,8 +108,21 @@ describe('cover', () => {
   });
 });
 
-const none = (): Detectors => ({ blaze: () => [], yunet: async () => [], people: (c) => maskOf(c.width, c.height), close() {} });
+const none = (): Detectors => ({ blaze: () => [], faint: () => [], yunet: async () => [], people: (c) => maskOf(c.width, c.height), close() {} });
 const frame = () => new FakeCanvas(1280, 720) as unknown as OffscreenCanvas;
+/** wide stripes: `low` and `high` set the contrast */
+const checks = (low: number, high: number, w = 640, h = 360) => {
+  const c = new FakeCanvas(w, h);
+  for (let i = 0; i < w * h; i++) c.data.fill(((i % w) >> 4) % 2 ? high : low, i * 4, i * 4 + 3);
+  return c as unknown as OffscreenCanvas;
+};
+const lit = () => checks(20, 100, 1280, 720);
+/** what is covered in good light */
+const findAreas = async (...a: Parameters<typeof findCover>) => {
+  const found = await findCover(...a);
+  expect(found!.keep).toBeNull();
+  return found!.areas;
+};
 
 describe('people without a face', () => {
   it('covers the head of someone whose face was not found, and nobody twice', () => {
@@ -126,7 +139,7 @@ describe('people without a face', () => {
   });
 
   it('covers the whole head as well unless the face is a certain one', async () => {
-    const seen = (score: number) => findAreas(frame(), { ...none(), people: (c) => maskOf(c.width, c.height, [100, 20, 60, 124]), yunet: async (c) => (c.width === 320 ? [{ x: 145, y: 45, w: 30, h: 40, score, points: [] }] : []) });
+    const seen = (score: number) => findAreas(lit(), { ...none(), people: (c) => maskOf(c.width, c.height, [100, 20, 60, 124]), yunet: async (c) => (c.width === 320 ? [{ x: 145, y: 45, w: 30, h: 40, score, points: [] }] : []) });
     expect((await seen(0.9)).map((a) => a.by)).toEqual(['face']);
     const unsure = await seen(0.5);
     expect(unsure.map((a) => a.by).sort()).toEqual(['face', 'person']);
@@ -148,11 +161,11 @@ describe('people without a face', () => {
 
 describe('finding areas', () => {
   it('either detector alone is enough, and the cover is bigger than the face', async () => {
-    const blaze = await findAreas(frame(), { ...none(), blaze: (c) => (c.width > c.height ? [{ x: 100, y: 50, w: 40, h: 40, score: 0.8 }] : []) });
+    const blaze = await findAreas(lit(), { ...none(), blaze: (c) => (c.width > c.height ? [{ x: 100, y: 50, w: 40, h: 40, score: 0.8 }] : []) });
     // 256 px wide canvas of a 1280 px frame: five times larger
     expect(inside(blaze, 600, 350)).toBe(true);
     expect(inside(blaze, 600, 205)).toBe(true); // the forehead BlazeFace leaves out
-    const yunet = await findAreas(frame(), { ...none(), yunet: async (c) => (c.width === 320 ? [{ x: 100, y: 50, w: 20, h: 30, score: 0.8, points: [] }] : []) });
+    const yunet = await findAreas(lit(), { ...none(), yunet: async (c) => (c.width === 320 ? [{ x: 100, y: 50, w: 20, h: 30, score: 0.8, points: [] }] : []) });
     expect(yunet).toHaveLength(1);
     expect(yunet[0]).toMatchObject({ by: 'face', w: 20 * 4 * 1.4 });
   });
@@ -187,13 +200,13 @@ describe('finding areas', () => {
 
   it('covers faces the camera just tracked, and people without a face', async () => {
     const d = { ...none(), people: (c: OffscreenCanvas) => maskOf(c.width, c.height, [150, 20, 60, 124]) };
-    const areas = await findAreas(frame(), d, [{ x: 100, y: 100, w: 50, h: 50 }]);
+    const areas = await findAreas(lit(), d, [{ x: 100, y: 100, w: 50, h: 50 }]);
     expect(areas.map((a) => a.by).sort()).toEqual(['person', 'recent']);
     expect(inside(areas, 125, 125)).toBe(true);
     expect(inside(areas, 180 * 5, 40 * 5)).toBe(true);
   });
 
-  it('finds nothing in an empty room', async () => expect(await findAreas(frame(), none())).toEqual([]));
+  it('finds nothing in an empty room', async () => expect(await findAreas(lit(), none())).toEqual([]));
 });
 
 describe('evening out the light', () => {
@@ -215,23 +228,68 @@ describe('evening out the light', () => {
 });
 
 describe('too dark to check', () => {
-  const checks = (low: number, high: number) => {
-    const p = picture(640, 360);
-    for (let i = 0; i < 640 * 360; i++) p.data.fill(((i % 640) >> 4) % 2 ? high : low, i * 4, i * 4 + 3);
-    const c = new FakeCanvas(640, 360);
-    c.data.set(p.data);
-    return c as unknown as OffscreenCanvas;
-  };
-  it('refuses an empty-looking picture without contrast, dim or washed out, but not a dark one with contrast', () => {
+  it('goes by contrast, not brightness, and only when there is no outline', () => {
     const nobody = maskOf(64, 36);
-    expect(tooDark(checks(10, 18), nobody)).toBe(true);
-    expect(tooDark(checks(225, 235), nobody)).toBe(true);
-    expect(tooDark(checks(5, 80), nobody)).toBe(false);
+    expect(lightIn(checks(10, 18), nobody)).toBe('dark');
+    expect(lightIn(checks(225, 235), nobody)).toBe('dark');
+    expect(lightIn(checks(10, 31), nobody)).toBe('dim');
+    expect(lightIn(checks(5, 80), nobody)).toBe('good');
+    expect(lightIn(checks(10, 18), maskOf(64, 36, [20, 10, 20, 26]))).toBe('good');
+    expect(lightIn(checks(10, 18), maskOf(64, 36, [20, 10, 4, 4]))).toBe('dark');
   });
 
-  it('goes by the outline when there is one: no contrast alone is no reason', () => {
-    expect(tooDark(checks(10, 18), maskOf(64, 36, [20, 10, 20, 26]))).toBe(false);
-    expect(tooDark(checks(10, 18), maskOf(64, 36, [20, 10, 4, 4]))).toBe(true);
+  // a face at 560..720 x 80..280 of the frame, in the 320 px picture YuNet gets
+  const someone = (score: number, more: Partial<Detectors> = {}): Detectors => ({ ...none(), yunet: async (c) => (c.width === 320 ? [{ x: 140, y: 20, w: 40, h: 50, score, points: [] }] : []), ...more });
+
+  it('refuses without a certain face, however dim', async () => {
+    for (const c of [checks(10, 18, 1280, 720), checks(10, 31, 1280, 720)]) {
+      expect(await findCover(c, none())).toBeNull();
+      expect(await findCover(c, someone(0.6))).toBeNull();
+      expect(await findCover(c, none(), [{ x: 100, y: 100, w: 50, h: 50 }])).toBeNull();
+    }
+  });
+
+  it('covers as in good light when it is only dim and a face is certain', async () => {
+    const dim = (await findCover(checks(10, 31, 1280, 720), someone(0.9)))!;
+    expect(dim).toEqual(await findCover(lit(), someone(0.9)));
+  });
+
+  it('in the dark shows only the body under a certain face', async () => {
+    const { areas, keep } = (await findCover(checks(10, 18, 1280, 720), someone(0.9)))!;
+    const hides = (x: number, y: number) => covers(areas, keep, x, y);
+    expect(hides(640, 180)).toBe(true); // the face
+    expect(hides(640, 500)).toBe(false); // the body
+    expect(hides(200, 200)).toBe(true); // anyone else
+    expect(hides(1000, 500)).toBe(true);
+  });
+
+  it('covers what might be a face there too, and refuses when nothing is left to see', async () => {
+    const faint = (x: number, w: number) => someone(0.9, { faint: (c) => (c.width > c.height ? [{ x, y: 80, w, h: 40, score: 0.25 }] : []) });
+    const { areas, keep } = (await findCover(checks(10, 18, 1280, 720), faint(120, 16)))!;
+    expect(areas.some((a) => a.by === 'faint')).toBe(true);
+    expect(covers(areas, keep, 640, 480)).toBe(true);
+    expect(await findCover(checks(10, 18, 1280, 720), someone(0.9, { faint: (c) => (c.width > c.height ? [{ x: -100, y: 0, w: 456, h: 288, score: 0.25 }] : []) }))).toBeNull();
+    const weak = someone(0.9, { faint: () => [{ x: 0, y: 0, w: 256, h: 144, score: 0.15 }] });
+    expect((await findCover(checks(10, 18, 1280, 720), weak))!.areas.some((a) => a.by === 'faint')).toBe(false);
+  });
+
+  it('leaves no original pixel outside what is kept', () => {
+    const p = picture(60, 40, { x: 0, y: 0, w: 60, h: 40 });
+    const before = p.data.slice();
+    coverOutside(p, [{ x: 20, y: 10, w: 10, h: 10 }]);
+    const colours = new Set<string>();
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 60; x++) {
+      const i = (y * 60 + x) * 4;
+      if (x >= 20 && x < 30 && y >= 10 && y < 20) expect(p.data.slice(i, i + 4)).toEqual(before.slice(i, i + 4));
+      else colours.add(p.data.slice(i, i + 3).join());
+    }
+    expect(colours.size).toBe(1);
+  });
+
+  it('stretches a hazy picture over the whole range', () => {
+    const c = checks(100, 120, 64, 36) as unknown as FakeCanvas;
+    stretchLight(c, c.data.slice());
+    expect(new Set(c.data.filter((_, i) => i % 4 === 0))).toEqual(new Set([0, 255]));
   });
 });
 

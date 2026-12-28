@@ -37,6 +37,8 @@ export class CoveredPicture {
   height = 0;
   /** what was covered, 0..1; says nothing about who */
   areas: Area[] = [];
+  /** too dark to be sure of everyone: all but the clothes of people found is covered */
+  partly = false;
   /** time to find, cover and encode, ms */
   ms = 0;
   gone = false;
@@ -50,7 +52,7 @@ export class CoveredPicture {
     if (this.url) URL.revokeObjectURL(this.url);
     this.jpeg = new Uint8Array(r.jpeg);
     this.url = URL.createObjectURL(new Blob([this.jpeg], { type: 'image/jpeg' }));
-    [this.width, this.height, this.areas, this.ms] = [r.width, r.height, r.areas, r.ms];
+    [this.width, this.height, this.areas, this.partly, this.ms] = [r.width, r.height, r.areas, r.partly, r.ms];
   }
 
   /** Covers a spot the detectors missed, 0..1 in the picture. If that fails, the picture is gone. */

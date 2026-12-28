@@ -3,9 +3,11 @@
 // votes a face out. Tuned and measured with tools/vision (docs/architecture/vision-spec.md, "Miss rate").
 import { clampBox, grow, nms, tiles, type Box, type Found } from './boxes';
 import type { Detectors, Mask, Scores } from './detectors';
+import { covers } from './fill';
+import { lightIn } from './light';
 
 /** The lowest score each detector reports. */
-export const SCORES: Scores = { blaze: 0.3, yunet: 0.4 };
+export const SCORES: Scores = { blaze: 0.3, yunet: 0.4, faint: 0.1 };
 /** Some passes need more, because their false finds hide clothes and held things without finding more faces. */
 const BLAZE_WHOLE = 0.5;
 const BLAZE_PARTS = 0.4;
@@ -28,7 +30,17 @@ const HEAD_TALL = 1.25;
 /** a face narrower than this share of the head it is in may be a false find, or one of several people */
 const FACE_WIDE = 0.3;
 
-export type Area = Box & { by: 'face' | 'recent' | 'person' | 'tap' };
+/** In the dark, a place this much like a face is covered even in someone's clothes. */
+const FAINT = 0.2;
+/** In the dark, what stays visible of someone: this many face widths to each side, and face heights down from the chin. */
+const BODY_WIDE = 1.25;
+const BODY_TALL = 5;
+/** A picture showing less than this share isn't worth sending. */
+const NOTHING_LEFT = 0.01;
+
+export type Area = Box & { by: 'face' | 'recent' | 'person' | 'tap' | 'faint' };
+/** What to cover. With `keep`, everything outside those boxes too. */
+export type Cover = { areas: Area[]; keep: Box[] | null };
 
 /** Copies part of a picture (all of it by default) onto a new canvas, `side` px on the long side at most. */
 export function shrink(src: OffscreenCanvas, side: number, from: Box = { x: 0, y: 0, w: src.width, h: src.height }): OffscreenCanvas {
@@ -80,6 +92,35 @@ export function evenLight(p: { data: Uint8ClampedArray; width: number; height: n
       for (let k = 0; k < 3; k++) data[i + k] = 120 + (data[i + k]! - mean) * gain;
     }
   }
+}
+
+/** Stretches the brightness of a dim or hazy picture over the whole range, in place. */
+export function stretchLight(p: { data: Uint8ClampedArray; width: number; height: number }, small: Uint8ClampedArray): void {
+  const light: number[] = [];
+  for (let i = 0; i < small.length; i += 4) light.push(small[i]! * 0.3 + small[i + 1]! * 0.59 + small[i + 2]! * 0.11);
+  const [low, high] = [quantile(light, 0.01), quantile(light, 0.99)];
+  const gain = 255 / Math.max(4, high - low);
+  for (let i = 0; i < p.data.length; i++) if (i % 4 !== 3) p.data[i] = (p.data[i]! - low) * gain;
+}
+
+/** Every place that looks at all like a face to BlazeFace, with the light evened out and stretched. For the dark. */
+function faintFaces(frame: OffscreenCanvas, d: Detectors): Found[] {
+  const found: Found[] = [];
+  const s = shrink(frame, 128);
+  const small = s.getContext('2d')!.getImageData(0, 0, s.width, s.height).data;
+  for (const relight of [evenLight, stretchLight]) {
+    const c = shrink(frame, EVEN_SIDE);
+    const g = c.getContext('2d')!;
+    const p = g.getImageData(0, 0, c.width, c.height);
+    relight(p, small);
+    g.putImageData(p, 0, 0);
+    const k = frame.width / c.width;
+    for (const part of [{ x: 0, y: 0, w: c.width, h: c.height }, ...tiles(c.width, c.height, Math.min(c.width, c.height) / 2)]) {
+      const q = shrink(c, 256, part);
+      found.push(...d.faint(q).filter((b) => b.score >= FAINT).map((b) => withForehead(place(b, (part.w / q.width) * k, { x: part.x * k, y: part.y * k }))));
+    }
+  }
+  return found;
 }
 
 /** The picture turned a quarter, clockwise or not, and boxes found in it turned back. */
@@ -205,13 +246,33 @@ function headsIn(on: Uint8Array, w: number, h: number): Box[] {
 
 export const findPeople = (frame: OffscreenCanvas, d: Detectors): Mask => d.people(shrink(frame, 256));
 
-/** Everything to cover in a picture, already grown. `recent`: faces tracked in the last second, in picture pixels. */
-export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], mask = findPeople(frame, d)): Promise<Area[]> {
+/** Share of the picture that would still be visible. */
+function visible({ areas, keep }: Cover, W: number, H: number): number {
+  let n = 0;
+  for (let i = 0; i < 1600; i++) if (!covers(areas, keep, (((i % 40) + 0.5) / 40) * W, ((Math.floor(i / 40) + 0.5) / 40) * H)) n++;
+  return n / 1600;
+}
+
+/**
+ * Everything to cover in a picture, already grown; null if it is too dark to tell. `recent`: faces tracked in the last
+ * second, in picture pixels. In the dark a second person may go unseen, so there everything is covered but the bodies
+ * under the faces it is certain of.
+ */
+export async function findCover(frame: OffscreenCanvas, d: Detectors, recent: Box[] = []): Promise<Cover | null> {
   const { width: W, height: H } = frame;
+  const mask = findPeople(frame, d);
+  const light = lightIn(frame, mask);
   const faces = await findFaces(frame, d);
+  const certain = faces.filter((f) => f.score >= CERTAIN);
+  if (light !== 'good' && !certain.length) return null;
   const [kx, ky] = [W / mask.w, H / mask.h];
-  const known = [...faces.filter((f) => f.score >= CERTAIN), ...recent].map((b) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky }));
+  const known = [...certain, ...recent].map((b) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky }));
   const heads = headsWithoutFaces(mask, known).map((b) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky }));
   const area = (by: Area['by'], by2: number) => (b: Box): Area => ({ ...clampBox(grow(b, by2), W, H), by });
-  return [...faces.map((b) => area('face', GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) })), ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15))].filter((a) => a.w > 0 && a.h > 0);
+  const faceArea = (by: Area['by']) => (b: Box) => area(by, GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) });
+  const areas = [...faces.map(faceArea('face')), ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15)), ...(light === 'dark' ? faintFaces(frame, d).map(faceArea('faint')) : [])].filter((a) => a.w > 0 && a.h > 0);
+  if (light !== 'dark') return { areas, keep: null };
+  const bodies = certain.map((f) => clampBox({ x: f.x + f.w / 2 - BODY_WIDE * f.w, y: f.y + f.h * (1 + GROW_UP), w: 2 * BODY_WIDE * f.w, h: BODY_TALL * f.h }, W, H));
+  const all: Cover = { areas, keep: bodies.filter((b) => b.w > 0 && b.h > 0) };
+  return visible(all, W, H) < NOTHING_LEFT ? null : all;
 }

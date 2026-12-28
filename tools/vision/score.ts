@@ -1,17 +1,19 @@
 // Scoring for the face-covering evaluation (scripts/check-cover.ts): which frames to try, when a face counts as
 // missed, and miss rates with their uncertainty. Pure.
 import type { Box } from '../../src/vision/boxes';
-import { reach } from '../../src/vision/fill';
+import { covers } from '../../src/vision/fill';
 
 /** `skin`: outlines of the face's skin, where a set has them drawn by hand. */
 export type Truth = { skin?: Array<Array<[number, number]>>; w: number; h: number; face: Box | null; /** eyes, nose, mouth corners */ points: number[]; score: number; agreed: boolean };
 export const EFFECTS = ['none', 'dark', 'backlit', 'blur', 'mask', 'sunglasses', 'object'] as const;
 export type Effect = (typeof EFFECTS)[number];
+/** Made-up bad light: everything times `gain`, plus noise; `flare` 0..1 is a bright window at `at` (0..1), `haze` its glow over everything. */
+export type Light = { gain: number; noise: number; flare: number; haze: number; at: [number, number] };
 /**
  * `size`: face width in the 1280 px frame, or 0 for the picture as it was taken. `at`: where in the frame, -1..1. `turn`:
  * degrees. `room`: which background, 0..1.
  */
-export type Case = { size: number; effect: Effect; turn: number; at: [number, number]; room: number };
+export type Case = { size: number; effect: Effect; turn: number; at: [number, number]; room: number; light?: Light; /** a second person: at the other side of the frame, or shorter and right in front */ second?: 'beside' | 'in front' };
 export type Picture = { set: string; file: string; person: string; split: string; truth?: Truth; groups?: Record<string, string[]> } & Partial<Record<'mst' | 'pose' | 'light' | 'mask' | 'age' | 'sex' | 'region' | 'headwear' | 'hair' | 'glasses', string | number | boolean>>;
 
 /** The sent picture is 512 px of a 1280 px frame. From 16 px across there, someone who knows you may recognise you. */
@@ -41,6 +43,19 @@ export function casesFor(next: () => number): Case[] {
   return out;
 }
 
+/** Bad light from slight to near dark, dimmed and backlit, `n` of each: for the too-dark check. With a `second` person, both are far enough back to fit. */
+export function lightCases(next: () => number, n: number, second?: Case['second']): Case[] {
+  const between = (a: number, b: number) => a + (b - a) * next();
+  return Array.from({ length: 2 * n }, (_, i): Case => {
+    const effect = i % 2 ? 'backlit' : 'dark';
+    const light: Light = effect === 'dark'
+      ? { gain: 0.04 * 12 ** next(), noise: between(2, 10), flare: 0, haze: 0, at: [0, 0] }
+      : { gain: 0.08 * 7 ** next(), noise: between(2, 6), flare: between(0.5, 1), haze: between(0.05, 0.35), at: [next(), between(0, 0.5)] };
+    if (second) return { size: Math.round(56 * 2.2 ** next()), effect, turn: 0, at: [between(-1, 1), between(-1, 1)], room: next(), light, second };
+    return { size: [0, 0, 200, 64][Math.floor(next() * 4)]!, effect, turn: 0, at: [between(-1, 1), between(-1, 1)], room: next(), light };
+  });
+}
+
 const within = (b: Box | null, x: number, y: number) => !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
 const inOutline = (outline: ReadonlyArray<[number, number]>, x: number, y: number) => {
@@ -54,25 +69,25 @@ const inOutline = (outline: ReadonlyArray<[number, number]>, x: number, y: numbe
 };
 
 /** Share of a face that solid cover hides. What is `behind` something held up doesn't show anyway, so it isn't counted. */
-export function hidden(face: Box, areas: readonly Box[], behind: Box | null = null, skin?: Truth['skin']): number {
+export function hidden(face: Box, areas: readonly Box[], behind: Box | null = null, skin?: Truth['skin'], keep: readonly Box[] | null = null): number {
   let [n, all] = [0, 0];
   for (let i = 0; i < 400; i++) {
     const x = face.x + (((i % 20) + 0.5) / 20) * face.w;
     const y = face.y + ((Math.floor(i / 20) + 0.5) / 20) * face.h;
     if (within(behind, x, y) || (skin && !skin.some((o) => inOutline(o, x, y)))) continue;
     all++;
-    if (areas.some((a) => reach(a, x, y) <= 1)) n++;
+    if (covers(areas, keep, x, y)) n++;
   }
   return all ? n / all : 1;
 }
 
 /** Missed: an eye, the nose or a mouth corner shows, or more than a fifth of the face does. */
-export function missed(face: Box, points: readonly number[], areas: readonly Box[], behind: Box | null = null, skin?: Truth['skin']): boolean {
+export function missed(face: Box, points: readonly number[], areas: readonly Box[], behind: Box | null = null, skin?: Truth['skin'], keep: readonly Box[] | null = null): boolean {
   for (let i = 0; i < points.length; i += 2) {
     const [x, y] = [points[i]!, points[i + 1]!];
-    if (!within(behind, x, y) && !areas.some((a) => reach(a, x, y) <= 1)) return true;
+    if (!within(behind, x, y) && !covers(areas, keep, x, y)) return true;
   }
-  return hidden(face, areas, behind, skin) < 0.8;
+  return hidden(face, areas, behind, skin, keep) < 0.8;
 }
 
 /** 95% Wilson interval for `k` of `n`. */
@@ -86,19 +101,21 @@ export function interval(k: number, n: number): [number, number] {
   return [Math.max(0, (mid - half) / d), Math.min(1, (mid + half) / d)];
 }
 
-/** `taken`: pictures not refused for bad light. `missed` counts all of them, `missedTaken` only those. */
-export type Row = { group: string; n: number; missed: number; people: number; taken: number; missedTaken: number };
+/** `poor`: too little contrast to trust an empty result (refused, all of them, before owyn-5v7.40). `taken`: not refused. `partly`: only clothes shown. `missed`: of those taken. */
+export type Row = { group: string; n: number; people: number; poor: number; taken: number; partly: number; missed: number };
+export type Scored = { missed: boolean; refused: boolean; partly: boolean; poor: boolean; person: string };
 /** Miss rate per value of `by` (several: counts for each), in order of value. */
-export function rates<T extends { missed: boolean; refused: boolean; person: string }>(results: readonly T[], by: (r: T) => string | readonly string[] | null): Row[] {
+export function rates<T extends Scored>(results: readonly T[], by: (r: T) => string | readonly string[] | null): Row[] {
   const rows = new Map<string, Row & { who: Set<string> }>();
   for (const r of results) {
     for (const group of [by(r) ?? []].flat()) {
       let row = rows.get(group);
-      if (!row) rows.set(group, (row = { group, n: 0, missed: 0, people: 0, taken: 0, missedTaken: 0, who: new Set() }));
+      if (!row) rows.set(group, (row = { group, n: 0, people: 0, poor: 0, taken: 0, partly: 0, missed: 0, who: new Set() }));
       row.n++;
-      row.missed += +r.missed;
+      row.poor += +r.poor;
       row.taken += +!r.refused;
-      row.missedTaken += +(r.missed && !r.refused);
+      row.partly += +r.partly;
+      row.missed += +(r.missed && !r.refused);
       row.who.add(r.person);
     }
   }
@@ -108,10 +125,10 @@ export function rates<T extends { missed: boolean; refused: boolean; person: str
 /** Release threshold: the most that may be missed of the faces big enough to recognise. */
 export const LIMIT = 0.01;
 /** Groups clearly over the limit: even the low end of their interval is above it. */
-export const clearlyOver = (rows: readonly Row[], limit = LIMIT) => rows.filter((r) => r.taken && interval(r.missedTaken, r.taken)[0] > limit);
+export const clearlyOver = (rows: readonly Row[], limit = LIMIT) => rows.filter((r) => r.taken && interval(r.missed, r.taken)[0] > limit);
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const rate = (k: number, n: number) => (n ? `${pct(k / n)} (${interval(k, n).map(pct).join(' to ')})` : 'none');
 export function table(title: string, rows: readonly Row[]): string {
-  return [`| ${title} | People | Frames | Missed | Rate, nothing refused (95%) | Refused (95%) | Missed in the rest | Rate (95%) |`, '| --- | --- | --- | --- | --- | --- | --- | --- |', ...rows.map((r) => `| ${r.group} | ${r.people} | ${r.n} | ${r.missed} | ${rate(r.missed, r.n)} | ${rate(r.n - r.taken, r.n)} | ${r.missedTaken} of ${r.taken} | ${rate(r.missedTaken, r.taken)} |`)].join('\n');
+  return [`| ${title} | People | Frames | Poor light | Refused (95%) | Only clothes shown | Missed | Rate (95%) |`, '| --- | --- | --- | --- | --- | --- | --- | --- |', ...rows.map((r) => `| ${r.group} | ${r.people} | ${r.n} | ${rate(r.poor, r.n)} | ${rate(r.n - r.taken, r.n)} | ${rate(r.partly, r.n)} | ${r.missed} of ${r.taken} | ${rate(r.missed, r.taken)} |`)].join('\n');
 }

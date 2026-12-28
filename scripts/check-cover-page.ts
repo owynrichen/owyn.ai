@@ -3,12 +3,12 @@
 import { FloatType } from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
-import { reach } from '../src/vision/fill';
-import { findAreas, findPeople, SCORES, shrink } from '../src/vision/find';
-import { tooDark } from '../src/vision/light';
+import { covers } from '../src/vision/fill';
+import { findCover, findPeople, SCORES, shrink, type Cover } from '../src/vision/find';
+import { lightIn } from '../src/vision/light';
 import type { YunetFace } from '../src/vision/yunet';
 import type { Box } from '../src/vision/boxes';
-import type { Case, Truth } from '../tools/vision/score';
+import type { Case, Light, Truth } from '../tools/vision/score';
 
 let d: Detectors;
 const W = 1280;
@@ -64,25 +64,30 @@ export async function truth(url: string): Promise<Truth> {
   return { w: c.width, h: c.height, face, points: best.points.map((p) => p * best.k), score: best.score, agreed };
 }
 
+const PRESETS: Partial<Record<Case['effect'], Light>> = {
+  dark: { gain: 0.18, noise: 9, flare: 0, haze: 0, at: [0, 0] },
+  backlit: { gain: 0.3, noise: 4, flare: 0.95, haze: 0.12, at: [0.15, 0.2] },
+};
+
 /** Dims a frame, or dims it and puts a bright window behind. */
-function badLight(c: OffscreenCanvas, effect: Case['effect']) {
-  if (effect !== 'dark' && effect !== 'backlit') return;
+export function badLight(c: OffscreenCanvas, { effect, light = PRESETS[effect] }: Case) {
+  if (!light) return;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   const [w, h] = [c.width, c.height];
   const p = g.getImageData(0, 0, w, h);
   let seed = 7;
-  const [gain, noise] = effect === 'dark' ? [0.18, 9] : [0.3, 4];
+  const { gain, noise, flare, haze, at } = light;
   for (let i = 0; i < p.data.length; i += 4) {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     const n = ((seed / 0x7fffffff) * 2 - 1) * noise;
     for (let j = 0; j < 3; j++) p.data[i + j] = p.data[i + j]! * gain + n;
   }
   g.putImageData(p, 0, 0);
-  if (effect === 'backlit') {
+  if (flare) {
     // a bright window behind and flare over everything
-    const l = g.createRadialGradient(w * 0.15, h * 0.2, 0, w * 0.15, h * 0.2, w * 0.6);
-    l.addColorStop(0, 'rgba(255,250,235,0.95)');
-    l.addColorStop(1, 'rgba(255,250,235,0.12)');
+    const l = g.createRadialGradient(w * at[0], h * at[1], 0, w * at[0], h * at[1], w * 0.6);
+    l.addColorStop(0, `rgba(255,250,235,${flare})`);
+    l.addColorStop(1, `rgba(255,250,235,${haze})`);
     g.fillStyle = l;
     g.fillRect(0, 0, w, h);
   }
@@ -94,7 +99,7 @@ export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: Offscreen
   if (!k.size) {
     const whole = shrink(c, W);
     const q = whole.width / c.width;
-    badLight(whole, k.effect);
+    badLight(whole, k);
     return { frame: whole, face: { x: f.x * q, y: f.y * q, w: f.w * q, h: f.h * q }, points: t.points.map((v) => v * q), behind: null };
   }
   const scale = k.size / f.w;
@@ -150,7 +155,7 @@ export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: Offscreen
     behind = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y };
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  badLight(out, k.effect);
+  badLight(out, k);
   const points = [];
   for (let i = 0; i < 10; i += 2) {
     const p = m.transformPoint({ x: t.points[i]!, y: t.points[i + 1]! });
@@ -174,7 +179,7 @@ export async function load(url: string) {
 }
 
 /** Share of the clothes (three faces wide, two high, under the chin) and of everything but the head that got covered. */
-function hiddenBy(areas: Box[], face: Box, w: number, h: number) {
+function hiddenBy({ areas, keep }: Cover, face: Box, w: number, h: number) {
   const within = (b: Box, x: number, y: number) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h;
   const clothes = { x: face.x - face.w, y: face.y + face.h * 1.45, w: face.w * 3, h: face.h * 2 };
   const head = { x: face.x - face.w * 0.5, y: face.y - face.h * 0.6, w: face.w * 2, h: face.h * 1.8 };
@@ -185,20 +190,46 @@ function hiddenBy(areas: Box[], face: Box, w: number, h: number) {
       const y = b.y + ((Math.floor(i / 40) + 0.5) / 40) * b.h;
       if (x < 0 || y < 0 || x >= w || y >= h || (skip && within(skip, x, y))) continue;
       n++;
-      if (areas.some((a) => reach(a, x, y) <= 1)) covered++;
+      if (covers(areas, keep, x, y)) covered++;
     }
     return n ? covered / n : 0;
   };
   return { clothes: share(clothes), rest: share({ x: 0, y: 0, w, h }, head) };
 }
 
-export async function run(url: string, t: Truth, k: Case) {
-  const f = frame(await load(url), t, k);
+type Frame = ReturnType<typeof frame>;
+
+/** Two people in one room, then the light: the second at the other side, or a head or so lower and right in front. */
+function two(a: OffscreenCanvas, ta: Truth, b: OffscreenCanvas, tb: Truth, k: Case): [Frame, Frame] {
+  const at = (size: number, x: number, y: number): Case => ({ ...k, size, at: [(x / W - 0.5) / 0.25, (y / H - 0.5) / 0.12], effect: 'none', light: undefined });
+  const [x, y] = k.at;
+  const draw = (f: Frame, g: Frame, r: [number, number, number, number]) => f.frame.getContext('2d')!.drawImage(g.frame, ...r, ...r);
+  if (k.second === 'beside') {
+    const first = frame(a, ta, at(k.size, W * 0.25, H * (0.5 + 0.12 * x)));
+    const other = frame(b, tb, at(Math.round(56 * 3.2 ** k.room), W * 0.75, H * (0.5 + 0.12 * y)));
+    draw(first, other, [W / 2, 0, W / 2, H]);
+    badLight(first.frame, k);
+    return [first, other];
+  }
+  const tall = (k.size * ta.face!.h) / ta.face!.w;
+  const first = frame(a, ta, at(k.size, W / 2 + 200 * x, 110 + tall / 2));
+  const other = frame(b, tb, at(k.size * (0.85 + 0.15 * y), W / 2 + 200 * x + k.size * 0.9 * (k.room * 2 - 1), 110 + tall * (2.1 + ((k.room * 7) % 1))));
+  const left = Math.max(0, other.face.x - other.face.w * 0.5);
+  const top = Math.max(0, other.face.y - other.face.h * 0.45);
+  draw(first, other, [left, top, other.face.w * 2, H - top]);
+  badLight(first.frame, k);
+  return [first, other];
+}
+
+export async function run(url: string, t: Truth, k: Case, next?: { url: string; t: Truth }) {
+  const people = k.second ? two(await load(url), t, await load(next!.url), next!.t, k) : [frame(await load(url), t, k)];
+  const f = people[0]!;
   const t0 = performance.now();
-  const areas = await findAreas(f.frame, d);
+  const found = await findCover(f.frame, d);
   const ms = performance.now() - t0;
-  const refused = tooDark(f.frame, findPeople(f.frame, d));
-  return { areas, face: f.face, points: f.points, behind: f.behind, ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
+  const { areas, keep } = found ?? { areas: [], keep: null };
+  const poor = lightIn(f.frame, findPeople(f.frame, d)) !== 'good';
+  return { areas, keep, people: people.map(({ face, points, behind }) => ({ face, points, behind })), poor, ms, refused: !found, partly: !!keep, hidden: hiddenBy({ areas, keep }, f.face, f.frame.width, f.frame.height) };
 }
 
 export { d as detectors };
