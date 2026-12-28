@@ -45,7 +45,7 @@ describe('wardrobe build', () => {
     // the shirts under a jacket stop inside it: no sleeves to fight the jacket's for depth
     const meshes = await Promise.all(['shirt-flannel', 'shirt-dress'].map((n) => loadMeshes(join(out, `${n}.raw.glb`))));
     for (const m of meshes) for (const mesh of m.values()) expect(new Box3().setFromObject(mesh).getSize(new Vector3()).x).toBeLessThan(0.3);
-  }, 120_000);
+  }, 300_000);
 
   test('no face key brings brows, lashes or skin through a lens', async () => {
     const meshes = await loadMeshes('public/models/head.glb');

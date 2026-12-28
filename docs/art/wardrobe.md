@@ -58,7 +58,9 @@ No Blender or GPU. `tools/wardrobe/`:
 | File | Does |
 | --- | --- |
 | `fit.ts` | joins the head and body exactly as the page does (`joinBody`) and returns their surfaces, weights and face keys in face mm |
-| `garments.ts` | each garment is the body's shirt surface (and arm skin) cut to shape and pushed out by its layer, with its own collar, lapels and trim; weights from the nearest point of the body |
+| `suit.ts` | the suit, drafted on its own ([the suit](#the-suit)) |
+| `through.ts`, `fights.ts` | checks: one layer coming through another, or lying in the same plane |
+| `garments.ts` | each other garment is the body's shirt surface (and arm skin) cut to shape and pushed out by its layer, with its own collar, lapels and trim; weights from the nearest point of the body |
 | `headitems.ts` | a hat is the head's own surface above its rim plane, moved out and shaped; the aviators rest on the nose, clear the face in every key and go over the ears |
 | `glb.ts` | writes the GLB; then `gltf-transform` with meshopt |
 | `shots.ts` | clay pictures for review: `npx tsx tools/wardrobe/shots.ts <dev server> <out dir> [name prefix ...]` |
@@ -83,31 +85,42 @@ Between builds, the page moves a garment by the difference between this head's n
 and moves and scales hats and glasses to the head's eyes (`src/wear.ts`), so another head model on the server still
 gets roughly fitting clothes.
 
-## Suit measurements
+## The suit
 
-The suit is built to menswear fit references, on the neck of the head and body as they are. The head is in face mm, about
-1.11 real mm each ([body spec](body-spec.md#2-what-we-have-measured)); `tools/wardrobe/build.test.ts` holds the build to
-these.
+The suit isn't grown from the T-shirt like the other garments. It is drafted like a pattern (`tools/wardrobe/suit.ts`):
+
+- **Jacket:** its own torso, one column for every angle round him, from the neckline over a straight shoulder line to the
+  hem, so the front is flat and the shoulder has a corner. Sleeves are separate, with a sleeve head; seams run along each
+  shoulder and armhole. Lapels lie on the front; the collar is a solid piece outside the shirt's.
+- **Shirt front:** 9 mm under the jacket. **Tie:** 3.5 mm over the shirt, its knot between the collar band and the leaves.
+- **Shirt collar:** a band and two leaves with thickness, fitted to the neck ray by ray; the leaves are forced to lie at
+  least 5 mm over the knot. The collar's sides and back move with the neck's skin, its front with the chest.
+
+`tools/wardrobe/through.ts` draws two layers into a depth picture and counts where the lower one comes through. The
+build's test does this for tie, shirt, collar, lapels and jacket from 39 angles (90 degrees each way, from 10 below to 20
+above), at rest: a turned head is only checked by eye (`fix-suit-turned` in `shots.ts`).
+
+### Suit measurements
+
+Held by `tools/wardrobe/build.test.ts`. The head is in face mm, about 1.11 real mm each
+([body spec](body-spec.md#2-what-we-have-measured)).
 
 | | Reference (real) | Built | Source |
 | --- | --- | --- | --- |
 | Room in the collar | one finger | 22 mm longer than the neck (4 mm all round) | [1] |
-| Band height, front / back | about 19 mm / 25 to 38 mm | 19 / 36 mm | [2] [3] |
-| Point length | 70 to 89 mm | 72 mm | [2] [3] |
-| Spread between the points | 50 to 70 degrees (point collar) | 65 degrees | [2] |
-| Leaf over the band behind | covers it | 4 mm past its foot | [4] |
+| Band height, front / back | about 19 mm / 25 to 38 mm | 19 / 33 mm | [2] [3] |
+| Point length | 70 to 89 mm | 73 mm | [2] [3] |
+| Spread between the points | 50 to 70 degrees (point collar) | 58 degrees | [2] |
 | Shirt collar above the jacket's | 13 to 19 mm | 14 mm | [5] [6] |
-| Jacket collar | hugs the neck, no gap | 9 mm outside the shirt's | [6] |
-| Lapel | 76 to 89 mm, about half the way from collar to shoulder edge | 80 mm | [7] |
-| Notch (gorge) | high, by the collarbone | at the collarbone | [7] |
-| Shoulder | ends where his shoulder does | the upper arm's swell pressed in | [6] |
-| Tie | double Windsor seated in the collar | 51 mm wide, 49 mm tall (our choice) | |
+| Lapel | 76 to 89 mm, about half the way from collar to shoulder edge | 82 mm | [7] |
+| Shoulder line's fall from the neck | a natural, lightly padded shoulder (we take 18 to 28 degrees) | 26 degrees | [6] [7] |
+| Width across the sleeve heads | a man's shoulders and the cloth (we take 48 to 56 cm) | 54 cm | [6] |
+| Tie | double Windsor seated in the collar | 42 mm wide, 44 mm tall (our choice) | |
 
-The silhouette check: the collar's width over the neck's at the same heights is 1.11 from the front, 1.15 at three quarters
-and 1.2 from the side (kept between 1 and 1.25). The collar line runs from 191 mm below the eyes at the throat to 147 mm at
-the nape, and the neck measured along it is about 60 cm: thicker than most men's (38 to 46 cm), because this generic neck
-widens into the shoulders early. His scan will give the real one. A shirt cuff (6 to 13 mm should show) can't be checked:
-the body model ends above the elbow.
+The silhouette check: the collar's width over the neck's at the same heights is 1.2 from the front, 1.22 at three quarters
+and 1.18 from the side (kept between 1 and 1.25). The neck measured along the collar line is about 60 cm, more than most
+men's (38 to 46 cm): the line runs low, where the head's own neck edge already flares, and the head build left that edge
+generic. His scan will give the real one. A shirt cuff can't be checked: the body model ends above the elbow.
 
 Sources (read 2026-12-27):
 

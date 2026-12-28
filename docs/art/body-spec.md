@@ -389,7 +389,7 @@ that can't carry it. Phases 1 and 3 test these before the detailed work.
 ## 15. Phase 1 as built
 
 The "Upper body" setting is on by default in every scene (Owyn, 2026-12-27; before that only in modelled rooms);
-`?body=0` or the setting turns it off. It hangs `body-owyn-a1` under whichever head is shown.
+`?body=0` or the setting turns it off. It hangs `body-owyn-a2` under whichever head is shown.
 It needs `body.glb` in `public/models/`; without it the page looks as before. The code is `src/body.ts`, described in
 [client.md](../architecture/client.md#body-srcbodyts).
 
@@ -397,8 +397,8 @@ It needs `body.glb` in `public/models/`; without it the page looks as before. Th
 
 1. `tools/blender/body_base.py` in an empty Blender file with the MPFB2 extension enabled (disable it again afterwards): the generic body with
    the head's settings, arms hanging, cut where the head was cut. Writes `source/body-owyn-base.npz`. Needed once.
-2. `tools/blender/body_build.py <share root>` on the Mac (`realism-py` environment, a few seconds): fits it to the head's edge, widens the
-   shoulders, makes shirt, collar band, bones and weights, writes `export/models/body-owyn-a1.raw.glb`.
+2. `tools/blender/body_build.py <share root>` on the Mac (`realism-py` environment, a few seconds): fits it to the head's edge, brings the
+   shoulders down, sets their width, makes shirt, collar band, bones and weights, writes `export/models/body-owyn-a2.raw.glb`.
 3. `gltf-transform optimize` with the head's flags (`owyn-export` skill), then copy to `body.glb` in `public/models/`.
 4. `npx tsx tools/body/check.ts [head.glb] [body.glb]` for the numbers below; `npx tsx tools/body/shots.ts <dev server> <folder>` for clay pictures.
 
@@ -412,12 +412,12 @@ does the same at load when the body is on, so heads built without that step, lik
 |---|---|---|
 | Gap at the edge | 0.0000 mm | 0.05 |
 | Face, beard, hair and eyes against the rigid head of today | 0.0000 mm; the close-up picture is the same pixel for pixel down to the neck | 0.05 |
-| Points of the head that bend | 208 of 6,161, none with beard shell. With the neckline setting at its lowest, 2 of about 20,000 beard hairs stand on them | |
+| Points of the head that bend | 208 of 9,120, none with beard shell. With the neckline setting at its lowest, 3 beard hairs stand on them | |
 | Neck size at the edge | 2.2 % narrower at worst, about 4 % of the cross-section | 8 % |
 | Neck skin through the shirt | none | none |
-| Stretch of the neck's mesh edges, 1st to 99th percentile | x0.62 to x1.78, nothing folds over | |
-| Shirt width at 200 / 240 / 280 below the eyes | 485 / 511 / 520, the scans' hoodie 472 / 501 / 520 | 3 % |
-| Size | 53 KB, 6,200 triangles, 9 bones | 600 KB, 12,000 |
+| Stretch of the neck's mesh edges, 1st to 99th percentile | x0.70 to x1.56, nothing folds over | |
+| Shirt width at 270 / 320 below the eyes | 437 / 472 | 430 / 470, 3 % |
+| Size | 53 KB, 6,000 triangles, 9 bones | 600 KB, 12,000 |
 
 Frame time on the dev Mac at 390x844@2x, clay skin, 6 alternating runs each, median (another job was using the machine): high 9.3 to 9.9 ms, mid
 8.3 to 8.8 ms, so 0.5-0.6 ms more. The limit is 0.7.
@@ -435,5 +435,8 @@ this address; that doesn't matter here.
 - **Nine bones** already, because MPFB2's weights for collarbones and upper arms come for free. Nothing moves them yet.
 - **The head bone is today's pivot.** Phase 3 can hang the pivot from the chest.
 - **The shadow stays fitted to the head**, so the face's shadows are unchanged. The outer shoulders get no cast shadow; `bust` needs a second look (owyn-wkk.16).
-- The body is the generic one with his shoulder width, measured over a hoodie. Neck girth, slope and chest aren't his yet.
+- The body is the generic one. Fitted by its neck edge alone it stood far too high at the shoulders (above the chin) and
+  wide in the neck, so `body_build.py` brings the shoulders down to a man's line (`SHOULDER`), flattens the upper back
+  (`NAPE`) and narrows the neck's base (`NECK_HALF`), leaving the edge where the head has it (owyn-wkk.51). The widths are
+  the scans' hoodie less a guess at its bulk. Neck girth, slope and chest aren't his yet; his scan replaces all this.
 - Not done yet: LODs, folds, breathing keys, collar with long hair (its shoulder shape is separate from the body).
