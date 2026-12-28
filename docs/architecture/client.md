@@ -1254,8 +1254,8 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   - *Tiers*: high 18,000 strands x 32 segments, 0.22 mm thick; mid 7,800 x 24, 0.34 mm (owyn-9ah.109; 14,000 and
     6,500 strands at 0.32 and 0.5 mm read as too thick). High and mid strands are blended by pixel coverage like the
     beard's (above), after the cards' soft edge pass. At hair length 7 the hair covers the same area, frame time is
-    unchanged within noise, and flicker in a slow turn went from 5.3 to 1.7 on high and 4.5 to 1.5 on mid (at length
-    16: 8.5 to 3.5, mid 7.6 to 3.6). Low a card fallback of 750 wide ribbons x 16 cut into
+    unchanged within noise, and flicker in a slow turn went from 5.3 to 1.6 on high and 4.5 to 1.5 on mid (at length
+    16: 8.5 to 3.3, mid 7.6 to 3.2). Low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
   - *Chest and hats*: what hangs below the chin (fully from 23 cm under the eyes) stays with the chest when the head
