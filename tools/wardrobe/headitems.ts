@@ -111,6 +111,36 @@ export function headItems(f: Fit): Record<string, { parts: Part[]; clip: Clip }>
     items['beret'] = { parts: [part('velvet:beret', merge(body.mesh, band, stalk), '#171012', 0.9)], clip: { plane } };
   }
   // ---- the pilot's cap and headset
+  /** a light aircraft (low wing, straight and square like a Cherokee's) as raised stitching on the front of the crown at `y` */
+  const planeBadge = (crown: Mesh, y: number) => {
+    const surface = (x: number, v: number): V => {
+      let z = -1e3;
+      for (const t of crown.F) {
+        const [a, b, c] = t.map((i) => crown.P[i]!) as [V, V, V];
+        const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+        const l = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (v - c[1])) / d;
+        const m = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (v - c[1])) / d;
+        if (l >= -1e-6 && m >= -1e-6 && l + m <= 1 + 1e-6) z = Math.max(z, l * a[2] + m * b[2] + (1 - l - m) * c[2]);
+      }
+      return [x, v, z];
+    };
+    const SIZE = 0.82;
+    // a shape as rows (height, half width) round x = 0, nose up; the ridges are the stitches
+    const shape = (rows: [number, number][], steps: number, across: number) =>
+      grid(rows.flatMap(([v, w], i) => {
+        const next = rows[i + 1];
+        return (next ? Array.from({ length: steps }, (_, k) => k / steps) : [0]).map((k) => {
+          const vv = v + ((next?.[0] ?? v) - v) * k, ww = w + ((next?.[1] ?? w) - w) * k;
+          return Array.from({ length: across + 1 }, (_, c): V => add(surface(SIZE * ww * ((2 * c) / across - 1), y + SIZE * vv), [0, 0, 1.8 + 0.6 * ((c + i + k * steps) % 2)]));
+        });
+      }));
+    const fuselage = shape([[16, 0.8], [14, 2.6], [9, 3.4], [2, 3.4], [-8, 2], [-15, 1.2]], 3, 6);
+    const wing = shape([[5.5, 22], [4.5, 24], [-2.5, 24], [-3.5, 22]], 3, 36);
+    const tail = shape([[-10, 8], [-11, 9.5], [-14.5, 9.5], [-15.5, 8]], 2, 16);
+    const prop = shape([[18.4, 8], [16.4, 8]], 2, 12);
+    const m = merge(fuselage, wing, tail, prop);
+    return normals(m).reduce((t, n) => t + n[2], 0) < 0 ? flip(m) : m;
+  };
   const capPlane = rimPlane(52, -5);
   const cap = (() => {
     const body = shell(capPlane, 5, (a, t) => ({ out: 7 * smooth(1, 0, Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) / 1.4) * smooth(0.1, 0.55, t) * smooth(1, 0.7, t) }), 5);
@@ -124,7 +154,7 @@ export function headItems(f: Fit): Record<string, { parts: Part[]; clip: Clip }>
     const top = body.rows[0]![0]!;
     return [
       part('canvas:cap', merge(body.mesh, peak, tube(body.edge, 2.2, 6, true), ellipsoid(add(top, [0, 2, 0]), [7, 4, 7], 8)), '#1f2a40', 0.9),
-      part('plain:cap-badge', ellipsoid(add(body.rows[18]![0]!, [0, 0, 1.5]), [13, 8, 2.5], 10), '#b08d3f', 0.35, 1),
+      part('plain:cap-badge', planeBadge(body.mesh, body.rows[17]![0]![1] - 2), '#dcd8cc', 0.75),
     ];
   })();
   const headset = (lift: number) => {
@@ -196,23 +226,26 @@ export function headItems(f: Fit): Record<string, { parts: Part[]; clip: Clip }>
       const y = height - 4, z = reach([s * 8, y, -60], [0, 0, 1]) - 60 + 1.5;
       return { pad: ellipsoid([s * 8.5, y, z], [1.8, 4, 1.4], 8), stem: tube([at(s * (mid - 23), height + 1), [s * 11, y + 1, z + 5], [s * 8.5, y, z]], 0.7, 5) };
     });
+    // each arm runs along the head, rests on the root of the ear and hooks down behind it
     const temple = (e: V, s: number) => {
       const hinge: V = [s * (mid + 28), height + 9, zAt(s * (mid + 28), front)];
-      // how wide the head is at a height and depth, so the arm stays outside it
-      const wide = (y: number, z: number) => reach([0, y, z], [s, 0, 0]) + 3.5;
-      const via = [-15, -45, -70].map((z, i) => {
-        const y = hinge[1] - 1 - 1.5 * i;
-        return [s * Math.max(wide(y, z), 60), y, z] as V;
-      });
-      const over: V = [s * Math.max(wide(7, e[2]), Math.abs(e[0]) - 14), 5, e[2]];
-      const tail: V[] = [[s * (wide(-12, e[2] - 20) + 1), -10, e[2] - 19], [s * (wide(-30, e[2] - 22) + 1), -30, e[2] - 23]];
-      return tube(resample([hinge, add(hinge, [s * 1.5, 0, -10]), ...via, over, ...tail], 40, false), (t) => (t > 0.8 ? 2.2 : 1.15), 6);
+      // how wide the head is at a height and depth, so the arm stays just outside it
+      const wide = (y: number, z: number, gap = 2.5): V => [s * (reach([0, y, z], [s, 0, 0]) + gap), y, z];
+      // the root of the ear's top: the highest the head still stands out past the skull above it
+      const skull = reach([0, 34, e[2]], [s, 0, 0]);
+      let ear = 20;
+      while (ear > -20 && reach([0, ear, e[2] + 4], [s, 0, 0]) < skull + 4) ear -= 1;
+      const x = reach([0, ear + 7, e[2]], [s, 0, 0]) + 2;
+      const along = [-18, -40, -58].map((z, i): V => wide(hinge[1] + (ear + 3 - hinge[1]) * ((i + 1) / 4), z, 3));
+      const rest: V[] = [[s * (x + 1), ear + 3, e[2] + 14], [s * x, ear + 2, e[2] - 2], [s * x, ear - 5, e[2] - 13]];
+      const hook = [[-18, 16], [-30, 19], [-40, 17]].map(([d, back]): V => wide(ear - d! * -1, e[2] - back!, 1.8));
+      return tube(resample([hinge, add(hinge, [s * 1.5, 0, -9]), ...along, ...rest, ...hook], 56, false), (t) => (t > 0.8 ? 2.1 : 1.15), 6);
     };
     const clearance = front - surface;
     items['aviator'] = {
       parts: [
         part('lens:aviator', merge(lens(1), lens(-1)), '#2b3330', 0.04, 1),
-        part('metal:aviator-frame', merge(rimOf(1), rimOf(-1), bridge, ...pads.map((p) => p.stem), temple(L, 1), temple(R, -1)), '#c8a869', 0.22, 1),
+        part('metal:aviator-frame', merge(rimOf(1), rimOf(-1), bridge, ...pads.map((p) => p.stem), temple(L, 1), temple(R, -1)), '#cdd1d6', 0.2, 1),
         part('plain:aviator-pads', merge(...pads.map((p) => p.pad)), '#8d9294', 0.2),
       ],
       clip: {},

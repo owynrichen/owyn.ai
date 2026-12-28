@@ -2,10 +2,10 @@
   "outfit": {
     "tshirt": { "label": "T-shirt", "parts": [] },
     "casual": { "label": "Casual: denim overshirt over the T-shirt", "parts": ["overshirt"] },
-    "suit": { "label": "Suit, open collar", "parts": ["shirt-dress", "jacket-suit"], "hideShirt": true },
-    "suit-tie": { "label": "Suit and tie", "parts": ["shirt-dress", "tie", "jacket-suit"], "hideShirt": true },
+    "suit": { "label": "Suit and tie", "parts": ["shirt-dress", "tie", "jacket-suit"], "hideShirt": true },
+    "suit-open": { "label": "Suit, open collar", "parts": ["shirt-open", "jacket-suit"], "hideShirt": true },
     "flight": { "label": "Leather flight jacket", "parts": ["jacket-flight"] },
-    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"], "layers": { "soot": 0.6, "sweat": 0.3, "greasyhair": 0.55, "clothesgrime": 0.65 } },
+    "bridge": { "label": "Worn layers: flannel shirt, field jacket, scarf", "parts": ["shirt-flannel", "jacket-field", "scarf"], "hideShirt": true, "layers": { "soot": 0.6, "sweat": 0.3, "greasyhair": 0.55, "clothesgrime": 0.65 } },
     "doublet": { "label": "Black doublet and white falling band", "parts": ["doublet", "falling-band"], "hideShirt": true },
     "royal": { "label": "State portrait: coat and ermine mantle", "parts": ["coat-royal", "mantle-ermine"], "hideShirt": true },
     "clown": { "label": "Clown: polka-dot suit, ruff, wig, face paint and red nose", "parts": ["clown-suit", "clown-ruff"], "hideShirt": true, "wear": { "wig": "clown" }, "layers": { "facepaint": 1, "rednose": 0.7 } }

@@ -2,7 +2,7 @@
 // the arms below its sleeves) cut to shape and moved out by its layer's distance, with collars, lapels and trim of its own.
 // Face mm. Weights come from the nearest point of the body, so a garment moves as the body does.
 import { BONES, type fit, type V } from './fit.ts';
-import { add, clip, compact, cross, ellipsoid, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
+import { add, clip, compact, cross, dot, ellipsoid, flip, front, grid, len, lerp, loops, merge, mul, normals, norm, offset, relax, resample, rim, smooth, sub, tube, weld, type Field, type Mesh } from './geo.ts';
 import { hex, type Part } from './glb.ts';
 import { clown } from './clown.ts';
 
@@ -167,30 +167,174 @@ export function garments(f: Fit): Record<string, Part[]> {
   const part = (name: string, mesh: Mesh, colour: string, rough: number, metal = 0): Part => ({ name, mesh, colour: hex(colour), rough, metal, W: weigh(mesh) });
   const out: Record<string, Part[]> = {};
 
-  // ---- shirts
+  /** `m` kept only where `cut` > 0, with no sleeves: an inner layer is built only where it shows, so it can't fight the one over it */
+  const under = (out: number, cut: Field) => layer(out, cut, 1.0, false);
+  /** how far inside the V of `low`..`wide` a point is, widened by `margin`; all round the neck above the chest */
+  const inV = (low: number, wide: number, margin: number, slope = 1): Field => (p) =>
+    Math.max(p[2] < -120 ? -1 : wide * Math.min(Math.max((p[1] - low) / (-170 - low), 0), 1) ** slope + margin - Math.abs(p[0] - cx), (1.4 - collar(p)) * 100);
+
+  /** the neck loop's point at an angle round the neck (0 = front, + to his left) */
+  const neckAt = (loop: V[], a: number) => {
+    const off = (p: V) => Math.abs(Math.atan2(Math.sin(Math.atan2(p[0] - cx, p[2] + 95) - a), Math.cos(Math.atan2(p[0] - cx, p[2] + 95) - a)));
+    return loop.reduce((best, p) => (off(p) < off(best) ? p : best));
+  };
+  /** `gap` mm off the neck at angle `a` and height `y`: a clean oval round its stub, so collars have smooth edges */
+  const hug = (a: number, y: number, gap: number): V => [cx + Math.sin(a) * (78 + gap), y, -106 + Math.cos(a) * (61 + gap)];
+  const out_ = (p: V, by: number, up = 0): V => add(p, add(mul(norm([p[0] - cx, 0, p[2] + 95]), by), [0, up, 0]));
+  /** a collar band standing round the neck, `h` high by angle, open `gap` radians each side of the front */
+  const band = (loop: V[], h: (a: number) => number, gap: number) => {
+    const angles = Array.from({ length: 73 }, (_, i) => gap + ((2 * Math.PI - 2 * gap) * i) / 72);
+    // from the body's neck line up round the neck
+    const foot = angles.map((a) => neckAt(loop, a));
+    const rows = [foot, ...[[0, 6], [0.55, 4], [1, 3]].map(([k, o]) => angles.map((a, i) => hug(a, foot[i]![1] + 3 + k! * h(a), o!)))];
+    return rim(grid(rows), 2);
+  };
+  /** collar leaves turned down from `fold` to `edge` (both by t: 0 = front, 1 = middle of the back), one per side */
+  const leaves = (fold: (t: number, s: number) => V, edge: (t: number, s: number) => V, swell: number, steps = 50) =>
+    merge(...[1, -1].map((s) => {
+      const at = Array.from({ length: steps + 1 }, (_, i) => i / steps);
+      const a = at.map((t) => fold(t, s)), b = at.map((t) => edge(t, s));
+      const rows = [0, 0.3, 0.65, 1].map((k) => a.map((p, i) => {
+        const q = lerp(p, b[i]!, k);
+        return add(out_(q, swell * Math.sin(Math.PI * k) * 0.5), [0, 0, swell * Math.sin(Math.PI * k) * 0.5]);
+      }));
+      const m = grid(rows);
+      return rim(s > 0 ? m : flip(m), 2.2);
+    }));
+  /** piecewise linear through points by t */
+  const through = (keys: [number, V][], t: number): V => {
+    const i = keys.findIndex(([k]) => k >= t);
+    if (i <= 0) return keys[i < 0 ? keys.length - 1 : 0]![1];
+    const [a, p] = keys[i - 1]!, [b, q] = keys[i]!;
+    return lerp(p, q, (t - a) / (b - a));
+  };
+
+  // ---- the dress shirt: a spread collar on its band, points lying on the chest, and a placket
+  const dressShirt = (tie: boolean) => {
+    const full = layer(1.5, () => 100, 1.0, false);
+    const shown = under(1.5, inV(-365, 74, 34));
+    const loop = neckLoop(full.body);
+    const gap = tie ? 0.07 : 0.24;
+    const h = (a: number) => 20 + 12 * (1 - Math.cos(a)) * 0.5;
+    const yb = neckAt(loop, 0)[1];
+    const angle = (t: number) => gap + t * (Math.PI - gap);
+    const fold = (t: number, s: number) => hug(s * angle(t), neckAt(loop, s * angle(t))[1] + h(angle(t)) + 0.5, 5.5);
+    const ring = (t: number, s: number) => hug(s * angle(t), neckAt(loop, s * angle(t))[1] + h(angle(t)) - 20, 14);
+    // a point collar: from the band's front down to two points on the chest, then back over the shoulders
+    const top = yb + 3 + h(gap);
+    const edge = (t: number, s: number) =>
+      through([
+        [0, [cx + s * (tie ? 13 : 22), top - 1, -33]],
+        [0.2, [cx + s * (tie ? 40 : 52), top - (tie ? 58 : 52), on(full.body, full.n, s * 42, top - 56, 9)[2]]],
+        [0.36, [cx + s * 66, yb + 2, -50]],
+        [0.55, ring(0.55, s)],
+        [0.7, ring(0.7, s)],
+        [0.85, ring(0.85, s)],
+        [1, ring(1, s)],
+      ], t);
+    // the stitched edge of each leaf, and the top of the band: what draws a white collar on a white shirt
+    const lines = merge(...[1, -1].map((s) => tube(Array.from({ length: 41 }, (_, i) => add(edge((0.56 * i) / 40, s), [0, 0, 1.2])), 1.5, 6)));
+    return { full, shown, loop, yb, lines, mesh: merge(shown.all, band(loop, h, gap), leaves(fold, edge, 4, 60), ribbon(full, yb - 16, -450, () => 0, () => 10, 1.4)) };
+  };
   {
-    const dress = layer(1.5, () => 100, 1.0);
-    const loop = neckLoop(dress.body);
-    out['shirt-dress'] = [
-      part('linen:dress-shirt', merge(dress.all, turned(dress, loop, 17, 20, 24, 0.13), ribbon(dress, -178, -450, () => 0, () => 9, 1.2)), '#dfe4ec', 0.75),
-      part('plain:pearl-buttons', buttons(dress, 0, [-188, -226, -266, -306, -346], 4, 4), '#c9cbd0', 0.35),
+    const closed = dressShirt(true), open = dressShirt(false);
+    out['shirt-dress'] = [part('linen:dress-shirt', closed.mesh, '#e4e9f1', 0.75), part('plain:collar-stitch', closed.lines, '#9aa6b8', 0.8)];
+    out['shirt-open'] = [
+      part('linen:dress-shirt', open.mesh, '#e4e9f1', 0.75),
+      part('plain:collar-stitch', open.lines, '#9aa6b8', 0.8),
+      part('plain:pearl-buttons', buttons(open.full, 0, [-226, -266, -306, -346], 4, 4), '#c9cbd0', 0.35),
     ];
-    const tie = ribbon(dress, -175, -430, () => 0, (t) => (t > 0.93 ? (25 * (1 - t)) / 0.07 + 0.5 : 8 + 17 * t), 4, 36, 2.5);
-    out['tie'] = [part('silk:tie', merge(tie, ellipsoid(on(dress.body, dress.n, 0, -170, 7), [13, 11, 8])), '#5b1620', 0.45)];
+    // ---- the tie: a double Windsor knot (wide, symmetric, triangular), a dimple under it, the blade widening downwards
+    const { full, loop, yb } = closed;
+    const top = yb + 19, tall = 50, knotFoot = top - tall;
+    const zTop = -41, zFoot = on(full.body, full.n, 0, knotFoot, 7)[2];
+    const knot = grid(Array.from({ length: 12 }, (_, i) => {
+      const v = (i - 1) / 10, k = Math.max(v, 0);
+      const half = 29 - 17 * k ** 1.15 - (v < 0 ? 5 : 0);
+      return Array.from({ length: 17 }, (_, c): V => {
+        const u = c / 8 - 1;
+        const deep = 9 * (1 - Math.abs(u) ** 4) * (v < 0 ? 0.2 : v > 0.95 ? 0.75 : 1);
+        return [cx + u * half, top - tall * k + (v < 0 ? -2 : -3.5 * u * u * (1 - k)), zTop + (zFoot - zTop) * k + deep];
+      });
+    }));
+    const foot = -456;
+    const blade = grid(Array.from({ length: 49 }, (_, i) => {
+      const t = i / 48, y = knotFoot + 8 + (foot - knotFoot - 8) * t;
+      const half = 10 + 25 * t ** 0.9, dimple = 4 * Math.exp(-(((knotFoot - y - 16) / 34) ** 2));
+      return Array.from({ length: 13 }, (_, c): V => {
+        const u = c / 6 - 1;
+        const at = on(full.body, full.n, u * half, Math.min(y, knotFoot - 2), 0);
+        return [cx + u * half, y, at[2] + 4.5 + 2 * (1 - u * u) - dimple * Math.exp(-((u / 0.3) ** 2)) + 2.5 * (1 - smooth(0, 0.12, t))];
+      });
+    }));
+    out['tie'] = [part('silk:tie', merge(knot, rim(blade, 2)), '#6a1a28', 0.42)];
   }
+  // the flannel shows only in the field jacket's opening, and is built only there
+  const work = under(2.5, inV(-420, 56, 30, 0.6));
   {
-    const work = layer(2.5, opening(-250, 30), 1.02);
     const loop = neckLoop(work.body);
-    out['shirt-flannel'] = [part('flannel:check-shirt', merge(work.all, turned(work, loop, 12, 16, 18, 0.45), ribbon(work, -255, -450, () => 0, () => 10, 1.5)), '#6e3a30', 0.95)];
+    const front = opening(-250, 30);
+    const shown = rim(clip(work.body, front), 2);
+    out['shirt-flannel'] = [part('flannel:check-shirt', merge(shown, stand(loop, 9, 0.45), ribbon(work, -255, -450, () => 0, () => 10, 1.5)), '#6e3a30', 0.95)];
   }
   // ---- jackets and coats
   {
-    const suit = layer(9, opening(-345, 58), 1.06);
+    // a tailored body over the torso: the T-shirt's surface smoothed (never inwards) so it hangs, not clings, with padded
+    // shoulders, and sleeves with a little fold
+    let draped = torso;
+    for (let pass = 0; pass < 6; pass++) {
+      const soft = relax(draped, 10, 0.6), softN = normals(soft);
+      draped = { P: soft.P.map((p, i) => add(p, mul(softN[i]!, Math.max(0, dot(sub(torso.P[i]!, p), softN[i]!))))), F: torso.F };
+    }
+    const pad = (p: V) => smooth(90, 175, Math.abs(p[0] - cx)) * smooth(-300, -235, p[1]);
+    const low = -368, wide = 74;
+    const cut = opening(low, wide);
+    const cutBody = offset(clip(draped, (p) => Math.min((collar(p) - 1.03) * 60, cut(p))), (p) => 11 + 5 * pad(p), 3);
+    // a jacket's shoulder: the line runs on out from the neck and the upper arm's swell is pressed in
+    const tailor = (m: Mesh): Mesh => ({
+      P: m.P.map((p): V => {
+        const dx = p[0] - cx, a = Math.abs(dx), high = smooth(-390, -280, p[1]);
+        return [cx + Math.sign(dx) * (a - 0.3 * high * Math.max(a - 225, 0)), p[1] + 9 * smooth(95, 165, a) * smooth(255, 200, a) * smooth(-290, -235, p[1]), p[2]];
+      }),
+      F: m.F,
+    });
+    const shoulder = tailor(cutBody);
+    const hem = Math.min(...torso.P.filter((p) => Math.abs(p[0] - cx) > 215).map((p) => p[1]));
+    const sleeves = tailor(bumpy(offset(clip(arms, (p) => hem + 22 - p[1]), CLOTH + 12, 8), 1.6, 0.075));
+    const suit = { body: shoulder, all: rim(merge(shoulder, sleeves), 3), n: normals(shoulder) };
+
+    // notched lapels: rolled strips along the V, widest at their peak, cut in at the notch below the collar
+    const widths: [number, number][] = [[low, 1], [-335, 24], [-300, 39], [-265, 51], [-236, 60], [-222, 29], [-208, 50], [-194, 34], [-178, 22], [-164, 12]];
+    const lapel = (s: number) => {
+      const rows = widths.flatMap(([y, w], i) => {
+        const next = widths[i + 1];
+        return (next ? [0, 0.34, 0.67] : [0]).map((k) => {
+          const yy = y + ((next?.[0] ?? y) - y) * k, ww = w + ((next?.[1] ?? w) - w) * k;
+          const inner = wide * Math.min((yy - low) / (-170 - low), 1) - 3;
+          return [[0, 3], [0.14, 9], [0.34, 11], [0.62, 9], [0.86, 8], [1, 6]].map(([u, lift]) => on(suit.body, suit.n, s * Math.max(inner + ww * u!, 1), yy, lift!));
+        });
+      });
+      const m = grid(rows);
+      // the stitched edge, which draws the lapel's outline and notch
+      return { face: rim(s > 0 ? m : flip(m), 5), seam: tube(rows.map((r) => r.at(-1)!), 1.6, 6) };
+    };
+    const [left, right] = [lapel(1), lapel(-1)];
+    // the collar behind, from the gorge round the neck
     const loop = neckLoop(suit.body);
+    // from the top of each lapel back round the neck, a finger's width below the shirt's collar
+    const at = (a: number, s: number, gap: number, up: number) => hug(s * a, neckAt(loop, s * a)[1] + up, gap);
+    const coatCollar = leaves(
+      (t, s) => through([[0, on(suit.body, suit.n, s * 64, -180, 10)], [0.3, at(1.5, s, 9, 12)], [0.65, at(2.3, s, 8, 15)], [1, at(Math.PI, s, 8, 15)]], t),
+      (t, s) => through([[0, on(suit.body, suit.n, s * 100, -192, 10)], [0.3, at(1.5, s, 36, -2)], [0.65, at(2.3, s, 34, -4)], [1, at(Math.PI, s, 34, -6)]], t),
+      3,
+    );
+    const flap = (x: number, y0: number, y1: number, w: number) => ribbon(suit, y0, y1, () => x, () => w, 3.5, 6, 1);
     out['jacket-suit'] = [
-      part('wool:suit', merge(suit.all, lapels(suit, -345, 58, 34, true), stand(loop, 11, 0.62)), '#27303f', 0.9),
-      part('plain:suit-buttons', buttons(suit, 8, [-362, -412], 8, 3), '#11131a', 0.4),
-      part('linen:pocket-square', ribbon(suit, -292, -304, () => 118, () => 24, 3, 3, 0.5), '#e8e8e6', 0.8),
+      part('hopsack:suit', merge(suit.all, coatCollar, flap(122, -424, -446, 36), flap(-122, -424, -446, 36), flap(122, -290, -299, 27)), '#2c3850', 0.88),
+      part('hopsack:lapels', merge(left.face, right.face), '#3a4a68', 0.72),
+      part('plain:seams', merge(left.seam, right.seam), '#141a28', 0.8),
+      part('plain:suit-buttons', merge(buttons(suit, 5, [low - 6], 8.5, 4), buttons(suit, 5, [-420], 8.5, 4)), '#151821', 0.35),
+      part('linen:pocket-square', ribbon(suit, -281, -291, () => 122, () => 18, 3, 3, 0.5), '#e8e8e6', 0.8),
     ];
   }
   {
@@ -204,22 +348,24 @@ export function garments(f: Fit): Record<string, Part[]> {
   {
     const jacket = layer(10, opening(-235, 26), 1.12);
     const loop = neckLoop(jacket.body);
-    // the sheepskin collar: a roll round the neck with its ends lying open on the chest
-    const at = (p: V) => Math.atan2(p[0] - cx, p[2] + 95);
-    const round = loop.filter((p) => at(p) > 0.5).concat(loop.filter((p) => at(p) < -0.5)).map((p) => outside(add(p, add(mul(norm([p[0] - cx, 0, p[2] + 95]), 9), [0, 4, 0])), 16));
-    const end = (s: number) => [-192, -214, -236].map((y, i) => on(jacket.body, jacket.n, s * (44 - 9 * i), y, 8 - i * 2));
-    const roll = resample([...end(1).reverse(), ...round, ...end(-1)], 90, false);
-    const fur = bumpy(tube(roll, (t) => 5 + 13 * smooth(0, 0.2, t) * smooth(1, 0.8, t), 14), 2.6, 0.55);
+    // the sheepskin collar: turned down, broad at the back, two pointed ends on the chest
+    const angle = (t: number) => 0.42 + t * (Math.PI - 0.42);
+    const ring = (t: number, s: number, by: number, up: number) => outside(out_(neckAt(loop, s * angle(t)), by, up), by + 4);
+    const fur = bumpy(split(leaves(
+      (t, s) => ring(t, s, 8, 12 + 10 * smooth(0, 0.6, t)),
+      (t, s) => through([[0, on(jacket.body, jacket.n, s * 46, -212, 13)], [0.18, on(jacket.body, jacket.n, s * 100, -250, 12)], [0.4, on(jacket.body, jacket.n, s * 106, -196, 12)], [0.62, ring(0.62, s, 40, -12)], [0.8, ring(0.8, s, 40, -14)], [1, ring(1, s, 40, -16)]], t),
+      9,
+    )), 2.6, 0.55);
     out['jacket-flight'] = [
       part('leather:flight', merge(jacket.all, ribbon(jacket, -238, -450, () => 0, () => 7, 2), ribbon(jacket, -300, -306, () => 108, () => 38, 2.5, 3), ribbon(jacket, -300, -306, () => -108, () => 38, 2.5, 3)), '#4a2a17', 0.55),
       part('fur:shearling', fur, '#cdb892', 1),
       part('metal:zip', merge(ribbon(jacket, -236, -450, () => 0, () => 2.2, 5, 40, 0.3), disc(on(jacket.body, jacket.n, 0, -241, 8), 5)), '#b7a983', 0.35, 1),
     ];
   }
+  const field = layer(11, opening(-420, 56, 0.6), 1.13);
   {
-    const field = layer(11, opening(-420, 56, 0.6), 1.13);
     const loop = neckLoop(field.body);
-    const worn = bumpy(merge(field.all, lapels(field, -420, 56, 24, false), turned(field, loop, 14, 24, 14, 0.8)), 1.3, 0.09);
+    const worn = bumpy(merge(field.all, turned(field, loop, 14, 24, 14, 0.8)), 1.3, 0.09);
     out['jacket-field'] = [
       part('canvas:field', merge(worn, ribbon(field, -296, -306, () => 125, () => 36, 4, 3), ribbon(field, -296, -306, () => -125, () => 36, 4, 3)), '#4b4a33', 0.98),
       part('canvas:patch', ribbon(field, -330, -384, () => -104, () => 26, 5, 6), '#5b4630', 1),
@@ -231,9 +377,16 @@ export function garments(f: Fit): Record<string, Part[]> {
     const loop = neckLoop(base.body);
     const round = (lift: number, spread: number, turn: number) =>
       loop.map((p, i) => outside(add(p, add(mul(norm([p[0] - cx, 0, p[2] + 95]), spread + 3 * Math.sin((i / loop.length) * 9 + turn)), [0, lift + 4 * Math.sin((i / loop.length) * 2 * Math.PI * 2 + turn), 0])), 15));
-    const wraps = merge(tube(round(8, 9, 0), 14, 12, true), tube(round(-9, 17, 2.2), 13, 12, true));
-    const end = (x0: number, x1: number, y1: number, lift: number) => ribbon(base, -178, y1, (t) => x0 + (x1 - x0) * t, (t) => 17 + 8 * t, lift, 26, 6);
-    out['scarf'] = [part('knit:scarf', bumpy(split(merge(wraps, end(12, 40, -385, 17), end(-6, -20, -318, 14))), 1.1, 0.5), '#77705f', 1)];
+    const folds = (turn: number) => (t: number) => 11.5 + 3 * Math.sin(t * 19 + turn) + 1.5 * Math.sin(t * 47 + 2 * turn);
+    const wraps = merge(tube(round(8, 9, 0), folds(0), 12, true), tube(round(-9, 17, 2.2), folds(2), 12, true));
+    const fringe = (x: number, y: number, half: number) => merge(...Array.from({ length: 9 }, (_, i) => {
+      const at = x + half * (i / 4 - 1);
+      return tube([on(outer.body, outer.n, at, y + 2, 14), on(outer.body, outer.n, at + 1.5 * Math.sin(i * 2.3), y - 20, 13)], 1.8, 5);
+    }));
+    // the ends lie on whatever is outermost there: the jacket, or the shirt in its opening
+    const both = merge(field.body, work.body), outer = { body: both, n: normals(both), all: both };
+    const end = (x0: number, x1: number, y1: number, lift: number) => ribbon(outer, -178, y1, (t) => x0 + (x1 - x0) * t, (t) => 17 + 8 * t, lift, 40, 5);
+    out['scarf'] = [part('knit:scarf', merge(bumpy(split(wraps), 1.1, 0.5), end(17, 46, -385, 12), end(-16, -30, -318, 12), fringe(46, -385, 25), fringe(-30, -318, 25)), '#77705f', 1)];
   }
   // ---- period: the black doublet and its white falling band
   {

@@ -645,3 +645,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   long-hair instance in the client, not a mesh. Poly Haven has no CC0 clothing, so garments are modelled by us and only the weave normal maps are theirs.
 - 2026-12-27 — Skin overlays (owyn-wkk.44, owyn-wkk.29) are masks on each point's rest position (a front projection in face mm), not on the GLB's UVs: hidden faces of lips and lids share texels with visible ones, UVs differ between head models and the body has
   none. They follow every face key the same, and are drawn in the browser from shapes, nothing from his photos. No big shoes for the clown: no framing shows feet.
+- 2026-12-27 — Wardrobe fixes (Owyn's review, owyn-wkk.45): the study wears the tie by default (`suit`; `suit-open` without). Inner layers are built only where an outer one leaves them
+  showing, instead of relying on a few mm of offset or polygon offset. The sport coat is the torso smoothed outward-only with a shaped shoulder, not a tighter copy of the T-shirt.

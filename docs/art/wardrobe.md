@@ -10,7 +10,7 @@ computed from geometry or modelled by code: no photo of him, and no third-party 
 
 | Slot | Choices (`config/wardrobe.json`) |
 | --- | --- |
-| `outfit` | `tshirt` (the body's own), `casual` (denim overshirt), `suit` (dress shirt open at the collar), `suit-tie`, `flight` (leather jacket, fleece collar), `bridge` (flannel shirt, field jacket, scarf), `doublet` (black, white falling band), `royal` (state coat, ermine mantle), `clown` (baggy polka-dot suit and ruff) |
+| `outfit` | `tshirt` (the body's own), `casual` (denim overshirt), `suit` (point-collar shirt, tie in a double Windsor knot, notched-lapel sport coat), `suit-open` (the same, open collar), `flight` (leather jacket, fleece collar), `bridge` (flannel shirt, field jacket, scarf), `doublet` (black, white falling band), `royal` (state coat, ermine mantle), `clown` (baggy polka-dot suit and ruff) |
 | `hat` | `none`, `cap`, `headset`, `cap-headset`, `beanie`, `beret` |
 | `glasses` | `none`, `aviator` |
 | `wig` | `none`, `white`, `grey`, `chestnut`, `black` (full-bottomed, 17th/18th century); `clown` (curls in every colour), `clown-red`, `clown-blue`, `clown-green` |
@@ -20,7 +20,7 @@ Room defaults (`rooms` in the same file):
 | Room | He wears |
 | --- | --- |
 | `musicstudio` | casual |
-| `study` | suit |
+| `study` | suit with tie |
 | `hangar` | flight jacket, cap and headset, aviators |
 | `bridge` | worn layers, beanie |
 | `rembrandt` | doublet, beret |
@@ -63,6 +63,9 @@ No Blender or GPU. `tools/wardrobe/`:
 | `glb.ts` | writes the GLB; then `gltf-transform` with meshopt |
 | `shots.ts` | clay pictures for review: `npx tsx tools/wardrobe/shots.ts <dev server> <out dir> [name prefix ...]` |
 
+Layers don't overlap where they can't be seen: a shirt under a jacket is built only for the jacket's opening and round the
+neck, and the T-shirt is hidden under it (`hideShirt`), so nothing fights it for depth.
+
 The GLBs are committed: they hold geometry derived from the committed head and body, and no texture.
 
 ### A new head or body
@@ -104,7 +107,7 @@ moves with wind and springs.
 
 | Piece | Triangles | KB |
 | --- | --- | --- |
-| Largest garment (scarf) | 16,448 | 93 |
+| Largest garment (scarf) | about 15,000 | 85 |
 | Heaviest outfit (royal: coat + mantle) | 26,029 | 171 |
 | Hats, glasses | 2,900 to 7,500 | 18 to 39 |
 | All of `public/models/wardrobe/` | | about 860 |
@@ -115,8 +118,8 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
 ## Limits
 
 - Garments are shapes over a generic torso: stiff folds, no lower arms past what the framing shows.
-- First pass in looks: the fleece collar and the scarf read as plain rolls, the suit's lapels are thin, and long hair
-  leaves a few strays at a brim.
+- Long hair leaves a few strays at a hat's brim, and the scarf is still simple.
+- A tie ends where the body model does, above any belt line.
 - A wig's lower curls don't follow the chest when the head turns far.
 - Clown: the beard stays (the paint covers the stubble's shade on the skin, not the hairs); the wig's cap shows as a
   jagged edge at the hairline; the low tier's wig is coarse ribbons.

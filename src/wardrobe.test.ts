@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { clipUniforms, setClip } from './hairclip';
-import { CATALOGUE, chooseWear, needsBody, PLAIN_WEAR, ROOM_WEAR, SLOTS } from './wardrobe';
+import { CATALOGUE, chooseWear, needsBody, OUTFITS, PLAIN_WEAR, ROOM_WEAR, SLOTS } from './wardrobe';
 
 describe('chooseWear', () => {
   test('a room dresses him, an explicit choice wins, the rest is plain', () => {
     expect(chooseWear({}, null)).toEqual(PLAIN_WEAR);
     expect(chooseWear({}, 'study').outfit).toBe('suit');
+    expect(OUTFITS.suit!.parts).toContain('tie');
+    expect(OUTFITS['suit-open']!.parts).not.toContain('tie');
     expect(chooseWear({ outfit: 'flight' }, 'study').outfit).toBe('flight');
     expect(chooseWear({ outfit: 'pyjamas' }, 'nowhere')).toEqual(PLAIN_WEAR);
   });

@@ -60,6 +60,7 @@ const FABRIC: Record<string, { map?: string; tile: number; bump: number }> = {
   fur: { map: 'fur', tile: 0.07, bump: 1.6 },
   canvas: { map: 'canvas', tile: 0.1, bump: 1 },
   flannel: { map: 'wool', tile: 0.07, bump: 0.5 },
+  hopsack: { map: 'wool', tile: 0.05, bump: 1.1 },
   silk: { map: 'linen', tile: 0.03, bump: 0.3 },
 };
 const maps = new Map<string, THREE.Texture>();
@@ -103,6 +104,18 @@ export function fabric(m: THREE.MeshStandardMaterial, scale: number) {
   normal = normalize(normal + normalize(vWeaveView[0]) * bump.x * weaveBump + normalize(vWeaveView[1]) * bump.y * weaveBump + normalize(vWeaveView[2]) * bump.z * weaveBump);
   // the weave's valleys a little darker, so cloth reads as cloth in flat light
   diffuseColor.rgb *= 1.0 + 0.5 * dot(w, vec3(x.x + x.y, y.x + y.y, z.x + z.y));
+}`,
+      );
+    // a suiting's basket weave in two tones, faded out where it gets finer than the pixels
+    if (kind === 'hopsack')
+      sh.fragmentShader = sh.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  vec2 q = vec2(vWeaveAt.x + vWeaveAt.z, vWeaveAt.y) * weaveScale / 0.0032;
+  float fine = 1.0 - smoothstep(0.25, 0.7, max(fwidth(q.x), fwidth(q.y)));
+  vec2 c = floor(q);
+  diffuseColor.rgb *= 1.0 + fine * (0.45 * (mod(c.x + c.y, 2.0) - 0.5) + 0.3 * (fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5) - 0.5));
 }`,
       );
     if (kind === 'flannel')
