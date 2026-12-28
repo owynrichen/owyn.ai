@@ -19,6 +19,7 @@ import { createEngine, createFallbackTTS, createSTT, createStreamingSTT, createT
 import { FailoverTTS } from './engines/failover-tts.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
+import { COMMAND_LINES, helpNote, matchIntent, type CommandContext } from '../../shared/command-registry.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp, limitKey } from './guard/client-ip.ts';
 import { createContain, ERROR_SCOPES, installProcessGuards, type ErrorScope } from './guard/contain.ts';
@@ -422,6 +423,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
 
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
+  // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
+  let device = { camera: false, kiosk: false };
+  let cameraState = { on: false, granted: false };
   let asked: { id: string; until: number; question: string; readText: boolean } | null = null;
   let looks = 0;
   let lastLook = -Infinity;
@@ -476,7 +480,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   };
   const speculate = (st: Stream, transcript: string) => {
     const c = config.speculation;
-    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || asksToLook(transcript)) return;
+    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || asksToLook(transcript)) return;
     const now = Date.now();
     while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
     if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
@@ -665,6 +669,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -702,6 +707,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (people > 0 && n > people) joined = true;
       if (n < 2) joined = false;
       people = n;
+    } else if (msg.type === 'camera.state') {
+      cameraState = { on: msg.on === true, granted: msg.granted === true };
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'vision.ask') {
@@ -759,6 +766,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   }
 
   const asksToLook = (text: string) => (canLook ? lookRequest(text) : null);
+  const commandContext = (): CommandContext => ({ ...device, vision: canLook });
+  const intentOf = (text: string) => matchIntent(text, commandContext());
 
   /** the line to say instead of looking, when a limit is reached */
   function lookRefusal(): string | null {
@@ -1012,6 +1021,19 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         if (!text) return { reply: '', skip: true };
       }
       const wants = asksToLook(text);
+      const intent = intentOf(text);
+      // "can you see me" with the camera already on asks for a look, where that works
+      if (intent && !(intent === 'camera_on' && cameraState.on && wants)) {
+        console.log(`session ${sessionId.slice(0, 8)} command ${intent}`);
+        if (intent === 'help') return answer({ notes: helpNote(commandContext()) });
+        if (intent === 'camera_off') {
+          send({ type: 'ui.command', command: 'camera_off' });
+          return answer({ say: cameraState.on ? COMMAND_LINES.cameraStopped : COMMAND_LINES.cameraAlreadyOff });
+        }
+        if (cameraState.on) return answer({ say: COMMAND_LINES.cameraAlreadyOn });
+        send({ type: 'ui.command', command: 'camera_on' });
+        return answer({ say: cameraState.granted ? COMMAND_LINES.cameraStarting : COMMAND_LINES.cameraTap });
+      }
       if (wants) {
         const say = requestPicture(text, wants.readText);
         return say ? answer({ say }) : { reply: '', skip: true };
@@ -1052,7 +1074,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if ('data' in r) return answer({ data: r.data });
       return answer({ say: outcome === 'unsafe' || outcome === 'check_failed' ? LINES.unsafe : LINES.failed });
     }
-    function answer(fixed: { say?: string; data?: string } = {}) {
+    function answer(fixed: { say?: string; data?: string; notes?: string } = {}) {
       const turnVoice = failover?.forTurn({
         preferFallback: state !== 'normal',
         onFallback: (reason) => {
@@ -1063,6 +1085,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       });
       let prompt = persona_;
       if (fixed.data) prompt = withNotes(persona_, visionPrompts!.answer);
+      else if (fixed.notes) prompt = withNotes(persona_, fixed.notes);
       else if (config.tone.enabled && text && !fixed.say) {
         mood = estimateMood(text);
         const lines = toneNote(tone, mood, lastMood, distressed);
@@ -1101,7 +1124,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           commit,
           say: fixed.say,
           data: fixed.data,
-          knowledge: fixed.say || fixed.data ? undefined : recall(text, ctl.signal, tmeter),
+          knowledge: fixed.say || fixed.data || fixed.notes ? undefined : recall(text, ctl.signal, tmeter),
           voiceSettings: toneVoice
             ? async () => {
                 if (refined) await Promise.race([refined, new Promise((r) => setTimeout(r, config.tone.waitMs).unref())]);
@@ -1111,7 +1134,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
             : undefined,
           tools:
             // none for a look: words in a picture can't start a search
-            tools && toolSession && !fixed.data
+            tools && toolSession && !fixed.data && !fixed.notes
               ? tools.forTurn(toolSession, {
                   onStart: (tool) => {
                     toolsUsed.push(tool);

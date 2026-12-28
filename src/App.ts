@@ -15,7 +15,7 @@ import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
-import { allowPictures, onRevealGesture, renderShell, setPanel, showYourData, toast } from './ui';
+import { allowPictures, listCommands, onRevealGesture, renderShell, setPanel, showYourData, toast } from './ui';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
 import { getWind, setHairLook, setReducedMotion, setWind, WIND_PRESETS } from './hair';
 import { HAIR_LOOK, type HairLook } from './hairlook';
@@ -263,6 +263,9 @@ export function initApp(root: HTMLElement) {
   const canLook = store.bool('vision') === true && params.get('kiosk') !== '1';
   let look: LookFlow | null = null;
   let lookCamera = false;
+  // voice commands (shared/command-registry.ts): what this device can do
+  const device = { camera: !!navigator.mediaDevices?.getUserMedia, kiosk: params.get('kiosk') === '1' || attractConfigFrom(params).kiosk };
+  listCommands(ui, { ...device, vision: false });
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
 
   const refresh = () => {
@@ -347,7 +350,10 @@ export function initApp(root: HTMLElement) {
       else if (s === 'closed') toast(ui, 'Reconnecting...');
       if (s === 'ready' && ui.toast.textContent === 'Reconnecting...') toast(ui, '');
       refresh();
-      if (s === 'ready') kioskStart();
+      if (s === 'ready') {
+        kioskStart();
+        reportCamera();
+      }
     },
     onAudio(pcm) {
       if (discarding) return;
@@ -400,7 +406,11 @@ export function initApp(root: HTMLElement) {
           break;
         case 'ui.command':
           fillers.cancel();
-          setPanel(ui, m.command === 'reveal');
+          if (m.command === 'camera_on') void cameraOnByVoice();
+          else if (m.command === 'camera_off') {
+            ui.cameraOffer.hidden = true;
+            camera.stop();
+          } else setPanel(ui, m.command === 'reveal');
           break;
         case 'reply.text.delta':
           if (speechEndAt) metrics.turn.firstText ||= performance.now();
@@ -438,7 +448,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook);
+  }, undefined, canLook, device);
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -695,8 +705,34 @@ export function initApp(root: HTMLElement) {
   };
   store.on('camdebug', syncCamDebug);
   ui.cameraDebugLink.addEventListener('click', () => (camera.active ? camera.stop() : void camera.start()));
+  // the server picks what he says from this: whether the camera is on, and whether turning it on will need a tap
+  const cameraPermission = async () => {
+    try {
+      return (await navigator.permissions?.query({ name: 'camera' as PermissionName }))?.state === 'granted';
+    } catch {
+      return false; // some browsers don't know the 'camera' permission name
+    }
+  };
+  function reportCamera() {
+    if (!device.camera) return;
+    void cameraPermission().then((granted) => session.send({ type: 'camera.state', on: camera.active, granted: granted || camera.status === 'on' }));
+  }
+  // by voice there is no user gesture, and without one a browser may refuse (or drop) the permission prompt: unless the
+  // camera is already granted, one tap on "Allow camera" asks for it
+  async function cameraOnByVoice() {
+    if (camera.active) return;
+    if (await cameraPermission()) return void camera.start();
+    ui.cameraOffer.hidden = false;
+  }
+  ui.cameraAllow.addEventListener('click', () => {
+    ui.cameraOffer.hidden = true;
+    void camera.start();
+  });
+  ui.cameraDismiss.addEventListener('click', () => (ui.cameraOffer.hidden = true));
   camera.onStatus = (s) => {
     lightCamera();
+    if (s === 'on' || s === 'starting') ui.cameraOffer.hidden = true;
+    reportCamera();
     ui.cameraToggle.checked = s === 'on' || s === 'starting';
     ui.cameraHelp.hidden = s !== 'denied';
     ui.cameraHelp.textContent = s === 'denied' ? cameraHelp(navigator.userAgent, location.host || 'owyn.ai') + ' Until then Owyn follows your pointer.' : '';
@@ -718,6 +754,7 @@ export function initApp(root: HTMLElement) {
 
   function startLooking() {
     allowPictures();
+    listCommands(ui, { ...device, vision: true });
     const toYourData = () => location.hash === '#your-data' && showYourData(ui);
     window.addEventListener('hashchange', toYourData);
     // again after closing the panel, when the address already has it

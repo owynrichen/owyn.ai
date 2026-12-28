@@ -2,6 +2,7 @@
 // hidden until revealed by a deliberate gesture (triple-tap or long-press on the face, the top-right corner hotspot,
 // the ` key) or a voice command (server-matched; see shared/commands.ts). The AI disclosure (src/guard) stays visible above all of it.
 import { MAX_INPUT_CHARS } from '../shared/protocol';
+import { availableCommands, examples, type CommandContext } from '../shared/command-registry';
 
 export function renderShell(root: HTMLElement) {
   root.innerHTML = `
@@ -13,6 +14,11 @@ export function renderShell(root: HTMLElement) {
 
     <div id="caption" class="caption" aria-live="polite" hidden></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="camera-offer" class="camera-offer" role="group" aria-label="Turn on the camera" hidden>
+      <button id="camera-allow" type="button">Allow camera</button>
+      <button id="camera-dismiss" type="button" class="icon-btn" aria-label="Not now">&times;</button>
+      <p>Faces are found on this device only.</p>
+    </div>
     
     <button id="hotspot" class="hotspot" aria-label="Show controls" aria-controls="panel" aria-expanded="false"></button>
 
@@ -62,6 +68,8 @@ export function renderShell(root: HTMLElement) {
       </details>
       <details id="about-section" class="about">
         <summary>About</summary>
+        <h3>Voice commands</h3>
+        <ul id="voice-commands"></ul>
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
         It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
         are found on this device only and the camera image also lights Owyn's face there; <span data-pictures="off">no video or images leave
@@ -101,6 +109,10 @@ export function renderShell(root: HTMLElement) {
     canvas: $('canvas-container'),
     caption: $('caption'),
     toast: $('toast'),
+    cameraOffer: $('camera-offer'),
+    cameraAllow: $<HTMLButtonElement>('camera-allow'),
+    cameraDismiss: $<HTMLButtonElement>('camera-dismiss'),
+    voiceCommands: $('voice-commands'),
     hotspot: $<HTMLButtonElement>('hotspot'),
     intro: $('intro'),
     startBtn: $<HTMLButtonElement>('start-btn'),
@@ -143,6 +155,11 @@ export function showYourData(ui: Shell) {
   ui.aboutSection.open = true;
   ui.yourData.scrollIntoView({ block: 'start' });
   ui.yourData.querySelector('h3')!.focus({ preventScroll: true });
+}
+
+/** The About panel's list: only what works here. */
+export function listCommands(ui: Shell, ctx: CommandContext) {
+  ui.voiceCommands.replaceChildren(...availableCommands(ctx).map((c) => Object.assign(document.createElement('li'), { textContent: `${examples(c)}: ${c.description}` })));
 }
 
 /** Shows/hides the control panel. */

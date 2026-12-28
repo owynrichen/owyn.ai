@@ -41,8 +41,10 @@ export type ClientMessage =
   /**
    * `turnstileToken`: a fresh Cloudflare Turnstile token when `/api/config` returns a `turnstileSiteKey`. `vision`
    * (additive): this client can ask for consent, cover faces and send one picture; without it no `vision.request` comes.
+   * `device` (additive): `camera` = this client can turn a camera on and off by voice; without it no camera command
+   * comes. `kiosk` = an installation.
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -57,6 +59,11 @@ export type ClientMessage =
    * server adds a short line to the prompt so the persona can address a group or welcome someone who just joined.
    */
   | { type: 'presence'; people: number }
+  /**
+   * additive (optional, protocol 3): from a `device.camera` client, whether its camera is on, and whether the browser
+   * has already granted it (`granted` false: turning it on needs a tap). Sent when the session is ready and on changes.
+   */
+  | { type: 'camera.state'; on: boolean; granted: boolean }
   /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
   | { type: 'vision.ask' }
   /**
@@ -133,7 +140,10 @@ export type ServerMessage =
   | { type: 'vision.request'; id: string; expiresMs: number }
   /** additive: `received` = being looked at, `deleted` = gone from the server's memory, `refused` = never looked at */
   | { type: 'vision.status'; id: string; state: 'received' | 'deleted' | 'refused' }
-  /** a voice command matched on the final transcript; it never reaches the LLM */
+  /**
+   * a command matched on the final transcript. `reveal` / `hide`: the controls; `turn.end` follows, nothing is said.
+   * `camera_on` / `camera_off` (only to a `device.camera` client, additive): a short spoken confirmation follows.
+   */
   | { type: 'ui.command'; command: UiCommand }
   | { type: 'reply.text.delta'; text: string }
   | { type: 'reply.text.done'; text: string }
@@ -215,7 +225,7 @@ export type VoiceTuning = {
   serverEndpoint?: boolean;
 };
 
-export type UiCommand = 'reveal' | 'hide';
+export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

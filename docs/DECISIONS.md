@@ -633,3 +633,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-27 — "What do you see?" in the page (owyn-5v7.20): needs both a client setting and `VISION=on`, never on the kiosk. While the dialog is open he doesn't listen, so talk about the picture isn't sent and no
   turn can get in the picture's way. The 20 s to decide restart on any key or touch, and a request lives 2 minutes instead of 1, for slow phones and screen readers. The "Your data" text and the changed
   privacy sentences show only when pictures are possible, so prod's texts stay as they are, and true, until Owyn approves them (owyn-5v7.21).
+- 2026-12-27 — Voice commands (owyn-5v7.41): one registry (`config/commands.json`), matched on whole utterances only, so talk that merely mentions the camera stays talk. Camera confirmations are fixed lines; "what can you do?" is an LLM turn
+  given only the commands that work there. By voice, a camera not yet granted needs one tap (no user gesture, and iOS drops the prompt without one). "Look at me" turns the camera on before it asks for a look. Camera off is not offered on the kiosk.

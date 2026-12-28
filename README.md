@@ -13,6 +13,8 @@ Live at <https://owyn.ai>.
 - Streaming speech-to-text with server-side end of turn (Deepgram Flux on Workers AI, batch fallback).
 - LLM with a fallback model when the primary is slow or fails; a replaceable Markdown persona.
 - Speech in Owyn's ElevenLabs voice clone, streamed as it is generated, with short pre-baked "hmm" fillers.
+- [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, "what can you do?", show and hide
+  the controls.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).
 - Tools: web search (self-hosted SearXNG), news (RSS feeds, GDELT, SearXNG), page fetch, time, weather and live flights
   ([tools](docs/architecture/tools.md)).
@@ -59,7 +61,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `server/` | Session server (`server/src`) and its tests |
 | `shared/` | Session protocol and types used by both |
 | `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and rooms (`tools/blender/rooms.py`); all versioned and cached ([Asset caching](docs/architecture/client.md#asset-caching)) |
-| `config/` | Guardrails, tool prompt and default persona |
+| `config/` | Guardrails, tool prompt, default persona and voice commands |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |
 | `tools/` | Art, lip-sync, likeness, rating, VAD, voice-clone, filler and knowledge tooling |

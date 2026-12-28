@@ -1,0 +1,55 @@
+{
+  "helpNote": "The visitor asked what you can do. Besides ordinary conversation, the list below is every voice command that works on their device right now. Tell them briefly, in your own voice, in two or three short spoken sentences, quoting a short phrase for each. Do not mention or promise any other command or ability.",
+  "lines": {
+    "cameraStarting": "Sure, turning my camera on.",
+    "cameraTap": "Sure. Tap the Allow camera button and I'll have you in view.",
+    "cameraAlreadyOn": "My camera's already on.",
+    "cameraStopped": "Done. Camera's off.",
+    "cameraAlreadyOff": "My camera's already off."
+  },
+  "commands": [
+    {
+      "id": "camera_on",
+      "phrases": ["turn on your camera", "look at me", "can you see me", "turn your camera on", "switch on your camera", "switch your camera on", "enable your camera", "start your camera", "open your camera", "use your camera"],
+      "description": "turns the camera on, so he can look at you (faces are found on this device)",
+      "requires": ["camera"]
+    },
+    {
+      "id": "camera_off",
+      "phrases": ["turn off the camera", "stop looking", "turn the camera off", "switch off the camera", "switch the camera off", "disable the camera", "stop the camera", "close the camera", "stop looking at me", "stop watching", "stop watching me", "dont look at me"],
+      "description": "turns the camera off",
+      "requires": ["camera", "notKiosk"]
+    },
+    {
+      "id": "look",
+      "phrases": ["what do you see", "what am I wearing"],
+      "description": "takes one picture, with every face covered, that you approve before it is sent",
+      "requires": ["vision"]
+    },
+    {
+      "id": "help",
+      "phrases": ["what can you do", "what commands do you know", "help", "what can I say", "what commands are there", "what commands do you have", "what voice commands do you know", "what voice commands do you have", "what commands do you respond to", "which commands do you know", "what are your commands", "list your commands", "what else can you do", "what can I ask you to do"],
+      "description": "lists these commands",
+      "requires": []
+    },
+    {
+      "id": "controls_show",
+      "phrases": ["show controls", "show the controls", "open the menu", "show menu"],
+      "description": "opens the controls (spoken only)",
+      "requires": []
+    },
+    {
+      "id": "controls_hide",
+      "phrases": ["hide controls", "hide the controls", "close the menu", "hide menu"],
+      "description": "closes the controls (spoken only)",
+      "requires": []
+    },
+    {
+      "id": "interrupt",
+      "phrases": [],
+      "example": "just start talking",
+      "description": "talking over him stops him (hands-free microphone)",
+      "requires": []
+    }
+  ]
+}

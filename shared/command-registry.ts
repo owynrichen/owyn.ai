@@ -1,0 +1,53 @@
+// The voice commands he responds to (config/commands.json): which are available on a device and deployment, and which
+// whole utterance asks for one. The server matches (never the LLM); the About panel lists the same file.
+import registry from '../config/commands.json' with { type: 'json' };
+import { normalizePhrase } from './commands.ts';
+
+export type CommandContext = {
+  /** the device has a camera API */
+  camera: boolean;
+  /** "what do you see?" works: the server has vision on and this client can send a picture */
+  vision: boolean;
+  kiosk: boolean;
+};
+
+export type Command = { id: string; phrases: string[]; description: string; requires: string[]; example?: string };
+
+export const COMMANDS: Command[] = registry.commands;
+export const COMMAND_LINES = registry.lines;
+
+export function availableCommands(ctx: CommandContext): Command[] {
+  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
+  return COMMANDS.filter((c) => c.requires.every((r) => has[r] === true));
+}
+
+/** what to show or tell for a command: its first two phrases, quoted */
+export const examples = (c: Command) => (c.phrases.length ? c.phrases.slice(0, 2).map((p) => `"${p}"`).join(' or ') : (c.example ?? ''));
+
+/** the system-prompt note for "what can you do?": only what works here */
+export function helpNote(ctx: CommandContext): string {
+  return `${registry.helpNote}\n${availableCommands(ctx).map((c) => `- ${examples(c)}: ${c.description}`).join('\n')}`;
+}
+
+export type Intent = 'camera_on' | 'camera_off' | 'help';
+const INTENTS: readonly string[] = ['camera_on', 'camera_off', 'help'] satisfies Intent[];
+
+const LEAD = /^(?:(?:so|well|and|hi|hello|alright|right|then|can you|could you|will you|would you|go ahead and|just) )+/;
+const TAIL = /(?: (?:here|there|then|today|for me|again|thanks|thank you|buddy|man))+$/;
+// light fuzziness: articles don't matter, and only "camera" has known spellings (a general edit distance would turn
+// "stop cooking" into "stop looking")
+const norm = (t: string) =>
+  normalizePhrase(t.replace(/(\w)['’](\w)/g, '$1$2'))
+    .split(' ')
+    .filter((w) => !['the', 'your', 'my', 'a'].includes(w))
+    .join(' ')
+    .replace(/\b(?:web cam|webcam|camara|camra|cam)\b/g, 'camera');
+
+/** The command a whole utterance asks for, or null: one that only mentions the camera is an ordinary turn. */
+export function matchIntent(text: string, ctx: CommandContext): Intent | null {
+  const t = norm(text);
+  if (!t) return null;
+  const said = new Set([t, t.replace(LEAD, ''), t.replace(TAIL, ''), t.replace(LEAD, '').replace(TAIL, '')]);
+  const hit = availableCommands(ctx).find((c) => INTENTS.includes(c.id) && c.phrases.some((p) => said.has(norm(p))));
+  return (hit?.id as Intent | undefined) ?? null;
+}

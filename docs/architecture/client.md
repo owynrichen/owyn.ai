@@ -386,6 +386,21 @@ Hide with the close button, <kbd>Esc</kbd>, the corner, <kbd>`</kbd>, or "hide c
 input, push-to-talk button, stop, mic mode, captions toggle (off by default; captions show the visitor's transcript
 and the reply), volume, the Settings menu and About.
 
+## Voice commands
+
+The commands he responds to beyond conversation are one file, [`config/commands.json`](../../config/commands.json):
+id, phrases, what it does, `requires` (`camera` = the device has a camera API, `vision` = "what do you see?" works,
+`kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
+([session-protocol.md](session-protocol.md#voice-commands)) and for About's "Voice commands" list, which shows only what
+works on this device.
+
+- **Camera on** ("turn on your camera", "look at me", "can you see me"): if the browser has already granted the camera
+  it starts at once; otherwise an "Allow camera" button appears (`#camera-offer`, dismissable) and he says to tap it,
+  because a spoken command is no user gesture and iOS Safari and some Chrome setups refuse or drop the permission
+  prompt without one. The tap opens the browser's own prompt; the "camera on" light and refusal help are as for the
+  toggle.
+- **Camera off** ("turn off the camera", "stop looking"): at once. Not on the kiosk.
+
 ## Settings (`src/settings/`)
 
 Every URL parameter the client understands is one typed entry in `src/settings/registry.ts` (key, URL name(s), type:
@@ -463,8 +478,8 @@ while it has a target).
 ## Camera look-at (`src/camera/`)
 
 The face looks at the people in front of the screen. **Off by default**; it starts only after an explicit choice:
-the "Camera (look at me)" toggle in the hidden panel (not remembered between visits), or `?camera=1` in the URL (the
-installation's kiosk URL). With `?camera=1`, `CameraGaze.autoStart()` asks the Permissions API first: `granted` starts
+the "Camera (look at me)" toggle in the hidden panel (not remembered between visits), [by voice](#voice-commands), or
+`?camera=1` in the URL (the installation's kiosk URL). With `?camera=1`, `CameraGaze.autoStart()` asks the Permissions API first: `granted` starts
 at once (the kiosk, after the permission was given once); `prompt` waits for the first user gesture (the first-run
 tap), because iOS Safari and some Chrome setups refuse or drop `getUserMedia` without one; `denied` goes straight to
 the help text; browsers that don't know the `camera` permission name try once and fall back to the gesture. While it is on, a red

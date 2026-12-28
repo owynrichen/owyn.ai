@@ -1,9 +1,11 @@
 // Voice commands matched on the final transcript (server-side, so they never reach the LLM). Phrases are config
 // (UI_REVEAL_PHRASES / UI_HIDE_PHRASES); matching ignores case, punctuation, filler words and a leading "Owyn".
+import registry from '../config/commands.json' with { type: 'json' };
 import type { UiCommand } from './protocol';
 
-export const DEFAULT_REVEAL_PHRASES = ['show controls', 'show the controls', 'open the menu', 'show menu'];
-export const DEFAULT_HIDE_PHRASES = ['hide controls', 'hide the controls', 'close the menu', 'hide menu'];
+const phrasesOf = (id: string) => registry.commands.find((c) => c.id === id)!.phrases;
+export const DEFAULT_REVEAL_PHRASES = phrasesOf('controls_show');
+export const DEFAULT_HIDE_PHRASES = phrasesOf('controls_hide');
 
 const FILLER = new Set(['please', 'ok', 'okay', 'hey', 'um', 'uh', 'now', 'owyn', 'owen', 'oh', 'when']);
 
@@ -25,7 +27,7 @@ export function normalizePhrase(text: string): string {
 export function matchCommand(
   transcript: string,
   phrases: { reveal: string[]; hide: string[] } = { reveal: DEFAULT_REVEAL_PHRASES, hide: DEFAULT_HIDE_PHRASES },
-): UiCommand | null {
+): Extract<UiCommand, 'reveal' | 'hide'> | null {
   const t = normalizePhrase(transcript);
   if (!t) return null;
   const words = t.split(' ');

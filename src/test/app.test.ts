@@ -86,7 +86,7 @@ vi.mock('../session', () => ({
     audio: ArrayBuffer[] = [];
     online = true;
     wake = vi.fn();
-    constructor(public ev: SessionEvents, _url?: string, public vision?: boolean) {
+    constructor(public ev: SessionEvents, _url?: string, public vision?: boolean, public device?: unknown) {
       h.session = this;
     }
     send(m: unknown) {
@@ -1167,5 +1167,55 @@ describe('"what do you see?"', () => {
     history.replaceState(null, '', '/?vision=1#your-data');
     window.dispatchEvent(new Event('hashchange'));
     expect($('panel').hidden).toBe(false);
+  });
+});
+
+describe('voice commands', () => {
+  let granted = false;
+  beforeEach(() => {
+    granted = false;
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: vi.fn() } });
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: vi.fn(async () => ({ state: granted ? 'granted' : 'prompt' })) } });
+  });
+  afterEach(() => {
+    delete (navigator as any).mediaDevices;
+    delete (navigator as any).permissions;
+  });
+
+  it('lists what works here in About, and tells the server about the camera', async () => {
+    await begin('?mic=off');
+    expect(h.session.device).toEqual({ camera: true, kiosk: false });
+    expect($('voice-commands').textContent).toContain('turn on your camera');
+    expect($('voice-commands').textContent).not.toContain('what do you see');
+    expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
+    h.camera.become('on');
+    await tick();
+    expect(h.session.sent.at(-1)).toEqual({ type: 'camera.state', on: true, granted: true });
+  });
+
+  it('camera_on without permission offers one tap; camera_off stops at once', async () => {
+    await begin('?mic=off');
+    server({ type: 'ui.command', command: 'camera_on' });
+    await tick();
+    expect(h.camera.start).not.toHaveBeenCalled();
+    expect($('camera-offer').hidden).toBe(false);
+    $('camera-allow').click();
+    expect(h.camera.start).toHaveBeenCalled();
+    expect($('camera-offer').hidden).toBe(true);
+    server({ type: 'ui.command', command: 'camera_off' });
+    expect(h.camera.stop).toHaveBeenCalled();
+    expect($('panel').hidden).toBe(true);
+  });
+
+  it('camera_on with the permission granted starts it; the offer can be dismissed', async () => {
+    await begin('?mic=off');
+    server({ type: 'ui.command', command: 'camera_on' });
+    await tick();
+    $('camera-dismiss').click();
+    expect($('camera-offer').hidden).toBe(true);
+    granted = true;
+    server({ type: 'ui.command', command: 'camera_on' });
+    await tick();
+    expect(h.camera.start).toHaveBeenCalledTimes(1);
   });
 });
