@@ -1,4 +1,4 @@
-# Google "GCM" (GNM): what it is and whether it helps the face
+# Google GNM: what it is and whether it helps the face
 
 Last reviewed: 2026-12-28
 
@@ -12,8 +12,7 @@ lip-sync or skin by itself.
 
 ## What it is
 
-"GCM" is almost certainly **GNM** ("Generative aNthropometric Model", said "genome"). No Google release called GCM turned
-up in a web search. It is an open parametric 3D head model plus models that fit it to photos and video:
+**GNM** ("Generative aNthropometric Model", said "genome"; confirmed by Owyn, who first wrote "GCM") is an open parametric 3D head model plus models that fit it to photos and video:
 
 | Release | What it does | Input → output | Size |
 | --- | --- | --- | --- |
