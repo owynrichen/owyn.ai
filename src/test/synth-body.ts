@@ -116,7 +116,7 @@ export function makeBody(shift = new THREE.Vector3(), full = false) {
   head.position.y = 0.05;
   chest.add(neck);
   neck.add(head);
-  const root = new THREE.Group(), skin = skinned(g, 'body'), shirt = skinned(tube(-0.23, -0.4, 4, () => 0.15), 'shirt');
+  const root = new THREE.Group(), skin = skinned(g, 'body'), shirt = skinned(tube(-0.23, full ? -0.75 : -0.4, full ? 8 : 4, () => 0.15), 'shirt');
   const more = full ? trunk(chest, new THREE.Vector3(0, -0.3, 0).add(shift)) : null;
   const bones = [chest, neck, head, ...(more ? [...more.all, ...limbs(chest)] : [])];
   root.add(more?.hips ?? chest, skin, shirt);

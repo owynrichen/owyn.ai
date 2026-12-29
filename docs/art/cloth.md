@@ -22,7 +22,7 @@ vertices follow the cage. Everything above stays plainly skinned. No downloads, 
 
 Garments are skinned: each vertex goes with bones. The coat's skirts hang from the hips alone, because half a skirt on each
 thigh would tear at the back. So a leg put forward walks through them. Short hems have a mild form of the same fault: the
-trunk bends and the pelvis tips, and the hem, held partly by the spine, sinks into the waistband.
+trunk bends and the pelvis tips, and the hem, held partly by the spine, sank into the waistband (fixed in the weights since, owyn-wkk.69).
 
 ## The ways
 
@@ -148,13 +148,13 @@ number is how many small patches (3° round him by 12 mm) of trousers or belt sh
 | --- | --- | --- | --- | --- | --- |
 | State coat, off → on | 292 → 0.1 | 86 → 0 | 236 → 0 | 351 → 0 | 298 → 0 |
 | Suit jacket | 491 → 0.1 | 6 → 0 | 1 → 0 | 0 → 0 | 16 → 0 |
-| T-shirt | 107 → 0 | 42 → 0 | 52 → 0 | 52 → 0 | 45 → 0 |
+| T-shirt | 3 → 0 | 0 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
 
 The middle tier is the same but for the jacket standing (0.6). The leg rig and spine are the page's own, the trunk's movement
 is made up and larger than usual, and the scene clips are not in it, so look at the page too.
 
-The T-shirt's row includes the belt and buckle showing through it, which is there even at rest; cloth holds the hem 7 mm off
-them. With cloth off that is for owyn-wkk.69.
+The T-shirt used to show belt and buckle even at rest (107 standing). Since owyn-wkk.69 the jeans sit closer at the waist, and the
+page weights hems to the hips ([wardrobe](wardrobe.md#below-the-waist)), which this tool leaves out: with cloth off nothing comes through it there.
 
 ### What it costs
 

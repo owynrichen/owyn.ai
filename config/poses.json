@@ -8,7 +8,7 @@
     "welcome": { "at": [345, -520, 100], "point": [0.75, -0.25, 0.6], "palm": [0, 0.9, 0.45], "shape": "open", "flare": 1.8 },
     "lapel": { "at": [105, -390, 130], "point": [-0.35, 0.9, 0], "palm": [-0.1, 0, -1], "shape": "pinch", "flare": 1.5 },
     "warm": { "contact": "warmL", "at": [-45, 10, -130], "point": [-0.05, 0.75, 0.5], "palm": [0.3, -0.35, 0.85], "shape": "open", "flare": 0.5, "on": "set" },
-    "warm-r": { "contact": "warmR", "at": [0, 0, -140], "point": [-0.1, 0.7, 0.55], "palm": [-0.5, -0.35, 0.75], "shape": "offer", "flare": 0.5, "on": "set" },
+    "warm-r": { "contact": "warmR", "at": [60, -10, -175], "point": [-0.1, 0.7, 0.55], "palm": [-0.5, -0.35, 0.75], "shape": "offer", "flare": 0.5, "on": "set" },
     "warm-close": { "at": [52, -470, 150], "point": [-0.5, 0.6, 0.6], "palm": [-0.85, -0.1, 0.2], "shape": "relaxed", "flare": 1.1 },
     "chair": { "contact": "handR", "at": [-15, 35, -60], "point": [0.1, -0.35, 0.9], "palm": [0, -1, -0.25], "shape": "relaxed", "flare": 0.9, "on": "set" },
     "arm": { "at": [305, -515, 40], "point": [0.02, -0.2, 1], "palm": [-0.15, -1, 0], "shape": "relaxed", "flare": 2, "on": "set" },
@@ -16,8 +16,8 @@
     "lap-under": { "at": [52, -480, 240], "point": [-0.8, -0.1, 0.55], "palm": [-0.4, -0.9, 0.1], "shape": "clasp", "flare": 1.2, "on": "set" },
     "thigh": { "at": [125, -600, 110], "point": [-0.1, -0.25, 1], "palm": [0, -1, 0], "shape": "relaxed", "flare": 1.3, "on": "set" },
     "steeple": { "at": [55, -440, 150], "point": [-0.45, 0.75, 0.45], "palm": [-1, 0, 0], "shape": "open", "flare": 1.5 },
-    "desk": { "contact": "handL", "at": [15, 48, -25], "point": [0.08, -0.05, 1], "palm": [0, -1, 0], "shape": "open", "flare": 1.1, "on": "set" },
-    "fader": { "contact": "handL", "at": [45, 60, 25], "point": [0.3, -0.05, 1], "palm": [0, -1, 0], "shape": "offer", "flare": 1.1, "on": "set" },
+    "desk": { "contact": "handL", "at": [1, 29, 15], "point": [0.46, 0.2, 1], "palm": [-0.5, -1, 0.18], "shape": "edge", "flare": 1.1, "on": "set" },
+    "fader": { "contact": "handL", "at": [18, 47, -3], "point": [0.3, -0.03, 1], "palm": [-0.48, -1, 0.41], "shape": "touch", "flare": 1.1, "on": "set" },
     "palette": { "at": [215, -475, 205], "point": [-0.6, 0.1, 0.8], "palm": [0, 0.75, 0.65], "shape": "relaxed", "flare": 1.7 },
     "brush": { "at": [130, -415, 260], "point": [-0.3, 0.35, 0.9], "palm": [-0.85, -0.45, 0], "shape": "pinch", "flare": 1.6 },
     "brush-low": { "at": [220, -580, 160], "point": [0, -0.5, 0.85], "palm": [-0.95, -0.2, 0], "shape": "pinch", "flare": 1.5 },
@@ -34,10 +34,10 @@
     },
     "chair-arm": {
       "contact": "handL",
-      "at": [-12, 22, 0],
-      "point": [-0.1, -0.12, 1],
-      "palm": [-0.12, -1, 0],
-      "shape": "relaxed",
+      "at": [-6, 32, 54],
+      "point": [-0.16, -0.52, 1],
+      "palm": [0.05, -1, -0.58],
+      "shape": "drape",
       "flare": 1,
       "lean": "elbowL",
       "leanOff": [-25, 42, 20],
@@ -45,10 +45,10 @@
     },
     "chair-arm-r": {
       "contact": "handR",
-      "at": [-12, 22, 0],
-      "point": [-0.1, -0.12, 1],
-      "palm": [-0.12, -1, 0],
-      "shape": "relaxed",
+      "at": [-6, 32, 54],
+      "point": [-0.16, -0.52, 1],
+      "palm": [0.05, -1, -0.58],
+      "shape": "drape",
       "flare": 1,
       "lean": "elbowR",
       "leanOff": [-25, 42, 20],
@@ -65,14 +65,14 @@
     },
     "warm-low-r": {
       "contact": "warmR",
-      "at": [0, -60, -150],
+      "at": [60, -65, -185],
       "point": [-0.15, 0.4, 0.85],
       "palm": [-0.4, -0.75, 0.55],
       "shape": "relaxed",
       "flare": 0.5,
       "on": "set"
     },
-    "knee": { "at": [150, -645, 95], "point": [-0.05, -0.42, 0.9], "palm": [0, -0.85, -0.5], "shape": "relaxed", "flare": 1.3, "on": "set" },
+    "knee": { "at": [146, -645, 82], "point": [0.13, -0.47, 1], "palm": [-0.1, -1, -0.78], "shape": "lay", "flare": 1.3, "on": "set" },
     "dab": { "at": [300, -455, 190], "point": [0.35, 0.3, 0.85], "palm": [-0.75, -0.5, 0.3], "shape": "pinch", "flare": 1.5, "on": "set" }
   },
   "poses": {
@@ -143,13 +143,13 @@
       "sway": 1.2,
       "gesture": 0.85,
       "feet": [
-        { "out": -0.042, "fwd": 0.54, "turn": 4 },
-        { "out": -0.272, "fwd": 0.679, "lift": 0.154, "turn": -8, "toe": 20, "knee": [-0.055, 0.245, 0.085] }
+        { "out": -0.095, "fwd": 0.76, "turn": 4, "knee": [-0.416, 1, 0.6] },
+        { "out": -0.344, "fwd": 0.495, "lift": 0.252, "turn": -8, "toe": 20, "knee": [-0.177, 0.806, 0.082] }
       ],
       "rests": [["chair-arm", "chair-arm-r"], ["lap", "lap-under"], ["chair-arm", "clip"], ["steeple", "steeple"], ["chair-arm", "chair-arm-r"]],
       "props": [{ "id": "armchair", "at": [0, 0] }],
       "seated": true,
-      "hips": { "pitch": -14 }
+      "hips": { "pitch": -14, "roll": -3.8 }
     },
     "musicstudio": {
       "label": "perched on a stool by the mixing desk",
@@ -191,7 +191,7 @@
       "label": "leaning back on the wing",
       "clip": { "idle": "stand", "talk": "talk", "posture": 0.3, "size": 1, "arms": 0.35, "stride": 0.4 },
       "spine": { "pitch": 4, "turn": -2, "roll": -2 },
-      "hips": { "roll": 4, "turn": 2 },
+      "hips": { "roll": 5, "turn": -18, "x": 0.034 },
       "shift": 0.1,
       "life": 0.4,
       "turn": 22,
@@ -200,7 +200,10 @@
       "nod": 1,
       "sway": 0.6,
       "gesture": 0.9,
-      "feet": [{ "out": -0.5, "fwd": 0.43, "turn": -6, "heel": 0.7 }, { "out": 0.13, "fwd": 0.29, "turn": 14 }],
+      "feet": [
+        { "out": -0.407, "fwd": 0.35, "turn": 17, "heel": 0.71, "knee": [0.18, 0.2, 1] },
+        { "out": -0.04, "fwd": 0.138, "turn": 24, "knee": [0.4, 0, 1] }
+      ],
       "rests": [["wing", "hang"], ["wing", "pocket"], ["wing", "hang"]],
       "held": [true, false],
       "props": [{ "id": "plane", "at": [0.27, -0.125], "turn": 12 }],

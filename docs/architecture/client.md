@@ -578,13 +578,13 @@ same in every pose.
 | `nod`, `tip` | added to the head |
 | `feet` | planted where given; without, they stand as the clip has them and step now and then (`src/legs.ts`). With `toe` a foot hangs in the air (a crossed leg), its `knee` pointing where told, and bobs a little |
 | `seated` | he sits: no weight shifts, and his hems lie over his lap |
-| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. With `seated`, the hems of shirts, jackets and the state coat's skirts are weighted to his thighs (`src/seat.ts`; `bust` leaves them) |
+| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. With `seated`, the hems of shirts, jackets and the state coat's skirts go with the trousers where they lie on them, else with his thighs ([hems](../art/wardrobe.md#below-the-waist); `bust` leaves them) |
 | `listen` | degrees he leans forward while the visitor talks |
 | `lift` | metres he stands above the set's floor, on a dais among the props (royal): the set is that much lower and `full` shows more below his feet |
 | `rests` | pairs of hand places (the file's `hands`, or `clip`: as the clip has that hand), changed every 18-43 s; a place with a `contact` is counted from that point of a prop, and its elbow rests on the one `lean` names (`placed`); a place's `on` says what the hand stays with: the `set`, his `hips`, `loose`, else his chest |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
-| `props`, `rub` | contact props (`src/props.ts`, mostly built from code: the bridge's drum with its fire, the royal throne, its dais and regalia (`src/regalia.ts`) and dog (`src/dog.ts`), the study's armchair, the music studio's stool and desk, the painter's easel, and his plane; the plane, the dog and the desk's mixing console are loaded from `public/scenes/props/`); a prop with `hand` follows that hand's joints (the brush runs through the closed hand, the palette is fitted under the thumb and over the fingers) and its `grip` holds those fingers curled through any gesture; props name [contact points](../art/scene-poses.md#props-and-contact-points-as-built-owyn-wkk68) for the pose, sharp on the pose's floor, shown wider than `bust` (the plane, which was part of the set, in `bust` too); `rub` warms his hands |
+| `props`, `rub` | contact props (`src/props.ts`, mostly built from code: the bridge's drum with its fire, the royal throne, its dais and regalia (`src/regalia.ts`) and dog (`src/dog.ts`), the study's armchair, the music studio's stool and desk, the painter's easel, and his plane; the plane, the dog and the desk's mixing console are loaded from `public/scenes/props/`); a prop with `hand` follows that hand's joints (the brush runs through the closed hand, the palette is fitted under the thumb and over the fingers) and its `grip` holds those fingers curled through any gesture; props name [contact points](../art/scene-poses.md#props-and-contact-points-as-built-owyn-wkk68) for the pose, sharp on the pose's floor, shown wider than `bust` (the plane, which was part of the set, in `bust` too); `rub` warms his hands, only while they are together (`rubbed`) |
 | `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
 
 The trunk moves over every pose ([below](#the-trunk-srctorsots)). In `bust` only the trunk and head part applies. Reduced motion and posed tests hold the pose still. No protocol or server change.
@@ -607,6 +607,9 @@ The arms move when the [framing](#framing) is wider than `bust`; in `bust` they 
   gestures, so the arms don't look stuck to his sides); the hand's direction and palm are set with the forearm
   taking part of the twist, and the wrist takes only part of the bend asked for (never more than about 35 degrees, or 70 pressed on a prop). Fingers curl from named hand shapes. Hands and elbows are kept in front
   of the trunk (a depth map of the shirt, with room for clothes) and the two wrists apart.
+  So that an arm never trembles, nothing in it switches: the trunk's depth is read between the map's cells, the elbow's way out and
+  the push off the trunk are eased over time (`solve(pose, dt)`; without a time, as in tests, at once), and an arm reaching for
+  something at its full length straightens ever more slowly (`stretched`), because a nearly straight elbow swings on a millimetre.
 - **`Gestures`** (`src/gesture.ts`): pure, with randomness injected. It reads the same viseme track the mouth plays
   (`SpeechPlayer.speech()`; it runs ahead of the sound) and cuts it into phrases at pauses, with their stressed syllables.
   Most phrases get a gesture, its stroke on the first stress, small beats on later ones; the hands go down in longer pauses.
@@ -615,7 +618,7 @@ The arms move when the [framing](#framing) is wider than `bust`; in `bust` they 
   greeting; otherwise offers, open palms, beats, chops and pinches. Never the same twice in a row.
 - Poses are followed with critically damped springs. While the visitor talks the hands stay where they rest;
   between turns they rest, now and then differently. A stressed syllable also dips the chest and shoulders (`accent`). Fillers get no gestures. **Reduced motion:** the hands stay clasped.
-  `setPose` (tests) keeps them still.
+  `setPose` (tests) keeps them still. Fingers are never quite still, but laid on something they move a fifth as much.
 - No protocol change: everything comes from messages the client already gets.
 
 `?debug=1` shows the gesture (`hands …`) and exposes it (`__owynGestures.force = { gesture: 'count', count: 2 }`).

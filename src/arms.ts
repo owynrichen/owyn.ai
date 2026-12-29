@@ -23,6 +23,13 @@ export const SHAPES = {
   three: shape([0.55, 0.6, 0.6], OUT, OUT, OUT, FIST, 0.07),
   four: shape([0.55, 0.6, 0.6], OUT, OUT, OUT, OUT, 0.06),
   clasp: shape([0.2, 0.3, 0.35], [0.55, 0.8, 0.5], [0.7, 0.9, 0.55], [0.75, 0.95, 0.6], [0.8, 1.0, 0.6]),
+  // laid over the end of something, the fingers hanging down its front
+  drape: shape([-0.02, 0.14, 0.12], [0.55, 0.66, 0.12], [0.48, 0.6, 0.12], [0.4, 0.55, 0.12], [0.36, 0.54, 0.12], -0.07),
+  // laid down on something soft or round (his own thigh), the fingers following it
+  lay: shape([-0.05, 0.3, 0.15], [-0.05, 0.42, 0.18], [-0.05, 0.48, 0.19], [-0.05, 0.5, 0.2], [-0.04, 0.52, 0.2], -0.05),
+  // the heel of the hand on an edge, the fingers let down over it; and only their tips on something, lightly
+  edge: shape([0.24, -0.25, 0.12], [0.02, 0.48, 0.05], [0.17, 0.66, 0.1], [0.36, 0.83, 0.2], [0.54, 1, 0.3], -0.06),
+  touch: shape([-0.04, 0.32, 0.15], [0.18, 0.28, 0.1], [0.35, 0.45, 0.22], [0.52, 0.62, 0.34], [0.69, 0.79, 0.46], -0.06),
 } satisfies Record<string, Shape>;
 export type ShapeName = keyof typeof SHAPES;
 
@@ -61,19 +68,31 @@ export function twistOf(q: THREE.Quaternion, axis: THREE.Vector3): THREE.Quatern
 /** The trunk as seen from the front: how far forward it reaches at each place, with the clothes' room on it. */
 export class Trunk {
   private z = new Map<number, number>();
+  /** the furthest back it goes: where it falls away to, at its sides */
+  private back = Infinity;
   private static key = (x: number, y: number) => (Math.round(x / 20) + 500) * 1000 + Math.round(y / 20) + 500;
   constructor(points: Iterable<V>, readonly clothes = 30) {
     for (const [x, y, z] of points) {
       if (Math.abs(x) > 185) continue; // past this it is the sleeves
       const k = Trunk.key(x, y);
       this.z.set(k, Math.max(this.z.get(k) ?? -1e9, z));
+      this.back = Math.min(this.back, z);
     }
   }
-  /** the front of him at (x, y); -Infinity beside him */
-  front(x: number, y: number): number {
+  /** the furthest forward round one place of the grid */
+  private node(i: number, j: number): number {
     let best = -Infinity;
-    for (const dx of [-20, 0, 20]) for (const dy of [-20, 0, 20]) best = Math.max(best, this.z.get(Trunk.key(x + dx, y + dy)) ?? -Infinity);
-    return best + this.clothes;
+    for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) best = Math.max(best, this.z.get((i + dx + 500) * 1000 + j + dy + 500) ?? -Infinity);
+    return best;
+  }
+
+  /** the front of him at (x, y), without steps as (x, y) moves: what is kept off it must not jump. -Infinity beside him */
+  front(x: number, y: number): number {
+    const i = Math.floor(x / 20), j = Math.floor(y / 20), u = x / 20 - i, v = y / 20 - j;
+    const at = [this.node(i, j), this.node(i + 1, j), this.node(i, j + 1), this.node(i + 1, j + 1)];
+    if (at.every((z) => z === -Infinity)) return -Infinity;
+    const [a, b, c, d] = at.map((z) => Math.max(z, this.back)) as [number, number, number, number];
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v + this.clothes;
   }
 }
 
@@ -85,6 +104,25 @@ const APART = 75;
 const BEND = 0.6, EASE = 0.65;
 /** a hand put down on something bends as far as that takes */
 const PRESSED = 1.25;
+/** how quickly what keeps an arm off him gives way to a new need for it, s (twice over: it starts and stops softly) */
+const GIVES = 0.07;
+type Eased = [number, number];
+/** a value on its way to `to`: where it is `dt` later, from where it was (`was`; none yet: there at once) */
+const eased = (was: Eased | undefined, to: number, dt: number | undefined): Eased => {
+  if (!was || dt === undefined) return [to, to];
+  const k = 1 - Math.exp(-dt / GIVES), first = was[0] + (to - was[0]) * k;
+  return [first, was[1] + (first - was[1]) * k];
+};
+/**
+ * How far an arm `long` reaches for something `far` away: near its full length it straightens ever more slowly, because an
+ * elbow that is almost straight swings wide for a millimetre of the hand's.
+ */
+export function stretched(far: number, long: number) {
+  const soft = 0.05 * long, from = 0.995 * long - soft;
+  return far < from ? far : from + soft * (1 - Math.exp((from - far) / soft));
+}
+/** how finely an elbow's way out of his side is looked for */
+const OUT_STEP = 0.25;
 /** how far out an elbow is held when the pose doesn't say */
 const FLARE = 0.7;
 export const poleOf = (flare = FLARE): V => [flare, -0.7, -0.55];
@@ -139,6 +177,8 @@ type Arm = {
   root: THREE.Vector3; shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3;
   /** at rest: the bend of the elbow, the hand's direction and its palm, and each finger's hinge and the palm's axis */
   bend: THREE.Vector3; point: THREE.Vector3; palm: THREE.Vector3; hinge: THREE.Vector3[];
+  /** moving: how far the hand is brought forward off him, and the elbow held out of his side */
+  push?: Eased; out?: Eased;
 };
 
 export class ArmRig {
@@ -180,25 +220,30 @@ export class ArmRig {
     return { left: one(this.arms[0]!), right: one(this.arms[1]!), shrug: 0 };
   }
 
-  /** where the wrists and elbows end up for a pose, mm (also the reach and the trunk applied) */
-  solve(pose: ArmsPose): Array<{ shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3; girdle: THREE.Quaternion }> {
+  /**
+   * Where the wrists and elbows end up for a pose, mm (also the reach and the trunk applied). With `dt`, the time since the last
+   * one (s), what keeps them off him comes and goes smoothly instead of all at once.
+   */
+  solve(pose: ArmsPose, dt?: number): Array<{ shoulder: THREE.Vector3; elbow: THREE.Vector3; wrist: THREE.Vector3; girdle: THREE.Quaternion }> {
     const wrists = this.arms.map((a) => {
       const p = a.side > 0 ? pose.left : pose.right;
-      return clear(this.trunk, v3(p.at, a.side), v3(p.point, a.side));
+      const at = v3(p.at, a.side), z = at.z;
+      clear(this.trunk, at, v3(p.point, a.side));
+      a.push = eased(a.push, at.z - z, dt);
+      return at.setZ(z + a.push[1]);
     });
     // two hands never in one place
     const [l, r] = wrists as [THREE.Vector3, THREE.Vector3];
-    const near = APART - (l.x - r.x);
-    if (near > 0 && Math.hypot(l.y - r.y, l.z - r.z) < 90) {
-      l.x += near / 2;
-      r.x -= near / 2;
-    }
+    const near = Math.max(APART - (l.x - r.x), 0) * (1 - THREE.MathUtils.smoothstep(Math.hypot(l.y - r.y, l.z - r.z), 70, 110));
+    l.x += near / 2;
+    r.x -= near / 2;
     return this.arms.map((a, i) => {
+      let now!: Eased;
       const reach = () => {
         const shoulder = a.shoulder.clone().sub(a.root).applyQuaternion(q).add(a.root);
         const [up, low] = [a.elbow.distanceTo(a.shoulder), a.wrist.distanceTo(a.elbow)];
         const to = wrists[i]!.clone().sub(shoulder);
-        const d = THREE.MathUtils.clamp(to.length(), Math.abs(up - low) + 30, (up + low) * 0.995);
+        const d = stretched(Math.max(to.length(), Math.abs(up - low) + 30), up + low);
         to.normalize();
         const wrist = shoulder.clone().addScaledVector(to, d);
         const along = (d * d + up * up - low * low) / (2 * d), off = Math.sqrt(Math.max(up * up - along * along, 0));
@@ -206,12 +251,19 @@ export class ArmRig {
         // the elbow hangs down, out (`flare`) and back; further out while it would be inside him
         const p = a.side > 0 ? pose.left : pose.right, square = (v: THREE.Vector3) => v.addScaledVector(to, -v.dot(to)).normalize();
         const leant = p.elbow ? (p.leant ?? 1) : 0, on = p.elbow && square(v3(p.elbow, a.side).sub(shoulder));
-        for (let out = 0; out <= 2.1; out += 0.25) {
+        const put = (out: number) => {
           const pole = square(v3(p.pole ?? poleOf(p.flare), a.side).add(new THREE.Vector3(a.side * out, 0, 0)));
           if (on) square(pole.lerp(on, leant));
           elbow = shoulder.clone().addScaledVector(to, along).addScaledVector(pole, off);
-          if (leant > 0.5 || Math.abs(elbow.x) > 215 || elbow.z > this.trunk.front(elbow.x, elbow.y) - this.trunk.clothes * 0.3) break;
-        }
+          return leant > 0.5 || Math.abs(elbow.x) > 215 || elbow.z > this.trunk.front(elbow.x, elbow.y) - this.trunk.clothes * 0.3;
+        };
+        // (only just as far out as it has to be: in whole steps it would jump as he moves)
+        let good = 0;
+        while (good < 2 && !put(good)) good += OUT_STEP;
+        if (good > 0 && put(good))
+          for (let k = 0, bad = good - OUT_STEP; k < 6; k++) put((bad + good) / 2) ? (good = (bad + good) / 2) : (bad = (bad + good) / 2);
+        now = eased(a.out, good, dt);
+        put(now[1]);
         return { shoulder, elbow, wrist };
       };
       // the girdle goes by where the arm ends up, which depends on where the girdle carries the shoulder: a few rounds settle it
@@ -224,6 +276,7 @@ export class ArmRig {
         raise(out.elbow.clone().sub(out.shoulder), q);
         out = reach();
       }
+      a.out = now;
       return { ...out, girdle: q };
     });
   }
@@ -261,9 +314,9 @@ export class ArmRig {
     }));
   }
 
-  /** Sets the bones for a pose, said in the chest's own space (`anchored`). */
-  apply(pose: ArmsPose) {
-    const solved = this.solve(pose);
+  /** Sets the bones for a pose, said in the chest's own space (`anchored`); `dt` as for `solve`. */
+  apply(pose: ArmsPose, dt?: number) {
+    const solved = this.solve(pose, dt);
     this.arms.forEach((a, i) => {
       const p = a.side > 0 ? pose.left : pose.right, { shoulder, elbow, wrist, girdle: raised } = solved[i]!;
       const clav = a.clavicle.quaternion.copy(raised);

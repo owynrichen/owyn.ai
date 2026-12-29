@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import motion from '../public/anims/motion.json';
-import { HANDS, placed, POSE_DEFS, PoseLife, poseFor, UPRIGHT } from './pose';
+import { HANDS, placed, POSE_DEFS, PoseLife, poseFor, UPRIGHT, rubbed } from './pose';
 import { planted } from './legs';
 import { Gestures } from './gesture';
 import { SHAPES } from './arms';
@@ -169,5 +169,24 @@ describe('gestures in a pose', () => {
     const { rest, now } = at([true, false]);
     now.left.at.forEach((v, i) => expect(v).toBeCloseTo(rest.left.at[i]!, 3));
     expect(Math.hypot(...now.right.at.map((v, i) => v - rest.right.at[i]!))).toBeGreaterThan(80);
+  });
+});
+
+describe('rubbing his hands', () => {
+  it('moves them against each other when they are together, and leaves hands held apart still', () => {
+    const [l, r] = rubbed([[52, -470, 150], [52, -470, 150]], 1);
+    expect(l[1] - r[1]).toBeGreaterThan(25);
+    expect(l[2] - r[2]).toBeGreaterThan(35);
+    expect(rubbed([[200, -450, 200], [150, -450, 200]], 1)).toEqual([[200, -450, 200], [150, -450, 200]]);
+  });
+
+  it('stops softly when he speaks', () => {
+    const life = new PoseLife(() => 0.5), pose = { label: 'x', rub: true };
+    const run = (n: number, speaking: boolean) => Array.from({ length: n }, () => life.update(1 / 60, pose, false, false, speaking).rub);
+    run(60, false);
+    const on = run(20, false), off = run(60, true);
+    expect(Math.max(...on.map(Math.abs))).toBeGreaterThan(0.5);
+    expect(Math.abs(off[0]! - on.at(-1)!)).toBeLessThan(0.25);
+    expect(Math.abs(off.at(-1)!)).toBeLessThan(0.05);
   });
 });

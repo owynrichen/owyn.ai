@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { HeadPulls, parsePulls } from '../../src/facepulls.ts';
 
 // geometry only: drop the textures (webp can't decode in Node) and re-pack the GLB
-export async function loadMeshes(path: string, pulls?: string): Promise<Map<string, THREE.Mesh>> {
+export function bareGlb(path: string): ArrayBuffer {
   const buf = readFileSync(path);
   const jl = buf.readUInt32LE(12);
   const j = JSON.parse(buf.subarray(20, 20 + jl).toString('utf8'));
@@ -20,9 +20,13 @@ export async function loadMeshes(path: string, pulls?: string): Promise<Map<stri
   const h = Buffer.alloc(20);
   h.write('glTF', 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(20 + js.length + rest.length, 8); h.writeUInt32LE(js.length, 12); h.writeUInt32LE(0x4e4f534a, 16);
   const glb = Buffer.concat([h, js, rest]);
+  return glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length);
+}
+
+export async function loadMeshes(path: string, pulls?: string): Promise<Map<string, THREE.Mesh>> {
+  const data = bareGlb(path);
   await MeshoptDecoder.ready;
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const g = await loader.parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.length), '');
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '');
   g.scene.updateMatrixWorld(true);
   if (pulls) HeadPulls.of(g.scene)!.set(readPulls(pulls));
   const meshes = new Map<string, THREE.Mesh>();

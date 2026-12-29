@@ -3,9 +3,9 @@
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
 import { contactsOf, PROPS, type HandJoints, type Prop } from './props';
-import { seatMesh } from './seat';
+import { clothUnder, hangHems, weightsAt } from './seat';
 import { bone, shortBone } from './rig';
-import { placed, PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
+import { placed, PoseLife, rubbed, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
 import { asset } from './assets';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
@@ -531,8 +531,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     cloths = hangCloth(worn, body.skeleton, { eyeMid, unit: unitNow }, tier);
   }
 
-  /** Seated, what hangs below his hips goes with his thighs (src/seat.ts); standing, it may hang as cloth. */
-  function seatHems() {
+  /** What hangs over his hips goes with them, and seated with his thighs (src/seat.ts); standing, it may hang as cloth. */
+  function layHems() {
     dropCloth();
     weighHems();
     hangLoose();
@@ -544,16 +544,24 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const bones = b.skeleton.bones, short = bones.map((x) => shortBone(x.name));
     const thighs: [number, number] = [short.indexOf('thighL'), short.indexOf('thighR')];
     if (thighs.includes(-1)) return;
-    const on = !!posed?.seated && framing !== 'bust';
+    const hang = { hips: short.indexOf('hips'), spine: ['root', 'spine', 'chest'].map((n) => short.indexOf(n)), thighs, arm: (k: number) => /^(upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky|clavicle)/.test(short[k]!) };
+    const seated = !!posed?.seated && framing !== 'bust';
     atRest(() => {
-      const v = new THREE.Vector3();
+      const v = new THREE.Vector3(), cloth: Parameters<typeof clothUnder>[0] = [];
+      const place = (m: THREE.Mesh) => (i: number) => v.fromBufferAttribute(m.geometry.getAttribute('position'), i).applyMatrix4(m.matrix).sub(eyeMid).divideScalar(unitNow);
+      if (seated)
+        for (const g of garments) if (g.parent === legs?.group) g.traverse((o) => {
+          if (!o.name.endsWith('_lo')) return;
+          const m = o as THREE.SkinnedMesh, at = place(m);
+          for (let i = 0; i < m.geometry.getAttribute('position').count; i++) cloth.push({ at: at(i).clone(), own: weightsAt(m.geometry, i) });
+        });
+      const under = clothUnder(cloth);
       // (the trousers are weighted to the legs already; the state coat's skirts hang from the hips, so they are hems)
       for (const root of [b.shirt, ...garments.filter((g) => g.parent === b.group || g.name === 'coat-royal-skirt')])
         root.traverse((o) => {
           const m = o as THREE.SkinnedMesh;
           if (!m.isSkinnedMesh) return;
-          const p = m.geometry.getAttribute('position');
-          seatMesh(m, on, (i) => v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).sub(eyeMid).divideScalar(unitNow), thighs, (k) => /^(upperarm|forearm|twist|hand|thumb|index|middle|ring|pinky|clavicle)/.test(short[k]!));
+          hangHems(m, seated, place(m), hang, under);
         });
     });
   }
@@ -687,7 +695,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       });
     }
     showBodyDetail();
-    seatHems();
+    layHems();
     placeProps();
     refitShadows();
     worn = Object.values(wear).join(' ');
@@ -1082,9 +1090,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       top = bottom + visibleH;
     } else if (wide) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
-      const box = WIDE[wide];
+      const box = WIDE[wide], ahead = Math.max(0, ...(posed?.feet ?? []).map((f) => f.fwd ?? 0));
       // (seated or leaning back, his feet are nearer the lens than he is: more floor under them)
-      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? setFloor() - (posed?.feet?.some((f) => (f.fwd ?? 0) > 0.25) ? 110 : 0) - (posed?.lift ? 130 : 0) : 0)) * mm;
+      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? setFloor() - (ahead > 0.25 ? 110 + 650 * Math.max(ahead - 0.55, 0) : 0) - (posed?.lift ? 130 : 0) : 0)) * mm;
       visibleW = box.width * mm;
       visibleH = Math.max(eyeMid.y + box.top * mm - bottom, visibleW / camera.aspect);
       top = bottom + visibleH;
@@ -1169,7 +1177,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const still = !!pose || director.player.reducedMotion;
       const wide = framing !== 'bust';
       // (the head alone: the trunk turns and leans as the pose says, and moves only where it shows)
-      const tr = posed && !pose ? poseLife.update(dt, posed, still || !wide, state === 'hearing') : UPRIGHT;
+      const tr = posed && !pose ? poseLife.update(dt, posed, still || !wide, state === 'hearing', state === 'speaking') : UPRIGHT;
       pivot.rotation.x += tr.nod + tr.bow;
       pivot.rotation.z += tr.tip;
       // a bow turns about his hips, the lean about his neck
@@ -1227,15 +1235,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const clavicles = flow ? ([flow.arms.L.clavicle, flow.arms.R.clavicle] as [THREE.Quaternion, THREE.Quaternion]) : undefined;
       if (arms && !hands) arms.shoulders(trunk.lift, trunk.fwd, clavicles);
       if (arms && hands) {
-        // rubbing them: one up as the other goes down
-        const rub = (h: typeof hands.left, k: number) => (tr.rub && state !== 'speaking' ? { ...h, at: [h.at[0] - 14 * Math.abs(tr.rub), h.at[1] + 16 * tr.rub * k, h.at[2] + 22 * tr.rub * k] as typeof h.at } : h);
+        const [atL, atR] = rubbed([hands.left.at, hands.right.at], tr.rub);
         const [chest, hips] = body.skeleton.bones.reduce<[THREE.Matrix4, THREE.Matrix4]>((m, b) => (b.name === bone('chest') ? [sinceRest(b, body!.chestBack), m[1]] : b.name === bone('hips') ? [m[0], sinceRest(b, hipsBack)] : m), [new THREE.Matrix4(), new THREE.Matrix4()]);
         // a hand with something in it keeps hold of it, whatever the arm is doing
         const holding = (h: typeof hands.left, side: 'L' | 'R') => {
           const g = inHand.find((x) => x.side === side)?.thing.grip;
           return g ? { ...h, ...g } : h;
         };
-        arms.apply({ ...anchored({ left: holding(rub(hands.left, 1), 'L'), right: holding(rub(hands.right, -1), 'R'), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd, clavicles });
+        arms.apply({ ...anchored({ left: holding({ ...hands.left, at: atL }, 'L'), right: holding({ ...hands.right, at: atR }, 'R'), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd, clavicles }, still ? undefined : dt);
       }
       if (cloths.length) {
         const w = clothWind(director.player.reducedMotion);
@@ -1419,7 +1426,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (body) bodyFade = 0;
       buildProps();
       styleHands();
-      seatHems();
+      layHems();
       refitShadows();
       onResize();
     },
@@ -1437,7 +1444,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (f === framing) return;
       framing = f;
       placeProps();
-      seatHems();
+      layHems();
       // out of the frame the arms hang as modelled
       if (f === 'bust') body?.skeleton.bones.forEach((b) => /Shoulder|Arm|Hand/.test(b.name) && b.quaternion.identity());
       // trousers and shoes come and go with the framing

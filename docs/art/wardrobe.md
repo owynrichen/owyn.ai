@@ -80,7 +80,10 @@ surface pushed off and each leg reshaped to the pattern's widths by height; shoe
 
 **Tucks and hems.** The suit jacket is long enough to cover the seat, ending about level with the thumb's knuckle when
 his arms hang. The T-shirt, overshirt and jackets hang over the waistband, which lies closer to the body than they do.
-The suit jacket's fronts part below its lower button, showing the belt and the tie's point, which ends just above the waist line
+What hangs over the belt has to go with it: from just under the waist down a garment's weights move from the spine to the hips, as
+the trousers have them, or a lean pulls shirt and belt apart. The page does it (`hangHems`, `src/seat.ts`); sitting, a hem follows the
+trousers it lies on. Jeans, chinos and flight trousers are also 9 mm closer at the waistband (`tuck`, `legs.ts`).
+[Every scene is checked](scene-poses.md#checks). The suit jacket's fronts part below its lower button, showing the belt and the tie's point, which ends just above the waist line
 (`WAIST`). The trousers' hems stop at the shoe: higher in front, lower at the heel.
 
 ## Build

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { ArmRig, clear, FINGERS, SHAPES, Trunk, twistOf, type ArmsPose, type V } from './arms';
+import { ArmRig, clear, FINGERS, SHAPES, stretched, Trunk, twistOf, type ArmsPose, type V } from './arms';
 import { POSES, REST } from './gesture';
 import { bone as rigName } from './rig';
 
@@ -156,5 +156,36 @@ describe('arm rig, read back', () => {
     r.apply({ ...pose([200, -500, 100]), left: { ...pose([200, -500, 100]).left, curl: [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.4, 0.5, 0.6], [0.4, 0.5, 0.6], [0.4, 0.5, 0.6]] } });
     const curls = r.curls('L', (n) => all.find((b) => b.name === rigName(n))!.quaternion);
     expect(curls[1]!.map((c) => Math.round(c * 10) / 10)).toEqual([0.4, 0.5, 0.6]);
+  });
+
+  it('straightens ever more slowly near its full length', () => {
+    expect(stretched(300, 500)).toBe(300);
+    expect(stretched(470, 500)).toBeCloseTo(470, 0);
+    expect(stretched(497, 500)).toBeLessThan(494);
+    expect(stretched(900, 500)).toBeLessThanOrEqual(497.5);
+    for (let d = 440, was = stretched(d, 500); d < 600; d += 1) {
+      const now = stretched(d, 500);
+      expect(now).toBeGreaterThanOrEqual(was);
+      was = now;
+    }
+  });
+
+  it('finds the front of the trunk without steps', () => {
+    // a chest that bulges in the middle
+    const t = new Trunk(front.map(([x, y]): V => [x, y, 40 - Math.abs(x) / 3]));
+    for (let x = -120; x < 120; x++) expect(Math.abs(t.front(x + 1, -400) - t.front(x, -400))).toBeLessThan(2);
+    expect(t.front(600, -400)).toBe(-Infinity);
+  });
+
+  it('gives way smoothly while moving, and at once without a time', () => {
+    const inside = pose([60, -450, 0]), free = pose([60, -450, 200]);
+    const { rig: r } = rig();
+    r.solve(free, 1 / 60);
+    const first = r.solve(inside, 1 / 60)[0]!.wrist.z;
+    let last = first;
+    for (let i = 0; i < 60; i++) last = r.solve(inside, 1 / 60)[0]!.wrist.z;
+    const settled = rig().rig.solve(inside)[0]!.wrist.z;
+    expect(first).toBeLessThan(settled - 20);
+    expect(last).toBeCloseTo(settled, 0);
   });
 });

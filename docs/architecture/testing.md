@@ -1,6 +1,6 @@
 # Testing and coverage
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
@@ -32,6 +32,9 @@ The 3D, camera and scene-editor suites run real three.js in Node on a synthetic 
 photos or scan). Only what needs a GPU or browser is stood in for (`src/test/fake-webgl.ts`: renderer, PMREM, canvas
 context; loaders, `Worker`, MediaPipe). Shaders are checked by running `onBeforeCompile` on three's own shader
 source; what they draw is left to `tools/realism` and the browser.
+
+`src/test/scene-poses.test.ts` puts the real head, body, clothes and props in that stand-in browser (`src/test/stage.ts`) and measures
+clipping, resting hands and arm jumps in every scene over time ([what it checks](../art/scene-poses.md#checks)).
 
 ## Coverage
 

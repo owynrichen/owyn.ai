@@ -439,11 +439,6 @@ describe('avatar', { timeout: 30000 }, () => {
     a.setCloth(true);
     a.setCloth(true);
     await vi.waitFor(() => expect(scene(a).getObjectByName('leg-rig')).toBeTruthy());
-    expect(a.cloths()).toEqual([]); // the synthetic shirt ends above the hips
-    const top = CLOTH.shirt!.top;
-    CLOTH.shirt!.top = -170;
-    a.setCloth(false);
-    a.setCloth(true);
     await vi.waitFor(() => expect(a.cloths()).toHaveLength(1));
     setWind({ strength: 0.5, dir: 0, gust: 0 });
     frames(3);
@@ -460,20 +455,23 @@ describe('avatar', { timeout: 30000 }, () => {
     a.setScreenHeight(60);
     a.sceneDebugHost().standFloor();
     frames(30);
-    CLOTH.shirt!.top = top;
     expect(a.cloths()).toEqual([]);
     expect(held()).toBe(body);
     const shirt = () => (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).geometry;
-    expect(shirt().userData.standing).toBeTruthy();
+    const onThighs = () => {
+      const g = shirt(), index = g.getAttribute('skinIndex'), weight = g.getAttribute('skinWeight'), bones = (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).skeleton.bones;
+      return Array.from({ length: 4 * index.count }, (_, i) => i).some((i) => weight.getComponent(i >> 2, i & 3) > 0 && /UpLeg/.test(bones[index.getComponent(i >> 2, i & 3)]!.name));
+    };
+    expect(onThighs()).toBe(true);
     expect(Object.keys(a.contacts().contacts).length).toBeGreaterThan(0);
     a.setFraming('bust');
     frames(5);
-    expect(shirt().userData.standing).toBeUndefined();
+    expect(onThighs()).toBe(false);
     a.setFraming('full');
     a.setFraming('full');
     await settle(a);
     frames(5);
-    expect(shirt().userData.standing).toBeTruthy();
+    expect(onThighs()).toBe(true);
 
     vi.stubGlobal('fetch', async () => new Response('nope', { status: 404 }));
     await a.setAnimation('gone');
@@ -481,7 +479,7 @@ describe('avatar', { timeout: 30000 }, () => {
     await a.setAnimation(null);
     a.setStance(null);
     frames(5);
-    expect(shirt().userData.standing).toBeUndefined();
+    expect(onThighs()).toBe(false);
   });
 
   it('shows the head alone without a body file, with one that does not fit, or when not asked', async () => {

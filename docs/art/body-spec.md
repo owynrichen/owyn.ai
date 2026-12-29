@@ -1,6 +1,6 @@
 # Upper body and how it moves (spec)
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 Spec for owyn-wkk.12. **Phases 0 and 1 are built** ([section 15](#15-phase-1-as-built)), and generic **arms and hands with rule-driven gestures**
 ([section 16](#16-arms-and-hands-as-built)); the rest is not. It covers the body from the neck to mid-chest (later the arms and hands),
@@ -561,6 +561,7 @@ owyn-wkk.66 (Owyn: too rigid, the whole body must move). Why, and what other rig
   `loose` (hanging, half with the hips), else the chest (`anchored`, `src/arms.ts`).
 - **Weights:** the pelvis's flesh goes with the lowest spine bone, not the chest (`body_build.py`, `body-owyn-a4`), and the muscle
   between neck and shoulder with the collarbone (`GIRDLE`, `src/body.ts`). The shrug's worst squeeze went from 4.5 to 3.1 times.
+- **Clothes over the belt** go with the hips, not the spine ([wardrobe](wardrobe.md#below-the-waist)).
 - **Close-up:** half as much, breathing included. Reduced motion and posed tests: the pose alone.
 - **Checked:** `tools/body/check.ts` with the chest bent (no gap at the neck, nothing through the shirt), the suit's layers and
   the hem at the ends of the range (`tools/wardrobe/build.test.ts`), `src/torso.test.ts`.

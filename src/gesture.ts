@@ -332,8 +332,8 @@ export class Gestures {
       }
     }
     const p = this.pos, lively = !input.reduced && !!input.clip;
-    // (fingers are never quite still, whatever the hand does)
-    if (lively) for (const [h, at] of [0, N].entries()) for (let k = 9; k < 24; k++) this.pos[at + k]! += dt * 0.35 * noise(this.time * 0.9 + Math.floor((k - 9) / 3) * 0.5, 45 + h);
+    // (fingers are never quite still, whatever the hand does; laid on something they hardly move, or they would go into it)
+    if (lively) for (const [h, at] of [0, N].entries()) for (let k = 9; k < 24; k++) this.pos[at + k]! += dt * 0.35 * (1 - 0.8 * this.pos[at + 28]!) * noise(this.time * 0.9 + Math.floor((k - 9) / 3) * 0.5, 45 + h);
     return { left: unflat(p, 0), right: unflat(p, N), shrug: mix(0, 1, p[2 * N]!), accent: this.accent(input) };
   }
 }

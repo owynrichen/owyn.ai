@@ -32,7 +32,8 @@ and under-eyes, owyn-259).
 - Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,
   Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
   Prop fixes from his 2026-12-28 notes (owyn-wkk.68: palette grip, throne, brush, contact points) wait in owyn-1yz; poses v2 (owyn-wkk.67, on `main`): Quaternius's clips under every scene, crossed legs and resting forearms in the study, the lean on the
-  wing, the king's weight on his throne; before/after videos in `owyn.ai-assets/review/poses-v2/`, waiting for Owyn (owyn-4is).
+  wing, the king's weight on his throne; before/after videos in `owyn.ai-assets/review/poses-v2/`, reviewed (owyn-4is).
+  His notes are answered (owyn-wkk.69: clipping belts and legs, the trembling arm, relaxed hands, a [check](art/scene-poses.md#checks) for all of it); before/after in `owyn.ai-assets/review/poses-v2-fixes/`, waiting for Owyn.
 - Cloth (owyn-wkk.70, [cloth](art/cloth.md)): one system for loose clothing, proven on the state coat, suit jacket and T-shirt; `?cloth=1`, off by
   default. Clips in `owyn.ai-assets/review/cloth/`, waiting for Owyn. No phone measured yet.
 - Fourth body round (owyn-wkk.66): the whole trunk moves (breath, settling, weight, gestures), shoulder and hem weights fixed

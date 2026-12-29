@@ -51,7 +51,8 @@ describe('cloth', { timeout: 60_000 }, () => {
   test.each(CASES)('$name: nothing comes through it, standing or in a scene, on either tier', async (c) => {
     for (const tier of ['high', 'mid'] as const) {
       const r = await measure(c, tier, 6);
-      expect(Math.max(...Object.values(r.rows).map((v) => v.off))).toBeGreaterThan(10);
+      // (the T-shirt clears the tucked jeans without cloth too)
+      if (c.name !== 'shirt') expect(Math.max(...Object.values(r.rows).map((v) => v.off))).toBeGreaterThan(10);
       for (const [name, v] of Object.entries(r.rows)) expect(v.on, `${name}, ${tier}`).toBeLessThan(2);
     }
   }, 120_000);

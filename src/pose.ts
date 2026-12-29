@@ -97,6 +97,16 @@ const BOW = 2.6, BOW_DEEP = 24;
 export type Trunk = { turn: number; pitch: number; roll: number; nod: number; tip: number; bounce: number; bow: number; rub: number };
 export const UPRIGHT: Trunk = { turn: 0, pitch: 0, roll: 0, nod: 0, tip: 0, bounce: 0, bow: 0, rub: 0 };
 
+/** face mm between the wrists: hands this close rub each other, and further apart than that they are only held out to the fire */
+const TOGETHER = [130, 200] as const;
+
+/** Both hands rubbing (`rub`, -1..1): one up as the other goes down. Hands that are apart are left still. */
+export function rubbed(at: [V, V], rub: number): [V, V] {
+  const [l, r] = at, apart = Math.hypot(l[0] + r[0], l[1] - r[1], l[2] - r[2]), x = Math.min(Math.max((TOGETHER[1] - apart) / (TOGETHER[1] - TOGETHER[0]), 0), 1);
+  const k = rub * x * x * (3 - 2 * x);
+  return [1, -1].map((s, i) => [at[i]![0] - 14 * k * k, at[i]![1] + 16 * k * s, at[i]![2] + 22 * k * s]) as [V, V];
+}
+
 /** The trunk's life on top of a pose: a slow settling now and then, the bounce, a bow. */
 export class PoseLife {
   private time = 0;
@@ -106,6 +116,7 @@ export class PoseLife {
   private t = EASE;
   private bowing = BOW;
   private leant = 0;
+  private quiet = 1;
   constructor(private random: () => number = Math.random) {}
 
   bow() {
@@ -113,11 +124,12 @@ export class PoseLife {
   }
 
   /** angles in radians, `bounce` in metres, `shrug` 0..1; `still`: the pose alone (reduced motion) */
-  update(dt: number, pose: PoseDef, still: boolean, listening = false): Trunk {
+  update(dt: number, pose: PoseDef, still: boolean, listening = false, speaking = false): Trunk {
     const base = { turn: (pose.turn ?? 0) * RAD, pitch: (pose.pitch ?? 0) * RAD, roll: (pose.roll ?? 0) * RAD, nod: (pose.nod ?? 0) * RAD, tip: (pose.tip ?? 0) * RAD };
     if (still) return { ...base, bounce: 0, bow: 0, rub: 0 };
     this.time += dt;
     this.leant += ((listening ? (pose.listen ?? 0) : 0) * RAD - this.leant) * (1 - Math.exp(-dt / 0.7));
+    this.quiet += ((speaking ? 0 : 1) - this.quiet) * (1 - Math.exp(-dt / 0.2));
     const k = () => {
       const x = Math.min(this.t / EASE, 1);
       return x * x * (3 - 2 * x);
@@ -141,7 +153,7 @@ export class PoseLife {
       bounce: (pose.bounce ?? 0) * Math.abs(Math.sin(this.time * Math.PI * 1.1)),
       bow: bowing < BOW ? BOW_DEEP * RAD * Math.sin((Math.PI * bowing) / BOW) ** 2 : 0,
       // for three seconds in every eleven
-      rub: pose.rub ? Math.sin(this.time * Math.PI * 3) * Math.max(0, Math.sin(Math.min((this.time % 11) / 3, 1) * Math.PI)) : 0,
+      rub: pose.rub ? this.quiet * Math.sin(this.time * Math.PI * 3) * Math.max(0, Math.sin(Math.min((this.time % 11) / 3, 1) * Math.PI)) : 0,
     };
   }
 }

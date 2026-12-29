@@ -81,6 +81,8 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
     waist: number;
     /** mm off the body over the hips and seat */
     ease: number;
+    /** mm the waist and belt are drawn in under a shirt that hangs over them (nobody sees that they are closer than his skin) */
+    tuck?: number;
     /** the leg's own radius by height: the trousers are never narrower than the body plus `ease` */
     radius: Keys;
     /** where the leg ends, by the angle round it (0 = front) */
@@ -111,7 +113,7 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
     const n = normals(body);
     const P = body.P.map((p, i): V => {
       const y = p[1], s = side(p), m = mid(s, y);
-      const out = add(p, mul(n[i]!, c.ease));
+      const out = add(p, mul(n[i]!, c.ease - (c.tuck ?? 0) * smooth(c.waist - 95, c.waist - 45, y)));
       const t = smooth(CROTCH + 60, CROTCH - 90, y);
       if (!t) return out;
       const dx = p[0] - m[0], dz = p[2] - m[2], r = Math.hypot(dx, dz) || 1;
@@ -191,7 +193,7 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
     out['trousers-suit'] = [...t.parts, part('plain:creases', merge(seam(c, t.fine, 0, -920, () => floor + 140, 0.9), seam(c, t.fine, Math.PI, -950, () => floor + 110, 0.9)), '#3a4764', 0.8), ...belt(t.fine, c.waist, '#17120f', '#c9cbd0')];
   }
   // ---- jeans: straight in the leg (no closer at the calf than at the knee), stitched seams, bunched at the ankle
-  const jeansCut = (worn: number): Cut => ({ waist: WAIST - 18, ease: 4.5, radius: worn ? [[-880, 86], [knee, 70], [floor + 250, 66], [floor, 62]] : [[-880, 90], [knee, 75], [floor + 250, 73], [floor, 68]], hem: (a) => floor + 72 + 12 * Math.cos(a), broken: 0.6 + worn * 0.4, wrinkle: 0.3 + worn * 0.5 });
+  const jeansCut = (worn: number): Cut => ({ waist: WAIST - 18, ease: 4.5, tuck: 9, radius: worn ? [[-880, 86], [knee, 70], [floor + 250, 66], [floor, 62]] : [[-880, 90], [knee, 75], [floor + 250, 73], [floor, 68]], hem: (a) => floor + 72 + 12 * Math.cos(a), broken: 0.6 + worn * 0.4, wrinkle: 0.3 + worn * 0.5 });
   const stitching = (c: Cut, fine: Mesh, colour: string) =>
     part('plain:stitching', merge(seam(c, fine, Math.PI / 2, -700, (s) => floor + 90 + 0 * s, 0.9, 0.3), seam(c, fine, -Math.PI / 2, -880, () => floor + 90, 0.9, 0.3), fly(fine, c.waist)), colour, 0.8);
   {
@@ -206,13 +208,13 @@ export function lowerGarments(legs: Legs): Record<string, Part[]> {
     out['jeans-worn'] = [...t.parts, stitching(c, t.fine, '#7a5f3a'), part('canvas:knee-patch', flip(patch), '#54452f', 1), ...belt(t.fine, c.waist, '#2a1c10', '#6b6459')];
   }
   {
-    const c: Cut = { waist: WAIST - 12, ease: 5, radius: [[-880, 90], [knee, 68], [floor + 250, 60], [floor, 57]], hem: (a) => floor + 74 + 12 * Math.cos(a), crease: 2, broken: 0.6, wrinkle: 0.2 };
+    const c: Cut = { waist: WAIST - 12, ease: 5, tuck: 9, radius: [[-880, 90], [knee, 68], [floor + 250, 60], [floor, 57]], hem: (a) => floor + 74 + 12 * Math.cos(a), crease: 2, broken: 0.6, wrinkle: 0.2 };
     const t = pair('canvas:chinos', c, '#8b744f', 0.95, (m) => merge(band(m, c.waist, 40, 1.5), loopsAt(m, c.waist), fly(m, c.waist)));
     out['chinos'] = [...t.parts, ...belt(t.fine, c.waist, '#4a2c16', '#b7a983')];
   }
   // ---- flight trousers: roomy, bloused into the boots, cargo pockets
   {
-    const c: Cut = { waist: WAIST - 6, ease: 7, radius: [[-880, 98], [knee, 82], [floor + 300, 76], [floor + 215, 84], [floor + 175, 54]], hem: () => floor + 172, wrinkle: 0.6, folds: (a, y) => 4 * bell(y, floor + 205, 30) * Math.sin(a * 5 + y * 0.12) };
+    const c: Cut = { waist: WAIST - 6, ease: 7, tuck: 9, radius: [[-880, 98], [knee, 82], [floor + 300, 76], [floor + 215, 84], [floor + 175, 54]], hem: () => floor + 172, wrinkle: 0.6, folds: (a, y) => 4 * bell(y, floor + 205, 30) * Math.sin(a * 5 + y * 0.12) };
     const pockets = (m: Mesh) => merge(...[1, -1].flatMap((s) => [[knee + 190, knee + 45, 5], [knee + 205, knee + 165, 9]].map(([y0, y1, lift]) => {
       const sheet = grid([0, 1, 2, 3].map((r) => Array.from({ length: 9 }, (_, i) => onLeg(c, m, s, y0! + ((y1! - y0!) * r) / 3, 1.0 + 0.14 * i, lift!))));
       return rim(s > 0 ? flip(sheet) : sheet, 4);

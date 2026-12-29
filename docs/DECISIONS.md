@@ -785,6 +785,8 @@ spellings it writes show in captions and history; checks and guardrails are unch
 after four minutes.
 - 2026-12-29 — The royal room is raised on a dais by moving the set down (`lift` in the pose), not by moving him: his eyes, his contacts and the throne stay where they were.
 - 2026-12-29 — The royal dog and the studio console are downloaded CC0 models (Grab3D, Horrd), both AI-assisted and said so in CREDITS; the realistic ones beat the CC0 low-poly packs beside a photographed face. The dog's idle is moved in code (the download's sit clip leaves it half off the floor).
+- 2026-12-29 — Clothes over the belt are weighted to the hips in the page, not in the wardrobe build (owyn-wkk.69): one rule covers every garment and outfit, standing and sitting, and seated hems need the trousers worn with them, which only the page knows.
+- 2026-12-29 — Pose clipping is checked by running the real avatar in the test suite with a fake renderer, not in a browser: it costs 45 s, runs in CI and measures millimetres. Crossed legs may press 12 mm into each other; with no soft flesh, legs that only touch look like they float.
 
 ## 2026-12-29: cloth for loose clothing (owyn-wkk.70)
 
