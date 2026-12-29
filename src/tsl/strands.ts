@@ -139,6 +139,7 @@ export function strandShading(m: MeshStandardNodeMaterial, { uniforms: u, local 
     const j = int(i).mul(2).add(k) as N;
     return (textureLoad(roots, ivec2(j.mod(TEX_W), j.div(TEX_W))) as N).xyz as N;
   };
+  const shaved = h.num('hairShaved');
   const paintOn = h.num('hairBeardPaint'), paintFrame = h.value('hairPaintFrame');
   const paintMap = (texture((u.hairPaintMap!.value as THREE.Texture | null) ?? noPaint()) as N).onRenderUpdate(() => u.hairPaintMap!.value ?? noPaint()) as N;
 
@@ -187,7 +188,7 @@ export function strandShading(m: MeshStandardNodeMaterial, { uniforms: u, local 
     c = mix(mix(c, vec3(0.55, 0.008, 0.012), paint.g), vec3(0.008), paint.b) as N;
     const cover = paintOn.mul(smoothstep(-62, -40, mm.z)).mul(max(paint.r, max(paint.g, max(paint.b, paint.a)))) as N;
     v.paint.assign(paintOn.greaterThan(0).and(look.z.lessThan(1.5)).select(vec4(c, cover), vec4(0)));
-    return mod.y.lessThanEqual(0);
+    return mod.y.lessThanEqual(0).or(shaved.greaterThan(0.5).and(look.z.lessThan(1.5)));
   });
 
   const covered = clipNode(u), grease = h.num('hairGrease');
@@ -212,7 +213,7 @@ function noise(p: N): N {
 
 /** The shade the hair throws on the skin under it (makeUndercoat). */
 export function undercoatNodes(m: MeshStandardNodeMaterial, { uniforms: u }: Pick<StrandTag, 'uniforms'>) {
-  const h = hairNodes(u), paint = h.num('hairPaint');
+  const h = hairNodes(u), paint = h.num('hairPaint'), shaved = h.num('hairShaved');
   const coat = attribute('coat', 'vec3') as N;
   const d0 = (coat.x.toVarying() as N), shadeOf = (coat.y.toVarying() as N), contact = (coat.z.toVarying() as N);
   const scalp = (attribute('coatScalp', 'float') as N).toVarying() as N, softness = (attribute('coatSoft', 'float') as N).toVarying() as N;
@@ -230,6 +231,6 @@ export function undercoatNodes(m: MeshStandardNodeMaterial, { uniforms: u }: Pic
     const s = (clamp(contact, 0, 1) as N).mul(CONTACT).mul(softness) as N;
     const alpha = float(1).sub(float(1).sub(a).mul(float(1).sub(s))) as N;
     const painted = alpha.mul(float(1).sub(abs(paint).mul(0.85))) as N;
-    diffuseColor.assign(vec4(c.mul(a.mul(float(1).sub(s)).div(max(painted, 1e-4))), painted));
+    diffuseColor.assign(vec4(c.mul(a.mul(float(1).sub(s)).div(max(painted, 1e-4))), painted.mul(float(1).sub(shaved.mul(float(1).sub(scalp))))));
   });
 }

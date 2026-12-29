@@ -42,7 +42,9 @@ Settings `facepaint`, `rednose`, `soot`, `sweat`, `greasyhair`, `clothesgrime`, 
 and the scene editor's Wardrobe section). Each is: the explicit value (0 too), else the outfit's (`layers` in
 `config/wardrobe.json`), else the room's (`roomLayers`), else nothing. The clown outfit brings paint and nose; the worn
 layers and the bridge room bring soot, sweat, greasy hair and grime. `paintbeard` (the paint taken onto the beard's tips)
-is off unless asked for: nothing brings it. How they are drawn:
+is off unless asked for: nothing brings it.
+From `facepaint` 0.5 up the beard and moustache are off (and back below it), so `paintbeard` only shows under half paint.
+How they are drawn:
 [client, skin overlays](../architecture/client.md#skin-overlays-srclayersts).
 
 ## The clown
@@ -208,7 +210,7 @@ T-shirt and no room 337k triangles; music studio 362k, study 366k, hangar 389k, 
 - Under a hat the long hair of the front of the crown is not drawn; a few short ends can still show at the sides of a rim.
 - A tie ends above any belt line. Below the chest, outfits are plain (no belt, pockets or buttons).
 - Long hair below the chin moves with the chest, not the head; it doesn't collide with the clothes as it does.
-- Clown: the beard's hairs stay dark over the paint unless **Paint on the beard** is turned up; the wig cap's edge at the
+- Clown: the wig cap's edge at the
   hairline still waves a little; the low tier's curls are coarser than the other tiers'.
 - The hands have no dirt under the nails of their own; the soot overlay covers them as it does the neck.
 - Watches and earrings are not built; a new accessory is a new slot in `config/wardrobe.json` and `headitems.ts`.

@@ -709,3 +709,4 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - 2026-12-28 — Licence (Owyn, owyn-qqe / owyn-uwu): code and docs are Apache-2.0. His likeness, voice, photos, scans, persona, own writing and name are reserved, so the public repo doesn't let anyone make a copy of him.
   Third-party material keeps its own terms, attributed in `docs/CREDITS.md` and folder notices; where no licence is known it is marked all rights reserved by the original author. Measurements of him and speech in his voice
   count as likeness and voice.
+- 2026-12-28 — Clown paint (owyn-8vr, Owyn): from `facepaint` 0.5 up the beard and moustache are not drawn (shader discard, so it follows the setting live); `paintbeard` stays for lighter paint.

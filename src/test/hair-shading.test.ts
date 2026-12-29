@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeBeardShells } from '../beard';
 import { growBrows, makeBrows } from '../brows';
 import { MORPHS_CHANGED } from '../facepulls';
-import { setHairLook, setReducedMotion, setupHair, setWind, WIND_PRESETS } from '../hair';
+import { hairShaved, setHairLook, setHairPaint, setReducedMotion, setupHair, setWind, WIND_PRESETS } from '../hair';
 import { HAIR_LOOK } from '../hairlook';
 import { eyeMid, growStrands, KIND, makeStrands, RootMorph, strandMesh } from '../strands';
 import { compile, fakeRenderer } from './fake-webgl';
@@ -35,6 +35,7 @@ describe('hair on a full head', () => {
     expect(shader.fragmentShader).toContain('hairMelaninColour(mel)');
     const edge = get(root, 'hair-edge').material;
     expect(edge.defines).toHaveProperty('HAIR_EDGE');
+    expect(edge.defines).toHaveProperty('HAIR_MELANIN');
     expect(edge.transparent).toBe(true);
     expect(edge.depthWrite).toBe(false);
     expect(compile(edge, 'standard').uniforms).toHaveProperty('hairCut');
@@ -310,5 +311,15 @@ describe('beard fur shells', () => {
     s.setLook({ ...HAIR_LOOK, beardLength: 0.5 });
     const mod = s.mesh.geometry.getAttribute('shellMod');
     expect(Math.min(...Array.from({ length: n }, (_, i) => mod.getX(i)))).toBe(1);
+  });
+});
+
+describe('face paint', () => {
+  it('shaves the beard from half paint up', () => {
+    for (const [paint, shaved] of [[0, 0], [0.49, 0], [0.5, 1], [1, 1], [0.2, 0]] as const) {
+      setHairPaint(paint);
+      expect(hairShaved.value).toBe(shaved);
+    }
+    setHairPaint(0);
   });
 });

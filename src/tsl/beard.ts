@@ -48,6 +48,7 @@ export function beardNodes(m: MeshStandardNodeMaterial, { uniforms, local }: Bea
   m.setupDiffuseColor = function (this: N, builder: N) {
     proto.call(this, builder);
     covered(positionView).discard();
+    h.num('hairShaved').greaterThan(0.5).and(scalpness.lessThan(0.5)).discard();
     const tuv0 = (uv() as N).mul(uvScale).mul(CELLS).div(scalpness.greaterThan(0.5).select(unit, 1)) as N;
     const deep = deepness.mul(float(1).sub(scalpness)) as N;
     const wob = (vec2(noise(tuv0.div(23)), noise(tuv0.div(23).add(7.3))) as N).mul(CLUMP * 0.6) as N;

@@ -135,6 +135,7 @@ varying float vShellKeep;`,
 uniform float shellUv;
 uniform float shellUnit;
 uniform float shellDeep;
+uniform float hairShaved;
 uniform vec2 hairMel[6];
 uniform vec2 hairWarm;
 uniform vec2 hairTips;
@@ -158,6 +159,7 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
         '#include <alphatest_fragment>',
         `{
   ${HAIR_CLIP}
+  if (hairShaved > 0.5 && vShellScalp < 0.5) discard;
   // one strand per cell of a ~0.25 mm grid on the skin (UV, rescaled to metres): a cell either has a strand or not
   // (density field), the strand has a length (some short) and a round section that thins toward the tip; the same
   // cell in every shell is the same strand, so the stacked shells draw it as a slanted column (shells are combed)
@@ -195,7 +197,7 @@ vec3 shellMelanin(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.697, 1.
 }`,
       );
   };
-  mat.customProgramCacheKey = () => 'owyn-beard-shells-9';
+  mat.customProgramCacheKey = () => 'owyn-beard-shells-10';
   const mesh = new THREE.Mesh(sg, mat);
   mesh.name = 'beard-shells';
   mesh.morphTargetInfluences = head.morphTargetInfluences;

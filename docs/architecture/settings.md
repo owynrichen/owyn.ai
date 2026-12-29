@@ -45,7 +45,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?glasses=` | Glasses | `none` / `aviator` | auto | live | public | Sunglasses that reflect the room. Auto: the room's own. |
 | `?wig=` | Wig | `none` / `white` / `grey` / `chestnut` / `black` / `clown` / `clown-red` / `clown-blue` / `clown-green` | auto | live | public | A period or clown wig instead of his own hair. Auto: the room's own. |
 | `?facepaint=` | Face paint | number 0..1 (step 0.05) | auto | live | public | A clown's greasepaint. 0 is off. Auto: the outfit's or room's own. |
-| `?paintbeard=` | Paint on the beard | number 0..1 (step 0.05) | auto | live | public | The face paint taken onto the beard's tips, so less of it shows dark over the paint. 0 is off. Auto: the outfit's or room's own. |
+| `?paintbeard=` | Paint on the beard | number 0..1 (step 0.05) | auto | live | public | The face paint taken onto the beard's tips, so less of it shows dark over the paint. Shows below half face paint; from half up the beard is off. 0 is off. Auto: the outfit's or room's own. |
 | `?rednose=` | Red nose | number 0..1 (step 0.05) | auto | live | public | A clown's nose; higher is bigger. 0 is off. Auto: the outfit's or room's own. |
 | `?soot=` | Soot and grime | number 0..1 (step 0.05) | auto | live | public | Dirt on his face and neck. 0 is off. Auto: the outfit's or room's own. |
 | `?sweat=` | Sweat | number 0..1 (step 0.05) | auto | live | public | A sweaty, oily shine. 0 is off. Auto: the outfit's or room's own. |

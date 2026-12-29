@@ -150,9 +150,8 @@ describe('node materials', () => {
       expect(() => shade(n)).not.toThrow();
       expect(n.alphaTest).toBe(0.4); // still set for the shadow pass
     }
-    // Material.clone resets `defines`, so today's edge pass has no melanin: the twin follows
     expect((core.material as THREE.Material).userData.hair.melanin).toBe(true);
-    expect((edge.material as THREE.Material).userData.hair.melanin).toBe(false);
+    expect((edge.material as THREE.Material).userData.hair.melanin).toBe(true);
   });
 
   it('ports the beard shells and the wig cap', () => {

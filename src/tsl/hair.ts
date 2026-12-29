@@ -80,6 +80,10 @@ export function hairShading(m: MeshStandardNodeMaterial, tag: HairTag): Shading 
     proto.call(this, builder);
     this.alphaTest = test;
     covered(positionView).discard();
+    if (map) {
+      const x = mapUv.x as N;
+      h.num('hairShaved').greaterThan(0.5).and(x.greaterThanEqual(0.625).and(x.lessThan(0.875)).or(x.greaterThanEqual(0.9375).and(mapUv.y.lessThan(0.5)))).discard();
+    }
     const along = float(1).sub(fract(mapUv.y.mul(4))) as N;
     if (map && melanin) {
       const col = int(mapUv.x.mul(16)) as N;

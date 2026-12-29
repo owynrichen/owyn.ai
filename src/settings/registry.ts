@@ -105,7 +105,7 @@ export const SETTINGS: readonly SettingDef[] = [
   worn('glasses', 'Glasses', 'Sunglasses that reflect the room.'),
   worn('wig', 'Wig', 'A period or clown wig instead of his own hair.'),
   overlay('facepaint', 'Face paint', "A clown's greasepaint."),
-  overlay('paintbeard', 'Paint on the beard', "The face paint taken onto the beard's tips, so less of it shows dark over the paint."),
+  overlay('paintbeard', 'Paint on the beard', "The face paint taken onto the beard's tips, so less of it shows dark over the paint. Shows below half face paint; from half up the beard is off."),
   overlay('rednose', 'Red nose', "A clown's nose; higher is bigger."),
   overlay('soot', 'Soot and grime', 'Dirt on his face and neck.'),
   overlay('sweat', 'Sweat', 'A sweaty, oily shine.'),

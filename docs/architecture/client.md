@@ -1044,8 +1044,8 @@ WebGPURenderer re-reads a still mesh's uniforms only when the material holds a n
 (`setupPosition`, `setupLightingModel`) don't count, so `nodeMaterial` adds one to every twin. Without it the eyes,
 the hair's wind and `followLips` freeze.
 
-The hair twin mirrors what the GLSL compiles, not what it means to: the soft-edge pass is a clone, `Material.clone`
-resets `defines`, so it is drawn without `HAIR_MELANIN` (a silver fringe; fix awaiting Owyn's review, owyn-9ah.134).
+The hair twin takes its melanin flag from each material's `defines`. The soft-edge pass is a clone and `Material.clone`
+resets `defines`, so `setupHair` copies the core's over (without them the fringe shaded silver, owyn-9ah.134).
 
 | Patch | State |
 | --- | --- |
@@ -1217,8 +1217,9 @@ One system for face paint (the clown) and dirt. Overlays only blend over the sha
   compiled in only while paint, soot or sweat is above 0, so the plain head (and the CI realism check) is unchanged.
   `?skin=v1` has no skin overlays.
 - **Hair and cloth:** `greasyhair` darkens cards and strands in clumps; `facepaint` removes the stubble's shade on the
-  skin (the hairs stay, unless `paintbeard` takes the paint onto the tips of the beard's and moustache's strands, from the
-  same mask at each root); `clothesgrime` is one shared uniform in every garment's material.
+  skin and, from 0.5 up, shaves him: beard and moustache strands, cards, shells and their shade on the skin are left
+  out (`hairShaved`; the scalp, brows and lashes stay). Below that `paintbeard` can take the paint onto the tips of the
+  beard's and moustache's strands, from the same mask at each root; `clothesgrime` is one shared uniform in every garment's material.
 - **Nose:** a glossy sphere on the head bone at the tip of his nose; `rednose` is also its size.
 - **Defaults and settings:** [wardrobe](../art/wardrobe.md#overlays-face-paint-and-dirt).
 

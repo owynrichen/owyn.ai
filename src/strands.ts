@@ -686,7 +686,7 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => 'owyn-strands-8';
+  mat.customProgramCacheKey = () => 'owyn-strands-9';
 
   const mesh = new THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>(geos.high, mat);
   mesh.name = name;
@@ -820,7 +820,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
       .replace('#include <common>', '#include <common>\nattribute vec3 coat;\nattribute float coatScalp;\nattribute float coatSoft;\nvarying float vCoatSoft;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec4(coat.x, coatScalp, coat.y, coat.z);\nvCoatAt = position * length(modelMatrix[0].xyz);\nvCoatSoft = coatSoft;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform float hairPaint;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\nvarying float vCoatSoft;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
+      .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform float hairPaint;\nuniform float hairShaved;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\nvarying float vCoatSoft;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
       .replace('#include <alphatest_fragment>', `{
   float d = clamp(vCoat.x * (1.0 + 0.4 * vCoat.y), 0.0, 1.0);
   diffuseColor.rgb = mix(strandMelanin(hairMel[1]) * 0.5, strandMelanin(hairMel[0]) * 0.42, vCoat.y);
@@ -838,9 +838,10 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   // greasepaint covers the stubble's shade on the skin; the hairs themselves stay
   diffuseColor.a *= 1.0 - 0.85 * hairPaint;
   diffuseColor.rgb *= a * (1.0 - s) / max(diffuseColor.a, 1e-4);
+  diffuseColor.a *= 1.0 - hairShaved * (1.0 - vCoat.y); // shaved: the scalp's shade only
 }`);
   };
-  mat.customProgramCacheKey = () => 'owyn-undercoat-8';
+  mat.customProgramCacheKey = () => 'owyn-undercoat-9';
   const mesh = new THREE.Mesh(u, mat);
   mesh.name = 'beard-undercoat';
   mesh.morphTargetInfluences = head.morphTargetInfluences;
@@ -996,11 +997,13 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vStrandGrey = sLook.z > 2.5 ? 0.0 : sMod.z;
   vStrandS = strandS;
 }
-gl_Position = sMod.y <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
+// (kinds 0, 1: beard, moustache)
+gl_Position = sMod.y <= 0.0 || (hairShaved > 0.5 && sLook.z < 1.5) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
 `;
 
 /** The clown's paint on the beard and moustache under it (src/layers.ts, the same mask as the skin's). */
 const BEARD_PAINT_PARS = /* glsl */ `
+uniform float hairShaved;
 uniform float hairBeardPaint;
 uniform sampler2D hairPaintMap;
 uniform vec4 hairPaintFrame; // the eyes' midpoint, their distance

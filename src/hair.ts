@@ -134,9 +134,11 @@ export function setWind(w: Wind) {
 /** how matted and greasy the hair is, 0..1 (src/layers.ts), for every hair material */
 export const hairGrease = { value: 0 };
 export const setGrease = (v: number) => void (hairGrease.value = v);
-/** face paint over the stubble (src/layers.ts) */
+/** face paint over the stubble (src/layers.ts); from half paint up he is shaved: no beard or moustache */
 export const hairPaint = { value: 0 };
-export const setHairPaint = (v: number) => void (hairPaint.value = v);
+export const hairShaved = { value: 0 };
+export const SHAVED_PAINT = 0.5;
+export const setHairPaint = (v: number) => void ((hairPaint.value = v), (hairShaved.value = v >= SHAVED_PAINT ? 1 : 0));
 /** the paint taken onto the beard's tips: how much, the paint's mask (src/layers.ts), and the eyes' midpoint and distance */
 export const beardPaint = { hairBeardPaint: { value: 0 }, hairPaintMap: { value: null as THREE.Texture | null }, hairPaintFrame: { value: new THREE.Vector4(0, 0, 0, 1) } };
 /** what of long hair hangs below the chin stays with the chest: the chest's movement as the head sees it */
@@ -169,6 +171,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairSoft: { value: 0 },
     hairGrease,
     hairPaint,
+    hairShaved,
     ...beardPaint,
     hairChest,
     hairSpec: { value: 0.35 }, // Marschner R/TT/TRT gain (Owyn: matte-ish, not glossy)
@@ -230,7 +233,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
       em.blending = THREE.NormalBlending;
       em.transparent = true;
       em.depthWrite = false;
-      em.defines = { ...(em.defines ?? {}), HAIR_EDGE: '' };
+      // (core's: MeshStandardMaterial.copy resets the defines, which dropped HAIR_MELANIN)
+      em.defines = { ...core.defines, HAIR_EDGE: '' };
       patchMaterial(em, uniforms, true);
       edgeMats.set(core, em);
     }
@@ -246,7 +250,6 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     edges.push(edge);
   }
   // for the node materials (src/tsl/hair.ts); set after the clones, which would copy the uniforms as JSON
-  // (melanin as each material compiles it: the edge clones come without HAIR_MELANIN, Material.clone resets defines)
   for (const [list, edge] of [[mats, false], [edgeMats.values(), true]] as const)
     for (const m of list) m.userData.hair = { uniforms, melanin: m.defines?.HAIR_MELANIN !== undefined, edge };
   const baseCut = uniforms.hairCut.value;
@@ -781,6 +784,7 @@ uniform float hairBaseCut;
 uniform float hairSoft;
 uniform float hairSpec;
 uniform float hairGrease;
+uniform float hairShaved;
 uniform float hairScatter;
 uniform vec2 hairMel[6]; // eumelanin, pheomelanin: scalp, beard, moustache, brows, lashes, grey
 uniform vec2 hairWarm;
@@ -803,6 +807,10 @@ vec3 hairMelaninColour(vec2 m) { return exp(-5.888 * sqrt(m.x * vec3(0.419, 0.69
       .replace(
         '#include <alphatest_fragment>',
         `${HAIR_CLIP}
+#ifdef USE_MAP
+// shaved: the beard and moustache cards (atlas columns 10-13, and the grey beard strands low in column 15)
+if (hairShaved > 0.5 && ((vMapUv.x >= 0.625 && vMapUv.x < 0.875) || (vMapUv.x >= 0.9375 && vMapUv.y < 0.5))) discard;
+#endif
 #if defined(USE_MAP) && defined(HAIR_MELANIN)
 {
   // neutral vertex colours (head-owyn-a8+): the colour is the region's melanin; the texel and vertex colour only
