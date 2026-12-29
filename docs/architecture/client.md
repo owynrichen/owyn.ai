@@ -29,6 +29,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `vision/` | "What do you see?": one camera picture with every face covered on the device, sent once the visitor approves it. Off. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
 | `attract/` | Attract mode: presence from face tracks, greeting clips, hand-off to conversation (pure state machines + `AttractController`). |
+| `report/` | "Report a problem": recent errors and lines said (in memory), and the form (lazy chunk) ([problem-reports.md](problem-reports.md)). |
 | `state.ts` | Conversation state machine (pure). |
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
 | `vad.ts`, `voice.ts` | VAD state machine (energy, or neural with an energy pre-gate); utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
@@ -412,7 +413,7 @@ Reveal the panel with any of:
 
 Hide with the close button, <kbd>Esc</kbd>, the corner, <kbd>`</kbd>, or "hide controls". The panel holds the text
 input, push-to-talk button, stop, mic mode, captions toggle (off by default; captions show the visitor's transcript
-and the reply), volume, the Settings menu and About. About ends
+and the reply), volume, the Settings menu, [Report a problem](problem-reports.md) (when the server takes reports; not on the kiosk) and About. About ends
 with a link to [credits and sources](../CREDITS.md).
 
 ## Voice commands

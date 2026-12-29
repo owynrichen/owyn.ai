@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -51,8 +52,19 @@ const versionedAssets = (): Plugin => {
   };
 };
 
+// the commit problem reports name: BUILD_SHA from the image build (which has no .git), else this checkout's
+function buildSha() {
+  if (process.env.BUILD_SHA) return process.env.BUILD_SHA;
+  try {
+    return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 export default defineConfig({
   root: '.',
+  define: { __BUILD_SHA__: JSON.stringify(buildSha()) },
   plugins: [mediapipeWasm(), versionedAssets()],
   server: {
     proxy: {

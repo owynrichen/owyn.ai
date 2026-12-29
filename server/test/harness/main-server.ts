@@ -39,7 +39,7 @@ export function createFakes() {
     guard: ((_judged: string) => 'safe') as (judged: string) => string | Promise<string> | Response,
     turnstile: ((_token: string) => true) as (token: string) => boolean,
     /** answers for any other URL a test expects (tools); undefined = blocked */
-    web: ((_url: string) => undefined) as (url: string) => Response | undefined,
+    web: ((_url: string) => undefined) as (url: string, init?: RequestInit) => Response | undefined,
     /** the picture models (VISION=on): what the describer and the check answer, and what they were asked */
     describe: (async () => ({ count: 1, people: [{ where: 'in the middle', doing: 'waving', wearing: 'a green jacket', holding: '' }], scene: 'a bright room', objects: [], has_text: false })) as (
       signal: AbortSignal,
@@ -195,7 +195,7 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
       const r = await fakes.guard(judged);
       return r instanceof Response ? r : Response.json({ result: { response: r, usage: { prompt_tokens: 3, completion_tokens: 1 } } });
     }
-    const web = fakes.web(url);
+    const web = fakes.web(url, init);
     if (web) return web;
     unexpected.push(url);
     throw new Error('network is off in tests');

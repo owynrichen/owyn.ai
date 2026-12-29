@@ -40,14 +40,14 @@ function host(): HTMLElement {
   return el;
 }
 
-/** A fresh single-use token, or undefined when Turnstile is off or fails (the server then refuses if it's on). */
-export async function getTurnstileToken(): Promise<string | undefined> {
+/** `where`: the element a check that needs a click appears in. A fresh single-use token, or undefined when Turnstile is off or fails (the server then refuses if it's on). */
+export async function getTurnstileToken(where?: HTMLElement): Promise<string | undefined> {
   const { turnstileSiteKey } = await clientConfig();
   if (!turnstileSiteKey) return undefined;
   try {
     const t = await loadApi();
     return await new Promise<string>((resolve, reject) => {
-      const id = t.render(host(), {
+      const id = t.render(where ?? host(), {
         sitekey: turnstileSiteKey,
         appearance: 'interaction-only',
         size: 'flexible',

@@ -326,6 +326,19 @@ export const config = {
     // origins warmed (HEAD) when a visitor starts talking; empty = off
     prewarmOrigins: list(env('HTTP_PREWARM_ORIGINS', 'https://api.cloudflare.com,https://api.elevenlabs.io')),
   },
+  // problem reports filed as public GitHub issues (server/src/reports, docs/architecture/problem-reports.md). Off without a
+  // token; operator = only with BUG_REPORTS_OPERATOR_TOKEN
+  reports: {
+    mode: (['on', 'operator'].includes(env('BUG_REPORTS')) ? env('BUG_REPORTS') : 'off') as 'off' | 'operator' | 'on',
+    // fine-grained, this repository only, Issues read and write
+    token: env('GITHUB_ISSUES_TOKEN'),
+    repo: env('GITHUB_ISSUES_REPO', 'owynrichen/owyn.ai'),
+    operatorToken: env('BUG_REPORTS_OPERATOR_TOKEN'),
+    // tries, refused ones included
+    perIpPerHour: Number(env('BUG_REPORTS_PER_IP_PER_HOUR', '5')),
+    perHour: Number(env('BUG_REPORTS_PER_HOUR', '10')),
+    perDay: Number(env('BUG_REPORTS_PER_DAY', '30')),
+  },
   metrics: {
     // GET /metrics requires `Authorization: Bearer <token>`; empty = /metrics off
     token: env('PROMETHEUS_METRICS_TOKEN'),

@@ -247,6 +247,7 @@ const MANIFEST = {
 let now = 1000;
 let voiceConfig: Record<string, unknown> | undefined;
 let visionOn = false;
+let reportsOn = false;
 let manifestOk = true;
 let models: unknown = [{ name: 'other', bytes: 2_000_000 }];
 let listeners: Array<[EventTarget, string, any, any]> = [];
@@ -277,7 +278,7 @@ beforeEach(() => {
     return m;
   });
   vi.stubGlobal('fetch', async (url: string) => {
-    if (url === '/api/config') return Response.json({ turnstileSiteKey: null, voice: voiceConfig, ...(visionOn ? { vision: true } : {}) });
+    if (url === '/api/config') return Response.json({ turnstileSiteKey: null, voice: voiceConfig, ...(visionOn ? { vision: true } : {}), ...(reportsOn ? { reports: 'on' } : {}) });
     if (url === '/api/models') return Response.json({ models });
     if (url.endsWith('manifest.json')) return manifestOk ? Response.json(MANIFEST) : new Response('', { status: 500 });
     return new Response(new Uint8Array(4));
@@ -817,6 +818,40 @@ describe('server errors and reconnects', () => {
 });
 
 describe('server voice tuning', () => {
+  it('offers problem reports when the server takes them, with the page and the talk filled in', async () => {
+    reportsOn = true;
+    try {
+      await begin('?tier=low');
+      h.session.ev.onMessage({ type: 'transcript.final', text: 'where do you live' });
+      h.session.ev.onMessage({ type: 'reply.text.delta', text: 'Seattle.' });
+      const section = $('report-section') as HTMLDetailsElement;
+      await vi.waitFor(() => expect(section.hidden).toBe(false), WAIT);
+      section.open = true;
+      section.dispatchEvent(new Event('toggle'));
+      await vi.waitFor(() => expect($('report-preview')).toBeTruthy(), WAIT);
+      expect($('report-preview').textContent).toMatch(/tier: high[\s\S]*fps: 60[\s\S]*URL settings: tier=low/);
+      $('report-talk').click();
+      expect($('report-preview').textContent).toContain('You: where do you live\nOwyn (AI): Seattle.');
+    } finally {
+      reportsOn = false;
+    }
+  });
+
+  it('offers no problem reports on the kiosk', async () => {
+    reportsOn = true;
+    voiceConfig = { hangoverMs: 910 };
+    try {
+      await begin('?kiosk=1&debug=1');
+      await vi.waitFor(async () => {
+        await frame(300);
+        expect($('debug').textContent).toContain('hangover 910+');
+      }, WAIT);
+      expect($('report-section').hidden).toBe(true);
+    } finally {
+      reportsOn = false;
+    }
+  });
+
   it("applies /api/config values, and the visitor's own settings win", async () => {
     voiceConfig = { hangoverMs: 900, playerLeadMs: 200, vadNeural: 0 };
     const { store } = await begin('?debug=1');

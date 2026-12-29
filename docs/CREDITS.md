@@ -77,6 +77,7 @@ Which model does what is set by configuration ([tools](architecture/tools.md), [
 | Stock voices `george`, `michael` from [VCTK](https://datashare.ed.ac.uk/handle/10283/3443) | University of Edinburgh (CSTR), via [kyutai/tts-voices](https://huggingface.co/kyutai/tts-voices) | CC BY 4.0 | In the Pocket TTS image ([notice](../deploy/pocket-tts/NOTICE)) |
 | Stock voices `bill_boerst`, `stuart_bell` | [Voice-Zero](https://github.com/OwenTyme/voice-zero), from LibriVox readers | CC0 | Same |
 | Stock voice `marius` | [Unmute Voice Donation Project](https://unmute.sh/voice-donation) | CC0 | Same |
+| [GitHub REST API](https://docs.github.com/en/rest/issues) | GitHub | Commercial service | Files visitors' problem reports as issues ([problem reports](architecture/problem-reports.md)) |
 | [Turnstile](https://developers.cloudflare.com/turnstile/) | Cloudflare | Commercial service | Optional bot check |
 | [SearXNG](https://github.com/searxng/searxng) | SearXNG contributors | AGPL-3.0 (run unmodified) | Web search |
 

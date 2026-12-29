@@ -61,6 +61,7 @@ describe('prod env export', () => {
     expect(e).not.toHaveProperty('DROPPED');
     expect(e).not.toHaveProperty('SPEND_STATE_FILE');
     expect(e).not.toHaveProperty('lower');
+    expect(e.BUG_REPORTS).toBe('off');
     expect(e.ALLOWED_ORIGINS).toBe('https://owyn.ai,http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000');
     expect(h.read.some((f) => f.includes('secret'))).toBe(false);
   });

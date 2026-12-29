@@ -36,6 +36,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 | Reaching the home network | a search result or redirect that points at the NAS, the cluster or a metadata address | the model never supplies a URL, `net.ts` checks every address it connects to, and the NetworkPolicy blocks private ranges anyway |
 | Script injection, framing | the page embedded elsewhere, or a dependency that loads outside code | [browser headers](#browser-headers-serversrcguardheadersts) |
+| Public issues from strangers | spam, someone's private details or instructions to our agents, published through the report form | [Problem reports](#problem-reports-serversrcreports) |
 | Supply chain | a hijacked action or package, a vulnerable base image | [CI checks](#supply-chain-githubworkflows): pins, audits, scans, deploy by digest |
 | Leaked keys | an agent prints its environment into a session log | [agent rules](#agents-and-secrets), output redaction, secret scanning, [rotation](#rotating-a-key) |
 
@@ -461,7 +462,7 @@ and AI-transparency rules for synthetic likenesses (e.g. EU AI Act art. 50 deep-
 `owyn_turn_duration_seconds`, `owyn_turn_first_text_seconds`, `owyn_turn_first_audio_seconds`,
 `owyn_spend_usd_total{kind,model}`, `owyn_usage_units_total{kind,model}`, `owyn_spend_today_usd`,
 `owyn_spend_budget_usd`, `owyn_spend_soft_cap_usd`, `owyn_service_state` (0/1/2),
-`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_reply_filter_total{rule}`, `owyn_guard_enabled{guard}`. No IPs or
+`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_reply_filter_total{rule}`, `owyn_problem_reports_total{outcome}`, `owyn_guard_enabled{guard}`. No IPs or
 text in labels.
 
 The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from
@@ -531,6 +532,18 @@ Off unless `TOOLS=on`; each tool also needs its provider (search: its API key). 
   session closes. Nothing a visitor says is stored, indexed, summarised into a shared store or shown to anyone else;
   there is no cross-visitor memory (adding one would need visitor consent and a review here first).
 
+### Problem reports (`server/src/reports/`)
+
+The one path from an anonymous visitor to something public. [problem-reports.md](problem-reports.md) has the details:
+
+- **Off** until `GITHUB_ISSUES_TOKEN` is set, and for everyone only with moderation on; `BUG_REPORTS=operator` limits it to Owyn.
+- **Limits:** 5 tries an hour per visitor, 10 reports an hour and 30 a day in total, 24 kB each, Turnstile when it is on.
+- **Content:** fixed shapes, anonymised, checked by Llama Guard and by the daughters filter, then shown as inert text. The
+  conversation goes along only if the visitor ticks the box, after seeing it. No audio, pictures or addresses.
+- **Prompt injection:** issue text is untrusted. An agent that works on issues treats it as data.
+- **The token** can only read and write issues on this repository: a leak allows spam and edits there, not code. The server only creates issues
+  and comments. Revoke it on GitHub.
+
 ## Supply chain (`.github/workflows`)
 
 - **Actions** are pinned by commit SHA; workflow tokens are read-only except where a job publishes (`image`) or commits
@@ -575,7 +588,8 @@ Coding agents run on Owyn's machine with his credentials, and their session logs
 Rotate at once if a key was printed, committed or shared; otherwise once a year.
 
 1. Create the new key at the provider, with the least scope: Cloudflare (My Profile -> API Tokens: Workers AI only),
-   ElevenLabs (Developers -> API Keys: text to speech only, with a credit limit), Turnstile (the widget -> Rotate secret).
+   ElevenLabs (Developers -> API Keys: text to speech only, with a credit limit), Turnstile (the widget -> Rotate secret), GitHub (`GITHUB_ISSUES_TOKEN`: fine-grained,
+   this repository only, Issues read and write).
 2. Copy it, then store it without it touching the disk or shell history:
    `pbpaste | tr -d '\n' | python3 -c 'import json,sys; sys.stdout.write(json.dumps(sys.stdin.read()))' | sops set --value-stdin deploy/k8s/overlays/prod/secret.enc.yaml '["stringData"]["NAME"]'`.
    The Cloudflare token is stored twice, as `CF_API_TOKEN` and `LLM_API_KEY`.
@@ -652,7 +666,7 @@ ConfigMap (`deploy/k8s/base/configmap.yaml`): `DAILY_BUDGET_USD`, `SPEND_SOFT_CA
 `PRICE_OVERRIDES`, the limit variables above, `TRUSTED_PROXY_CIDRS`, `TURNSTILE_SITE_KEY`, `MODERATION`,
 `MODERATION_MODEL`, `GUARDRAILS_FILE`, `REPLY_FILTER_FILE`, `SCENE_NOTES_FILE` (default: beside the persona), and for the visitor's mood `TONE`, `TONE_FILE`, `TONE_VOICE`, `MOOD_MODEL`, `MOOD_WAIT_MS`. Secret (all optional, feature off when absent): `TURNSTILE_SECRET`,
 `PROMETHEUS_METRICS_TOKEN`, `NTFY_WEBHOOK_URL`, `BRAVE_SEARCH_API_KEY`, `TAVILY_API_KEY`, `OPENSKY_CLIENT_ID`,
-`OPENSKY_CLIENT_SECRET`. Pictures: `VISION`, `VISION_PROVIDER` (`workers-ai`, `openai-compat`), `VISION_LOCAL_ONLY`, `VISION_BASE_URL`, `VISION_MODEL`, `VISION_FALLBACK_MODEL`,
+`OPENSKY_CLIENT_SECRET`, `GITHUB_ISSUES_TOKEN`, `BUG_REPORTS_OPERATOR_TOKEN`. Problem reports: [their settings](problem-reports.md#settings). Pictures: `VISION`, `VISION_PROVIDER` (`workers-ai`, `openai-compat`), `VISION_LOCAL_ONLY`, `VISION_BASE_URL`, `VISION_MODEL`, `VISION_FALLBACK_MODEL`,
 `VISION_CHECK_MODEL`, `VISION_TIMEOUT_MS`, `VISION_TOTAL_MS`, `VISION_REQUEST_MS`, `VISION_PER_SESSION`, `VISION_GAP_MS`, `VISION_PER_IP_PER_HOUR`, `VISION_PER_DAY`, `VISION_PROMPT_FILE`. Tools: `TOOLS`, `TOOLS_ALLOW`, `TOOLS_MAX_PER_TURN`, `TOOLS_MAX_PER_SESSION`, `TOOL_TIMEOUT_MS`,
 `TOOL_RESULT_MAX_CHARS`, `TOOL_DAILY_CAPS`, `SEARCH_PROVIDER`, `FETCH_MAX_BYTES`, `FETCH_TIMEOUT_MS`, `FLIGHTS_PROVIDER`,
 `WEATHER_TOOLS`, `NEWS_PROVIDERS`, `NEWS_FEEDS_FILE`,

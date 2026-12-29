@@ -37,6 +37,8 @@ Live at <https://owyn.ai>.
 **Safety and running it**
 - Guardrails, input and per-sentence output moderation, a daily spend cap (text-only, then closed), rate limits and
   optional Turnstile ([security](docs/architecture/security.md)).
+- "Report a problem" in the hidden panel files a cleaned, moderated public GitHub issue; off until its token is set
+  ([problem reports](docs/architecture/problem-reports.md)).
 - A kiosk shell for the installation box: Chromium under cage, watchdog, offline screen, opening hours
   ([kiosk](docs/architecture/kiosk.md)).
 
@@ -160,6 +162,7 @@ data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CRE
 | [docs/architecture/client.md](docs/architecture/client.md) | The page: voice, face, camera, settings, rendering |
 | [docs/architecture/settings.md](docs/architecture/settings.md) | Every client setting (generated) |
 | [docs/architecture/security.md](docs/architecture/security.md) | Threats, limits, moderation, privacy, review findings, key rotation, monthly checklist |
+| [docs/architecture/problem-reports.md](docs/architecture/problem-reports.md) | Visitors' problem reports, filed as public GitHub issues |
 | [docs/architecture/tts.md](docs/architecture/tts.md) | Speech output and the self-hosted fallback voice |
 | [docs/architecture/tools.md](docs/architecture/tools.md) | Tool calling, search, weather, flights |
 | [docs/architecture/knowledge.md](docs/architecture/knowledge.md) | Retrieval over Owyn's writing |

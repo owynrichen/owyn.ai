@@ -113,7 +113,8 @@ Render locally: `kubectl kustomize deploy/k8s/base`; the prod overlay needs
 
 Secret `owyn-ai-secrets` (`deploy/k8s/overlays/prod/secret.enc.yaml`, SOPS + age, decrypted by KSOPS in Argo CD's
 repo-server): `ELEVENLABS_API_KEY`, `CF_API_TOKEN`, `LLM_API_KEY`, and optional keys whose features stay off while
-absent: `PROMETHEUS_METRICS_TOKEN` (set), `TURNSTILE_SECRET`, `NTFY_WEBHOOK_URL` ([security.md](security.md)). Changing one:
+absent: `PROMETHEUS_METRICS_TOKEN` (set), `TURNSTILE_SECRET`, `NTFY_WEBHOOK_URL` ([security.md](security.md)),
+`GITHUB_ISSUES_TOKEN` and `BUG_REPORTS_OPERATOR_TOKEN` ([problem-reports.md](problem-reports.md#turning-it-on)). Changing one:
 [rotating a key](security.md#rotating-a-key). `.sops.yaml` uses the same age key as wiz-war;
 Argo CD's KSOPS install and the `argocd/sops-age` key are cluster-wide (in the `argocd` namespace), so nothing more
 is needed in Argo CD.
@@ -139,7 +140,7 @@ npm run dev                          # Vite on :5173, proxies /api and /ws
 `scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only and masks secrets in the output, and `scripts/prod-env.ts`
 rebuilds every non-secret value from the base ConfigMap plus the prod overlay's patches (STT, moderation, tools,
 latency knobs...), with local tweaks: the persona from the overlay file, no spend file, localhost origins, a higher
-hourly turn cap. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
+hourly turn cap, problem reports off. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
 breaks speech-to-text.
 
 ## Persona

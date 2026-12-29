@@ -27,6 +27,9 @@ data:
   MODERATION: 'on'
   # Turnstile site key (public); also needs TURNSTILE_SECRET in the Secret. Empty = off.
   TURNSTILE_SITE_KEY: ''
+  # problem reports filed as public GitHub issues: on | operator (needs BUG_REPORTS_OPERATOR_TOKEN) | off. Stays off
+  # until GITHUB_ISSUES_TOKEN is in the Secret
+  BUG_REPORTS: 'on'
   # Cf-Connecting-Ip is believed only from these hops (the cloudflared host, as Traefik sees it); empty = trusted from
   # anyone and the server warns. Overlays set it.
   TRUSTED_PROXY_CIDRS: ''

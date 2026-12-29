@@ -27,6 +27,9 @@ const local = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localho
 env.ALLOWED_ORIGINS = [...new Set([...(env.ALLOWED_ORIGINS ?? '').split(',').filter(Boolean), ...local])].join(',');
 env.TURNS_PER_IP_PER_HOUR = process.env.TURNS_PER_IP_PER_HOUR ?? '600';
 
+// a local run must not open public issues
+env.BUG_REPORTS = process.env.BUG_REPORTS ?? 'off';
+
 // evals without speech: SPEND_SOFT_CAP_FRACTION=0 npm run server:prod answers in text only
 if (process.env.SPEND_SOFT_CAP_FRACTION) env.SPEND_SOFT_CAP_FRACTION = process.env.SPEND_SOFT_CAP_FRACTION;
 

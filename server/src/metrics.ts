@@ -105,7 +105,7 @@ export function createMetrics() {
       new Counter('owyn_speculation_total', 'Speculative LLM starts on an eager end of turn, by outcome (committed, resumed, mismatch, dropped, capped)'),
     ),
     speculationWasted: registry.add(new Counter('owyn_speculation_wasted_units_total', 'Metered units (tokens) spent on dropped speculations, by kind and model')),
-    moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output, picture) and verdict')),
+    moderation: registry.add(new Counter('owyn_moderation_total', 'Moderation checks by stage (input, output, picture, report) and verdict')),
     replyFilter: registry.add(
       new Counter('owyn_reply_filter_total', 'Reply sentences replaced by the fixed filter (server/src/guard/reply-filter.ts), by rule. Never what was said'),
     ),
@@ -132,6 +132,9 @@ export function createMetrics() {
     toolSeconds: registry.add(new Histogram('owyn_tool_seconds', 'Tool call duration (ok, error, timeout), by tool', STAGE_SECONDS)),
     vision: registry.add(
       new Counter('owyn_vision_total', 'Picture requests and pictures by outcome (server/src/vision/look.ts): requested, answered, or why not. Never what was in one'),
+    ),
+    problemReports: registry.add(
+      new Counter('owyn_problem_reports_total', 'Problem reports by outcome (filed, duplicate, queued, failed, or why one was refused). Never what was in one'),
     ),
     sttSeconds: registry.add(new Histogram('owyn_stt_duration_seconds', 'Time from audio.end to the final transcript', SECONDS)),
   };

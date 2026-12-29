@@ -718,3 +718,14 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Rules, not a clip, as the base**: the CC0 idles loop every 2 to 4 s and never shift weight or turn the chest. Clips stay opt-in.
 - **The head follows the chest's place but not its turn**, so eye contact holds; the limit is the 25 degrees the neck is tested to.
 - **The shoulders' rest shape is unchanged**: it is tied to the approved suit. Raising the joint is the next step if Owyn asks.
+
+## 2026-12-28: problem reports as public GitHub issues (owyn-clh.12)
+
+- The design is wiz-war's (`docs/architecture/problem-reports.md` and `githubIssues.ts` there), with what its two security reviews
+  found built in: every client value anonymised, issue references defused, guesses of the code limited.
+- No report store, admin viewer or screenshots: this site promises to keep nothing of a visitor's, and a screenshot could show
+  the camera window. The issue is the only record, so nothing is held back privately and the form says it is all public.
+- Reports for everyone need moderation, and what can't be checked isn't published. The conversation is opt-in, text only.
+- A fine-grained token rather than a GitHub App: one secret, one permission, one repository. Issues then appear under Owyn's
+  name, so each says a visitor wrote it.
+- Retries and dedupe are in memory: a restart may lose a waiting report, which is cheaper than storing visitors' words.

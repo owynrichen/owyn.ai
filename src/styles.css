@@ -144,3 +144,14 @@ a.intro-note { min-height: 32px; display: inline-flex; align-items: center; }
   .look-shot { grid-column: 1; grid-row: 1 / span 5; align-self: start; }
   .look-shot img { max-width: 45vw; max-height: 62dvh; }
 }
+
+/* Report a problem (src/report/form.ts), in the hidden panel */
+.report[hidden] { display: none; }
+.report > summary { font-weight: 600; }
+.report-form { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; color: var(--ink); }
+.report-form p { margin: 0; }
+.report-form textarea, .report-form input[type='password'] { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.report-check { display: flex; gap: 8px; align-items: flex-start; }
+.report-form pre { margin: 6px 0 0; max-height: 180px; overflow: auto; font: 11px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.report-form a { color: inherit; }
+.report-form :focus-visible { outline: 2px solid #9cf; outline-offset: 2px; }

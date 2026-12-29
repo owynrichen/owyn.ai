@@ -110,6 +110,7 @@ jobs:
           platforms: linux/amd64
           load: true
           tags: owyn-ai:scan
+          build-args: BUILD_SHA=${{ steps.sha.outputs.short }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - run: scripts/install-scanner.sh trivy
@@ -126,6 +127,7 @@ jobs:
           tags: |
             ghcr.io/owynrichen/owyn.ai:${{ steps.sha.outputs.short }}
             ghcr.io/owynrichen/owyn.ai:main
+          build-args: BUILD_SHA=${{ steps.sha.outputs.short }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

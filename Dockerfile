@@ -15,7 +15,9 @@ COPY server server
 COPY config config
 COPY data/knowledge/index.json data/knowledge/index.json
 COPY public public
-RUN npm run build \
+# the commit, for problem reports (src/report); CI sets it
+ARG BUILD_SHA=unknown
+RUN BUILD_SHA=$BUILD_SHA npm run build \
   && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
 FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214

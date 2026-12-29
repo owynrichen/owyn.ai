@@ -39,6 +39,7 @@ import { replyGuesses } from './vision/description.ts';
 import { decodePicture } from './vision/jpeg.ts';
 import { LINES, loadPrompts, look, type Prompts } from './vision/look.ts';
 import { lookRequest } from './vision/phrases.ts';
+import { createReports } from './reports/index.ts';
 import { configureHttp, prewarm } from './http.ts';
 import { loadManifest, serveStatic } from './static.ts';
 import { listModels } from './models.ts';
@@ -84,7 +85,7 @@ installProcessGuards(contain, () => serving);
 const limiter = new Limiter(config.limits);
 const messageLimiter = new MessageLimiter(config.messageRates, config.limits.sessionsPerIp);
 const looksPerIp = new HourlyCap(config.vision.perIpPerHour);
-setInterval(() => (limiter.sweep(), messageLimiter.sweep(), looksPerIp.sweep()), 300_000).unref();
+setInterval(() => (limiter.sweep(), messageLimiter.sweep(), looksPerIp.sweep(), reports.sweep()), 300_000).unref();
 const spend = new SpendMeter({
   dailyBudgetUsd: config.spend.dailyBudgetUsd,
   softCapFraction: config.spend.softCapFraction,
@@ -206,6 +207,37 @@ const vision = visionPrompts && eyes.vision;
 console.log(`vision: ${eyes.note}`);
 const looksToday = () => spend.breakdown.units['tool:vision'] ?? 0;
 
+const reports = createReports(config.reports, {
+  originAllowed,
+  visitor: (req) => {
+    const { ip } = clientIp(req.headers, req.socket.remoteAddress, config.trustedProxyCidrs);
+    return { ip, key: limitKey(ip) };
+  },
+  bearerOk,
+  challenge: turnstileOn ? async (token, ip) => (await verifyTurnstile(config.turnstile.secret, token, ip)).ok : null,
+  safe: moderator
+    ? async (text) => {
+        const v = await moderator.check([{ role: 'user', content: text }], (u) => {
+          meter('llm_in', moderator.model, u.inputTokens);
+          meter('llm_out', moderator.model, u.outputTokens);
+        });
+        const verdict = v.error ? 'error' : v.safe ? 'safe' : 'unsafe';
+        metrics.moderation.inc({ stage: 'report', verdict });
+        return verdict;
+      }
+    : null,
+  isPrivate: () => {
+    const screen = replyFilter.forTurn('');
+    // "your daughter" from a visitor is his; each line ends, so a hit doesn't carry into the next
+    return (line) => !!screen.check(`${line.replace(/^(?:Visitor|Owyn \(AI\)): /, '').replace(/\byour\b/gi, 'my')}.`);
+  },
+  open: () => spend.state !== 'closed',
+  usedToday: () => spend.breakdown.units['tool:problem_report'] ?? 0,
+  take: () => meter('tool', 'problem_report', 1),
+  count: (outcome) => metrics.problemReports.inc({ outcome }),
+});
+console.log(`problem reports: ${reports.note}`);
+
 metrics.registry.add(new Gauge('owyn_sessions_active', 'Open sessions', () => [[{}, limiter.activeSessions]]));
 metrics.registry.add(new Gauge('owyn_spend_today_usd', "Estimated spend so far today (UTC), persisted across restarts", () => [[{}, spend.spentUsd]]));
 metrics.registry.add(new Gauge('owyn_spend_budget_usd', 'Daily budget (hard cap)', () => [[{}, spend.budgetUsd], ]));
@@ -219,6 +251,7 @@ metrics.registry.add(
     [{ guard: 'spend_persistence' }, config.spend.stateFile ? 1 : 0],
     [{ guard: 'tools' }, tools ? 1 : 0],
     [{ guard: 'vision' }, vision ? 1 : 0],
+    [{ guard: 'problem_reports' }, reports.mode === 'off' ? 0 : 1],
   ]),
 );
 
@@ -242,10 +275,11 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   }
   if (path === '/api/config') {
     // public, non-secret client config
-    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: shownState(spend.state), voice: config.voice, ...(vision ? { vision: true } : {}) };
+    const body = { turnstileSiteKey: turnstileOn ? config.turnstile.siteKey : null, serviceState: shownState(spend.state), voice: config.voice, ...(vision ? { vision: true } : {}), ...(reports.mode === 'off' ? {} : { reports: reports.mode }) };
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(body));
     return;
   }
+  if (path === '/api/reports') return reports.handle(req, res);
   if (path === '/api/models') {
     const models = await listModels(modelDirs);
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ models }));

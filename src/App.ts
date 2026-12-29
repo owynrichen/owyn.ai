@@ -16,7 +16,7 @@ import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
-import { allowPictures, listCommands, onRevealGesture, renderShell, setPanel, showYourData, toast } from './ui';
+import { allowPictures, allowReports, listCommands, onRevealGesture, renderShell, setPanel, showYourData, toast } from './ui';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
 import { getWind, setHairLook, setReducedMotion, setWind, WIND_PRESETS } from './hair';
 import { HAIR_LOOK, type HairLook } from './hairlook';
@@ -31,6 +31,7 @@ import { loadPreset, presetForRoom } from './scenedebug/preset';
 import { poseFor } from './pose';
 import { chooseWear, SLOTS, type Wear, framingOf } from './wardrobe';
 import { chooseLayers, LAYER_KEYS } from './layers';
+import { heard } from './report/diagnostics';
 
 export type Metrics = {
   state: ConvState;
@@ -453,6 +454,7 @@ export function initApp(root: HTMLElement) {
           if (speechEndAt) metrics.turn.transcript ||= performance.now();
           fillers.transcript(m.text);
           avatar.expressions.visitorSaid(m.text);
+          heard('visitor', m.text);
           if (m.text) ui.caption.innerHTML = `<span class="you"></span>`;
           ui.caption.querySelector('.you')?.append(m.text);
           break;
@@ -497,6 +499,7 @@ export function initApp(root: HTMLElement) {
           if (speechEndAt) metrics.turn.firstText ||= performance.now();
           if (!ui.caption.querySelector('.owyn')) ui.caption.append(Object.assign(document.createElement('span'), { className: 'owyn' }));
           ui.caption.querySelector('.owyn')!.append(m.text);
+          heard('owyn', m.text);
           avatar.expressions.replyDelta(m.text);
           avatar.gestures.say(m.text);
           break;
@@ -572,8 +575,9 @@ export function initApp(root: HTMLElement) {
   }
   const VOICE_KEYS = ['hangover', 'extend', 'pause', 'vadprob', 'bargeprob', 'bargems', 'vad', 'lead', 'fillers', 'fillerHint', 'fillerLong', 'lipProfile', 'lipAhead', 'lipAttack', 'lipRelease', 'lipJaw', 'lipEnv', 'lipGain', 'lipSmooth', 'lipLips', 'lipAsym', 'lipVary', 'lipRefine', 'lipProsody', 'lipLatency'];
   for (const k of VOICE_KEYS) store.on(k, applyVoice);
-  void clientConfig().then(({ voice: t = {}, vision }) => {
+  void clientConfig().then(({ voice: t = {}, vision, reports }) => {
     if (vision && canLook) startLooking();
+    if (reports && !device.kiosk) offerReports(reports);
     serverVoice = t;
     applyVoice();
     menu?.sync();
@@ -640,6 +644,7 @@ export function initApp(root: HTMLElement) {
     ui.caption.textContent = '';
     ui.log.textContent = '';
     if (session.send({ type: 'text.input', text })) {
+      heard('visitor', text);
       serverBusy = true;
       speechEndAt = 0;
       ui.input.value = '';
@@ -920,6 +925,22 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv, __owynMirror: avatar.mirror }); // checks inject face boxes, bench the env
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
+
+  // problem reports (src/report): the form loads when its section is first opened
+  function offerReports(access: 'on' | 'operator') {
+    allowReports(ui);
+    let form: Promise<unknown> | null = null;
+    ui.reportSection.addEventListener('toggle', () => {
+      if (!ui.reportSection.open) return;
+      form ??= import('./report/form')
+        .then((m) => m.mountReportForm(ui.reportHost, { operator: access === 'operator', store, app: reportState }))
+        .catch(() => {
+          form = null;
+          toast(ui, "The report form couldn't be loaded. Try again?");
+        });
+    });
+  }
+  const reportState = () => ({ tier: avatar.tier(), fps: String(Math.min(999, Math.round(avatar.stats().fps))), head: wantHead(), scene: room ?? store.str('scene') ?? 'default', outfit: wear().outfit, state, mic: voice.mode, camera: camera.active ? 'on' : 'off', connected: connected ? 'yes' : 'no' });
 
   function startLooking() {
     allowPictures();

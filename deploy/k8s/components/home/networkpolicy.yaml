@@ -67,7 +67,7 @@ spec:
         - port: 8080
           protocol: TCP
     # HTTPS to the public internet only (ElevenLabs, Cloudflare Workers AI, Turnstile siteverify at
-    # challenges.cloudflare.com). NetworkPolicy can't match hostnames, so
+    # challenges.cloudflare.com, api.github.com for problem reports). NetworkPolicy can't match hostnames, so
     # private, link-local and CGNAT ranges stay blocked. A LAN LLM (e.g. the art PC running an OpenAI-compatible
     # server) will need its own rule here: an ipBlock with its /32 and port.
     - to:

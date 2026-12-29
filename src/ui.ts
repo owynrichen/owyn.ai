@@ -66,6 +66,10 @@ export function renderShell(root: HTMLElement) {
         <summary>Settings</summary>
         <div id="settings-host"></div>
       </details>
+      <details id="report-section" class="about report" hidden>
+        <summary>Report a problem</summary>
+        <div id="report-host"></div>
+      </details>
       <details id="about-section" class="about">
         <summary>About</summary>
         <h3>Voice commands</h3>
@@ -92,6 +96,8 @@ export function renderShell(root: HTMLElement) {
             their own terms.</li>
           </ul>
         </section>
+        <p data-reports hidden>"Report a problem" posts what you write, with technical details of this page, as a public issue on GitHub.
+        What you and Owyn just said goes along only if you tick the box for it. The form shows everything before it is sent.</p>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
         <p>Lighting environments and rooms from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</p>
@@ -132,6 +138,8 @@ export function renderShell(root: HTMLElement) {
     cameraHelp: $('camera-help'),
     attractToggle: $<HTMLInputElement>('attract-toggle'),
     calibrateBtn: $<HTMLButtonElement>('calibrate-btn'),
+    reportSection: $<HTMLDetailsElement>('report-section'),
+    reportHost: $('report-host'),
     aboutSection: $<HTMLDetailsElement>('about-section'),
     yourData: $('your-data'),
     settingsSection: $<HTMLDetailsElement>('settings-section'),
@@ -148,6 +156,12 @@ export type Shell = ReturnType<typeof renderShell>;
 /** Pictures can be sent ("what do you see?"): the button, "Your data" and the texts that say so, here and in the AI label's panel. */
 export function allowPictures() {
   for (const el of document.querySelectorAll<HTMLElement>('[data-pictures]')) el.hidden = el.dataset.pictures === 'off';
+}
+
+/** Problems can be reported: the panel's section and the About text that says what is sent. */
+export function allowReports(ui: Shell) {
+  ui.reportSection.hidden = false;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-reports]')) el.hidden = false;
 }
 
 /** Opens the panel at "Your data" (#your-data). */
