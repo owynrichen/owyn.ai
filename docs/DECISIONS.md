@@ -797,3 +797,10 @@ after four minutes.
 - **No physics library:** 0.7 to 1.2 MB for a phone, and tying cloth to skinned garments would still be ours to write.
 - **Gravity only counts as far as a garment is tipped from how it was drawn,** so switching cloth on doesn't make clothes sag.
 - **Off by default** until Owyn has seen it and a real phone has been timed.
+
+## 2026-12-29: ordinary photos are no longer "too dark" (owyn-5v7.48)
+
+- The light check asks whether **anything** in a picture is clear, not whether most of it is. A plain wall or dark skin says nothing about the light. That took refusals of FHIBE's ordinary photos from 53% to 0.2%, even
+  across skin tones, with the settings chosen on other pictures.
+- Someone dark against a bright window passes that check, so **dark shapes without detail in front of something burnt out are covered**, not refused. The price is more hidden clothes (owyn-5v7.49).
+- One new picture in 8,748 still counts as a miss: someone who is a flat grey patch in the glare. The settings stay, because changing them for a face nobody can see would have used up another unseen set.

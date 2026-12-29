@@ -36,8 +36,8 @@ async function open(): Promise<{ page: Page; requests: string[] }> {
     const c = document.createElement('canvas');
     c.width = 1280; c.height = 720;
     const g = c.getContext('2d');
-    // a wall lit from one side: a plain one is refused as too dark
-    const wall = g.createLinearGradient(0, 0, 1280, 0); wall.addColorStop(0, '#445'); wall.addColorStop(1, '#ccd'); g.fillStyle = wall; g.fillRect(0, 0, 1280, 720);
+    // in front of a plain wall
+    g.fillStyle = '#89a'; g.fillRect(0, 0, 1280, 720);
     g.drawImage(face, 400, 100, 480, 360);
     Object.assign(window, { frame: c, cover: new FaceCover({ enabled: true, timeoutMs: 30000 }) });
   })()`);
@@ -61,9 +61,9 @@ describe('covering faces', () => {
       const spread = (g, x, y, s) => { const d = g.getImageData(x, y, s, s).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return hi - lo; };
       const face = spread(await pixels(), 238, 90, 36);
       const ms = pic.ms, by = pic.areas.map((a) => a.by);
-      const shirt = spread(await pixels(), 215, 145, 30);
-      await pic.cover(230 / 512, 160 / 288);
-      const tapped = spread(await pixels(), 215, 145, 30);
+      const shirt = spread(await pixels(), 165, 145, 30);
+      await pic.cover(180 / 512, 160 / 288);
+      const tapped = spread(await pixels(), 165, 145, 30);
       const shown = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
       const sent = pic.approve(img.src);
       return { face, shirt, tapped, by, ms, width: pic.width, height: pic.height, same: shown.length === sent.length && shown.every((b, i) => b === sent[i]), bytes: sent.length, all: [...sent], state: cover.state };

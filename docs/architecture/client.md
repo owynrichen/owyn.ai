@@ -861,13 +861,14 @@ flowchart LR
   w --> y[YuNet: 320 and 1280 px]
   w --> e[both again with the light evened out, parts too; YuNet also sideways]
   w --> n[both with far lower scores, brightness stretched: everywhere in parts, and closer under each clear face]
+  w --> s[dark shapes without detail in front of something burnt out]
   w --> p[person outline: the whole head of anyone without a clearly found face]
-  b & y & e & n & p --> f[flat fill, 40% bigger than the face and a fifth higher, overlapping finds joined]
+  b & y & e & n & s & p --> f[flat fill, 40% bigger than the face and a fifth higher, overlapping finds joined]
   f --> j[512 px JPEG, metadata stripped]
-  j --> s[CoveredPicture: preview URL and approve]
+  j --> c[CoveredPicture: preview URL and approve]
 ```
 
-A picture with too little contrast for its noise, burnt out or full of glare is [too dark to check](vision-spec.md#too-dark-to-check): the worker refuses it before looking for faces.
+A picture in which nothing has clear contrast, or no more than its grain explains, is [too dark to check](vision-spec.md#too-dark-to-check): the worker refuses it before looking for faces.
 
 ```ts
 const cover = new FaceCover({ enabled: settings.bool('vision') });
@@ -888,7 +889,7 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
 - **Fill**: the area's average colour, solid over the face plus 40% (and a fifth more on top); the soft rim starts outside that. The average does give away a rough skin or clothing colour.
 - **Files** (`public/vision/`, loaded only by `load()`): YuNet 230 KB (MIT) on the onnxruntime WASM the voice detector uses, MediaPipe's selfie segmenter 250 KB
   (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
-- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `detectors.ts` or a model.
+- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `light.ts`, `detectors.ts` or a model.
 
 ### What do you see? (`src/vision/look.ts`)
 
@@ -933,7 +934,7 @@ Nothing is stored or logged. To try it, run a server with `VISION=on` on your ow
 
 With the `vision` setting on, the camera debug window has a "what would be sent" panel (`src/camera/cover-panel.ts`, owyn-5v7.39): the JPEG `FaceCover`
 made from the current frame, shown as it would be sent (not mirrored like the feed above it), with what was covered outlined by kind: face found, face
-the camera tracked in the last second, whole head (from the person outline, for anyone without a clearly found face) and tapped spot. The person
+the camera tracked in the last second, whole head (from the person outline, for anyone without a clearly found face), possible face, dark shape against the light, and tapped spot. The person
 outline itself isn't drawn: the public API only gives the areas covered. Below: detector state, size, find-and-cover and total time, or why there is no
 picture ("too dark" included). If the detectors fail there is no picture and only "take" loads them again.
 

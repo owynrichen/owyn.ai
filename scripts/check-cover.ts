@@ -7,13 +7,13 @@
 // SPLIT=light (or light-held; both have been used for tuning) tries every kind of bad light, with one and two people.
 // SPLIT=pairs-1 (then pairs-2, pairs-3; each once) does so on new people, and two people in ordinary light as well;
 // SPLIT=pairs,tune,held,light,light-held is the same for tuning, real people included. HARD=1: only those seen from the
-// side or with a mask. Exits 1 above the release threshold, overall or for a group.
+// side or with a mask. PAGES: how many at once. Exits 1 above the release threshold, overall or for a group.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import type { Box } from '../src/vision/boxes.ts';
-import { bigEnough, casesFor, clearlyOver, lightCases, LIMIT, missed, random, rates, table, type Case, type Picture, type Row, type Truth } from '../tools/vision/score.ts';
+import { bigEnough, casesFor, clearlyOver, lightCases, LIMIT, missed, plainCases, random, rates, table, type Case, type Picture, type Row, type Truth } from '../tools/vision/score.ts';
 
 const [folder, perPicture = '4', out] = process.argv.slice(2);
 if (!folder) throw new Error('usage: check-cover.ts <folder> [frames per picture] [out.md]');
@@ -41,7 +41,7 @@ async function open(): Promise<Page> {
   await page.evaluate(`import('/scripts/check-cover-page.ts').then(async (m) => { globalThis.m = m; await m.start(); })`);
   return page;
 }
-const pages = await Promise.all(Array.from({ length: Math.max(1, Math.floor(cpus().length / 2) - 1) }, open));
+const pages = await Promise.all(Array.from({ length: Number(process.env.PAGES ?? Math.max(1, Math.floor(cpus().length / 2) - 1)) }, open));
 
 /** The face in the clean picture; the ones the reference got wrong were boxed by hand (truth-fixes.json). */
 async function truthOf(page: Page, p: Picture, url: string): Promise<Truth> {
@@ -59,6 +59,8 @@ const results: Result[] = [];
 /** the misses of a tuning run, for scripts of one's own */
 const misses: object[] = [];
 const noFace: string[] = [];
+/** frames left out, because cutting the person out took the face away */
+let cutAway = 0;
 /** pictures already looked at, for a second person */
 const seen: Array<{ p: Picture; url: string; t: Truth }> = [];
 let next = 0;
@@ -79,12 +81,17 @@ await Promise.all(pages.map(async (page) => {
     const chosen = light ? [undefined, ...(other ? (['beside', 'in front'] as const) : [])].flatMap((second) => {
         const cases = lightCases(pick, Number(perPicture) / 2, second);
         const ordinary = pairs ? lightCases(pick, second === 'in front' ? 2 : 1, second).map((k): Case => ({ ...k, effect: 'none', light: undefined })) : [];
-        return [...cases, ...ordinary];
+        return [...cases, ...ordinary, ...(pairs ? plainCases(pick, second) : [])];
       }) : fhibe
       ? (['none', 'dark', 'backlit'] as const).map((effect): Case => ({ ...cases[0]!, effect }))
       : Array.from({ length: Number(perPicture) * (p.set === 'mste' ? 2 : 1) }, () => cases.splice(Math.floor(pick() * cases.length), 1)[0]!);
     for (const k of chosen) {
-      const r = (await page.evaluate(`m.run(${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)}, ${JSON.stringify(k.second && other) ?? 'undefined'}, ${pairs})`)) as { areas: Box[]; people: Array<{ face: Box; points: number[]; behind: Box | null }>; ms: number; refused: boolean; hidden: Result['hidden'] };
+      const args = `${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)}, ${JSON.stringify(k.second && other) ?? 'undefined'}`;
+      if (!(await page.evaluate(`m.usable(${args})`))) {
+        cutAway++;
+        continue;
+      }
+      const r = (await page.evaluate(`m.run(${args}, ${pairs || (fhibe && k.effect !== 'none')})`)) as { areas: Box[]; people: Array<{ face: Box; points: number[]; behind: Box | null }>; ms: number; refused: boolean; hidden: Result['hidden'] };
       const bad = r.people.filter((q) => missed(q.face, q.points, r.areas, q.behind, t.skin));
       if (bad.length && !fhibe) misses.push({ file: p.file, other: k.second && other!.p.file, refused: r.refused, ...k, bad, people: r.people, areas: r.areas });
       results.push({ ...k, p, person: p.person, missed: bad.length > 0, refused: r.refused, ms: r.ms, hidden: r.hidden });
@@ -115,7 +122,7 @@ const checks: Array<[string, Row[]]> = light ? (['alone', 'beside', 'in front'] 
   const rs = results.filter((r) => (r.second ?? 'alone') === second);
   if (pairs) return ['Bad', 'Ordinary'].flatMap((of): Array<[string, Row[]]> => {
     const some = rs.filter((r) => (r.effect === 'none') === (of === 'Ordinary'));
-    return [[`${of} light, ${second}`, rates(some, () => 'all')], [`${of} light, ${second}: kind`, rates(some, (r) => r.effect)], [`${of} light, ${second}: skin`, rates(some, skin)]];
+    return [[`${of} light, ${second}`, rates(some, () => 'all')], [`${of} light, ${second}: kind`, rates(some, (r) => [r.light?.window ? 'against a window' : r.effect === 'none' ? 'ordinary' : r.effect, r.backdrop === 'wall' ? 'plain wall' : r.backdrop === 'close' ? 'close-up' : r.size ? 'in a room' : 'as taken'].join(', '))], [`${of} light, ${second}: skin`, rates(some, skin)]];
   });
   return [[`Bad light, ${second}`, rates(rs, () => 'all')], [`Bad light, ${second}: kind`, rates(rs, (r) => r.effect)], [`Bad light, ${second}: skin`, rates(rs, skin)]];
 }) : fhibe ? [
@@ -148,7 +155,7 @@ const share = (rs: Result[], of: 'clothes' | 'rest') => `${((100 * rs.reduce((n,
 const hidden = (name: string, rs: Result[]) => `| ${name} | ${share(rs, 'clothes')} | ${share(rs, 'rest')} |`;
 if (!fhibe && !light) lines.push(`Covered without need\n\n| Pictures | Clothes | Everything but the head |\n| --- | --- | --- |\n${[hidden('as taken, real', real.filter((r) => !r.size)), hidden('as taken, generated', made.filter((r) => !r.size)), hidden('small in a room', results.filter((r) => r.size))].join('\n')}`);
 if (pairs) lines.push('Refused pictures were not looked at any further, so nothing in them counts as missed.', `Covered without need\n\n| Pictures | Clothes | Everything but the head |\n| --- | --- | --- |\n${[hidden('one person, ordinary light', results.filter((r) => r.effect === 'none' && !r.second && !r.refused)), hidden('one person, bad light', results.filter((r) => r.effect !== 'none' && !r.second && !r.refused))].join('\n')}`);
-lines.push(`${results.length} frames; median ${Math.round(ms[ms.length >> 1]!)} ms with ${pages.length} at once; no reference face in ${noFace.length}`);
+lines.push(`${results.length} frames; median ${Math.round(ms[ms.length >> 1]!)} ms with ${pages.length} at once; no reference face in ${noFace.length}; ${cutAway} left out, no face left after cutting out`);
 console.log(lines.join('\n\n'));
 if (out) writeFileSync(out, lines.join('\n\n') + '\n');
 if (!fhibe) writeFileSync(`${folder}/missed.json`, JSON.stringify(misses));

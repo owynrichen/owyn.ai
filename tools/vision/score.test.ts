@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bigEnough, casesFor, clearlyOver, hidden, interval, lightCases, missed, random, rates, SIZES, table } from './score.ts';
+import { bigEnough, casesFor, clearlyOver, hidden, interval, lightCases, missed, plainCases, random, rates, SIZES, table } from './score.ts';
 
 const face = { x: 100, y: 100, w: 40, h: 50 };
 const points = [112, 118, 128, 118, 120, 130, 113, 140, 127, 140];
@@ -34,6 +34,14 @@ describe('scoring covered faces', () => {
     expect(c.every((k) => k.light!.gain > 0.03 && k.light!.gain < 1.05 && !k.second)).toBe(true);
     expect(lightCases(random(1), 20)).toEqual(c);
     expect(lightCases(random(1), 5, 'beside').every((k) => k.second === 'beside' && k.size >= 56)).toBe(true);
+  });
+
+  it('puts people in front of a plain wall and a window, and one alone up close', () => {
+    const alone = plainCases(random(3));
+    expect(alone.map((k) => [k.backdrop, k.effect === 'none', !!k.light?.window])).toEqual([['wall', true, false], ['wall', false, true], ['close', true, false], ['close', false, false]]);
+    expect(alone.every((k) => (k.effect === 'none') === !k.light)).toBe(true);
+    expect(plainCases(random(3))).toEqual(alone);
+    expect(plainCases(random(3), 'beside').map((k) => [k.backdrop, k.second])).toEqual([['wall', 'beside'], ['wall', 'beside']]);
   });
 
   it('counts only the skin inside a drawn outline', () => {

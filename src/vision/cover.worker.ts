@@ -8,7 +8,7 @@ import type { Box } from './boxes';
 import { clampBox, iou } from './boxes';
 import { loadDetectors, type Detectors } from './detectors';
 import { cover } from './fill';
-import { findAreas, findFaces, SCORES, shrink, type Area } from './find';
+import { findAreas, findFaces, lightOf, SCORES, shrink, type Area } from './find';
 import { bareJpeg } from './jpeg';
 import { tooDark } from './light';
 
@@ -114,8 +114,9 @@ async function handle(m: CoverIn) {
     const c = canvasOf(m.bitmap);
     if (!detectors) throw new Error('not ready');
     if (!c.width || !c.height) throw new Error('empty picture');
-    if (tooDark(c)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
-    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })));
+    const light = lightOf(c);
+    if (tooDark(light)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
+    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })), undefined, light);
     coverAll(c, areas);
     covered = c;
     return post(m.id, t0);

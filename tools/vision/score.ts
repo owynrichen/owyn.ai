@@ -9,12 +9,12 @@ export const EFFECTS = ['none', 'dark', 'backlit', 'blur', 'mask', 'sunglasses',
 export type Effect = (typeof EFFECTS)[number];
 /** Made-up bad light: everything times `gain`, plus noise; `flare` 0..1 is a bright window at `at` (0..1), `haze` its glow over everything.
  * What a camera then does: `boost` brightens it all, noise included, and `smooth` blurs the noise away (px). */
-export type Light = { gain: number; noise: number; flare: number; haze: number; at: [number, number]; boost?: number; smooth?: number };
+export type Light = { gain: number; noise: number; flare: number; haze: number; at: [number, number]; boost?: number; smooth?: number; /** only the people are dim: what is behind them is as bright as it was, with sharp edges */ window?: boolean };
 /**
  * `size`: face width in the 1280 px frame, or 0 for the picture as it was taken. `at`: where in the frame, -1..1. `turn`:
  * degrees. `room`: which background, 0..1.
  */
-export type Case = { size: number; effect: Effect; turn: number; at: [number, number]; room: number; light?: Light; /** a second person: at the other side of the frame, or shorter and right in front */ second?: 'beside' | 'in front' };
+export type Case = { size: number; effect: Effect; turn: number; at: [number, number]; room: number; light?: Light; /** instead of a room: cut out in front of a plain, evenly lit wall, or a close-up, 512 px square with the face half as wide */ backdrop?: 'wall' | 'close'; /** a second person: at the other side of the frame, or shorter and right in front */ second?: 'beside' | 'in front' };
 export type Picture = { set: string; file: string; person: string; split: string; truth?: Truth; groups?: Record<string, string[]> } & Partial<Record<'mst' | 'pose' | 'light' | 'mask' | 'age' | 'sex' | 'region' | 'headwear' | 'hair' | 'glasses', string | number | boolean>>;
 
 /** The sent picture is 512 px of a 1280 px frame. From 16 px across there, someone who knows you may recognise you. */
@@ -58,6 +58,20 @@ export function lightCases(next: () => number, n: number, second?: Case['second'
     if (second) return { size: Math.round(56 * 2.2 ** next()), effect, turn: 0, at: [between(-1, 1), between(-1, 1)], room: next(), light, second };
     return { size: [0, 0, 200, 64][Math.floor(next() * 4)]!, effect, turn: 0, at: [between(-1, 1), between(-1, 1)], room: next(), light };
   });
+}
+
+/**
+ * People in front of a plain wall, in ordinary light and dim against a bright window, and close-ups in ordinary and bad light:
+ * what the light check used to refuse, and where someone is easiest to overlook.
+ */
+export function plainCases(next: () => number, second?: Case['second']): Case[] {
+  const between = (a: number, b: number) => a + (b - a) * next();
+  const [bad, ...rest] = lightCases(next, 1, second);
+  const wall = (light?: Light): Case => ({ ...bad!, size: second ? bad!.size : [200, 100, 64, 48][Math.floor(next() * 4)]!, room: next(), backdrop: 'wall', effect: light ? 'backlit' : 'none', light });
+  const window: Light = { gain: 0.03 * 20 ** next(), noise: between(1, 6), flare: next() < 0.4 ? 0 : between(0.3, 0.8), haze: between(0, 0.25), at: [next(), between(0, 0.5)], window: true };
+  if (next() < 0.5) window.smooth = between(0.6, 2.5);
+  const close = second ? [] : [bad!, ...rest].flatMap((k, i): Case[] => (i ? [{ ...k, backdrop: 'close' }] : [{ ...k, backdrop: 'close', effect: 'none', light: undefined }]));
+  return [wall(), wall(window), ...close];
 }
 
 const within = (b: Box | null, x: number, y: number) => !!b && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;

@@ -4,11 +4,11 @@ import { FloatType } from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
 import { reach } from '../src/vision/fill';
-import { findAreas, SCORES, shrink } from '../src/vision/find';
+import { findAreas, lightOf, SCORES, shrink } from '../src/vision/find';
 import { tooDark } from '../src/vision/light';
 import type { YunetFace } from '../src/vision/yunet';
 import { clampBox, type Box } from '../src/vision/boxes';
-import type { Case, Light, Truth } from '../tools/vision/score';
+import { random, type Case, type Light, type Truth } from '../tools/vision/score';
 
 let d: Detectors;
 const W = 1280;
@@ -71,12 +71,13 @@ const PRESETS: Partial<Record<Case['effect'], Light>> = {
 
 /** Dims a frame, or dims it and puts a bright window behind. */
 export function badLight(c: OffscreenCanvas, { effect, light = PRESETS[effect] }: Case) {
-  if (!light) return;
+  if (!light || effect === 'none') return;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   const [w, h] = [c.width, c.height];
   const p = g.getImageData(0, 0, w, h);
   let seed = 7;
-  const { gain, noise, flare, haze, at, boost = 1, smooth = 0 } = light;
+  const { noise, flare, haze, at, boost = 1, smooth = 0 } = light;
+  const gain = light.window ? 1 : light.gain;
   for (let i = 0; i < p.data.length; i += 4) {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     const n = ((seed / 0x7fffffff) * 2 - 1) * noise;
@@ -100,9 +101,75 @@ export function badLight(c: OffscreenCanvas, { effect, light = PRESETS[effect] }
   }
 }
 
+const CLOSE = 512;
+const clamp = (v: number, least: number, most: number) => Math.min(most, Math.max(least, v));
+
+/** A painted wall: one colour, a little brighter at one side. */
+function wall(g: OffscreenCanvasRenderingContext2D, k: Case) {
+  const pick = random(Math.floor(k.room * 1e6));
+  const level = 40 + 205 * pick();
+  const tint = [0, 1, 2].map(() => (pick() - 0.5) * 24);
+  const colour = (by: number) => `rgb(${tint.map((t) => clamp(level * by + t, 0, 255)).join(' ')})`;
+  const fall = 0.12 * pick();
+  const l = g.createLinearGradient(0, 0, pick() < 0.5 ? W : 0, H);
+  l.addColorStop(0, colour(1 + fall));
+  l.addColorStop(1, colour(1 - fall));
+  g.fillStyle = l;
+  g.fillRect(0, 0, W, H);
+  if (!k.light?.window) return;
+  // a bright window with bars
+  const [x, y, w, h] = [W * 0.6 * pick(), H * 0.3 * pick(), W * (0.25 + 0.5 * pick()), H * (0.4 + 0.5 * pick())];
+  g.fillStyle = `rgb(${tint.map((t) => 245 + t / 2).join(' ')})`;
+  g.fillRect(x, y, w, h);
+  g.fillStyle = colour(0.4);
+  for (const at of [0, 0.5, 1]) {
+    g.fillRect(x + w * at - 5, y, 10, h);
+    g.fillRect(x, y + h * at - 5, w, 10);
+  }
+}
+
+const cut = new WeakMap<OffscreenCanvas, OffscreenCanvas>();
+/** The person without what is behind them. */
+function cutOut(c: OffscreenCanvas): OffscreenCanvas {
+  const done = cut.get(c);
+  if (done) return done;
+  const m = d.people(shrink(c, 256));
+  const alpha = new OffscreenCanvas(m.w, m.h);
+  const p = new ImageData(m.w, m.h);
+  m.data.forEach((v, i) => (p.data[i * 4 + 3] = 255 * clamp((v - 0.3) / 0.4, 0, 1)));
+  alpha.getContext('2d')!.putImageData(p, 0, 0);
+  const out = new OffscreenCanvas(c.width, c.height);
+  const g = out.getContext('2d')!;
+  g.drawImage(c, 0, 0);
+  g.globalCompositeOperation = 'destination-in';
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(alpha, 0, 0, c.width, c.height);
+  cut.set(c, out);
+  return out;
+}
+/** Whether cutting out left the face: the outline model takes some people for background. */
+function faceLeft(c: OffscreenCanvas, { face }: Truth): boolean {
+  const small = shrink(cutOut(c), 256);
+  const k = small.width / c.width;
+  const b = clampBox({ x: face!.x * k, y: face!.y * k, w: face!.w * k, h: face!.h * k }, small.width, small.height);
+  const { data } = small.getContext('2d')!.getImageData(Math.floor(b.x), Math.floor(b.y), Math.max(1, Math.round(b.w)), Math.max(1, Math.round(b.h)));
+  return data.reduce((n, v, i) => n + (i % 4 === 3 && v > 128 ? 1 : 0), 0) > 0.8 * (data.length / 4);
+}
+
 /** A 1280x720 frame with the picture placed so its face is `size` px wide, plus the conditions of the case. */
-export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: OffscreenCanvas; face: Box; points: number[]; behind: Box | null } {
+export function frame(c: OffscreenCanvas, t: Truth, k: Case, onto?: OffscreenCanvas): { frame: OffscreenCanvas; face: Box; points: number[]; behind: Box | null } {
   const f = t.face!;
+  if (k.backdrop === 'close') {
+    const side = Math.min(2 * f.w, c.width, c.height);
+    const [x, y] = [clamp(f.x + f.w / 2 - side / 2, 0, c.width - side), clamp(f.y + f.h / 2 - side / 2, 0, c.height - side)];
+    const q = CLOSE / side;
+    const near = new OffscreenCanvas(CLOSE, CLOSE);
+    const g = near.getContext('2d', { willReadFrequently: true })!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(c, x, y, side, side, 0, 0, CLOSE, CLOSE);
+    badLight(near, k);
+    return { frame: near, face: { x: (f.x - x) * q, y: (f.y - y) * q, w: f.w * q, h: f.h * q }, points: t.points.map((v, i) => (v - (i % 2 ? y : x)) * q), behind: null };
+  }
   if (!k.size) {
     const whole = shrink(c, W);
     const q = whole.width / c.width;
@@ -110,12 +177,17 @@ export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: Offscreen
     return { frame: whole, face: { x: f.x * q, y: f.y * q, w: f.w * q, h: f.h * q }, points: t.points.map((v) => v * q), behind: null };
   }
   const scale = k.size / f.w;
-  const out = new OffscreenCanvas(W, H);
+  const out = onto ?? new OffscreenCanvas(W, H);
   const g = out.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
-  // a room round the picture: a hundred degrees of it, at eye height
-  const place = rooms[Math.floor(k.room * rooms.length)]!;
-  g.drawImage(place, ((k.room * 97) % 0.72) * place.width, 0.32 * place.height, 0.28 * place.width, 0.315 * place.height, 0, 0, W, H);
+  if (k.backdrop === 'wall') {
+    c = cutOut(c);
+    if (!onto) wall(g, k);
+  } else {
+    // a room round the picture: a hundred degrees of it, at eye height
+    const place = rooms[Math.floor(k.room * rooms.length)]!;
+    g.drawImage(place, ((k.room * 97) % 0.72) * place.width, 0.32 * place.height, 0.28 * place.width, 0.315 * place.height, 0, 0, W, H);
+  }
   // the face near the middle, moved about by the case
   const [cx, cy] = [f.x + f.w / 2, f.y + f.h / 2];
   const px = W * (0.5 + 0.25 * k.at[0]!);
@@ -129,6 +201,7 @@ export function frame(c: OffscreenCanvas, t: Truth, k: Case): { frame: Offscreen
     q = src.width / c.width;
   }
   g.setTransform(m);
+  if (k.light?.window) g.filter = `brightness(${k.light.gain})`;
   if (k.effect === 'blur') g.filter = `blur(${Math.max(1, k.size * 0.04)}px)`;
   g.drawImage(src, 0, 0, c.width, c.height);
   g.filter = 'none';
@@ -208,7 +281,7 @@ type Frame = ReturnType<typeof frame>;
 
 /** Two people in one room, then the light: the second at the other side, or a head or so lower and right in front. */
 function two(a: OffscreenCanvas, ta: Truth, b: OffscreenCanvas, tb: Truth, k: Case): [Frame, Frame] {
-  const at = (size: number, x: number, y: number): Case => ({ ...k, size, at: [(x / W - 0.5) / 0.25, (y / H - 0.5) / 0.12], effect: 'none', light: undefined });
+  const at = (size: number, x: number, y: number): Case => ({ ...k, size, at: [(x / W - 0.5) / 0.25, (y / H - 0.5) / 0.12], effect: 'none', light: k.light?.window ? k.light : undefined });
   const [x, y] = k.at;
   const draw = (f: Frame, g: Frame, r: [number, number, number, number]) => f.frame.getContext('2d')!.drawImage(g.frame, ...r, ...r);
   if (k.second === 'beside') {
@@ -220,20 +293,27 @@ function two(a: OffscreenCanvas, ta: Truth, b: OffscreenCanvas, tb: Truth, k: Ca
   }
   const tall = (k.size * ta.face!.h) / ta.face!.w;
   const first = frame(a, ta, at(k.size, W / 2 + 200 * x, 110 + tall / 2));
-  const other = frame(b, tb, at(k.size * (0.85 + 0.15 * y), W / 2 + 200 * x + k.size * 0.9 * (k.room * 2 - 1), 110 + tall * (2.1 + ((k.room * 7) % 1))));
+  const other = frame(b, tb, at(k.size * (0.85 + 0.15 * y), W / 2 + 200 * x + k.size * 0.9 * (k.room * 2 - 1), 110 + tall * (2.1 + ((k.room * 7) % 1))), k.backdrop && first.frame);
   const left = Math.max(0, other.face.x - other.face.w * 0.5);
   const top = Math.max(0, other.face.y - other.face.h * 0.45);
-  draw(first, other, [left, top, other.face.w * 2, H - top]);
+  if (!k.backdrop) draw(first, other, [left, top, other.face.w * 2, H - top]);
   badLight(first.frame, k);
   return [first, other];
 }
 
+/** Whether the frame can be made: the faces must survive being cut out. */
+export const usable = async (url: string, t: Truth, k: Case, next?: { url: string; t: Truth }) =>
+  k.backdrop !== 'wall' || (faceLeft(await load(url), t) && (!k.second || faceLeft(await load(next!.url), next!.t)));
+
+export const build = async (url: string, t: Truth, k: Case, next?: { url: string; t: Truth }): Promise<Frame[]> =>
+  k.second ? two(await load(url), t, await load(next!.url), next!.t, k) : [frame(await load(url), t, k)];
+
 /** `taken`: as the client does it, so a picture refused for its light isn't looked at any further. */
 export async function run(url: string, t: Truth, k: Case, next?: { url: string; t: Truth }, taken = false) {
-  const people = k.second ? two(await load(url), t, await load(next!.url), next!.t, k) : [frame(await load(url), t, k)];
+  const people = await build(url, t, k, next);
   const f = people[0]!;
   const t0 = performance.now();
-  const refused = tooDark(f.frame);
+  const refused = tooDark(lightOf(f.frame));
   const areas = refused && taken ? [] : await findAreas(f.frame, d);
   const ms = performance.now() - t0;
   // what lies outside the picture isn't in it

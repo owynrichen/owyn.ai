@@ -251,6 +251,7 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
 | 2026-12-28 | The same version, scored once more in the same way for a changed refusal (owyn-5v7.40), after its settings were frozen. The change wasn't kept, for what other pictures showed | The same |
 | 2026-12-28 | The same version, for owyn-5v7.46: a run killed from outside after about 800 pictures. No results | Unpacked copy deleted at once |
 | 2026-12-29 | The same version, scored once by the final code of owyn-5v7.46, after its settings were frozen | Unpacked copy deleted the same night |
+| 2026-12-29 | The same version, scored once by the final code of owyn-5v7.48 and owyn-5v7.50, after its settings were frozen | Unpacked copy deleted by the run itself when it ended |
 
 ### Pictures (`server/src/vision/`)
 

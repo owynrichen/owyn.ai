@@ -10,7 +10,7 @@ Two sets, never committed:
 - mste: Monk Skin Tone Examples (Google / TONL): 19 people who consented, labelled by skin tone, pose, light and mask.
   Evaluation only: its terms allow research and annotator training, never training a model. Delete the folder afterwards.
 - sfhq: SFHQ-T2I (MIT): generated people who don't exist; fixed samples, labelled from their prompts.
-Each picture is for tuning ("tune", "light") or held out ("held", "light-held", "pairs-1" to "pairs-6"), by person: nobody is in both. Look only at the tuning ones.
+Each picture is for tuning ("tune", "light") or held out ("held", "light-held", "pairs-1" to "pairs-8"), by person: nobody is in both. Look only at the tuning ones.
 Pictures are shrunk to 1600 px. Writes index.json. Both archives are read piecemeal, so ~4 GB pass by but ~700 MB stay.
 """
 import csv, io, json, random, re, sys, threading, time, urllib.error, urllib.request, zipfile
@@ -30,7 +30,7 @@ LIGHT = {"africa": 220, "europe": 220, "east-asia": 60, "south-asia": 60}
 # for two people in bad light: "light-held" has been scored, so it is for tuning now; these are new, scored one after the
 # other, each only if the one before showed a miss and the settings were changed
 PAIRS = {"africa": 200, "europe": 120, "east-asia": 60, "south-asia": 60, "other": 60}
-PAIR_SETS = ["pairs-1", "pairs-2", "pairs-3", "pairs-4", "pairs-5", "pairs-6"]
+PAIR_SETS = ["pairs-1", "pairs-2", "pairs-3", "pairs-4", "pairs-5", "pairs-6", "pairs-7", "pairs-8"]
 # picked to have light, medium and dark skin and masks on both sides; subject_11 (big curly hair) is for tuning
 MSTE_HELD = {f"subject_{n}" for n in (6, 9, 12, 13, 14, 15, 16, 17)}
 

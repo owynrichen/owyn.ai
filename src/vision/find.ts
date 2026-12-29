@@ -3,6 +3,7 @@
 // votes a face out. Tuned and measured with tools/vision (docs/architecture/vision-spec.md, "Miss rate").
 import { clampBox, grow, joined, nms, tiles, type Box, type Found } from './boxes';
 import type { Detectors, Mask, Scores } from './detectors';
+import { LIGHT_SIDE, shades } from './light';
 
 /** The lowest score each detector reports. */
 export const SCORES: Scores = { blaze: 0.3, yunet: 0.4, faint: 0.1 };
@@ -42,7 +43,7 @@ const NEAR_SIDE = 256;
 /** and covered at least this many times as wide as the face above: someone in front is no smaller, but may be half found */
 const NEAR_LEAST = 0.85;
 
-export type Area = Box & { by: 'face' | 'recent' | 'person' | 'faint' | 'tap' };
+export type Area = Box & { by: 'face' | 'recent' | 'person' | 'faint' | 'shade' | 'tap' };
 
 /** Copies part of a picture (all of it by default) onto a new canvas, `side` px on the long side at most. */
 export function shrink(src: OffscreenCanvas, side: number, from: Box = { x: 0, y: 0, w: src.width, h: src.height }): OffscreenCanvas {
@@ -279,13 +280,19 @@ function headsIn(on: Uint8Array, w: number, h: number): Box[] {
   return heads;
 }
 
+/** The small copy of a picture that light.ts looks at. */
+export function lightOf(frame: OffscreenCanvas): ImageData {
+  const c = shrink(frame, LIGHT_SIDE);
+  return c.getContext('2d')!.getImageData(0, 0, c.width, c.height);
+}
+
 export const findPeople = (frame: OffscreenCanvas, d: Detectors): Mask => d.people(shrink(frame, 256));
 
 /**
  * Everything to cover in a picture, already grown. `recent`: faces tracked in the last second, in picture pixels. Areas may
  * reach past the edge: cut off there first, their round corners would show part of a face at the edge.
  */
-export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], mask = findPeople(frame, d)): Promise<Area[]> {
+export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], mask = findPeople(frame, d), light = lightOf(frame)): Promise<Area[]> {
   const { width: W, height: H } = frame;
   const faces = await findFaces(frame, d);
   const [kx, ky] = [W / mask.w, H / mask.h];
@@ -296,7 +303,10 @@ export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Bo
   const faceArea = (by: Area['by']) => (b: Box) => area(by, GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) });
   const found = [...faces.map(faceArea('face')), ...[...(await facesNear(frame, d, certain)), ...(await faintFaces(frame, d))].map(faceArea('faint'))];
   const between = joined(found, JOIN).map((b): Area => ({ ...b, by: 'faint' }));
-  return [...found, ...between, ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15))].filter((a) => {
+  const k = W / light.width;
+  // wide and flat boxes have round corners, so they reach a little further
+  const dark = shades(light).map((b): Area => ({ x: (b.x - 3) * k, y: (b.y - 3) * k, w: (b.w + 6) * k, h: (b.h + 6) * k, by: 'shade' }));
+  return [...found, ...between, ...dark, ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15))].filter((a) => {
     const seen = clampBox(a, W, H);
     return seen.w > 0 && seen.h > 0;
   });

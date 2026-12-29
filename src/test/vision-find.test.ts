@@ -3,7 +3,7 @@ import { clampBox, grow, iou, joined, nms, tiles } from '../vision/boxes';
 import type { Detectors, Mask } from '../vision/detectors';
 import { cover, reach, RIM } from '../vision/fill';
 import { evenLight, findAreas, findFaces, headsWithoutFaces } from '../vision/find';
-import { tooDark } from '../vision/light';
+import { shades, tooDark } from '../vision/light';
 import { bareJpeg } from '../vision/jpeg';
 import { yunetFaces, yunetInput } from '../vision/yunet';
 import { FakeCanvas, jpegOf, picture } from './fake-canvas';
@@ -265,37 +265,69 @@ describe('evening out the light', () => {
   });
 });
 
-describe('too dark to check', () => {
-  const checks = (low: number, high: number) => {
-    const p = picture(640, 360);
-    for (let i = 0; i < 640 * 360; i++) p.data.fill(((i % 640) >> 4) % 2 ? high : low, i * 4, i * 4 + 3);
-    const c = new FakeCanvas(640, 360);
-    c.data.set(p.data);
-    return c as unknown as OffscreenCanvas;
+describe('the light', () => {
+  /** the small copy of a picture: one grey, and boxes on it, striped from one brightness to another */
+  const small = (back: number, ...on: Array<[x: number, y: number, w: number, h: number, low: number, high: number]>) => {
+    const p = picture(320, 180);
+    p.data.fill(back);
+    for (const [x0, y0, w, h, low, high] of on) for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) p.data.fill((x >> 2) % 2 ? high : low, (y * 320 + x) * 4, (y * 320 + x) * 4 + 3);
+    return p as unknown as ImageData;
   };
+  const everywhere = [0, 0, 320, 180] as const;
   /** grain: every pixel off by up to `n` */
-  const grainy = (c: OffscreenCanvas, n: number) => {
-    const { data } = c as unknown as FakeCanvas;
+  const grainy = (p: ImageData, n: number) => {
     let seed = 7;
-    for (let i = 0; i < data.length; i += 4) {
+    for (let i = 0; i < p.data.length; i += 4) {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-      for (let k = 0; k < 3; k++) data[i + k] = data[i + k]! + ((seed / 0x7fffffff) * 2 - 1) * n;
+      for (let k = 0; k < 3; k++) p.data[i + k] = p.data[i + k]! + ((seed / 0x7fffffff) * 2 - 1) * n;
     }
-    return c;
+    return p;
   };
+
   it('refuses a picture without contrast, dim or washed out, but not a dark one with contrast', () => {
-    expect(tooDark(checks(10, 18))).toBe(true);
-    expect(tooDark(checks(225, 235))).toBe(true);
-    expect(tooDark(checks(5, 80))).toBe(false);
+    expect(tooDark(small(0, [...everywhere, 10, 18]))).toBe(true);
+    expect(tooDark(small(0, [...everywhere, 220, 230]))).toBe(true);
+    expect(tooDark(small(0, [...everywhere, 5, 80]))).toBe(false);
+  });
+
+  it('takes someone small in front of a plain wall, light or dark', () => {
+    for (const wall of [20, 120, 245]) expect(tooDark(small(wall, [150, 80, 24, 40, 30, 90]))).toBe(false);
+    expect(tooDark(small(120))).toBe(true);
+  });
+
+  it('does not take the edge of a window for a clear picture', () => {
+    expect(tooDark(small(20, [40, 20, 80, 80, 255, 255], [200, 80, 24, 40, 18, 24]))).toBe(true);
   });
 
   it('goes by contrast against grain: brightening a dark picture brings both up', () => {
-    expect(tooDark(grainy(checks(5, 80), 1))).toBe(false);
-    expect(tooDark(grainy(checks(5, 80), 40))).toBe(true);
+    expect(tooDark(grainy(small(0, [...everywhere, 5, 80]), 1))).toBe(false);
+    expect(tooDark(grainy(small(60), 60))).toBe(true);
   });
 
-  it('refuses glare over the picture, however much contrast is left', () => {
-    expect(tooDark(checks(110, 230))).toBe(true);
+  it('finds dark shapes without detail in front of something burnt out, and nothing else', () => {
+    const holds = (p: ImageData, x: number, y: number) => shades(p).some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+    const window = [40, 20, 200, 140, 250, 250] as const;
+    const someone = [100, 60, 20, 60] as const;
+    expect(holds(small(80, [...window], [...someone, 20, 24]), 110, 70)).toBe(true);
+    expect(holds(small(80, [...window], [...someone, 20, 24]), 180, 70)).toBe(false);
+    // nearly black, it may stand beside the window too
+    expect(holds(small(80, [...window], [280, 60, 20, 60, 8, 10]), 290, 70)).toBe(true);
+    expect(holds(small(80, [...window], [280, 60, 20, 60, 28, 30]), 290, 70)).toBe(false);
+    // with detail the detectors do it, a bar is too thin, and without a burnt out part there is nothing to stand out from
+    expect(holds(small(80, [...window], [...someone, 20, 90]), 110, 70)).toBe(false);
+    expect(shades(small(250, [100, 20, 2, 140, 20, 20]))).toEqual([]);
+    expect(shades(small(80, [...someone, 20, 24]))).toEqual([]);
+  });
+
+  it('covers those shapes', async () => {
+    const c = frame();
+    (c as unknown as FakeCanvas).data.fill(250);
+    const { data } = c as unknown as FakeCanvas;
+    for (let y = 300; y < 500; y++) data.fill(20, (y * 1280 + 600) * 4, (y * 1280 + 700) * 4);
+    const areas = await findAreas(c, none());
+    expect([...new Set(areas.map((a) => a.by))]).toEqual(['shade']);
+    for (const [x, y] of [[602, 302], [698, 302], [650, 400], [602, 498], [698, 498]] as const) expect(inside(areas, x, y)).toBe(true);
+    expect(inside(areas, 300, 400)).toBe(false);
   });
 });
 

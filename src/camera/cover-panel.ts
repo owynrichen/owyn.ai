@@ -17,6 +17,7 @@ export const AREA_KINDS: Record<Area['by'], { colour: string; label: string }> =
   recent: { colour: '#3cf', label: 'tracked face' },
   person: { colour: '#ff4fd8', label: 'whole head (person outline)' },
   faint: { colour: '#fa8', label: 'possible face' },
+  shade: { colour: '#b9a5ff', label: 'dark shape against the light' },
   tap: { colour: '#7f7', label: 'tapped' },
 };
 
