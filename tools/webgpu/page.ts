@@ -13,16 +13,17 @@ import { setupLighting } from '../../src/lighting';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type Tier } from '../../src/skin';
 import { skinHead } from '../../src/body';
-import { nodeMaterial } from '../../src/tsl';
+import { nodeMaterial, nodeObjects } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 import { blobMaterial } from '../../src/blob-shadow';
+import { Fire } from '../../src/scenedebug/fire';
 import { loadModel, RoomView } from '../../src/scenedebug/roomview';
 import { ROOMS } from '../../src/scenedebug/rooms';
 import { heatMaterial } from '../../src/scenedebug/heat';
 import { clothGrime, fillMasks, grimy, layerUniforms, NO_LAYERS, setSkinLayers } from '../../src/layers';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat' | 'room'; /** the room's name */ room?: string; /** firelight and heat shimmer far stronger than the page's, to measure them */ strong?: boolean; /** no tone mapping on either renderer */ linear?: boolean; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat' | 'room' | 'fire'; /** the room with its fire or show drawn */ flames?: boolean; /** the room's name */ room?: string; /** firelight and heat shimmer far stronger than the page's, to measure them */ strong?: boolean; /** no tone mapping on either renderer */ linear?: boolean; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -293,13 +294,13 @@ async function heatScene() {
 }
 
 /** a room as the page draws it: its set blurred into the background (the fire and show's own shaders left out) */
-async function roomScene(id: string, strong?: boolean) {
+async function roomScene(id: string, strong?: boolean, flames?: boolean) {
   const room = ROOMS[id]!;
   const view = new RoomView(await loadModel(id), room.blur, undefined, room.fire as [number, number, number] | undefined, room.show, room.floor);
   const inner = view as unknown as { quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; glow: { value: number }; fire: { group: THREE.Group } | null; show: { group: THREE.Group } | null };
   // still there to drive the heat shimmer and the spots, just not drawn
-  if (inner.fire) inner.fire.group.visible = false;
-  if (inner.show) inner.show.group.visible = false;
+  if (inner.fire) inner.fire.group.visible = !!flames;
+  if (inner.show) inner.show.group.visible = !!flames;
   if (strong) {
     // held against render()'s own values; the port shares both objects
     const hold = (o: { value: unknown }, v: number) => Object.defineProperty(o, 'value', { get: () => v, set: () => {} });
@@ -307,15 +308,26 @@ async function roomScene(id: string, strong?: boolean) {
     hold(inner.quad.material.uniforms.bend!, 0.02);
   }
   const port = () => {
+    for (const part of [inner.fire, inner.show]) if (part && flames) nodeObjects(part.group);
     const set = nodeMaterial(view.material);
     view.scene.traverse((o) => void ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === view.material && ((o as THREE.Mesh).material = set)));
     inner.quad.material = nodeMaterial(inner.quad.material) as THREE.ShaderMaterial;
   };
   const eye = new THREE.Vector3();
   return {
-    model: new THREE.Group() as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), at: eye, dist: 0.7, port,
+    model: new THREE.Group() as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), port,
+    // the fire is below the usual view: look at it
+    at: flames && room.fire ? new THREE.Vector3(room.fire[0], room.fire[1]! + 0.3, room.fire[2]) : eye, dist: flames && room.fire ? 2 : 0.7,
     draw: (r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => view.render(r, scene, camera, eye, 2.3),
   };
+}
+
+/** the drum's fire as props.ts draws it, straight to the canvas, on a dark backdrop */
+function fireScene() {
+  const fire = new Fire([0, -0.3, 0]);
+  fire.update(2.3, SIZE);
+  const model = new THREE.Group().add(fire.group);
+  return { model: model as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), at: new THREE.Vector3(), dist: 2.4, port: () => nodeObjects(fire.group, true), fire: true };
 }
 
 async function renderer(backend: Backend) {
@@ -338,7 +350,7 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'room' ? await roomScene(c.room!, c.strong) : c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
+  const s = c.view === 'fire' ? fireScene() : c.view === 'room' ? await roomScene(c.room!, c.strong, c.flames) : c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
     : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view, c.greasy);
   if (c.plain)
     for (const m of s.targets) {
@@ -386,8 +398,10 @@ async function run(c: Case) {
   // a room is the background: without it, nothing
   const background = scene.background;
   if ('draw' in s) [drawn, scene.background] = [false, null];
+  if ('fire' in s) s.model.visible = false;
   const without = shot();
   [drawn, scene.background] = [true, background];
+  s.model.visible = true;
   s.targets.forEach((m, i) => (m.visible = visible[i]!));
   // shimmer: a slow orbit (0.5° a frame) or the hair in a steady fan (30 fps)
   const frames: Array<{ image: string; without?: string }> = [];

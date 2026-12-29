@@ -72,6 +72,7 @@ const puffs = (count: number, smoke: boolean, time: { value: number }, height: {
   g.setAttribute('position', new THREE.BufferAttribute(seeds, 3));
   const m = new THREE.ShaderMaterial({
     uniforms: { time, height },
+    userData: { points: smoke ? 'smoke' : 'ember' }, // for the node material (src/tsl/fire.ts)
     transparent: true,
     depthWrite: false,
     blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending,
@@ -126,12 +127,12 @@ export class Fire {
     this.group.position.set(...at);
     const quad = (width: number, height: number, lift: number) => new THREE.PlaneGeometry(width, height).translate(0, height / 2 + lift, 0);
     const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    const glow = new THREE.Mesh(quad(1.1, 1, -0.33), new THREE.ShaderMaterial({ uniforms: { power: this.power }, vertexShader: QUAD_VERTEX, fragmentShader: GLOW, ...additive }));
+    const glow = new THREE.Mesh(quad(1.1, 1, -0.33), new THREE.ShaderMaterial({ uniforms: { power: this.power }, vertexShader: QUAD_VERTEX, fragmentShader: GLOW, userData: { fire: 'glow' }, ...additive }));
     glow.position.z = -0.05;
     this.group.add(glow);
     // a broad low sheet behind, a tall one in the middle, a small one in front
     for (const [x, z, width, height, seed] of [[-0.01, -0.07, 0.42, 0.4, 1.7], [0.02, 0, 0.3, 0.58, 5.3], [-0.05, 0.06, 0.24, 0.3, 9.1]] as const) {
-      const flame = new THREE.Mesh(quad(width, height, -0.05), new THREE.ShaderMaterial({ uniforms: { time: this.time, seed: { value: seed } }, vertexShader: QUAD_VERTEX, fragmentShader: FLAME, ...additive }));
+      const flame = new THREE.Mesh(quad(width, height, -0.05), new THREE.ShaderMaterial({ uniforms: { time: this.time, seed: { value: seed } }, vertexShader: QUAD_VERTEX, fragmentShader: FLAME, userData: { fire: 'flame' }, ...additive }));
       flame.position.set(x, 0, z);
       this.group.add(flame);
     }

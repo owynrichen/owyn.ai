@@ -8,11 +8,13 @@ import { clothGrime, fillMasks, grimy, layerUniforms } from '../layers';
 import { blobMaterial } from '../blob-shadow';
 import { heatMaterial } from '../scenedebug/heat';
 import { makeOralMaterial } from '../oral';
+import { Fire } from '../scenedebug/fire';
 import { RoomView } from '../scenedebug/roomview';
+import { bulbs, Show } from '../scenedebug/show';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { strandMesh } from '../strands';
 import { fabric } from '../wear';
-import { nodeMaterial } from '.';
+import { nodeMaterial, nodeObjects } from '.';
 import { OwynLighting } from './lighting';
 
 const lighting = (m: THREE.Material) => (m as MeshStandardNodeMaterial).setupLightingModel();
@@ -309,6 +311,28 @@ describe('node materials', () => {
         values.push(c.value);
       });
       expect(values).toContain(4.5);
+    }
+  });
+
+  it('ports the fire and the show, a quad for each point', () => {
+    type Node = { updateType: string; update(f: object): void; traverse(f: (n: Node) => void): void };
+    for (const screen of [false, true]) {
+      const fire = new Fire([0, 0, 0]), show = new Show();
+      const root = new THREE.Group().add(fire.group, show.group);
+      nodeObjects(root, screen);
+      const counts: number[] = [];
+      root.traverse((o) => {
+        const m = o as THREE.Mesh;
+        expect((o as THREE.Points).isPoints).toBeFalsy();
+        if (!m.isMesh) return;
+        const material = m.material as MeshBasicNodeMaterial;
+        expect(material.isMeshBasicNodeMaterial).toBe(true);
+        const g = m.geometry as THREE.InstancedBufferGeometry;
+        if (g.isInstancedBufferGeometry) counts.push(g.instanceCount);
+        for (const node of [material.colorNode, material.opacityNode, material.vertexNode] as unknown as Array<Node | null>)
+          node?.traverse((c) => void (c.updateType === 'render' && c.update({})));
+      });
+      expect(counts.sort((a, b) => a - b)).toEqual([14, 48, bulbs().length]);
     }
   });
 

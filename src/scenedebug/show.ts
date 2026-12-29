@@ -143,14 +143,14 @@ export class Show {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(all.flatMap((b) => b.at), 3));
     geometry.setAttribute('colour', new THREE.Float32BufferAttribute(all.flatMap((b) => new THREE.Color(b.colour).convertLinearToSRGB().toArray()), 3));
     geometry.setAttribute('bulb', new THREE.Float32BufferAttribute(all.flatMap((b) => [b.size, b.index, b.hz]), 3));
-    const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: { time: this.time, steady: this.steady, height: this.height, level: this.level }, vertexShader: BULB_VERTEX, fragmentShader: BULB, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: { time: this.time, steady: this.steady, height: this.height, level: this.level }, vertexShader: BULB_VERTEX, fragmentShader: BULB, userData: { points: 'bulb' }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     points.frustumCulled = false;
     this.group.add(points);
     // a cone from its tip, pointing down -z so lookAt aims it
     const cone = new THREE.ConeGeometry(0.16, 1, 20, 1, true);
     cone.translate(0, -0.5, 0).rotateX(Math.PI / 2);
     for (const s of [...SPOTS, FOLLOW]) {
-      const material = new THREE.ShaderMaterial({ uniforms: { colour: { value: new THREE.Color(s.colour).convertLinearToSRGB() }, strength: { value: s === FOLLOW ? 0.09 : 0.2 } }, vertexShader: BEAM_VERTEX, fragmentShader: BEAM, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const material = new THREE.ShaderMaterial({ uniforms: { colour: { value: new THREE.Color(s.colour).convertLinearToSRGB() }, strength: { value: s === FOLLOW ? 0.09 : 0.2 } }, vertexShader: BEAM_VERTEX, fragmentShader: BEAM, userData: { fire: 'beam' }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
       const beam = new THREE.Mesh(cone, material);
       beam.position.set(...s.from);
       beam.frustumCulled = false;

@@ -1064,7 +1064,7 @@ patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in 
 the parity tool does, so the visitor's bundle is unchanged.
 
 `nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`, `grime`, `blob`, `pullHeat`, `roomPatch`, `roomBlur`), so both paths choose materials the same way. Custom lighting is
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`, `grime`, `blob`, `pullHeat`, `roomPatch`, `roomBlur`, `fire`, `points`), so both paths choose materials the same way. Custom lighting is
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
@@ -1089,7 +1089,8 @@ resets `defines`, so `setupHair` copies the core's over (without them the fringe
 | paint, soot, sweat and cloth grime (`layers.ts`, `tsl/layers.ts`); grease, paint and shaving on the hair (with each hair material) | ported |
 | floor shadows under feet and props (`blob-shadow.ts`), the pull editor's heat map (`scenedebug/heat.ts`); `tsl/flat.ts` | ported |
 | rooms: firelight and spot pools on the set, lens blur, heat shimmer (`scenedebug/roomview.ts`, `show.ts`; `tsl/room.ts`) | ported |
-| fire, show, camera environment (owyn-9ah.131.3 and .4) | not yet |
+| fire and circus show: flames, glow, beams, and embers, smoke and bulbs as a quad per point (`scenedebug/fire.ts`, `show.ts`; `tsl/fire.ts`, `nodeObjects`) | ported |
+| camera environment (owyn-9ah.131.4) | not yet |
 | `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
 
 **Parity** (`npx tsx tools/webgpu/parity.ts`): each ported material in Chrome on the dev Mac, `WebGLRenderer` against
@@ -1184,6 +1185,18 @@ tone-maps the whole frame, the background with it. The shaders match (tone mappi
 
 With the firelight and shimmer turned up far enough to measure, the port differs by 0.8, and by 6.6 without them. The
 switch has to keep the background out of the tone mapping (owyn-9ah.132).
+
+**Fire and show.** WebGPU draws points one pixel wide, so `nodeObjects` swaps each sized set of points for one instanced
+quad per point. Tone mapping off in both (mean difference):
+
+| | WebGPU | WebGL2 backend | Randomness held constant |
+| --- | --- | --- | --- |
+| circus show in the room | 0.9 | 0.4 | |
+| fire in the bridge room | 8.5 | 0.9 | 1.3 |
+| fire on screen, as the drum prop draws it | 11 | 4.2 | 4.7 |
+
+The flames take other shapes on WebGPU (the `sin()` hash, below). On screen the rest is see-through blending in linear
+light, which leaves the flames paler.
 
 **Random strands land elsewhere on WebGPU.** The shaders draw per-strand randomness from `fract(sin(n) * 43758)`, which
 the WebGPU backend evaluates differently (the WebGL2 backend matches today's). Curls, locks and card cuts scatter
