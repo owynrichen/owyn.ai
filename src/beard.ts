@@ -84,6 +84,7 @@ export function makeBeardShells(head: THREE.Mesh, uniforms: Record<string, THREE
   };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, alphaTest: 0 });
   mat.name = 'beard-shells';
+  mat.userData.beardShells = { uniforms, local };
   mat.defines = { USE_UV: '' }; // three declares uv / vUv
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);

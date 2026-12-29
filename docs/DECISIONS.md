@@ -701,3 +701,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - No `?renderer=webgpu` until skin and hair are ported (owyn-9ah.132): with them missing the page would draw something
   that isn't him, and strands, whose vertex shader is the patch, would be garbage.
 - Parity is judged against the "floor", the two renderers' difference with the patch removed on both sides, not against zero.
+- Hair (owyn-9ah.128): the twin copies what the GLSL compiles, bugs included (the soft edge loses its melanin in
+  `Material.clone`). Fixing that changes the reviewed look, so it is Owyn's call (owyn-9ah.134), not part of the port.
+- Long hair and brow/lash strands moved from owyn-9ah.128 to owyn-9ah.133: they use the beard strands' vertex pipeline.

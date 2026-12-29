@@ -1032,7 +1032,7 @@ patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in 
 the parity tool does, so the visitor's bundle is unchanged.
 
 `nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`), so both paths choose materials the same way. Custom lighting is
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`), so both paths choose materials the same way. Custom lighting is
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
@@ -1040,11 +1040,19 @@ Two things the skin twin has to get right: the GLSL reads the position before sk
 (`setupPosition` is replaced to do the same), and the red-shifted penumbra needs the light's shadow factor apart from
 its colour (`lightNode.shadowNode`).
 
+WebGPURenderer re-reads a still mesh's uniforms only when the material holds a node in one of its properties; hooks
+(`setupPosition`, `setupLightingModel`) don't count, so `nodeMaterial` adds one to every twin. Without it the eyes,
+the hair's wind and `followLips` freeze.
+
+The hair twin mirrors what the GLSL compiles, not what it means to: the soft-edge pass is a clone, `Material.clone`
+resets `defines`, so it is drawn without `HAIR_MELANIN` (a silver fringe; fix awaiting Owyn's review, owyn-9ah.134).
+
 | Patch | State |
 | --- | --- |
 | AO bake (`patchAo`), eyeball shading (`eyes.ts`), teeth/gums/tongue (`oral.ts`), garment weave (`wear.ts`) | ported |
 | skin, wrinkles, lip line, shadow tint (`skin.ts`, `wrinkles.ts`, `lipline.ts`) | ported |
-| hair cards, long hair, brows, beard shells (owyn-9ah.128) | not yet |
+| hair cards (both passes, wind, springs, hat clip), wig cap, beard shells (`hair.ts`, `beard.ts`) | ported |
+| long hair, brow and lash strands (owyn-9ah.133) | not yet |
 | beard strands (owyn-9ah.129) | not yet |
 | paint, dirt, grime overlays (owyn-9ah.130) | not yet |
 | camera environment, rooms, fire, show, props, leg shadow, pull heat (owyn-9ah.131) | not yet |
@@ -1066,6 +1074,26 @@ both sides: what the two renderers differ by anyway (shadows mostly).
 | flannel | 4.7 | 4.2 | 4.9 | 18 |
 | velvet | 1.2 | 0.6 | 1.1 | 1.1 |
 | leather and fur | 3.8 | 3.4 | 3.9 | 6.7 |
+| hair cards, high / low | 16 / 12 | 9.2 / 4.5 | 10 / 18 | 100 / 114 |
+| beard shells, high / low | 1.9 / 3.7 | 0.5 / 1.2 | 1.2 / 1.2 | 123 / 120 |
+| wig cap | 1.5 | 0.2 | 1.7 | 8.1 |
+
+**Hair shimmer and coverage** (the measures of [likeness tests](../art/likeness-tests.md#hair-quality), over 24 frames:
+a 0.5°-a-frame orbit, and a fan wind at 30 fps; `tools/webgpu/shimmer.ts`). Flicker is the frame-to-frame change of the
+fine detail in L*, lower is calmer. Values are WebGL (today) / WebGPU.
+
+| | Flicker, orbit | Flicker, wind | Coverage (% of picture) | Specks per cm² (orbit) |
+| --- | --- | --- | --- | --- |
+| hair cards, high (mid is the same) | 4.34 / 5.00 | 1.79 / 2.15 | 2.23 / 2.18 | 17 / 20 |
+| hair cards, low | 2.83 / 2.92 | 0.76 / 0.75 | 2.15 / 2.15 | 13 / 15 |
+| beard shells, high | 1.84 / 1.89 | | 2.04 / 2.04 | 5 / 6 |
+| beard shells, low | 4.25 / 4.63 | | 1.54 / 1.53 | 14 / 18 |
+| hair cards, high, with the edge's melanin restored (not shipped) | 2.62 / 2.61 | 0.74 / 0.72 | 2.28 / 2.24 | 10 / 12 |
+
+At high tier WebGPU shimmers 15-20 % more than today, only through the silver fringe: with its melanin restored the two
+match (last row). Likely cause: WebGPURenderer blends in linear light, which makes a bright see-through fringe stand out
+more. The beard shells' remaining difference is on the WebGPU backend only (its WebGL2 backend is at the floor), likely
+the `sin()` hash that places the strands.
 
 The skin image and normal map are his, so the tool never loads them: those rows use seeded blotches in their place.
 

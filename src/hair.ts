@@ -245,6 +245,10 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     mesh.add(edge);
     edges.push(edge);
   }
+  // for the node materials (src/tsl/hair.ts); set after the clones, which would copy the uniforms as JSON
+  // (melanin as each material compiles it: the edge clones come without HAIR_MELANIN, Material.clone resets defines)
+  for (const [list, edge] of [[mats, false], [edgeMats.values(), true]] as const)
+    for (const m of list) m.userData.hair = { uniforms, melanin: m.defines?.HAIR_MELANIN !== undefined, edge };
   const baseCut = uniforms.hairCut.value;
   function setSoft(on: boolean) {
     for (const e of edges) e.visible = on;
@@ -305,7 +309,9 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   // one update per frame, from the scalp mesh (its matrixWorld is current in onBeforeRender)
   let frame = -1;
   scalp.onBeforeRender = (renderer) => {
-    const f = renderer.info.render.frame;
+    // WebGPURenderer has no render.frame; its render.calls counts render() calls the same way
+    const info = renderer.info.render as { frame?: number; calls: number };
+    const f = info.frame ?? info.calls;
     if (f === frame) return;
     frame = f;
     if (applied !== lookVersion) applyLook();
@@ -454,7 +460,7 @@ const CLOWN_BY_TIER: Record<'high' | 'mid' | 'low', LongTier> = {
 };
 
 /** The wig's own base over the scalp, so no skin or painted hair shows between its strands. */
-function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null = null, arced = false) {
+export function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null = null, arced = false) {
   const g = head.geometry, scalp = g.getAttribute('_shellscalp'), pos = g.getAttribute('position'), nrm = g.getAttribute('normal'), idx = g.index;
   if (!scalp || !idx) return null;
   const unit = Math.abs(head.scale.x) || 1;
@@ -497,6 +503,7 @@ function makeWigCap(head: THREE.Mesh, melanin: number[], dye: THREE.Color | null
   c.lerp(new THREE.Color(grey, grey, grey), 0.65).multiplyScalar(0.7);
   if (dye) c.copy(dye).multiplyScalar(0.55);
   const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
+  mat.userData.wigCap = { line, unit };
   // an even edge: cut between the scalp's points and the face's
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float wigOn;\nvarying float vWigOn;\nvarying vec3 vWigAt;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvWigOn = wigOn;\nvWigAt = position * ${unit.toFixed(8)};`);

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
 import { float, vec3 } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
+import { makeBeardShells } from '../beard';
+import { makeWigCap, setupHair } from '../hair';
 import { makeOralMaterial } from '../oral';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { fabric } from '../wear';
@@ -111,5 +113,65 @@ describe('node materials', () => {
     const m = new THREE.MeshStandardMaterial();
     m.name = 'plain:button';
     expect(nodeMaterial(fabric(m, 1))).toBe(m);
+  });
+
+  /** builds a material's vertex and colour hooks on stand-ins for the node builder */
+  const build = (m: THREE.Material, mesh: THREE.Object3D, morphs = {}) => {
+    const n = m as unknown as { setupPosition(b: unknown): unknown; setupDiffuseColor(b: unknown): void };
+    const geometry = (mesh as THREE.Mesh).geometry;
+    const builder = { object: mesh, geometry: Object.assign(Object.create(geometry), { morphAttributes: morphs, hasAttribute: () => true }), isOpaque: () => false, context: {} };
+    n.setupPosition(builder);
+    n.setupDiffuseColor(builder);
+  };
+
+  const cards = () => {
+    const g = new THREE.PlaneGeometry(0.1, 0.1, 1, 2);
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(3 * g.getAttribute('position').count).fill(0.8), 3));
+    const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    const mat = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.4 });
+    mat.name = 'x-hair';
+    const root = new THREE.Group();
+    for (const name of ['hair', 'facial-hair']) {
+      const mesh = new THREE.Mesh(g.clone(), mat);
+      mesh.name = name;
+      root.add(mesh);
+    }
+    setupHair(root);
+    const core = root.getObjectByName('hair') as THREE.Mesh;
+    return { core, edge: core.children[0] as THREE.Mesh };
+  };
+
+  it('ports both hair passes, each with the melanin its GLSL compiles', () => {
+    const { core, edge } = cards();
+    for (const mesh of [core, edge]) {
+      const n = nodeMaterial(mesh.material as THREE.Material) as MeshStandardNodeMaterial;
+      expect(() => build(n, mesh)).not.toThrow();
+      expect(() => shade(n)).not.toThrow();
+      expect(n.alphaTest).toBe(0.4); // still set for the shadow pass
+    }
+    // Material.clone resets `defines`, so today's edge pass has no melanin: the twin follows
+    expect((core.material as THREE.Material).userData.hair.melanin).toBe(true);
+    expect((edge.material as THREE.Material).userData.hair.melanin).toBe(false);
+  });
+
+  it('ports the beard shells and the wig cap', () => {
+    const g = new THREE.PlaneGeometry(0.1, 0.1);
+    const n = g.getAttribute('position').count;
+    for (const [name, size] of [['_beard', 1], ['_beardflow', 3], ['_shellscalp', 1]] as const)
+      g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * n).fill(1), size));
+    const head = new THREE.Mesh(g, new THREE.MeshStandardMaterial());
+    const uniforms = (cards().core.material as THREE.Material).userData.hair.uniforms;
+    for (const mesh of [makeBeardShells(head, uniforms)!.mesh, makeWigCap(head, [0.1, 0.02])!]) {
+      const m = nodeMaterial(mesh.material as THREE.Material);
+      expect(m).not.toBe(mesh.material);
+      const twin = m as unknown as { setupDiffuseColor(b: unknown): void };
+      expect(() => (mesh.name === 'wig-cap' ? twin.setupDiffuseColor({ object: mesh, geometry: mesh.geometry, isOpaque: () => true }) : build(m, mesh))).not.toThrow();
+    }
+  });
+
+  it('marks every twin so that a still mesh gets its uniforms refreshed', () => {
+    const m = new THREE.MeshStandardMaterial();
+    patchAo(m);
+    expect((nodeMaterial(m) as unknown as { refreshNode: { isNode: boolean } }).refreshNode.isNode).toBe(true);
   });
 });

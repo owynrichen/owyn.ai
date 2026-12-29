@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
+import { makeBeardShells, SHELLS_BY_TIER } from '../../src/beard';
 import { setupEyes } from '../../src/eyes';
+import { HAIR_MELANIN, makeWigCap, setWind, WIND_PRESETS } from '../../src/hair';
+import { HAIR_LOOK } from '../../src/hairlook';
 import { parseHeadGlb } from '../../src/head';
 import { setupLighting } from '../../src/lighting';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
@@ -14,7 +17,7 @@ import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -170,6 +173,41 @@ async function clothScene(piece: string) {
   return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * 2.2, box };
 }
 
+/** clay head with the hair as the page shows it (`hair`: the cards; `beard`: the fur shells; `wigcap`) */
+async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap') {
+  const parsed = await parseHeadGlb(await (await fetch('/__glb')).arrayBuffer(), '/models/');
+  const model = parsed.scene, hair = parsed.hair!; // parsing sets the hair up
+  const head = model.getObjectByName('head') as THREE.Mesh;
+  head.material = new THREE.MeshStandardMaterial({ color: 0xb9aea4, roughness: 0.55 });
+  model.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.castShadow = !/^eye/i.test(m.name);
+    m.receiveShadow = true;
+  });
+  const cards = ['hair', 'facial-hair'].map((n) => model.getObjectByName(n) as THREE.Mesh);
+  hair.setSoft(TIER_FEATURES[tier].hairsoft);
+  const targets: THREE.Mesh[] = view === 'hair' ? cards.flatMap((c) => [c, ...(c.children as THREE.Mesh[])]) : [];
+  if (view !== 'hair') for (const c of cards) c.visible = false;
+  if (view === 'beard') {
+    head.getObjectByName('beard-shells')!.removeFromParent();
+    const shells = makeBeardShells(head, hair.uniforms)!;
+    shells.setCount(SHELLS_BY_TIER[tier]);
+    shells.setLook(HAIR_LOOK);
+    targets.push(shells.mesh);
+  }
+  if (view === 'wigcap') {
+    const cap = makeWigCap(head, HAIR_MELANIN.scalp)!;
+    head.add(cap);
+    targets.push(cap);
+  }
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(head);
+  const size = box.getSize(new THREE.Vector3());
+  const at = box.getCenter(new THREE.Vector3());
+  return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * 2.3, box, hair: hair as NonNullable<typeof hair> };
+}
+
 async function renderer(backend: Backend) {
   if (backend === 'webgl') return new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   const r = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: backend === 'webgpu-gl' });
@@ -190,7 +228,8 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'cloth' ? await clothScene(c.piece!) : c.view === 'skin' ? await skinScene(c.tier, c.skin!) : await headScene(c.tier, c.view);
+  const s = c.view === 'cloth' ? await clothScene(c.piece!) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
+    : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view);
   if (c.plain)
     for (const m of s.targets) {
       const mat = m.material as THREE.Material;
@@ -203,8 +242,14 @@ async function run(c: Case) {
   lighting.fitShadow(s.box);
   lighting.setShadows(TIER_FEATURES[c.tier].shadow, c.tier === 'high' ? 1024 : 512);
   const camera = new THREE.PerspectiveCamera(28, 1, 0.01, 50);
-  camera.position.copy(s.at).add(new THREE.Vector3(0, 0, s.dist));
-  camera.lookAt(s.at);
+  // hair is seen from a three-quarter view, as tools/likeness/hairqa-run.ts
+  const aim = (deg: number) => {
+    camera.position.copy(s.at).add(new THREE.Vector3(Math.sin((deg * Math.PI) / 180), 0, Math.cos((deg * Math.PI) / 180)).multiplyScalar(s.dist));
+    camera.lookAt(s.at);
+  };
+  const hair = 'hair' in s ? (s as Awaited<ReturnType<typeof hairScene>>).hair : null;
+  const yaw = hair ? 30 : 0;
+  aim(yaw);
   await new Promise((done) => setTimeout(done, 400));
   const shot = () => {
     r.render(scene, camera);
@@ -213,9 +258,32 @@ async function run(c: Case) {
   shot();
   await new Promise((done) => requestAnimationFrame(done));
   const image = shot();
+  // (the edge passes are hidden below the high tiers: leave them so)
+  const visible = s.targets.map((m) => m.visible);
   for (const m of s.targets) m.visible = false;
   const without = shot();
-  for (const m of s.targets) m.visible = true;
+  s.targets.forEach((m, i) => (m.visible = visible[i]!));
+  // shimmer: a slow orbit (0.5° a frame) or the hair in a steady fan (30 fps)
+  const frames: Array<{ image: string; without?: string }> = [];
+  if (c.seq && hair) {
+    const shown = s.targets.map((m) => m.visible);
+    const show = (on: boolean) => s.targets.forEach((m, i) => (m.visible = on && shown[i]!));
+    if (c.seq === 'wind') setWind({ ...WIND_PRESETS.fan, strength: 1, gust: 0.7 });
+    for (let i = 0; i < 24; i++) {
+      if (c.seq === 'orbit') aim(yaw - 4 + 0.5 * i);
+      else hair.setTime(10 + i / 30);
+      shot();
+      const frame: (typeof frames)[number] = { image: shot() };
+      if (c.seq === 'orbit' || i === 0) {
+        show(false);
+        frame.without = shot();
+        show(true);
+      }
+      frames.push(frame);
+    }
+    setWind(WIND_PRESETS.off);
+    aim(yaw);
+  }
   // GPU time of a batch, waited for at the end
   const N = 120;
   const sync = async () => {
@@ -230,7 +298,7 @@ async function run(c: Case) {
   await sync();
   const ms = (performance.now() - t0) / N;
   r.dispose();
-  return { image, without, ms };
+  return { image, without, ms, frames };
 }
 
 Object.assign(window, { parity: { run } });

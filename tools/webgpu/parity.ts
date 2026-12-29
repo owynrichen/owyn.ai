@@ -12,6 +12,7 @@ import { findChrome } from '../lipsync/audio.ts';
 import { stripPhotoTextures } from '../realism/glb.ts';
 import { serve } from '../realism/smoke.ts';
 import { diff } from './diff.ts';
+import { shimmer, type Frame } from './shimmer.ts';
 import type { Backend, Case } from './page.ts';
 
 const args = process.argv.slice(2);
@@ -28,6 +29,11 @@ const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
   { name: 'skin, made-up maps', view: 'skin', skin: 'maps', tier: 'high' },
   { name: 'skin, made-up maps, baked eye lines', view: 'skin', skin: 'baked', tier: 'high' },
   { name: 'skin, clay, skinned', view: 'skin', skin: 'skinned', tier: 'high' },
+  { name: 'hair cards', view: 'hair', tier: 'high' },
+  { name: 'hair cards', view: 'hair', tier: 'low' },
+  { name: 'beard shells', view: 'beard', tier: 'high' },
+  { name: 'beard shells', view: 'beard', tier: 'low' },
+  { name: 'wig cap', view: 'wigcap', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'low' },
   { name: 'teeth+tongue', view: 'mouth', tier: 'high' },
@@ -41,10 +47,11 @@ const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
 const { server, url } = await serve(() => head);
 const browser = await chromium.launch({ executablePath: findChrome(), args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--enable-unsafe-webgpu'] });
 const png = (data: string) => PNG.sync.read(Buffer.from(data.split(',')[1]!, 'base64'));
+const hairRows: string[] = ['| material | tier | motion | path | coverage (% of picture) | coverage CV 2 / 5 mm | sparkle (specks/cm²) | flicker (L*) | motion (L*) | ratio |', '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |'];
 const rows: string[] = ['| material | tier | path | mean diff (0-255) | pixels > 2 | pixels > 8 | ms/frame (webgl → path) |', '| --- | --- | --- | --- | --- | --- | --- |'];
 try {
   for (const c of CASES.filter((x) => x.name.includes(opt('--only', '')))) {
-    const run = async (backend: Backend, port: boolean, plain = false) => {
+    const run = async (backend: Backend, port: boolean, plain = false, seq?: Case['seq']) => {
       const page = await browser.newPage({ viewport: { width: 640, height: 640 } });
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -52,11 +59,19 @@ try {
       page.on('console', (m) => { if ((m.type() === 'error' && !/Failed to load resource/.test(m.text())) || /THREE\..*(rror|WGSL)/.test(m.text())) errors.push(m.text().slice(0, 1500)); });
       await page.goto(`${url}tools/webgpu/parity.html`);
       await page.waitForFunction(() => 'parity' in window, null, { timeout: 120000 });
-      const got = await page.evaluate((a) => (window as never as { parity: { run(c: Case): Promise<{ image: string; without: string; ms: number }> } }).parity.run(a), { ...c, backend, port, plain });
+      const got = await page.evaluate((a) => (window as never as { parity: { run(c: Case): Promise<{ image: string; without: string; ms: number; frames: Frame[] }> } }).parity.run(a), { ...c, backend, port, plain, seq });
       await page.close();
       if (errors.length) throw new Error(`${c.name} ${backend}: ${errors.join('\n')}`);
-      return { image: png(got.image), without: png(got.without), ms: got.ms };
+      return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames };
     };
+    if (c.view === 'hair' || c.view === 'beard')
+      for (const seq of c.view === 'hair' ? (['orbit', 'wind'] as const) : (['orbit'] as const))
+        for (const [label, backend] of [['webgl (today)', 'webgl'], ['webgpu', 'webgpu']] as const) {
+          const m = shimmer((await run(backend, true, false, seq)).frames);
+          const row = `| ${c.name} | ${c.tier} | ${seq} | ${label} | ${m.coverage.toFixed(2)} | ${m.cv2.toFixed(3)} / ${m.cv5.toFixed(3)} | ${m.sparkle.toFixed(2)} | ${m.flicker.toFixed(3)} | ${m.motion.toFixed(3)} | ${m.ratio.toFixed(3)} |`;
+          hairRows.push(row);
+          console.log(row);
+        }
     const base = await run('webgl', true);
     const slug = `${c.name.replace(/[^a-z]+/gi, '-')}-${c.tier}`;
     fs.writeFileSync(path.join(out, `${slug}-webgl.png`), PNG.sync.write(base.image));
@@ -80,6 +95,6 @@ try {
   await browser.close();
   await server.close();
 }
-const report = `load average ${os.loadavg().map((x) => x.toFixed(0)).join(' ')}\n\n${rows.join('\n')}\n`;
+const report = `load average ${os.loadavg().map((x) => x.toFixed(0)).join(' ')}\n\n${rows.join('\n')}\n${hairRows.length > 2 ? `\n${hairRows.join('\n')}\n` : ''}`;
 fs.writeFileSync(path.join(out, 'report.md'), report);
 console.log(`${out}/report.md`);
