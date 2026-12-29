@@ -739,3 +739,7 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   talks. The palette is placed from the finger joints each frame, so it needs no tuning for another rig with those bones.
 - The throne is built from code like the other props: no download, no licence.
 
+- 2026-12-28 — News: BBC News and Sport feeds dropped (Owyn, owyn-auy). Their terms need permission for AI or computer
+  analysis, and the news tool hands headlines to the model. BBC pages can still turn up as search results.
+- 2026-12-28 — Persona: aviation identifiers (tail numbers, airport codes, waypoints) are spoken in the ICAO phonetic
+  alphabet, as a pilot would ("November five six three Victor Whiskey"). Done in the persona text, not the TTS layer.

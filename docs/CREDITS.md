@@ -92,7 +92,6 @@ Spoken with the source named; nothing is republished.
 | [The OpenSky Network](https://opensky-network.org) | [OpenSky terms](https://opensky-network.org/about/terms-of-use), non-commercial | Live flights (alternative) |
 | [GDELT Project](https://www.gdeltproject.org/) | Free with citation and link | News by topic |
 | [NPR](https://www.npr.org/about-npr/179876898/terms-of-use) feeds | Reserved; personal, non-commercial use with attribution | Headlines (`config/news-feeds.json`, [terms](architecture/tools.md#news)) |
-| [BBC News and Sport](https://www.bbc.co.uk/usingthebbc/terms/can-i-use-bbc-content/) feeds | Reserved; feeds may be shown on a site with credit; business use and AI or computer analysis need permission | Same |
 | [PBS NewsHour](https://www.pbs.org/about/policies/terms-of-use/) feed | Reserved; no commercial use | Same |
 | [Washington State Standard](https://washingtonstatestandard.com/republishing-guidelines/) feed | CC BY-NC-ND 4.0 | Same |
 

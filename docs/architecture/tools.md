@@ -1,6 +1,6 @@
 # Tools (tool calling)
 
-Last reviewed: 2026-12-25
+Last reviewed: 2026-12-28
 
 Owyn can look things up: web search, news, one page from those results, local time, weather and live flights. Code:
 `server/src/tools/`, wired through the LLM adapter (`server/src/engines/openai-llm.ts`, `fallback-llm.ts`) and the
@@ -118,11 +118,10 @@ short credited summary, and trains nothing on it):
 | Outlet | Used | What the terms say |
 | --- | --- | --- |
 | NPR | top, world, tech, business, science, sports | [Content feeds](https://www.npr.org/about-npr/179876898/terms-of-use) for personal, non-commercial use, with attribution; no model training |
-| BBC News / Sport | top, world, tech, business, science, sports | [Section 15](https://www.bbc.co.uk/usingthebbc/terms-of-use/): feeds may be added to your own site with credit; "business use" needs permission; also says not to "pluck metadata". The least clear of the four: remove it from the feed list if Owyn prefers |
 | PBS NewsHour | top | [PBS terms](https://www.pbs.org/about/policies/terms-of-use/): no commercial use; [feeds published](https://www.pbs.org/newshour/about/pbs-news-rss-feeds) |
 | Washington State Standard | local (statewide) | Stories are [CC BY-NC-ND 4.0](https://washingtonstatestandard.com/republishing-guidelines/); robots.txt signals `ai-train=no, use=reference`; [feed](https://washingtonstatestandard.com/feed/) |
 
-Left out: **AP** (no public RSS: 401/404) and **Reuters** (public RSS discontinued); **The Guardian** (terms ban AI use
+Left out: **BBC News / Sport** (dropped 2026-12-28: its terms need permission for AI or computer analysis), **AP** (no public RSS: 401/404) and **Reuters** (public RSS discontinued); **The Guardian** (terms ban AI use
 and bots), **Ars Technica** (Condé Nast) and **The Oregonian** (Advance), **Cascade PBS**, **KNKX** (terms ban automated collection and AI
 grounding), **The Verge** (Vox: bans automated access), **Al Jazeera**, **CBS** and **DW** (ban scraping or automated
 collection). Their stories can still appear as search results, as before. Nothing is http-only, so the NetworkPolicy's
