@@ -6,6 +6,10 @@ Everything owyn.ai was built from that someone else made, whether or not its lic
 (the session server, the page, the head and body work, the garments, room geometry, the plane) was made for owyn.ai,
 from Owyn's own photos, scan, video, voice and writing where it depicts him.
 
+**Licence:** the code and docs are [Apache-2.0](../LICENSE). Nothing listed here is relicensed by that: each keeps its
+own licence or terms. Owyn's likeness, voice, photos, scans, persona and own writing are not licensed at all
+([NOTICE](../NOTICE)). "Reserved" below means: all rights reserved by the original author, used with attribution.
+
 **Adding a source:** anything new from outside gets a row here in the same commit ([AGENTS.md](../AGENTS.md)). Licences
 are as stated by the publisher when the source was added; the `NOTICE` files beside the assets carry the details.
 
@@ -85,20 +89,26 @@ Spoken with the source named; nothing is republished.
 | [adsb.lol](https://adsb.lol) | ODbL 1.0 | Live flights (default) |
 | [The OpenSky Network](https://opensky-network.org) | [OpenSky terms](https://opensky-network.org/about/terms-of-use), non-commercial | Live flights (alternative) |
 | [GDELT Project](https://www.gdeltproject.org/) | Free with citation and link | News by topic |
-| NPR, BBC News and Sport, PBS NewsHour, Washington State Standard feeds | Each outlet's own ([tools](architecture/tools.md#news)) | Headlines (`config/news-feeds.json`) |
+| [NPR](https://www.npr.org/about-npr/179876898/terms-of-use) feeds | Reserved; personal, non-commercial use with attribution | Headlines (`config/news-feeds.json`, [terms](architecture/tools.md#news)) |
+| [BBC News and Sport](https://www.bbc.co.uk/usingthebbc/terms/can-i-use-bbc-content/) feeds | Reserved; feeds may be shown on a site with credit; business use and AI or computer analysis need permission | Same |
+| [PBS NewsHour](https://www.pbs.org/about/policies/terms-of-use/) feed | Reserved; no commercial use | Same |
+| [Washington State Standard](https://washingtonstatestandard.com/republishing-guidelines/) feed | CC BY-NC-ND 4.0 | Same |
 
 ## What he knows
 
 `data/knowledge/` is mostly Owyn's own writing ([owynrichen.com](https://github.com/owynrichen/owynrichen.com),
-[GitHub](https://github.com/owynrichen), answers written for this site). These are other people's words, with the link in
-each file's header:
+[GitHub](https://github.com/owynrichen), answers written for this site), all rights reserved by him. These are other
+people's words, with the link in each file's header ([folder notice](../data/knowledge/NOTICE)):
 
-| File | From |
-| --- | --- |
-| `portland-observer-2018.md` | A paragraph from the Portland Observer, 26 Dec 2018, via [Historic Oregon Newspapers](https://oregonnews.uoregon.edu/lccn/sn83025151/2018-12-26/ed-1/seq-15/ocr/) |
-| `bandcamp-xennedys.md` | [The Xennedys' Bandcamp pages](https://thexennedys.bandcamp.com/music) |
-| `discogs-posanegavybe.md` | A [Discogs release page](https://www.discogs.com/release/3298781) |
-| `google-io-2008-launch.md`, `google-io-2008-listing.md` | Google's [Gears API Blog](http://gearsblog.blogspot.com/2008/05/myspace-message-center-is-now-searching.html) |
+| File | From | Terms |
+| --- | --- | --- |
+| `portland-observer-2018.md` | A paragraph from the Portland Observer, 26 Dec 2018, via [Historic Oregon Newspapers](https://oregonnews.uoregon.edu/lccn/sn83025151/2018-12-26/ed-1/seq-15/ocr/) | Reserved |
+| `bandcamp-xennedys.md` | [The Xennedys' Bandcamp pages](https://thexennedys.bandcamp.com/music) | Reserved |
+| `discogs-posanegavybe.md` | A [Discogs release page](https://www.discogs.com/release/3298781) | Catalogue data: [CC0 1.0](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use) |
+| `google-io-2008-launch.md`, `google-io-2008-listing.md` | Google's Gears API Blog ([launch](http://gearsblog.blogspot.com/2008/05/myspace-message-center-is-now-searching.html), [listing](http://gearsblog.blogspot.com/2008/05/new-gears-and-ajax-sessions-posted-for.html)) | Reserved |
+
+The search results in `server/test/fixtures/searxng.json` belong to the sites they link to
+([notice](../server/test/fixtures/NOTICE)).
 
 ## Libraries and software
 
@@ -117,7 +127,8 @@ Direct dependencies by role; each brings its own dependencies (`package-lock.jso
 
 ## Tools used to make and measure things
 
-Not shipped.
+Not shipped. The Spec Kit templates and Beads agent files in the repo are MIT ([notice](../.specify/NOTICE),
+[notice](../.agents/skills/beads/NOTICE)).
 
 | Tool | Licence | Used for |
 | --- | --- | --- |
@@ -129,7 +140,7 @@ Not shipped.
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Face Landmarker and [Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) segmenter | Apache-2.0 | Likeness, hair and video measurements |
 | [LPIPS](https://github.com/richzhang/PerceptualSimilarity) (BSD-2-Clause), [DISTS](https://github.com/dingkeyan93/DISTS) (MIT), [Optuna](https://optuna.org) (MIT) | As listed | Realism scores and tuning |
 | [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io) | MIT; `english_us_arpa` models CC BY 4.0 | Lip-sync ground truth and clip timing |
-| [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [SpeechBrain ECAPA](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), [WavLM speaker verification](https://huggingface.co/microsoft/wavlm-base-plus-sv) (Microsoft), [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI) | MIT, Apache-2.0, not stated on the model page, MIT | Local voice comparisons |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [SpeechBrain ECAPA](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), [WavLM speaker verification](https://huggingface.co/microsoft/wavlm-base-plus-sv) (Microsoft), [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI) | MIT, Apache-2.0, [CC BY-SA 3.0](https://github.com/microsoft/UniSpeech/blob/main/LICENSE) (linked from the model page), MIT | Local voice comparisons |
 | PyTorch, NumPy, SciPy, OpenCV, Pillow, Matplotlib, librosa, python-soundfile, pyloudnorm, FFmpeg | Each project's own | Art, audio and video scripts |
 | [OpenCode](https://opencode.ai) (with Anthropic and OpenAI models), [Beads](https://github.com/gastownhall/beads), [Spec Kit](https://github.com/github/spec-kit) | MIT (tools); models are commercial services | Writing and tracking the project |
 

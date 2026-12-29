@@ -139,6 +139,14 @@ Privacy rules:
   worktrees, subagent model tiers and session hand-off.
 - Documentation is part of "done": change the docs in the same commit. `npm test` checks links, paths and review dates.
 
+## Licence
+
+Code and documentation: [Apache-2.0](LICENSE), Copyright 2026 Owyn Richen.
+
+**Not included:** Owyn's likeness (including the head model `public/models/head.glb`), voice, photos, scans, persona,
+own writing and name are all rights reserved. If you reuse the code, bring your own. Third-party text, models, assets,
+data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CREDITS.md](docs/CREDITS.md).
+
 ## Docs map
 
 | Doc | What it covers |

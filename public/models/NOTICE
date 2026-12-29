@@ -1,0 +1,5 @@
+head.glb depicts Owyn Richen: his likeness is not licensed under Apache-2.0; all rights reserved. The same applies to
+any other model here that depicts him (for example a body fitted to his scan). See ../../NOTICE.
+
+The base mesh, skeleton weights and expression units under the head and body are from MPFB2 / MakeHuman (CC0 1.0). The
+rest (body.glb, wardrobe/) was made for owyn.ai. See ../../docs/CREDITS.md.

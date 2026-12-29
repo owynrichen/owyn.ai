@@ -1,0 +1,30 @@
+owyn.ai
+Copyright 2026 Owyn Richen
+
+The code and documentation in this repository are licensed under the Apache License, Version 2.0 (see LICENSE),
+except as listed below.
+
+NOT licensed under Apache-2.0 (all rights reserved by Owyn Richen)
+------------------------------------------------------------------
+No permission is granted to copy, modify, redistribute or otherwise use the following. Being in this public
+repository does not license them.
+
+- Owyn Richen's likeness, including public/models/head.glb, any other model, texture or picture that depicts him, and
+  measurements of his face, mouth or body (data/art/, tools/lipsync/owyn-*.json, tools/blender/pulls/).
+- His voice: recordings, voice clones and speech generated in his voice (public/fillers/*.mp3,
+  tools/lipsync/corpus/*.mp3, and timing data taken from them).
+- His photos, scans and video, and anything derived from them.
+- His persona (deploy/k8s/overlays/prod/persona.md, deploy/k8s/overlays/prod/scene-notes.md, docs/persona/).
+- His own writing and biography in data/knowledge/ (including in data/knowledge/index.json).
+- The names "Owyn Richen" and "owyn.ai" as names or marks (see also section 6 of the licence).
+
+If you reuse this code, replace these with your own, and do not present your copy as Owyn or as endorsed by him.
+
+Third-party material
+--------------------
+Third-party text, models, sounds, textures, data and software keep their own licences or terms; Apache-2.0 does not
+apply to them. Sources, authors and terms: docs/CREDITS.md and the NOTICE files in the folders that hold them.
+Where no reuse licence is known, all rights are reserved by the original author and the material is used with
+attribution.
+
+Built with Llama.

@@ -1,0 +1,3 @@
+corpus/*.mp3 is speech in Owyn Richen's cloned voice; owyn-*.json are measurements of him, and the timing data comes
+from his voice. None of these is licensed under Apache-2.0: all rights reserved. The scripts are Apache-2.0.
+See ../../NOTICE.
