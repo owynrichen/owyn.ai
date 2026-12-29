@@ -539,7 +539,7 @@ animation libraries fit). The rest shape of neck and shoulders is unchanged.
   | Sharpest new bend of the line, per 8 mm | 85 | 72 (counting); 35 otherwise |
   | Edge stretch | 3.2× | 2.7× |
 
-  The shrug squeezes one spot harder than before (4.5× against 3.0×). Garments split the upper arm's weight with the helper
+  The shrug squeezed one spot harder than before (4.5× against 3.0×; 3.1× since [section 19](#19-the-trunk-in-motion-as-built), which stretches it slightly more, 2.9×). Garments split the upper arm's weight with the helper
   by their own height, as the arm under them does, or it shows through (`tools/wardrobe/build.test.ts`).
 - **Hands:** the generic hand is scaled to 0.92 about the wrist: length about 0.105 of the height, against 0.108 in Drillis
   and Contini's segment tables (*Body Segment Parameters*, 1966; in Winter, *Biomechanics and Motor Control of Human
