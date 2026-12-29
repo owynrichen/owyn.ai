@@ -9,13 +9,13 @@ describe('drunk mode', () => {
       expect(Object.values(drunkSway(t, 0)).every((v) => v === 0)).toBe(true);
       const s = drunkSway(t, 1);
       expect(Math.abs(s.x)).toBeLessThan(0.025);
-      expect(Math.abs(s.roll)).toBeLessThan(0.11);
+      expect(Math.abs(s.roll)).toBeLessThan(0.14);
     }
   });
 
   it('droops the eyelids', () => {
     const life = new FaceLife(() => 0.5);
     life.droop = 1;
-    expect(life.update(0.016, new Gaze()).morphs.eyeBlinkLeft).toBeCloseTo(0.3);
+    expect(life.update(0.016, new Gaze()).morphs.eyeBlinkLeft).toBeCloseTo(0.42);
   });
 });

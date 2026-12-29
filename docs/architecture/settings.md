@@ -17,7 +17,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?mic=` | Microphone | `handsfree` / `ptt` / `off` | `handsfree` | live | public | How you talk to Owyn. |
 | `?captions=` | Captions | bool | off | live | public | Show what you said and what Owyn answers. |
 | `?volume=` | Volume | number 0..1 (step 0.05) | `1` | live | public | Owyn's voice volume. |
-| `?drunk=` | Drunk mode | bool | off | live | public | He plays it tipsy: slurred speech, a looser manner, a sway and heavy eyelids. Also "have a drink" and "sober up". |
+| `?drunk=` | Drunk mode | bool | off | live | public | He plays it tipsy: slurred speech, a looser manner, a sway and heavy eyelids. Also "have a drink" (it wears off after a few minutes) and "sober up". |
 | `?honk=` | Clown horn | bool | auto | live | public | A honk now and then after one of his jokes. Auto: with the clown outfit. |
 | `?honkvolume=` | Horn volume | number 0..1 (step 0.05) | `0.5` | live | public | How loud the clown horn is, under the overall volume. 0 is off. |
 | `?vad=` | Speech detector | `silero` / `energy` | auto | live | advanced | Auto: neural unless the server says VAD_NEURAL=0 or on the low tier. |

@@ -118,6 +118,8 @@ function shadingOptions(store: Settings): Pick<AvatarOptions, 'skin' | 'tier' | 
 
 /** quiet between his "look into my eyes" and the sample */
 const BEAT_MS = 700;
+/** "have a drink" wears off by itself after this long */
+const DRUNK_MS = 4 * 60_000;
 
 export function initApp(root: HTMLElement) {
   // every URL param goes through the settings registry (URL > saved on this device > default); `params` is the
@@ -173,14 +175,14 @@ export function initApp(root: HTMLElement) {
   const honkLevel = () => store.num('honkvolume') ?? 0.5;
   const honkWanted = () => (store.bool('honk') ?? wear().outfit === 'clown') && honkLevel() > 0 && (store.num('volume') ?? 1) > 0;
   for (const k of ['honk', 'honkvolume', 'volume']) store.on(k, () => reportScene());
-  // drunk mode: the setting, or what was last asked for by voice (this visit only)
-  let voiceDrunk: boolean | null = null;
+  // drunk mode: the setting, or what was last asked for by voice (this visit only; a drink wears off)
+  let voiceDrunk: boolean | null = null, wearOff = 0;
   const drunk = () => voiceDrunk ?? store.bool('drunk') === true;
   const showDrunk = () => {
     avatar.setDrunk(drunk());
     reportScene();
   };
-  store.on('drunk', () => ((voiceDrunk = null), showDrunk()));
+  store.on('drunk', () => (clearTimeout(wearOff), (voiceDrunk = null), showDrunk()));
   avatar.setDrunk(drunk());
   const player = new SpeechPlayer();
   player.setVolume(store.num('volume') ?? 1);
@@ -840,6 +842,8 @@ export function initApp(root: HTMLElement) {
   async function changeScene(change: SceneChange) {
     if (change.drunk !== undefined) {
       voiceDrunk = change.drunk;
+      clearTimeout(wearOff);
+      if (change.drunk) wearOff = window.setTimeout(() => ((voiceDrunk = null), showDrunk()), DRUNK_MS);
       showDrunk();
     }
     if (change.wear) {

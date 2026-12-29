@@ -1514,6 +1514,18 @@ describe('drunk mode', () => {
     expect(h.session.sent.at(-1)).toEqual({ type: 'scene', outfit: 'tshirt' });
   });
 
+  it('wears off by itself a few minutes after the drink', async () => {
+    await begin('?mic=off');
+    vi.useFakeTimers();
+    server({ type: 'ui.command', command: 'scene', change: { drunk: true } });
+    vi.advanceTimersByTime(4 * 60_000 - 1);
+    expect(drinking()).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(drinking()).toBe(false);
+    expect(h.session.sent.at(-1)).toEqual({ type: 'scene', outfit: 'tshirt' });
+    vi.useRealTimers();
+  });
+
   it('starts drunk with ?drunk=1', async () => {
     await begin('?mic=off&drunk=1');
     expect(drinking()).toBe(true);

@@ -19,7 +19,8 @@ export function slur(text: string): string {
   let at = 0;
   const bent = text.replace(/(?<![\p{L}\p{N}'’])\p{Ll}{2,}(?![\p{L}\p{N}'’])/gu, (w) => {
     const h = hash(`${w} ${at++}`);
-    if (h % 5 > 1) return w;
+    // not one the reply already drew out ("sooo")
+    if (h % 5 > 1 || w === 'hic' || /(.)\1\1/.test(w)) return w;
     for (let i = 0; i < BENDS.length; i++) {
       const out = BENDS[(h + i) % BENDS.length]!(w);
       if (out !== w) return out;
@@ -29,7 +30,7 @@ export function slur(text: string): string {
   // the odd hiccup, between two words
   const h = hash(text);
   const gaps = [...bent.matchAll(/ (?=\p{Ll})/gu)];
-  if (h % 4 || !gaps.length) return bent;
+  if (h % 4 || !gaps.length || /\bhi+c\b/i.test(text)) return bent;
   const i = gaps[(h >>> 2) % gaps.length]!.index;
   return `${bent.slice(0, i)}, hic,${bent.slice(i)}`;
 }

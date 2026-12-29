@@ -1216,7 +1216,6 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (around.jokes && sceneNotes?.jokes && calm && !fixed.say && !fixed.data && !fixed.notes) base = withNotes(base, sceneNotes.jokes);
       // drunk mode: never for someone upset, also when that only shows while he is answering
       const tipsy = () => !!around.drunk && calm && !distressed && !SERIOUS.includes(mood);
-      if (around.drunk && calm && sceneNotes?.drunk && !fixed.say) base = withNotes(base, sceneNotes.drunk);
       let prompt = base;
       if (fixed.data) prompt = withNotes(base, visionPrompts!.answer);
       else if (fixed.notes) prompt = withNotes(base, fixed.notes);
@@ -1237,6 +1236,9 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
             });
         }
       }
+      // last, so the tone lines and the persona's usual voice don't outweigh it
+      const drinking = !!around.drunk && calm && !fixed.say;
+      if (drinking && sceneNotes?.drunk) prompt = withNotes(prompt, sceneNotes.drunk);
       const screen = replyFilter.forTurn(text, history);
       return engine.runTextTurn(
         text,
@@ -1258,6 +1260,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           commit,
           say: fixed.say,
           data: fixed.data,
+          stage: drinking ? sceneNotes?.drunkNow || undefined : undefined,
           knowledge: fixed.say || fixed.data || fixed.notes ? undefined : recall(text, ctl.signal, tmeter),
           voiceSettings: toneVoice || around.drunk
             ? async () => {

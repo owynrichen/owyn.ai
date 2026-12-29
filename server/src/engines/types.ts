@@ -113,6 +113,8 @@ export type TurnContext = {
   voiceSettings?: () => Promise<VoiceSettings | undefined>;
   /** untrusted data for this turn, already wrapped; follows the visitor's words in their message, never in `history` */
   data?: string;
+  /** a short instruction of ours for this turn, sent as a system message right before the visitor's words; not in `history` */
+  stage?: string;
   /** a fixed line of ours to say instead of asking the LLM */
   say?: string;
   /** tools the LLM may call this turn (server/src/tools); absent = none */

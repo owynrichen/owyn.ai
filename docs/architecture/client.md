@@ -156,11 +156,12 @@ The sound is [`public/sounds/honk.mp3`](../../public/sounds/NOTICE.txt) (29 KB, 
 ## Drunk mode
 
 Off by default everywhere and not tied to any room: the "Drunk mode" setting (`?drunk=1`), the scene editor's Wardrobe
-section, or "have a drink" / "sober up". By voice it lasts for the visit and needs voice switching, so a kiosk ignores it
+section, or "have a drink" / "sober up". By voice it wears off after four minutes and needs voice switching, so a kiosk ignores it
 unless `kioskscenes` is on. The page sends `scene.drunk` so the server changes [his voice](tts.md#drunk-mode).
 
-On screen (`src/sway.ts`): a slow sway added to the head pose, which the body and hands follow (no bones of its own, so
-it works with any rig), heavier eyelids and slower blinks. Reduced motion drops the sway and keeps the eyelids.
+On screen (`src/sway.ts`): a sway and a slower loll added to the head pose, which the body and hands follow (no bones of
+its own, so it works with any rig), heavier eyelids, and slower, rarer blinks. The mouth follows the slower audio.
+Reduced motion drops the sway and keeps the eyelids.
 
 ## Lip-sync
 

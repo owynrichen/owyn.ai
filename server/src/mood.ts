@@ -159,7 +159,7 @@ export class MoodClassifier {
   }
 }
 
-/** drunk mode's delivery (ElevenLabs; an engine without settings ignores it): looser, more expressive, slower */
+/** drunk mode's delivery (ElevenLabs; an engine without settings ignores it): much looser, more expressive, slower */
 export function drunkVoice(base: VoiceSettings | null | undefined): VoiceSettings {
-  return { ...base, stability: Math.max(0.2, (base?.stability ?? 0.5) - 0.2), style: Math.min(1, (base?.style ?? 0) + 0.2), speed: 0.85 };
+  return { ...base, stability: Math.max(0.15, (base?.stability ?? 0.5) - 0.3), style: Math.min(1, (base?.style ?? 0) + 0.35), speed: 0.8 };
 }

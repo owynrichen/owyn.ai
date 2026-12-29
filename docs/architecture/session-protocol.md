@@ -235,6 +235,8 @@ image rebuild. `server/src/scene.ts` looks the ids up:
 
 - `## outfit: suit, suit-tie` and `## scene: study` sections, one or more ids each; `## general` comes first when any matches.
   Unknown ids add nothing, and an id itself never reaches the prompt, so a client can't write into it.
+- `## drunk` and `## drunk reminder`: [drunk mode](tts.md#drunk-mode)'s wording, at the end of the system prompt and as a system
+  message right before the visitor's words.
 - The lines go before the mood's tone lines and the guardrails reminder, and are left out when the visitor sounds distressed
   and for the rest of that session.
 - They are about manner and what to say if asked. `general` tells him not to raise the clothes, the room or shop talk himself.

@@ -28,8 +28,16 @@ describe('slur', () => {
     expect(hics).toBeLessThan(20);
   });
 
+  it('does not bend what is already drawn out, or add a second hiccup', () => {
+    for (let i = 0; i < 30; i++) {
+      const out = slur(`hic! that is sooo good ${i} my old friend`);
+      expect(out).toContain('sooo');
+      expect(out).not.toContain(', hic,');
+    }
+  });
+
   it('asks for a looser, slower delivery', () => {
-    expect(drunkVoice({ stability: 0.5, style: 0, similarity_boost: 0.8 })).toEqual({ stability: 0.3, style: 0.2, speed: 0.85, similarity_boost: 0.8 });
+    expect(drunkVoice({ stability: 0.5, style: 0, similarity_boost: 0.8 })).toEqual({ stability: 0.2, style: 0.35, speed: 0.8, similarity_boost: 0.8 });
   });
 
   it('is asked for only by a whole command', () => {
@@ -46,7 +54,7 @@ describe('a drunk turn', () => {
 
   async function server() {
     const dir = await mkdtemp(join(tmpdir(), 'owyn-drunk-'));
-    await writeFile(join(dir, 'notes.md'), `## drunk\n\nYou ${RULE}.\n`);
+    await writeFile(join(dir, 'notes.md'), `## drunk\n\nYou ${RULE}.\n\n## drunk reminder\n\nStay tipsy.\n`);
     const fakes = createFakes();
     fakes.reply = async function* () {
       yield REPLY;
@@ -69,6 +77,11 @@ describe('a drunk turn', () => {
     expect(fakes.spoken.join(' ')).toMatch(/iii|sh|in'/);
     expect(fakes.llmCalls[1]![0]!.content).toContain(RULE);
     expect(JSON.stringify(fakes.llmCalls[1]!.slice(1))).not.toContain('hic');
+    // the reminder sits right before the visitor's words, and only while drinking
+    expect(fakes.llmCalls[1]!.at(-2)).toEqual({ role: 'system', content: 'Stay tipsy.' });
+    c.send({ type: 'scene', outfit: 'tshirt' });
+    await c.turn('and now?');
+    expect(JSON.stringify(fakes.llmCalls[2])).not.toContain('Stay tipsy');
   });
 
   it('is sober with someone who is upset', async () => {

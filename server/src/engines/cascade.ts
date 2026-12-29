@@ -85,6 +85,7 @@ export class CascadeEngine implements ConversationEngine {
     const messages: ChatMessage[] = [
       { role: 'system', content: ctx.persona },
       ...ctx.history,
+      ...(ctx.stage ? [{ role: 'system' as const, content: ctx.stage }] : []),
       { role: 'user', content: ctx.data ? `${input}\n\n${ctx.data}` : input },
     ];
     const gated = !!(ctx.moderate || ctx.inputCheck || ctx.commit || ctx.screen);

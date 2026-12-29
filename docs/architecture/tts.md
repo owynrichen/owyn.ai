@@ -1,6 +1,6 @@
 # Speech output and the fallback voice
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 Owyn speaks with his ElevenLabs voice clone. A second, self-hosted voice (Kyutai's
 [Pocket TTS](https://github.com/kyutai-labs/pocket-tts), on CPU) takes over when ElevenLabs fails or the day's spend
@@ -84,16 +84,21 @@ and loudness gate hide part of it.
 Off unless asked for ([client](client.md#drunk-mode)). What each engine can do:
 
 - **ElevenLabs** takes voice settings per request (stability, style, speed 0.7-1.2) but has no slur. `drunkVoice`
-  (`server/src/mood.ts`) lowers stability by 0.2, raises style by 0.2 and slows to 0.85, over the mood's settings.
+  (`server/src/mood.ts`) lowers stability by 0.3 (not below 0.15), raises style by 0.35 and slows to 0.8, over the
+  mood's settings.
 - **Pocket TTS** takes only text and a voice per request (temperature is fixed at startup), so only the text changes.
-- **Both** get the text bent by `server/src/engines/slur.ts`: about two lowercase words in five get a drawn-out vowel, a
-  softened s or a dropped g, and about one piece in four a "hic". Names, sentence starts and numbers are left alone.
-  Captions, moderation, the reply filter and history see only the clean text; visemes follow the audio.
+- **Both** get the text bent by `server/src/engines/slur.ts`: up to two lowercase words in five get a drawn-out vowel, a
+  softened s or a dropped g, and about one piece in four a "hic". Names, sentence starts, numbers and words the reply
+  already drew out are left alone. Visemes follow the audio.
 
-The `## drunk` section of the [scene notes](session-protocol.md#outfit-and-scene) asks for a looser manner, and says not
-to encourage drinking; guardrails and the reply filter are unchanged. A visitor who sounds frustrated, sad, distressed or
-hostile gets a sober turn, also when that only shows while he is answering, and the session stays sober after distress.
-The recorded fillers were made sober, so none play.
+The wording comes from the [scene notes](session-protocol.md#outfit-and-scene), in two parts. `## drunk` goes at the end
+of the system prompt, after the tone lines. `## drunk reminder` is sent as a system message right before the visitor's
+words: the reply model ignored the system prompt alone and kept writing sober. The model now spells some words slurred
+itself, so captions, checks and history carry those; the mechanical slur stays voice only. Neither part encourages
+drinking, and he stays off flying and driving; guardrails and the reply filter are unchanged. A visitor who sounds
+frustrated, sad, distressed or hostile gets a sober voice, also when that only shows while he is answering, and one in
+distress gets neither part of the wording for the rest of the session. The recorded fillers were made sober, so none
+play.
 
 ## The Pocket TTS service
 

@@ -776,3 +776,10 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **"Okay" and "sure" are not a yes.** People say them as filler. One more question is cheaper than a public post nobody meant.
 - **The session's Turnstile check stands in for the form's,** which needs a fresh token per report: the per-visitor and shared limits are the same.
 - **Not on a kiosk,** like the form: anyone passing could answer for someone else.
+
+## 2026-12-29: drunk mode's wording needs a reminder beside the visitor's words (owyn-ar3)
+
+The `## drunk` notes in the system prompt changed almost nothing with the production reply model (checked against the real
+providers). A short `## drunk reminder` sent as a system message just before the visitor's words does. The slurred
+spellings it writes show in captions and history; checks and guardrails are unchanged. A drink by voice now wears off
+after four minutes.

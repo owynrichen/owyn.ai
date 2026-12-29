@@ -166,17 +166,17 @@ export class FaceLife {
     if (this.blinkStart < 0 && t >= this.nextBlink) this.blinkStart = t;
     let blink = 0;
     if (this.blinkStart >= 0) {
-      const p = (t - this.blinkStart) / (0.16 + 0.24 * this.droop);
+      const p = (t - this.blinkStart) / (0.16 + 0.4 * this.droop);
       if (p >= 1) {
         this.blinkStart = this.doubleBlink ? t + 0.08 : -1;
         this.doubleBlink = !this.doubleBlink && this.rand() < 0.15;
         const base = s === 'thinking' ? 3.4 : s === 'speaking' ? 2.2 : 3;
-        this.nextBlink = t + base * (0.6 + this.rand() * 0.9);
+        this.nextBlink = t + base * (0.6 + this.rand() * 0.9) * (1 + 0.4 * this.droop);
       } else if (p > 0) {
         blink = p < 0.4 ? p / 0.4 : 1 - (p - 0.4) / 0.6; // fast close, slower open
       }
     }
-    morphs.eyeBlinkLeft = blink + (1 - blink) * 0.3 * this.droop;
+    morphs.eyeBlinkLeft = blink + (1 - blink) * 0.42 * this.droop;
     morphs.eyeBlinkRight = morphs.eyeBlinkLeft;
 
     // expression: ease toward the state's targets
