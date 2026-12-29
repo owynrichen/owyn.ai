@@ -1032,7 +1032,7 @@ patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in 
 the parity tool does, so the visitor's bundle is unchanged.
 
 `nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`), so both paths choose materials the same way. Custom lighting is
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`), so both paths choose materials the same way. Custom lighting is
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
@@ -1052,8 +1052,8 @@ resets `defines`, so it is drawn without `HAIR_MELANIN` (a silver fringe; fix aw
 | AO bake (`patchAo`), eyeball shading (`eyes.ts`), teeth/gums/tongue (`oral.ts`), garment weave (`wear.ts`) | ported |
 | skin, wrinkles, lip line, shadow tint (`skin.ts`, `wrinkles.ts`, `lipline.ts`) | ported |
 | hair cards (both passes, wind, springs, hat clip), wig cap, beard shells (`hair.ts`, `beard.ts`) | ported |
-| long hair, brow and lash strands (owyn-9ah.133) | not yet |
-| beard strands (owyn-9ah.129) | not yet |
+| long hair and wigs' strands (`longhair.ts`, owyn-9ah.133) | not yet |
+| beard strands and their undercoat, brow and lash strands (`strands.ts`, drawn for `brows.ts` too) | ported |
 | paint, dirt, grime overlays (owyn-9ah.130) | not yet |
 | camera environment, rooms, fire, show, props, leg shadow, pull heat (owyn-9ah.131) | not yet |
 | `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
@@ -1091,9 +1091,27 @@ fine detail in L*, lower is calmer. Values are WebGL (today) / WebGPU.
 | hair cards, high, with the edge's melanin restored (not shipped) | 2.62 / 2.61 | 0.74 / 0.72 | 2.28 / 2.24 | 10 / 12 |
 
 At high tier WebGPU shimmers 15-20 % more than today, only through the silver fringe: with its melanin restored the two
-match (last row). Likely cause: WebGPURenderer blends in linear light, which makes a bright see-through fringe stand out
-more. The beard shells' remaining difference is on the WebGPU backend only (its WebGL2 backend is at the floor), likely
+match (last row). Likely cause: the linear-light blending below, which makes a bright see-through fringe stand out more. The beard shells' remaining difference is on the WebGPU backend only (its WebGL2 backend is at the floor), likely
 the `sin()` hash that places the strands.
+
+Strands and undercoat draw nothing sensible without their patch, so they have no floor; "background" is how far the
+same pixels already differ with them hidden.
+
+| Material, tier | WebGPU | WebGL2 backend | Background |
+| --- | --- | --- | --- |
+| beard strands, high / mid | 5.7 / 5.9 | 5.4 / 5.5 | 4.2 / 4.4 |
+| undercoat, high | 5.3 | 4.9 | 3.5 |
+| brow and lash strands, high | 7.5 | 7.3 | 0.4 |
+
+| Strand shimmer (WebGL / WebGPU) | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
+| --- | --- | --- | --- |
+| beard strands, high | 2.92 / 3.02 | 0.04 / 0.04 | 0.75 / 0.73 |
+| beard strands, mid | 3.53 / 3.60 | 0.04 / 0.04 | 0.63 / 0.61 |
+| brow and lash strands, high | 5.59 / 5.63 | 0.01 / 0.01 | 3.06 / 2.92 |
+
+**See-through blending differs.** `WebGPURenderer` blends in linear light, `WebGLRenderer` in sRGB: half-opaque white
+over black reads 188 against 127. So the soft hair edge, the strands and the undercoat come out a little lighter; this
+is to be settled before the page switches (owyn-9ah.132).
 
 The skin image and normal map are his, so the tool never loads them: those rows use seeded blotches in their place.
 

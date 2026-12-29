@@ -670,6 +670,7 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
   // draw a transparent double-sided material twice, back faces first, which tinted the beard gold
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true });
   mat.name = name;
+  mat.userData.strands = { uniforms, local }; // for the node materials (src/tsl/strands.ts)
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);
     sh.vertexShader = sh.vertexShader
@@ -810,6 +811,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   u.setIndex(tris);
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   mat.name = 'beard-undercoat';
+  mat.userData.undercoat = { uniforms };
   mat.polygonOffset = true;
   mat.polygonOffsetFactor = mat.polygonOffsetUnits = -1;
   mat.onBeforeCompile = (sh) => {

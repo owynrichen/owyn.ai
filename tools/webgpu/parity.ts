@@ -34,6 +34,10 @@ const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
   { name: 'beard shells', view: 'beard', tier: 'high' },
   { name: 'beard shells', view: 'beard', tier: 'low' },
   { name: 'wig cap', view: 'wigcap', tier: 'high' },
+  { name: 'beard strands', view: 'strands', tier: 'high' },
+  { name: 'beard strands', view: 'strands', tier: 'mid' },
+  { name: 'undercoat', view: 'undercoat', tier: 'high' },
+  { name: 'brows+lashes', view: 'brows', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'low' },
   { name: 'teeth+tongue', view: 'mouth', tier: 'high' },
@@ -59,15 +63,18 @@ try {
       page.on('console', (m) => { if ((m.type() === 'error' && !/Failed to load resource/.test(m.text())) || /THREE\..*(rror|WGSL)/.test(m.text())) errors.push(m.text().slice(0, 1500)); });
       await page.goto(`${url}tools/webgpu/parity.html`);
       await page.waitForFunction(() => 'parity' in window, null, { timeout: 120000 });
-      const got = await page.evaluate((a) => (window as never as { parity: { run(c: Case): Promise<{ image: string; without: string; ms: number; frames: Frame[] }> } }).parity.run(a), { ...c, backend, port, plain, seq });
+      const got = await page.evaluate((a) => (window as never as { parity: { run(c: Case): Promise<{ image: string; without: string; ms: number; frames: Frame[]; dist: number }> } }).parity.run(a), { ...c, backend, port, plain, seq });
       await page.close();
       if (errors.length) throw new Error(`${c.name} ${backend}: ${errors.join('\n')}`);
-      return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames };
+      return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames, dist: got.dist };
     };
-    if (c.view === 'hair' || c.view === 'beard')
-      for (const seq of c.view === 'hair' ? (['orbit', 'wind'] as const) : (['orbit'] as const))
+    // without their patch the strands and undercoat are no picture at all: no floor and no stock row for them
+    const bare = !['strands', 'brows', 'undercoat'].includes(c.view);
+    if (['hair', 'beard', 'strands', 'brows'].includes(c.view))
+      for (const seq of c.view === 'beard' ? (['orbit'] as const) : (['orbit', 'wind'] as const))
         for (const [label, backend] of [['webgl (today)', 'webgl'], ['webgpu', 'webgpu']] as const) {
-          const m = shimmer((await run(backend, true, false, seq)).frames);
+          const got = await run(backend, true, false, seq);
+          const m = shimmer(got.frames, got.dist);
           const row = `| ${c.name} | ${c.tier} | ${seq} | ${label} | ${m.coverage.toFixed(2)} | ${m.cv2.toFixed(3)} / ${m.cv5.toFixed(3)} | ${m.sparkle.toFixed(2)} | ${m.flicker.toFixed(3)} | ${m.motion.toFixed(3)} | ${m.ratio.toFixed(3)} |`;
           hairRows.push(row);
           console.log(row);
@@ -76,12 +83,22 @@ try {
     const slug = `${c.name.replace(/[^a-z]+/gi, '-')}-${c.tier}`;
     fs.writeFileSync(path.join(out, `${slug}-webgl.png`), PNG.sync.write(base.image));
     for (const [label, backend, port] of [['webgpu', 'webgpu', true], ['webgl2 backend', 'webgpu-gl', true], ['stock (no port)', 'webgpu', false]] as const) {
+      if (!port && !bare) continue;
       const got = await run(backend, port);
       const d = diff(base.image, base.without, got.image);
       fs.writeFileSync(path.join(out, `${slug}-${label.split(' ')[0]}.png`), PNG.sync.write(got.image));
       const row = `| ${c.name} | ${c.tier} | ${label} | ${d.mean.toFixed(2)} | ${d.over2.toFixed(1)} % | ${d.over8.toFixed(1)} % | ${base.ms.toFixed(1)} → ${got.ms.toFixed(1)} |`;
       rows.push(row);
       console.log(row);
+    }
+    if (!bare) {
+      // the strands' pixels with the strands hidden on both: how far the head under them already differs
+      const got = await run('webgpu', true);
+      const d = diff(base.image, base.without, got.without, base.without);
+      const row = `| ${c.name} | ${c.tier} | same pixels, strands hidden | ${d.mean.toFixed(2)} | ${d.over2.toFixed(1)} % | ${d.over8.toFixed(1)} % | |`;
+      rows.push(row);
+      console.log(row);
+      continue;
     }
     const [a, b] = [await run('webgl', false, true), await run('webgpu', false, true)];
     const d = diff(a.image, a.without, b.image);

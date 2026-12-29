@@ -704,3 +704,5 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - Hair (owyn-9ah.128): the twin copies what the GLSL compiles, bugs included (the soft edge loses its melanin in
   `Material.clone`). Fixing that changes the reviewed look, so it is Owyn's call (owyn-9ah.134), not part of the port.
 - Long hair and brow/lash strands moved from owyn-9ah.128 to owyn-9ah.133: they use the beard strands' vertex pipeline.
+- WebGPURenderer blends see-through pixels in linear light (188 against WebGL's 127 for half-opaque white on black). The
+  twins don't compensate; how the hair layers blend is decided with the switch (owyn-9ah.132).

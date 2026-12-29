@@ -17,7 +17,7 @@ import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -174,7 +174,7 @@ async function clothScene(piece: string) {
 }
 
 /** clay head with the hair as the page shows it (`hair`: the cards; `beard`: the fur shells; `wigcap`) */
-async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap') {
+async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows') {
   const parsed = await parseHeadGlb(await (await fetch('/__glb')).arrayBuffer(), '/models/');
   const model = parsed.scene, hair = parsed.hair!; // parsing sets the hair up
   const head = model.getObjectByName('head') as THREE.Mesh;
@@ -187,6 +187,12 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap') {
   });
   const cards = ['hair', 'facial-hair'].map((n) => model.getObjectByName(n) as THREE.Mesh);
   hair.setSoft(TIER_FEATURES[tier].hairsoft);
+  const strands = view === 'strands' || view === 'undercoat' || view === 'brows';
+  if (strands) {
+    bakeHead(model);
+    hair.setBeard(tier);
+    pose(model, POSE); // the roots follow the face keys through the root texture
+  }
   const targets: THREE.Mesh[] = view === 'hair' ? cards.flatMap((c) => [c, ...(c.children as THREE.Mesh[])]) : [];
   if (view !== 'hair') for (const c of cards) c.visible = false;
   if (view === 'beard') {
@@ -201,11 +207,20 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap') {
     head.add(cap);
     targets.push(cap);
   }
+  if (strands) {
+    const name = { strands: 'beard-strands', undercoat: 'beard-undercoat', brows: 'brow-strands' }[view];
+    targets.push(head.getObjectByName(name) as THREE.Mesh);
+  }
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(head);
+  if (view === 'brows') {
+    const eye = (n: string) => model.getObjectByName(n)!.getWorldPosition(new THREE.Vector3());
+    const at = eye('eye-L').add(eye('eye-R')).multiplyScalar(0.5);
+    return { model: model as THREE.Object3D, targets, at, dist: eye('eye-L').distanceTo(eye('eye-R')) * 4, box, hair: hair as NonNullable<typeof hair>, scalp: cards[0]! };
+  }
   const size = box.getSize(new THREE.Vector3());
   const at = box.getCenter(new THREE.Vector3());
-  return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * 2.3, box, hair: hair as NonNullable<typeof hair> };
+  return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * 2.3, box, hair: hair as NonNullable<typeof hair>, scalp: cards[0]! };
 }
 
 async function renderer(backend: Backend) {
@@ -236,8 +251,12 @@ async function run(c: Case) {
       mat.onBeforeCompile = () => {};
       mat.customProgramCacheKey = () => 'plain-' + mat.uuid; // a shared key makes WebGPURenderer reuse one mesh's morphs for another
     }
-  if (gpu && c.port && !c.plain)
-    for (const m of s.targets) m.material = nodeMaterial(m.material as THREE.Material);
+  if (gpu && c.port && !c.plain) {
+    // the hair views show other hair passes too, which only draw at all with their shaders
+    const port = new Set<THREE.Mesh>(s.targets);
+    if ('hair' in s) s.model.traverse((o) => void ((o as THREE.Mesh).isMesh && o.userData.hairEdge && port.add(o as THREE.Mesh)));
+    for (const m of port) m.material = nodeMaterial(m.material as THREE.Material);
+  }
   scene.add(s.model);
   lighting.fitShadow(s.box);
   lighting.setShadows(TIER_FEATURES[c.tier].shadow, c.tier === 'high' ? 1024 : 512);
@@ -271,7 +290,11 @@ async function run(c: Case) {
     if (c.seq === 'wind') setWind({ ...WIND_PRESETS.fan, strength: 1, gust: 0.7 });
     for (let i = 0; i < 24; i++) {
       if (c.seq === 'orbit') aim(yaw - 4 + 0.5 * i);
-      else hair.setTime(10 + i / 30);
+      else {
+        hair.setTime(10 + i / 30);
+        // (the hair's own update hangs off the scalp cards, which some views hide)
+        hair.update((s as Awaited<ReturnType<typeof hairScene>>).scalp.matrixWorld);
+      }
       shot();
       const frame: (typeof frames)[number] = { image: shot() };
       if (c.seq === 'orbit' || i === 0) {
@@ -298,7 +321,7 @@ async function run(c: Case) {
   await sync();
   const ms = (performance.now() - t0) / N;
   r.dispose();
-  return { image, without, ms, frames };
+  return { image, without, ms, frames, dist: s.dist };
 }
 
 Object.assign(window, { parity: { run } });

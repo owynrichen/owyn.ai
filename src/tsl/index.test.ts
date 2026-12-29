@@ -6,6 +6,7 @@ import { makeBeardShells } from '../beard';
 import { makeWigCap, setupHair } from '../hair';
 import { makeOralMaterial } from '../oral';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
+import { strandMesh } from '../strands';
 import { fabric } from '../wear';
 import { nodeMaterial } from '.';
 import { OwynLighting } from './lighting';
@@ -167,6 +168,25 @@ describe('node materials', () => {
       const twin = m as unknown as { setupDiffuseColor(b: unknown): void };
       expect(() => (mesh.name === 'wig-cap' ? twin.setupDiffuseColor({ object: mesh, geometry: mesh.geometry, isOpaque: () => true }) : build(m, mesh))).not.toThrow();
     }
+  });
+
+  it('ports the strands and the undercoat', () => {
+    const uniforms = (cards().core.material as THREE.Material).userData.hair.uniforms;
+    const head = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshStandardMaterial());
+    const f = (...v: number[]) => new Float32Array(v);
+    const set = { count: 1, tri: f(0, 1, 2), bary: f(0.3, 0.3), p1: f(0, 0, 0.001), p2: f(0, 0, 0.002), look: f(1e-4, 1, 0, 0), verts: new Uint32Array([0, 1, 2]), faces: new Uint32Array([0, 1, 2]) };
+    const { mesh } = strandMesh(head, set as never, uniforms, 'beard-strands');
+    const n = nodeMaterial(mesh.material) as MeshStandardNodeMaterial;
+    expect(() => build(n, mesh)).not.toThrow();
+    expect(() => shade(n)).not.toThrow();
+    // the ribbon goes off screen or through the camera from where the vertex stage put it
+    expect(() => (n as unknown as { setupModelViewProjection(): unknown }).setupModelViewProjection()).not.toThrow();
+    expect((n as unknown as { setupPositionView(): unknown }).setupPositionView()).toBeTruthy();
+
+    const under = new THREE.MeshStandardMaterial({ transparent: true });
+    under.userData.undercoat = { uniforms };
+    const coat = nodeMaterial(under) as unknown as { setupDiffuseColor(b: unknown): void };
+    expect(() => coat.setupDiffuseColor({ object: head, geometry: head.geometry, isOpaque: () => false })).not.toThrow();
   });
 
   it('marks every twin so that a still mesh gets its uniforms refreshed', () => {

@@ -10,10 +10,9 @@ const decode = (data: string): Img => {
   return { w: p.width, h: p.height, data: p.data };
 };
 
-/** mm per px at the head: the camera of page.ts is 28° tall and about 0.55 m away */
-const MM_PX = (1000 * 0.55 * 2 * Math.tan((14 * Math.PI) / 180)) / 640;
-
-export function shimmer(frames: Frame[]) {
+/** `dist`: m from the camera of page.ts (28° tall, 640 px) to the head */
+export function shimmer(frames: Frame[], dist: number) {
+  const MM_PX = (1000 * dist * 2 * Math.tan((14 * Math.PI) / 180)) / 640; // mm per px at the head
   const Ls: Float32Array[] = [], Ms: Uint8Array[] = [];
   let ref: Img | null = null, w = 0, h = 0, covered = 0;
   let first: { uni: ReturnType<typeof coverageUniformity>; sparkle: number | null } | null = null;
