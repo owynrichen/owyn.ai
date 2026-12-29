@@ -631,7 +631,7 @@ flowchart LR
 
 - **The file** holds eight clips (`stand`, `talk`, `sit`, `sit-talk`, `torch`, `rail`, `fold`, `phone`) already on this
   skeleton: 12 bones and the hips' path at 20 frames a second in 16-bit numbers, one set of finger curls and the feet's
-  places per clip. 44 KB, 17 KB gzipped, fetched once with the page. If it doesn't load, he moves by the rules alone.
+  places per clip. 44 KB, 17 KB gzipped, fetched once, with the body. If it doesn't load, he moves by the rules alone.
 - **A pose's `clip`** names the silent and the talking clip and how much to take: `posture` (how the clip holds the trunk,
   0 to 1: the library's hero stoops), `size` (how far it moves off its average), `arms` (its resting arms against hanging
   loose), `stride` (how far apart it puts the feet).

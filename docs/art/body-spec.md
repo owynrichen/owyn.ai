@@ -523,7 +523,7 @@ owyn-wkk.62 (Owyn: the shoulders look fine, but how they move with the arms does
 animation libraries fit). The rest shape of neck and shoulders is unchanged.
 
 - **Skeleton:** one tree from `mixamorig:Hips`, with Mixamo's names, hierarchy and fingers (`src/rig.ts`,
-  [client](../architecture/client.md#skeleton-and-clips-srcrigts-srcclipsts)). The rest pose stays as modelled (arms
+  [client](../architecture/client.md#motion-from-clips-srcmotionts-srcclipsts-srcrigts)). The rest pose stays as modelled (arms
   hanging slightly out), not a T-pose; the retargeter allows for the difference. Two extra bones per side,
   `ForeArmTwist` and `ArmHelper`, carry no animation of their own.
 - **Shoulder girdle:** the collarbone rises by a third of the arm's angle beyond 30 degrees from hanging, and comes a little

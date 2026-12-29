@@ -243,7 +243,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let wantedClip: string | null = null, source: Source | null = null, clips: Clips | null = null, layer: MotionLayer | null = null;
   /** what keeps his eyes where they are with the trunk held as the clip and the pose have it: how far the hips move (metres) */
   const under = new THREE.Vector3();
-  void loadMotion().then((c) => ((clips = c), layClip())).catch((err) => console.info('no motion:', (err as Error).message));
+  let clipsAsked = false;
   let heard: GestureInput['speech'] = null;
   // trousers and shoes (src/legs.ts): loaded and shown when the framing reaches them
   let legs: LegRig | null = null;
@@ -658,6 +658,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // with what he is to wear, so he never shows up in the wrong clothes first
       const wear = { ...wanted }, ws = ++wearSeq;
       const lower = framing !== 'bust';
+      if (!clipsAsked) {
+        clipsAsked = true;
+        void loadMotion().then((c) => ((clips = c), layClip())).catch((err) => console.info('no motion:', (err as Error).message));
+      }
       const [parts, pieces] = await Promise.all([(bodyFile ??= fetchBody()).then(parseBody), loadPieces(wear, true, lower), lodReady]);
       if (seq !== loadSeq) return;
       const head = model.getObjectByName('head') as THREE.SkinnedMesh;

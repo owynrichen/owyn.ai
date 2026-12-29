@@ -386,7 +386,7 @@ describe('avatar', { timeout: 30000 }, () => {
     gltf.make = async (data) => (data.byteLength === 16 ? makeBody() : makeHead());
     const a = await make({ body: true, tier: 'high' });
     await settle(a);
-    expect(served).toEqual(['/models/head.glb', '/models/body.glb']);
+    expect(served).toEqual(['/models/head.glb', '/anims/motion.json', '/models/body.glb']);
     expect(a.stats().body).toBe('on');
     const part = (n: string) => scene(a).getObjectByName(n) as THREE.SkinnedMesh;
     const colour = () => (part('shirt').material as THREE.MeshStandardMaterial).color.r;

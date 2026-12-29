@@ -744,7 +744,6 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   analysis, and the news tool hands headlines to the model. BBC pages can still turn up as search results.
 - 2026-12-28 — Persona: aviation identifiers (tail numbers, airport codes, waypoints) are spoken in the ICAO phonetic
   alphabet, as a pilot would ("November fife six tree Victor Whiskey", with tree, fife and niner for 3, 5 and 9). Done in the persona text, not the TTS layer.
-  alphabet, as a pilot would ("November five six three Victor Whiskey"). Done in the persona text, not the TTS layer.
 
 ## 2026-12-28: Quaternius's clips are the base of the body's motion (owyn-wkk.67)
 
