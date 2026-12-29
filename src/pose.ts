@@ -3,15 +3,23 @@
 // which of them may talk. Pure: no DOM, randomness injected. src/avatar.ts applies it.
 import poses from '../config/poses.json';
 import type { ShapeName, V } from './arms';
+import type { MotionDef } from './motion';
 
-/** a hand's place, said for his left hand (x outward, face mm from the eyes); the right mirrors it */
-export type Key = { at: V; point: V; palm: V; shape: ShapeName; flare: number; /** what the hand stays with as he moves: the set, his hips, half with them (hanging); else his chest */ on?: 'set' | 'hips' | 'loose' };
+/**
+ * a hand's place, said for his left hand (x outward, face mm from the eyes); the right mirrors it. With a `contact`, a named place
+ * on a prop (src/props.ts), `at` is counted from there, and the elbow rests on the one `lean` names, `leanOff` away.
+ */
+export type Key = { at: V; contact?: string; lean?: string; leanOff?: V; /** where the elbow rests, once the props stand (`placed`) */ elbow?: V; point: V; palm: V; shape: ShapeName; flare: number; /** what the hand stays with as he moves: the set, his hips, half with them (hanging); else his chest */ on?: 'set' | 'hips' | 'loose' };
 /** a foot against where it stands at rest: metres out from the middle, forward, lifted; degrees turned out; radians of heel */
-export type FootDef = { out?: number; fwd?: number; turn?: number; lift?: number; heel?: number };
+export type FootDef = { out?: number; fwd?: number; turn?: number; lift?: number; heel?: number; /** in the air: degrees toes down, and where the knee points (out, up, forward) */ toe?: number; knee?: [number, number, number] };
 
 export type PoseDef = {
   /** what it is, for the docs and the debug overlay */
   label: string;
+  /** the animation clips under it (public/anims/motion.json, src/motion.ts); hands and feet not placed here are the clip's */
+  clip?: MotionDef;
+  /** he sits: his hems go over his lap, his hips stay on the seat */
+  seated?: boolean;
   /** metres from the floor to the eyes, where he isn't standing: the floor comes up to him */
   eye?: number;
   /** degrees the trunk is turned (to his left), pitched (forward) and rolled, under a head that keeps facing the visitor */
@@ -20,8 +28,8 @@ export type PoseDef = {
   roll?: number;
   /** degrees the chest is turned, pitched and rolled against the hips, shared along the spine */
   spine?: { turn?: number; pitch?: number; roll?: number };
-  /** where the hips are against rest: metres (to his left, up, forward), degrees tipped (his left side up) and turned */
-  hips?: { x?: number; y?: number; z?: number; roll?: number; turn?: number };
+  /** where the hips are against rest: metres (to his left, up, forward), degrees tipped (his left side up), turned and pitched forward */
+  hips?: { x?: number; y?: number; z?: number; roll?: number; turn?: number; pitch?: number };
   /** how much his weight shifts with the feet kept in place, 1 as when standing free; none when seated */
   shift?: number;
   /** how much his trunk moves by itself (src/torso.ts), 1 as usual */
@@ -29,11 +37,11 @@ export type PoseDef = {
   /** degrees added to the head: down, and tipped */
   nod?: number;
   tip?: number;
-  /** feet held where they are put (his left, his right); without, he shifts his weight as he likes (src/legs.ts) */
+  /** feet held where they are put (his left, his right); without, they stand as the clip has them and step now and then (src/legs.ts) */
   feet?: [FootDef, FootDef];
   /** metres he rises and falls on his heels */
   bounce?: number;
-  /** ways to hold the hands when not using them (his left, his right), changed now and then; without, the usual ones */
+  /** ways to hold the hands when not using them (his left, his right), changed now and then; `clip`: as the clip has them */
   rests?: Array<[string, string]>;
   /** hands that stay on their place: no gesture takes them */
   held?: [boolean, boolean];
@@ -53,6 +61,16 @@ export type PoseDef = {
   /** he rubs his hands now and then when he isn't talking */
   rub?: boolean;
 };
+
+/** A key with its contacts looked up: `where` gives them in face mm from the eyes. Its contact missing, null. */
+export function placed(k: Key, side: 1 | -1, where: (contact: string) => V | null): Key | null {
+  const at = (name: string, off: V): V | null => {
+    const c = where(name);
+    return c && [c[0] * side + off[0], c[1] + off[1], c[2] + off[2]];
+  };
+  const hand = k.contact ? at(k.contact, k.at) : k.at, elbow = k.lean ? at(k.lean, k.leanOff ?? [0, 40, 0]) : null;
+  return hand && { ...k, at: hand, ...(elbow && { elbow }) };
+}
 
 const file = poses as unknown as { hands: Record<string, Key>; poses: Record<string, PoseDef> };
 export const HANDS: Record<string, Key> = file.hands;

@@ -5,7 +5,7 @@
 import { contactsOf, PROPS, type HandJoints, type Prop } from './props';
 import { seatMesh } from './seat';
 import { bone, shortBone } from './rig';
-import { PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
+import { placed, PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
 import { asset } from './assets';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
@@ -32,8 +32,9 @@ import { mouthPlace } from './wrinkles';
 import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { anchored, ArmRig, FINGERS, type V } from './arms';
-import { ClipLayer, loadClip, retarget, type Source } from './clips';
-import { Gestures, restPose, type GestureInput } from './gesture';
+import { loadClip, retarget, type Source } from './clips';
+import { Gestures, type GestureInput, type Rest } from './gesture';
+import { fromClip, loadMotion, MotionLayer, type Carriage, type Clips } from './motion';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
 import { LegRig, Stance, STILL, planted, withHips } from './legs';
 import { HEAD_TIPS, STRAIGHT, TorsoRig, TrunkLife, type TrunkPose } from './torso';
@@ -75,6 +76,8 @@ export type AvatarStats = { hands: string; wear: string; fps: number; drawCalls:
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
+
+const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0), AXIS_Z = new THREE.Vector3(0, 0, 1);
 
 export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const mobile = matchMedia('(pointer: coarse)').matches;
@@ -236,12 +239,20 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let framing: Framing = opts.framing ?? 'bust';
   let arms: ArmRig | null = null;
   const gestures = new Gestures();
-  // a clip under them (src/clips.ts), once the arms are there to lay it on
-  let wantedClip: string | null = null, source: Source | null = null, layer: ClipLayer | null = null;
+  // the clips under it all (src/motion.ts), once the body is there to lay them on; `?clip=` tries another in their place
+  let wantedClip: string | null = null, source: Source | null = null, clips: Clips | null = null, layer: MotionLayer | null = null;
+  /** what keeps his eyes where they are with the trunk held as the clip and the pose have it: how far the hips move (metres) */
+  const under = new THREE.Vector3();
+  void loadMotion().then((c) => ((clips = c), layClip())).catch((err) => console.info('no motion:', (err as Error).message));
   let heard: GestureInput['speech'] = null;
   // trousers and shoes (src/legs.ts): loaded and shown when the framing reaches them
   let legs: LegRig | null = null;
   const stance = new Stance();
+  /** how much of the chest's turn the pelvis takes along, standing */
+  const HIPS_GO = 0.3;
+  let went: TrunkPose = STRAIGHT;
+  const turnOf = new THREE.Quaternion(), tilted = new THREE.Quaternion();
+  let propsYaw = 0;
   // the spine between the two (src/torso.ts)
   let torso: TorsoRig | null = null;
   const trunkLife = new TrunkLife();
@@ -495,7 +506,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const bones = b.skeleton.bones, short = bones.map((x) => shortBone(x.name));
     const thighs: [number, number] = [short.indexOf('thighL'), short.indexOf('thighR')];
     if (thighs.includes(-1)) return;
-    const on = !!posed?.eye && framing !== 'bust';
+    const on = !!posed?.seated && framing !== 'bust';
     atRest(() => {
       const v = new THREE.Vector3();
       // (the trousers are weighted to the legs already; the state coat's skirts hang from the hips, so they are hems)
@@ -513,7 +524,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   function placeProps() {
     props.visible = !!body;
     for (const t of things) t.group.visible = framing !== 'bust' || !!t.always;
-    props.position.set(eyeMid.x, eyeMid.y + floorMm * unitNow, eyeMid.z);
+    // (turned with him when the view is orbited, about his neck)
+    props.position.set(eyeMid.x, eyeMid.y + floorMm * unitNow, eyeMid.z).sub(pivotRest).applyAxisAngle(AXIS_Y, orbitYaw).add(pivotRest);
+    props.quaternion.setFromAxisAngle(AXIS_Y, orbitYaw);
     props.scale.setScalar(unitNow * 1000);
   }
 
@@ -588,10 +601,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           const at = new THREE.Vector3(), mean = ring.reduce((s, v) => s.add(head.localToWorld(at.fromBufferAttribute(head.geometry.getAttribute('position'), v[0]!))), new THREE.Vector3()).divideScalar(ring.length);
           if (p.lower) {
             if (!legs) {
+              torso?.setHips(new THREE.Vector3(), new THREE.Quaternion());
               legs = new LegRig(body.skeleton.bones);
               scene.add(legs.group);
               soles = extrasOf(p).floor ?? FLOOR;
-              floorMm = posed?.eye ? -posed.eye * 1000 : soles;
+              floorMm = standingOn();
               floorY = eyeMid.y + floorMm * unit;
               legs.shadow(floorY);
               legs.group.updateMatrixWorld(true);
@@ -704,11 +718,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     renderer.shadowMap.needsUpdate = true;
   }
 
-  /** What a bone has done since rest within the body, face mm. */
+  /** What a bone has done since rest, face mm, in the space of the set (which an orbited view turns along). */
   const hipsBack = new THREE.Matrix4();
   function sinceRest(b: THREE.Bone, back: THREE.Matrix4) {
     const mm = new THREE.Matrix4().makeScale(unitNow, unitNow, unitNow).setPosition(eyeMid);
-    return new THREE.Matrix4().copy(body!.group.matrixWorld).multiply(mm).invert().multiply(b.matrixWorld).multiply(back).multiply(mm);
+    const set = new THREE.Matrix4().makeTranslation(pivotRest).multiply(new THREE.Matrix4().makeRotationY(orbitYaw)).multiply(new THREE.Matrix4().makeTranslation(pivotRest.clone().negate()));
+    return set.multiply(mm).invert().multiply(b.matrixWorld).multiply(back).multiply(mm);
   }
 
   /** The arms' rig, measured on the body as joined (at rest). */
@@ -721,19 +736,52 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     return ArmRig.of(b.skeleton.bones, mm, trunk);
   }
 
-  /** The loaded clip on this body's bones, the arms' own rest being what gestures are added from. */
+  /** The scene's clips on this body, and the hips' place that keeps his eyes still over them. */
   function layClip() {
-    layer?.reset();
     layer = null;
+    under.set(0, 0, 0);
     gestures.still = null;
-    if (!source || !arms || !body) return;
-    const bones = body.skeleton.bones;
-    const was = bones.map((b) => b.quaternion.clone());
-    arms.apply(restPose('hang'));
-    const neutral = new Map(bones.map((b) => [b, b.quaternion.clone()]));
-    bones.forEach((b, i) => b.quaternion.copy(was[i]!));
-    layer = new ClipLayer(retarget(source, bones), bones, neutral);
-    gestures.still = 'hang';
+    if (!body || !torso) return;
+    const own = clips && source && arms && atRest(() => {
+      const bones = body!.skeleton.bones, was = bones.map((b) => b.quaternion.clone());
+      for (const b of bones) b.quaternion.identity();
+      body!.group.updateMatrixWorld(true);
+      const clip = fromClip(retarget(source!, bones), clips!.stand!.curls, clips!.stand!.feet);
+      bones.forEach((b, i) => b.quaternion.copy(was[i]!));
+      return { own: clip };
+    });
+    const def = own ? { ...posed?.clip, idle: 'own', talk: undefined } : posed?.clip;
+    if (clips && def) layer = new MotionLayer({ ...clips, ...own }, def);
+    const hips = withHips(STILL, posed?.hips), s = posed?.spine;
+    turnOf.setFromAxisAngle(AXIS_Y, hips.yaw).multiply(q.setFromAxisAngle(AXIS_Z, hips.roll)).multiply(hips.pelvis ?? q.identity());
+    const d = THREE.MathUtils.degToRad;
+    if (posed) under.copy(torso.under(pivotRest, { ...STRAIGHT, pitch: d(s?.pitch ?? 0), yaw: d(s?.turn ?? 0), roll: d(s?.roll ?? 0) }, turnOf, layer?.held));
+    standOn();
+  }
+
+  /** face mm from the eyes to the floor: as the pose says, else as far below the hips as a man standing on nearly straight legs has it */
+  function standingOn() {
+    if (posed?.eye) return -posed.eye * 1000;
+    return soles + (layer ? under.y / unitNow - 8 : 0);
+  }
+  function standOn() {
+    floorMm = standingOn();
+    if (legs && floorY !== null) {
+      floorY = eyeMid.y + floorMm * unitNow;
+      legs.shadow(floorY);
+    }
+    placeProps();
+  }
+
+  /** The hands' places of the pose, those on its props looked up. */
+  function styleHands() {
+    const d = new THREE.Vector3(), found = contactsOf(things, props);
+    const where = (n: string): V | null => {
+      const c = found[n];
+      return c ? (d.fromArray(c.at).multiplyScalar(1000).setY(c.at[1] * 1000 + floorMm).toArray() as V) : null;
+    };
+    const key = (n: string, side: 1 | -1): Rest => (n === 'clip' ? 'clip' : placed(POSE_HANDS[n] ?? POSE_HANDS.hang!, side, where) ?? 'clip');
+    gestures.setStyle({ rests: posed?.rests?.map(([l, r]) => [key(l, 1), key(r, -1)]), held: posed?.held, size: posed?.gesture, arms: posed?.clip?.arms });
   }
 
   /** View > Animation clip */
@@ -989,7 +1037,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
       const box = WIDE[wide];
       // (seated, his feet are nearer the lens than he is: more floor under them)
-      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm - (posed?.eye ? 110 : 0) : 0)) * mm;
+      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm - (posed?.seated ? 110 : 0) : 0)) * mm;
       visibleW = box.width * mm;
       visibleH = Math.max(eyeMid.y + box.top * mm - bottom, visibleW / camera.aspect);
       top = bottom + visibleH;
@@ -1028,7 +1076,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const lean = new THREE.Quaternion(), tmpHip = new THREE.Vector3(), tmpMove = new THREE.Vector3();
-  const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0);
   const mirror = new Mirror();
   function apply(dt: number) {
     // how open the mouth is (0..1): drives speech brows/nods and the placeholder
@@ -1085,16 +1132,30 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       const yaw = q.setFromAxisAngle(AXIS_Y, orbitYaw + tr.turn);
       const move = bowed.applyQuaternion(yaw);
       placeBody(body, pivotRest, yaw.clone().multiply(lean), move);
-      const hands = wide && arms ? gestures.update(dt, { state, speech: pose ? null : heard, reduced: still }) : null;
+      if (orbitYaw !== propsYaw) (propsYaw = orbitYaw), placeProps();
+      const flow: Carriage | null = layer && !pose ? layer.update(dt, { speaking: state === 'speaking', still, size: wide ? 1 : 0.5 }) : null;
+      const read = (s: 'L' | 'R') => ({ ...arms!.read(s, flow!.arms[s]), ...flow!.arms[s].shape });
+      const hands = wide && arms ? gestures.update(dt, { state, speech: pose ? null : heard, reduced: still, clip: flow ? [read('L'), read('R')] : undefined }) : null;
       let shift = STILL;
       if (legs) {
         // his weight: the hips carry the whole of him, the knees give, the feet stay but for a step now and then
         const lively = state === 'speaking';
         if (posed?.feet && !pose) {
           shift = withHips(planted(posed.feet), posed.hips);
-          const size = posed.shift ?? (posed.eye ? 0 : 0.6);
+          const size = posed.shift ?? (posed.seated ? 0 : 0.6);
           if (!still && size) shift = stance.lean(dt, shift, size, lively);
-        } else if (!still) shift = stance.update(dt, false, lively);
+        } else {
+          if (!still) shift = stance.update(dt, false, lively);
+          // the feet as the clip has them, his own small steps from there
+          const base = layer && posed && !pose ? planted(layer.feet) : null;
+          if (base) shift = withHips({ ...shift, feet: shift.feet.map((f, i) => ({ ...f, x: f.x + base.feet[i]!.x + under.x, z: f.z + base.feet[i]!.z + under.z, yaw: f.yaw + base.feet[i]!.yaw })) as typeof shift.feet }, posed!.hips);
+        }
+        if (posed && !pose) shift = { ...shift, x: shift.x + under.x, y: shift.y + under.y, z: shift.z + under.z };
+        if (flow) {
+          shift = { ...shift, x: shift.x + flow.hips.x, y: shift.y + flow.hips.y, z: shift.z + flow.hips.z, pelvis: tilted.copy(shift.pelvis ?? tilted.identity()).multiply(flow.pelvis) };
+          // standing, the pelvis goes some of the way with what the chest does
+          if (!posed!.seated) shift.yaw += HIPS_GO * (went.yaw - THREE.MathUtils.degToRad(posed!.spine?.turn ?? 0));
+        }
         const bounce = tr.bounce ? { ...shift, y: shift.y + tr.bounce, feet: shift.feet.map((f) => ({ ...f, heel: f.heel + tr.bounce * 12 })) as typeof shift.feet } : shift;
         legs.group.matrix.copy(body.group.matrix);
         legs.group.matrixWorldNeedsUpdate = true;
@@ -1104,17 +1165,19 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // the chest over the hips; in the close-up, where it carries the face, half as much
       let trunk: TrunkPose = STRAIGHT;
       if (torso && !pose)
-        trunk = trunkLife.update(dt, { hips: shift, base: wide ? posed?.spine : undefined, turned: tr.turn, head: gp.headYaw - tr.turn, hands: hands ?? undefined, size: (posed?.life ?? 1) * (wide ? 1 : 0.5), speaking: state === 'speaking', waiting, still });
-      if (layer && wide && !still) {
-        const c = layer.chest();
-        trunk = { ...trunk, pitch: trunk.pitch + c.x, yaw: trunk.yaw + c.y, roll: trunk.roll + c.z };
+        trunk = trunkLife.update(dt, { hips: shift, base: posed?.spine, turned: tr.turn, clip: flow ? e.setFromQuaternion(flow.spine[2], 'YXZ').y : 0, head: gp.headYaw - tr.turn, hands: hands ?? undefined, size: (posed?.life ?? 1) * (wide ? 1 : 0.5), speaking: state === 'speaking', waiting, still });
+      went = trunk;
+      if (torso) {
+        turnOf.setFromAxisAngle(AXIS_Y, shift.yaw).multiply(q.setFromAxisAngle(AXIS_Z, shift.roll)).multiply(q.setFromAxisAngle(AXIS_X, THREE.MathUtils.degToRad(posed?.hips?.pitch ?? 0)));
+        if (!legs) torso.setHips(!posed || pose ? tmpHip.set(0, 0, 0) : tmpHip.set(under.x + (flow?.hips.x ?? 0), under.y + (flow?.hips.y ?? 0), under.z + (flow?.hips.z ?? 0)), flow ? turnOf.clone().multiply(flow.pelvis) : turnOf);
+        torso.pose(trunk, flow ?? undefined, turnOf);
       }
-      if (torso) torso.pose(trunk);
       if (wide) pivot.rotation.z += HEAD_TIPS * trunk.roll;
       body.group.updateMatrixWorld(true);
       legs?.group.updateMatrixWorld(true);
       poseNeck(body, pivot, pivotRest);
-      if (arms && !hands) arms.shoulders(trunk.lift, trunk.fwd);
+      const clavicles = flow ? ([flow.arms.L.clavicle, flow.arms.R.clavicle] as [THREE.Quaternion, THREE.Quaternion]) : undefined;
+      if (arms && !hands) arms.shoulders(trunk.lift, trunk.fwd, clavicles);
       if (arms && hands) {
         // rubbing them: one up as the other goes down
         const rub = (h: typeof hands.left, k: number) => (tr.rub && state !== 'speaking' ? { ...h, at: [h.at[0] - 14 * Math.abs(tr.rub), h.at[1] + 16 * tr.rub * k, h.at[2] + 22 * tr.rub * k] as typeof h.at } : h);
@@ -1124,8 +1187,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           const g = inHand.find((x) => x.side === side)?.thing.grip;
           return g ? { ...h, ...g } : h;
         };
-        arms.apply({ ...anchored({ left: holding(rub(hands.left, 1), 'L'), right: holding(rub(hands.right, -1), 'R'), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd });
-        if (!pose && !director.player.reducedMotion) layer?.apply(dt);
+        arms.apply({ ...anchored({ left: holding(rub(hands.left, 1), 'L'), right: holding(rub(hands.right, -1), 'R'), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd, clavicles });
       }
       if (bodyFade < 1) {
         bodyFade = Math.min(1, bodyFade + dt / 0.6);
@@ -1275,7 +1337,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     /** the props' named contacts and where his arms' joints are, both in metres on the pose's floor (for posing and checks) */
     contacts() {
       const joints: Record<string, number[]> = {};
-      for (const name of ['upperarm', 'forearm', 'hand', 'middle1'])
+      for (const name of ['upperarm', 'forearm', 'hand', 'middle1', 'thigh', 'shin', 'foot', 'toe'])
         for (const side of ['L', 'R']) {
           const b = body?.skeleton.bones.find((x) => x.name === bone(name + side));
           if (b) joints[name + side] = props.worldToLocal(b.getWorldPosition(new THREE.Vector3())).toArray();
@@ -1292,15 +1354,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     setStance(next: PoseDef | null) {
       if (next === posed) return;
       posed = next;
-      const key = (n: string) => POSE_HANDS[n] ?? POSE_HANDS.hang!;
-      gestures.setStyle({ rests: next?.rests?.map(([l, r]) => [key(l), key(r)]), held: next?.held, size: next?.gesture });
-      floorMm = next?.eye ? -next.eye * 1000 : soles;
-      if (legs && floorY !== null) {
-        floorY = eyeMid.y + floorMm * unitNow;
-        legs.shadow(floorY);
-      }
+      layClip();
+      standOn();
       if (body) bodyFade = 0;
       buildProps();
+      styleHands();
       seatHems();
       refitShadows();
       onResize();
@@ -1321,7 +1379,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       placeProps();
       seatHems();
       // out of the frame the arms hang as modelled
-      if (f === 'bust') layer?.reset();
       if (f === 'bust') body?.skeleton.bones.forEach((b) => /Shoulder|Arm|Hand/.test(b.name) && b.quaternion.identity());
       // trousers and shoes come and go with the framing
       if ((f === 'bust') === !!legs) void dressUp();

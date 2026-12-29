@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import { bone, shortBone } from './rig';
 
 /** a foot against where it stands at rest: moved (x to his left, z forward), turned (to his left), lifted, the heel raised */
-export type Foot = { x: number; z: number; yaw: number; lift: number; heel: number };
+export type Foot = { x: number; z: number; yaw: number; lift: number; heel: number;
+  /** a foot in the air: toes down (radians), and which way its knee goes (`side` to his left, `up`, `ahead`) */ toe?: number; knee?: [number, number, number] };
 /** the hips against where they are at rest, and the two feet (his left, his right) */
-export type Shift = { x: number; y: number; z: number; roll: number; yaw: number; feet: [Foot, Foot] };
+export type Shift = { x: number; y: number; z: number; roll: number; yaw: number; feet: [Foot, Foot]; /** how a clip holds the pelvis (src/motion.ts) */ pelvis?: THREE.Quaternion };
 const foot = (): Foot => ({ x: 0, z: 0, yaw: 0, lift: 0, heel: 0 });
 export const STILL: Shift = { x: 0, y: 0, z: 0, roll: 0, yaw: 0, feet: [foot(), foot()] };
 
@@ -138,19 +139,19 @@ export type Placed = { lean: THREE.Quaternion; about: THREE.Vector3; move: THREE
 const PLACED: Placed = { lean: new THREE.Quaternion(), about: new THREE.Vector3(), move: new THREE.Vector3(), raise: 0 };
 
 /** feet put and kept where a pose says (src/pose.ts), the hips as at rest */
-export function planted(feet: ReadonlyArray<{ out?: number; fwd?: number; turn?: number; lift?: number; heel?: number }>): Shift {
+export function planted(feet: ReadonlyArray<{ out?: number; fwd?: number; turn?: number; lift?: number; heel?: number; toe?: number; knee?: [number, number, number] }>): Shift {
   const [l, r] = [0, 1].map((i) => {
     const f = feet[i] ?? {}, side = i ? -1 : 1;
-    return { x: side * (f.out ?? 0), z: f.fwd ?? 0, yaw: (side * (f.turn ?? 0) * Math.PI) / 180, lift: f.lift ?? 0, heel: f.heel ?? 0 };
+    return { x: side * (f.out ?? 0), z: f.fwd ?? 0, yaw: (side * (f.turn ?? 0) * Math.PI) / 180, lift: f.lift ?? 0, heel: f.heel ?? 0, ...(f.toe !== undefined && { toe: (f.toe * Math.PI) / 180 }), ...(f.knee && { knee: [side * f.knee[0], f.knee[1], f.knee[2]] as [number, number, number] }) };
   }) as [Foot, Foot];
   return { x: 0, y: -0.004 - 0.05 * Math.max(l.x - r.x - 0.1, 0), z: 0, roll: 0, yaw: 0, feet: [l, r] };
 }
 
 /** a pose's own place for the hips (metres, degrees) on top */
-export function withHips(s: Shift, h?: { x?: number; y?: number; z?: number; roll?: number; turn?: number }): Shift {
+export function withHips(s: Shift, h?: { x?: number; y?: number; z?: number; roll?: number; turn?: number; pitch?: number }): Shift {
   if (!h) return s;
   const d = Math.PI / 180;
-  return { ...s, x: s.x + (h.x ?? 0), y: s.y + (h.y ?? 0), z: s.z + (h.z ?? 0), roll: s.roll + (h.roll ?? 0) * d, yaw: s.yaw + (h.turn ?? 0) * d };
+  return { ...s, x: s.x + (h.x ?? 0), y: s.y + (h.y ?? 0), z: s.z + (h.z ?? 0), roll: s.roll + (h.roll ?? 0) * d, yaw: s.yaw + (h.turn ?? 0) * d, ...(h.pitch && { pelvis: new THREE.Quaternion().setFromAxisAngle(SIDE, h.pitch * d) }) };
 }
 
 /** the bones this moves, hips first, by their short names */
@@ -217,6 +218,7 @@ export class LegRig {
     const bones = this.bones;
     const hips = bones[0]!;
     hips.quaternion.setFromAxisAngle(UP, s.yaw).multiply(q.setFromAxisAngle(FWD, s.roll));
+    if (s.pelvis) hips.quaternion.multiply(s.pelvis);
     hips.position.copy(this.rest[0]!).add(tmp.set(s.x, s.y, s.z));
     const feet = [1, 5].map((first, i) => {
       const f = s.feet[i]!, a0 = this.rest[first + 2]!;
@@ -224,7 +226,9 @@ export class LegRig {
       const tip = new THREE.Quaternion().setFromAxisAngle(SIDE, f.heel);
       // a raised heel turns about the ball of the foot, which stays where it was
       const ball = new THREE.Vector3(0, -(this.floor === null ? ANKLE : a0.y - this.floor), BALL);
-      const ankle = ball.clone().negate().applyQuaternion(tip).add(ball).applyQuaternion(turn).add(a0).add(tmp.set(f.x, f.lift + at.raise, f.z));
+      const free = f.toe !== undefined;
+      if (free) tip.setFromAxisAngle(SIDE, f.toe!);
+      const ankle = (free ? ball.set(0, 0, 0) : ball.clone().negate().applyQuaternion(tip).add(ball)).applyQuaternion(turn).add(a0).add(tmp.set(f.x, f.lift + at.raise, f.z));
       // the trunk leans over the feet: they are put where they are on the floor, then taken into the body's space
       ankle.sub(at.about).sub(at.move).applyQuaternion(back.copy(at.lean).invert()).add(at.about);
       return { ankle, turn: back.clone().multiply(turn).multiply(tip) };
@@ -243,14 +247,15 @@ export class LegRig {
       const [h0, k0, a0] = [this.rest[first]!, this.rest[first + 1]!, this.rest[first + 2]!];
       const { ankle, turn } = feet[i]!;
       const hip = h0.clone().sub(this.rest[0]!).applyQuaternion(hips.quaternion).add(hips.position);
-      const knee = solveKnee(hip, ankle, h0, k0, a0, s.feet[i]!.yaw);
+      const knee = solveKnee(hip, ankle, h0, k0, a0, s.feet[i]!.yaw, s.feet[i]!.knee);
       const thigh = new THREE.Quaternion().setFromUnitVectors(k0.clone().sub(h0).normalize(), knee.clone().sub(hip).normalize());
       const shin = new THREE.Quaternion().setFromUnitVectors(a0.clone().sub(k0).normalize(), ankle.clone().sub(knee).normalize());
       bones[first]!.quaternion.copy(hips.quaternion).invert().multiply(thigh);
       bones[first + 1]!.quaternion.copy(thigh).invert().multiply(shin);
       bones[first + 2]!.quaternion.copy(shin).invert().multiply(turn);
       // the toes stay flat on the floor under a raised heel
-      bones[first + 3]!.quaternion.copy(turn).invert().multiply(q.copy(at.lean).invert()).multiply(tmpQ.setFromAxisAngle(UP, s.feet[i]!.yaw));
+      if (s.feet[i]!.toe !== undefined) bones[first + 3]!.quaternion.identity();
+      else bones[first + 3]!.quaternion.copy(turn).invert().multiply(q.copy(at.lean).invert()).multiply(tmpQ.setFromAxisAngle(UP, s.feet[i]!.yaw));
     });
     // the shadows go with the feet, fainter under a foot in the air, and stay flat on the floor however the body leans
     const inv = back.copy(at.lean).invert();
@@ -260,7 +265,7 @@ export class LegRig {
       if (f) {
         m.position.set(a0.x + f.x, this.floor ?? 0, a0.z + 0.07 + f.z);
         m.quaternion.copy(inv).multiply(tmpQ.setFromAxisAngle(UP, f.yaw));
-        (m.material as THREE.ShaderMaterial).uniforms.dark!.value = 0.85 * (1 - 8 * f.lift);
+        (m.material as THREE.ShaderMaterial).uniforms.dark!.value = 0.85 * Math.max(1 - 8 * f.lift, 0);
       } else {
         m.position.set((this.rest[3]!.x + this.rest[7]!.x + s.feet[0].x + s.feet[1].x) / 2, this.floor ?? 0, this.rest[3]!.z + 0.04 + (s.feet[0].z + s.feet[1].z) / 2);
         m.quaternion.copy(inv);
@@ -276,9 +281,9 @@ const tmp = new THREE.Vector3(), q = new THREE.Quaternion(), UP = new THREE.Vect
 
 /**
  * The knee between `hip` and `ankle`, with the lengths of the bones at rest (`h0`, `k0`, `a0`). It bends forwards, the way
- * the foot points (`yaw`), never in towards the other one.
+ * the foot points (`yaw`), never in towards the other one, unless told which `way`.
  */
-export function solveKnee(hip: THREE.Vector3, ankle: THREE.Vector3, h0: THREE.Vector3, k0: THREE.Vector3, a0 = ankle, yaw = 0): THREE.Vector3 {
+export function solveKnee(hip: THREE.Vector3, ankle: THREE.Vector3, h0: THREE.Vector3, k0: THREE.Vector3, a0 = ankle, yaw = 0, way?: [number, number, number]): THREE.Vector3 {
   const upper = k0.distanceTo(h0), lower = a0.distanceTo(k0);
   const to = ankle.clone().sub(hip), d = Math.min(to.length(), upper + lower - 1e-6);
   to.normalize();
@@ -288,6 +293,7 @@ export function solveKnee(hip: THREE.Vector3, ankle: THREE.Vector3, h0: THREE.Ve
   out.addScaledVector(line, -out.dot(line));
   out.z += 0.1;
   out.applyAxisAngle(UP, yaw);
+  if (way) out.set(...way);
   out.addScaledVector(to, -out.dot(to)).normalize();
   return hip.clone().addScaledVector(to, along).addScaledVector(out, Math.sqrt(Math.max(upper * upper - along * along, 0)));
 }

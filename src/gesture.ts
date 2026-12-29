@@ -4,7 +4,9 @@
 // the next ones, hands down again in the pauses. Never the same twice in a row. Poses are moved between with critically damped
 // springs, so a change of mind half way is as smooth as any other. Pure: no DOM, randomness injected.
 import type { Viseme } from '../shared/protocol';
-import { SHAPES, type ArmsPose, type HandPose, type ShapeName, type V } from './arms';
+import * as THREE from 'three';
+import { noise } from './life';
+import { poleOf, SHAPES, type ArmsPose, type HandPose, type ShapeName, type V } from './arms';
 import type { Key } from './pose';
 import type { ConvState } from './state';
 
@@ -72,7 +74,9 @@ export function sentences(text: string): Array<{ text: string; from: number; to:
 }
 
 // ---- the poses, for his left hand: x outward, y from the eyes down, z to the viewer (face mm)
-export type Style = { rests?: Array<[Key, Key]>; held?: [boolean, boolean]; size?: number };
+/** `clip`: as the animation clip has the hand (GestureInput.clip) */
+export type Rest = Key | 'clip';
+export type Style = { rests?: Array<[Rest, Rest]>; held?: [boolean, boolean]; size?: number; /** 0..1 of how the clip holds a resting arm, against hanging loose */ arms?: number };
 const key = (at: V, point: V, palm: V, shape: ShapeName, flare = 0.9): Key => ({ at, point, palm, shape, flare });
 
 const STAYS: Record<'set' | 'hips' | 'loose' | 'chest', [number, number]> = { set: [1, 0], hips: [0, 1], loose: [0, 0.5], chest: [0, 0] };
@@ -117,7 +121,8 @@ const HOLD = 0.45;
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
-export type GestureInput = { state: ConvState; /** the reply being heard: its track and the time in it, s */ speech: { track: Viseme[]; t: number } | null; reduced?: boolean };
+export type GestureInput = { state: ConvState; /** the reply being heard: its track and the time in it, s */ speech: { track: Viseme[]; t: number } | null; reduced?: boolean;
+  /** where the clip under it all has his hands now (src/motion.ts) */ clip?: [HandPose, HandPose] };
 
 export class Gestures {
   private text = '';
@@ -133,7 +138,7 @@ export class Gestures {
   private vel: number[] = [];
   /** for reviews and tests: hold one gesture (with a count) */
   force: { gesture: Gesture; hand?: Plan['hand']; count?: number } | null = null;
-  /** one way to stand at rest, instead of changing now and then (under a clip: src/clips.ts) */
+  /** one way to stand at rest, instead of changing now and then */
   still: keyof typeof REST | null = null;
   /** the scene's pose (src/pose.ts): its ways of resting, the hands that stay put, how big the gestures are */
   private style: Style = {};
@@ -226,7 +231,19 @@ export class Gestures {
     if (this.plan && t > this.plan.until) this.plan = null;
   }
 
-  /** the pose aimed at, flattened: per hand at(3) point(3) palm(3) curls(15) spread(1) flare(1) stays(2), then the shrug */
+  /** 0..1 on the stressed syllable being heard */
+  private accent(input: GestureInput) {
+    if (!input.speech || input.state !== 'speaking' || input.reduced) return 0;
+    let most = 0;
+    for (const p of this.parsed.list)
+      for (const b of p.beats) {
+        const d = input.speech.t - b - 0.04;
+        if (d > -0.16 && d < 0.34) most = Math.max(most, (0.55 + 0.45 * Math.sin(b * 7.3)) * Math.cos((d / (d < 0 ? 0.16 : 0.34)) * (Math.PI / 2)) ** 2);
+      }
+    return most;
+  }
+
+  /** the pose aimed at, flattened (`flat`), then the shrug */
   private aim(input: GestureInput): number[] {
     const speaking = input.state === 'speaking' && !!input.speech;
     const listening = input.state === 'hearing';
@@ -234,8 +251,15 @@ export class Gestures {
     const own = !this.still && rests ? rests[this.way % rests.length]! : null;
     let base = own ?? REST[this.rest];
     // listening, the hands come together, but for those that stay where they are
-    if (listening && !this.still) base = [held[0] ? base[0] : LISTEN[0], held[1] ? base[1] : LISTEN[1]];
-    let [left, right] = base.map((k) => this.hand(k)) as [HandPose, HandPose];
+    if (listening && !this.still && !input.clip) base = [held[0] ? base[0] : LISTEN[0], held[1] ? base[1] : LISTEN[1]];
+    let [left, right] = base.map((k, i) => this.hand(k, i, input)) as [HandPose, HandPose];
+    // talking, a free hand comes and goes between where it rests and what the clip does with it
+    if (speaking && input.clip && !input.reduced)
+      [left, right] = [left, right].map((h, i) => {
+        if (held[i]) return h;
+        const w = THREE.MathUtils.smoothstep(noise(this.time * 0.55, 51 + 7 * i), -0.55, 0.15), a = flat(h), b = flat(input.clip![i]!);
+        return unflat(a.map((v, k) => mix(v, b[k]!, w)), 0);
+      }) as [HandPose, HandPose];
     let shrug = 0;
     const plan: Plan | null = this.force
       ? { gesture: this.force.gesture, hand: this.force.hand ?? (POSES[this.force.gesture as 'open']?.two ? 'both' : 'right'), from: 0, until: 1e9, beats: [], jitter: [0, 0, 0], size: 1, count: this.force.count ?? 1 }
@@ -248,7 +272,7 @@ export class Gestures {
       for (const b of plan.beats) beat = Math.max(beat, Math.max(0, 1 - Math.abs(t - b - 0.03) / (t < b ? 0.16 : 0.24)));
       const strength = plan.gesture === 'chop' || plan.gesture === 'beat' ? 1.7 : plan.gesture === 'self' || plan.gesture === 'wave' ? 0.3 : 1;
       const moved = (k: Key, ph: number): HandPose => {
-        const h = this.hand(k);
+        const h = this.hand(k, 0, input);
         h.at = [h.at[0] + plan.jitter[0] * ph, h.at[1] + plan.jitter[1] - 24 * beat * strength * plan.size, h.at[2] + plan.jitter[2] + 14 * beat * strength * plan.size];
         h.point = [h.point[0], h.point[1] - 0.18 * beat * strength, h.point[2]];
         if (plan.gesture === 'wave') h.point = [0.05 + 0.35 * Math.sin(this.time * 9), 1, 0.15];
@@ -261,15 +285,20 @@ export class Gestures {
       }
       if (plan.gesture === 'shrug') shrug = 1;
       // the pose's hands: those held stay, the others reach as far as suits it
-      const posed = (h: HandPose, k: Key, i: number): HandPose =>
-        held[i] ? this.hand(k) : size === 1 ? h : { ...h, at: [h.at[0] * size, -500 + (h.at[1] + 500) * size, h.at[2]] };
+      const posed = (h: HandPose, k: Rest, i: number): HandPose =>
+        held[i] ? this.hand(k, i, input) : size === 1 ? h : { ...h, at: [h.at[0] * size, -500 + (h.at[1] + 500) * size, h.at[2]] };
       [left, right] = [posed(left, base[0], 0), posed(right, base[1], 1)];
     }
     return [...flat(left), ...flat(right), shrug];
   }
 
-  private hand(k: Key): HandPose {
-    return { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, stays: STAYS[k.on ?? 'chest'], ...SHAPES[k.shape] };
+  private hand(rest: Rest, i: number, input: GestureInput): HandPose {
+    if (rest === 'clip' && input.clip) {
+      const k = this.style.arms ?? 1, loose = k < 1 ? flat(this.hand(REST.hang[i]!, i, input)) : null;
+      return loose ? unflat(flat(input.clip[i]!).map((v, n) => mix(loose[n]!, v, k)), 0) : input.clip[i]!;
+    }
+    const k = rest === 'clip' ? REST.hang[i]! : rest;
+    return { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, stays: STAYS[k.on ?? 'chest'], ...(k.elbow && { elbow: k.elbow, leant: 1 }), ...SHAPES[k.shape] };
   }
 
   /** Advances by dt and returns the pose to show. */
@@ -303,7 +332,7 @@ export class Gestures {
       }
     }
     const p = this.pos;
-    return { left: unflat(p, 0), right: unflat(p, N), shrug: mix(0, 1, p[2 * N]!) };
+    return { left: unflat(p, 0), right: unflat(p, N), shrug: mix(0, 1, p[2 * N]!), accent: this.accent(input) };
   }
 }
 
@@ -314,9 +343,11 @@ export function restPose(kind: keyof typeof REST): ArmsPose {
   return g.update(0, { state: 'idle', speech: null, reduced: true });
 }
 
-const N = 28;
-const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, h.flare!, ...(h.stays ?? [0, 0])];
+const N = 34;
+// at(3) point(3) palm(3) curls(15) spread(1), the elbow's way(3), stays(2), where it leans(3) and how much(1)
+const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, ...unit(h.pole ?? poleOf(h.flare)), ...(h.stays ?? [0, 0]), ...(h.elbow ?? [h.at[0] + 60, h.at[1], h.at[2] - 230]), h.elbow ? (h.leant ?? 1) : 0];
+const unit = (v: V): V => v.map((x) => x / (Math.hypot(...v) || 1)) as V;
 const unflat = (p: number[], i: number): HandPose => ({
   at: p.slice(i, i + 3) as V, point: p.slice(i + 3, i + 6) as V, palm: p.slice(i + 6, i + 9) as V,
-  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, flare: p[i + 25]!, stays: [p[i + 26]!, p[i + 27]!],
+  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, pole: p.slice(i + 25, i + 28) as V, stays: [p[i + 28]!, p[i + 29]!], elbow: p.slice(i + 30, i + 33) as V, leant: p[i + 33]!,
 });

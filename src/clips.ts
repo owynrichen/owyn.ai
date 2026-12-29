@@ -1,8 +1,6 @@
-// Animation clips on the body (docs/architecture/client.md, "Skeleton and clips"): a clip made for a Mixamo rig, or for the
-// Unreal-named rig of the CC0 libraries, is retargeted onto the body's bones (src/rig.ts) and played as the base layer, the
-// page's own gestures (src/arms.ts) layered on top: an arm that gestures leaves the clip for as far as the gesture takes it.
-// The arms, and how the chest moves about its average (added to src/torso.ts); hips and legs stay with the stance (src/legs.ts),
-// neck and head with the head (src/body.ts).
+// Animation clips on the body (docs/architecture/client.md, "Motion from clips"): a clip made for a Mixamo rig, or for the
+// Unreal-named rig of the CC0 libraries, is retargeted onto the body's bones (src/rig.ts), for tools/body/motion.ts, which makes
+// the clips the page is built on, and for `?clip=`, which tries another in their place (src/motion.ts plays both).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -29,9 +27,6 @@ const UNREAL: Record<string, string> = {
 };
 /** the short name of a source's bone */
 const ours = (name: string) => UNREAL[name] ?? shortBone(name.replace(':', ''));
-
-/** the bones a base layer drives */
-const ARMS = /^(clavicle|upperarm|forearm|hand|thumb|index|middle|ring|pinky)/;
 
 /** the bone a limb's bone points at: rest poses differ there (a T-pose's arms against ours, hanging out) */
 function toward(n: string) {
@@ -72,7 +67,8 @@ function alignment(target: Map<string, THREE.Vector3>, source: Map<string, THREE
 }
 
 /**
- * The source's clip as rotations of the body's bones. `bones` are the body's, at rest with their rotations identity. The
+ * The source's clip as rotations of the body's bones, and how the hips move from rest, in metres of a body whose legs are as
+ * long as this one's. `bones` are the body's, at rest with their rotations identity. The
  * source's file pose is taken as its rest (a T-pose in Mixamo's and the libraries' files).
  */
 export function retarget({ scene, clip }: Source, bones: THREE.Bone[], fps = 30): THREE.AnimationClip {
@@ -88,10 +84,13 @@ export function retarget({ scene, clip }: Source, bones: THREE.Bone[], fps = 30)
   const n = Math.max(2, Math.round(clip.duration * fps) + 1), times = Float32Array.from({ length: n }, (_, i) => (clip.duration * i) / (n - 1));
   const values = new Map(mapped.map((b) => [b, new Float32Array(4 * n)]));
   const now = new THREE.Quaternion();
+  const long = (m: Map<string, THREE.Vector3>) => (m.has('hips') && m.has('footL') ? m.get('hips')!.y - m.get('footL')!.y : 0);
+  const hips = from.get('hips'), moved = new Float32Array(3 * n), size = long(there) > 0 ? long(here) / long(there) : 1;
   times.forEach((t, i) => {
     // (short of the end: the mixer would start over there)
     mixer.setTime(Math.min(t, clip.duration - 1e-4));
     scene.updateMatrixWorld(true);
+    hips?.getWorldPosition(new THREE.Vector3()).sub(there.get('hips')!).multiplyScalar(size).toArray(moved, 3 * i);
     const world = new Map<THREE.Object3D, THREE.Quaternion>();
     const of = (b: THREE.Object3D): THREE.Quaternion => {
       let q = world.get(b);
@@ -108,73 +107,10 @@ export function retarget({ scene, clip }: Source, bones: THREE.Bone[], fps = 30)
     }
   });
   action.stop();
-  return new THREE.AnimationClip(clip.name, clip.duration, mapped.map((b) => new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, times as unknown as number[], values.get(b)! as unknown as number[])));
-}
-
-/** a gesture this far (radians) from rest has the arm altogether */
-const TAKEN = 0.7;
-
-/** A retargeted clip as the base under whatever else moves the arms. */
-export class ClipLayer {
-  private time = 0;
-  private readonly tracks: Array<{ bone: THREE.Bone; at: THREE.Interpolant; side: string; neutral: THREE.Quaternion }>;
-  private readonly helpers: Array<[THREE.Bone, THREE.Bone]>;
-  private readonly spine: THREE.Interpolant[];
-  private readonly mean = new THREE.Vector3();
-
-  /** `neutral`: the bones as the page's own arms stand at rest; how far they are from it is how much they take over */
-  constructor(private readonly clip: THREE.AnimationClip, bones: THREE.Bone[], neutral: Map<THREE.Bone, THREE.Quaternion>) {
-    const by = new Map(bones.map((b) => [b.name, b]));
-    this.tracks = clip.tracks.flatMap((t) => {
-      const b = by.get(t.name.replace('.quaternion', ''));
-      if (!b || !ARMS.test(shortBone(b.name))) return [];
-      return [{ bone: b, at: (t as THREE.QuaternionKeyframeTrack).InterpolantFactoryMethodLinear(undefined as never), side: shortBone(b.name).at(-1)!, neutral: neutral.get(b)?.clone() ?? new THREE.Quaternion() }];
-    });
-    this.spine = ['hips', 'root', 'spine', 'chest'].flatMap((n) => {
-      const t = clip.tracks.find((t) => t.name === `${bone(n)}.quaternion`);
-      return t ? [(t as THREE.QuaternionKeyframeTrack).InterpolantFactoryMethodLinear(undefined as never)] : [];
-    });
-    for (let i = 0; i < 32; i++) this.mean.addScaledVector(this.attitude((clip.duration * i) / 32), 1 / 32);
-    this.helpers = ['L', 'R'].flatMap((s) => {
-      const upper = by.get(bone(`upperarm${s}`)), help = by.get(bone(`upperarmhelp${s}`));
-      return upper && help ? [[help, upper] as [THREE.Bone, THREE.Bone]] : [];
-    });
-  }
-
-  /** the chest's pitch, yaw and roll at `t` */
-  private attitude(t: number) {
-    const q = new THREE.Quaternion();
-    for (const s of this.spine) q.multiply(new THREE.Quaternion().fromArray(s.evaluate(t) as unknown as number[]).normalize());
-    const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
-    return new THREE.Vector3(e.x, e.y, e.z);
-  }
-
-  /** how the chest is off its average now: pitch, yaw, roll */
-  chest() {
-    return this.attitude(this.time).sub(this.mean);
-  }
-
-  /** after the arms have been posed: `posed` false where nothing else has set the bones this frame */
-  apply(dt: number, posed = true) {
-    this.time = (this.time + dt) % this.clip.duration;
-    // each arm as one: by the furthest any of its long bones is from rest
-    const taken: Record<string, number> = { L: 0, R: 0 };
-    if (posed)
-      for (const t of this.tracks) if (/^(upperarm|forearm|hand)/.test(shortBone(t.bone.name))) taken[t.side] = Math.max(taken[t.side]!, t.bone.quaternion.angleTo(t.neutral) / TAKEN);
-    const q = new THREE.Quaternion();
-    for (const t of this.tracks) {
-      q.fromArray(t.at.evaluate(this.time) as unknown as number[]).normalize();
-      if (posed) q.slerp(t.bone.quaternion, THREE.MathUtils.smoothstep(taken[t.side]!, 0, 1));
-      t.bone.quaternion.copy(q);
-    }
-    for (const [help, upper] of this.helpers) help.quaternion.identity().slerp(upper.quaternion, 0.5);
-  }
-
-  /** the bones it drives, at rest again */
-  reset() {
-    for (const t of this.tracks) t.bone.quaternion.identity();
-    for (const [help] of this.helpers) help.quaternion.identity();
-  }
+  const at = times as unknown as number[];
+  const tracks: THREE.KeyframeTrack[] = mapped.map((b) => new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, at, values.get(b)! as unknown as number[]));
+  if (hips) tracks.push(new THREE.VectorKeyframeTrack(`${bone('hips')}.position`, at, moved as unknown as number[]));
+  return new THREE.AnimationClip(clip.name, clip.duration, tracks);
 }
 
 /** A clip's file: GLB, or FBX as Mixamo gives it (loaded only when asked for). */
@@ -184,7 +120,7 @@ export async function loadClip(name: string): Promise<Source> {
   return parseClip(name, await res.arrayBuffer());
 }
 
-export async function parseClip(name: string, data: ArrayBuffer): Promise<Source> {
+export async function parseClip(name: string, data: ArrayBuffer, pick?: string): Promise<Source> {
   let scene: THREE.Object3D, clips: THREE.AnimationClip[];
   if (name.endsWith('.fbx')) {
     const { FBXLoader } = await import('three/examples/jsm/loaders/FBXLoader.js');
@@ -194,7 +130,7 @@ export async function parseClip(name: string, data: ArrayBuffer): Promise<Source
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, '');
     [scene, clips] = [gltf.scene, gltf.animations];
   }
-  const clip = clips[0];
+  const clip = pick ? clips.find((c) => c.name === pick) : clips[0];
   if (!clip) throw new Error(`${name}: no animation in it`);
   return { scene, clip };
 }

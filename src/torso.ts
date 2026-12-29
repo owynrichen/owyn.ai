@@ -3,7 +3,7 @@
 // lean on: the CC0 clips of docs/art/body-rig-comparison.md. `TrunkLife` is pure (randomness injected); angles in radians,
 // pitch forward, yaw to his left, roll raising his left side.
 import * as THREE from 'three';
-import type { ArmsPose } from './arms';
+import type { ArmsPose, HandPose } from './arms';
 import type { Shift } from './legs';
 import { noise } from './life';
 import { bone } from './rig';
@@ -14,12 +14,17 @@ const DEG = Math.PI / 180;
 export type TrunkPose = { pitch: number; yaw: number; roll: number; lift: [number, number]; fwd: [number, number] };
 export const STRAIGHT: TrunkPose = { pitch: 0, yaw: 0, roll: 0, lift: [0, 0], fwd: [0, 0] };
 
+/** how a clip has the trunk: attitudes of the pelvis and the spine's bones (src/motion.ts) */
+type Held = { pelvis: THREE.Quaternion; spine: THREE.Quaternion[] };
+
 /** how much of the way from the hips' attitude to the chest's each bone of the spine has gone: the hem's stays with the hips */
 export const SHARES = [0.2, 0.65, 1] as const;
 const SPINE = ['root', 'spine', 'chest'] as const;
 
 export class TorsoRig {
   private readonly hips: THREE.Bone;
+  private readonly hipsAt = new THREE.Vector3();
+  private readonly joints: THREE.Vector3[];
   private readonly spine: THREE.Bone[];
   private readonly at = new THREE.Quaternion();
   private readonly up = new THREE.Quaternion();
@@ -30,6 +35,9 @@ export class TorsoRig {
     const by = new Map(all.map((b) => [b.name, b]));
     this.hips = by.get(bone('hips'))!;
     this.spine = SPINE.map((n) => by.get(bone(n))!);
+    this.hipsAt.copy(this.hips.position);
+    let up = this.hipsAt;
+    this.joints = this.spine.map((b) => (up = up.clone().add(b.position)));
   }
 
   static fits(all: THREE.Bone[]) {
@@ -37,15 +45,36 @@ export class TorsoRig {
     return ['hips', ...SPINE].every((n) => names.has(bone(n)));
   }
 
-  /** after the hips are set (src/legs.ts) */
-  pose(p: TrunkPose) {
+  /** each bone's attitude: from the hips' own (without the clip's) to the chest's, over how the clip has it (src/motion.ts) */
+  private attitudes(p: TrunkPose, hips: THREE.Quaternion, clip?: Held) {
     const chest = this.at.setFromEuler(this.e.set(p.pitch, p.yaw, p.roll, 'YXZ'));
+    return SHARES.map((k, i) => {
+      const now = new THREE.Quaternion().slerpQuaternions(hips, chest, k);
+      return clip ? now.multiply(clip.spine[i]!) : now;
+    });
+  }
+
+  /** after the hips are set (src/legs.ts); `own`: the part of their attitude that isn't the clip's */
+  pose(p: TrunkPose, clip?: Held, own?: THREE.Quaternion) {
     this.up.copy(this.hips.quaternion);
-    this.spine.forEach((b, i) => {
-      const now = new THREE.Quaternion().slerpQuaternions(this.hips.quaternion, chest, SHARES[i]!);
-      b.quaternion.copy(this.up).invert().multiply(now);
+    this.attitudes(p, own ?? this.hips.quaternion, clip).forEach((now, i) => {
+      this.spine[i]!.quaternion.copy(this.up).invert().multiply(now);
       this.up.copy(now);
     });
+  }
+
+  /** The hips themselves, where there are no legs to stand them on (the close-up). */
+  setHips(moved: THREE.Vector3, turn: THREE.Quaternion) {
+    this.hips.position.copy(this.hipsAt).add(moved);
+    this.hips.quaternion.copy(turn);
+  }
+
+  /** How far the hips have to move for `point` (the neck, in the body's space at rest) to stay where it is with the trunk held so. */
+  under(point: THREE.Vector3, p: TrunkPose, hips: THREE.Quaternion, clip?: Held): THREE.Vector3 {
+    const all = [clip ? hips.clone().multiply(clip.pelvis) : hips, ...this.attitudes(p, hips, clip)];
+    const at = [this.hipsAt, ...this.joints, point], out = point.clone().sub(this.hipsAt);
+    all.forEach((q, i) => out.sub(at[i + 1]!.clone().sub(at[i]!).applyQuaternion(q)));
+    return out;
   }
 }
 
@@ -60,8 +89,14 @@ const DRIFT = { pitch: 0.7 * DEG, yaw: 1.4 * DEG, roll: 0.8 * DEG };
 const COUNTER = { roll: -0.65, yaw: -0.8 };
 /** the chest's part of where the head turns (measured on his videos, 0.20-0.28: docs/art/body-spec.md, section 2) */
 const FOLLOW = 0.25;
-/** an arm raised to gesture brings its shoulder forward and up; both together open the chest */
-const REACH = { yaw: 6 * DEG, roll: 1.8 * DEG, open: -2.5 * DEG };
+/**
+ * The trunk goes with the arms: a hand reaching forward takes its shoulder and that side of the chest along, a raised one lifts
+ * them, both out wide open the chest and draw the shoulders back, both in front round it. On top of the collarbone's own part in
+ * the arm's lift (`girdle`, src/arms.ts).
+ */
+const REACH = { yaw: 10 * DEG, roll: 3.2 * DEG, open: -5 * DEG, lean: 2.5 * DEG, lift: 6 * DEG, fwd: 10 * DEG, back: 8 * DEG };
+/** a stressed syllable goes through him: the chest dips into it and the shoulders with it */
+const STRESS = { pitch: 1.5 * DEG, lift: 1.6 * DEG };
 /** how much of the chest's tip the head goes along with: the rest it keeps level */
 export const HEAD_TIPS = 0.35;
 /** the furthest the chest goes from where the head looks, with the pose's own turn: the neck is tested to 25 degrees */
@@ -73,8 +108,12 @@ export function breath(phase: number, inhale = BREATH.in) {
   return x * x * (3 - 2 * x);
 }
 
-/** how much a hand is up and at work: 0 resting low, 1 at the chest */
-const atWork = (y: number) => THREE.MathUtils.smoothstep(y, -530, -400);
+/** what a hand is doing, each 0..1: up, reaching forward, out to its side; one resting on the set is doing nothing */
+function atWork(h: HandPose | undefined) {
+  if (!h) return { up: 0, fwd: 0, out: 0 };
+  const free = 1 - (h.stays?.[0] ?? 0), up = free * THREE.MathUtils.smoothstep(h.at[1], -600, -330);
+  return { up, fwd: up * THREE.MathUtils.smoothstep(h.at[2], 70, 300), out: up * THREE.MathUtils.smoothstep(h.at[0], 150, 320) };
+}
 
 export type TrunkInput = {
   hips: Shift;
@@ -82,6 +121,8 @@ export type TrunkInput = {
   base?: { turn?: number; pitch?: number; roll?: number };
   /** radians the whole body is turned already (the pose's own turn) */
   turned?: number;
+  /** radians the clip turns the chest besides */
+  clip?: number;
   /** where the head looks, radians, to his left */
   head?: number;
   hands?: ArmsPose;
@@ -123,29 +164,31 @@ export class TrunkLife {
     this.time += dt;
     this.phase = (this.phase + dt * (i.waiting ? BREATH.waiting : BREATH.rate)) % 1;
     if ((this.wait -= dt * (i.speaking ? 1.5 : 1)) <= 0) this.settle();
-    const t = this.time, [l, r] = i.hands ? [atWork(i.hands.left.at[1]), atWork(i.hands.right.at[1])] : [0, 0];
+    const t = this.time, l = atWork(i.hands?.left), r = atWork(i.hands?.right), wide = Math.min(l.out, r.out);
     const goal = [
-      this.way[0]! + DRIFT.pitch * noise(t * 0.5, 21) + REACH.open * Math.min(l, r),
-      this.way[1]! + DRIFT.yaw * noise(t * 0.4, 22) + COUNTER.yaw * i.hips.yaw + FOLLOW * (i.head ?? 0) + REACH.yaw * (r - l),
-      this.way[2]! + DRIFT.roll * noise(t * 0.45, 23) + COUNTER.roll * i.hips.roll + REACH.roll * (l - r),
-      ...this.way.slice(3),
+      this.way[0]! + DRIFT.pitch * noise(t * 0.5, 21) + REACH.open * wide + REACH.lean * Math.min(l.fwd, r.fwd) * (1 - wide),
+      this.way[1]! + DRIFT.yaw * noise(t * 0.4, 22) + COUNTER.yaw * i.hips.yaw + FOLLOW * (i.head ?? 0) + REACH.yaw * (r.fwd - l.fwd + 0.4 * (l.out - r.out)),
+      this.way[2]! + DRIFT.roll * noise(t * 0.45, 23) + COUNTER.roll * i.hips.roll + REACH.roll * (l.up - r.up),
+      this.way[3]! + REACH.lift * l.up, this.way[4]! + REACH.lift * r.up,
+      this.way[5]! + REACH.fwd * l.fwd - REACH.back * l.out, this.way[6]! + REACH.fwd * r.fwd - REACH.back * r.out,
     ];
     if (!this.pos) [this.pos, this.vel] = [[...goal], goal.map(() => 0)];
     // critically damped, slower than the hips and the head: they lead and the chest comes after
-    const w = i.speaking ? 5 : 3.2, e = Math.exp(-w * dt);
     goal.forEach((g, k) => {
+      // (the shoulders sooner than the chest: they start the arm's way)
+      const w = (i.speaking ? 5 : 3.2) * (k > 2 ? 1.7 : 1), e = Math.exp(-w * dt);
       const off = this.pos![k]! - g, v = (this.vel[k]! + w * off) * dt;
       this.vel[k] = (this.vel[k]! - w * v) * e;
       this.pos![k] = g + (off + v) * e;
     });
     const [pitch, yaw, roll, ll, lr, fl, fr] = this.pos as [number, number, number, number, number, number, number];
     const full = breath(this.phase);
-    const turned = i.turned ?? 0;
+    const turned = (i.turned ?? 0) + (i.clip ?? 0), stress = i.hands?.accent ?? 0;
     return {
-      pitch: base[0] + size * pitch + BREATH.pitch * full,
+      pitch: base[0] + size * pitch + BREATH.pitch * full + size * STRESS.pitch * stress,
       yaw: THREE.MathUtils.clamp(base[1] + size * yaw, -NECK - turned, NECK - turned),
       roll: base[2] + size * roll,
-      lift: [size * ll + BREATH.lift * full, size * lr + BREATH.lift * full],
+      lift: [size * (ll + STRESS.lift * stress) + BREATH.lift * full, size * (lr + STRESS.lift * stress) + BREATH.lift * full],
       fwd: [size * fl + BREATH.fwd * full, size * fr + BREATH.fwd * full],
     };
   }

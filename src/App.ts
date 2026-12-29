@@ -921,7 +921,7 @@ export function initApp(root: HTMLElement) {
   });
   syncCamDebug();
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
-  if (debug) Object.assign(window, { __owynGestures: avatar.gestures, __owynContacts: avatar.contacts }); // tools/body/gestures.ts, contacts.ts
+  if (debug) Object.assign(window, { __owynGestures: avatar.gestures, __owynStance: avatar.setStance, __owynContacts: avatar.contacts }); // tools/body/gestures.ts, contacts.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv, __owynMirror: avatar.mirror }); // checks inject face boxes, bench the env
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
