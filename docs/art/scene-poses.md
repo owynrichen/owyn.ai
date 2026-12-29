@@ -9,6 +9,36 @@ don't look so rigid at full scale but still work when up-close or at the scale."
 stands, shifting his weight ([body spec](body-spec.md#17-legs-and-feet-as-built)). Owyn picks per room
 ([questions](#questions-for-owyn)); the picks become build beads, after the Mixamo-compatible rig (owyn-wkk.62).
 
+## Props and contact points (as built, owyn-wkk.68)
+
+Changes from Owyn's 2026-12-28 feedback (props only; whole-body poses are redone in owyn-wkk.67):
+
+- **Rembrandt:** the palette is fitted to the hand every frame (`paletteFit`, `src/props.ts`): it lies just clear of the
+  fingers, which grip from underneath, with the thumb up through its hole. A prop's `grip` fixes its hand's finger curls,
+  so the brush stays held while that arm gestures.
+- **Royal:** a throne (tall carved gilt back, tufted velvet, crown crest, finials, clawed feet) replaces the chair; his
+  hand goes on the knob at the front of the near arm.
+- **Music studio:** a padded rest along his side of the desk, with the knobs moved past it.
+- **Bridge:** the drum is further from him and more to his side, so the hands are short of the flames.
+- **Hangar:** Bessie sits on her wheels and he leans nearer the root: the wing under his elbow is about 0.2 m lower.
+- **Study:** named resting places on the armrests.
+
+Contact points are empties named `contact.<name>` in a prop, +y pointing out of the surface; L and R are his.
+`contactsOf` (or `avatar.contacts()`, `window.__owynContacts()` with `?debug=1`) gives them in metres on the pose's floor,
+and `npx tsx tools/body/contacts.ts <dev server> <scene ...>` prints them next to where his arm joints end up.
+
+| Prop | Contacts |
+| --- | --- |
+| `throne` | `handR` (the knob), `armL`, `armR`, `seat` |
+| `armchair` | `elbowL`, `elbowR`, `handL`, `handR`, `seat` |
+| `desk` | `handL`, `elbowL`, `fader` |
+| `stool` | `seat` |
+| `drum` | `warmL`, `warmR` (places in the air to hold the hands) |
+| `plane` | `elbowL` (the wing's upper skin) |
+| `palette` | `thumbHole` |
+
+A contact is the surface: a wrist goes about 20 mm out along its normal, an elbow about 40 mm.
+
 ## Recommendations
 
 | Room | Recommended pose | Effort | Cheaper fallback |

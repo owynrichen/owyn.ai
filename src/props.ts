@@ -6,18 +6,53 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Fire } from './scenedebug/fire';
+import type { Shape } from './arms';
 
 export type Prop = {
   group: THREE.Group;
   /** how far it reaches from where it stands, for the shadows */
   radius: number;
-  /** held in the hand it is given to, not turning with it: it stays the way its def turns it */
-  level?: boolean;
   /** drawn in the close-up too: it is part of what is behind him */
   always?: boolean;
+  /** how the hand holding it stays curled, gesture or not */
+  grip?: Shape;
+  /** where it goes in a hand, from the hand's joints */
+  hold?(hand: HandJoints): void;
   /** per frame, where something on it moves; `height`: of the picture drawn, pixels */
   update?(t: number, height: number, still: boolean): void;
 };
+
+/**
+ * A named place on a prop for a hand, elbow, seat or foot: an empty called `contact.<name>` whose +y is the way out of the
+ * surface. L and R are his.
+ */
+function contact(group: THREE.Group, name: string, at: [number, number, number], normal: [number, number, number] = [0, 1, 0]) {
+  const o = new THREE.Object3D();
+  o.name = `contact.${name}`;
+  o.position.set(...at);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...normal).normalize());
+  group.add(o);
+}
+
+/** A hand's joints in the floor's frame: the wrist, then thumb to little finger, each its three joints and its tip. */
+export type HandJoints = { wrist: THREE.Vector3; fingers: THREE.Vector3[][] };
+
+export type Contact = { at: [number, number, number]; normal: [number, number, number] };
+
+/** The contacts of these things by name, in the frame of `floor` (metres, y up from the floor, under his eyes). */
+export function contactsOf(things: Prop[], floor: THREE.Object3D): Record<string, Contact> {
+  const found: Record<string, Contact> = {};
+  floor.updateWorldMatrix(true, true);
+  const turn = floor.getWorldQuaternion(new THREE.Quaternion()).invert();
+  for (const { group } of things)
+    group.traverse((o) => {
+      if (!o.name.startsWith('contact.')) return;
+      const at = floor.worldToLocal(o.getWorldPosition(new THREE.Vector3()));
+      const normal = new THREE.Vector3(0, 1, 0).applyQuaternion(o.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn));
+      found[o.name.slice('contact.'.length)] = { at: at.toArray(), normal: normal.toArray() };
+    });
+  return found;
+}
 
 const std = (color: string, roughness: number, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
 
@@ -80,47 +115,96 @@ function drum(): Prop {
     mesh(group, new THREE.BoxGeometry(0.035, 0.055, 0.008), glow, [0.202 * Math.cos(a), 0.45 + 0.05 * (i % 2), 0.202 * Math.sin(a)], [0, Math.PI / 2 - a, 0]);
   const char = std('#0c0806', 0.95);
   for (let i = 0; i < 4; i++) mesh(group, new THREE.CylinderGeometry(0.012, 0.014, 0.2, 6), char, [(i - 1.5) * 0.05, DRUM_TOP - 0.01, (i % 2) * 0.05 - 0.02], [0.3 * (i % 2 ? 1 : -1), 0, (i - 1.5) * 0.55]);
+  // where the hands are held to it: in the air short of the rim, on his side, clear of the flames
+  contact(group, 'warmL', [-0.15, 1.07, -0.37], [-0.38, 0, -0.92]);
+  contact(group, 'warmR', [-0.32, 1.07, -0.28], [-0.75, 0, -0.66]);
   shadow(group, 0.8, 0.8);
   const fire = new Fire([0, DRUM_TOP - 0.02, 0]);
   group.add(fire.group);
   return { group, radius: 0.3, update: (t, h, still) => fire.update(still ? performance.now() / 4000 : t, h, still) };
 }
 
-/** A gilded chair of state: crimson velvet, the top of its back where a standing man's hand rests. */
-function stateChair(): Prop {
+/** where a standing man's hand rests on the throne: the top of the gilt knob at the front of the arm on his side */
+export const KNOB = { x: 0.24, y: 0.995, z: 0.12 };
+
+/** A throne: a tall carved and gilded back with tufted crimson velvet and a crown crest, scrolled arms, clawed feet. */
+function throne(): Prop {
   const group = new THREE.Group();
-  const gilt = std('#b88a30', 0.34, 0.75);
-  const velvet = std('#6e0a12', 0.82);
-  const arch = (w: number, lo: number, hi: number) => {
+  const gilt = std('#c09236', 0.3, 0.8);
+  const deep = std('#8a641e', 0.42, 0.75);
+  const velvet = std('#760912', 0.85);
+  const ball = (r: number, at: [number, number, number], material = gilt) => mesh(group, new THREE.SphereGeometry(r, 10, 8), material, at);
+  const scroll = (r: number, tube: number, at: [number, number, number], arc = Math.PI * 1.6, turn: [number, number, number] = [0, 0, 0]) => mesh(group, new THREE.TorusGeometry(r, tube, 6, 18, arc), gilt, at, turn);
+  const arch = (w: number, lo: number, shoulder: number, top: number) => {
     const s = new THREE.Shape();
     s.moveTo(-w, lo);
     s.lineTo(w, lo);
-    s.lineTo(w, hi - 0.09);
-    s.quadraticCurveTo(w, hi, 0, hi);
-    s.quadraticCurveTo(-w, hi, -w, hi - 0.09);
+    s.lineTo(w, shoulder);
+    s.bezierCurveTo(w * 0.55, shoulder, w * 0.7, top, 0, top);
+    s.bezierCurveTo(-w * 0.7, top, -w * 0.55, shoulder, -w, shoulder);
     s.closePath();
     return s;
   };
-  const board = (shape: THREE.Shape, depth: number, bevel: number) => new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 }).translate(0, 0, -depth / 2);
-  mesh(group, board(arch(0.21, 0.52, 1.0), 0.035, 0.018), gilt, [0, 0, -0.19]);
-  mesh(group, board(arch(0.155, 0.58, 0.94), 0.05, 0.02), velvet, [0, 0, -0.18]);
-  // posts with finials
-  for (const x of [-0.24, 0.24]) {
-    mesh(group, lathe([[0.001, 0], [0.028, 0], [0.04, 0.04], [0.022, 0.12], [0.036, 0.42], [0.03, 0.5], [0.033, 0.55], [0.024, 0.6], [0.03, 0.9], [0.045, 0.93], [0.02, 0.96], [0.038, 1.0], [0.028, 1.03], [0.001, 1.07]], 16), gilt, [x, 0, -0.19]);
-    mesh(group, lathe([[0.001, 0], [0.026, 0], [0.04, 0.04], [0.022, 0.12], [0.04, 0.38], [0.03, 0.42]], 14), gilt, [x * 0.95, 0, 0.19]);
-    // arm and its support
-    mesh(group, new THREE.CapsuleGeometry(0.022, 0.34, 4, 10), gilt, [x, 0.66, 0], [Math.PI / 2, 0, 0]);
-    mesh(group, lathe([[0.02, 0], [0.028, 0.08], [0.016, 0.2]], 12), gilt, [x * 0.97, 0.45, 0.15]);
+  const board = (shape: THREE.Shape, depth: number, bevel: number) => new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 16 }).translate(0, 0, -depth / 2);
+  // the back: a gilt frame, a beaded inner rim, velvet
+  const back = -0.22;
+  mesh(group, board(arch(0.225, 0.5, 1.5, 1.72), 0.04, 0.022), gilt, [0, 0, back]);
+  mesh(group, board(arch(0.175, 0.57, 1.46, 1.64), 0.055, 0.014), deep, [0, 0, back + 0.004]);
+  mesh(group, board(arch(0.155, 0.6, 1.44, 1.6), 0.07, 0.02), velvet, [0, 0, back + 0.008]);
+  const face = back + 0.064;
+  for (let i = 0; i < 17; i++) for (const x of [-0.176, 0.176]) ball(0.011, [x, 0.6 + 0.052 * i, face - 0.012]);
+  for (let row = 0; row < 6; row++) for (let i = 0; i < (row % 2 ? 2 : 3); i++) ball(0.011, [(i - (row % 2 ? 0.5 : 1)) * 0.1, 0.72 + 0.13 * row, face]);
+  // the crest: a crown between two scrolls, a sunburst under it
+  const crest = 1.74;
+  mesh(group, lathe([[0.001, 0], [0.07, 0], [0.078, 0.025], [0.062, 0.035], [0.001, 0.04]], 16), gilt, [0, crest - 0.01, back]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    scroll(0.045, 0.008, [0.022 * Math.cos(a), crest + 0.04, back + 0.022 * Math.sin(a)], Math.PI, [0, -a, 0]);
+    ball(0.012, [0.067 * Math.cos(a), crest + 0.05, back + 0.067 * Math.sin(a)]);
   }
-  mesh(group, new THREE.BoxGeometry(0.5, 0.06, 0.42), gilt, [0, 0.42, 0]);
-  mesh(group, new THREE.CapsuleGeometry(0.05, 0.34, 6, 14), velvet, [0, 0.47, 0.13], [0, 0, Math.PI / 2]);
-  mesh(group, new THREE.BoxGeometry(0.44, 0.08, 0.33), velvet, [0, 0.47, -0.03]);
-  // crest and studs
-  mesh(group, new THREE.TorusGeometry(0.035, 0.012, 8, 20), gilt, [0, 1.04, -0.19]);
-  mesh(group, new THREE.SphereGeometry(0.02, 12, 8), gilt, [0, 1.09, -0.19]);
-  for (let i = 0; i < 11; i++) mesh(group, new THREE.SphereGeometry(0.008, 8, 6), gilt, [-0.2 + 0.04 * i, 0.42, 0.213]);
-  shadow(group, 0.85, 0.75);
-  return { group, radius: 0.35 };
+  ball(0.025, [0, crest + 0.1, back]);
+  ball(0.009, [0, crest + 0.135, back]);
+  for (const x of [-1, 1]) {
+    scroll(0.055, 0.016, [x * 0.11, 1.68, back], Math.PI * 1.5, [0, 0, x > 0 ? -0.6 : Math.PI + 0.6]);
+    scroll(0.03, 0.012, [x * 0.165, 1.6, back + 0.01], Math.PI * 1.6, [0, 0, x > 0 ? 0 : Math.PI]);
+  }
+  mesh(group, new THREE.SphereGeometry(0.035, 16, 10), velvet, [0, 1.535, face - 0.005]).scale.z = 0.45;
+  scroll(0.045, 0.01, [0, 1.535, face - 0.002], 2 * Math.PI);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    mesh(group, new THREE.ConeGeometry(0.008, 0.04, 6), gilt, [0.072 * Math.cos(a), 1.535 + 0.072 * Math.sin(a), face - 0.004], [0, 0, a - Math.PI / 2]);
+  }
+  // posts: turned and twisted, with tall finials
+  for (const x of [-0.245, 0.245]) {
+    mesh(group, lathe([[0.001, 0.4], [0.036, 0.4], [0.042, 0.55], [0.026, 0.6], [0.032, 1.0], [0.028, 1.48], [0.048, 1.52], [0.03, 1.56], [0.044, 1.62], [0.02, 1.66], [0.038, 1.71], [0.014, 1.76], [0.022, 1.8], [0.001, 1.88]], 16), gilt, [x, 0, back]);
+    for (let i = 0; i < 14; i++) mesh(group, new THREE.TorusGeometry(0.031, 0.007, 5, 16), deep, [x, 0.72 + 0.054 * i, back], [Math.PI / 2 + 0.35, 0, 0]);
+  }
+  // seat, apron with a fringe, cushion
+  mesh(group, new RoundedBoxGeometry(0.52, 0.1, 0.48, 2, 0.02), gilt, [0, 0.42, 0]);
+  mesh(group, new RoundedBoxGeometry(0.44, 0.1, 0.4, 3, 0.045), velvet, [0, 0.5, 0.01]);
+  for (let i = 0; i < 25; i++) mesh(group, new THREE.CylinderGeometry(0.004, 0.008, 0.05, 5), deep, [-0.22 + 0.0183 * i, 0.345, 0.245]);
+  for (let i = 0; i < 9; i++) ball(0.012, [-0.2 + 0.05 * i, 0.42, 0.245]);
+  scroll(0.06, 0.012, [0, 0.33, 0.235], Math.PI, [0, 0, Math.PI]);
+  // legs on ball-and-claw feet
+  for (const x of [-0.22, 0.22])
+    for (const z of [-0.2, 0.2]) {
+      mesh(group, lathe([[0.001, 0.04], [0.02, 0.05], [0.018, 0.09], [0.045, 0.27], [0.038, 0.33], [0.05, 0.4]], 14), gilt, [x, 0, z]);
+      ball(0.036, [x, 0.036, z], deep);
+      for (let i = 0; i < 4; i++) ball(0.014, [x + 0.027 * Math.cos((i * Math.PI) / 2 + 0.8), 0.04, z + 0.027 * Math.sin((i * Math.PI) / 2 + 0.8)]);
+    }
+  // arms: velvet pads on gilt rails ending in scrolls, and the tall knobbed post a standing hand rests on
+  for (const x of [-KNOB.x, KNOB.x]) {
+    mesh(group, new RoundedBoxGeometry(0.06, 0.035, 0.42, 2, 0.015), gilt, [x, 0.7, -0.01]);
+    mesh(group, new THREE.CapsuleGeometry(0.028, 0.24, 4, 10), velvet, [x, 0.725, -0.06], [Math.PI / 2, 0, 0]);
+    scroll(0.035, 0.018, [x, 0.675, 0.2], Math.PI * 1.7, [0, Math.PI / 2, 0]);
+    mesh(group, lathe([[0.03, 0.44], [0.038, 0.52], [0.02, 0.6], [0.03, 0.7], [0.018, 0.75], [0.028, 0.86], [0.016, 0.92], [0.024, 0.945], [0.046, 0.965], [0.046, 0.985], [0.032, KNOB.y], [0.001, KNOB.y]], 16), gilt, [x, 0, KNOB.z]);
+  }
+  contact(group, 'handR', [KNOB.x, KNOB.y, KNOB.z]);
+  contact(group, 'armL', [-KNOB.x, 0.753, -0.05]);
+  contact(group, 'armR', [KNOB.x, 0.753, -0.05]);
+  contact(group, 'seat', [0, 0.55, 0.01]);
+  shadow(group, 0.95, 0.85);
+  return { group, radius: 0.4 };
 }
 
 /** how high the armchair's seat is, under a man sitting with his eyes at 1.2 m */
@@ -147,6 +231,11 @@ function armchair(): Prop {
   // brass nails down the front of the arms
   const brass = std('#a8823c', 0.3, 0.8);
   for (const x of [-0.31, 0.31]) for (let i = 0; i < 6; i++) mesh(group, new THREE.SphereGeometry(0.007, 8, 6), brass, [x, SEAT - 0.06 + 0.038 * i, 0.252]);
+  for (const [side, x] of [['L', 0.31], ['R', -0.31]] as const) {
+    contact(group, `elbow${side}`, [x, SEAT + 0.233, -0.21]);
+    contact(group, `hand${side}`, [x, SEAT + 0.233, 0.14]);
+  }
+  contact(group, 'seat', [0, SEAT, 0.01]);
   shadow(group, 1.15, 1.0);
   return { group, radius: 0.45 };
 }
@@ -167,6 +256,7 @@ function stool(): Prop {
     leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.sub(foot).normalize());
   }
   mesh(group, new THREE.TorusGeometry(0.16, 0.012, 8, 32), wood, [0, 0.22, 0], [Math.PI / 2, 0, 0]);
+  contact(group, 'seat', [0, STOOL, 0]);
   shadow(group, 0.65, 0.65);
   return { group, radius: 0.2 };
 }
@@ -184,8 +274,13 @@ function desk(): Prop {
     const z = -0.28 + 0.08 * i;
     mesh(group, new THREE.BoxGeometry(0.15, 0.002, 0.008), shell, [0.04, top + 0.001, z]);
     mesh(group, new THREE.BoxGeometry(0.02, 0.022, 0.034), cap, [0.01 + 0.05 * Math.sin(i * 2.3), top + 0.011, z]);
-    for (const x of [-0.085, -0.135]) mesh(group, new THREE.CylinderGeometry(0.012, 0.014, 0.022, 12), x < -0.1 ? std('#9a3020', 0.4) : cap, [x, top + 0.011, z]);
+    for (const x of [-0.065, -0.11]) mesh(group, new THREE.CylinderGeometry(0.012, 0.014, 0.022, 12), x < -0.1 ? std('#9a3020', 0.4) : cap, [x, top + 0.011, z]);
   }
+  // the padded rest along his side of it: where the hand and elbow go, clear of the knobs
+  mesh(group, new RoundedBoxGeometry(0.09, 0.035, 0.7, 3, 0.016), std('#1c1210', 0.7), [-0.19, top, 0]);
+  contact(group, 'handL', [-0.19, top + 0.018, 0.04]);
+  contact(group, 'elbowL', [-0.19, top + 0.018, -0.24]);
+  contact(group, 'fader', [0.01, top + 0.022, 0.04]);
   // the meter bridge along the far side, its lamps moving
   mesh(group, new THREE.BoxGeometry(0.05, 0.09, 0.7), shell, [0.19, top + 0.03, 0]);
   const lamps: THREE.MeshStandardMaterial[] = [];
@@ -226,37 +321,95 @@ function easel(): Prop {
   return { group, radius: 0.4 };
 }
 
-/** The painter's palette, flat in x y, its paints toward +z; the thumb end at the origin. */
+/** the board's thickness, and half the flesh of a finger (metres) */
+const BOARD = 0.008, FLESH = 0.009;
+
+/**
+ * Where the palette goes in a hand held palm up: flat on the palm side just clear of the fingers, which grip it from
+ * underneath, with its hole where the thumb comes up through that plane. x: from the hole toward the board's far end, away
+ * from him; z: up out of the paints.
+ */
+export function paletteFit({ wrist, fingers }: HandJoints, away = new THREE.Vector3(1, 0, 0.25)) {
+  const [thumb, index, , , little] = fingers as [THREE.Vector3[], THREE.Vector3[], THREE.Vector3[], THREE.Vector3[], THREE.Vector3[]];
+  const n = index[0]!.clone().sub(wrist).cross(little[0]!.clone().sub(wrist)).normalize();
+  if (n.y < 0) n.negate();
+  const up = (p: THREE.Vector3) => p.clone().sub(wrist).dot(n);
+  const h = Math.max(...fingers.slice(1).flat().map(up)) + FLESH;
+  // the first stretch of the thumb that comes up through the board; a thumb that doesn't reach it: under its tip
+  let at = thumb.at(-1)!.clone().addScaledVector(n, h - up(thumb.at(-1)!));
+  for (let i = 1; i < thumb.length; i++) {
+    const a = up(thumb[i - 1]!), b = up(thumb[i]!);
+    if (a < h && b >= h) {
+      at = thumb[i - 1]!.clone().lerp(thumb[i]!, (h - a) / (b - a));
+      break;
+    }
+  }
+  const x = away.clone().addScaledVector(n, -away.dot(n)).normalize();
+  const quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n.clone().cross(x), n));
+  return { position: at, quaternion };
+}
+
+/** The painter's palette, flat in x y, its paints toward +z; the middle of the thumb hole at the origin. */
 function palette(): Prop {
   const group = new THREE.Group();
   const s = new THREE.Shape();
-  s.absellipse(0.06, 0, 0.15, 0.11, 0, 2 * Math.PI);
+  s.absellipse(0.085, 0, 0.14, 0.105, 0, 2 * Math.PI);
   const hole = new THREE.Path();
-  hole.absellipse(-0.035, -0.025, 0.018, 0.024, 0, 2 * Math.PI, true);
+  hole.absellipse(0, 0, 0.019, 0.022, 0, 2 * Math.PI, true);
   s.holes.push(hole);
-  mesh(group, new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false, curveSegments: 32 }).translate(0.03, 0.02, 0.042), std('#8a5a28', 0.45));
+  mesh(group, new THREE.ExtrudeGeometry(s, { depth: BOARD, bevelEnabled: false, curveSegments: 32 }), std('#8a5a28', 0.45));
   for (const [i, c] of ['#e8e0d0', '#d8a020', '#a82818', '#5a2410', '#24502c', '#1c2c60', '#100c0a'].entries()) {
-    const a = 0.35 + i * 0.4;
-    mesh(group, new THREE.SphereGeometry(0.016, 10, 8), std(c, 0.3), [0.09 + 0.115 * Math.cos(a), 0.02 + 0.08 * Math.sin(a), 0.05]).scale.z = 0.4;
+    const a = 2 - i * 0.55;
+    mesh(group, new THREE.SphereGeometry(0.016, 10, 8), std(c, 0.3), [0.09 + 0.105 * Math.cos(a), 0.078 * Math.sin(a), BOARD]).scale.z = 0.4;
   }
-  return { group, radius: 0.2, level: true };
+  contact(group, 'thumbHole', [0, 0, 0], [0, 0, 1]);
+  // the thumb bent up through the board, the fingers flat under it
+  const grip: Shape = { curl: [[0.9, 0.55, 0.3], [0.06, 0.12, 0.1], [0.08, 0.14, 0.12], [0.1, 0.18, 0.14], [0.14, 0.22, 0.16]], spread: 0.04 };
+  return {
+    group,
+    radius: 0.2,
+    grip,
+    hold: (hand) => {
+      const fit = paletteFit(hand);
+      group.position.copy(fit.position);
+      group.quaternion.copy(fit.quaternion);
+    },
+  };
 }
 
-/** The brush, in the frame of a right hand (x: little finger to forefinger, y: along the fingers, z: out of the palm). */
+/**
+ * The brush, between the tips of his thumb and forefinger, in the frame of a right hand (x: little finger to forefinger,
+ * y: along the fingers, z: out of the palm).
+ */
 function brush(): Prop {
   const group = new THREE.Group();
   const shaft = new THREE.Group();
   mesh(shaft, new THREE.CylinderGeometry(0.0055, 0.0035, 0.27, 8), std('#6a2410', 0.3), [0, 0.035, 0]);
   mesh(shaft, new THREE.CylinderGeometry(0.0065, 0.0065, 0.03, 8), std('#c8c8c8', 0.3, 0.9), [0, 0.185, 0]);
   mesh(shaft, new THREE.ConeGeometry(0.008, 0.035, 8), std('#a82818', 0.5), [0, 0.217, 0]);
-  shaft.position.set(0.02, 0.01, 0.018);
   shaft.rotation.z = -0.85;
   group.add(shaft);
-  return { group, radius: 0.2 };
+  // thumb and forefinger closed on it, the others curled out of its way
+  const grip: Shape = { curl: [[0.2, 0.2, 0.4], [1.1, 0.5, 0.35], [0.9, 1.1, 0.7], [1, 1.2, 0.8], [1.05, 1.25, 0.8]], spread: -0.15 };
+  return {
+    group,
+    radius: 0.2,
+    grip,
+    hold: ({ wrist, fingers }) => {
+      const y = fingers[2]![0]!.clone().sub(wrist).normalize();
+      const x = fingers[1]![0]!.clone().sub(fingers[4]![0]!);
+      x.addScaledVector(y, -x.dot(y)).normalize();
+      group.position.copy(fingers[0]![3]!).lerp(fingers[1]![3]!, 0.5);
+      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+    },
+  };
 }
 
 /** where on the model he leans: metres out along its right wing, and its leading edge (tools/blender/plane_pa32.py) */
-const LEAN = { x: -3.9, z: 0.77, scale: 1.06, lift: 0.13 };
+const LEAN = { x: -3.2, z: 0.77, scale: 1.06, lift: 0 };
+
+/** the wing's upper skin just behind where he leans, metres in the prop (measured on plane.glb) */
+export const WING: [number, number, number] = [0, 1.14, -0.18];
 
 /** His Cherokee Six (the hangar): the origin is the point of the wing's leading edge he leans on. */
 function plane(): Prop {
@@ -277,7 +430,8 @@ function plane(): Prop {
   under.position.set(-LEAN.x, 0, -LEAN.z).multiplyScalar(LEAN.scale);
   shadow(under, 5, 7, 0.45);
   group.add(under);
+  contact(group, 'elbowL', WING);
   return { group, radius: 0.5, always: true };
 }
 
-export const PROPS: Record<string, () => Prop> = { plane,  drum, 'state-chair': stateChair, armchair, stool, desk, easel, palette, brush };
+export const PROPS: Record<string, () => Prop> = { plane,  drum, throne, armchair, stool, desk, easel, palette, brush };

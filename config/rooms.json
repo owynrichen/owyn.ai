@@ -28,7 +28,7 @@
     "label": "Under a bridge at night (modelled): cardboard shelter, fire in an oil drum",
     "hdri": "night_bridge", "rotation": 0, "intensity": 0.5,
     "model": "bridge", "floor": -1.15, "blur": 0.25,
-    "fire": [0.2, -0.22, 0.3],
+    "fire": [0.43, -0.22, 0.6],
     "fireDrawn": false
   },
   "circus": {

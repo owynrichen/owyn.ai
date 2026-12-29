@@ -2,7 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
-import { PROPS, type Prop } from './props';
+import { contactsOf, PROPS, type HandJoints, type Prop } from './props';
 import { seatMesh } from './seat';
 import { bone, shortBone } from './rig';
 import { PoseLife, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } from './pose';
@@ -31,7 +31,7 @@ import { clothGrime, clownNose, fillMasks, grimy, layerUniforms, NO_LAYERS, nose
 import { mouthPlace } from './wrinkles';
 import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
-import { anchored, ArmRig, type V } from './arms';
+import { anchored, ArmRig, FINGERS, type V } from './arms';
 import { ClipLayer, loadClip, retarget, type Source } from './clips';
 import { Gestures, restPose, type GestureInput } from './gesture';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
@@ -469,17 +469,22 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     legs = null;
   }
 
-  /** What he holds goes where his hand is: in the palm, and (unless it is held level) turned with it. */
-  const grip = { wrist: new THREE.Vector3(), knuckle: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), basis: new THREE.Matrix4() };
+  /** What he holds goes where his hand is: the thing places itself by the hand's joints. */
+  function handJoints(side: 'L' | 'R'): HandJoints | null {
+    const at = (name: string) => {
+      const b = body?.skeleton.bones.find((x) => x.name === bone(name + side));
+      return b && props.worldToLocal(b.getWorldPosition(new THREE.Vector3()));
+    };
+    const wrist = at('hand');
+    const fingers = FINGERS.map((f) => [1, 2, 3].map((i) => at(`${f}${i}`)));
+    if (!wrist || fingers.flat().some((p) => !p)) return null;
+    // (the tips have no bone: the last joint's length on)
+    return { wrist, fingers: (fingers as THREE.Vector3[][]).map((f) => [...f, f[2]!.clone().multiplyScalar(1.9).addScaledVector(f[1]!, -0.9)]) };
+  }
   function holdThings() {
     for (const { thing, side } of inHand) {
-      const at = (name: string, into: THREE.Vector3) => body?.skeleton.bones.find((b) => b.name === bone(name + side))?.getWorldPosition(into);
-      const { wrist, knuckle, x, y, z, basis } = grip;
-      if (!at('hand', wrist) || !at('middle1', knuckle) || !at('index1', x) || !at('pinky1', z)) continue;
-      y.subVectors(knuckle, wrist).normalize();
-      x.sub(z).addScaledVector(y, -x.dot(y)).normalize();
-      thing.group.position.copy(props.worldToLocal(wrist.lerp(knuckle, 0.6)));
-      if (!thing.level) thing.group.quaternion.setFromRotationMatrix(basis.makeBasis(x, y, z.crossVectors(x, y)));
+      const hand = handJoints(side);
+      if (hand) thing.hold?.(hand);
     }
   }
 
@@ -1114,7 +1119,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         // rubbing them: one up as the other goes down
         const rub = (h: typeof hands.left, k: number) => (tr.rub && state !== 'speaking' ? { ...h, at: [h.at[0] - 14 * Math.abs(tr.rub), h.at[1] + 16 * tr.rub * k, h.at[2] + 22 * tr.rub * k] as typeof h.at } : h);
         const [chest, hips] = body.skeleton.bones.reduce<[THREE.Matrix4, THREE.Matrix4]>((m, b) => (b.name === bone('chest') ? [sinceRest(b, body!.chestBack), m[1]] : b.name === bone('hips') ? [m[0], sinceRest(b, hipsBack)] : m), [new THREE.Matrix4(), new THREE.Matrix4()]);
-        arms.apply({ ...anchored({ left: rub(hands.left, 1), right: rub(hands.right, -1), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd });
+        // a hand with something in it keeps hold of it, whatever the arm is doing
+        const holding = (h: typeof hands.left, side: 'L' | 'R') => {
+          const g = inHand.find((x) => x.side === side)?.thing.grip;
+          return g ? { ...h, ...g } : h;
+        };
+        arms.apply({ ...anchored({ left: holding(rub(hands.left, 1), 'L'), right: holding(rub(hands.right, -1), 'R'), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd });
         if (!pose && !director.player.reducedMotion) layer?.apply(dt);
       }
       if (bodyFade < 1) {
@@ -1262,6 +1272,16 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     },
     /** the reply's text and turns, and the gesture forced for reviews */
     gestures,
+    /** the props' named contacts and where his arms' joints are, both in metres on the pose's floor (for posing and checks) */
+    contacts() {
+      const joints: Record<string, number[]> = {};
+      for (const name of ['upperarm', 'forearm', 'hand', 'middle1'])
+        for (const side of ['L', 'R']) {
+          const b = body?.skeleton.bones.find((x) => x.name === bone(name + side));
+          if (b) joints[name + side] = props.worldToLocal(b.getWorldPosition(new THREE.Vector3())).toArray();
+        }
+      return { contacts: contactsOf(things, props), joints };
+    },
     setAnimation,
     /** how the scene has him stand or sit (src/pose.ts); null: as modelled */
     setStance(next: PoseDef | null) {

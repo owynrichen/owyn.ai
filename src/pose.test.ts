@@ -4,7 +4,7 @@ import { HANDS, POSE_DEFS, PoseLife, poseFor, UPRIGHT } from './pose';
 import { planted } from './legs';
 import { Gestures } from './gesture';
 import { SHAPES } from './arms';
-import { DRUM_TOP, PROPS } from './props';
+import { contactsOf, DRUM_TOP, KNOB, paletteFit, PROPS, type HandJoints } from './props';
 import { ROOMS } from './scenedebug/rooms';
 
 describe('poses', () => {
@@ -60,6 +60,72 @@ describe('props', () => {
     const [x, z] = POSE_DEFS.bridge!.props![0]!.at!;
     expect([x, z]).toEqual([ROOMS.bridge!.fire![0], expect.closeTo(ROOMS.bridge!.fire![2]!, 0)]);
     expect(ROOMS.bridge!.fire![1]! - ROOMS.bridge!.floor).toBeCloseTo(DRUM_TOP, 2);
+  });
+});
+
+describe('contact points', () => {
+  const at = (id: string) => {
+    const t = PROPS[id]!();
+    const floor = new THREE.Group();
+    floor.add(t.group);
+    return contactsOf([t], floor);
+  };
+
+  it('are named on every prop a hand, elbow or seat goes to', () => {
+    expect(Object.keys(at('throne'))).toEqual(expect.arrayContaining(['handR', 'armL', 'armR', 'seat']));
+    expect(at('throne').handR!.at).toEqual([KNOB.x, KNOB.y, KNOB.z]);
+    expect(Object.keys(at('armchair'))).toEqual(expect.arrayContaining(['elbowL', 'elbowR', 'handL', 'handR', 'seat']));
+    expect(Object.keys(at('desk'))).toEqual(expect.arrayContaining(['handL', 'elbowL', 'fader']));
+    expect(Object.keys(at('drum'))).toEqual(expect.arrayContaining(['warmL', 'warmR']));
+  });
+
+  it('keep the warming hands short of the drum, and the desk hand above the desk', () => {
+    for (const c of Object.values(at('drum'))) expect(Math.hypot(c.at[0], c.at[2])).toBeGreaterThan(0.213 + 0.15);
+    for (const c of Object.values(at('desk'))) expect(c.at[1]).toBeGreaterThan(0.7);
+  });
+
+  it('turn with the prop', () => {
+    const t = PROPS.armchair!();
+    const floor = new THREE.Group();
+    floor.add(t.group);
+    t.group.rotation.y = Math.PI / 2;
+    const { handL } = contactsOf([t], floor);
+    expect(handL!.at[0]).toBeCloseTo(0.14, 5);
+    expect(handL!.at[2]).toBeCloseTo(-0.31, 5);
+  });
+});
+
+describe('the palette grip', () => {
+  // a left hand held palm up: fingers toward +x, the thumb rising from the heel of the palm
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const hand: HandJoints = {
+    wrist: v(0, 1, 0),
+    fingers: [
+      [v(0.02, 1, 0.025), v(0.04, 1.01, 0.045), v(0.05, 1.035, 0.05), v(0.055, 1.055, 0.052)],
+      ...[0.02, 0, -0.02, -0.04].map((z) => [v(0.07, 1, z), v(0.1, 1.003, z), v(0.12, 1.006, z), v(0.14, 1.01, z)]),
+    ],
+  };
+
+  it('lies clear over the fingers, with the thumb through its hole', () => {
+    const { position, quaternion } = paletteFit(hand);
+    const n = v(0, 0, 1).applyQuaternion(quaternion);
+    expect(n.y).toBeGreaterThan(0.9);
+    const up = (p: THREE.Vector3) => p.clone().sub(position).dot(n);
+    for (const p of hand.fingers.slice(1).flat()) expect(up(p)).toBeLessThan(-0.005);
+    expect(up(hand.fingers[0]![3]!)).toBeGreaterThan(0.008);
+    // the hole is on the thumb
+    const [, , a, b] = hand.fingers[0]!;
+    expect(new THREE.Line3(hand.fingers[0]![1]!, a!).closestPointToPoint(position, true, v(0, 0, 0)).distanceTo(position)).toBeLessThan(0.002);
+    expect(up(b!)).toBeGreaterThan(0);
+  });
+
+  it('holds the brush and the palette in their grips', () => {
+    expect(PROPS.palette!().grip!.curl[0]![0]).toBeGreaterThan(0.5);
+    const brush = PROPS.brush!();
+    expect(brush.grip).toBeDefined();
+    const at = (x: number) => [0, 1, 2, 3].map((i) => new THREE.Vector3(x, 0.03 * (i + 1), 0.01));
+    brush.hold!({ wrist: new THREE.Vector3(), fingers: [at(0.04), at(0.02), at(0), at(-0.02), at(-0.04)] });
+    expect(brush.group.position.x).toBeCloseTo(0.03, 5);
   });
 });
 

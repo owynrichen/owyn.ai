@@ -731,3 +731,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - A fine-grained token rather than a GitHub App: one secret, one permission, one repository. Issues then appear under Owyn's
   name, so each says a visitor wrote it.
 - Retries and dedupe are in memory: a restart may lose a waiting report, which is cheaper than storing visitors' words.
+## 2026-12-28: scene props carry their own grips and contact points (owyn-wkk.68)
+
+- Contact points are named empties on the props, read in floor metres, not numbers copied into `poses.json`: the pose
+  work (owyn-wkk.67) on a new rig reads them, and moving a prop moves them.
+- A held thing fixes its hand's finger curls (`grip`) rather than suppressing gestures for that arm: the brush hand still
+  talks. The palette is placed from the finger joints each frame, so it needs no tuning for another rig with those bones.
+- The throne is built from code like the other props: no download, no licence.
+
