@@ -23,13 +23,13 @@
     "brush-low": { "at": [220, -580, 160], "point": [0, -0.5, 0.85], "palm": [-0.95, -0.2, 0], "shape": "pinch", "flare": 1.5 },
     "wing": {
       "contact": "elbowL",
-      "at": [60, 40, 230],
+      "at": [70, 30, 215],
       "point": [0.1, -0.35, 0.9],
       "palm": [-0.2, -1, -0.2],
       "shape": "relaxed",
       "flare": 1.2,
       "lean": "elbowL",
-      "leanOff": [0, 42, 10],
+      "leanOff": [0, 42, 0],
       "on": "set"
     },
     "chair-arm": {
@@ -72,7 +72,7 @@
       "flare": 0.5,
       "on": "set"
     },
-    "knee": { "at": [165, -688, 60], "point": [-0.05, -0.5, 0.85], "palm": [0, -0.85, -0.5], "shape": "relaxed", "flare": 1.3, "on": "set" },
+    "knee": { "at": [150, -645, 95], "point": [-0.05, -0.42, 0.9], "palm": [0, -0.85, -0.5], "shape": "relaxed", "flare": 1.3, "on": "set" },
     "dab": { "at": [300, -455, 190], "point": [0.35, 0.3, 0.85], "palm": [-0.75, -0.5, 0.3], "shape": "pinch", "flare": 1.5, "on": "set" }
   },
   "poses": {
@@ -188,11 +188,11 @@
     },
     "hangar": {
       "label": "leaning back on the wing",
-      "clip": { "idle": "stand", "talk": "talk", "posture": 0.3, "size": 1.3, "arms": 0.35, "stride": 0.4 },
+      "clip": { "idle": "stand", "talk": "talk", "posture": 0.3, "size": 1, "arms": 0.35, "stride": 0.4 },
       "spine": { "pitch": 4, "turn": -2, "roll": -2 },
       "hips": { "roll": 4, "turn": 2 },
       "shift": 0.1,
-      "life": 0.6,
+      "life": 0.4,
       "turn": 22,
       "pitch": -8,
       "roll": -11,
@@ -202,8 +202,8 @@
       "feet": [{ "out": -0.5, "fwd": 0.43, "turn": -6, "heel": 0.7 }, { "out": 0.13, "fwd": 0.29, "turn": 14 }],
       "rests": [["wing", "hang"], ["wing", "pocket"], ["wing", "hang"]],
       "held": [true, false],
-      "props": [{ "id": "plane", "at": [0.3, -0.17], "turn": 12 }],
-      "eye": 1.58
+      "props": [{ "id": "plane", "at": [0.27, -0.125], "turn": 12 }],
+      "eye": 1.54
     }
   }
 }
