@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Detectors } from '../vision/detectors';
 import type { CoverIn, CoverOut } from '../vision/cover.worker';
+import type { FindIn, FindOut } from '../vision/find.worker';
+import { helpersFor } from '../vision/helpers';
 import { FakeCanvas, picture } from './fake-canvas';
 
 const FACE = { x: 0.383, y: 0.228, w: 0.27, h: 0.493 };
@@ -71,6 +73,7 @@ beforeEach(async () => {
   vi.stubGlobal('self', scope);
   vi.stubGlobal('fetch', (...a: Parameters<typeof fetch>) => scope.fetch(...a));
   vi.stubGlobal('XMLHttpRequest', XHR);
+  vi.stubGlobal('navigator', { hardwareConcurrency: 2 }); // no helpers
   vi.stubGlobal('location', { href: 'https://owyn.example/', origin: 'https://owyn.example' });
   vi.stubGlobal('OffscreenCanvas', FakeCanvas);
   vi.stubGlobal('createImageBitmap', async () => picture(480, 360));
@@ -171,3 +174,104 @@ describe('cover worker', () => {
     expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'gone' });
   });
 });
+
+describe('cover worker with helpers', () => {
+  /** a stand-in for find.worker.ts */
+  class FakeWorker {
+    static made: FakeWorker[] = [];
+    static broken = '';
+    onmessage: ((e: { data: FindOut }) => void) | null = null;
+    onerror: ((e: { message: string }) => void) | null = null;
+    got: FindIn[] = [];
+    stopped = false;
+    terminate() {
+      this.stopped = true;
+    }
+    constructor() {
+      FakeWorker.made.push(this);
+    }
+    postMessage(m: FindIn) {
+      this.got.push(m);
+      queueMicrotask(() => {
+        if (m.type === FakeWorker.broken) return FakeWorker.broken === 'job' ? this.onerror!({ message: '' }) : this.onmessage!({ data: { type: 'failed', message: 'yunet 404' } });
+        if (m.type === 'init') this.onmessage!({ data: { type: 'ready' } });
+        if (m.type === 'job') this.onmessage!({ data: { type: 'found', id: m.id, found: m.job.kind === 'yunet' ? [{ x: 64, y: 48, w: 64, h: 48, score: 0.9 }] : [] } });
+      });
+    }
+  }
+  beforeEach(() => {
+    FakeWorker.made = [];
+    FakeWorker.broken = '';
+    vi.stubGlobal('Worker', FakeWorker);
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
+  });
+
+  it('shares the picture with two, covers what they find, and takes it away again', async () => {
+    expect(await init()).toMatchObject({ type: 'ready' });
+    expect(FakeWorker.made).toHaveLength(2);
+    seen.test = false;
+    const r = (await take(lit(640, 480))) as Extract<CoverOut, { type: 'picture' }>;
+    expect(r.areas.some((a) => a.by === 'face' && a.x < 0.1 && a.x + a.w > 0.2)).toBe(true);
+    for (const w of FakeWorker.made) {
+      expect(w.got[1]).toMatchObject({ type: 'picture', pixels: { width: 640, height: 480 } });
+      expect(w.got.at(-1)).toEqual({ type: 'drop' });
+    }
+  });
+
+  it('does without helpers that do not load', async () => {
+    FakeWorker.broken = 'init';
+    expect(await init()).toMatchObject({ type: 'ready' });
+    expect(FakeWorker.made.map((w) => w.stopped)).toEqual([true, true]);
+    seen.test = false;
+    seen.face = { x: 0.4, y: 0.3, w: 0.2, h: 0.3 };
+    const r = (await take(lit(640, 480))) as Extract<CoverOut, { type: 'picture' }>;
+    expect(r.areas.some((a) => a.by === 'face' && a.x <= 0.4 && a.x + a.w >= 0.6)).toBe(true);
+    expect(FakeWorker.made.every((w) => w.got.length === 1)).toBe(true);
+  });
+
+  it('gives no picture when a helper breaks while searching', async () => {
+    await init();
+    FakeWorker.broken = 'job';
+    seen.test = false;
+    expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'helper: worker error' });
+    // and none from then on, until the page starts over
+    FakeWorker.broken = '';
+    expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'helper: worker error' });
+  });
+});
+
+describe('find worker', () => {
+  const out: FindOut[] = [];
+  const tell = async (data: FindIn) => {
+    const n = out.length;
+    (scope as unknown as { onmessage(e: { data: FindIn }): void }).onmessage({ data });
+    if (data.type === 'picture' || data.type === 'drop') return undefined;
+    await vi.waitFor(() => expect(out.length).toBeGreaterThan(n));
+    return out.at(-1);
+  };
+  const pixels = () => ({ width: 64, height: 48, data: new Uint8ClampedArray(64 * 48 * 4) }) as unknown as ImageData;
+  const job: FindIn = { type: 'job', id: 7, job: { kind: 'yunet', side: 320 } };
+  beforeEach(async () => {
+    out.length = 0;
+    scope.postMessage = (m: FindOut) => void out.push(m);
+    await import('../vision/find.worker');
+  });
+
+  it('searches the picture it was given, and only until it is dropped', async () => {
+    expect(await tell({ type: 'init', base: '/' })).toEqual({ type: 'ready' });
+    await expect(scope.fetch('/vision/selftest.jpg')).rejects.toThrow('after loading');
+    await tell({ type: 'picture', pixels: pixels() });
+    expect(await tell(job)).toMatchObject({ type: 'found', id: 7, found: [{ score: 0.9 }] });
+    await tell({ type: 'drop' });
+    expect(await tell(job)).toEqual({ type: 'failed', message: 'no picture' });
+  });
+
+  it('fails when a detector sees nothing in the self-test, and for a picture before loading', async () => {
+    seen.blind = 'yunet';
+    expect(await tell({ type: 'init', base: '/' })).toEqual({ type: 'failed', message: 'self-test: yunet' });
+    await tell({ type: 'picture', pixels: pixels() });
+    await vi.waitFor(() => expect(out.at(-1)).toEqual({ type: 'failed', message: 'not ready' }));
+  });
+});
+
+it('uses helpers only where there are cores to spare', () => expect([undefined, 1, 2, 3, 4, 8, 16].map(helpersFor)).toEqual([0, 0, 0, 1, 2, 2, 2]));

@@ -43,6 +43,16 @@ const NEAR_SIDE = 256;
 /** and covered at least this many times as wide as the face above: someone in front is no smaller, but may be half found */
 const NEAR_LEAST = 0.85;
 
+/** One look at part of the picture, in plain data, so another worker can do it. `least`: how wide a find is taken to be at least. */
+export type Job =
+  | { kind: 'blaze' }
+  | { kind: 'yunet'; side: number }
+  | { kind: 'even'; by: 'blaze' | 'yunet' }
+  | { kind: 'sideways'; clockwise: boolean }
+  | { kind: 'faint'; part: Box }
+  | { kind: 'near'; part: Box; least: number };
+export type Search = (jobs: readonly Job[], first?: boolean) => Promise<Found[]>;
+
 export type Area = Box & { by: 'face' | 'recent' | 'person' | 'faint' | 'shade' | 'tap' };
 
 /** Copies part of a picture (all of it by default) onto a new canvas, `side` px on the long side at most. */
@@ -119,44 +129,25 @@ function stretched(c: OffscreenCanvas): OffscreenCanvas {
   return c;
 }
 
-/** Anything a little like a face, anywhere: seen from the side, from below or with a mask, far back, they score low. */
-async function faintFaces(frame: OffscreenCanvas, d: Detectors): Promise<Found[]> {
-  const c = stretched(shrink(frame, FAINT_SIDE));
-  const found: Found[] = [];
-  const short = Math.min(c.width, c.height);
-  for (const part of [short / 2, short].flatMap((side) => tiles(c.width, c.height, side))) {
-    const q = shrink(c, 256, part);
-    const { blaze, yunet } = await d.faint(q);
-    const k = frame.width / c.width;
-    found.push(...[...blaze.map(withForehead), ...yunet].filter((b) => b.score >= FAINT).map((b) => place(b, (part.w / q.width) * k, { x: part.x * k, y: part.y * k })));
-  }
-  return found;
+/** Where to look for anything a little like a face: everywhere. Seen from the side, from below or with a mask, far back, they score low. */
+function faintJobs({ width, height }: OffscreenCanvas): Job[] {
+  const k = Math.min(1, FAINT_SIDE / Math.max(width, height));
+  const [w, h] = [Math.max(1, Math.round(width * k)), Math.max(1, Math.round(height * k))];
+  const short = Math.min(w, h);
+  return [short / 2, short].flatMap((side) => tiles(w, h, side)).map((part): Job => ({ kind: 'faint', part }));
 }
 
-/** Anything like a face under and beside each of these faces, looked at up close with both detectors. */
-async function facesNear(frame: OffscreenCanvas, d: Detectors, faces: Found[]): Promise<Found[]> {
-  const found: Found[] = [];
+/** Where to look up close for someone shorter: under and beside each of these faces. */
+function nearJobs(frame: OffscreenCanvas, faces: Found[]): Job[] {
+  const jobs: Job[] = [];
   for (const f of nms(faces, 0.3)) {
     const side = NEAR_WIDE * f.w;
     for (let y = f.y + 0.95 * f.h; y < Math.min(frame.height, f.y + NEAR_TALL * f.h) - 0.4 * f.w; y += side * 0.45) {
       const part = clampBox({ x: f.x + f.w / 2 - side / 2, y, w: side, h: side }, frame.width, frame.height);
-      if (part.w < 8 || part.h < 8) continue;
-      const k = NEAR_SIDE / Math.max(part.w, part.h);
-      const c = new OffscreenCanvas(Math.max(1, Math.round(part.w * k)), Math.max(1, Math.round(part.h * k)));
-      const g = c.getContext('2d', { willReadFrequently: true })!;
-      g.imageSmoothingQuality = 'high';
-      g.drawImage(frame, part.x, part.y, part.w, part.h, 0, 0, c.width, c.height);
-      const { blaze, yunet } = await d.faint(stretched(c));
-      for (const b of [...blaze.map(withForehead), ...yunet]) {
-        if (b.score < NEAR) continue;
-        const at = place(b, 1 / k, part);
-        const w = Math.max(at.w, NEAR_LEAST * f.w);
-        const h = Math.max(at.h, w * 1.25);
-        found.push({ x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h, score: b.score });
-      }
+      if (part.w >= 8 && part.h >= 8) jobs.push({ kind: 'near', part, least: NEAR_LEAST * f.w });
     }
   }
-  return found;
+  return jobs;
 }
 
 /** The picture turned a quarter, clockwise or not, and boxes found in it turned back. */
@@ -169,39 +160,106 @@ function quarterTurn(c: OffscreenCanvas, clockwise: boolean) {
   return { turned: r, back };
 }
 
-export async function findFaces(frame: OffscreenCanvas, d: Detectors): Promise<Found[]> {
-  const { width: W, height: H } = frame;
-  const found: Found[] = [];
+/** Every look for clear faces. */
+const FACE_JOBS: Job[] = [
+  { kind: 'blaze' },
+  ...YUNET_SIDES.map((side): Job => ({ kind: 'yunet', side })),
+  { kind: 'even', by: 'yunet' },
+  { kind: 'even', by: 'blaze' },
+  { kind: 'sideways', clockwise: true },
+  { kind: 'sideways', clockwise: false },
+];
+
+/** Does the searches of one picture. Copies several of them need are made once. */
+export function searcher(frame: OffscreenCanvas, d: Detectors): (job: Job) => Promise<Found[]> {
+  const W = frame.width;
   // BlazeFace's input is 128 px: the whole picture for near faces, then overlapping parts of it for far ones
   const blaze = (src: OffscreenCanvas, part: Box, min: number) => {
     const c = shrink(src, 256, part);
     const k = W / src.width;
-    found.push(...d.blaze(c).filter((b) => b.score >= min).map((b) => withForehead(place(b, (part.w / c.width) * k, { x: part.x * k, y: part.y * k }))));
+    return d.blaze(c).filter((b) => b.score >= min).map((b) => withForehead(place(b, (part.w / c.width) * k, { x: part.x * k, y: part.y * k })));
   };
   const whole = (c: OffscreenCanvas): Box => ({ x: 0, y: 0, w: c.width, h: c.height });
-  const parts = (c: OffscreenCanvas) => tiles(c.width, c.height, Math.min(c.width, c.height) / 2);
-  blaze(frame, whole(frame), BLAZE_WHOLE);
-  for (const side of YUNET_SIDES) {
-    const c = shrink(frame, side);
-    found.push(...(await d.yunet(c)).map((b) => place(b, W / c.width)));
-  }
-  // both again with the light evened out, for shadow, backlight and dark rooms
-  const even = shrink(frame, EVEN_SIDE);
-  const g = even.getContext('2d')!;
-  const p = g.getImageData(0, 0, even.width, even.height);
-  evenLight(p);
-  g.putImageData(p, 0, 0);
-  found.push(...(await d.yunet(even)).map((b) => place(b, W / even.width)));
-  blaze(even, whole(even), SCORES.blaze);
-  for (const t of parts(even)) blaze(even, t, BLAZE_PARTS);
-  // someone lying down, or a phone held sideways
-  const small = shrink(frame, SIDEWAYS_SIDE);
-  for (const clockwise of [true, false]) {
-    const { turned, back } = quarterTurn(small, clockwise);
-    found.push(...(await d.yunet(turned)).filter((b) => b.score >= SIDEWAYS).map((b) => place(back(b), W / small.width)));
-  }
-  return nms(found, 0.7);
+  const once = (make: () => OffscreenCanvas) => {
+    let c: OffscreenCanvas | null = null;
+    return () => (c ??= make());
+  };
+  const even = once(() => {
+    const c = shrink(frame, EVEN_SIDE);
+    const g = c.getContext('2d')!;
+    const p = g.getImageData(0, 0, c.width, c.height);
+    evenLight(p);
+    g.putImageData(p, 0, 0);
+    return c;
+  });
+  const bright = once(() => stretched(shrink(frame, FAINT_SIDE)));
+  const small = once(() => shrink(frame, SIDEWAYS_SIDE));
+
+  return async (job) => {
+    if (job.kind === 'blaze') return blaze(frame, whole(frame), BLAZE_WHOLE);
+    if (job.kind === 'yunet') {
+      const c = shrink(frame, job.side);
+      return (await d.yunet(c)).map((b) => place(b, W / c.width));
+    }
+    if (job.kind === 'even') {
+      // with the light evened out, for shadow, backlight and dark rooms
+      const c = even();
+      if (job.by === 'yunet') return (await d.yunet(c)).map((b) => place(b, W / c.width));
+      return [...blaze(c, whole(c), SCORES.blaze), ...tiles(c.width, c.height, Math.min(c.width, c.height) / 2).flatMap((t) => blaze(c, t, BLAZE_PARTS))];
+    }
+    if (job.kind === 'sideways') {
+      // someone lying down, or a phone held sideways
+      const { turned, back } = quarterTurn(small(), job.clockwise);
+      return (await d.yunet(turned)).filter((b) => b.score >= SIDEWAYS).map((b) => place(back(b), W / small().width));
+    }
+    const { part } = job;
+    if (job.kind === 'faint') {
+      const c = bright();
+      const q = shrink(c, 256, part);
+      const { blaze: a, yunet } = await d.faint(q);
+      const k = W / c.width;
+      return [...a.map(withForehead), ...yunet].filter((b) => b.score >= FAINT).map((b) => place(b, (part.w / q.width) * k, { x: part.x * k, y: part.y * k }));
+    }
+    const k = NEAR_SIDE / Math.max(part.w, part.h);
+    const c = new OffscreenCanvas(Math.max(1, Math.round(part.w * k)), Math.max(1, Math.round(part.h * k)));
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(frame, part.x, part.y, part.w, part.h, 0, 0, c.width, c.height);
+    const { blaze: a, yunet } = await d.faint(stretched(c));
+    return [...a.map(withForehead), ...yunet].filter((b) => b.score >= NEAR).map((b) => {
+      const at = place(b, 1 / k, part);
+      const w = Math.max(at.w, job.least);
+      const h = Math.max(at.h, w * 1.25);
+      return { x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h, score: b.score };
+    });
+  };
 }
+
+/**
+ * Shares searches among several who each hold the picture. Answers come back in the order asked, whoever did which, so the
+ * number of workers can't change what is found. `first`: before what is still waiting. One failure fails the search.
+ */
+export function pool(workers: ReadonlyArray<(job: Job) => Promise<Found[]>>): Search {
+  type Task = { job: Job; done(f: Found[]): void; fail(e: unknown): void };
+  const waiting: Task[] = [];
+  const idle = [...workers];
+  const next = () => {
+    while (idle.length && waiting.length) {
+      const [run, t] = [idle.shift()!, waiting.shift()!];
+      void run(t.job).then(t.done, t.fail).then(() => {
+        idle.push(run);
+        next();
+      });
+    }
+  };
+  return async (jobs, first = false) => {
+    const all = jobs.map((job) => new Promise<Found[]>((done, fail) => waiting.splice(first ? 0 : waiting.length, 0, { job, done, fail })));
+    next();
+    return (await Promise.all(all)).flat();
+  };
+}
+
+export const findFaces = async (search: Search): Promise<Found[]> => nms(await search(FACE_JOBS), 0.7);
 
 /** The value `share` of the way up the sorted list. */
 const quantile = (list: number[], share: number) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(share * list.length))]!;
@@ -292,16 +350,20 @@ export const findPeople = (frame: OffscreenCanvas, d: Detectors): Mask => d.peop
  * Everything to cover in a picture, already grown. `recent`: faces tracked in the last second, in picture pixels. Areas may
  * reach past the edge: cut off there first, their round corners would show part of a face at the edge.
  */
-export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], mask = findPeople(frame, d), light = lightOf(frame)): Promise<Area[]> {
+export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], search = pool([searcher(frame, d)]), light = lightOf(frame)): Promise<Area[]> {
   const { width: W, height: H } = frame;
-  const faces = await findFaces(frame, d);
+  const clear = findFaces(search);
+  const faint = search(faintJobs(frame));
+  for (const p of [clear, faint]) p.catch(() => {}); // reported where they are awaited, below
+  const mask = findPeople(frame, d);
+  const faces = await clear;
   const [kx, ky] = [W / mask.w, H / mask.h];
   const certain = faces.filter((f) => f.score >= CERTAIN);
   const inMask = (b: Box) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky });
   const heads = headsWithoutFaces(mask, [...certain, ...recent].map(inMask)).map((b) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky }));
   const area = (by: Area['by'], by2: number) => (b: Box): Area => ({ ...grow(b, by2), by });
   const faceArea = (by: Area['by']) => (b: Box) => area(by, GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) });
-  const found = [...faces.map(faceArea('face')), ...[...(await facesNear(frame, d, certain)), ...(await faintFaces(frame, d))].map(faceArea('faint'))];
+  const found = [...faces.map(faceArea('face')), ...[...(await search(nearJobs(frame, certain), true)), ...(await faint)].map(faceArea('faint'))];
   const between = joined(found, JOIN).map((b): Area => ({ ...b, by: 'faint' }));
   const k = W / light.width;
   // wide and flat boxes have round corners, so they reach a little further

@@ -885,11 +885,14 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
   returns uncovered pixels, and one picture exists at a time.
 - **What is on screen is what goes.** The preview is an object URL of the same byte array `approve()` returns. A tap makes a new version and the old URL stops being
   accepted. `bareJpeg` drops Exif, colour profiles, comments and trailing data, which some browsers write into a canvas JPEG.
+- **Several workers** (`helpers.ts`, `find.worker.ts`): on a device with three cores or more, `cover.worker.ts` starts one or two helpers with detectors of their own and hands out the 30 or so searches, so a
+  picture takes less than half the time. The answers are put together in a fixed order: who did what can't change what is covered. Helpers follow the same rules: self-test, no network after loading, the picture is
+  dropped after the last search. One that doesn't load isn't used; one that fails during a search means no picture.
 - **Order**: covered at full size, then shrunk to 512 px. The worker overwrites the frame in place and keeps only the covered one, for taps.
 - **Fill**: the area's average colour, solid over the face plus 40% (and a fifth more on top); the soft rim starts outside that. The average does give away a rough skin or clothing colour.
 - **Files** (`public/vision/`, loaded only by `load()`): YuNet 230 KB (MIT) on the onnxruntime WASM the voice detector uses, MediaPipe's selfie segmenter 250 KB
   (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
-- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `light.ts`, `detectors.ts` or a model.
+- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `light.ts`, `detectors.ts` or a model, and `scripts/time-cover.ts` for the time.
 
 ### What do you see? (`src/vision/look.ts`)
 

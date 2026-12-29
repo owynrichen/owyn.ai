@@ -280,7 +280,22 @@ What that costs the description isn't measured yet.
 
 #### How long it takes
 
-**With `owyn-5v7.46`**, two people in the picture, same laptop, finding only: 0.81 s, 2.9 s at 4 times slower, over the 2 s limit. `owyn-5v7.50` works on it; real phones: `owyn-5v7.38`.
+The limit is 2 s for a picture, everything included. `scripts/time-cover.ts`, 2026-12-29, two people at 1280x720, 2019 laptop (i7-9750H, Chrome), median of 15:
+
+| Searches at once | Full speed | 4 times slower (stands in for a mid-range phone) | 6 times slower |
+| --- | --- | --- | --- |
+| 3 (four cores or more) | 0.38 s; **0.41 s measured in the page's own workers** | **1.34 s** | 2.0 s |
+| 2 (three cores) | 0.50 s | 1.79 s | 2.7 s |
+| 1 (fewer) | 0.87 s | 3.1 s | 4.6 s |
+
+- **Partly calculated:** Chrome can't slow workers down, so all but the 0.41 s is each step timed alone on a slowed page and shared out on paper. Workers cost each other about a tenth more, so expect 1.5 s at 4 times slower. A
+  slowed laptop isn't a phone: phones have fast and slow cores and get hot. **Real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone and what three sets of detectors do to its memory.
+- **What made it faster** (`owyn-5v7.50`), without changing what is covered: up to three workers share the 30 searches ([client.md](client.md#covered-pictures-srcvision)), and painting the covers, left out of earlier timings, went from 2.8 s to
+  under 0.4 s at 4 times slower. The areas were the same on 300 tuning pictures, and the painted pixels on 400 random areas. No search was left out.
+- **Not done:** the detectors on the graphics chip (WebGPU, WebGL) can round differently, so every miss rate would have to be measured again, on each kind of phone. Threads within one detector need cross-origin isolation, which the site doesn't have.
+- **On a slower phone there is no picture.** Past 2 s the check stops, is tried once more, and then Owyn says he couldn't look; everything else works. Owyn accepted that (2026-12-29) if no safe speed-up reached it.
+
+Loading the detectors takes about 1.4 s on that laptop, from its own disk. The first use downloads about 0.5 MB of models, plus MediaPipe's and onnxruntime's WASM if they aren't loaded yet.
 
 #### Too dark to check
 

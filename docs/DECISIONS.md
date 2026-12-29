@@ -804,3 +804,9 @@ after four minutes.
   across skin tones, with the settings chosen on other pictures.
 - Someone dark against a bright window passes that check, so **dark shapes without detail in front of something burnt out are covered**, not refused. The price is more hidden clothes (owyn-5v7.49).
 - One new picture in 8,748 still counts as a miss: someone who is a flat grey patch in the glare. The settings stay, because changing them for a face nobody can see would have used up another unseen set.
+
+## 2026-12-29: faster face covering by sharing the work, not by looking less (owyn-5v7.50)
+
+- Up to three workers share the same searches, and painting was rewritten. What is covered stays exactly the same, so the measured miss rates hold. Leaving out searches or moving the detectors to the graphics chip would
+  have meant measuring safety again.
+- The 2 s limit stays. A phone that can't make it gets no picture, as Owyn accepted.

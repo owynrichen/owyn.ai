@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { clampBox, grow, iou, joined, nms, tiles } from '../vision/boxes';
 import type { Detectors, Mask } from '../vision/detectors';
 import { cover, reach, RIM } from '../vision/fill';
-import { evenLight, findAreas, findFaces, headsWithoutFaces } from '../vision/find';
+import { evenLight, findAreas, findFaces, headsWithoutFaces, pool, searcher, type Job } from '../vision/find';
 import { shades, tooDark } from '../vision/light';
 import { bareJpeg } from '../vision/jpeg';
 import { yunetFaces, yunetInput } from '../vision/yunet';
@@ -113,6 +113,12 @@ describe('cover', () => {
     const before = p.data.slice();
     cover(p, { x: 90, y: 90, w: 10, h: 10 });
     expect(p.data).toEqual(before);
+    // its middle is outside: what is inside is covered all the same, in the colour of just that part
+    const q = picture(50, 50, { x: 40, y: 0, w: 10, h: 50 });
+    const part = q.data.filter((_, i) => i % 4 === 0 && reach({ x: 40, y: -10, w: 60, h: 70 }, ((i / 4) % 50) + 0.5, Math.floor(i / 200) + 0.5) <= 1);
+    cover(q, { x: 40, y: -10, w: 60, h: 70 });
+    expect(q.data[(25 * 50 + 49) * 4]).toBe(Math.round(part.reduce((n, v) => n + v, 0) / part.length));
+    for (let y = 5; y < 45; y++) for (let x = 42; x < 50; x++) expect(q.data[(y * 50 + x) * 4 + 1]).toBe(q.data[(25 * 50 + 49) * 4 + 1]);
   });
 });
 
@@ -168,7 +174,7 @@ describe('finding areas', () => {
   it('small faces in a part of the picture land in the right place', async () => {
     const seen: number[] = [];
     const d = { ...none(), blaze: (c: OffscreenCanvas) => (seen.push(c.width), c.width === c.height ? [{ x: 0, y: 0, w: c.width, h: c.width, score: 0.9 }] : []) };
-    const found = await findFaces(frame(), d);
+    const found = await findFaces(pool([searcher(frame(), d)]));
     expect(seen.length).toBeGreaterThan(8);
     expect(Math.max(...found.map((f) => f.x + f.w))).toBeCloseTo(1280);
     expect(Math.max(...found.map((f) => f.y + f.h))).toBeCloseTo(720);
@@ -187,7 +193,7 @@ describe('finding areas', () => {
         const [x0, y0] = [Math.min(...at.map((p) => p[0])), Math.min(...at.map((p) => p[1]))];
         return [{ x: x0, y: y0, w: Math.max(...at.map((p) => p[0])) - x0 + 1, h: Math.max(...at.map((p) => p[1])) - y0 + 1, score: 0.9, points: [] }];
       };
-      const [found, ...rest] = await findFaces(c, { ...none(), yunet: seen });
+      const [found, ...rest] = await findFaces(pool([searcher(c, { ...none(), yunet: seen })]));
       expect(rest).toEqual([]);
       expect(iou(found!, { x, y, w: 80, h: 40 })).toBeGreaterThan(0.8);
     }
@@ -219,20 +225,17 @@ describe('finding areas', () => {
   it('covers a second person who only looks a little like a face, however sure it is of the first', async () => {
     // beside the first: 100 px wide at (1000, 200), found only in the tiles that hold it whole
     const other = { x: 1000, y: 200, w: 100, h: 120 };
-    let calls = 0;
-    const parts = tiles(1280, 720, 360).concat(tiles(1280, 720, 720));
+    let job: Job;
     const faint = async () => {
-      const part = parts[calls++ - under];
-      if (!part) return { blaze: [], yunet: [] };
+      if (job.kind !== 'faint') return { blaze: [], yunet: [] };
+      const { part } = job;
       const k = 256 / part.w;
       const b = { x: (other.x - part.x) * k, y: (other.y - part.y) * k, w: other.w * k, h: other.h * k, score: 0.26 };
       return { blaze: [], yunet: b.x >= 0 && b.y >= 0 && b.x + b.w <= 256 && b.y + b.h <= 256 ? [b] : [] };
     };
-    // the looks under the first face come before the tiles
-    let under = 0;
-    await findAreas(frame(), { ...none(), yunet: certain, faint: async () => (under++, { blaze: [], yunet: [] }) });
-    under -= parts.length;
-    const areas = await findAreas(frame(), { ...none(), yunet: certain, faint });
+    const d = { ...none(), yunet: certain, faint };
+    const look = searcher(frame(), d);
+    const areas = await findAreas(frame(), d, [], pool([(j) => look((job = j))]));
     expect(areas.map((a) => a.by)).toContain('faint');
     for (const [x, y] of [[1000, 200], [1100, 200], [1050, 260], [1000, 320], [1100, 320]] as const) expect(inside(areas, x, y)).toBe(true);
     expect(inside(areas, 640, 200)).toBe(true);
@@ -245,6 +248,40 @@ describe('finding areas', () => {
   });
 
   it('finds nothing in an empty room', async () => expect(await findAreas(frame(), none())).toEqual([]));
+});
+
+describe('sharing the searches', () => {
+  const at = (score: number) => ({ x: 0, y: 0, w: 1, h: 1, score });
+  const sides = (...n: number[]) => n.map((side): Job => ({ kind: 'yunet', side }));
+  it('gives the answers in the order asked, whoever is quicker, and puts urgent ones first', async () => {
+    const order: number[] = [];
+    const worker = (ms: number) => async (j: Job) => {
+      const { side } = j as { side: number };
+      order.push(side);
+      await new Promise((r) => setTimeout(r, side === 1 ? 20 : ms));
+      return [at(side)];
+    };
+    const search = pool([worker(1), worker(2)]);
+    const [a, b] = await Promise.all([search(sides(1, 2, 3, 4)), search(sides(9), true)]);
+    expect(a.map((f) => f.score)).toEqual([1, 2, 3, 4]);
+    expect(b.map((f) => f.score)).toEqual([9]);
+    expect(order).toEqual([1, 2, 9, 3, 4]);
+  });
+
+  it('finds the same areas with three workers as with one', async () => {
+    const d = { ...none(), blaze: (c: OffscreenCanvas) => [{ x: 3, y: 4, w: c.width / 5, h: c.height / 4, score: 0.8 }], yunet: async (c: OffscreenCanvas) => [{ x: c.width / 2, y: 9, w: 30, h: 40, score: 0.9, points: [] }], faint: async (c: OffscreenCanvas) => ({ blaze: [], yunet: [{ x: 50, y: 60, w: c.height / 6, h: 40, score: 0.3 }] }) };
+    const small = () => new FakeCanvas(480, 270) as unknown as OffscreenCanvas;
+    const slow = (ms: number) => { const run = searcher(small(), d); return async (j: Job) => (await new Promise((r) => setTimeout(r, ms)), run(j)); };
+    const one = await findAreas(small(), d);
+    expect(one.length).toBeGreaterThan(10);
+    expect(await findAreas(small(), d, [], pool([slow(0), slow(3), slow(1)]))).toEqual(one);
+  });
+
+  it('fails when one of the workers does', async () => {
+    const search = pool([async () => [], async () => Promise.reject(new Error('gone'))]);
+    await expect(search(sides(1, 2, 3))).rejects.toThrow('gone');
+    await expect(findAreas(frame(), none(), [], pool([async () => Promise.reject(new Error('gone'))]))).rejects.toThrow('gone');
+  });
 });
 
 describe('evening out the light', () => {

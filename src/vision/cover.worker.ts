@@ -1,16 +1,17 @@
 // Covers the faces in one frozen picture, off the main thread (docs/architecture/vision-spec.md, "Covering faces on the
 // device"). The uncovered picture is dropped here as soon as it is covered; only the finished JPEG goes back. After
 // loading, this worker has no network at all. Any error is 'failed': the page then has no picture.
-import { asset } from '../assets';
 import { MAX_PICTURE_BYTES, MAX_PICTURE_SIDE } from '../../shared/protocol';
 import { guardNetwork } from '../camera/worker-net';
 import type { Box } from './boxes';
-import { clampBox, iou } from './boxes';
+import { clampBox } from './boxes';
 import { loadDetectors, type Detectors } from './detectors';
 import { cover } from './fill';
-import { findAreas, findFaces, lightOf, SCORES, shrink, type Area } from './find';
+import { findAreas, lightOf, SCORES, searcher, shrink, type Area } from './find';
+import { Helper, helpersFor, sharedWith } from './helpers';
 import { bareJpeg } from './jpeg';
 import { tooDark } from './light';
+import { canvasOf, selfTest } from './selftest';
 
 /** `id` comes back on the answer. */
 export type CoverIn =
@@ -31,23 +32,16 @@ export type CoverOut =
 export const TARGET_BYTES = 100_000;
 /** A tap covers a circle this wide, as a share of the long side. */
 export const TAP = 0.16;
-/** Where the face is in the self-test picture, 0..1. */
-export const TEST_FACE: Box = { x: 0.383, y: 0.228, w: 0.27, h: 0.493 };
 
 const scope = self as unknown as { postMessage(m: CoverOut, transfer?: Transferable[]): void; onmessage: ((e: MessageEvent<CoverIn>) => void) | null };
 const shutNetwork = guardNetwork('cover worker');
 let detectors: Detectors | null = null;
+/** they search the same picture, so it takes less time */
+let helpers: Helper[] = [];
 /** the current picture at full size, covered */
 let covered: OffscreenCanvas | null = null;
 let areas: Area[] = [];
 let queue: Promise<unknown> = Promise.resolve();
-
-const canvasOf = (bitmap: ImageBitmap) => {
-  const c = new OffscreenCanvas(bitmap.width, bitmap.height);
-  c.getContext('2d', { willReadFrequently: true })!.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return c;
-};
 
 function coverAll(c: OffscreenCanvas, list: Area[]) {
   const g = c.getContext('2d')!;
@@ -76,30 +70,17 @@ async function post(id: number, t0: number) {
   scope.postMessage({ type: 'picture', id, jpeg: jpeg.buffer, width: Math.round(c.width * k), height: Math.round(c.height * k), areas: at, ms: performance.now() - t0 }, [jpeg.buffer]);
 }
 
-/** Each detector must find the person in a known picture, so one that loads but sees nothing can't pass for "nobody there". */
-async function selfTest(d: Detectors, base: string) {
-  const res = await fetch(asset(`${base}vision/selftest.jpg`));
-  if (!res.ok) throw new Error(`self-test ${res.status}`);
-  const c = canvasOf(await createImageBitmap(await res.blob()));
-  const face = { x: TEST_FACE.x * c.width, y: TEST_FACE.y * c.height, w: TEST_FACE.w * c.width, h: TEST_FACE.h * c.height };
-  const sees = async (only: Partial<Detectors>) => (await findFaces(c, { ...d, ...only })).some((f) => iou(f, face) > 0.3);
-  if (!(await sees({ yunet: async () => [] }))) throw new Error('self-test: blaze');
-  if (!(await sees({ blaze: () => [] }))) throw new Error('self-test: yunet');
-  const small = shrink(c, 256);
-  const k = c.width / small.width;
-  const faint = await d.faint(small);
-  for (const list of [faint.blaze, faint.yunet]) if (!list.some((f) => iou({ x: f.x * k, y: f.y * k, w: f.w * k, h: f.h * k }, face) > 0.3)) throw new Error('self-test: faint');
-  const mask = d.people(small);
-  const x = Math.floor((TEST_FACE.x + TEST_FACE.w / 2) * mask.w);
-  const y = Math.floor((TEST_FACE.y + TEST_FACE.h / 2) * mask.h);
-  if (!(mask.data[y * mask.w + x]! > 0.5) || !(mask.data[0]! < 0.5)) throw new Error('self-test: people');
-}
-
 async function handle(m: CoverIn) {
   const t0 = performance.now();
   if (m.type === 'init') {
-    const d = await loadDetectors(m.base, SCORES);
-    await selfTest(d, m.base);
+    const own = async () => {
+      const d = await loadDetectors(m.base, SCORES);
+      await selfTest(d, m.base);
+      return d;
+    };
+    const make = () => new Worker(new URL('./find.worker.ts', import.meta.url), { type: 'module' });
+    const [d, others] = await Promise.all([own(), Helper.start(helpersFor(navigator.hardwareConcurrency), m.base, make)]);
+    helpers = others;
     shutNetwork();
     detectors = d;
     return scope.postMessage({ type: 'ready', id: m.id, ms: performance.now() - t0 });
@@ -116,7 +97,13 @@ async function handle(m: CoverIn) {
     if (!c.width || !c.height) throw new Error('empty picture');
     const light = lightOf(c);
     if (tooDark(light)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
-    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })), undefined, light);
+    const recent = m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height }));
+    for (const h of helpers) h.show(c.getContext('2d')!.getImageData(0, 0, c.width, c.height));
+    try {
+      areas = await findAreas(c, detectors, recent, sharedWith(helpers, searcher(c, detectors)), light);
+    } finally {
+      for (const h of helpers) h.drop();
+    }
     coverAll(c, areas);
     covered = c;
     return post(m.id, t0);
