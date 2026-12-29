@@ -141,3 +141,20 @@ describe('helpers', () => {
     expect(clear(trunk, new THREE.Vector3(400, -400, 0), new THREE.Vector3(0, -1, 0)).z).toBe(0);
   });
 });
+
+describe('arm rig, read back', () => {
+  it('says where the arms hang as modelled, mirrored', () => {
+    const { rig: r } = rig();
+    const rest = r.restPose();
+    expect(rest.left.at.map((v) => Math.round(v))).toEqual([290, -730, -10]);
+    expect(rest.right.at.map((v) => Math.round(v))).toEqual([290, -730, -10]);
+    expect(rest.shrug).toBe(0);
+  });
+
+  it('reads the curl of each finger joint from the turns of its bones', () => {
+    const { rig: r, all } = rig();
+    r.apply({ ...pose([200, -500, 100]), left: { ...pose([200, -500, 100]).left, curl: [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.4, 0.5, 0.6], [0.4, 0.5, 0.6], [0.4, 0.5, 0.6]] } });
+    const curls = r.curls('L', (n) => all.find((b) => b.name === rigName(n))!.quaternion);
+    expect(curls[1]!.map((c) => Math.round(c * 10) / 10)).toEqual([0.4, 0.5, 0.6]);
+  });
+});

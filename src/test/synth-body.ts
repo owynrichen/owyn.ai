@@ -49,7 +49,54 @@ export function makeHead() {
   return root;
 }
 
-export function makeBody(shift = new THREE.Vector3()) {
+/** the rest of the skeleton under the chest: trunk, legs and arms with their fingers, places in metres from the chest */
+function limbs(chest: THREE.Bone): THREE.Bone[] {
+  const all: THREE.Bone[] = [];
+  const add = (name: string, parent: THREE.Bone, at: [number, number, number]) => {
+    const b = Object.assign(new THREE.Bone(), { name: bone(name) });
+    b.position.set(...at);
+    parent.add(b);
+    all.push(b);
+    return b;
+  };
+  for (const [s, x] of [['L', 1], ['R', -1]] as const) {
+    const clavicle = add(`clavicle${s}`, chest, [0.02 * x, 0.08, 0]);
+    const upper = add(`upperarm${s}`, clavicle, [0.16 * x, -0.02, 0]);
+    const fore = add(`forearm${s}`, upper, [0.05 * x, -0.27, 0]);
+    add(`twist${s}`, fore, [0.03 * x, -0.11, 0.045]);
+    const hand = add(`hand${s}`, fore, [0.055 * x, -0.21, 0.09]);
+    ['thumb', 'index', 'middle', 'ring', 'pinky'].forEach((f, k) => {
+      const one = add(`${f}1${s}`, hand, [0, k ? -0.07 : -0.025, 0.04 - 0.02 * k]);
+      add(`${f}3${s}`, add(`${f}2${s}`, one, [-0.002 * x, -0.03, 0.004]), [-0.008 * x, -0.022, 0.004]);
+    });
+  }
+  return all;
+}
+/** hips to feet, under a spine that ends at the chest */
+function trunk(chest: THREE.Bone, at: THREE.Vector3): { hips: THREE.Bone; all: THREE.Bone[] } {
+  const make = (name: string, x: number, y: number, z = 0) => {
+    const b = Object.assign(new THREE.Bone(), { name: bone(name) });
+    b.position.set(x, y, z);
+    return b;
+  };
+  const hips = make('hips', at.x, at.y - 0.39, at.z), root = make('root', 0, 0.13), spine = make('spine', 0, 0.13);
+  hips.add(root);
+  root.add(spine);
+  spine.add(chest);
+  chest.position.set(0, 0.13, 0);
+  const legs = (['L', 'R'] as const).flatMap((s) => {
+    const thigh = make(`thigh${s}`, s === 'L' ? 0.09 : -0.09, -0.03), shin = make(`shin${s}`, 0, -0.42, 0.01), foot = make(`foot${s}`, 0, -0.4, -0.01), toe = make(`toe${s}`, 0, -0.06, 0.13);
+    hips.add(thigh);
+    thigh.add(shin);
+    shin.add(foot);
+    foot.add(toe);
+    return [thigh, shin, foot, toe];
+  });
+  return { hips, all: [hips, root, spine, ...legs] };
+}
+
+/** `full`: with the whole skeleton, for poses */
+export function makeBody(shift = new THREE.Vector3(), full = false) {
   const g = tube(-0.14, -0.26, 13, (y) => R + Math.max(0, -0.2 - y), 5);
   g.translate(shift.x, shift.y, shift.z);
   const n = g.getAttribute('position').count;
@@ -70,9 +117,11 @@ export function makeBody(shift = new THREE.Vector3()) {
   chest.add(neck);
   neck.add(head);
   const root = new THREE.Group(), skin = skinned(g, 'body'), shirt = skinned(tube(-0.23, -0.4, 4, () => 0.15), 'shirt');
-  root.add(chest, skin, shirt);
+  const more = full ? trunk(chest, new THREE.Vector3(0, -0.3, 0).add(shift)) : null;
+  const bones = [chest, neck, head, ...(more ? [...more.all, ...limbs(chest)] : [])];
+  root.add(more?.hips ?? chest, skin, shirt);
   root.updateMatrixWorld(true);
-  const sk = new THREE.Skeleton([chest, neck, head]);
+  const sk = new THREE.Skeleton(bones);
   skin.bind(sk, new THREE.Matrix4());
   shirt.bind(sk, new THREE.Matrix4());
   return root;

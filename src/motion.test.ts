@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { decode, encode, mean, MotionLayer, MOVED, sample } from './motion';
+import { bone } from './rig';
+import { decode, encode, fromClip, mean, MotionLayer, MOVED, sample } from './motion';
 
 const text = readFileSync('public/anims/motion.json', 'utf8');
 const clips = decode(JSON.parse(text));
@@ -55,5 +56,20 @@ describe('MotionLayer', () => {
     m.update(1, {});
     expect(m.update(1, { still: true })).toBe(m.held);
     expect(m.held.hips.length()).toBe(0);
+  });
+});
+
+describe('fromClip', () => {
+  it('samples the tracks a clip has and leaves the other bones at rest', () => {
+    const half = Math.SQRT1_2;
+    const clip = new THREE.AnimationClip('c', 1, [
+      new THREE.VectorKeyframeTrack(`${bone('hips')}.position`, [0, 1], [0, 0, 0, 0, 1, 0]),
+      new THREE.QuaternionKeyframeTrack(`${bone('chest')}.quaternion`, [0, 1], [0, 0, 0, 1, half, 0, 0, half]),
+    ]);
+    const c = fromClip(clip, clips.stand!.curls, clips.stand!.feet, 2);
+    expect(c.frames).toBe(3);
+    expect(sample(c, 0.5).hips.y).toBeCloseTo(0.5);
+    expect(pitch(sample(c, 0.5).turns.chest!)).toBeCloseTo(45, 3);
+    expect(c.turns.spine!.slice(0, 4)).toEqual(Float32Array.from([0, 0, 0, 1]));
   });
 });

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAvatar, type Avatar, type AvatarOptions } from '../avatar';
+import { POSE_DEFS, type PoseDef } from '../pose';
 import { PULLS_KEY, PULLS_VERSION } from '../facepulls';
 import { FakeRenderer } from './fake-webgl';
 import { makeBody, makeHead } from './synth-body';
@@ -413,6 +415,49 @@ describe('avatar', { timeout: 30000 }, () => {
     await vi.waitFor(() => expect(part('body')).toBeTruthy());
     expect(part('body')).not.toBe(first);
     expect(served.filter((u) => u === '/models/body.glb')).toHaveLength(1);
+  });
+
+  it('poses him with a whole skeleton: the clips, what he holds, his hems and the contacts', async () => {
+    gltf.make = async (data) => (data.byteLength === 16 ? makeBody(new THREE.Vector3(), true) : data.byteLength === 8 ? makeHead() : new THREE.Group());
+    const stubbed = fetch;
+    vi.stubGlobal('fetch', async (url: string) => (url.includes('motion.json') ? new Response(readFileSync('public/anims/motion.json', 'utf8')) : stubbed(url)));
+    const a = await make({ body: true });
+    await settle(a);
+    a.setFraming('full');
+    await settle(a);
+    a.setStance(POSE_DEFS.default!);
+    frames(30);
+    const standing = a.contacts().joints;
+    for (const n of ['handL', 'footR', 'lowestL', 'lowestR']) expect(standing[n]).toHaveLength(3);
+    expect(standing.lowestL![1]).toBeLessThan(standing.handL![1]!);
+
+    const seated: PoseDef = { label: 'test', seated: true, eye: 1.2, bow: true, props: [{ id: 'palette', hand: 'left' }, { id: 'brush', hand: 'right' }, { id: 'stool', at: [0, -0.2] }, { id: 'no-such-thing' }], rests: [['clip', 'thigh']] };
+    a.setStance(seated);
+    a.setStance(seated);
+    a.bow();
+    a.setSpeech(null);
+    a.setScreenHeight(60);
+    a.sceneDebugHost().standFloor();
+    frames(30);
+    const shirt = () => (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).geometry;
+    expect(shirt().userData.standing).toBeTruthy();
+    expect(Object.keys(a.contacts().contacts).length).toBeGreaterThan(0);
+    a.setFraming('bust');
+    frames(5);
+    expect(shirt().userData.standing).toBeUndefined();
+    a.setFraming('full');
+    a.setFraming('full');
+    await settle(a);
+    frames(5);
+    expect(shirt().userData.standing).toBeTruthy();
+
+    vi.stubGlobal('fetch', async () => new Response('nope', { status: 404 }));
+    await a.setAnimation('gone');
+    await a.setAnimation('gone');
+    await a.setAnimation(null);
+    a.setStance(null);
+    frames(5);
+    expect(shirt().userData.standing).toBeUndefined();
   });
 
   it('shows the head alone without a body file, with one that does not fit, or when not asked', async () => {
