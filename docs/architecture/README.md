@@ -26,7 +26,7 @@ date.
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching | 2026-12-28 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-28 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-28 |
-| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-25 |
+| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-28 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-27 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-28 |
