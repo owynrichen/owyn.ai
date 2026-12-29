@@ -1083,25 +1083,26 @@ both sides: what the two renderers differ by anyway (shadows mostly).
 | flannel | 4.7 | 4.2 | 4.9 | 18 |
 | velvet | 1.2 | 0.6 | 1.1 | 1.1 |
 | leather and fur | 3.8 | 3.4 | 3.9 | 6.7 |
-| hair cards, high / low | 16 / 12 | 9.2 / 4.5 | 10 / 18 | 100 / 114 |
-| beard shells, high / low | 1.9 / 3.7 | 0.5 / 1.2 | 1.2 / 1.2 | 123 / 120 |
+| hair cards, high / low | 11 / 12 | 4.5 / 4.5 | 10 / 18 | 97 / 114 |
+| beard shells, high / low | 11 / 22 | 0.5 / 1.2 | 1.3 / 1.3 | 123 / 120 |
 | wig cap | 1.5 | 0.2 | 1.7 | 8.1 |
 
 **Hair shimmer and coverage** (the measures of [likeness tests](../art/likeness-tests.md#hair-quality-hairqa-owyn-9ah42), over 24 frames:
 a 0.5°-a-frame orbit, and a fan wind at 30 fps; `tools/webgpu/shimmer.ts`). Flicker is the frame-to-frame change of the
 fine detail in L*, lower is calmer. Values are WebGL (today) / WebGPU.
 
-| | Flicker, orbit | Flicker, wind | Coverage (% of picture) | Specks per cm² (orbit) |
-| --- | --- | --- | --- | --- |
-| hair cards, high (mid is the same) | 4.34 / 5.00 | 1.79 / 2.15 | 2.23 / 2.18 | 17 / 20 |
-| hair cards, low | 2.83 / 2.92 | 0.76 / 0.75 | 2.15 / 2.15 | 13 / 15 |
-| beard shells, high | 1.84 / 1.89 | | 2.04 / 2.04 | 5 / 6 |
-| beard shells, low | 4.25 / 4.63 | | 1.54 / 1.53 | 14 / 18 |
-| hair cards, high, with the edge's melanin restored (not shipped) | 2.62 / 2.61 | 0.74 / 0.72 | 2.28 / 2.24 | 10 / 12 |
+| | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
+| --- | --- | --- | --- |
+| hair cards, high (mid is the same) | 2.53 / 2.58 | 0.78 / 0.79 | 2.28 / 2.24 |
+| hair cards, low | 2.79 / 2.88 | 0.83 / 0.82 | 2.15 / 2.15 |
+| beard shells, high | 2.00 / 2.14 | | 2.04 / 1.88 |
+| beard shells, low | 5.38 / 5.27 | | 1.54 / 1.43 |
 
-At high tier WebGPU shimmers 15-20 % more than today, only through the silver fringe: with its melanin restored the two
-match (last row). Likely cause: the linear-light blending below, which makes a bright see-through fringe stand out more. The beard shells' remaining difference is on the WebGPU backend only (its WebGL2 backend is at the floor), likely
-the `sin()` hash that places the strands (see the long hair below).
+The hair cards are measured with the soft edge's melanin (owyn-9ah.134). Without it, the silver fringe shimmered 15-20 %
+more on WebGPU than on WebGL; with it the two match. The beard shells differ on the WebGPU backend only, with less
+coverage, likely through the `sin()` hash that places the strands (see the long hair below). They measured 1.9 / 3.7
+when ported; the same commit now gives the figures above on this Mac, so that depends on the browser or system, not
+only on our code.
 
 Strands and undercoat draw nothing sensible without their patch, so they have no floor; "background" is how far the
 same pixels already differ with them hidden.
