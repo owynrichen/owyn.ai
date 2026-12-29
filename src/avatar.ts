@@ -1280,6 +1280,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
           const b = body?.skeleton.bones.find((x) => x.name === bone(name + side));
           if (b) joints[name + side] = props.worldToLocal(b.getWorldPosition(new THREE.Vector3())).toArray();
         }
+      // and the lowest point of each hand's fingers (bones: the flesh is some 9 mm further)
+      for (const side of ['L', 'R'] as const) {
+        const low = handJoints(side)?.fingers.flat().reduce((a, b) => (b.y < a.y ? b : a));
+        if (low) joints[`lowest${side}`] = low.toArray();
+      }
       return { contacts: contactsOf(things, props), joints };
     },
     setAnimation,

@@ -329,7 +329,7 @@ const BOARD = 0.008, FLESH = 0.009;
  * underneath, with its hole where the thumb comes up through that plane. x: from the hole toward the board's far end, away
  * from him; z: up out of the paints.
  */
-export function paletteFit({ wrist, fingers }: HandJoints, away = new THREE.Vector3(1, 0, 0.25)) {
+export function paletteFit({ wrist, fingers }: HandJoints) {
   const [thumb, index, , , little] = fingers as [THREE.Vector3[], THREE.Vector3[], THREE.Vector3[], THREE.Vector3[], THREE.Vector3[]];
   const n = index[0]!.clone().sub(wrist).cross(little[0]!.clone().sub(wrist)).normalize();
   if (n.y < 0) n.negate();
@@ -344,7 +344,9 @@ export function paletteFit({ wrist, fingers }: HandJoints, away = new THREE.Vect
       break;
     }
   }
-  const x = away.clone().addScaledVector(n, -away.dot(n)).normalize();
+  // the board's long way runs from the hole out over the fingers, which carry it
+  const x = fingers[2]![1]!.clone().sub(at);
+  x.addScaledVector(n, -x.dot(n)).normalize();
   const quaternion = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, n.clone().cross(x), n));
   return { position: at, quaternion };
 }
@@ -353,14 +355,14 @@ export function paletteFit({ wrist, fingers }: HandJoints, away = new THREE.Vect
 function palette(): Prop {
   const group = new THREE.Group();
   const s = new THREE.Shape();
-  s.absellipse(0.085, 0, 0.14, 0.105, 0, 2 * Math.PI);
+  s.absellipse(0.07, 0, 0.13, 0.1, 0, 2 * Math.PI);
   const hole = new THREE.Path();
   hole.absellipse(0, 0, 0.019, 0.022, 0, 2 * Math.PI, true);
   s.holes.push(hole);
   mesh(group, new THREE.ExtrudeGeometry(s, { depth: BOARD, bevelEnabled: false, curveSegments: 32 }), std('#8a5a28', 0.45));
   for (const [i, c] of ['#e8e0d0', '#d8a020', '#a82818', '#5a2410', '#24502c', '#1c2c60', '#100c0a'].entries()) {
     const a = 2 - i * 0.55;
-    mesh(group, new THREE.SphereGeometry(0.016, 10, 8), std(c, 0.3), [0.09 + 0.105 * Math.cos(a), 0.078 * Math.sin(a), BOARD]).scale.z = 0.4;
+    mesh(group, new THREE.SphereGeometry(0.016, 10, 8), std(c, 0.3), [0.085 + 0.09 * Math.cos(a), 0.072 * Math.sin(a), BOARD]).scale.z = 0.4;
   }
   contact(group, 'thumbHole', [0, 0, 0], [0, 0, 1]);
   // the thumb bent up through the board, the fingers flat under it
@@ -377,30 +379,23 @@ function palette(): Prop {
   };
 }
 
-/**
- * The brush, between the tips of his thumb and forefinger, in the frame of a right hand (x: little finger to forefinger,
- * y: along the fingers, z: out of the palm).
- */
+/** The brush, through his closed hand: bristles out past the thumb and forefinger, the handle past the little finger. */
 function brush(): Prop {
   const group = new THREE.Group();
-  const shaft = new THREE.Group();
-  mesh(shaft, new THREE.CylinderGeometry(0.0055, 0.0035, 0.27, 8), std('#6a2410', 0.3), [0, 0.035, 0]);
-  mesh(shaft, new THREE.CylinderGeometry(0.0065, 0.0065, 0.03, 8), std('#c8c8c8', 0.3, 0.9), [0, 0.185, 0]);
-  mesh(shaft, new THREE.ConeGeometry(0.008, 0.035, 8), std('#a82818', 0.5), [0, 0.217, 0]);
-  shaft.rotation.z = -0.85;
-  group.add(shaft);
-  // thumb and forefinger closed on it, the others curled out of its way
-  const grip: Shape = { curl: [[0.2, 0.2, 0.4], [1.1, 0.5, 0.35], [0.9, 1.1, 0.7], [1, 1.2, 0.8], [1.05, 1.25, 0.8]], spread: -0.15 };
+  mesh(group, new THREE.CylinderGeometry(0.0055, 0.0035, 0.27, 8), std('#6a2410', 0.3), [0, 0.035, 0]);
+  mesh(group, new THREE.CylinderGeometry(0.0065, 0.0065, 0.03, 8), std('#c8c8c8', 0.3, 0.9), [0, 0.185, 0]);
+  mesh(group, new THREE.ConeGeometry(0.008, 0.035, 8), std('#a82818', 0.5), [0, 0.217, 0]);
+  const grip: Shape = { curl: [[0.35, 0.5, 0.45], [0.8, 1.1, 0.7], [0.9, 1.2, 0.8], [1, 1.25, 0.85], [1.05, 1.3, 0.85]], spread: 0 };
   return {
     group,
     radius: 0.2,
     grip,
-    hold: ({ wrist, fingers }) => {
-      const y = fingers[2]![0]!.clone().sub(wrist).normalize();
-      const x = fingers[1]![0]!.clone().sub(fingers[4]![0]!);
-      x.addScaledVector(y, -x.dot(y)).normalize();
-      group.position.copy(fingers[0]![3]!).lerp(fingers[1]![3]!, 0.5);
-      group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)));
+    // along the hollow of the curled fingers: the middle of each finger's loop, little finger to forefinger
+    hold: ({ fingers }) => {
+      const loop = (f: THREE.Vector3[]) => f.reduce((sum, p) => sum.add(p), new THREE.Vector3()).multiplyScalar(1 / f.length);
+      const [first, last] = [loop(fingers[1]!), loop(fingers[4]!)];
+      group.position.copy(first).lerp(loop(fingers[2]!), 0.5);
+      group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), first.sub(last).normalize());
     },
   };
 }

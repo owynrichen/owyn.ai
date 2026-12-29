@@ -123,9 +123,12 @@ describe('the palette grip', () => {
     expect(PROPS.palette!().grip!.curl[0]![0]).toBeGreaterThan(0.5);
     const brush = PROPS.brush!();
     expect(brush.grip).toBeDefined();
-    const at = (x: number) => [0, 1, 2, 3].map((i) => new THREE.Vector3(x, 0.03 * (i + 1), 0.01));
-    brush.hold!({ wrist: new THREE.Vector3(), fingers: [at(0.04), at(0.02), at(0), at(-0.02), at(-0.04)] });
-    expect(brush.group.position.x).toBeCloseTo(0.03, 5);
+    // fingers curled round a line along x
+    const loop = (x: number) => [[0, 0], [0.02, -0.02], [0, -0.04], [-0.02, -0.02]].map(([y, z]) => new THREE.Vector3(x, y, z));
+    brush.hold!({ wrist: new THREE.Vector3(), fingers: [loop(0.04), loop(0.02), loop(0), loop(-0.02), loop(-0.04)] });
+    expect(brush.group.position.toArray()).toEqual([0.01, 0, -0.02].map((v) => expect.closeTo(v, 5)));
+    const along = new THREE.Vector3(0, 1, 0).applyQuaternion(brush.group.quaternion);
+    expect(along.x).toBeCloseTo(1, 5);
   });
 });
 
