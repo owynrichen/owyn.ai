@@ -1,7 +1,7 @@
 """body-owyn step 2: fits the generic body (body_base.py) to a head's lower edge, dresses it in a plain T-shirt and writes a GLB with
 its bones (docs/art/body-spec.md, phase 1). Runs on the Mac, no Blender; numbers and shape only, no texture is read.
 
-  ~/.cache/owyn-ai/realism-py/bin/python tools/blender/body_build.py <share root> [--head head-owyn-b14] [--asset body-owyn-a2]
+  ~/.cache/owyn-ai/realism-py/bin/python tools/blender/body_build.py <share root> [--head head-owyn-b14] [--asset body-owyn-a4]
   ... body_build.py --self-test
 
 - Everything is worked out in face mm (origin between the eyes, eyes 60 mm apart) and written in the head's metres.
@@ -53,7 +53,10 @@ def names_as_mixamo():
 
 
 NAMES = names_as_mixamo()
-OF = {"spine02": "spine", "spine03": "spine", "spine04": "root", "spine05": "root", "root": "root", **{f"{a}.{s}": f"{b}.{s}" for s in "LR" for a, b in (
+OF = {"spine02": "spine", "spine03": "spine", "spine04": "root", "spine05": "root", "root": "root",
+      # the hips' own flesh goes with the lowest bone here: left to the default it would swing with the chest
+      **{f"{a}.{s}": "root" for s in "LR" for a in ("pelvis", "upperleg01", "upperleg02")},
+      **{f"{a}.{s}": f"{b}.{s}" for s in "LR" for a, b in (
     ("clavicle", "clavicle"), ("shoulder01", "clavicle"), ("upperarm01", "upperarm"), ("upperarm02", "upperarm"))}, **arms.of()}
 
 smooth = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
@@ -475,4 +478,4 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
     opt = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
-    build(sys.argv[1], opt("--head", "head-owyn-b14"), opt("--asset", "body-owyn-a3"))
+    build(sys.argv[1], opt("--head", "head-owyn-b14"), opt("--asset", "body-owyn-a4"))

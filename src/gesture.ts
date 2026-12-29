@@ -75,10 +75,12 @@ export function sentences(text: string): Array<{ text: string; from: number; to:
 export type Style = { rests?: Array<[Key, Key]>; held?: [boolean, boolean]; size?: number };
 const key = (at: V, point: V, palm: V, shape: ShapeName, flare = 0.9): Key => ({ at, point, palm, shape, flare });
 
+const STAYS: Record<'set' | 'hips' | 'loose' | 'chest', [number, number]> = { set: [1, 0], hips: [0, 1], loose: [0, 0.5], chest: [0, 0] };
+
 /** the hands when he isn't using them */
 export const REST: Record<'clasp' | 'hang' | 'hold', [Key, Key]> = {
   clasp: [key([68, -545, 112], [-0.8, -0.35, 0.3], [-0.35, -0.1, -0.93], 'clasp', 1.1), key([62, -532, 138], [-0.82, -0.4, 0.25], [-0.3, -0.2, -0.93], 'clasp', 1.1)],
-  hang: [key([264, -720, 5], [0.08, -1, 0.15], [-1, 0, 0.1], 'relaxed', 1), key([264, -720, 5], [0.08, -1, 0.15], [-1, 0, 0.1], 'relaxed', 1)],
+  hang: [{ ...key([264, -720, 5], [0.08, -1, 0.15], [-1, 0, 0.1], 'relaxed', 1), on: 'loose' }, { ...key([264, -720, 5], [0.08, -1, 0.15], [-1, 0, 0.1], 'relaxed', 1), on: 'loose' }],
   hold: [key([34, -565, 100], [-0.9, -0.2, 0.35], [-0.2, 0, -1], 'relaxed', 1.1), key([4, -550, 138], [-0.9, -0.15, 0.1], [0, -0.3, -0.95], 'clasp', 1.1)],
 };
 /** while the visitor talks: hands together and a little raised, still */
@@ -224,7 +226,7 @@ export class Gestures {
     if (this.plan && t > this.plan.until) this.plan = null;
   }
 
-  /** the pose aimed at, flattened: per hand at(3) point(3) palm(3) curls(15) spread(1) flare(1), then the shrug */
+  /** the pose aimed at, flattened: per hand at(3) point(3) palm(3) curls(15) spread(1) flare(1) stays(2), then the shrug */
   private aim(input: GestureInput): number[] {
     const speaking = input.state === 'speaking' && !!input.speech;
     const listening = input.state === 'hearing';
@@ -267,7 +269,7 @@ export class Gestures {
   }
 
   private hand(k: Key): HandPose {
-    return { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, ...SHAPES[k.shape] };
+    return { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, stays: STAYS[k.on ?? 'chest'], ...SHAPES[k.shape] };
   }
 
   /** Advances by dt and returns the pose to show. */
@@ -312,9 +314,9 @@ export function restPose(kind: keyof typeof REST): ArmsPose {
   return g.update(0, { state: 'idle', speech: null, reduced: true });
 }
 
-const N = 26;
-const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, h.flare!];
+const N = 28;
+const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, h.flare!, ...(h.stays ?? [0, 0])];
 const unflat = (p: number[], i: number): HandPose => ({
   at: p.slice(i, i + 3) as V, point: p.slice(i + 3, i + 6) as V, palm: p.slice(i + 6, i + 9) as V,
-  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, flare: p[i + 25]!,
+  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, flare: p[i + 25]!, stays: [p[i + 26]!, p[i + 27]!],
 });

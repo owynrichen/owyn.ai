@@ -30,8 +30,10 @@ export type ShapeName = keyof typeof SHAPES;
  * What one hand is to do, said for his left hand (x outward, to his left); the right hand mirrors it.
  * `at`: the wrist. `point`: from the wrist to the knuckles. `palm`: the way the palm faces.
  */
-export type HandPose = { at: V; point: V; palm: V; curl: number[][]; spread: number; /** how far the elbow is held out from his side */ flare?: number };
-export type ArmsPose = { left: HandPose; right: HandPose; /** shoulders lifted, 0..1 */ shrug: number };
+export type HandPose = { at: V; point: V; palm: V; curl: number[][]; spread: number; /** how far the elbow is held out from his side */ flare?: number;
+  /** how much the hand stays with the set (a chair, a table) and with his hips (a pocket) rather than with his chest, 0..1 */ stays?: [number, number] };
+export type ArmsPose = { left: HandPose; right: HandPose; /** shoulders lifted, 0..1 */ shrug: number;
+  /** his left and right shoulder raised and brought forward besides, radians (src/torso.ts) */ lift?: [number, number]; fwd?: [number, number] };
 
 const v3 = (a: V, side: number) => new THREE.Vector3(a[0] * side, a[1], a[2]);
 
@@ -86,13 +88,13 @@ const FLARE = 0.7;
  * degrees), and forward with a reaching one; a shrug lifts it too. Radians.
  */
 const FREE = (30 * Math.PI) / 180, SHARE = 1 / 3, SHRUG = 0.12, LIFT = 0.32, REACH = 0.12;
-export function girdle(side: number, arm: THREE.Vector3, shrug: number, out = new THREE.Quaternion()) {
+export function girdle(side: number, arm: THREE.Vector3, shrug: number, out = new THREE.Quaternion(), more = 0, fwd = 0) {
   const d = arm.clone().normalize();
-  const up = Math.acos(THREE.MathUtils.clamp(-d.y, -1, 1)), lift = Math.min(SHRUG * shrug + SHARE * Math.max(up - FREE, 0), LIFT);
-  const reach = REACH * Math.max(d.z, 0);
+  const up = Math.acos(THREE.MathUtils.clamp(-d.y, -1, 1)), lift = Math.min(SHRUG * shrug + SHARE * Math.max(up - FREE, 0), LIFT) + more;
+  const reach = REACH * Math.max(d.z, 0) + fwd;
   return out.setFromAxisAngle(Z, side * lift).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -side * reach));
 }
-const Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const DOWN = new THREE.Vector3(0, -1, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
 /** `p` brought forward until a hand from there toward `point` is in front of him. */
 export function clear(trunk: Trunk, p: THREE.Vector3, point: THREE.Vector3): THREE.Vector3 {
@@ -103,6 +105,25 @@ export function clear(trunk: Trunk, p: THREE.Vector3, point: THREE.Vector3): THR
     if (need > 0) p.z += need;
   }
   return p;
+}
+
+/**
+ * The pose in the chest's space: a hand that rests on the set stays there while the trunk moves over it, one in a pocket goes with
+ * the hips. `chest`, `hips`: what each has done since rest, face mm, in the space of the set.
+ */
+export function anchored(pose: ArmsPose, chest: THREE.Matrix4, hips: THREE.Matrix4): ArmsPose {
+  const back = chest.clone().invert(), withHips = back.clone().multiply(hips);
+  const one = (h: HandPose, side: number): HandPose => {
+    const [set, hip] = h.stays ?? [0, 0];
+    if (set + hip < 1e-3) return h;
+    const place = (v: V, direction: boolean): V => {
+      const p = v3(v, side), q = p.clone().multiplyScalar(1 - set - hip);
+      for (const [k, m] of [[set, back], [hip, withHips]] as const) if (k) q.addScaledVector(direction ? p.clone().transformDirection(m).multiplyScalar(p.length()) : p.clone().applyMatrix4(m), k);
+      return [q.x * side, q.y, q.z];
+    };
+    return { ...h, at: place(h.at, false), point: place(h.point, true), palm: place(h.palm, true) };
+  };
+  return { ...pose, left: one(pose.left, 1), right: one(pose.right, -1) };
 }
 
 type Arm = {
@@ -185,20 +206,26 @@ export class ArmRig {
           elbow = shoulder.clone().addScaledVector(to, along).addScaledVector(pole, off);
           if (Math.abs(elbow.x) > 215 || elbow.z > this.trunk.front(elbow.x, elbow.y) - this.trunk.clothes * 0.3) break;
         }
-          return { shoulder, elbow, wrist };
+        return { shoulder, elbow, wrist };
       };
       // the girdle goes by where the arm ends up, which depends on where the girdle carries the shoulder: a few rounds settle it
-      const q = girdle(a.side, a.elbow.clone().sub(a.shoulder), pose.shrug);
+      const own = a.side > 0 ? 0 : 1, more = pose.lift?.[own] ?? 0, fwd = pose.fwd?.[own] ?? 0;
+      const q = girdle(a.side, a.elbow.clone().sub(a.shoulder), pose.shrug, undefined, more, fwd);
       let out = reach();
       for (let i = 0; i < 3; i++) {
-        girdle(a.side, out.elbow.clone().sub(out.shoulder), pose.shrug, q);
+        girdle(a.side, out.elbow.clone().sub(out.shoulder), pose.shrug, q, more, fwd);
         out = reach();
       }
       return { ...out, girdle: q };
     });
   }
 
-  /** Sets the bones for a pose. The chest stands still, so every turn is against the rest pose. */
+  /** The shoulders alone, the arms hanging as modelled: for the close-up, which shows no more. */
+  shoulders(lift: [number, number], fwd: [number, number]) {
+    this.arms.forEach((a, i) => girdle(a.side, DOWN, 0, a.clavicle.quaternion, lift[i], fwd[i]));
+  }
+
+  /** Sets the bones for a pose, said in the chest's own space (`anchored`). */
   apply(pose: ArmsPose) {
     const solved = this.solve(pose);
     this.arms.forEach((a, i) => {

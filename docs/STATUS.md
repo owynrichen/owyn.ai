@@ -29,8 +29,10 @@ and under-eyes, owyn-259).
   in `owyn.ai-assets/review/mirror-mode/`.
 - Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,
   Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
+- Fourth body round (owyn-wkk.66): the whole trunk moves (breath, settling, weight, gestures), shoulder and hem weights fixed
+  ([body spec](art/body-spec.md#19-the-trunk-in-motion-as-built)); videos in `owyn.ai-assets/review/body-round4/`, waiting for Owyn. Scene poses v2 (owyn-wkk.67) build on it.
 - Third body round (owyn-wkk.62): the shoulders move with the arms, hands 8 % smaller, a Mixamo-named skeleton with a
-  clip loader ([body spec](art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)); waiting for Owyn's review.
+  clip loader ([body spec](art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)); Owyn: better, not good yet.
 - Owyn's first review of arms and legs is in (owyn-wkk.57): wider arms, straighter wrists, weight shifts and small steps,
   looser calves and forearms, a longer suit coat, the shirt no longer through the jacket; waiting for his second look.
 - Legs, feet, trousers and shoes (owyn-wkk.52, [body spec](art/body-spec.md#17-legs-and-feet-as-built)): `?framing=knees|full`;

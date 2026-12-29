@@ -1,8 +1,8 @@
 // Animation clips on the body (docs/architecture/client.md, "Skeleton and clips"): a clip made for a Mixamo rig, or for the
 // Unreal-named rig of the CC0 libraries, is retargeted onto the body's bones (src/rig.ts) and played as the base layer, the
 // page's own gestures (src/arms.ts) layered on top: an arm that gestures leaves the clip for as far as the gesture takes it.
-// Only the arms: hips and legs stay with the stance (src/legs.ts), neck and head with the head (src/body.ts), and the trunk
-// still, so the collar and clothes stay on the neck.
+// The arms, and how the chest moves about its average (added to src/torso.ts); hips and legs stay with the stance (src/legs.ts),
+// neck and head with the head (src/body.ts).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -119,6 +119,8 @@ export class ClipLayer {
   private time = 0;
   private readonly tracks: Array<{ bone: THREE.Bone; at: THREE.Interpolant; side: string; neutral: THREE.Quaternion }>;
   private readonly helpers: Array<[THREE.Bone, THREE.Bone]>;
+  private readonly spine: THREE.Interpolant[];
+  private readonly mean = new THREE.Vector3();
 
   /** `neutral`: the bones as the page's own arms stand at rest; how far they are from it is how much they take over */
   constructor(private readonly clip: THREE.AnimationClip, bones: THREE.Bone[], neutral: Map<THREE.Bone, THREE.Quaternion>) {
@@ -128,10 +130,28 @@ export class ClipLayer {
       if (!b || !ARMS.test(shortBone(b.name))) return [];
       return [{ bone: b, at: (t as THREE.QuaternionKeyframeTrack).InterpolantFactoryMethodLinear(undefined as never), side: shortBone(b.name).at(-1)!, neutral: neutral.get(b)?.clone() ?? new THREE.Quaternion() }];
     });
+    this.spine = ['hips', 'root', 'spine', 'chest'].flatMap((n) => {
+      const t = clip.tracks.find((t) => t.name === `${bone(n)}.quaternion`);
+      return t ? [(t as THREE.QuaternionKeyframeTrack).InterpolantFactoryMethodLinear(undefined as never)] : [];
+    });
+    for (let i = 0; i < 32; i++) this.mean.addScaledVector(this.attitude((clip.duration * i) / 32), 1 / 32);
     this.helpers = ['L', 'R'].flatMap((s) => {
       const upper = by.get(bone(`upperarm${s}`)), help = by.get(bone(`upperarmhelp${s}`));
       return upper && help ? [[help, upper] as [THREE.Bone, THREE.Bone]] : [];
     });
+  }
+
+  /** the chest's pitch, yaw and roll at `t` */
+  private attitude(t: number) {
+    const q = new THREE.Quaternion();
+    for (const s of this.spine) q.multiply(new THREE.Quaternion().fromArray(s.evaluate(t) as unknown as number[]).normalize());
+    const e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+    return new THREE.Vector3(e.x, e.y, e.z);
+  }
+
+  /** how the chest is off its average now: pitch, yaw, roll */
+  chest() {
+    return this.attitude(this.time).sub(this.mean);
   }
 
   /** after the arms have been posed: `posed` false where nothing else has set the bones this frame */

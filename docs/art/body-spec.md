@@ -390,7 +390,7 @@ that can't carry it. Phases 1 and 3 test these before the detailed work.
 ## 15. Phase 1 as built
 
 The "Upper body" setting is on by default in every scene (Owyn, 2026-12-27; before that only in modelled rooms);
-`?body=0` or the setting turns it off. It hangs `body-owyn-a2` under whichever head is shown.
+`?body=0` or the setting turns it off. It hangs `body-owyn-a4` under whichever head is shown.
 It needs `body.glb` in `public/models/`; without it the page looks as before. The code is `src/body.ts`, described in
 [client.md](../architecture/client.md#body-srcbodyts).
 
@@ -399,7 +399,7 @@ It needs `body.glb` in `public/models/`; without it the page looks as before. Th
 1. `tools/blender/body_base.py` in an empty Blender file with the MPFB2 extension enabled (disable it again afterwards): the generic body with
    the head's settings, arms hanging, cut where the head was cut. Writes `source/body-owyn-base.npz`. Needed once.
 2. `tools/blender/body_build.py <share root>` on the Mac (`realism-py` environment, a few seconds): fits it to the head's edge, brings the
-   shoulders down, sets their width, makes shirt, collar band, bones and weights, writes `export/models/body-owyn-a2.raw.glb`.
+   shoulders down, sets their width, makes shirt, collar band, bones and weights, writes `export/models/body-owyn-a4.raw.glb`.
 3. `gltf-transform optimize` with the head's flags (`owyn-export` skill), then copy to `body.glb` in `public/models/`.
 4. `npx tsx tools/body/check.ts [head.glb] [body.glb]` for the numbers below; `npx tsx tools/body/shots.ts <dev server> <folder>` for clay pictures.
 
@@ -464,7 +464,7 @@ owyn-wkk.27 (Owyn, 2026-12-28: model the hands and animate them; he talks with h
 so the shape and length of his arms and hands aren't his yet.
 
 - **Shape:** `tools/blender/body_base.py` keeps the arms whole and the trunk to the hips (`source/body-owyn-base2.npz`; it
-  works in a Blender scene of its own). `body_build.py` with `body_arms.py` makes `body-owyn-a2`: the shirt to 680 face mm
+  works in a Blender scene of its own). `body_build.py` with `body_arms.py` makes `body-owyn-a4`: the shirt to 680 face mm
   below the eyes, and the hands with forearms as separate meshes. Nails (raised, in a groove, paler at root and edge), knuckle
   and flexion creases, warmer tips and palms are computed from the finger joints, as small shifts of the surface and a colour
   multiplier over the neck's skin colour. No photo of him is read.
@@ -501,11 +501,11 @@ owyn-wkk.52 (Owyn: "can I get legs and feet and pants/etc that go with each outf
   ([wardrobe](wardrobe.md#below-the-waist)); the page downloads no legs of skin. The soles' underside is about 1,646 face mm
   below the eyes: the floor.
 - **Standing** (`src/legs.ts`: `Stance`; reworked after Owyn's review, owyn-wkk.57): every 4 to 9 s his weight moves to one
-  leg, or back to both, over 1.5 s: the hips go up to 42 mm sideways, tip and turn a little, and drop as the knees give. Sometimes
+  leg, or back to both, over 1.5 s: the hips go up to 58 mm sideways, tip and turn about 5 degrees, and drop as the knees give. Sometimes
   the free leg rests on the ball of its foot. Every 6 to 14 s that foot takes a small step (heel first off the floor, then
   lifted and set down), out to about 85 mm wider, a little forward or back, turned out up to 17 degrees. While he talks it all
   comes about half again as often. Two-bone IK keeps a planted foot exactly where it is, and lowers the hips if a leg would have
-  to stretch. The upper body and head are carried along as one, so gestures and eye contact are unchanged. Reduced motion
+  to stretch. The trunk counters it ([section 19](#19-the-trunk-in-motion-as-built)). Reduced motion
   and posed tests stand still.
 - **Contact shadow:** a soft blob under each shoe (it follows the foot, fading when lifted) and a fainter one round both; the floor takes no cast shadow (he casts on himself,
   [section 15](#15-phase-1-as-built)).
@@ -544,3 +544,24 @@ animation libraries fit). The rest shape of neck and shoulders is unchanged.
 - **Hands:** the generic hand is scaled to 0.92 about the wrist: length about 0.105 of the height, against 0.108 in Drillis
   and Contini's segment tables (*Body Segment Parameters*, 1966; in Winter, *Biomechanics and Motor Control of Human
   Movement*, figure 4.1).
+
+## 19. The trunk in motion, as built
+
+owyn-wkk.66 (Owyn: too rigid, the whole body must move). Why, and what other rigs do: [comparison](body-rig-comparison.md).
+
+- **Spine** (`src/torso.ts`, `TorsoRig`): the chest is given an attitude against the floor; the three spine bones share the way there from
+  the hips' (20, 65 and 100 %), so the hem stays with the hips. The head goes where the chest carries it, keeps facing the
+  visitor and tips along by a third; the neck bends between the two (`poseNeck`, `src/body.ts`).
+- **What moves it** (`TrunkLife`): each breath lifts the chest and shoulders; every 6 to 14 s he settles another way (up to
+  8 degrees of turn, 3 of tilt, each shoulder by itself); slow drift in between; the chest tips and turns against the hips when his
+  weight shifts; it follows a quarter of the head's turn; and a gesturing hand brings its shoulder forward. All through one damped
+  spring slower than the hips, so they lead. The chest never goes more than 25 degrees from straight ahead, what the neck is tested to.
+- **Planted poses** shift their weight too, without stepping (`Stance.lean`); seated ones keep the pelvis on the seat.
+- **Hands stay where they belong:** each place in `config/poses.json` says what it is `on`: the `set` (chair, desk), his `hips` (pocket),
+  `loose` (hanging, half with the hips), else the chest (`anchored`, `src/arms.ts`).
+- **Weights:** the pelvis's flesh goes with the lowest spine bone, not the chest (`body_build.py`, `body-owyn-a4`), and the muscle
+  between neck and shoulder with the collarbone (`GIRDLE`, `src/body.ts`). The shrug's worst squeeze went from 4.5 to 3.1 times.
+- **Close-up:** half as much, breathing included. Reduced motion and posed tests: the pose alone.
+- **Checked:** `tools/body/check.ts` with the chest bent (no gap at the neck, nothing through the shirt), the suit's layers and
+  the hem at the ends of the range (`tools/wardrobe/build.test.ts`), `src/torso.test.ts`.
+- **Videos:** `npx tsx tools/body/idle.ts <dev server> <folder> <scene ...>`; seeded, so two builds compare.

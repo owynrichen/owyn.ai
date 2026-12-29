@@ -26,16 +26,17 @@ import { fitShadowCamera, setupLighting, studio, type ToneMap, type ShadowBounds
 import { bakeBody, bakeHands, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
-import { fetchBody, HANDS, joinBody, neckRing, parseBody, poseBody, skinHead, stillRing, type BodyParts } from './body';
+import { fetchBody, HANDS, joinBody, neckRing, parseBody, placeBody, poseNeck, skinHead, stillRing, type BodyParts } from './body';
 import { clothGrime, clownNose, fillMasks, grimy, layerUniforms, NO_LAYERS, noseTip, setSkinLayers, skinLayered, type Layers } from './layers';
 import { mouthPlace } from './wrinkles';
 import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
-import { ArmRig, type V } from './arms';
+import { anchored, ArmRig, type V } from './arms';
 import { ClipLayer, loadClip, retarget, type Source } from './clips';
 import { Gestures, restPose, type GestureInput } from './gesture';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
-import { LegRig, Stance, STILL, planted } from './legs';
+import { LegRig, Stance, STILL, planted, withHips } from './legs';
+import { HEAD_TIPS, STRAIGHT, TorsoRig, TrunkLife, type TrunkPose } from './torso';
 import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
@@ -241,6 +242,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   // trousers and shoes (src/legs.ts): loaded and shown when the framing reaches them
   let legs: LegRig | null = null;
   const stance = new Stance();
+  // the spine between the two (src/torso.ts)
+  let torso: TorsoRig | null = null;
+  const trunkLife = new TrunkLife();
+  let waiting = false;
   // how the scene has him stand or sit (src/pose.ts); his eyes stay where they are
   let posed: PoseDef | null = null;
   const poseLife = new PoseLife();
@@ -439,6 +444,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     disposeModel(body.group);
     body = null;
     arms = null;
+    torso = null;
     layer = null;
   }
 
@@ -649,6 +655,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         if (version === 'v2' && head.geometry.getAttribute('skinBake')) bakeBody(body.skin, body.shirt, head, eyeMid, unit!);
         dressBody(body, head);
         arms = armRig(body, unit!);
+        torso = TorsoRig.fits(body.skeleton.bones) ? new TorsoRig(body.skeleton.bones) : null;
+        const hips = body.skeleton.bones.find((b) => b.name === bone('hips'));
+        body.group.updateMatrixWorld(true);
+        hipsBack.copy(hips?.matrixWorld ?? hipsBack.identity()).invert();
         layClip();
         grimy(body.shirt.material as THREE.Material, head.getWorldScale(new THREE.Vector3()).x);
       }
@@ -687,6 +697,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const bounds = shadowBounds();
     if (bounds) scene.traverse((o) => void ((o as THREE.DirectionalLight).isDirectionalLight && o.castShadow && fitShadowCamera(o as THREE.DirectionalLight, bounds)));
     renderer.shadowMap.needsUpdate = true;
+  }
+
+  /** What a bone has done since rest within the body, face mm. */
+  const hipsBack = new THREE.Matrix4();
+  function sinceRest(b: THREE.Bone, back: THREE.Matrix4) {
+    const mm = new THREE.Matrix4().makeScale(unitNow, unitNow, unitNow).setPosition(eyeMid);
+    return new THREE.Matrix4().copy(body!.group.matrixWorld).multiply(mm).invert().multiply(b.matrixWorld).multiply(back).multiply(mm);
   }
 
   /** The arms' rig, measured on the body as joined (at rest). */
@@ -1062,25 +1079,42 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       lean.setFromEuler(e.set(orbitPitch + tr.pitch + tr.bow, 0, tr.roll, 'YXZ'));
       const yaw = q.setFromAxisAngle(AXIS_Y, orbitYaw + tr.turn);
       const move = bowed.applyQuaternion(yaw);
-      pivot.position.add(move);
-      poseBody(body, pivot, pivotRest, yaw.clone().multiply(lean), move);
+      placeBody(body, pivotRest, yaw.clone().multiply(lean), move);
+      const hands = wide && arms ? gestures.update(dt, { state, speech: pose ? null : heard, reduced: still }) : null;
+      let shift = STILL;
       if (legs) {
         // his weight: the hips carry the whole of him, the knees give, the feet stay but for a step now and then
-        const shift = posed?.feet && !pose ? planted(posed.feet) : still ? STILL : stance.update(dt, false, state === 'speaking');
+        const lively = state === 'speaking';
+        if (posed?.feet && !pose) {
+          shift = withHips(planted(posed.feet), posed.hips);
+          const size = posed.shift ?? (posed.eye ? 0 : 0.6);
+          if (!still && size) shift = stance.lean(dt, shift, size, lively);
+        } else if (!still) shift = stance.update(dt, false, lively);
         const bounce = tr.bounce ? { ...shift, y: shift.y + tr.bounce, feet: shift.feet.map((f) => ({ ...f, heel: f.heel + tr.bounce * 12 })) as typeof shift.feet } : shift;
         legs.group.matrix.copy(body.group.matrix);
         legs.group.matrixWorldNeedsUpdate = true;
         const inYaw = move.clone().applyQuaternion(yaw.clone().invert());
-        const by = legs.pose(bounce, { lean, about: pivotRest, move: inYaw, raise: (floorMm - soles) * unitNow });
-        body.group.updateMatrixWorld(true);
-        legs.group.updateMatrixWorld(true);
-        pivot.position.add(by.applyQuaternion(yaw.clone().multiply(lean)));
+        legs.pose(bounce, { lean, about: pivotRest, move: inYaw, raise: (floorMm - soles) * unitNow });
       }
-      if (arms && framing !== 'bust') {
-        const hands = gestures.update(dt, { state, speech: pose ? null : heard, reduced: still });
+      // the chest over the hips; in the close-up, where it carries the face, half as much
+      let trunk: TrunkPose = STRAIGHT;
+      if (torso && !pose)
+        trunk = trunkLife.update(dt, { hips: shift, base: wide ? posed?.spine : undefined, turned: tr.turn, head: gp.headYaw - tr.turn, hands: hands ?? undefined, size: (posed?.life ?? 1) * (wide ? 1 : 0.5), speaking: state === 'speaking', waiting, still });
+      if (layer && wide && !still) {
+        const c = layer.chest();
+        trunk = { ...trunk, pitch: trunk.pitch + c.x, yaw: trunk.yaw + c.y, roll: trunk.roll + c.z };
+      }
+      if (torso) torso.pose(trunk);
+      if (wide) pivot.rotation.z += HEAD_TIPS * trunk.roll;
+      body.group.updateMatrixWorld(true);
+      legs?.group.updateMatrixWorld(true);
+      poseNeck(body, pivot, pivotRest);
+      if (arms && !hands) arms.shoulders(trunk.lift, trunk.fwd);
+      if (arms && hands) {
         // rubbing them: one up as the other goes down
         const rub = (h: typeof hands.left, k: number) => (tr.rub && state !== 'speaking' ? { ...h, at: [h.at[0] - 14 * Math.abs(tr.rub), h.at[1] + 16 * tr.rub * k, h.at[2] + 22 * tr.rub * k] as typeof h.at } : h);
-        arms.apply({ left: rub(hands.left, 1), right: rub(hands.right, -1), shrug: hands.shrug + tr.shrug });
+        const [chest, hips] = body.skeleton.bones.reduce<[THREE.Matrix4, THREE.Matrix4]>((m, b) => (b.name === bone('chest') ? [sinceRest(b, body!.chestBack), m[1]] : b.name === bone('hips') ? [m[0], sinceRest(b, hipsBack)] : m), [new THREE.Matrix4(), new THREE.Matrix4()]);
+        arms.apply({ ...anchored({ left: rub(hands.left, 1), right: rub(hands.right, -1), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd });
         if (!pose && !director.player.reducedMotion) layer?.apply(dt);
       }
       if (bodyFade < 1) {
@@ -1290,7 +1324,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     /** drunk mode: sway and heavy lids (src/sway.ts) */
     setDrunk: (on: boolean) => void (drunkWanted = on ? 1 : 0),
     /** attract mode: nobody there (the waiting idle) */
-    setWaiting: (on: boolean) => life.setWaiting(on),
+    setWaiting(on: boolean) {
+      waiting = on;
+      life.setWaiting(on);
+    },
     /** attract mode: the greeting / nudge face */
     greet: (kind: 'greet' | 'nudge' = 'greet') => life.greet(kind),
     /** Looks at a world-space point (metres, the head's space: +z toward the viewer); null = the viewer. */

@@ -563,19 +563,27 @@ same in every pose.
 | Field | Does |
 | --- | --- |
 | `turn`, `pitch`, `roll` | the trunk, about the neck, under a head that keeps facing the visitor |
+| `spine`, `hips` | the chest turned, pitched and rolled against the hips; the hips moved, tipped and turned over the feet |
+| `shift`, `life` | how much his weight shifts with planted feet (0 seated, else 0.6), and how much the trunk moves by itself (1) |
 | `nod`, `tip` | added to the head |
 | `feet` | planted where given instead of the weight shifting (`src/legs.ts`) |
 | `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. Seated, the hems of shirts, jackets and the state coat's skirts are weighted to his thighs (`src/seat.ts`; `bust` leaves them) |
 | `listen` | degrees he leans forward while the visitor talks |
-| `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s |
+| `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s; a place's `on` says what the hand stays with: the `set`, his `hips`, `loose`, else his chest |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
 | `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal chair, the study's armchair, the music studio's stool and mixing desk, the painter's easel, and his plane, loaded from `public/scenes/props/plane.glb`); a prop with `hand` follows that hand's bones (the brush turns with it, the palette is `level`), sharp on the pose's floor, shown wider than `bust` (the plane, which was part of the set, in `bust` too); `rub` warms his hands |
 | `sway`, `bounce`, `bow` | slow settling of the trunk, rising on the heels, a bow when the [horn](#clown-horn) honks |
 
-Every pose also lifts the shoulders a little with a slow breath. In `bust` only the trunk and head part applies, without
-movement. Reduced motion and posed tests hold the pose still. No protocol or server change.
+The trunk moves over every pose ([below](#the-trunk-srctorsots)). In `bust` only the trunk and head part applies. Reduced motion and posed tests hold the pose still. No protocol or server change.
 `npx tsx tools/body/poses.ts <dev server> <out dir> <scene ...>` makes clay stills and a video of each.
+
+### The trunk (`src/torso.ts`)
+
+Per frame, in this order: the body is placed (`placeBody`), hips and legs stand (`src/legs.ts`), `TrunkLife` works out how the
+chest is held (breath, settling, against the hips, with the head and hands), `TorsoRig` shares that along the three spine
+bones, and `poseNeck` puts the head on top. Then the arms, whose hands on the set or in a pocket are taken into the moving
+chest's space (`anchored`). What moves and by how much: [body spec](../art/body-spec.md#19-the-trunk-in-motion-as-built).
 
 ### Arms, hands and gestures (`src/arms.ts`, `src/gesture.ts`)
 
@@ -615,8 +623,8 @@ the framing shows the arms:
   and Mesh2Motion's rigs are known. The file's first animation is used.
 - **Layering** (`ClipLayer`): the clip is the base. An arm that gestures blends from the clip to the gesture by how far the
   gesture takes it from rest (all of it at 0.7 radians), so bends are never added twice.
-- **Arms only:** hips and legs stay with the stance, neck and head with the head, and the trunk keeps still so clothes stay
-  on the neck. Reduced motion plays no clip.
+- **Arms and chest:** the clip's chest movement, against its own average, is added to the trunk's; hips and legs stay with the
+  stance, neck and head with the head. Reduced motion plays no clip.
 
 **Dropping in a Mixamo clip:** download it from mixamo.com as FBX, "Without Skin", "In Place" where offered; put it in
 `public/anims/` and open `?framing=waist&clip=<name>.fbx`. Adobe lets you use Mixamo clips royalty free, also

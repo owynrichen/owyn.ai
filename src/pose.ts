@@ -5,7 +5,7 @@ import poses from '../config/poses.json';
 import type { ShapeName, V } from './arms';
 
 /** a hand's place, said for his left hand (x outward, face mm from the eyes); the right mirrors it */
-export type Key = { at: V; point: V; palm: V; shape: ShapeName; flare: number };
+export type Key = { at: V; point: V; palm: V; shape: ShapeName; flare: number; /** what the hand stays with as he moves: the set, his hips, half with them (hanging); else his chest */ on?: 'set' | 'hips' | 'loose' };
 /** a foot against where it stands at rest: metres out from the middle, forward, lifted; degrees turned out; radians of heel */
 export type FootDef = { out?: number; fwd?: number; turn?: number; lift?: number; heel?: number };
 
@@ -18,6 +18,14 @@ export type PoseDef = {
   turn?: number;
   pitch?: number;
   roll?: number;
+  /** degrees the chest is turned, pitched and rolled against the hips, shared along the spine */
+  spine?: { turn?: number; pitch?: number; roll?: number };
+  /** where the hips are against rest: metres (to his left, up, forward), degrees tipped (his left side up) and turned */
+  hips?: { x?: number; y?: number; z?: number; roll?: number; turn?: number };
+  /** how much his weight shifts with the feet kept in place, 1 as when standing free; none when seated */
+  shift?: number;
+  /** how much his trunk moves by itself (src/torso.ts), 1 as usual */
+  life?: number;
   /** degrees added to the head: down, and tipped */
   nod?: number;
   tip?: number;
@@ -66,10 +74,10 @@ const SETTLE = [15, 40] as const, EASE = 2.2;
 /** s of a bow, and how far down it goes (degrees) */
 const BOW = 2.6, BOW_DEEP = 24;
 
-export type Trunk = { turn: number; pitch: number; roll: number; nod: number; tip: number; bounce: number; shrug: number; bow: number; rub: number };
-export const UPRIGHT: Trunk = { turn: 0, pitch: 0, roll: 0, nod: 0, tip: 0, bounce: 0, shrug: 0, bow: 0, rub: 0 };
+export type Trunk = { turn: number; pitch: number; roll: number; nod: number; tip: number; bounce: number; bow: number; rub: number };
+export const UPRIGHT: Trunk = { turn: 0, pitch: 0, roll: 0, nod: 0, tip: 0, bounce: 0, bow: 0, rub: 0 };
 
-/** The trunk's life on top of a pose: breathing in the shoulders, a slow settling now and then, the bounce, a bow. */
+/** The trunk's life on top of a pose: a slow settling now and then, the bounce, a bow. */
 export class PoseLife {
   private time = 0;
   private wait = 6;
@@ -87,7 +95,7 @@ export class PoseLife {
   /** angles in radians, `bounce` in metres, `shrug` 0..1; `still`: the pose alone (reduced motion) */
   update(dt: number, pose: PoseDef, still: boolean, listening = false): Trunk {
     const base = { turn: (pose.turn ?? 0) * RAD, pitch: (pose.pitch ?? 0) * RAD, roll: (pose.roll ?? 0) * RAD, nod: (pose.nod ?? 0) * RAD, tip: (pose.tip ?? 0) * RAD };
-    if (still) return { ...base, bounce: 0, shrug: 0, bow: 0, rub: 0 };
+    if (still) return { ...base, bounce: 0, bow: 0, rub: 0 };
     this.time += dt;
     this.leant += ((listening ? (pose.listen ?? 0) : 0) * RAD - this.leant) * (1 - Math.exp(-dt / 0.7));
     const k = () => {
@@ -111,7 +119,6 @@ export class PoseLife {
       nod: base.nod,
       tip: base.tip,
       bounce: (pose.bounce ?? 0) * Math.abs(Math.sin(this.time * Math.PI * 1.1)),
-      shrug: 0.035 * (1 - Math.cos(this.time * 2 * Math.PI * 0.23)),
       bow: bowing < BOW ? BOW_DEEP * RAD * Math.sin((Math.PI * bowing) / BOW) ** 2 : 0,
       // for three seconds in every eleven
       rub: pose.rub ? Math.sin(this.time * Math.PI * 3) * Math.max(0, Math.sin(Math.min((this.time % 11) / 3, 1) * Math.PI)) : 0,

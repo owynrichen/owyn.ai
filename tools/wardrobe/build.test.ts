@@ -11,7 +11,7 @@ import { fighting } from './fights.ts';
 import { fit } from './fit.ts';
 import { garments } from './garments.ts';
 import type { Mesh } from './geo.ts';
-import { poser, sweep } from './pose.ts';
+import { BENDS, poser, sweep } from './pose.ts';
 import { measured, sheets } from './suit.ts';
 import { through } from './through.ts';
 
@@ -149,6 +149,21 @@ describe('wardrobe build', () => {
       }
     }
   }, 300_000);
+
+  test('no bend of the trunk brings the shirt through the jacket, or drags its hem', async () => {
+    const f = await fit(), g = garments(f), at = poser(f), { rest, listen } = sweep();
+    for (const [name, bend] of Object.entries(BENDS))
+      for (const pose of [rest!, listen!]) {
+        const posed = at(pose, bend);
+        const under = posed(...g['shirt-dress']!.filter((p) => p.name.endsWith('dress-shirt')));
+        const cloth = posed(...g['jacket-suit']!.filter((p) => !/sleeves|cuffs/.test(p.name)));
+        for (const yaw of [-60, -20, 20, 60]) expect(through(under, cloth, yaw, 0, 2), `${name} at ${yaw}`).toBeLessThan(0.001);
+        // the hem stays with the hips: 60 mm below the waist, at most a few degrees of what the chest does
+        const shirt = { name: 'shirt', mesh: { P: f.shirt.P, F: f.shirt.F }, W: f.shirt.W } as never;
+        const moved = posed(shirt).P;
+        f.shirt.P.forEach((p, i) => p[1] < -660 && expect(Math.hypot(...p.map((v, k) => v - moved[i]![k]!)), `hem, ${name}`).toBeLessThan(15));
+      }
+  }, 120_000);
 
   test('no gesture brings his arms through the jacket sleeves', async () => {
     const f = await fit(), at = poser(f);

@@ -198,7 +198,7 @@ export function neckWeights(s: number, base: ArrayLike<number>, neck: number, he
 /** the hands' meshes in the GLB, by quality tier; a body without them has none */
 export const HANDS = { high: 'hands', mid: 'hands-mid', low: 'hands-low' } as const;
 
-export type BodyParts = { group: THREE.Group; skin: THREE.SkinnedMesh; shirt: THREE.SkinnedMesh; hands: Partial<Record<keyof typeof HANDS, THREE.SkinnedMesh>>; skeleton: THREE.Skeleton; neck: THREE.Bone; neckRest: THREE.Matrix4; ring: number[][]; shares: Float32Array };
+export type BodyParts = { group: THREE.Group; skin: THREE.SkinnedMesh; shirt: THREE.SkinnedMesh; hands: Partial<Record<keyof typeof HANDS, THREE.SkinnedMesh>>; skeleton: THREE.Skeleton; neck: THREE.Bone; neckRest: THREE.Matrix4; /** the chest at rest, undone */ chestBack: THREE.Matrix4; ring: number[][]; shares: Float32Array };
 
 /**
  * Joins a freshly parsed body GLB to a head at rest (its head bone at the identity). `unit`: metres per face mm, `eyeMid` between
@@ -350,7 +350,7 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
   // which vertex of the head's edge is nearest, and how far (mm): its colour and shade go on below it (src/skin.ts bakeBody)
   skin.geometry.setAttribute('ringFar', new THREE.BufferAttribute(far, 2));
   head.bind(skeleton, head.matrixWorld.clone());
-  return { group, skin, shirt, hands: Object.fromEntries(hands.map((h) => [h.tier, h.mesh])), skeleton, neck: bones[iNeck]!, neckRest: bones[iNeck]!.matrixWorld.clone(), ring, shares: Float32Array.from(nodeOf, (n) => shares[n]!) };
+  return { group, skin, shirt, hands: Object.fromEntries(hands.map((h) => [h.tier, h.mesh])), skeleton, neck: bones[iNeck]!, neckRest: bones[iNeck]!.matrixWorld.clone(), chestBack: bones[iNeck]!.parent!.matrixWorld.clone().invert(), ring, shares: Float32Array.from(nodeOf, (n) => shares[n]!) };
 }
 
 /**
@@ -358,6 +358,11 @@ export function joinBody(gltf: THREE.Object3D, head: THREE.SkinnedMesh, headBone
  * further down the arm the seam with the hands' mesh would open
  */
 const SHOULDERS = { below: 125, out: 50, near: 200, rounds: 30 };
+/**
+ * the collarbone's part of what the chest has over the shoulders: from this share of the way out to the joint to that, at most so
+ * much, gone this far (mm) below the joint. As the CC0 base body has it (docs/art/body-rig-comparison.md)
+ */
+const GIRDLE = { from: 0.6, to: 1, most: 0.6, below: 70 };
 /** how far down the upper arm its helper bone takes over from it, as a share of its length */
 export const HELPED = [0.05, 0.6] as const;
 
@@ -371,7 +376,8 @@ export const HELPED = [0.05, 0.6] as const;
 function shoulderWeights(mesh: THREE.SkinnedMesh, at: Float32Array, eyeMid: THREE.Vector3, unit: number, bones: THREE.Bone[]) {
   const id = (name: string) => bones.findIndex((b) => b.name === rigBone(name));
   const world = (i: number) => bones[i]!.getWorldPosition(new THREE.Vector3());
-  const arms = ['L', 'R'].map((s) => ({ upper: id(`upperarm${s}`), help: id(`upperarmhelp${s}`), fore: id(`forearm${s}`) })).filter((a) => a.upper >= 0 && a.help >= 0 && a.fore >= 0);
+  const arms = ['L', 'R'].map((s) => ({ girdle: id(`clavicle${s}`), upper: id(`upperarm${s}`), help: id(`upperarmhelp${s}`), fore: id(`forearm${s}`) })).filter((a) => a.upper >= 0 && a.help >= 0 && a.fore >= 0);
+  const chest = id('chest');
   if (!arms.length) return;
   const middle = (world(arms[0]!.upper).x + world(arms.at(-1)!.upper).x) / 2;
   const g = mesh.geometry, { of, count } = weld(new THREE.BufferAttribute(at, 3)), tris = trianglesOf(mesh, of);
@@ -386,6 +392,14 @@ function shoulderWeights(mesh: THREE.SkinnedMesh, at: Float32Array, eyeMid: THRE
     free[n] = near && p.y < eyeMid.y - SHOULDERS.below * unit && Math.abs(p.x - middle) > SHOULDERS.out * unit ? 1 : 0;
     const w = (weights[n] = new Map<number, number>());
     for (let k = 0; k < 4; k++) if (sw.getComponent(i, k)) w.set(si.getComponent(i, k), (w.get(si.getComponent(i, k)) ?? 0) + sw.getComponent(i, k));
+    // the muscle between neck and shoulder hangs from the collarbone, more so the further out, or it stays behind as the shoulder rises
+    const over = arms.find((a) => (p.x - middle) * (world(a.upper).x - middle) > 0), onChest = w.get(chest) ?? 0;
+    if (over && onChest) {
+      const joint = world(over.upper), out = Math.abs(p.x - middle) / Math.abs(joint.x - middle);
+      const k = GIRDLE.most * smooth(GIRDLE.from, GIRDLE.to, out) * smooth(joint.y - GIRDLE.below * unit, joint.y, p.y);
+      w.set(chest, onChest * (1 - k));
+      w.set(over.girdle, (w.get(over.girdle) ?? 0) + onChest * k);
+    }
     for (const a of arms) {
       const v = w.get(a.upper);
       if (!v) continue;
@@ -454,19 +468,34 @@ function about(out: THREE.Matrix4, c: THREE.Vector3, q: THREE.Quaternion, t: THR
   return out.compose(move, q, one);
 }
 
-/**
- * Per frame, after the head's pivot is set: the whole body turns with the view (`orbit`) about `centre` (the pivot at rest), the neck
- * bone takes its part of what the head does beyond that.
- */
-export function poseBody(b: BodyParts, pivot: THREE.Object3D, centre: THREE.Vector3, orbit: THREE.Quaternion, shift = none) {
+/** Per frame: the whole body turned (`orbit`) about `centre` (the head's pivot at rest) and moved by `shift`. */
+export function placeBody(b: BodyParts, centre: THREE.Vector3, orbit: THREE.Quaternion, shift = none) {
   b.group.matrixAutoUpdate = false;
   about(b.group.matrix, centre, orbit, shift);
   b.group.updateMatrixWorld(true);
+}
+
+/**
+ * Then, with the hips and the spine posed: the head goes where the chest carries it, turned as `pivot` already is, and the neck
+ * bone takes its part of what the head does beyond the chest. `pivot` comes in as if there were no body.
+ */
+export function poseNeck(b: BodyParts, pivot: THREE.Object3D, centre: THREE.Vector3) {
   const { neck } = b;
-  q0.copy(orbit).invert().multiply(pivot.quaternion); // the head's own turn
-  q1.identity().slerp(q0, NECK_PART).premultiply(orbit);
-  about(m0, centre, q1, pivot.position.clone().sub(centre).sub(shift).multiplyScalar(NECK_PART).add(shift));
+  neck.parent!.updateWorldMatrix(true, false);
+  carried.multiplyMatrices(neck.parent!.matrixWorld, b.chestBack);
+  const chest = qc.setFromRotationMatrix(carried), own = tv.copy(pivot.position).sub(centre), to = tw.copy(centre).applyMatrix4(carried);
+  q0.copy(chest).invert().multiply(pivot.quaternion); // the head's own turn
+  q1.identity().slerp(q0, NECK_PART).premultiply(chest);
+  about(m0, centre, q1, move2.copy(to).sub(centre).addScaledVector(own, NECK_PART));
+  pivot.position.copy(to).add(own);
   neck.matrixAutoUpdate = false;
   neck.matrix.copy(neck.parent!.matrixWorld).invert().multiply(m0).multiply(b.neckRest);
   neck.updateMatrixWorld(true);
+}
+const carried = new THREE.Matrix4(), qc = new THREE.Quaternion(), tv = new THREE.Vector3(), tw = new THREE.Vector3(), move2 = new THREE.Vector3();
+
+/** Both, for a body whose spine stays as it is. */
+export function poseBody(b: BodyParts, pivot: THREE.Object3D, centre: THREE.Vector3, orbit: THREE.Quaternion) {
+  placeBody(b, centre, orbit);
+  poseNeck(b, pivot, centre);
 }

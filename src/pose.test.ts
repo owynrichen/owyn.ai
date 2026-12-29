@@ -30,7 +30,7 @@ describe('poses', () => {
   it('is still with reduced motion, and alive without it', () => {
     const life = new PoseLife(() => 0.9);
     const still = life.update(10, POSE_DEFS.circus!, true);
-    expect(still).toMatchObject({ bounce: 0, shrug: 0, bow: 0, turn: 0 });
+    expect(still).toMatchObject({ bounce: 0, bow: 0, turn: 0 });
     life.bow();
     const seen = [UPRIGHT];
     for (let i = 0; i < 1200; i++) seen.push(life.update(1 / 30, POSE_DEFS.circus!, false));

@@ -6,12 +6,15 @@ import * as THREE from 'three';
 import { applyLook, growStrands, STRANDS_BY_TIER } from '../../src/strands.ts';
 import { HAIR_LOOK } from '../../src/hairlook.ts';
 import { joinBody, neckRing, parseBody, poseBody, skinHead, stillRing } from '../../src/body.ts';
+import { STRAIGHT, TorsoRig } from '../../src/torso.ts';
 import { measureNeck } from '../../src/orbit-frame.ts';
 import { loadMeshes } from '../lipsync/geom.ts';
 
 const [headFile = 'public/models/head.glb', bodyFile = 'public/models/body.glb'] = process.argv.slice(2);
-const POSES: Array<[name: string, turn: number, nod: number, roll: number]> = [
+// (the last: the chest bent under the head too, degrees forward, to his left, his left side up)
+const POSES: Array<[name: string, turn: number, nod: number, roll: number, chest?: [number, number, number]]> = [
   ['rest', 0, 0, 0], ['turn 25', 25, 0, 0], ['turn -25', -25, 0, 0], ['nod 15', 0, 15, 0], ['up 15', 0, -15, 0], ['turn 25 nod 15', 25, 15, 0], ['turn -25 up 15', -25, -15, 0], ['roll 8', 0, 0, 8],
+  ['chest forward', 0, 0, 0, [13, 0, 0]], ['chest back', 0, 0, 0, [-8, 0, 0]], ['chest turned and tipped', 0, 5, 0, [3, 20, 6]], ['against it', 12, 0, -3, [3, -13, 6]],
 ];
 
 const plain = await loadMeshes(headFile);
@@ -59,9 +62,12 @@ const world = (m: THREE.Mesh) => {
   for (let i = 0; i < n; i++) m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld).toArray(out, 3 * i);
   return out;
 };
-const pose = (turn: number, nod: number, roll: number) => {
+const torso = new TorsoRig(body.skeleton.bones);
+const pose = (turn: number, nod: number, roll: number, [pitch, yaw, tip]: [number, number, number] = [0, 0, 0]) => {
   const d = THREE.MathUtils.degToRad;
   pivot.rotation.set(d(nod), d(turn), d(roll), 'YXZ');
+  pivot.position.copy(neck);
+  torso.pose({ ...STRAIGHT, pitch: d(pitch), yaw: d(yaw), roll: d(tip) });
   scene.updateMatrixWorld(true);
   poseBody(body, pivot, neck, new THREE.Quaternion());
   scene.updateMatrixWorld(true);
@@ -168,8 +174,8 @@ const poke = (() => {
 console.log(`head ${headFile}: keys move the edge by up to ${asBuilt[1].toFixed(2)} mm (${asBuilt[0]}); after the client's fade ${worst(head, edge.flat())[1].toFixed(4)} mm`);
 console.log(`points of the head that bend: ${loose.length} of ${wt.count}; beard shell points among them ${shells}, beard strands rooted on them (neckline at its lowest) ${rooted}`);
 let bad = shells + rooted;
-for (const [name, turn, nod, roll] of POSES) {
-  pose(turn, nod, roll);
+for (const [name, turn, nod, roll, chest] of POSES) {
+  pose(turn, nod, roll, chest);
   let gap = 0, key = 'rest';
   for (const k of ['', ...keys]) {
     head.morphTargetInfluences!.fill(0);

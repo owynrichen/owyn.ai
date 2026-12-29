@@ -5,35 +5,38 @@
       "point": [-0.8, -0.35, 0.3],
       "palm": [-0.35, -0.1, -0.93],
       "shape": "clasp",
-      "flare": 1.1
+      "flare": 0.65
     },
     "clasp-under": {
       "at": [62, -532, 138],
       "point": [-0.82, -0.4, 0.25],
       "palm": [-0.3, -0.2, -0.93],
       "shape": "clasp",
-      "flare": 1.1
+      "flare": 0.65
     },
     "hang": {
       "at": [264, -720, 5],
       "point": [0.08, -1, 0.15],
       "palm": [-1, 0, 0.1],
       "shape": "relaxed",
-      "flare": 1
+      "flare": 1,
+      "on": "loose"
     },
     "pocket": {
       "at": [190, -655, 70],
       "point": [-0.15, -1, 0.1],
       "palm": [-0.35, 0, -0.94],
       "shape": "relaxed",
-      "flare": 1.7
+      "flare": 1.7,
+      "on": "hips"
     },
     "hip": {
       "at": [215, -590, 35],
       "point": [-0.7, -0.6, 0.25],
       "palm": [-0.85, 0.15, -0.45],
       "shape": "clasp",
-      "flare": 2.4
+      "flare": 2.4,
+      "on": "hips"
     },
     "welcome": {
       "at": [345, -520, 100],
@@ -54,56 +57,64 @@
       "point": [-0.3, -0.1, 0.95],
       "palm": [0, -1, 0.1],
       "shape": "open",
-      "flare": 1.5
+      "flare": 1.5,
+      "on": "set"
     },
     "warm-r": {
       "at": [70, -570, 345],
       "point": [-0.2, -0.05, 0.98],
       "palm": [0, -1, 0.1],
       "shape": "relaxed",
-      "flare": 1.5
+      "flare": 1.5,
+      "on": "set"
     },
     "warm-close": {
       "at": [45, -540, 300],
       "point": [-0.6, 0.15, 0.75],
       "palm": [-0.8, -0.5, 0],
       "shape": "relaxed",
-      "flare": 1.4
+      "flare": 1.4,
+      "on": "set"
     },
     "chair": {
       "at": [325, -590, 35],
       "point": [0.75, -0.4, 0.3],
       "palm": [0.15, -1, 0],
       "shape": "relaxed",
-      "flare": 1.6
+      "flare": 1.6,
+      "on": "set"
     },
     "arm": {
       "at": [285, -548, 40],
       "point": [0.02, -0.2, 1],
       "palm": [-0.15, -1, 0],
       "shape": "relaxed",
-      "flare": 2
+      "flare": 2,
+      "on": "set"
     },
     "lap": {
       "at": [75, -590, 90],
       "point": [-0.6, -0.15, 0.78],
       "palm": [-0.6, -0.75, 0],
       "shape": "clasp",
-      "flare": 1.4
+      "flare": 1.4,
+      "on": "set"
     },
     "lap-under": {
       "at": [68, -575, 115],
       "point": [-0.65, -0.1, 0.75],
       "palm": [-0.6, -0.75, 0],
       "shape": "clasp",
-      "flare": 1.4
+      "flare": 1.4,
+      "on": "set"
     },
     "thigh": {
       "at": [125, -600, 110],
       "point": [-0.1, -0.25, 1],
       "palm": [0, -1, 0],
       "shape": "relaxed",
-      "flare": 1.3
+      "flare": 1.3,
+      "on": "set"
     },
     "steeple": {
       "at": [55, -440, 150],
@@ -117,14 +128,16 @@
       "point": [0.15, -0.15, 1],
       "palm": [0, -1, 0],
       "shape": "relaxed",
-      "flare": 1.8
+      "flare": 1.8,
+      "on": "set"
     },
     "fader": {
       "at": [388, -630, 145],
       "point": [0.2, -0.2, 1],
       "palm": [0, -1, 0],
       "shape": "pinch",
-      "flare": 1.8
+      "flare": 1.8,
+      "on": "set"
     },
     "palette": {
       "at": [215, -475, 205],
@@ -152,7 +165,8 @@
       "point": [0.1, -0.7, 0.7],
       "palm": [-0.8, -0.2, -0.5],
       "shape": "relaxed",
-      "flare": 2.8
+      "flare": 2.8,
+      "on": "set"
     }
   },
   "poses": {
@@ -169,6 +183,10 @@
     },
     "circus": {
       "label": "showman's stance",
+      "spine": { "pitch": -5, "turn": 4 },
+      "hips": { "turn": -5, "z": 0.02 },
+      "shift": 0.9,
+      "life": 1.3,
       "pitch": -3,
       "nod": -1,
       "feet": [
@@ -196,6 +214,9 @@
     },
     "bridge": {
       "label": "warming his hands at the drum",
+      "spine": { "pitch": 9, "turn": 4, "roll": 1 },
+      "hips": { "roll": 3, "x": 0.02, "z": -0.02 },
+      "shift": 0.6,
       "turn": 20,
       "pitch": 4,
       "nod": 2,
@@ -228,6 +249,10 @@
     },
     "royal": {
       "label": "standing state portrait",
+      "spine": { "pitch": -3, "turn": 5, "roll": 3 },
+      "hips": { "x": -0.01, "z": 0.025 },
+      "shift": 0.12,
+      "life": 0.7,
       "turn": -10,
       "pitch": -2,
       "roll": -1,
@@ -260,6 +285,7 @@
     },
     "study": {
       "label": "seated in a leather armchair",
+      "spine": { "pitch": 4, "turn": 5, "roll": -2 },
       "eye": 1.2,
       "pitch": -5,
       "listen": 8,
@@ -294,6 +320,8 @@
     },
     "musicstudio": {
       "label": "perched on a stool by the mixing desk",
+      "spine": { "pitch": 5, "turn": -5, "roll": -3 },
+      "hips": { "roll": 3 },
       "eye": 1.4,
       "turn": 16,
       "pitch": 3,
@@ -336,6 +364,9 @@
     },
     "rembrandt": {
       "label": "painter at the easel",
+      "spine": { "pitch": 3, "turn": -8, "roll": 2 },
+      "hips": { "roll": -4, "x": -0.03 },
+      "shift": 0.6,
       "turn": 18,
       "pitch": 1,
       "nod": 2,
@@ -380,6 +411,10 @@
     },
     "hangar": {
       "label": "leaning back on the wing",
+      "spine": { "pitch": 5, "turn": -4, "roll": 1 },
+      "hips": { "roll": 3, "turn": 4 },
+      "shift": 0.15,
+      "life": 0.6,
       "turn": 16,
       "pitch": -5,
       "roll": -3,

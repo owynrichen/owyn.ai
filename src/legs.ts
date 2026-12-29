@@ -12,7 +12,9 @@ const foot = (): Foot => ({ x: 0, z: 0, yaw: 0, lift: 0, heel: 0 });
 export const STILL: Shift = { x: 0, y: 0, z: 0, roll: 0, yaw: 0, feet: [foot(), foot()] };
 
 /** how far his hips go to one side (metres), and how long he stays; quicker while he talks */
-const REACH = 0.042, HOLD = [4, 9] as const, TAKES = 1.5, LIVELY = 0.65;
+const REACH = 0.058, HOLD = [4, 9] as const, TAKES = 1.5, LIVELY = 0.65;
+/** how far the pelvis tips up over the standing leg, and turns (radians) */
+const ROLL = 0.095, YAW = 0.09;
 /** how long a step takes, how high the foot comes, and between steps */
 const STEP = 0.75, RISE = 0.045, PACE = [6, 14] as const;
 /** where a foot may go from where it stands at rest: out from the middle, forward, and turned out */
@@ -100,10 +102,23 @@ export class Stance {
       x: x + REACH * w + sway,
       y: -0.003 - 0.007 * Math.min(Math.abs(w), 1) - 0.07 * Math.max(wide, 0) - (lively ? 0.002 * (1 - Math.cos(this.time * 2.1)) : 0),
       z: z * 0.6,
-      roll: 0.035 * w,
-      yaw: 0.05 * w,
+      roll: ROLL * w,
+      yaw: YAW * w,
       feet,
     };
+  }
+
+  /**
+   * With his feet kept where a pose puts them (`planted`): the weight goes from one to the other by `size` of what it does
+   * standing free, and no foot leaves the floor.
+   */
+  lean(dt: number, on: Shift, size: number, lively = false): Shift {
+    this.step = null;
+    this.pace = PACE[1];
+    this.toes = false;
+    const s = this.update(dt, false, lively), w = this.at() * size;
+    const mid = (this.feet[0].x + this.feet[1].x) / 2;
+    return { ...on, x: on.x + (s.x - mid) * size, y: on.y - 0.007 * Math.abs(w), roll: on.roll + ROLL * w, yaw: on.yaw + YAW * w };
   }
 
   private at() {
@@ -130,6 +145,13 @@ export function planted(feet: ReadonlyArray<{ out?: number; fwd?: number; turn?:
   return { x: 0, y: -0.004 - 0.05 * Math.max(l.x - r.x - 0.1, 0), z: 0, roll: 0, yaw: 0, feet: [l, r] };
 }
 
+/** a pose's own place for the hips (metres, degrees) on top */
+export function withHips(s: Shift, h?: { x?: number; y?: number; z?: number; roll?: number; turn?: number }): Shift {
+  if (!h) return s;
+  const d = Math.PI / 180;
+  return { ...s, x: s.x + (h.x ?? 0), y: s.y + (h.y ?? 0), z: s.z + (h.z ?? 0), roll: s.roll + (h.roll ?? 0) * d, yaw: s.yaw + (h.turn ?? 0) * d };
+}
+
 /** the bones this moves, hips first, by their short names */
 const NAMES = ['hips', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
 
@@ -137,8 +159,6 @@ export class LegRig {
   /** the shadows under him, and what else hangs on these bones */
   readonly group = new THREE.Group();
   private readonly bones: THREE.Bone[];
-  /** the spine's first bone: held upright over the hips, so the upper body is only carried */
-  private readonly spine: THREE.Bone | null;
   private readonly rest: THREE.Vector3[];
   private readonly local: Array<[THREE.Bone, THREE.Vector3]>;
   private readonly shadows: THREE.Mesh[] = [];
@@ -148,10 +168,9 @@ export class LegRig {
   constructor(all: THREE.Bone[]) {
     const by = new Map(all.map((b) => [b.name, b]));
     this.bones = NAMES.map((n) => by.get(bone(n))!);
-    this.spine = by.get(bone('root')) ?? null;
     this.group.name = 'leg-rig';
     this.group.matrixAutoUpdate = false;
-    this.local = [...this.bones, ...(this.spine ? [this.spine] : [])].map((b) => [b, b.position.clone()]);
+    this.local = this.bones.map((b) => [b, b.position.clone()]);
     const rest: THREE.Vector3[] = [];
     this.bones.forEach((b, i) => rest.push(b.position.clone().add(i ? rest[NAMES.indexOf(shortBone(b.parent!.name))]! : new THREE.Vector3())));
     this.rest = rest;
@@ -238,11 +257,6 @@ export class LegRig {
       // the toes stay flat on the floor under a raised heel
       bones[first + 3]!.quaternion.copy(turn).invert().multiply(q.copy(at.lean).invert()).multiply(tmpQ.setFromAxisAngle(UP, s.feet[i]!.yaw));
     });
-    if (this.spine) {
-      const inv = hips.quaternion.clone().invert();
-      this.spine.quaternion.copy(inv);
-      this.spine.position.copy(this.local.at(-1)![1]).applyQuaternion(inv);
-    }
     // the shadows go with the feet, fainter under a foot in the air, and stay flat on the floor however the body leans
     const inv = back.copy(at.lean).invert();
     this.shadows.forEach((m, i) => {

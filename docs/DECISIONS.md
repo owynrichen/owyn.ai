@@ -710,3 +710,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   Third-party material keeps its own terms, attributed in `docs/CREDITS.md` and folder notices; where no licence is known it is marked all rights reserved by the original author. Measurements of him and speech in his voice
   count as likeness and voice.
 - 2026-12-28 — Clown paint (owyn-8vr, Owyn): from `facepaint` 0.5 up the beard and moustache are not drawn (shader discard, so it follows the setting live); `paintbeard` stays for lighter paint.
+
+## 2026-12-28: The trunk moves by rules on our own rig (owyn-wkk.66)
+
+- **No other body or skeleton**: open rigs have the same bones ([comparison](art/body-rig-comparison.md)). The stiffness was
+  unused spine bones and two weight faults, so those were fixed instead.
+- **Rules, not a clip, as the base**: the CC0 idles loop every 2 to 4 s and never shift weight or turn the chest. Clips stay opt-in.
+- **The head follows the chest's place but not its turn**, so eye contact holds; the limit is the 25 degrees the neck is tested to.
+- **The shoulders' rest shape is unchanged**: it is tied to the approved suit. Raising the joint is the next step if Owyn asks.
