@@ -3,6 +3,8 @@
 // JSON text frames carry these messages; binary frames carry raw audio (client: PCM16 mono at the rate announced in
 // session.start; server: the format announced in audio.start, which precedes a turn's first binary frame).
 
+import type { ReportContext } from './reports';
+
 export const PROTOCOL_VERSION = 3;
 
 /** Server audio for a turn: raw signed 16-bit little-endian mono PCM at `sampleRate`. */
@@ -54,8 +56,9 @@ export type ClientMessage =
    * comes. `kiosk` = an installation. `calibrate` = it can calibrate eye contact when asked (`eye_contact`).
    * `scenes` = it can change the room and what he wears when asked (`scene`).
    * `mirror` = it can copy the visitor's expression when asked (`mirror_on` / `mirror_off`).
+   * `report` = it can open its "Report a problem" form when asked (`report.status form`).
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean } }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -89,6 +92,12 @@ export type ClientMessage =
   | { type: 'scene'; outfit?: string; scene?: string; jokes?: boolean; drunk?: boolean }
   /** additive: the room asked for by `ui.command scene` couldn't be shown; he says so. Sent at most once per request */
   | { type: 'scene.failed' }
+  /**
+   * additive: the page's technical details (shared/reports.ts, REPORT_CONTEXT) for the report being told to Owyn, in answer
+   * to `report.status open`. Taken once per draft and only while one is open; they are published only with a report the
+   * visitor confirms.
+   */
+  | { type: 'report.context'; context: ReportContext }
   /** additive (optional, protocol 3): the "Show Owyn" button; the same as saying "what do you see?" */
   | { type: 'vision.ask' }
   /**
@@ -175,6 +184,11 @@ export type ServerMessage =
    * `scene` (only to a `device.scenes` client, with `change`): switch the room or clothes; a spoken line follows.
    */
   | { type: 'ui.command'; command: UiCommand; change?: SceneChange }
+  /**
+   * additive: a problem report told to Owyn. `open`: a draft was started, send `report.context`. `form` (only to a
+   * `device.report` client): open the page's form with `text`, the visitor's own words or his summary, in it.
+   */
+  | { type: 'report.status'; state: 'open' | 'form'; text?: string }
   | { type: 'reply.text.delta'; text: string }
   | { type: 'reply.text.done'; text: string }
   | { type: 'audio.start'; mimeType: string; sampleRate: number }

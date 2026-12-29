@@ -837,6 +837,23 @@ describe('server voice tuning', () => {
     }
   });
 
+  it('sends the page details for a report told to Owyn, and opens the form with it when asked', async () => {
+    reportsOn = true;
+    try {
+      await begin('?tier=low');
+      h.session.ev.onMessage({ type: 'report.status', state: 'open' });
+      await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'report.context', context: expect.objectContaining({ tier: 'high', fps: '60' }) }), WAIT);
+      expect(JSON.stringify(h.session.sent.find((m: any) => m.type === 'report.context'))).not.toMatch(/errors|conversation|params/);
+      await vi.waitFor(() => expect($('voice-commands').textContent).toContain('report a bug'), WAIT);
+      h.session.ev.onMessage({ type: 'report.status', state: 'form', text: 'The mouth froze.' });
+      await vi.waitFor(() => expect(($('report-text') as HTMLTextAreaElement).value).toBe('The mouth froze.'), WAIT);
+      expect($('panel').hidden).toBe(false);
+      expect(($('report-section') as HTMLDetailsElement).open).toBe(true);
+    } finally {
+      reportsOn = false;
+    }
+  });
+
   it('offers no problem reports on the kiosk', async () => {
     reportsOn = true;
     voiceConfig = { hangoverMs: 910 };
@@ -847,6 +864,8 @@ describe('server voice tuning', () => {
         expect($('debug').textContent).toContain('hangover 910+');
       }, WAIT);
       expect($('report-section').hidden).toBe(true);
+      h.session.ev.onMessage({ type: 'report.status', state: 'form', text: 'x' });
+      expect($('panel').hidden).toBe(true);
     } finally {
       reportsOn = false;
     }
@@ -1260,7 +1279,7 @@ describe('voice commands', () => {
 
   it('lists what works here in About, and tells the server about the camera', async () => {
     await begin('?mic=off');
-    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true });
+    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true, report: true });
     expect($('voice-commands').textContent).toContain('turn on your camera');
     expect($('voice-commands').textContent).not.toContain('what do you see');
     expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
@@ -1359,7 +1378,7 @@ describe('voice commands', () => {
 
   it('a kiosk keeps its calibration unless set otherwise', async () => {
     await begin('?mic=off&kiosk=1');
-    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false });
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false, report: false });
     expect($('voice-commands').textContent).not.toContain('make eye contact');
   });
 

@@ -37,7 +37,7 @@ Live at <https://owyn.ai>.
 **Safety and running it**
 - Guardrails, input and per-sentence output moderation, a daily spend cap (text-only, then closed), rate limits and
   optional Turnstile ([security](docs/architecture/security.md)).
-- "Report a problem" in the hidden panel files a cleaned, moderated public GitHub issue; off until its token is set
+- "Report a problem" in the hidden panel, or "report a bug" said to him, files a cleaned, moderated public GitHub issue; off until its token is set
   ([problem reports](docs/architecture/problem-reports.md)).
 - A kiosk shell for the installation box: Chromium under cage, watchdog, offline screen, opening hours
   ([kiosk](docs/architecture/kiosk.md)).

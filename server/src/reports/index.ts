@@ -1,10 +1,11 @@
 // POST /api/reports: a visitor's problem report, filed as a public GitHub issue (docs/architecture/problem-reports.md).
 // Order matters: the cheap refusals come first, the shared hourly and daily caps are only taken by a report that passed
-// the challenge, and nothing is published that the content check didn't pass.
+// the challenge, and nothing is published that the content check didn't pass. A report told to Owyn (spoken.ts) goes through
+// the same `submit`.
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { REPORT_LIMITS, type ReportAnswer } from '../../../shared/reports.ts';
+import { REPORT_LIMITS, type ProblemReport, type ReportAnswer } from '../../../shared/reports.ts';
 import { HourlyCap } from '../guard/limits.ts';
-import { cleanReport, issueDraft, parseReport } from './draft.ts';
+import { cleanReport, issueDraft, parseReport, type ReportSource } from './draft.ts';
 import { GitHubIssues } from './github.ts';
 
 export type ReportsMode = 'off' | 'operator' | 'on';
@@ -27,6 +28,8 @@ export type ReportsDeps = {
   take: () => void;
   count: (outcome: string) => void;
 };
+
+export type Submitted = { status: number; body: ReportAnswer; outcome: string };
 
 const TOKEN_MIN = 16;
 const BODY_MS = 10_000;
@@ -91,8 +94,17 @@ export function createReports(c: ReportsConfig, d: ReportsDeps, issues = new Git
     const report = parseReport(raw);
     if (!report) return answer(400, { error: 'Please describe the problem.' }, 'invalid');
     if (mode === 'on' && d.challenge && !(await d.challenge(report.turnstileToken, ip))) return answer(403, { error: "We couldn't check that you're human. Please try again." }, 'challenge');
+    const r = await submit(report, 'form');
+    return answer(r.status, r.body, r.outcome);
+  }
+
+  const roomForAll = () => total.has('') && d.usedToday() < c.perDay;
+
+  /** From the shared limits on: the same for every way a report comes in. */
+  async function submit(report: ProblemReport, source: ReportSource): Promise<Submitted> {
+    const answer = (status: number, body: ReportAnswer, outcome: string): Submitted => ({ status, body, outcome });
     if (!d.open()) return answer(503, { error: 'Reports are resting until tomorrow.' }, 'limited');
-    if (!total.has('') || d.usedToday() >= c.perDay) return answer(429, { error: 'Lots of reports came in just now. Please try again later.' }, 'limited');
+    if (!roomForAll()) return answer(429, { error: 'Lots of reports came in just now. Please try again later.' }, 'limited');
     total.add('');
     d.take();
 
@@ -112,12 +124,33 @@ export function createReports(c: ReportsConfig, d: ReportsDeps, issues = new Git
       clean.conversation = '';
       removed.push('conversation');
     }
-    const r = await issues.file(issueDraft(report, clean));
+    const r = await issues.file(issueDraft(report, clean, source));
     if (r.state === 'failed') return answer(502, { error: "The report couldn't be filed. Please try again later." }, 'failed');
     const more = removed.length ? { removed } : {};
     if (r.state === 'queued') return answer(202, { state: 'queued', ...more }, 'queued');
     return answer(201, { state: 'filed', url: r.url, ...more }, r.state);
   }
 
-  return { mode, note, handle, sweep: () => (perVisitor.sweep(), total.sweep()) };
+  /**
+   * A confirmed report from a session (its origin and Turnstile were checked when it started). It counts as one of the
+   * visitor's tries. Only when reports are on for everyone: a session can't show the operator's code.
+   */
+  async function fileSpoken(report: Pick<ProblemReport, 'description' | 'category' | 'context'>, key: string): Promise<Submitted> {
+    const run = async (): Promise<Submitted> => {
+      if (mode !== 'on') return { status: 404, body: { error: 'Problem reports are off.' }, outcome: 'refused' };
+      if (!perVisitor.has(key)) return { status: 429, body: { error: "That's a lot of reports for one hour." }, outcome: 'limited' };
+      perVisitor.add(key);
+      // the same shape check; no settings, errors or conversation go along
+      const checked = parseReport(JSON.stringify({ description: report.description, category: report.category, context: report.context }));
+      return checked ? submit(checked, 'voice') : { status: 400, body: { error: 'Please describe the problem.' }, outcome: 'invalid' };
+    };
+    const r = await run();
+    d.count(r.outcome);
+    return r;
+  }
+
+  /** whether a report from this visitor would get past the limits now */
+  const hasRoom = (key: string) => mode === 'on' && d.open() && perVisitor.has(key) && roomForAll();
+
+  return { mode, note, handle, fileSpoken, hasRoom, isPrivate: d.isPrivate, sweep: () => (perVisitor.sweep(), total.sweep()) };
 }

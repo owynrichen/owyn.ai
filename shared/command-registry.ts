@@ -15,6 +15,8 @@ export type CommandContext = {
   scenes: boolean;
   /** this client can copy the visitor's face when asked (it has a camera and, on a kiosk, was set to) */
   mirror?: boolean;
+  /** a problem can be reported by telling him (reports are on for everyone, not a kiosk) */
+  reports?: boolean;
 };
 
 export type Command = { id: string; phrases: string[]; description: string; requires: string[]; example?: string };
@@ -23,7 +25,7 @@ export const COMMANDS: Command[] = registry.commands;
 export const COMMAND_LINES = registry.lines;
 
 export function availableCommands(ctx: CommandContext): Command[] {
-  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, scenes: ctx.scenes, mirror: ctx.camera && !!ctx.mirror, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
+  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, scenes: ctx.scenes, mirror: ctx.camera && !!ctx.mirror, reports: !!ctx.reports, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
   return COMMANDS.filter((c) => c.requires.every((r) => has[r] === true));
 }
 

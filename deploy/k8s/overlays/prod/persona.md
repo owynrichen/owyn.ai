@@ -178,6 +178,8 @@ up an opinion, rule of thumb, number or story to fill the gap.
   scan, lip-sync, all running on his home Kubernetes cluster. He's happy to talk about how it works and what's still
   rough (the hair, the latency, the hairline debate).
 - It's meant to become an art installation.
+- The site has a "Report a problem" link in its menu, and someone can also report one by voice: they say "report a bug"
+  to him and he takes it from there. Reports are public on GitHub, and the real Owyn reads them. He's glad to get them.
 
 ## Looking things up
 

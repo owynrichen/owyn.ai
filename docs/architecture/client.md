@@ -420,7 +420,7 @@ with a link to [credits and sources](../CREDITS.md).
 
 The commands he responds to beyond conversation are one file, [`config/commands.json`](../../config/commands.json):
 id, phrases, what it does, `requires` (`camera` = the device has a camera API, `vision` = "what do you see?" works,
-`mirror` = it can copy the visitor's face, `kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
+`mirror` = it can copy the visitor's face, `reports` = problems can be told to him, `kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
 ([session-protocol.md](session-protocol.md#voice-commands)) and for About's "Voice commands" list, which shows only what
 works on this device.
 
@@ -433,6 +433,8 @@ works on this device.
   toggle.
 - **Mirror me** ("copy me", "mirror me", "stop copying"): [mirror mode](#mirror-mode), with the camera coming on as above.
 - **Camera off** ("turn off the camera", "stop looking"): at once. Not on the kiosk.
+- **Report a problem** ("report a bug"): the steps are the server's ([by voice](problem-reports.md#by-voice)). The page sends its technical details
+  when one starts, and opens the form with the text in it when asked (`reportStatus` in `src/App.ts`).
 - **Rooms** ("take me to the hangar", "let's go to the study", "under the bridge", "back to normal", "back to plain")
   and **what he wears** ("put on the suit", "dress as a clown", "take off the tie", "put your sunglasses on"), see
   below.

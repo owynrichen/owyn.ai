@@ -36,7 +36,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 | Reaching the home network | a search result or redirect that points at the NAS, the cluster or a metadata address | the model never supplies a URL, `net.ts` checks every address it connects to, and the NetworkPolicy blocks private ranges anyway |
 | Script injection, framing | the page embedded elsewhere, or a dependency that loads outside code | [browser headers](#browser-headers-serversrcguardheadersts) |
-| Public issues from strangers | spam, someone's private details or instructions to our agents, published through the report form | [Problem reports](#problem-reports-serversrcreports) |
+| Public issues from strangers | spam, someone's private details or instructions to our agents, published through the report form or by telling Owyn; a report filed without the visitor meaning it | [Problem reports](#problem-reports-serversrcreports) |
 | Supply chain | a hijacked action or package, a vulnerable base image | [CI checks](#supply-chain-githubworkflows): pins, audits, scans, deploy by digest |
 | Leaked keys | an agent prints its environment into a session log | [agent rules](#agents-and-secrets), output redaction, secret scanning, [rotation](#rotating-a-key) |
 
@@ -542,6 +542,14 @@ The one path from an anonymous visitor to something public. [problem-reports.md]
 - **Limits:** 5 tries an hour per visitor, 10 reports an hour and 30 a day in total, 24 kB each, Turnstile when it is on.
 - **Content:** fixed shapes, anonymised, checked by Llama Guard and by the daughters filter, then shown as inert text. The
   conversation goes along only if the visitor ticks the box, after seeing it. No audio, pictures or addresses.
+- **By voice** ([steps](problem-reports.md#by-voice)): the same limits, cleaning and checks, on for everyone or not at all, never on a kiosk.
+  - **No model can publish.** Starting, the yes and filing are fixed code; nothing the reply LLM says, or a search result makes it say, reaches it.
+  - **Consent:** what is filed was read out word for word and called public, and only a whole-utterance yes counts. One yes files one report. A bystander
+    or a recording that says "yes" in those two minutes could still confirm it.
+  - **His voice as a soundboard:** he never repeats the visitor's words. He reads a third-person summary that passed Llama Guard and the daughters filter; first-person
+    ones are refused. A steered summary can still be false, so it is introduced as a report.
+  - **Turnstile** is the session's, so one check covers a session's reports, within the 5 an hour.
+  - **Cost:** a draft costs two checks and one short LLM call, inside the turn limits.
 - **Prompt injection:** issue text is untrusted. An agent that works on issues treats it as data.
 - **The token** can only read and write issues on this repository: a leak allows spam and edits there, not code. The server only creates issues
   and comments. Revoke it on GitHub.

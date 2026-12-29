@@ -18,15 +18,15 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-28 |
+| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-29 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-29 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-27 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-29 |
-| [problem-reports.md](problem-reports.md) | "Report a problem": the form, what is sent and published, limits, the GitHub token, turning it on | 2026-12-28 |
+| [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2026-12-29 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching | 2026-12-28 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-28 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-28 |
-| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-28 |
+| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-29 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-27 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-28 |

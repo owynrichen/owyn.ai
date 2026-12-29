@@ -67,6 +67,8 @@ describe('voice command intents', () => {
     expect(ids({})).toEqual(['eye_contact', 'camera_on', 'camera_off', 'mirror_on', 'mirror_off', 'room', 'wear', 'drink', 'help', 'controls_show', 'controls_hide', 'interrupt']);
     expect(ids({ camera: false })).not.toContain('camera_on');
     expect(ids({ vision: true })).toContain('look');
+    expect(ids({ reports: true })).toContain('report');
+    expect(matchIntent('report a bug', { ...web, reports: true })).toBe(null); // its own steps: server/src/reports/spoken.ts
     expect(ids({ mirror: false })).not.toContain('mirror_on');
     expect(ids({ camera: false })).not.toContain('mirror_on');
     expect(ids({ kiosk: true })).not.toContain('camera_off');

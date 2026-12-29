@@ -236,6 +236,7 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
         const engine = new CascadeEngine(fakes.llm, fakes.tts, { maxReplyChars: config.limits.maxReplyChars });
         return Object.assign(engine, { prewarm: () => void fakes.prewarms++ });
       },
+      createLLM: () => fakes.llm,
       createSTT: () => fakes.stt,
       createStreamingSTT: () => (fakes.stream ? fakes.streaming : null),
       createVision: () => (config.vision.enabled ? { vision: fakes.vision, note: 'fake' } : { vision: null, note: 'off (VISION)' }),

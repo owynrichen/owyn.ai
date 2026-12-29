@@ -322,7 +322,8 @@ export function initApp(root: HTMLElement) {
   // ?mirror=1 on a kiosk's address is the operator turning it on
   const mirrorable = device.camera && (!device.kiosk || store.bool('kioskmirror') === true || store.bool('mirror') === true);
   const commandContext = { ...device, eyeContact, scenes, mirror: mirrorable };
-  listCommands(ui, { ...commandContext, vision: false });
+  const listed = { ...commandContext, vision: false, reports: false };
+  listCommands(ui, listed);
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
 
   const refresh = () => {
@@ -440,6 +441,7 @@ export function initApp(root: HTMLElement) {
     onMessage(m: ServerMessage) {
       // also from a turn that was interrupted: what happened to the picture is always shown
       if (m.type === 'vision.status') return look?.message(m);
+      if (m.type === 'report.status') return reportStatus(m);
       if (discarding) {
         if (m.type === 'vision.request') session.send({ type: 'vision.cancel', id: m.id, reason: 'declined' });
         if (m.type === 'turn.end') {
@@ -535,7 +537,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable });
+  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable, report: !device.kiosk });
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -927,24 +929,45 @@ export function initApp(root: HTMLElement) {
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
 
   // problem reports (src/report): the form loads when its section is first opened
+  let loadReportForm: (() => Promise<{ fill(words: string): void } | undefined>) | null = null;
   function offerReports(access: 'on' | 'operator') {
     allowReports(ui);
-    let form: Promise<unknown> | null = null;
-    ui.reportSection.addEventListener('toggle', () => {
-      if (!ui.reportSection.open) return;
-      form ??= import('./report/form')
+    listed.reports = access === 'on';
+    listCommands(ui, listed);
+    let form: Promise<{ fill(words: string): void } | undefined> | null = null;
+    loadReportForm = () =>
+      (form ??= import('./report/form')
         .then((m) => m.mountReportForm(ui.reportHost, { operator: access === 'operator', store, app: reportState }))
         .catch(() => {
           form = null;
           toast(ui, "The report form couldn't be loaded. Try again?");
-        });
+          return undefined;
+        }));
+    ui.reportSection.addEventListener('toggle', () => void (ui.reportSection.open && loadReportForm!()));
+  }
+  /** a problem told to Owyn: the page's details for it, or the form with what was said */
+  function reportStatus(m: { state: 'open' | 'form'; text?: string }) {
+    if (device.kiosk) return;
+    if (m.state === 'open') {
+      void import('./report/form')
+        .then((f) => session.send({ type: 'report.context', context: f.collectContext(reportState()) }))
+        .catch((err) => console.info('no details for the report:', err));
+      return;
+    }
+    if (!loadReportForm) return;
+    setPanel(ui, true);
+    ui.reportSection.open = true;
+    void loadReportForm().then((form) => {
+      if (m.text) form?.fill(m.text);
+      ui.reportSection.scrollIntoView?.({ block: 'start' });
     });
   }
   const reportState = () => ({ tier: avatar.tier(), fps: String(Math.min(999, Math.round(avatar.stats().fps))), head: wantHead(), scene: room ?? store.str('scene') ?? 'default', outfit: wear().outfit, state, mic: voice.mode, camera: camera.active ? 'on' : 'off', connected: connected ? 'yes' : 'no' });
 
   function startLooking() {
     allowPictures();
-    listCommands(ui, { ...commandContext, vision: true });
+    listed.vision = true;
+    listCommands(ui, listed);
     const toYourData = () => location.hash === '#your-data' && showYourData(ui);
     window.addEventListener('hashchange', toYourData);
     // again after closing the panel, when the address already has it

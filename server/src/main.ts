@@ -17,7 +17,7 @@ import { sceneIds, sceneNote, type SceneIds, type SceneNotes } from './scene.ts'
 import { createTools } from './tools/index.ts';
 import { KnowledgeBase, notesSection, wantsKnowledge } from './knowledge/index.ts';
 import { WorkersAiEmbedder } from './knowledge/embed.ts';
-import { createEngine, createFallbackTTS, createSTT, createStreamingSTT, createTTS, createVision } from './engines/index.ts';
+import { createEngine, createFallbackTTS, createLLM, createSTT, createStreamingSTT, createTTS, createVision } from './engines/index.ts';
 import { FailoverTTS } from './engines/failover-tts.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
@@ -40,6 +40,7 @@ import { decodePicture } from './vision/jpeg.ts';
 import { LINES, loadPrompts, look, type Prompts } from './vision/look.ts';
 import { lookRequest } from './vision/phrases.ts';
 import { createReports } from './reports/index.ts';
+import { reportsPrompt, SpokenReport, summarize } from './reports/spoken.ts';
 import { configureHttp, prewarm } from './http.ts';
 import { loadManifest, serveStatic } from './static.ts';
 import { listModels } from './models.ts';
@@ -375,7 +376,8 @@ function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
 }
 
 const tts = failover ?? primaryTts;
-const engine = createEngine(tts);
+const llm = createLLM();
+const engine = createEngine(tts, llm);
 const classifier =
   config.tone.enabled && config.tone.model && config.stt.accountId && config.stt.apiKey
     ? new MoodClassifier({ accountId: config.stt.accountId, apiKey: config.stt.apiKey, model: config.tone.model })
@@ -471,7 +473,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
   // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
-  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false };
+  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false, report: false };
   // until when the client may report that the room asked for didn't load (single use)
   let sceneUntil = 0;
   // until when the client may report the calibration it was asked for (single use); 0 = not asked
@@ -531,7 +533,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   };
   const speculate = (st: Stream, transcript: string) => {
     const c = config.speculation;
-    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || sceneOf(transcript) || asksToLook(transcript)) return;
+    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || sceneOf(transcript) || spokenReport.claims(transcript) || asksToLook(transcript)) return;
     const now = Date.now();
     while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
     if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
@@ -542,6 +544,29 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     st.spec = { text: transcript, resolve };
     startTurn({ audio: Buffer.alloc(0), heard: transcript }, { confirm });
   };
+  const spokenReport = new SpokenReport({
+    access: reportAccess,
+    hasForm: () => device.report,
+    room: () => reports.hasRoom(visitor),
+    check: async (words) => {
+      if (!moderator) return { ok: false };
+      const v = await moderator.check([{ role: 'user', content: words }], (u) => {
+        meter('llm_in', moderator.model, u.inputTokens);
+        meter('llm_out', moderator.model, u.outputTokens);
+      });
+      metrics.moderation.inc({ stage: 'report', verdict: v.error ? 'error' : v.safe ? 'safe' : 'unsafe' });
+      if (v.categories.includes('S11')) distressed = true;
+      return { ok: v.safe, refusal: v.categories.includes('S11') ? SELF_HARM : undefined };
+    },
+    isPrivate: reports.isPrivate,
+    summarize: (words, signal) =>
+      summarize(llm, words, signal, (model, input, output) => {
+        meter('llm_in', model, input);
+        meter('llm_out', model, output);
+      }),
+    file: ({ summary, category, context }) => reports.fileSpoken({ description: summary, category, context }, visitor),
+    status: (s, text) => send({ type: 'report.status', state: s, ...(text ? { text } : {}) }),
+  });
   let stream: Stream | null = null;
   let dropUntilEnd = false; // after input.endpoint: frames in flight until the client's audio.end are dropped
   const openTimes: number[] = [];
@@ -720,7 +745,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
-      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true };
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true, report: msg.device?.report === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -736,7 +761,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         const [g, p, sn, tp, tn] = await Promise.all([loadGuardrails(), loadPersona(), loadSceneNotes(), tools ? loadToolsPrompt() : Promise.resolve(undefined), config.tone.enabled ? loadTone().catch((err) => (console.warn(`tone lines missing: ${err instanceof Error ? err.message : err}`), '')) : Promise.resolve('')]);
         tone = parseTone(tn);
         sceneNotes = sn;
-        persona = systemPrompt(g, p, tp, new Date(), tools?.names ?? []);
+        persona = withNotes(systemPrompt(g, p, tp, new Date(), tools?.names ?? []), reportsPrompt(reportAccess()));
         metrics.sessions.inc();
         send({
           type: 'session.ready',
@@ -773,6 +798,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       sceneUntil = 0;
       console.log(`session ${sessionId.slice(0, 8)} scene failed`);
       startTurn({ text: '', say: COMMAND_LINES.sceneFailed, quiet: true });
+    } else if (msg.type === 'report.context') {
+      spokenReport.context(msg.context);
     } else if (msg.type === 'interrupt') {
       turn?.abort();
     } else if (msg.type === 'vision.ask') {
@@ -830,9 +857,16 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   }
 
   const asksToLook = (text: string) => (canLook ? lookRequest(text) : null);
-  const commandContext = (): CommandContext => ({ ...device, vision: canLook });
+  const commandContext = (): CommandContext => ({ ...device, vision: canLook, reports: reportAccess() === 'on' });
   const intentOf = (text: string) => matchIntent(text, commandContext());
   const sceneOf = (text: string) => (device.scenes ? matchScene(text, around.outfit) : null);
+
+  /** a problem told to him (server/src/reports/spoken.ts); like the form, never on a kiosk */
+  function reportAccess(): 'on' | 'form' | 'off' {
+    if (device.kiosk || reports.mode === 'off') return 'off';
+    if (reports.mode === 'on') return 'on';
+    return device.report ? 'form' : 'off'; // operator mode: the code can only be typed
+  }
 
   /** the line to say instead of looking, when a limit is reached */
   function lookRefusal(): string | null {
@@ -1120,6 +1154,11 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           send({ type: 'ui.command', command: 'scene', change: scene.change });
         }
         return answer({ say: scene.say });
+      }
+      if (!wants && spokenReport.claims(text)) {
+        console.log(`session ${sessionId.slice(0, 8)} command report`);
+        const say = await spokenReport.take(text, 'audio' in input && shownState(state) === 'normal', ctl.signal);
+        if (say !== null) return answer({ say });
       }
       if (wants) {
         const say = requestPicture(text, wants.readText);

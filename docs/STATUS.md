@@ -26,7 +26,7 @@ and under-eyes, owyn-259).
 ## In review (built, not live)
 
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;
-  on `main`, off until Owyn adds `GITHUB_ISSUES_TOKEN`.
+  live. By voice (owyn-clh.14): "report a bug", a summary read back, and a yes; on `main`, not promoted.
 - Mirror mode (owyn-5v7.34, [mirror mode](architecture/client.md#mirror-mode)): "copy me" or `?mirror=1`; on `main`, not promoted. Clay demo
   in `owyn.ai-assets/review/mirror-mode/`.
 - Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,

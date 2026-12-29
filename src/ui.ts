@@ -97,7 +97,8 @@ export function renderShell(root: HTMLElement) {
           </ul>
         </section>
         <p data-reports hidden>"Report a problem" posts what you write, with technical details of this page, as a public issue on GitHub.
-        What you and Owyn just said goes along only if you tick the box for it. The form shows everything before it is sent.</p>
+        What you and Owyn just said goes along only if you tick the box for it. The form shows everything before it is sent.
+        You can also tell Owyn "report a bug": an AI sums up what you say, he reads it to you, and only your yes posts it.</p>
         <p>Show these controls with a triple-tap or long-press on the face, the top-right corner, the <kbd>\`</kbd> key,
         or by saying "show controls".</p>
         <p>Lighting environments and rooms from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).</p>

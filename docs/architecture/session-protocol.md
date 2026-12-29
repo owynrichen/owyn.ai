@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -12,7 +12,7 @@ JSON text frames carry messages; binary frames carry audio.
 
 | Direction | Message | Meaning |
 | --- | --- | --- |
-| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?, vision?, device?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. `vision: true` says the client can ask for consent, cover faces and send one picture ([Looking at a picture](#looking-at-a-picture)). `device {camera?, kiosk?, calibrate?, scenes?, mirror?}` (additive): what [voice commands](#voice-commands) can do there. |
+| C -> S | `session.start {protocol, inputSampleRate?, turnstileToken?, vision?, device?}` | First message. A protocol mismatch gets `error protocol`. With Turnstile on (`/api/config` returns `turnstileSiteKey`), a fresh token is required, else `error challenge_failed` and close 4003. The guardrails and persona are (re)loaded here. Must arrive within `START_SECONDS` (60), else close 4000; once the session is ready, later ones are ignored. `vision: true` says the client can ask for consent, cover faces and send one picture ([Looking at a picture](#looking-at-a-picture)). `device {camera?, kiosk?, calibrate?, scenes?, mirror?, report?}` (additive): what [voice commands](#voice-commands) can do there. |
 | C -> S | `text.input {text}` | A typed question (max `MAX_INPUT_CHARS` = 500). |
 | C -> S | `interrupt` | Stop the current turn: cancels the in-flight LLM and TTS requests. |
 | C -> S | `presence {people}` | Additive, optional: with the camera on, how many people face the screen (0 = unknown/nobody; clamped 0-9), sent when it changes (stable 1.5 s). A count only: no identities or images. The server adds one line to the next turns' system prompt for 2+ people ("you two", "everyone"), noting "someone just joined" once after the count rises. Old servers ignore it; no protocol bump. |
@@ -24,6 +24,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `camera.state {on, granted}` | Additive, from a `device.camera` client, when ready and on changes: is its camera on, and has the browser granted it (else turning it on needs a tap). |
 | C -> S | `calibration.result {result}` | Additive: how the calibration asked for by `eye_contact` went: `ok`, `no_face`, `unsteady` or `kept`. Taken once, within 90 s of the request; he says that result's line. |
 | C -> S | `scene.failed` | Additive: the room asked for by `ui.command scene` couldn't be shown. Taken once, within 90 s; he says so. |
+| C -> S | `report.context {context}` | Additive: the page's technical details for the [report being told to him](problem-reports.md#by-voice), in answer to `report.status open`. Taken once per draft, checked against `REPORT_CONTEXT`; ignored without a draft. |
 | C -> S | `vision.ask` | Additive: the "Show Owyn" button. The same as saying "What do you see?". |
 | C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown}` | Additive: the approved picture as base64, for the open request. `shown` lists uncovered faces and must be `[]` until permissions exist. |
 | C -> S | `vision.cancel {id, reason}` | Additive: no picture will come: `declined`, `timeout`, `no_camera` or `no_detector`. For the last two he says a fixed line; otherwise nothing. |
@@ -37,6 +38,7 @@ JSON text frames carry messages; binary frames carry audio.
 | S -> C | `transcript.final {text}` | What STT heard (may be empty: then `turn.end`, no reply). `transcript.partial` is reserved; Whisper over REST is batch only. |
 | S -> C | `mood {mood}` | Additive, optional: how the visitor sounded this turn (`upbeat`, `neutral`, `curious`, `frustrated`, `sad`, `distressed`, `hostile`; `MOODS`), from the words only. Sent after the input (voice: after `transcript.final`; a speculative turn: after its commit) and again if the second reading changes it, normally before the first audio. See [Visitor mood and tone](#visitor-mood-and-tone). Clients that don't know it ignore it; no protocol bump. |
 | S -> C | `ui.command {command}` | A [voice command](#voice-commands), matched server-side. `reveal` / `hide` the controls (`shared/commands.ts`, `UI_REVEAL_PHRASES` / `UI_HIDE_PHRASES`), then `turn.end`. `camera_on` / `camera_off` (additive; only to a `device.camera` client) `eye_contact` (only to a `device.calibrate` one) `mirror_on` / `mirror_off` (only to a `device.mirror` one) and `scene` with `change {room?, wear?}` (only to a `device.scenes` one), then a short spoken line and `turn.end`. |
+| S -> C | `report.status {state, text?}` | Additive: `open`: a report was started by voice, send `report.context`. `form` (only to a `device.report` client): open the page's form with `text` in it. |
 | S -> C | `reply.text.delta {text}` / `reply.text.done {text}` | Streamed reply text (captions); `done` carries the full text. |
 | S -> C | `audio.start {mimeType, sampleRate}` | Before a turn's first audio frame. Today `audio/pcm;encoding=s16le;channels=1` at 24 kHz. |
 | S -> C | binary | Raw PCM16 mono audio, in order, gapless within the turn. |
@@ -174,6 +176,7 @@ asks a model to decide. Show and hide the controls match voice only. The others 
 | `mirror_on`, `mirror_off` ("copy me", "stop copying") | Only for a client that said `device.mirror`. `ui.command`, then a fixed line. The client does the copying on the device ([client.md](client.md#mirror-mode)); nothing about the face reaches the server. |
 | `eye_contact` ("look at me") | `ui.command`, a fixed line asking for a look into his eyes, then another for the client's `calibration.result` (a turn without a transcript or history entry). Listed ahead of `camera_on`, which also has "look at me" for clients that can't calibrate. |
 | `room`, `wear` ("take me to the hangar", "put on the suit") | `shared/scene-commands.ts`: `ui.command scene` and a line from the file. "Take off the tie" looks at the outfit last reported; with no tie on, only a line. Logged as `command room` or `command wear`, not which. |
+| `report` ("report a bug") | Its own steps over several turns, with fixed lines and a plain yes at the end ([by voice](problem-reports.md#by-voice)). While one is open, anything that isn't another command belongs to it. |
 | `help` ("what can you do?") | An ordinary LLM turn with the commands available on this device and deployment added to the system prompt, and no tools or notes: he answers in the persona's voice and lists only those. |
 
 The kiosk advertises `device.scenes: false` by default; `?kioskscenes=1` opts in. When false, room and outfit

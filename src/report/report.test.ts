@@ -85,7 +85,7 @@ describe('form', () => {
     canvas.getContext = ((kind: string) => (kind === 'webgl2' ? { RENDERER: 1, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }), getParameter: (p: number) => (p === 2 ? 'ANGLE (Apple, M4 @ [x])' : 'WebKit') } : null)) as never;
     document.body.append(Object.assign(document.createElement('div'), { id: 'canvas-container' }));
     document.getElementById('canvas-container')!.append(canvas);
-    f.mountReportForm(host, { operator: !!o.operator, store: new Settings({ search: o.search ?? '?tier=low&secret=abc&preset=%7B%22a%22%3A1%7D', storage: null }), app: () => ({ tier: 'low', state: 'idle', scene: 'a b' }) });
+    const handle = f.mountReportForm(host, { operator: !!o.operator, store: new Settings({ search: o.search ?? '?tier=low&secret=abc&preset=%7B%22a%22%3A1%7D', storage: null }), app: () => ({ tier: 'low', state: 'idle', scene: 'a b' }) });
     const $ = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
     const submit = async (text = 'It froze') => {
       $<HTMLTextAreaElement>('#report-text').value = text;
@@ -93,7 +93,7 @@ describe('form', () => {
       await vi.waitFor(() => expect($<HTMLButtonElement>('button[type=submit]').disabled).toBe(false));
     };
     const sent = () => JSON.parse(String(post.mock.calls[0]![1].body)) as ProblemReport;
-    return { d, $, post, submit, sent, preview: () => $('#report-preview pre').textContent! };
+    return { handle, d, $, post, submit, sent, preview: () => $('#report-preview pre').textContent! };
   }
 
   it('says it is public, and sends what the preview shows and no conversation by default', async () => {
@@ -132,6 +132,13 @@ describe('form', () => {
     const offline = await mount(new Error('offline'));
     await offline.submit();
     expect(offline.$('.report-status').textContent).toContain("couldn't be sent");
+  });
+
+  it('fills in what was told to Owyn, but not over what the visitor wrote', async () => {
+    const { handle, $ } = await mount();
+    handle.fill('The mouth froze.');
+    handle.fill('Something else.');
+    expect($<HTMLTextAreaElement>('#report-text').value).toBe('The mouth froze.');
   });
 
   it('sends a Turnstile token, or the operator code instead', async () => {

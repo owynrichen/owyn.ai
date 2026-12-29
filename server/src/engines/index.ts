@@ -11,7 +11,7 @@ import { WorkersAIFluxSTT } from './workers-ai-flux-stt.ts';
 import { ModelPictureCheck, OpenAICompatDescriber } from './openai-vision.ts';
 import { ClefPictureCheck } from './workers-ai-clef.ts';
 import { isPrivateUrl } from '../tools/net.ts';
-import type { ConversationEngine, STT, StreamingSTT, TTS, Vision } from './types.ts';
+import type { ConversationEngine, LLM, STT, StreamingSTT, TTS, Vision } from './types.ts';
 
 export function createTTS(): TTS {
   const t = config.tts;
@@ -32,10 +32,14 @@ export function createFallbackTTS(sampleRate: number): TTS | null {
   throw new Error(`Unknown TTS_FALLBACK_PROVIDER: ${f.provider}`);
 }
 
-export function createEngine(tts: TTS = createTTS()): ConversationEngine {
+/** The reply LLM with its fallback. */
+export function createLLM(): LLM {
   const l = config.llm;
   const fallback = l.fallback.model ? new OpenAICompatLLM({ ...l.fallback, maxTokens: l.maxTokens }) : null;
-  const llm = new FallbackLLM(new OpenAICompatLLM(l), fallback, { firstTokenTimeoutMs: l.firstTokenTimeoutMs });
+  return new FallbackLLM(new OpenAICompatLLM(l), fallback, { firstTokenTimeoutMs: l.firstTokenTimeoutMs });
+}
+
+export function createEngine(tts: TTS = createTTS(), llm: LLM = createLLM()): ConversationEngine {
   return new CascadeEngine(llm, tts, { maxReplyChars: config.limits.maxReplyChars, chunker: config.chunker, ttsTransport: config.tts.transport });
 }
 

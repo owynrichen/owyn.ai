@@ -23,7 +23,25 @@
     "noTie": "I'm not wearing a tie.",
     "sceneFailed": "I couldn't get that to load here, so we'll stay put.",
     "drunk": "All right, I'll play it tipsy. Nobody let me near an airplane.",
-    "sober": "Sober again. That's better."
+    "sober": "Sober again. That's better.",
+    "reportAsk": "Sure. Reports are public, so leave out names and anything private. What went wrong?",
+    "reportAgain": "Okay. Tell me again what went wrong.",
+    "reportWhat": "I didn't catch a problem with the site in that. What went wrong? Or say never mind.",
+    "reportUnsafe": "I can't put that in a public report. Say it another way, or say never mind.",
+    "reportRead": "Here's the report: {summary} It'll be public on GitHub{details}, without our conversation.",
+    "reportDetails": ", with your browser and device details",
+    "reportReread": "Just to be sure. The public report says: {summary}",
+    "reportConfirm": "Say yes to send it, or no to drop it.",
+    "reportUnclear": "I haven't sent it yet. Say yes to send it, no to drop it, or change it to start over.",
+    "reportDropped": "Okay, nothing was sent.",
+    "reportFiled": "Thanks. It's sent, as report number {number}.",
+    "reportFiledPlain": "Thanks. It's sent.",
+    "reportQueued": "Thanks. GitHub is slow right now, so it'll be posted shortly.",
+    "reportLimited": "I can't take any more reports right now. Please try again later.",
+    "reportNoSummary": "I couldn't put that into a report, so nothing was sent.",
+    "reportFailed": "That didn't go through, so nothing was sent.",
+    "reportInForm": "I've opened the form with it, so you can check it and post it there.",
+    "reportForm": "I've opened the report form for you."
   },
   "scenes": {
     "drink": ["have a drink", "have a beer", "have a cocktail", "get drunk", "get tipsy", "act drunk", "drunk mode", "drunk mode on"],
@@ -117,6 +135,12 @@
       "phrases": ["have a drink", "sober up"],
       "description": "plays him tipsy, slurred speech and a sway, until told to sober up",
       "requires": ["scenes"]
+    },
+    {
+      "id": "report",
+      "phrases": ["report a problem", "report a bug"],
+      "description": "takes down a problem with the site, reads it back, and posts it publicly on GitHub only if you say yes",
+      "requires": ["reports"]
     },
     {
       "id": "help",

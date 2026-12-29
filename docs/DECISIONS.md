@@ -766,3 +766,13 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - Face covering goes by the light alone and covers anything a little like a face. Seeing one person is no proof that a second would be seen, so an outline or a face no longer counts as enough light. No
   face was missed in 8,720 new pictures or on FHIBE. The price is high (half of FHIBE's ordinary photos refused, more clothes hidden, twice the time) and accepted only because vision is off: no uncovered face outranks fewer refusals.
   FHIBE showed the refusals but may not be used to fix them; owyn-5v7.48 does that on other pictures and blocks the launch.
+
+## 2026-12-29: problem reports by voice (owyn-clh.14)
+
+- **Fixed steps in the server, not an LLM tool.** Filing publishes something under Owyn's account, so no model decides when a report starts, whether the
+  visitor said yes, or what goes in it. A tool would leave consent to the model and open it to injected text.
+- **He reads a summary, not the visitor's words,** and the summary is what is filed. Repeating their words would let anyone make his voice say anything; filing
+  words he didn't read would publish more than they agreed to. The price is lost detail, which the form still takes.
+- **"Okay" and "sure" are not a yes.** People say them as filler. One more question is cheaper than a public post nobody meant.
+- **The session's Turnstile check stands in for the form's,** which needs a fresh token per report: the per-visitor and shared limits are the same.
+- **Not on a kiosk,** like the form: anyone passing could answer for someone else.

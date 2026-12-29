@@ -1,10 +1,12 @@
 # Tools (tool calling)
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 Owyn can look things up: web search, news, one page from those results, local time, weather and live flights. Code:
 `server/src/tools/`, wired through the LLM adapter (`server/src/engines/openai-llm.ts`, `fallback-llm.ts`) and the
 cascade (`server/src/engines/cascade.ts`). Beads: owyn-5v7.5 (framework), owyn-5v7.6 (tools).
+
+Problem reports are not a tool: a model must not be able to publish anything ([by voice](problem-reports.md#by-voice)).
 
 ## Model support (checked 2026-12-23)
 
