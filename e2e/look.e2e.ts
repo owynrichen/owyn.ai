@@ -48,7 +48,8 @@ beforeAll(async () => {
     const c = document.createElement('canvas');
     c.width = 1280; c.height = 720;
     const g = c.getContext('2d');
-    g.fillStyle = '#889'; g.fillRect(0, 0, 1280, 720);
+    // a wall lit from one side: a plain one is refused as too dark
+    const wall = g.createLinearGradient(0, 0, 1280, 0); wall.addColorStop(0, '#445'); wall.addColorStop(1, '#ccd'); g.fillStyle = wall; g.fillRect(0, 0, 1280, 720);
     g.drawImage(face, 400, 100, 480, 360);
     return c.toDataURL('image/jpeg', 0.95).split(',')[1];
   })()`)) as string;

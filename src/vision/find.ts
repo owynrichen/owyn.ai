@@ -1,11 +1,11 @@
 // Where to cover: every face either detector finds, faces the camera tracked in the last second, and the head of anyone
 // whose face wasn't clearly found. Finding too much is cheap, missing a face isn't, so the scores are low and nothing here
 // votes a face out. Tuned and measured with tools/vision (docs/architecture/vision-spec.md, "Miss rate").
-import { clampBox, grow, nms, tiles, type Box, type Found } from './boxes';
+import { clampBox, grow, joined, nms, tiles, type Box, type Found } from './boxes';
 import type { Detectors, Mask, Scores } from './detectors';
 
 /** The lowest score each detector reports. */
-export const SCORES: Scores = { blaze: 0.3, yunet: 0.4 };
+export const SCORES: Scores = { blaze: 0.3, yunet: 0.4, faint: 0.1 };
 /** Some passes need more, because their false finds hide clothes and held things without finding more faces. */
 const BLAZE_WHOLE = 0.5;
 const BLAZE_PARTS = 0.4;
@@ -28,7 +28,21 @@ const HEAD_TALL = 1.25;
 /** a face narrower than this share of the head it is in may be a false find, or one of several people */
 const FACE_WIDE = 0.3;
 
-export type Area = Box & { by: 'face' | 'recent' | 'person' | 'tap' };
+/** A place this much like a face is covered too, when looked at up close with its brightness stretched. */
+const FAINT = 0.25;
+const FAINT_SIDE = 1280;
+/** Closer still under a certain face, where someone shorter may stand in front. */
+const NEAR = 0.2;
+/** Covers that overlap this much of the smaller are joined, so nothing shows between two finds of one head. */
+const JOIN = 0.1;
+/** What is searched there: squares this many face widths wide, down to this many face heights below its top. */
+const NEAR_WIDE = 3.2;
+const NEAR_TALL = 6.2;
+const NEAR_SIDE = 256;
+/** and covered at least this many times as wide as the face above: someone in front is no smaller, but may be half found */
+const NEAR_LEAST = 0.85;
+
+export type Area = Box & { by: 'face' | 'recent' | 'person' | 'faint' | 'tap' };
 
 /** Copies part of a picture (all of it by default) onto a new canvas, `side` px on the long side at most. */
 export function shrink(src: OffscreenCanvas, side: number, from: Box = { x: 0, y: 0, w: src.width, h: src.height }): OffscreenCanvas {
@@ -80,6 +94,68 @@ export function evenLight(p: { data: Uint8ClampedArray; width: number; height: n
       for (let k = 0; k < 3; k++) data[i + k] = 120 + (data[i + k]! - mean) * gain;
     }
   }
+}
+
+/** Stretches the brightness of a picture over the whole range, in place. */
+export function stretchLight(p: { data: Uint8ClampedArray }): void {
+  const { data } = p;
+  const counts = new Uint32Array(256);
+  for (let i = 0; i < data.length; i += 4) counts[Math.round(data[i]! * 0.3 + data[i + 1]! * 0.59 + data[i + 2]! * 0.11)]!++;
+  const at = (share: number) => {
+    let n = 0;
+    return counts.findIndex((c) => (n += c) > (share * data.length) / 4);
+  };
+  const [low, high] = [at(0.01), at(0.99)];
+  const gain = 255 / Math.max(4, high - low);
+  for (let i = 0; i < data.length; i++) if (i % 4 !== 3) data[i] = (data[i]! - low) * gain;
+}
+
+function stretched(c: OffscreenCanvas): OffscreenCanvas {
+  const g = c.getContext('2d')!;
+  const p = g.getImageData(0, 0, c.width, c.height);
+  stretchLight(p);
+  g.putImageData(p, 0, 0);
+  return c;
+}
+
+/** Anything a little like a face, anywhere: seen from the side, from below or with a mask, far back, they score low. */
+async function faintFaces(frame: OffscreenCanvas, d: Detectors): Promise<Found[]> {
+  const c = stretched(shrink(frame, FAINT_SIDE));
+  const found: Found[] = [];
+  const short = Math.min(c.width, c.height);
+  for (const part of [short / 2, short].flatMap((side) => tiles(c.width, c.height, side))) {
+    const q = shrink(c, 256, part);
+    const { blaze, yunet } = await d.faint(q);
+    const k = frame.width / c.width;
+    found.push(...[...blaze.map(withForehead), ...yunet].filter((b) => b.score >= FAINT).map((b) => place(b, (part.w / q.width) * k, { x: part.x * k, y: part.y * k })));
+  }
+  return found;
+}
+
+/** Anything like a face under and beside each of these faces, looked at up close with both detectors. */
+async function facesNear(frame: OffscreenCanvas, d: Detectors, faces: Found[]): Promise<Found[]> {
+  const found: Found[] = [];
+  for (const f of nms(faces, 0.3)) {
+    const side = NEAR_WIDE * f.w;
+    for (let y = f.y + 0.95 * f.h; y < Math.min(frame.height, f.y + NEAR_TALL * f.h) - 0.4 * f.w; y += side * 0.45) {
+      const part = clampBox({ x: f.x + f.w / 2 - side / 2, y, w: side, h: side }, frame.width, frame.height);
+      if (part.w < 8 || part.h < 8) continue;
+      const k = NEAR_SIDE / Math.max(part.w, part.h);
+      const c = new OffscreenCanvas(Math.max(1, Math.round(part.w * k)), Math.max(1, Math.round(part.h * k)));
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(frame, part.x, part.y, part.w, part.h, 0, 0, c.width, c.height);
+      const { blaze, yunet } = await d.faint(stretched(c));
+      for (const b of [...blaze.map(withForehead), ...yunet]) {
+        if (b.score < NEAR) continue;
+        const at = place(b, 1 / k, part);
+        const w = Math.max(at.w, NEAR_LEAST * f.w);
+        const h = Math.max(at.h, w * 1.25);
+        found.push({ x: at.x + (at.w - w) / 2, y: at.y + (at.h - h) / 2, w, h, score: b.score });
+      }
+    }
+  }
+  return found;
 }
 
 /** The picture turned a quarter, clockwise or not, and boxes found in it turned back. */
@@ -205,13 +281,23 @@ function headsIn(on: Uint8Array, w: number, h: number): Box[] {
 
 export const findPeople = (frame: OffscreenCanvas, d: Detectors): Mask => d.people(shrink(frame, 256));
 
-/** Everything to cover in a picture, already grown. `recent`: faces tracked in the last second, in picture pixels. */
+/**
+ * Everything to cover in a picture, already grown. `recent`: faces tracked in the last second, in picture pixels. Areas may
+ * reach past the edge: cut off there first, their round corners would show part of a face at the edge.
+ */
 export async function findAreas(frame: OffscreenCanvas, d: Detectors, recent: Box[] = [], mask = findPeople(frame, d)): Promise<Area[]> {
   const { width: W, height: H } = frame;
   const faces = await findFaces(frame, d);
   const [kx, ky] = [W / mask.w, H / mask.h];
-  const known = [...faces.filter((f) => f.score >= CERTAIN), ...recent].map((b) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky }));
-  const heads = headsWithoutFaces(mask, known).map((b) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky }));
-  const area = (by: Area['by'], by2: number) => (b: Box): Area => ({ ...clampBox(grow(b, by2), W, H), by });
-  return [...faces.map((b) => area('face', GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) })), ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15))].filter((a) => a.w > 0 && a.h > 0);
+  const certain = faces.filter((f) => f.score >= CERTAIN);
+  const inMask = (b: Box) => ({ x: b.x / kx, y: b.y / ky, w: b.w / kx, h: b.h / ky });
+  const heads = headsWithoutFaces(mask, [...certain, ...recent].map(inMask)).map((b) => ({ x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky }));
+  const area = (by: Area['by'], by2: number) => (b: Box): Area => ({ ...grow(b, by2), by });
+  const faceArea = (by: Area['by']) => (b: Box) => area(by, GROW)({ ...b, y: b.y - b.h * GROW_UP, h: b.h * (1 + GROW_UP) });
+  const found = [...faces.map(faceArea('face')), ...[...(await facesNear(frame, d, certain)), ...(await faintFaces(frame, d))].map(faceArea('faint'))];
+  const between = joined(found, JOIN).map((b): Area => ({ ...b, by: 'faint' }));
+  return [...found, ...between, ...recent.map(area('recent', GROW)), ...heads.map(area('person', 0.15))].filter((a) => {
+    const seen = clampBox(a, W, H);
+    return seen.w > 0 && seen.h > 0;
+  });
 }

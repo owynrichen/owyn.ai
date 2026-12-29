@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -846,13 +846,14 @@ flowchart LR
   w --> b[BlazeFace: whole picture, then 15 or so overlapping parts]
   w --> y[YuNet: 320 and 1280 px]
   w --> e[both again with the light evened out, parts too; YuNet also sideways]
+  w --> n[both with far lower scores, brightness stretched: everywhere in parts, and closer under each clear face]
   w --> p[person outline: the whole head of anyone without a clearly found face]
-  b & y & e & p --> f[flat fill, 40% bigger than the face and a fifth higher]
+  b & y & e & n & p --> f[flat fill, 40% bigger than the face and a fifth higher, overlapping finds joined]
   f --> j[512 px JPEG, metadata stripped]
   j --> s[CoveredPicture: preview URL and approve]
 ```
 
-A picture with no person's outline and hardly any contrast is [too dark to check](vision-spec.md#too-dark-to-check): the worker refuses it before looking for faces.
+A picture with too little contrast for its noise, burnt out or full of glare is [too dark to check](vision-spec.md#too-dark-to-check): the worker refuses it before looking for faces.
 
 ```ts
 const cover = new FaceCover({ enabled: settings.bool('vision') });
@@ -864,7 +865,7 @@ await pic.cover(x, y);                   // a missed spot, 0..1 in the picture; 
 const jpeg = pic.approve(img.src);       // refuses any version but the one on screen; ends the picture
 ```
 
-- **Fails closed.** `load()` succeeds only if all three detectors load and each finds the person in `public/vision/selftest.jpg` (a generated face). An error, a
+- **Fails closed.** `load()` succeeds only if all three detectors load and each, the low-score pass included, finds the person in `public/vision/selftest.jpg` (a generated face). An error, a
   broken result (NaN), a missing model or more than 2 s for a picture ends the worker and any picture on screen; `load()` starts over. No API
   returns uncovered pixels, and one picture exists at a time.
 - **What is on screen is what goes.** The preview is an object URL of the same byte array `approve()` returns. A tap makes a new version and the old URL stops being

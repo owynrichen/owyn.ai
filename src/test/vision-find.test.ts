@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clampBox, grow, iou, nms, tiles } from '../vision/boxes';
+import { clampBox, grow, iou, joined, nms, tiles } from '../vision/boxes';
 import type { Detectors, Mask } from '../vision/detectors';
 import { cover, reach, RIM } from '../vision/fill';
 import { evenLight, findAreas, findFaces, headsWithoutFaces } from '../vision/find';
@@ -25,6 +25,14 @@ describe('boxes', () => {
     expect(iou({ x: 0, y: 0, w: 2, h: 2 }, { x: 0, y: 0, w: 2, h: 1 })).toBe(0.5);
     const b = { x: 0, y: 0, w: 10, h: 10 };
     expect(nms([{ ...b, score: 0.5 }, { ...b, x: 1, score: 0.9 }, { ...b, x: 50, score: 0.4 }], 0.5).map((f) => f.score)).toEqual([0.9, 0.4]);
+  });
+
+  it('joins two halves of one head, but not neighbours, sizes apart or repeats', () => {
+    const a = { x: 0, y: 0, w: 100, h: 100 };
+    expect(joined([a, { x: 60, y: 50, w: 90, h: 100 }], 0.1)).toEqual([{ x: 0, y: 0, w: 150, h: 150 }]);
+    expect(joined([a, { x: 95, y: 0, w: 100, h: 100 }], 0.1)).toEqual([]);
+    expect(joined([a, { x: 50, y: 0, w: 300, h: 300 }], 0.1)).toEqual([]);
+    expect(joined([a, { x: 2, y: 2, w: 100, h: 100 }], 0.1)).toEqual([]);
   });
 
   it('tiles cover the whole picture and overlap', () => {
@@ -108,7 +116,7 @@ describe('cover', () => {
   });
 });
 
-const none = (): Detectors => ({ blaze: () => [], yunet: async () => [], people: (c) => maskOf(c.width, c.height), close() {} });
+const none = (): Detectors => ({ blaze: () => [], yunet: async () => [], faint: async () => ({ blaze: [], yunet: [] }), people: (c) => maskOf(c.width, c.height), close() {} });
 const frame = () => new FakeCanvas(1280, 720) as unknown as OffscreenCanvas;
 
 describe('people without a face', () => {
@@ -193,6 +201,49 @@ describe('finding areas', () => {
     expect(inside(areas, 180 * 5, 40 * 5)).toBe(true);
   });
 
+  const certain = async (c: OffscreenCanvas) => (c.width === 320 ? [{ x: 145, y: 30, w: 30, h: 40, score: 0.9, points: [] }] : []);
+  it('covers anything a little like a face, and looks closer under a certain one', async () => {
+    const middle = (score: number) => vi.fn(async (c: OffscreenCanvas) => ({ blaze: [{ x: c.width / 2 - 5, y: c.height / 2 - 5, w: 10, h: 10, score }], yunet: [] }));
+    const anywhere = middle(0.26);
+    const all = await findAreas(frame(), { ...none(), faint: anywhere });
+    expect(all.map((a) => a.by)).toEqual(anywhere.mock.calls.map(() => 'faint'));
+    expect(all.length).toBeGreaterThan(5);
+    // lower scores count only under the certain face, and are covered about as wide as it: 120 px here
+    const under = (await findAreas(frame(), { ...none(), yunet: certain, faint: middle(0.22) })).filter((a) => a.by === 'faint');
+    expect(under.length).toBeGreaterThan(2);
+    expect(under.every((a) => a.w > 120 && a.x < 640 && a.x + a.w > 640 && a.y + a.h > 280)).toBe(true);
+    const unsure = async (c: OffscreenCanvas) => (await certain(c)).map((f) => ({ ...f, score: 0.5 }));
+    expect((await findAreas(frame(), { ...none(), yunet: unsure, faint: middle(0.22) })).map((a) => a.by)).toEqual(['face']);
+  });
+
+  it('covers a second person who only looks a little like a face, however sure it is of the first', async () => {
+    // beside the first: 100 px wide at (1000, 200), found only in the tiles that hold it whole
+    const other = { x: 1000, y: 200, w: 100, h: 120 };
+    let calls = 0;
+    const parts = tiles(1280, 720, 360).concat(tiles(1280, 720, 720));
+    const faint = async () => {
+      const part = parts[calls++ - under];
+      if (!part) return { blaze: [], yunet: [] };
+      const k = 256 / part.w;
+      const b = { x: (other.x - part.x) * k, y: (other.y - part.y) * k, w: other.w * k, h: other.h * k, score: 0.26 };
+      return { blaze: [], yunet: b.x >= 0 && b.y >= 0 && b.x + b.w <= 256 && b.y + b.h <= 256 ? [b] : [] };
+    };
+    // the looks under the first face come before the tiles
+    let under = 0;
+    await findAreas(frame(), { ...none(), yunet: certain, faint: async () => (under++, { blaze: [], yunet: [] }) });
+    under -= parts.length;
+    const areas = await findAreas(frame(), { ...none(), yunet: certain, faint });
+    expect(areas.map((a) => a.by)).toContain('faint');
+    for (const [x, y] of [[1000, 200], [1100, 200], [1050, 260], [1000, 320], [1100, 320]] as const) expect(inside(areas, x, y)).toBe(true);
+    expect(inside(areas, 640, 200)).toBe(true);
+  });
+
+  it('covers a face cut off by the edge right up to the corners', async () => {
+    const areas = await findAreas(frame(), { ...none(), yunet: async (c) => (c.width === 320 ? [{ x: 290, y: 150, w: 30, h: 40, score: 0.6, points: [] }] : []) });
+    expect(inside(areas, 1279, 719)).toBe(true);
+    expect(inside(areas, 1165, 719)).toBe(true);
+  });
+
   it('finds nothing in an empty room', async () => expect(await findAreas(frame(), none())).toEqual([]));
 });
 
@@ -222,16 +273,29 @@ describe('too dark to check', () => {
     c.data.set(p.data);
     return c as unknown as OffscreenCanvas;
   };
-  it('refuses an empty-looking picture without contrast, dim or washed out, but not a dark one with contrast', () => {
-    const nobody = maskOf(64, 36);
-    expect(tooDark(checks(10, 18), nobody)).toBe(true);
-    expect(tooDark(checks(225, 235), nobody)).toBe(true);
-    expect(tooDark(checks(5, 80), nobody)).toBe(false);
+  /** grain: every pixel off by up to `n` */
+  const grainy = (c: OffscreenCanvas, n: number) => {
+    const { data } = c as unknown as FakeCanvas;
+    let seed = 7;
+    for (let i = 0; i < data.length; i += 4) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      for (let k = 0; k < 3; k++) data[i + k] = data[i + k]! + ((seed / 0x7fffffff) * 2 - 1) * n;
+    }
+    return c;
+  };
+  it('refuses a picture without contrast, dim or washed out, but not a dark one with contrast', () => {
+    expect(tooDark(checks(10, 18))).toBe(true);
+    expect(tooDark(checks(225, 235))).toBe(true);
+    expect(tooDark(checks(5, 80))).toBe(false);
   });
 
-  it('goes by the outline when there is one: no contrast alone is no reason', () => {
-    expect(tooDark(checks(10, 18), maskOf(64, 36, [20, 10, 20, 26]))).toBe(false);
-    expect(tooDark(checks(10, 18), maskOf(64, 36, [20, 10, 4, 4]))).toBe(true);
+  it('goes by contrast against grain: brightening a dark picture brings both up', () => {
+    expect(tooDark(grainy(checks(5, 80), 1))).toBe(false);
+    expect(tooDark(grainy(checks(5, 80), 40))).toBe(true);
+  });
+
+  it('refuses glare over the picture, however much contrast is left', () => {
+    expect(tooDark(checks(110, 230))).toBe(true);
   });
 });
 

@@ -4,13 +4,13 @@
 # ///
 """Fetches the evaluation pictures for face covering (docs/architecture/vision-spec.md, "Miss rate").
 
-    uv run tools/vision/fetch.py <folder>
+    uv run tools/vision/fetch.py <folder> [split,split...: only these generated people, no real ones]
 
 Two sets, never committed:
 - mste: Monk Skin Tone Examples (Google / TONL): 19 people who consented, labelled by skin tone, pose, light and mask.
   Evaluation only: its terms allow research and annotator training, never training a model. Delete the folder afterwards.
 - sfhq: SFHQ-T2I (MIT): generated people who don't exist; fixed samples, labelled from their prompts.
-Each picture is for tuning ("tune", "light") or held out ("held", "light-held"), by person: nobody is in both. Look only at the tuning ones.
+Each picture is for tuning ("tune", "light") or held out ("held", "light-held", "pairs-1" to "pairs-6"), by person: nobody is in both. Look only at the tuning ones.
 Pictures are shrunk to 1600 px. Writes index.json. Both archives are read piecemeal, so ~4 GB pass by but ~700 MB stay.
 """
 import csv, io, json, random, re, sys, threading, time, urllib.error, urllib.request, zipfile
@@ -27,6 +27,10 @@ SFHQ_TUNE = 600
 SFHQ_HELD = {"africa": 500, "hair": 400, "any": 600}
 # for the too-dark trigger ("light", tuned on, and "light-held"): generated people not in the samples above
 LIGHT = {"africa": 220, "europe": 220, "east-asia": 60, "south-asia": 60}
+# for two people in bad light: "light-held" has been scored, so it is for tuning now; these are new, scored one after the
+# other, each only if the one before showed a miss and the settings were changed
+PAIRS = {"africa": 200, "europe": 120, "east-asia": 60, "south-asia": 60, "other": 60}
+PAIR_SETS = ["pairs-1", "pairs-2", "pairs-3", "pairs-4", "pairs-5", "pairs-6"]
 # picked to have light, medium and dark skin and masks on both sides; subject_11 (big curly hair) is for tuning
 MSTE_HELD = {f"subject_{n}" for n in (6, 9, 12, 13, 14, 15, 16, 17)}
 
@@ -121,7 +125,7 @@ def labels(prompt):
     }
 
 
-def sfhq(out):
+def sfhq(out, only=None):
     data = zipfile.ZipFile(io.BytesIO(get(f"{SFHQ}?fileName=SFHQ_T2I_dataset.csv")))
     rows = list(csv.DictReader(io.TextIOWrapper(data.open(data.namelist()[0]), "utf8")))
     shuffled = random.Random(SEED).sample(rows, len(rows))
@@ -132,9 +136,15 @@ def sfhq(out):
         picked += [("held", r) for r in [r for r in rest if want(labels(r["text_prompt"]))][:count]]
 
     used = {r["image_filename"] for _, r in picked}
+    region = {r["image_filename"]: labels(r["text_prompt"])["region"] for r in rest}
     for group, count in LIGHT.items():
-        fresh = [r for r in rest if r["image_filename"] not in used and labels(r["text_prompt"])["region"] == group][: 2 * count]
+        fresh = [r for r in rest if r["image_filename"] not in used and region[r["image_filename"]] == group][: 2 * count]
         picked += [("light", r) for r in fresh[:count]] + [("light-held", r) for r in fresh[count:]]
+        used |= {r["image_filename"] for r in fresh}
+    for group, count in PAIRS.items():
+        fresh = [r for r in rest if r["image_filename"] not in used and region[r["image_filename"]] == group][: len(PAIR_SETS) * count]
+        picked += [(PAIR_SETS[i // count], r) for i, r in enumerate(fresh)]
+    picked = [(split, r) for split, r in picked if not only or split in only]
 
     def one(pair):
         split, r = pair
@@ -157,6 +167,7 @@ if __name__ == "__main__":
     out = Path(sys.argv[1])
     for name in ("mste", "sfhq"):
         (out / name).mkdir(parents=True, exist_ok=True)
-    index = mste(out) + sfhq(out)
+    only = sys.argv[2].split(",") if len(sys.argv) > 2 else None
+    index = ([] if only else mste(out)) + sfhq(out, only)
     (out / "index.json").write_text(json.dumps(index, indent=0))
     print(f"{len(index)} pictures in {out}")

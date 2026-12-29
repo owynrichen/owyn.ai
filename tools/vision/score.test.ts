@@ -31,7 +31,7 @@ describe('scoring covered faces', () => {
   it('makes bad light of both kinds, repeatably, for one person or two', () => {
     const c = lightCases(random(1), 20);
     expect(c.map((k) => k.effect).filter((e) => e === 'dark')).toHaveLength(20);
-    expect(c.every((k) => k.light!.gain > 0.03 && k.light!.gain < 0.6 && !k.second)).toBe(true);
+    expect(c.every((k) => k.light!.gain > 0.03 && k.light!.gain < 1.05 && !k.second)).toBe(true);
     expect(lightCases(random(1), 20)).toEqual(c);
     expect(lightCases(random(1), 5, 'beside').every((k) => k.second === 'beside' && k.size >= 56)).toBe(true);
   });

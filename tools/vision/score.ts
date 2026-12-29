@@ -7,8 +7,9 @@ import { reach } from '../../src/vision/fill';
 export type Truth = { skin?: Array<Array<[number, number]>>; w: number; h: number; face: Box | null; /** eyes, nose, mouth corners */ points: number[]; score: number; agreed: boolean };
 export const EFFECTS = ['none', 'dark', 'backlit', 'blur', 'mask', 'sunglasses', 'object'] as const;
 export type Effect = (typeof EFFECTS)[number];
-/** Made-up bad light: everything times `gain`, plus noise; `flare` 0..1 is a bright window at `at` (0..1), `haze` its glow over everything. */
-export type Light = { gain: number; noise: number; flare: number; haze: number; at: [number, number] };
+/** Made-up bad light: everything times `gain`, plus noise; `flare` 0..1 is a bright window at `at` (0..1), `haze` its glow over everything.
+ * What a camera then does: `boost` brightens it all, noise included, and `smooth` blurs the noise away (px). */
+export type Light = { gain: number; noise: number; flare: number; haze: number; at: [number, number]; boost?: number; smooth?: number };
 /**
  * `size`: face width in the 1280 px frame, or 0 for the picture as it was taken. `at`: where in the frame, -1..1. `turn`:
  * degrees. `room`: which background, 0..1.
@@ -43,14 +44,17 @@ export function casesFor(next: () => number): Case[] {
   return out;
 }
 
-/** Bad light from slight to near dark, dimmed and backlit, `n` of each: for the too-dark check. With a `second` person, both are far enough back to fit. */
+/** Bad light from hardly any change to near dark, dimmed and backlit, `n` of each: for the too-dark check. With a `second` person, both are far enough back to fit. */
 export function lightCases(next: () => number, n: number, second?: Case['second']): Case[] {
   const between = (a: number, b: number) => a + (b - a) * next();
   return Array.from({ length: 2 * n }, (_, i): Case => {
     const effect = i % 2 ? 'backlit' : 'dark';
     const light: Light = effect === 'dark'
-      ? { gain: 0.04 * 12 ** next(), noise: between(2, 10), flare: 0, haze: 0, at: [0, 0] }
-      : { gain: 0.08 * 7 ** next(), noise: between(2, 6), flare: between(0.5, 1), haze: between(0.05, 0.35), at: [next(), between(0, 0.5)] };
+      ? { gain: 0.04 * 25 ** next(), noise: between(2, 10), flare: 0, haze: 0, at: [0, 0] }
+      : { gain: 0.08 * 12 ** next(), noise: between(2, 6), flare: between(0.5, 1), haze: between(0.05, 0.35), at: [next(), between(0, 0.5)] };
+    // cameras brighten a dark picture (at times too much), smooth it, both or neither
+    if (effect === 'dark' && next() < 0.5) light.boost = between(1, Math.max(2, 1.2 / light.gain));
+    if (next() < 0.5) light.smooth = between(0.6, 2.5);
     if (second) return { size: Math.round(56 * 2.2 ** next()), effect, turn: 0, at: [between(-1, 1), between(-1, 1)], room: next(), light, second };
     return { size: [0, 0, 200, 64][Math.floor(next() * 4)]!, effect, turn: 0, at: [between(-1, 1), between(-1, 1)], room: next(), light };
   });

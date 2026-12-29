@@ -760,3 +760,9 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - **Only part of the clips' posture is taken** (`posture`): the library's hero stoops 16 to 23 degrees and stands in a
   fighter's stride.
 - **Leaning and crossed legs are set by hand** on top: no free clip has them.
+
+## 2026-12-29: two people in bad light, face covering (owyn-5v7.46)
+
+- Face covering goes by the light alone and covers anything a little like a face. Seeing one person is no proof that a second would be seen, so an outline or a face no longer counts as enough light. No
+  face was missed in 8,720 new pictures or on FHIBE. The price is high (half of FHIBE's ordinary photos refused, more clothes hidden, twice the time) and accepted only because vision is off: no uncovered face outranks fewer refusals.
+  FHIBE showed the refusals but may not be used to fix them; owyn-5v7.48 does that on other pictures and blocks the launch.

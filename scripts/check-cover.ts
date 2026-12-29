@@ -4,7 +4,10 @@
 // FHIBE (tools/vision/fhibe.py) is scored the same way, against its own hand-drawn faces: as taken, dimmed and backlit.
 // Drives the client's own detectors (src/vision) in Chrome on frames made from the pictures. Only the held-out
 // ones are scored: nobody in them was used for tuning, and their misses aren't looked at. SPLIT=tune scores the others.
-// SPLIT=light-held (or light, light,tune for tuning) tries every kind of bad light, with one and two people. Exits 1 above the release threshold, overall or for a group.
+// SPLIT=light (or light-held; both have been used for tuning) tries every kind of bad light, with one and two people.
+// SPLIT=pairs-1 (then pairs-2, pairs-3; each once) does so on new people, and two people in ordinary light as well;
+// SPLIT=pairs,tune,held,light,light-held is the same for tuning, real people included. HARD=1: only those seen from the
+// side or with a mask. Exits 1 above the release threshold, overall or for a group.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { chromium, type Page } from 'playwright-core';
@@ -18,8 +21,14 @@ const PORT = Number(process.env.OWYN_COVER_PORT ?? 8310);
 const all = JSON.parse(readFileSync(`${folder}/index.json`, 'utf8')) as Picture[];
 const fixes = JSON.parse(readFileSync(new URL('../tools/vision/truth-fixes.json', import.meta.url), 'utf8')) as Record<string, [number, number, number, number]>;
 const splits = (process.env.SPLIT ?? 'held').split(',');
-const light = splits.some((s) => s.startsWith('light'));
-const pictures = all.filter((p) => p.split === 'fhibe' || splits.includes(p.split));
+const pairs = splits.some((s) => s.startsWith('pairs'));
+const light = pairs || splits.some((s) => s.startsWith('light'));
+let pictures = all.filter((p) => p.split === 'fhibe' || splits.includes(p.split));
+if (pairs) {
+  // mixed, so that any two may meet
+  const order = random(Number(process.env.SEED ?? 5));
+  pictures = pictures.filter((p) => !process.env.HARD || (p.set === 'mste' && (p.pose === 'side' || p.mask))).map((p) => [order(), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+}
 const fhibe = pictures.some((p) => p.split === 'fhibe');
 
 const vite = await createServer({ configFile: 'vite.config.ts', logLevel: 'error', server: { port: PORT, host: '127.0.0.1', hmr: false, watch: null, fs: { allow: ['.', folder] } } });
@@ -47,6 +56,8 @@ async function truthOf(page: Page, p: Picture, url: string): Promise<Truth> {
 
 type Result = Case & { p: Picture; person: string; missed: boolean; refused: boolean; ms: number; hidden: { clothes: number; rest: number } };
 const results: Result[] = [];
+/** the misses of a tuning run, for scripts of one's own */
+const misses: object[] = [];
 const noFace: string[] = [];
 /** pictures already looked at, for a second person */
 const seen: Array<{ p: Picture; url: string; t: Truth }> = [];
@@ -65,14 +76,20 @@ await Promise.all(pages.map(async (page) => {
     seen.push({ p, url, t });
     const pick = random(1000 + i);
     const cases = casesFor(pick);
-    const chosen = light ? [undefined, ...(other ? (['beside', 'in front'] as const) : [])].flatMap((second) => lightCases(pick, Number(perPicture) / 2, second)) : fhibe
+    const chosen = light ? [undefined, ...(other ? (['beside', 'in front'] as const) : [])].flatMap((second) => {
+        const cases = lightCases(pick, Number(perPicture) / 2, second);
+        const ordinary = pairs ? lightCases(pick, second === 'in front' ? 2 : 1, second).map((k): Case => ({ ...k, effect: 'none', light: undefined })) : [];
+        return [...cases, ...ordinary];
+      }) : fhibe
       ? (['none', 'dark', 'backlit'] as const).map((effect): Case => ({ ...cases[0]!, effect }))
       : Array.from({ length: Number(perPicture) * (p.set === 'mste' ? 2 : 1) }, () => cases.splice(Math.floor(pick() * cases.length), 1)[0]!);
     for (const k of chosen) {
-      const r = (await page.evaluate(`m.run(${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)}, ${JSON.stringify(k.second && other)})`)) as { areas: Box[]; people: Array<{ face: Box; points: number[]; behind: Box | null }>; ms: number; refused: boolean; hidden: Result['hidden'] };
-      results.push({ ...k, p, person: p.person, missed: r.people.some((q) => missed(q.face, q.points, r.areas, q.behind, t.skin)), refused: r.refused, ms: r.ms, hidden: r.hidden });
+      const r = (await page.evaluate(`m.run(${JSON.stringify(url)}, ${JSON.stringify(t)}, ${JSON.stringify(k)}, ${JSON.stringify(k.second && other) ?? 'undefined'}, ${pairs})`)) as { areas: Box[]; people: Array<{ face: Box; points: number[]; behind: Box | null }>; ms: number; refused: boolean; hidden: Result['hidden'] };
+      const bad = r.people.filter((q) => missed(q.face, q.points, r.areas, q.behind, t.skin));
+      if (bad.length && !fhibe) misses.push({ file: p.file, other: k.second && other!.p.file, refused: r.refused, ...k, bad, people: r.people, areas: r.areas });
+      results.push({ ...k, p, person: p.person, missed: bad.length > 0, refused: r.refused, ms: r.ms, hidden: r.hidden });
     }
-    if (i % 200 === 0) console.error(`${i}/${pictures.length}`);
+    if (i % (pairs ? 50 : 200) === 0) console.error(`${i}/${pictures.length}, ${results.filter((r) => r.missed && !r.refused).length} missed`);
   }
 }));
 await browser.close();
@@ -96,6 +113,10 @@ const relit = results.filter((r) => r.effect !== 'none');
 const skin = (r: Result) => (r.p.set === 'mste' ? `real, ${tone(r)}` : `generated, ${r.p.region}`);
 const checks: Array<[string, Row[]]> = light ? (['alone', 'beside', 'in front'] as const).flatMap((second): Array<[string, Row[]]> => {
   const rs = results.filter((r) => (r.second ?? 'alone') === second);
+  if (pairs) return ['Bad', 'Ordinary'].flatMap((of): Array<[string, Row[]]> => {
+    const some = rs.filter((r) => (r.effect === 'none') === (of === 'Ordinary'));
+    return [[`${of} light, ${second}`, rates(some, () => 'all')], [`${of} light, ${second}: kind`, rates(some, (r) => r.effect)], [`${of} light, ${second}: skin`, rates(some, skin)]];
+  });
   return [[`Bad light, ${second}`, rates(rs, () => 'all')], [`Bad light, ${second}: kind`, rates(rs, (r) => r.effect)], [`Bad light, ${second}: skin`, rates(rs, skin)]];
 }) : fhibe ? [
   ['Light', rates(results, (r) => (r.effect === 'none' ? 'as taken' : r.effect))],
@@ -126,10 +147,11 @@ const ms = results.map((r) => r.ms).sort((a, b) => a - b);
 const share = (rs: Result[], of: 'clothes' | 'rest') => `${((100 * rs.reduce((n, r) => n + r.hidden[of], 0)) / rs.length).toFixed(1)}%`;
 const hidden = (name: string, rs: Result[]) => `| ${name} | ${share(rs, 'clothes')} | ${share(rs, 'rest')} |`;
 if (!fhibe && !light) lines.push(`Covered without need\n\n| Pictures | Clothes | Everything but the head |\n| --- | --- | --- |\n${[hidden('as taken, real', real.filter((r) => !r.size)), hidden('as taken, generated', made.filter((r) => !r.size)), hidden('small in a room', results.filter((r) => r.size))].join('\n')}`);
+if (pairs) lines.push('Refused pictures were not looked at any further, so nothing in them counts as missed.', `Covered without need\n\n| Pictures | Clothes | Everything but the head |\n| --- | --- | --- |\n${[hidden('one person, ordinary light', results.filter((r) => r.effect === 'none' && !r.second && !r.refused)), hidden('one person, bad light', results.filter((r) => r.effect !== 'none' && !r.second && !r.refused))].join('\n')}`);
 lines.push(`${results.length} frames; median ${Math.round(ms[ms.length >> 1]!)} ms with ${pages.length} at once; no reference face in ${noFace.length}`);
 console.log(lines.join('\n\n'));
 if (out) writeFileSync(out, lines.join('\n\n') + '\n');
-if (!fhibe) writeFileSync(`${folder}/missed.json`, JSON.stringify(results.filter((r) => r.missed).map(({ p, ...r }) => ({ file: p.file, ...r }))));
+if (!fhibe) writeFileSync(`${folder}/missed.json`, JSON.stringify(misses));
 const over = [real, made, fhibe ? results : []].filter((rs) => rs.length && total(rs).missedTaken / total(rs).taken > LIMIT).map((rs) => rs[0]!.p.set).concat(checks.flatMap(([title, rows]) => clearlyOver(rows).map((r) => `${title}: ${r.group}`)));
 console.log(over.length ? `\nNOT READY, over ${LIMIT * 100}%:\n${over.join('\n')}` : '\nwithin the release threshold');
 if (over.length) process.exitCode = 1;

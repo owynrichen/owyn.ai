@@ -5,10 +5,10 @@ import { asset } from '../assets';
 import { MAX_PICTURE_BYTES, MAX_PICTURE_SIDE } from '../../shared/protocol';
 import { guardNetwork } from '../camera/worker-net';
 import type { Box } from './boxes';
-import { iou } from './boxes';
+import { clampBox, iou } from './boxes';
 import { loadDetectors, type Detectors } from './detectors';
 import { cover } from './fill';
-import { findAreas, findFaces, findPeople, SCORES, shrink, type Area } from './find';
+import { findAreas, findFaces, SCORES, shrink, type Area } from './find';
 import { bareJpeg } from './jpeg';
 import { tooDark } from './light';
 
@@ -72,7 +72,7 @@ async function post(id: number, t0: number) {
   const c = covered!;
   const jpeg = await encode(c);
   const k = Math.min(1, MAX_PICTURE_SIDE / Math.max(c.width, c.height));
-  const at = areas.map((a) => ({ by: a.by, x: a.x / c.width, y: a.y / c.height, w: a.w / c.width, h: a.h / c.height }));
+  const at = areas.map((a) => ({ by: a.by, ...clampBox({ x: a.x / c.width, y: a.y / c.height, w: a.w / c.width, h: a.h / c.height }, 1, 1) }));
   scope.postMessage({ type: 'picture', id, jpeg: jpeg.buffer, width: Math.round(c.width * k), height: Math.round(c.height * k), areas: at, ms: performance.now() - t0 }, [jpeg.buffer]);
 }
 
@@ -85,7 +85,11 @@ async function selfTest(d: Detectors, base: string) {
   const sees = async (only: Partial<Detectors>) => (await findFaces(c, { ...d, ...only })).some((f) => iou(f, face) > 0.3);
   if (!(await sees({ yunet: async () => [] }))) throw new Error('self-test: blaze');
   if (!(await sees({ blaze: () => [] }))) throw new Error('self-test: yunet');
-  const mask = d.people(shrink(c, 256));
+  const small = shrink(c, 256);
+  const k = c.width / small.width;
+  const faint = await d.faint(small);
+  for (const list of [faint.blaze, faint.yunet]) if (!list.some((f) => iou({ x: f.x * k, y: f.y * k, w: f.w * k, h: f.h * k }, face) > 0.3)) throw new Error('self-test: faint');
+  const mask = d.people(small);
   const x = Math.floor((TEST_FACE.x + TEST_FACE.w / 2) * mask.w);
   const y = Math.floor((TEST_FACE.y + TEST_FACE.h / 2) * mask.h);
   if (!(mask.data[y * mask.w + x]! > 0.5) || !(mask.data[0]! < 0.5)) throw new Error('self-test: people');
@@ -110,9 +114,8 @@ async function handle(m: CoverIn) {
     const c = canvasOf(m.bitmap);
     if (!detectors) throw new Error('not ready');
     if (!c.width || !c.height) throw new Error('empty picture');
-    const people = findPeople(c, detectors);
-    if (tooDark(c, people)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
-    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })), people);
+    if (tooDark(c)) return scope.postMessage({ type: 'refused', id: m.id, reason: 'too-dark' });
+    areas = await findAreas(c, detectors, m.recent.map((b) => ({ x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height })));
     coverAll(c, areas);
     covered = c;
     return post(m.id, t0);

@@ -39,27 +39,29 @@ const canvas = () => new FakeCanvas(64, 20) as unknown as OffscreenCanvas;
 
 describe('loadDetectors', () => {
   it('loads all three from this site, on the CPU, and maps what they return', async () => {
-    const d = await loadDetectors('/', { blaze: 0.4, yunet: 0.6 });
+    const d = await loadDetectors('/', { blaze: 0.4, yunet: 0.6, faint: 0.1 });
     expect(m.options).toEqual([
       expect.objectContaining({ minDetectionConfidence: 0.4, baseOptions: { modelAssetPath: '/camera/blaze_face_short_range.tflite', delegate: 'CPU' } }),
+      expect.objectContaining({ minDetectionConfidence: 0.1 }),
       expect.objectContaining({ outputConfidenceMasks: true, baseOptions: { modelAssetPath: '/vision/selfie_segmenter.tflite', delegate: 'CPU' } }),
     ]);
     expect(fetched).toHaveBeenCalledWith('/vision/face_detection_yunet_2026may.onnx');
     m.detections = [{ boundingBox: { originX: 1, originY: 2, width: 3, height: 4 }, categories: [{ score: 0.7 }] }, { boundingBox: { originX: 1, originY: 2, width: 3, height: 4 }, categories: [] }, { categories: [] }];
     expect(d.blaze(canvas())).toEqual([{ x: 1, y: 2, w: 3, h: 4, score: 0.7 }, { x: 1, y: 2, w: 3, h: 4, score: 1 }]);
     expect(await d.yunet(canvas())).toEqual([]);
+    expect(await d.faint(canvas())).toEqual({ blaze: d.blaze(canvas()), yunet: [] });
     expect(m.tensors[0]![2]).toEqual([1, 3, 32, 64]);
     const data = new Float32Array([0, 1]);
     m.masks = [{ width: 2, height: 1, getAsFloat32Array: () => data }];
     expect(d.people(canvas())).toEqual({ data, w: 2, h: 1 });
     d.close();
-    expect(m.closed).toBe(4);
+    expect(m.closed).toBe(5);
   });
 
   it('is an error, not an empty room, when a model is missing or gives no outline', async () => {
-    const d = await loadDetectors('/', { blaze: 0.4, yunet: 0.6 });
+    const d = await loadDetectors('/', { blaze: 0.4, yunet: 0.6, faint: 0.1 });
     expect(() => d.people(canvas())).toThrow('no mask');
     fetched.mockResolvedValueOnce(new Response('', { status: 404 }));
-    await expect(loadDetectors('/', { blaze: 0.4, yunet: 0.6 })).rejects.toThrow('yunet 404');
+    await expect(loadDetectors('/', { blaze: 0.4, yunet: 0.6, faint: 0.1 })).rejects.toThrow('yunet 404');
   });
 });

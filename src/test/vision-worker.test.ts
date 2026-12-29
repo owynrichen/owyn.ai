@@ -30,6 +30,7 @@ function detectors() {
   made.d = {
     blaze: (c) => at(c, 'blaze'),
     yunet: async (c) => at(c, 'yunet'),
+    faint: async (c) => ({ blaze: at(c, 'faint'), yunet: at(c, 'faint') }),
     people: (c) => {
       const data = new Float32Array(c.width * c.height);
       if (state.test && state.blind !== 'people') data.fill(1, c.width * 10);
@@ -87,7 +88,7 @@ describe('cover worker', () => {
     expect(scope.WebSocket).toBeUndefined();
   });
 
-  it.each(['blaze', 'yunet', 'people'])('fails when %s loads but sees nothing', async (who) => {
+  it.each(['blaze', 'yunet', 'faint', 'people'])('fails when %s loads but sees nothing', async (who) => {
     seen.blind = who;
     expect(await init()).toEqual({ type: 'failed', message: `self-test: ${who}` });
     expect(await take(lit(640, 480))).toMatchObject({ type: 'failed', message: 'not ready' });
@@ -105,6 +106,7 @@ describe('cover worker', () => {
     await init();
     seen.test = false;
     seen.face = { x: 0.4, y: 0.3, w: 0.2, h: 0.3 };
+    seen.blind = 'faint'; // one cover, so one colour: a second one's rim blends into the first
     FakeCanvas.made = [];
     const p = lit(1280, 720, { x: 512, y: 216, w: 256, h: 216 });
     const close = vi.spyOn(p, 'close');
@@ -130,8 +132,10 @@ describe('cover worker', () => {
     expect(await take(dark)).toEqual({ type: 'refused', id: 2, reason: 'too-dark' });
     expect(look).not.toHaveBeenCalled();
     expect(await send({ type: 'tap', id: 3, x: 0.5, y: 0.5 })).toMatchObject({ type: 'failed', message: 'no picture' });
+    // seeing somebody is no proof of enough light: someone else may be there
     seen.outline = true;
-    expect(await take(dark)).toMatchObject({ type: 'picture' });
+    expect(await take(dark)).toMatchObject({ type: 'refused' });
+    expect(await take(lit(640, 480))).toMatchObject({ type: 'picture' });
   });
 
   it('covers a tapped spot and a recently tracked face too', async () => {

@@ -1,15 +1,15 @@
 # Vision spec: seeing people, and knowing a few of them
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
-> **Vision must not be enabled until `owyn-5v7.46` is fixed.** With two people in bad light, one face can stay uncovered: 9 of 1,596 held-out
-> test pictures that counted as having enough light ([numbers](#two-people-and-a-fairer-refusal-tried-not-kept)). No face may leave the device uncovered, so `VISION` stays off until then.
+> **Vision stays off until its refusals are fixed (`owyn-5v7.48`).** `owyn-5v7.46` is done: in tests with new people no face was left uncovered, also with two people in bad light
+> ([numbers](#two-people-in-any-light)). But the page now calls about half of ordinary close-up photos too dark, and those of dark-skinned people more often ([FHIBE](#fhibe-1903-people)).
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
 
 **Status: phases 1a, 1b and 2 are built and off.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and meets
-its release threshold; real phones are still to be timed. 1b is the server part of describing people (`VISION=off`): [protocol](session-protocol.md#looking-at-a-picture),
+its release threshold for missed faces, but [refuses too many pictures](#too-dark-to-check) to launch; real phones are still to be timed. 1b is the server part of describing people (`VISION=off`): [protocol](session-protocol.md#looking-at-a-picture),
 [controls and eval results](security.md#pictures-serversrcvision). 2 is the web page: [notice, covered preview, sending and indicators](client.md#what-do-you-see-srcvisionlookts), also behind a client setting, not yet tried on real phones. With `?debug=1&vision=1` the camera debug window [previews the covered picture](client.md#covered-picture-preview). Everything else here is still a proposal. While it is off, no camera image leaves the device and there is no face recognition
 ([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
 (section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
@@ -203,7 +203,8 @@ This happens in the page, before anything is sent. The server and Cloudflare onl
 
 1. Freeze the picture at full camera size, where small faces are easier to find.
 2. Look for faces twice, with two different detectors: the BlazeFace already on the page, and YuNet (MIT). Either one finding a face is enough. Faces
-   tracked in the last second count too.
+   tracked in the last second count too. Then again up close, with the brightness stretched: anything even a little like a face is covered as well, and the area under and beside each clearly
+   found face is searched once more. Two finds that overlap are joined, so nothing shows between them.
 3. Look for people as well. Anyone whose face wasn't clearly found gets their whole head covered, hair included.
 4. Grow each area by about 40% and replace it with **one flat, soft-edged colour** taken from that area. It looks like a blur, but there is
    nothing underneath. Real blurring and pixelation can sometimes be undone.
@@ -212,11 +213,13 @@ This happens in the page, before anything is sent. The server and Cloudflare onl
 **If a detector isn't loaded, fails or takes over 2 s, or the picture is [too dark to check](#too-dark-to-check), no picture is taken.** There is no "send anyway".
 
 What it can't promise: detectors miss small, turned, masked or badly lit faces, reflections and photos on a wall, and can do worse for some groups. The miss
-rate is [measured](#miss-rate): within the bar, provided pictures [too dark to check](#too-dark-to-check) are refused. The bar for launch is at most 1 in 100 faces that are big enough to recognise, with no group clearly worse
+rate is [measured](#miss-rate): within the bar, provided pictures [too dark to check](#too-dark-to-check) are refused. Zero in a test is not a promise of zero. The bar for launch is at most 1 in 100 faces that are big enough to recognise, with no group clearly worse
 (section 14). Hair, clothes and tattoos can still identify someone to a friend, so a covered picture is less personal, **not anonymous**. An
 edited client can send anything, so the rules in section 6 assume a face might be visible.
 
 #### Miss rate
+
+**This table is from before `owyn-5v7.46`**, which covers more and refuses more. The same held-out set with it is under [Two people, in any light](#two-people-in-any-light).
 
 Measured 2026-12-27 with `scripts/check-cover.ts` on the client's own code: 10,880 frames, one face each, the same frames before and after the changes of `owyn-5v7.36`. Most put the
 picture small into a real room (1280x720); some show it as it was taken. "Missed" means an eye, the nose or a mouth corner shows,
@@ -275,31 +278,68 @@ What these numbers don't show:
 
 What that costs the description isn't measured yet.
 
-**Time**, for finding faces only, median on a 2019 laptop (i7-9750H, Chrome): 0.33 s (0.34 before), 1.31 s with Chrome's CPU slowed 4 times (1.35 before; a common stand-in for a mid-range phone) and
+**Time with `owyn-5v7.46`**, same laptop, two people in the picture: 0.81 s, 2.9 s at 4 times slower and 4.3 s at 6 times (0.38, 1.5 and 2.2 s without the new searches). **Over the 2 s limit on a typical phone, so no picture there**: `owyn-5v7.38`, `owyn-5v7.47`.
+
+**Time before that**, for finding faces only, median on a 2019 laptop (i7-9750H, Chrome): 0.33 s (0.34 before), 1.31 s with Chrome's CPU slowed 4 times (1.35 before; a common stand-in for a mid-range phone) and
 1.93 s at 6 times (1.97 before), where the slowest took 2.1 s: over the 2 s limit, so no picture. Filling and encoding come on top. The margin on phones is thin, so **real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone, before phase 2 is done. The first
 use also downloads about 0.5 MB of models, plus MediaPipe's and onnxruntime's WASM if they aren't loaded yet.
 
 #### Too dark to check
 
-`src/vision/light.ts` refuses a picture when **no person's outline is found and there is hardly any contrast anywhere** (standard deviation of brightness in 8 px tiles of a 128 px copy, 90th
-percentile, below 12). `FaceCover.take()` then throws `too-dark`, nothing is searched for or kept, and the page says so and asks for more light (`TOO_DARK`),
-with a button to try again. An empty, dim room is refused too. Overall brightness was a poor guide: at a level that caught most misses it also refused many good pictures.
+`src/vision/light.ts` refuses a picture **by its light alone** (`owyn-5v7.46`). Finding a face or a person's outline no longer counts as enough light: it says nothing about someone else in the picture. It is refused when:
 
-The trigger was set on the tuning people only (7,068 frames): it refused none of 2,356 in their own light, and left 2 misses of 179 in those dimmed or washed out at random.
+- contrast is less than 14 times the camera's noise, taking the worst of three sizes of the picture (brightening a dark picture brings up both), or
+- the brighter half is hardly brighter than the darker half (75th against 25th percentile, 1.12 times): burnt out, **or simply someone small in front of a plain wall**, or
+- nothing in it is dark (1st percentile above 80 of 255): glare over everything.
 
-| Own sets, held out | Frames | Refused (95%) | Missed without refusing | Missed in the rest |
-| --- | --- | --- | --- | --- |
-| Real people, every condition | 4,365 | 8.1% (7.4 to 9.0) | 18 (0.4%) | 9 of 4,010, 0.2% (0.1 to 0.4) |
-| Generated people, every condition | 5,389 | 9.0% (8.2 to 9.8) | 12 (0.2%) | 11 of 4,906, 0.2% (0.1 to 0.4) |
-| As taken | 362 | 0.0% (0.0 to 1.1) | 0 | 0 of 362 |
-| Dimmed / backlit | 777 / 808 | 32.4% / 70.4% | 2 / 8 | 0 of 525 / 0 of 239 |
-| Dimmed or backlit, real: light skin | 235 | 48.1% (41.8 to 54.5) | 2 (0.9%) | 0 of 122 (0.0 to 3.1) |
-| medium | 289 | 45.7% (40.0 to 51.4) | 2 (0.7%) | 0 of 157 (0.0 to 2.4) |
-| dark | 200 | 54.0% (47.1 to 60.8) | **5 (2.5%)** | **0 of 92** (0.0 to 4.0) |
+`FaceCover.take()` then throws `too-dark`, nothing is searched for or kept, and the page says so and asks for more light (`TOO_DARK`), with a button to try again. How bright a picture is isn't used.
 
-It is cautious: in our made-up bad light it refuses far more pictures than would have had a miss. This is the second scoring of the same held-out people, though the trigger was set without them.
+**It refuses far too much**, and "too dark" is then the wrong thing to say:
+
+| Pictures | Refused before | Refused now |
+| --- | --- | --- |
+| Own sets, as taken | 0 of 362 | 6.1% of 358 (4.1 to 9.1) |
+| Own sets, upright and unobstructed in their own light | not kept | 16.4% of 2,629: 2% close up, 43% at 16 px in the sent picture |
+| FHIBE, as taken | 0 of 8,947 | **53.0%** (52.0 to 54.1) |
+| Own sets or FHIBE, dimmed or backlit by us at the fixed setting | 32% to 70%; FHIBE 1% to 6% | 100% |
+
+#### Two people, in any light
+
+`owyn-5v7.46`, 2026-12-29. Two people in one frame, side by side or one in front of the other, in ordinary light and in bad light from slight to near dark, some of it brightened and smoothed as cameras do (`lightCases`). Each
+set is 500 generated people nobody had looked at, scored once:
+
+| New people, accepted pictures with an uncovered face | `pairs-4` | `pairs-5` | Refused (`pairs-5`) |
+| --- | --- | --- | --- |
+| Bad light: one person | 0 of 177 | 0 of 174 | 91.3% |
+| side by side | 0 of 184 | 0 of 184 | 90.7% |
+| one in front of the other | 0 of 153 | 0 of 149 | 92.5% |
+| Ordinary light: one person | 0 of 947 | 0 of 947 | 5.3% |
+| side by side | 0 of 982 | 0 of 980 | 1.4% |
+| one in front of the other | 0 of 1,925 | 0 of 1,918 | 3.5% |
+| **All** | **0 of 4,368** | **0 of 4,352** | |
+
+With two people in bad light that is 0 of 670, so the true rate may still be up to 0.6%. Before, it was 9 of 1,596. `pairs-4` was scored before overlapping finds were joined, `pairs-5` after; joining only adds cover.
+
+- **The standard held-out set** (10,764 frames, before joining): 1 of 3,164 accepted pictures of real people and 3 of 3,906 of generated ones, none upright and unobstructed. Within the release threshold.
+- **While tuning**, a face stayed half open between two finds of the same head, in ordinary light. Hence the joining. Two slivers at the edge of the picture, without eyes, nose or mouth, stay open and count as misses.
+- **It hides more without need** (standard set): clothes 56% as taken for real people (11.6% before), 31% for generated ones (5.5%), 69% for people small in a room (31.2%); everything but the head 45% to 53%.
+- Real people were only in the tuning and standard sets, never in a new one. Three or more people weren't tried.
+
+`SPLIT=pairs,tune,held,light,light-held scripts/check-cover.ts` tunes. `pairs-1` to `pairs-5` count as used; `pairs-6` (`tools/vision/fetch.py <folder> pairs-6`) is still unseen.
 
 #### FHIBE: 1,903 people
+
+**With `owyn-5v7.46`**, scored once on 2026-12-29 after everything was frozen:
+
+| Light | Frames | Missed without refusing | Refused (95%) | Missed in the rest |
+| --- | --- | --- | --- | --- |
+| **As taken** | 8,947 | 2 | **53.0%** (52.0 to 54.1) | **0 of 4,201** (0.0 to 0.1%) |
+| dark / medium / light skin | 4,350 / 3,060 / 1,537 | 2 / 0 / 0 | **57.1%** / 49.3% / 49.0% | 0 / 0 / 0 |
+| Dimmed / backlit (ours) | 8,947 each | 3 / 7 | 100% | none left |
+
+Nobody was left uncovered, but half of the pictures were refused, and dark-skinned people more often. Older people too: 63% from 50 on, against 49% to 54% below. That must be fixed before launch, with other pictures (`owyn-5v7.48`).
+
+**Before `owyn-5v7.46`:**
 
 Sony's [Fair Human-Centric Image Benchmark](https://fairnessbenchmark.ai.sony) (Xiang et al., [Nature, 2025](https://doi.org/10.1038/s41586-025-09716-2)), version 20260909, cropped and aligned faces: 8,947
 pictures of 1,903 adults who agreed. Scored once, on 2026-12-27, after everything was frozen; nothing was or may be chosen by it. The eyes, nose, mouth and outline of the face
@@ -338,7 +378,7 @@ includes 1,300 pictures really lit from behind, 510 of them of dark-skinned peop
 #### Two people, and a fairer refusal (tried, not kept)
 
 `owyn-5v7.40`, 2026-12-28. The aim: refuse nobody more often than others, without one more uncovered face. **The attempt narrowed the gap but let uncovered faces through, so the page
-still refuses as described above.** The code is in git history ("in poor light go by the faces found"), followed by the commit that takes it out.
+kept its refusal of then (until `owyn-5v7.46`); "today" below is that rule.** The code is in git history ("in poor light go by the faces found"), followed by the commit that takes it out.
 
 What was tried, only for pictures refused today: look for faces first, and refuse if none is certain (score 0.7). If one is, with contrast from 9 to 12, cover as usual. Below 9, cover everything except
 the clothes under the certain faces, and anything there that looks at all like a face (BlazeFace 0.2, light evened out and stretched); refuse if under 1% would be left to see.
@@ -368,7 +408,7 @@ All 15 were missed before too: none of the 106 newly accepted pictures had a mis
 What it taught us:
 
 - **One face found says little about the next one.** Accepting a picture on a certain face left someone else uncovered in 23 of 299 pairs while tuning. Test with two people, always.
-- **Covering by default beats finding.** Showing only clothes under certain faces missed 1 in about 1,690; no change to the light or the scores came near that. It is the starting point for `owyn-5v7.46`, not yet a guarantee.
+- **Covering by default beats finding.** Showing only clothes under certain faces missed 1 in about 1,690; no change to the light or the scores came near that. Not used so far.
 - **In a close-up there is hardly any clothing to show**, so that step helps little there, and FHIBE is all close-ups.
 - **A next attempt needs new held-out people**: these have been scored. `SPLIT=light,tune scripts/check-cover.ts` tunes, `SPLIT=light-held` scores.
 
@@ -1030,7 +1070,7 @@ Generated faces can test the software but not prove wrong-match rates for real p
 
 | Phase | Delivers | Done when |
 | --- | --- | --- |
-| 1a. Cover faces on the device (built, off; [release threshold met](#miss-rate), phones still to be timed) | Two detectors, covered preview, fail-closed, miss-rate test. Sends nothing | Miss rate shown; can't be bypassed in tests |
+| 1a. Cover faces on the device (built, off; [release threshold met](#miss-rate), [refuses too much](#too-dark-to-check), phones still to be timed) | Two detectors, covered preview, fail-closed, miss-rate test. Sends nothing | Miss rate shown; can't be bypassed in tests |
 | 1b. Server, off | Adapter, people description, picture check, protocol, limits, metering, evals; Workers AI prototype | Evals pass on both models with covered faces; latency with 50+ calls; what covering costs reported to Owyn |
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
 | 2. Web, off (built; phones and Owyn's own try still to come) | Request, notice, covered preview, indicators, and the "Your data" draft. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |

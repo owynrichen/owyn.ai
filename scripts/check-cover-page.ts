@@ -4,10 +4,10 @@ import { FloatType } from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
 import { reach } from '../src/vision/fill';
-import { findAreas, findPeople, SCORES, shrink } from '../src/vision/find';
+import { findAreas, SCORES, shrink } from '../src/vision/find';
 import { tooDark } from '../src/vision/light';
 import type { YunetFace } from '../src/vision/yunet';
-import type { Box } from '../src/vision/boxes';
+import { clampBox, type Box } from '../src/vision/boxes';
 import type { Case, Light, Truth } from '../tools/vision/score';
 
 let d: Detectors;
@@ -76,11 +76,11 @@ export function badLight(c: OffscreenCanvas, { effect, light = PRESETS[effect] }
   const [w, h] = [c.width, c.height];
   const p = g.getImageData(0, 0, w, h);
   let seed = 7;
-  const { gain, noise, flare, haze, at } = light;
+  const { gain, noise, flare, haze, at, boost = 1, smooth = 0 } = light;
   for (let i = 0; i < p.data.length; i += 4) {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
     const n = ((seed / 0x7fffffff) * 2 - 1) * noise;
-    for (let j = 0; j < 3; j++) p.data[i + j] = p.data[i + j]! * gain + n;
+    for (let j = 0; j < 3; j++) p.data[i + j] = (p.data[i + j]! * gain + n) * boost;
   }
   g.putImageData(p, 0, 0);
   if (flare) {
@@ -90,6 +90,13 @@ export function badLight(c: OffscreenCanvas, { effect, light = PRESETS[effect] }
     l.addColorStop(1, `rgba(255,250,235,${haze})`);
     g.fillStyle = l;
     g.fillRect(0, 0, w, h);
+  }
+  if (smooth) {
+    const sharp = new OffscreenCanvas(w, h);
+    sharp.getContext('2d')!.drawImage(c, 0, 0);
+    g.filter = `blur(${smooth}px)`;
+    g.drawImage(sharp, 0, 0);
+    g.filter = 'none';
   }
 }
 
@@ -221,14 +228,18 @@ function two(a: OffscreenCanvas, ta: Truth, b: OffscreenCanvas, tb: Truth, k: Ca
   return [first, other];
 }
 
-export async function run(url: string, t: Truth, k: Case, next?: { url: string; t: Truth }) {
+/** `taken`: as the client does it, so a picture refused for its light isn't looked at any further. */
+export async function run(url: string, t: Truth, k: Case, next?: { url: string; t: Truth }, taken = false) {
   const people = k.second ? two(await load(url), t, await load(next!.url), next!.t, k) : [frame(await load(url), t, k)];
   const f = people[0]!;
   const t0 = performance.now();
-  const areas = await findAreas(f.frame, d);
+  const refused = tooDark(f.frame);
+  const areas = refused && taken ? [] : await findAreas(f.frame, d);
   const ms = performance.now() - t0;
-  const refused = tooDark(f.frame, findPeople(f.frame, d));
-  return { areas, people: people.map(({ face, points, behind }) => ({ face, points, behind })), ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
+  // what lies outside the picture isn't in it
+  const { width: w, height: h } = f.frame;
+  const visible = people.map(({ face, points, behind }) => ({ face: clampBox(face, w, h), points: points.filter((_, i) => { const j = i - (i % 2); return points[j]! >= 0 && points[j]! < w && points[j + 1]! >= 0 && points[j + 1]! < h; }), behind })).filter((p) => p.face.w > 0 && p.face.h > 0);
+  return { areas, people: refused && taken ? [] : visible, ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
 }
 
 export { d as detectors };
