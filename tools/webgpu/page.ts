@@ -15,10 +15,12 @@ import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMateria
 import { skinHead } from '../../src/body';
 import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
+import { blobMaterial } from '../../src/blob-shadow';
+import { heatMaterial } from '../../src/scenedebug/heat';
 import { clothGrime, fillMasks, grimy, layerUniforms, NO_LAYERS, setSkinLayers } from '../../src/layers';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown'; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat'; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -254,6 +256,40 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strand
   return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * (long ? 3.2 : 2.3), box, hair: hair as NonNullable<typeof hair>, scalp: cards[0]! };
 }
 
+/** the floor shadows as legs.ts and props.ts draw them, on a light floor */
+function shadowScene() {
+  const scene = new THREE.Scene();
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4, 4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb9aea4 }));
+  floor.position.y = -0.001;
+  scene.add(floor);
+  const targets = ([[-0.3, 0.26, 0.46, 0.85, 1.6], [0.35, 0.7, 0.6, 0.75, 1.4]] as const).map(([x, wide, deep, dark, power]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), blobMaterial(dark, power));
+    m.position.x = x;
+    scene.add(m);
+    return m;
+  });
+  const model = new THREE.Group().add(...scene.children);
+  model.rotation.x = 0.7; // tipped to the camera, which looks level
+  model.updateMatrixWorld(true);
+  return { model: model as THREE.Object3D, targets, box: new THREE.Box3().setFromObject(model), at: new THREE.Vector3(), dist: 3.2 };
+}
+
+/** the pull editor's heat map over the head, as if every vertex had moved by its height */
+async function heatScene() {
+  const s = await skinScene('low', 'clay');
+  const head = s.targets[0]!;
+  const p = head.geometry.getAttribute('position');
+  head.geometry.computeBoundingBox();
+  const box = head.geometry.boundingBox!;
+  head.geometry.setAttribute('pullHeat', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => (8 * (p.getY(i) - box.min.y)) / (box.max.y - box.min.y)), 1));
+  const over = new THREE.Mesh(head.geometry, heatMaterial(6));
+  over.morphTargetInfluences = head.morphTargetInfluences;
+  over.morphTargetDictionary = head.morphTargetDictionary;
+  over.renderOrder = 5;
+  head.add(over);
+  return { ...s, targets: [over], under: head };
+}
+
 async function renderer(backend: Backend) {
   if (backend === 'webgl') return new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   const r = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: backend === 'webgpu-gl' });
@@ -274,7 +310,7 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
+  const s = c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
     : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view, c.greasy);
   if (c.plain)
     for (const m of s.targets) {
@@ -285,6 +321,7 @@ async function run(c: Case) {
   if (gpu && c.port && !c.plain) {
     // the hair views show other hair passes too, which only draw at all with their shaders
     const port = new Set<THREE.Mesh>(s.targets);
+    if ('under' in s) port.add(s.under as THREE.Mesh);
     if ('hair' in s) s.model.traverse((o) => void ((o as THREE.Mesh).isMesh && o.userData.hairEdge && port.add(o as THREE.Mesh)));
     for (const m of port) m.material = nodeMaterial(m.material as THREE.Material);
   }

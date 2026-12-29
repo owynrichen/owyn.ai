@@ -1,6 +1,7 @@
 // The legs under him (docs/art/body-spec.md, section 17): the body skeleton's hips and legs (src/rig.ts), how he stands
 // (weight from leg to leg, small steps and heel lifts, the feet planted otherwise), and the shadow under his shoes.
 // Positions are world metres with the head at rest.
+import { blobMaterial } from './blob-shadow';
 import * as THREE from 'three';
 import { bone, shortBone } from './rig';
 
@@ -195,13 +196,7 @@ export class LegRig {
     const blob = (x: number, z: number, wide: number, deep: number, dark: number) => {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2),
-        new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          uniforms: { dark: { value: dark } },
-          vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: 'uniform float dark; varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.0, 0.0, 0.0, dark * pow(max(1.0 - d, 0.0), 1.6)); }',
-        }),
+        blobMaterial(dark, 1.6),
       );
       m.name = 'contact-shadow';
       m.position.set(x, y, z);

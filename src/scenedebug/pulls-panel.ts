@@ -1,6 +1,7 @@
 // The scene editor's "Face pulls": the head's shape keys drawn as bones would be (a ball where each pulls, an arrow for
 // which way and how far), live, and changed by dragging or with sliders. The maths and the saving are in
 // src/facepulls.ts. See docs/architecture/client.md "Face pulls".
+import { heatMaterial } from './heat';
 import * as THREE from 'three';
 import { LIMITS, NO_PULL, PULL_GROUPS, type Handle, type HeadPulls, type Pull } from '../facepulls';
 import { PresetStore, UNSAVED, type Preset } from '../pullpresets';
@@ -160,17 +161,7 @@ export class PullsPanel {
       const { head } = this.pulls;
       const g = head.geometry;
       if (!g.getAttribute('pullHeat')) g.setAttribute('pullHeat', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1).setUsage(THREE.DynamicDrawUsage));
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-      mat.onBeforeCompile = (sh) => {
-        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float pullHeat;\nvarying float vHeat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHeat = pullHeat;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHeat;').replace(
-          '#include <color_fragment>',
-          `float t = clamp(vHeat / ${HOT.toFixed(1)}, 0.0, 1.0);
-diffuseColor.rgb = clamp(vec3(3.0 * t - 1.0, 1.5 - abs(3.0 * t - 1.5), 2.0 - 3.0 * t), 0.0, 1.0);
-diffuseColor.a = 0.7 * smoothstep(0.1, 1.0, vHeat);`,
-        );
-      };
-      mat.customProgramCacheKey = () => 'owyn-pull-heat';
+      const mat = heatMaterial(HOT);
       const m = new THREE.Mesh(g, mat);
       m.name = 'pull-heat';
       m.morphTargetInfluences = head.morphTargetInfluences;

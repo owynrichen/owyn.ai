@@ -1,6 +1,7 @@
 // The things he touches or stands at (docs/art/scene-poses.md): drawn sharp with him, in front of the blurred room, lit by the
 // scene's lights. Built from code, so there is nothing to download. Sizes are scene metres (0.9 of life, as he is), y up from
 // the floor, +z toward the viewer.
+import { blobMaterial } from './blob-shadow';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -71,13 +72,7 @@ const lathe = (profile: Array<[number, number]>, sides = 32) => new THREE.LatheG
 function shadow(group: THREE.Group, wide: number, deep: number, dark = 0.75) {
   const m = new THREE.Mesh(
     new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2),
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { dark: { value: dark } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform float dark; varying vec2 vUv; void main() { float d = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(0.0, 0.0, 0.0, dark * pow(max(1.0 - d, 0.0), 1.4)); }',
-    }),
+    blobMaterial(dark, 1.4),
   );
   m.position.y = 0.003;
   m.renderOrder = -1;

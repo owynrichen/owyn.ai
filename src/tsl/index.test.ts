@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
+import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, type MeshBasicNodeMaterial } from 'three/webgpu';
 import { float, vec3 } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { makeBeardShells } from '../beard';
 import { makeWigCap, setupHair } from '../hair';
 import { clothGrime, fillMasks, grimy, layerUniforms } from '../layers';
+import { blobMaterial } from '../blob-shadow';
+import { heatMaterial } from '../scenedebug/heat';
 import { makeOralMaterial } from '../oral';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { strandMesh } from '../strands';
@@ -259,6 +261,26 @@ describe('node materials', () => {
     fillMasks(uniforms, { x: 28, y: -66, z: 0 });
     expect(refresh(m.roughnessNode)).toContain(uniforms.layerGrime.value);
     vi.restoreAllMocks();
+  });
+
+  it('ports the floor shadows and the heat map', () => {
+    const shadow = blobMaterial(0.85, 1.6);
+    const n = nodeMaterial(shadow) as MeshBasicNodeMaterial;
+    expect(n.isMeshBasicNodeMaterial && n.transparent && !n.depthWrite).toBe(true);
+    // the legs fade it as a foot lifts
+    const dark = n.opacityNode as unknown as { traverse(f: (c: { updateType: string; value: unknown; update(f: object): void }) => void): void };
+    shadow.uniforms.dark!.value = 0.2;
+    const values: unknown[] = [];
+    dark.traverse((c) => {
+      if (c.updateType !== 'render') return;
+      c.update({});
+      values.push(c.value);
+    });
+    expect(values).toContain(0.2);
+
+    const heat = nodeMaterial(heatMaterial(6)) as MeshBasicNodeMaterial;
+    expect(heat.isMeshBasicNodeMaterial && heat.polygonOffset && !heat.toneMapped).toBe(true);
+    expect(heat.colorNode && heat.opacityNode).toBeTruthy();
   });
 
   it('marks every twin so that a still mesh gets its uniforms refreshed', () => {
