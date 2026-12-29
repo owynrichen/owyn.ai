@@ -1064,7 +1064,7 @@ patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in 
 the parity tool does, so the visitor's bundle is unchanged.
 
 `nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`, `grime`, `blob`, `pullHeat`), so both paths choose materials the same way. Custom lighting is
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`, `grime`, `blob`, `pullHeat`, `roomPatch`, `roomBlur`), so both paths choose materials the same way. Custom lighting is
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
@@ -1088,7 +1088,8 @@ resets `defines`, so `setupHair` copies the core's over (without them the fringe
 | beard strands and their undercoat, brow and lash strands (`strands.ts`, drawn for `brows.ts` too) | ported |
 | paint, soot, sweat and cloth grime (`layers.ts`, `tsl/layers.ts`); grease, paint and shaving on the hair (with each hair material) | ported |
 | floor shadows under feet and props (`blob-shadow.ts`), the pull editor's heat map (`scenedebug/heat.ts`); `tsl/flat.ts` | ported |
-| rooms, fire, show, camera environment (owyn-9ah.131.2 to .4) | not yet |
+| rooms: firelight and spot pools on the set, lens blur, heat shimmer (`scenedebug/roomview.ts`, `show.ts`; `tsl/room.ts`) | ported |
+| fire, show, camera environment (owyn-9ah.131.3 and .4) | not yet |
 | `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
 
 **Parity** (`npx tsx tools/webgpu/parity.ts`): each ported material in Chrome on the dev Mac, `WebGLRenderer` against
@@ -1170,8 +1171,19 @@ the WebGPU backend; side by side they look alike. "Held constant" is both render
 | greasy hair, painted beard strands | 3.03 / 3.04 | 0.04 / 0.05 | 0.88 / 0.84 |
 
 **Floor shadows are paler on WebGPU**, because it blends in linear light: 15 levels mean difference on both backends.
-Today's picture re-blended that way predicts WebGPU's to 2 levels. The heat map (a debug tool) differs by 15 for the
-same reason. Whether to compensate is decided with the switch (owyn-9ah.132).
+Today's picture re-blended that way predicts WebGPU's to 2 levels. The heat map (a debug tool) differs by 15, from
+blending and tone mapping. Whether to compensate is decided with the switch (owyn-9ah.132).
+
+**Room backgrounds are darker and more saturated on WebGPU.** WebGL leaves a background picture as it is; `WebGPURenderer`
+tone-maps the whole frame, the background with it. The shaders match (tone mapping off in both):
+
+| Room (mean difference, WebGPU) | As on screen | Tone mapping off |
+| --- | --- | --- |
+| bridge: firelight, blur, heat shimmer | 14 | 0.8 |
+| circus: spot pools, blur | 11 | 0.8 |
+
+With the firelight and shimmer turned up far enough to measure, the port differs by 0.8, and by 6.6 without them. The
+switch has to keep the background out of the tone mapping (owyn-9ah.132).
 
 **Random strands land elsewhere on WebGPU.** The shaders draw per-strand randomness from `fract(sin(n) * 43758)`, which
 the WebGPU backend evaluates differently (the WebGL2 backend matches today's). Curls, locks and card cuts scatter

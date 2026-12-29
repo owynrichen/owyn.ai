@@ -16,11 +16,13 @@ import { skinHead } from '../../src/body';
 import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 import { blobMaterial } from '../../src/blob-shadow';
+import { loadModel, RoomView } from '../../src/scenedebug/roomview';
+import { ROOMS } from '../../src/scenedebug/rooms';
 import { heatMaterial } from '../../src/scenedebug/heat';
 import { clothGrime, fillMasks, grimy, layerUniforms, NO_LAYERS, setSkinLayers } from '../../src/layers';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat'; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat' | 'room'; /** the room's name */ room?: string; /** firelight and heat shimmer far stronger than the page's, to measure them */ strong?: boolean; /** no tone mapping on either renderer */ linear?: boolean; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -290,6 +292,32 @@ async function heatScene() {
   return { ...s, targets: [over], under: head };
 }
 
+/** a room as the page draws it: its set blurred into the background (the fire and show's own shaders left out) */
+async function roomScene(id: string, strong?: boolean) {
+  const room = ROOMS[id]!;
+  const view = new RoomView(await loadModel(id), room.blur, undefined, room.fire as [number, number, number] | undefined, room.show, room.floor);
+  const inner = view as unknown as { quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; glow: { value: number }; fire: { group: THREE.Group } | null; show: { group: THREE.Group } | null };
+  // still there to drive the heat shimmer and the spots, just not drawn
+  if (inner.fire) inner.fire.group.visible = false;
+  if (inner.show) inner.show.group.visible = false;
+  if (strong) {
+    // held against render()'s own values; the port shares both objects
+    const hold = (o: { value: unknown }, v: number) => Object.defineProperty(o, 'value', { get: () => v, set: () => {} });
+    hold(inner.glow, 3);
+    hold(inner.quad.material.uniforms.bend!, 0.02);
+  }
+  const port = () => {
+    const set = nodeMaterial(view.material);
+    view.scene.traverse((o) => void ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === view.material && ((o as THREE.Mesh).material = set)));
+    inner.quad.material = nodeMaterial(inner.quad.material) as THREE.ShaderMaterial;
+  };
+  const eye = new THREE.Vector3();
+  return {
+    model: new THREE.Group() as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), at: eye, dist: 0.7, port,
+    draw: (r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => view.render(r, scene, camera, eye, 2.3),
+  };
+}
+
 async function renderer(backend: Backend) {
   if (backend === 'webgl') return new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   const r = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: backend === 'webgpu-gl' });
@@ -310,7 +338,7 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
+  const s = c.view === 'room' ? await roomScene(c.room!, c.strong) : c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
     : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view, c.greasy);
   if (c.plain)
     for (const m of s.targets) {
@@ -325,6 +353,8 @@ async function run(c: Case) {
     if ('hair' in s) s.model.traverse((o) => void ((o as THREE.Mesh).isMesh && o.userData.hairEdge && port.add(o as THREE.Mesh)));
     for (const m of port) m.material = nodeMaterial(m.material as THREE.Material);
   }
+  if (c.linear) r.toneMapping = THREE.NoToneMapping;
+  if (gpu && c.port && !c.plain && 'port' in s && typeof s.port === 'function') s.port();
   scene.add(s.model);
   lighting.fitShadow(s.box);
   lighting.setShadows(TIER_FEATURES[c.tier].shadow, c.tier === 'high' ? 1024 : 512);
@@ -338,8 +368,13 @@ async function run(c: Case) {
   const yaw = hair ? 30 : 0;
   aim(yaw);
   await new Promise((done) => setTimeout(done, 400));
-  const shot = () => {
+  let drawn = true;
+  const render = () => {
+    if (drawn && 'draw' in s && typeof s.draw === 'function') s.draw(r, scene, camera);
     r.render(scene, camera);
+  };
+  const shot = () => {
+    render();
     return r.domElement.toDataURL('image/png');
   };
   shot();
@@ -348,7 +383,11 @@ async function run(c: Case) {
   // (the edge passes are hidden below the high tiers: leave them so)
   const visible = s.targets.map((m) => m.visible);
   for (const m of s.targets) m.visible = false;
+  // a room is the background: without it, nothing
+  const background = scene.background;
+  if ('draw' in s) [drawn, scene.background] = [false, null];
   const without = shot();
+  [drawn, scene.background] = [true, background];
   s.targets.forEach((m, i) => (m.visible = visible[i]!));
   // shimmer: a slow orbit (0.5° a frame) or the hair in a steady fan (30 fps)
   const frames: Array<{ image: string; without?: string }> = [];
@@ -385,7 +424,7 @@ async function run(c: Case) {
   };
   await sync();
   const t0 = performance.now();
-  for (let i = 0; i < N; i++) r.render(scene, camera);
+  for (let i = 0; i < N; i++) render();
   await sync();
   const ms = (performance.now() - t0) / N;
   r.dispose();

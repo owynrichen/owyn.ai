@@ -53,6 +53,11 @@ const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
   { name: 'overlay: greasy, painted beard', view: 'strands', tier: 'high', greasy: true },
   { name: 'floor shadows', view: 'shadow', tier: 'high' },
   { name: 'pull heat', view: 'heat', tier: 'low' },
+  { name: 'room: firelight, blur, heat', view: 'room', room: 'bridge', tier: 'high' },
+  { name: 'room: spot pools, blur', view: 'room', room: 'circus', tier: 'high' },
+  { name: 'room: firelight, blur, heat, no tone mapping', view: 'room', room: 'bridge', tier: 'high', linear: true },
+  { name: 'room: spot pools, blur, no tone mapping', view: 'room', room: 'circus', tier: 'high', linear: true },
+  { name: 'room: strong firelight and heat, no tone mapping', view: 'room', room: 'bridge', tier: 'high', linear: true, strong: true },
   { name: 'eyes', view: 'eyes', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'low' },
   { name: 'teeth+tongue', view: 'mouth', tier: 'high' },
@@ -84,7 +89,7 @@ try {
       return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames, dist: got.dist };
     };
     // without their patch the strands and undercoat are no picture at all: no floor and no stock row for them
-    const bare = !['strands', 'brows', 'undercoat', 'long', 'wig', 'clown', 'shadow', 'heat'].includes(c.view);
+    const bare = !['strands', 'brows', 'undercoat', 'long', 'wig', 'clown', 'shadow', 'heat', 'room'].includes(c.view);
     if (['hair', 'beard', 'strands', 'brows', 'long', 'wig', 'clown'].includes(c.view))
       for (const seq of c.view === 'beard' ? (['orbit'] as const) : (['orbit', 'wind'] as const))
         for (const [label, backend] of [['webgl (today)', 'webgl'], ['webgpu', 'webgpu']] as const) {

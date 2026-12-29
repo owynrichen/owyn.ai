@@ -13,6 +13,7 @@ export function blobTwin(m: THREE.ShaderMaterial) {
   const d = (length((uv() as N).sub(0.5)) as N).mul(2) as N;
   out.colorNode = vec3(0) as N;
   out.opacityNode = dark.mul(pow(max(float(1).sub(d), 0), m.userData.blob as number)) as N;
+  Object.assign(out, { uniforms: m.uniforms }); // the legs write to the mesh's material
   return out;
 }
 

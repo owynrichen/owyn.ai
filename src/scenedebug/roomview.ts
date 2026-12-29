@@ -9,6 +9,11 @@ import { Fire, flicker } from './fire';
 import { roomUrl } from './rooms';
 import { Show } from './show';
 
+/** what the set's material does besides showing its picture, for the node material (src/tsl/room.ts) */
+export type RoomPatch =
+  | { glow: { value: number }; eyeAt: THREE.Vector3; fireAt: THREE.Vector3 }
+  | { spotFrom: THREE.Vector3[]; spotAlong: THREE.Vector3[]; spotColour: THREE.Color[] };
+
 export type RoomModel = { scene: THREE.Object3D; atlas: THREE.Texture };
 
 export async function loadModel(id: string): Promise<RoomModel> {
@@ -86,6 +91,7 @@ export class RoomView {
         this.scene.add(this.fire.group);
       }
       // the baked firelight flickers with the fire, the more the nearer a surface is to it
+      this.material.userData.roomPatch = { glow: this.glow, eyeAt: this.scene.position, fireAt: new THREE.Vector3(...fire) } satisfies RoomPatch;
       this.material.onBeforeCompile = (shader) => {
         shader.uniforms.glow = this.glow;
         shader.uniforms.eyeAt = { value: this.scene.position };
@@ -101,7 +107,7 @@ export class RoomView {
     }
     this.quad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
-      new THREE.ShaderMaterial({ uniforms: { map: { value: this.sharp.texture }, radius: { value: new THREE.Vector2() }, heat: { value: new THREE.Vector4() }, bend: { value: 0 }, time: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BLUR, depthTest: false, depthWrite: false }),
+      new THREE.ShaderMaterial({ uniforms: { map: { value: this.sharp.texture }, radius: { value: new THREE.Vector2() }, heat: { value: new THREE.Vector4() }, bend: { value: 0 }, time: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BLUR, depthTest: false, depthWrite: false, userData: { roomBlur: true } }),
     );
   }
 

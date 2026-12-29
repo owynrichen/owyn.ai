@@ -2,8 +2,8 @@
 // `nodeMaterial()` takes a material as the WebGL path built it and reads the tags the patch left in its userData, so the
 // two paths share how materials are chosen and what feeds their uniforms. Ported: AO bake, eyes, teeth/gums/tongue,
 // garment weave, skin, hair cards, wig cap, beard shells, beard, brow and lash strands, undercoat, long hair and wigs.
-// paint and grime overlays, floor shadows and the pull editor's heat map. Not yet (lost under WebGPURenderer): the
-// other plain ShaderMaterials (rooms, fire, show, camera environment).
+// paint and grime overlays, floor shadows, the pull editor's heat map and the rooms. Not yet (lost under
+// WebGPURenderer): the other plain ShaderMaterials (fire, show, camera environment).
 import type * as THREE from 'three';
 import { attribute, float, mix } from 'three/tsl';
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
@@ -16,6 +16,7 @@ import { grimeNodes } from './layers';
 import { longHairShading } from './longhair';
 import { OwynLighting, type N, type Shading } from './lighting';
 import { oralShading } from './oral';
+import { blurTwin, roomTwin } from './room';
 import { skinShading } from './skin';
 import { strandShading, undercoatNodes } from './strands';
 
@@ -25,6 +26,8 @@ export function nodeMaterial(m: THREE.Material): THREE.Material {
   // unlit, with nothing of the material they stand in for to keep
   if (m.userData.blob !== undefined) return blobTwin(m as THREE.ShaderMaterial);
   if (m.userData.pullHeat !== undefined) return heatTwin(m as THREE.MeshBasicMaterial);
+  if (m.userData.roomBlur) return blurTwin(m as THREE.ShaderMaterial);
+  if (m.userData.roomPatch) return roomTwin(m as THREE.MeshBasicMaterial, m.userData.roomPatch);
   const physical = !!(m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial;
   if (aoDirect === undefined && !eye && !oral && !fabric && !skin && !hair && !beardShells && !wigCap && !strands && !undercoat && !longHair && !grime) return m; // the renderer converts it as it is
   const out = physical ? new MeshPhysicalNodeMaterial() : new MeshStandardNodeMaterial();

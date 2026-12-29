@@ -3,6 +3,7 @@
 // the blur; no three.js lights. Nothing flashes more than CHASE_HZ times a second (WCAG 2.3.1 allows 3), and with reduced
 // motion all of it holds still. See docs/architecture/client.md "Rooms".
 import * as THREE from 'three';
+import type { RoomPatch } from './roomview';
 
 /** how often a bulb comes round to full, per second */
 export const CHASE_HZ = 1.2;
@@ -161,10 +162,13 @@ export class Show {
   /** the spots' pools of colour on the set's own material (the baked picture, brightened where they point) */
   tint(material: THREE.MeshBasicMaterial) {
     const n = SPOTS.length;
+    const spotColour = SPOTS.map((s) => new THREE.Color(s.colour));
+    // replaces the firelight's patch, as the line below does
+    material.userData.roomPatch = { spotFrom: this.from, spotAlong: this.along, spotColour } satisfies RoomPatch;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.spotFrom = { value: this.from };
       shader.uniforms.spotAlong = { value: this.along };
-      shader.uniforms.spotColour = { value: SPOTS.map((s) => new THREE.Color(s.colour)) };
+      shader.uniforms.spotColour = { value: spotColour };
       shader.vertexShader = `varying vec3 vAt;\n${shader.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz;');
       shader.fragmentShader = `uniform vec3 spotFrom[${n}];\nuniform vec3 spotAlong[${n}];\nuniform vec3 spotColour[${n}];\nvarying vec3 vAt;\n${shader.fragmentShader}`.replace(
         '#include <map_fragment>',

@@ -8,6 +8,7 @@ import { clothGrime, fillMasks, grimy, layerUniforms } from '../layers';
 import { blobMaterial } from '../blob-shadow';
 import { heatMaterial } from '../scenedebug/heat';
 import { makeOralMaterial } from '../oral';
+import { RoomView } from '../scenedebug/roomview';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { strandMesh } from '../strands';
 import { fabric } from '../wear';
@@ -267,6 +268,7 @@ describe('node materials', () => {
     const shadow = blobMaterial(0.85, 1.6);
     const n = nodeMaterial(shadow) as MeshBasicNodeMaterial;
     expect(n.isMeshBasicNodeMaterial && n.transparent && !n.depthWrite).toBe(true);
+    expect((n as unknown as THREE.ShaderMaterial).uniforms).toBe(shadow.uniforms);
     // the legs fade it as a foot lifts
     const dark = n.opacityNode as unknown as { traverse(f: (c: { updateType: string; value: unknown; update(f: object): void }) => void): void };
     shadow.uniforms.dark!.value = 0.2;
@@ -281,6 +283,33 @@ describe('node materials', () => {
     const heat = nodeMaterial(heatMaterial(6)) as MeshBasicNodeMaterial;
     expect(heat.isMeshBasicNodeMaterial && heat.polygonOffset && !heat.toneMapped).toBe(true);
     expect(heat.colorNode && heat.opacityNode).toBeTruthy();
+  });
+
+  it('ports the rooms: firelight or spot pools on the set, and the lens blur', () => {
+    type Node = { updateType: string; value: unknown; update(f: object): void; traverse(f: (n: Node) => void): void };
+    const model = () => ({ scene: new THREE.Group().add(new THREE.Mesh(new THREE.PlaneGeometry())), atlas: new THREE.Texture() });
+    const fake = { object: {}, geometry: { hasAttribute: () => false, morphAttributes: {} }, isOpaque: () => true };
+    for (const show of [false, true]) {
+      const view = new RoomView(model(), 0.25, undefined, [0, -1, -2], show, -1.2, false);
+      const set = nodeMaterial(view.material) as MeshBasicNodeMaterial;
+      expect(set).not.toBe(view.material);
+      expect(set.map).toBe(view.material.map);
+      const colour = set as unknown as { setupDiffuseColor(b: unknown): void };
+      expect(() => colour.setupDiffuseColor(fake)).not.toThrow();
+
+      const quad = (view as unknown as { quad: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> }).quad;
+      const blur = nodeMaterial(quad.material) as MeshBasicNodeMaterial;
+      // the room keeps writing to the quad's material
+      expect((blur as unknown as THREE.ShaderMaterial).uniforms).toBe(quad.material.uniforms);
+      quad.material.uniforms.time!.value = 4.5;
+      const values: unknown[] = [];
+      (blur.colorNode as unknown as Node).traverse((c) => {
+        if (c.updateType !== 'render') return;
+        c.update({});
+        values.push(c.value);
+      });
+      expect(values).toContain(4.5);
+    }
   });
 
   it('marks every twin so that a still mesh gets its uniforms refreshed', () => {
