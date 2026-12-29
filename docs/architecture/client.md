@@ -563,14 +563,16 @@ same in every pose.
 
 | Field | Does |
 | --- | --- |
-| `turn`, `pitch`, `roll` | the trunk, about the neck, under a head that keeps facing the visitor |
+| `clip` | the clips under it and how much of them ([motion from clips](#motion-from-clips-srcmotionts-srcclipsts-srcrigts)) |
+| `turn`, `pitch`, `roll` | the whole body, leaning, about the neck, under a head that keeps facing the visitor |
 | `spine`, `hips` | the chest turned, pitched and rolled against the hips; the hips moved, tipped and turned over the feet |
 | `shift`, `life` | how much his weight shifts with planted feet (0 seated, else 0.6), and how much the trunk moves by itself (1) |
 | `nod`, `tip` | added to the head |
-| `feet` | planted where given instead of the weight shifting (`src/legs.ts`) |
-| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. Seated, the hems of shirts, jackets and the state coat's skirts are weighted to his thighs (`src/seat.ts`; `bust` leaves them) |
+| `feet` | planted where given; without, they stand as the clip has them and step now and then (`src/legs.ts`). With `toe` a foot hangs in the air (a crossed leg), its `knee` pointing where told, and bobs a little |
+| `seated` | he sits: no weight shifts, and his hems lie over his lap |
+| `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. With `seated`, the hems of shirts, jackets and the state coat's skirts are weighted to his thighs (`src/seat.ts`; `bust` leaves them) |
 | `listen` | degrees he leans forward while the visitor talks |
-| `rests` | pairs of hand places (the file's `hands`), changed every 18-43 s; a place's `on` says what the hand stays with: the `set`, his `hips`, `loose`, else his chest |
+| `rests` | pairs of hand places (the file's `hands`, or `clip`: as the clip has that hand), changed every 18-43 s; a place with a `contact` is counted from that point of a prop, and its elbow rests on the one `lean` names (`placed`); a place's `on` says what the hand stays with: the `set`, his `hips`, `loose`, else his chest |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
 | `props`, `rub` | contact props (`src/props.ts`, built from code: the bridge's drum with its fire, the royal throne, the study's armchair, the music studio's stool and mixing desk, the painter's easel, and his plane, loaded from `public/scenes/props/plane.glb`); a prop with `hand` follows that hand's joints (the brush runs through the closed hand, the palette is fitted under the thumb and over the fingers) and its `grip` holds those fingers curled through any gesture; props name [contact points](../art/scene-poses.md#props-and-contact-points-as-built-owyn-wkk68) for the pose, sharp on the pose's floor, shown wider than `bust` (the plane, which was part of the set, in `bust` too); `rub` warms his hands |
@@ -594,7 +596,7 @@ The arms move when the [framing](#framing) is wider than `bust`; in `bust` they 
   The clavicle rises and reaches with the arm ([body spec](../art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)).
   Two-bone IK places the wrist, the elbow hanging down, out and back, as far out as the pose's `flare` says (wide for open
   gestures, so the arms don't look stuck to his sides); the hand's direction and palm are set with the forearm
-  taking part of the twist, and the wrist takes only part of the bend asked for (never more than about 35 degrees). Fingers curl from named hand shapes. Hands and elbows are kept in front
+  taking part of the twist, and the wrist takes only part of the bend asked for (never more than about 35 degrees, or 70 pressed on a prop). Fingers curl from named hand shapes. Hands and elbows are kept in front
   of the trunk (a depth map of the shirt, with room for clothes) and the two wrists apart.
 - **`Gestures`** (`src/gesture.ts`): pure, with randomness injected. It reads the same viseme track the mouth plays
   (`SpeechPlayer.speech()`; it runs ahead of the sound) and cuts it into phrases at pauses, with their stressed syllables.
@@ -602,36 +604,57 @@ The arms move when the [framing](#framing) is wider than `bust`; in `bust` they 
   The reply's text (`reply.text.delta`, matched to the track by counting syllables) suggests the kind: counting on fingers for
   lists, a shrug for not knowing, a hand to the chest for "I", out to the visitor for "you", weighing for "but", a wave for a
   greeting; otherwise offers, open palms, beats, chops and pinches. Never the same twice in a row.
-- Poses are followed with critically damped springs. While the visitor talks the hands come together and stay still;
-  between turns they rest, now and then differently. Fillers get no gestures. **Reduced motion:** the hands stay clasped.
+- Poses are followed with critically damped springs. While the visitor talks the hands stay where they rest;
+  between turns they rest, now and then differently. A stressed syllable also dips the chest and shoulders (`accent`). Fillers get no gestures. **Reduced motion:** the hands stay clasped.
   `setPose` (tests) keeps them still.
 - No protocol change: everything comes from messages the client already gets.
 
 `?debug=1` shows the gesture (`hands …`) and exposes it (`__owynGestures.force = { gesture: 'count', count: 2 }`).
 Clay pictures and videos: `npx tsx tools/body/gestures.ts <dev server> <folder> [name | video]`.
 
-### Skeleton and clips (`src/rig.ts`, `src/clips.ts`)
+### Motion from clips (`src/motion.ts`, `src/clips.ts`, `src/rig.ts`)
 
-The body has one skeleton with Mixamo's names and hierarchy (`mixamorig:Hips`, `Spine`, `Spine1`, `Spine2`, `Neck`,
-`Head`, shoulders, arms, hands with three joints per finger, legs and toes), so clips and libraries made for that rig find
-their bones. The code calls them by short names (`upperarmL`); `src/rig.ts` holds the table.
+Quaternius's CC0 clips are the base of how he stands, sits and talks (owyn-wkk.67); weight, breath, gestures, gaze and
+lip-sync are laid over them.
 
-`?clip=<name>` (Advanced setting, off by default) plays `public/anims/<name>.glb`, or `<name>.fbx`, under the gestures when
-the framing shows the arms:
+```mermaid
+flowchart LR
+  Z[UAL1, UAL2 GLBs on the share] -->|tools/body/motion.ts: retarget| J[public/anims/motion.json]
+  J --> L[MotionLayer: idle clip, over to the talking clip while he speaks]
+  P[config/poses.json: clip, spine, hips, feet, hands] --> L
+  L -->|pelvis, spine attitudes| T[TorsoRig + TrunkLife]
+  L -->|collarbones| A[ArmRig]
+  L -->|wrists, elbows, fingers| G[Gestures] --> A
+  C[contact points of the props] --> G
+  T --> A
+```
 
+- **The file** holds eight clips (`stand`, `talk`, `sit`, `sit-talk`, `torch`, `rail`, `fold`, `phone`) already on this
+  skeleton: 12 bones and the hips' path at 20 frames a second in 16-bit numbers, one set of finger curls and the feet's
+  places per clip. 44 KB, 17 KB gzipped, fetched once with the page. If it doesn't load, he moves by the rules alone.
+- **A pose's `clip`** names the silent and the talking clip and how much to take: `posture` (how the clip holds the trunk,
+  0 to 1: the library's hero stoops), `size` (how far it moves off its average), `arms` (its resting arms against hanging
+  loose), `stride` (how far apart it puts the feet).
+- **No visible loop:** clips last 1.3 to 2.9 s, so pace (0.6 to 1 times) and strength (0.7 to 1.35 times) wander, and the
+  trunk's own settling, weight shifts and breath run on other clocks.
+- **Eyes stay put:** the hips are placed so that the neck is where it is without a pose (`TorsoRig.under`), and the floor
+  under a standing man follows.
+- **Arms:** the clip's arm is read as a wrist, a hand direction and an elbow direction (`ArmRig.read`), the form gestures
+  and contacts have, so all three blend. Talking, each free hand comes and goes between its rest and the talking clip;
+  a gesture takes it over altogether.
+- **Skeleton:** Mixamo's names and hierarchy (`mixamorig:Hips`, `Spine`, ...); the code calls bones by short names
+  (`upperarmL`), and `src/rig.ts` holds the table.
 - **Retargeting** (`retarget`): each bone takes the source's turn away from its own rest, after being laid the way the
-  source's bone lies at rest (a T-pose's arm against ours hanging). Mixamo names and the Unreal-style names of Quaternius's
-  and Mesh2Motion's rigs are known. The file's first animation is used.
-- **Layering** (`ClipLayer`): the clip is the base. An arm that gestures blends from the clip to the gesture by how far the
-  gesture takes it from rest (all of it at 0.7 radians), so bends are never added twice.
-- **Arms and chest:** the clip's chest movement, against its own average, is added to the trunk's; hips and legs stay with the
-  stance, neck and head with the head. Reduced motion plays no clip.
+  source's bone lies at rest (a T-pose's arm against ours hanging). Mixamo names and Unreal-style names are known.
 
-**Dropping in a Mixamo clip:** download it from mixamo.com as FBX, "Without Skin", "In Place" where offered; put it in
+`npx tsx tools/body/motion.ts <UAL1_Standard.glb> <UAL2_Standard.glb>` writes the file again and prints each clip's
+posture in degrees; the packs are `source/anims/ual1.zip` and `ual2.zip` on the share.
+
+`?clip=<name>` (Advanced setting, off by default) plays `public/anims/<name>.glb` or `<name>.fbx` in place of the scene's
+clips. **Trying a Mixamo clip:** download it from mixamo.com as FBX, "Without Skin", "In Place" where offered; put it in
 `public/anims/` and open `?framing=waist&clip=<name>.fbx`. Adobe lets you use Mixamo clips royalty free, also
 commercially, but not hand out the files themselves: keep them out of this repository (`.gitignore` covers
-`public/anims/*.fbx`). The clips shipped here (`idle-subtle`, `idle-talking`) are CC0
-([notice](../../public/anims/NOTICE)).
+`public/anims/*.fbx`). Everything shipped there is CC0 ([notice](../../public/anims/NOTICE)).
 
 ## Gaze API
 

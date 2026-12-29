@@ -38,7 +38,26 @@ and `npx tsx tools/body/contacts.ts <dev server> <scene ...>` prints them next t
 | `plane` | `elbowL` (the wing's upper skin) |
 | `palette` | `thumbHole` |
 
-A contact is the surface: a wrist goes about 20 mm out along its normal, an elbow about 40 mm.
+A contact is the surface: a wrist goes about 20 mm out along its normal, an elbow about 40 mm. A hand place in
+`config/poses.json` names its `contact` (and `lean` for the elbow) and counts from there.
+
+## The poses (as built, owyn-wkk.67)
+
+Every pose stands on Quaternius's clips ([motion from clips](../architecture/client.md#motion-from-clips-srcmotionts-srcclipsts-srcrigts)):
+`stand` and `talk` standing, `sit` and `sit-talk` seated. The rest is adjusted from there in `config/poses.json`:
+
+| Scene | From the clip | Set by hand on top |
+| --- | --- | --- |
+| default | trunk, arms, feet | clasped hands and a hand at the pocket as other rests |
+| circus | trunk, livelier (`size` 2.2) | showman's feet, fists on the hips, open arms, bounce |
+| study | trunk, the talking hands | reclined against the back, right leg crossed over the left, both forearms on the armrests |
+| musicstudio | trunk slumped, the talking hand | leaning on the hand on the desk's rest, the other on his knee |
+| hangar | trunk, the free arm | leaning back and to his left with the elbow on the wing, ankles crossed, the front foot on its toes |
+| royal | trunk | leaning onto the hand on the throne's knob, the other fist on his hip, one foot forward |
+| bridge | trunk stooped | palms up to the fire, short of the drum; rubbing them near his chest |
+| rembrandt | trunk | palette held, the brush at rest, dabbing at the canvas or low |
+
+Which way he holds his hands: `__owynGestures.way = 1` with `?debug=1`. To pose live: `__owynStance({...})` takes an entry.
 
 ## Recommendations
 

@@ -36,7 +36,7 @@ import { loadClip, retarget, type Source } from './clips';
 import { Gestures, type GestureInput, type Rest } from './gesture';
 import { fromClip, loadMotion, MotionLayer, type Carriage, type Clips } from './motion';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
-import { LegRig, Stance, STILL, planted, withHips } from './legs';
+import { dangling, LegRig, Stance, STILL, planted, withHips } from './legs';
 import { HEAD_TIPS, STRAIGHT, TorsoRig, TrunkLife, type TrunkPose } from './torso';
 import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
 
@@ -253,6 +253,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let went: TrunkPose = STRAIGHT;
   const turnOf = new THREE.Quaternion(), tilted = new THREE.Quaternion();
   let propsYaw = 0;
+  let dangled = 0;
   // the spine between the two (src/torso.ts)
   let torso: TorsoRig | null = null;
   const trunkLife = new TrunkLife();
@@ -740,7 +741,6 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   function layClip() {
     layer = null;
     under.set(0, 0, 0);
-    gestures.still = null;
     if (!body || !torso) return;
     const own = clips && source && arms && atRest(() => {
       const bones = body!.skeleton.bones, was = bones.map((b) => b.quaternion.clone());
@@ -1036,8 +1036,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     } else if (wide) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
       const box = WIDE[wide];
-      // (seated, his feet are nearer the lens than he is: more floor under them)
-      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm - (posed?.seated ? 110 : 0) : 0)) * mm;
+      // (seated or leaning back, his feet are nearer the lens than he is: more floor under them)
+      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm - (posed?.feet?.some((f) => (f.fwd ?? 0) > 0.25) ? 110 : 0) : 0)) * mm;
       visibleW = box.width * mm;
       visibleH = Math.max(eyeMid.y + box.top * mm - bottom, visibleW / camera.aspect);
       top = bottom + visibleH;
@@ -1142,6 +1142,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         const lively = state === 'speaking';
         if (posed?.feet && !pose) {
           shift = withHips(planted(posed.feet), posed.hips);
+          if (!still) shift = dangling(shift, (dangled += dt));
           const size = posed.shift ?? (posed.seated ? 0 : 0.6);
           if (!still && size) shift = stance.lean(dt, shift, size, lively);
         } else {

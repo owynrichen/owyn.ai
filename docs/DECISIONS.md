@@ -744,3 +744,16 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   analysis, and the news tool hands headlines to the model. BBC pages can still turn up as search results.
 - 2026-12-28 — Persona: aviation identifiers (tail numbers, airport codes, waypoints) are spoken in the ICAO phonetic
   alphabet, as a pilot would ("November fife six tree Victor Whiskey", with tree, fife and niner for 3, 5 and 9). Done in the persona text, not the TTS layer.
+  alphabet, as a pilot would ("November five six three Victor Whiskey"). Done in the persona text, not the TTS layer.
+
+## 2026-12-28: Quaternius's clips are the base of the body's motion (owyn-wkk.67)
+
+- **Reverses "rules, not a clip"** of owyn-wkk.66 (Owyn, round 4): the clips carry pelvis, spine, collarbones and arms, the
+  rules go on top. Their short loops are hidden by wandering pace and strength and by the rules' own slower clocks.
+- **Our own small file, not the packs' GLBs:** 8 clips on our skeleton are 17 KB gzipped against 7.6 MB for one library, and
+  nothing is retargeted on the phone.
+- **The clip gives hands, not arm angles, to the page:** wrists and elbow directions blend with gestures and with contacts
+  on props in one IK, so a hand can stay on an armrest while the clip moves the shoulder over it.
+- **Only part of the clips' posture is taken** (`posture`): the library's hero stoops 16 to 23 degrees and stands in a
+  fighter's stride.
+- **Leaning and crossed legs are set by hand** on top: no free clip has them.

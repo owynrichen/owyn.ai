@@ -51,7 +51,7 @@ describe('TrunkLife', () => {
     const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
     const roll = (r: number) => mean(run(60, { hips: { ...STILL, roll: r } }).map((p) => p.roll));
     expect(roll(0.1) - roll(-0.1)).toBeLessThan(-0.1);
-    const hand = (y: number): HandPose => ({ at: [200, y, 100], point: [0, 0, 1], palm: [0, 1, 0], ...SHAPES.open });
+    const hand = (y: number): HandPose => ({ at: [200, y, y > -500 ? 260 : 20], point: [0, 0, 1], palm: [0, 1, 0], ...SHAPES.open });
     const yaw = (l: number, r: number) => mean(run(60, { hands: { left: hand(l), right: hand(r), shrug: 0 } }).map((p) => p.yaw));
     expect(yaw(-700, -380)).toBeGreaterThan(yaw(-380, -700) + 8 * DEG);
   });

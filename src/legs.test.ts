@@ -91,6 +91,14 @@ describe('LegRig', () => {
     expect(ball.distanceTo(joints()[7]!.clone().add(v(0, -0.085, 0.15)))).toBeLessThan(0.0025);
     expect(at(root, 'footR').y).toBeGreaterThan(joints()[7]!.y + 0.03);
   });
+  test('a crossed leg: the foot in the air where it is put, its knee the way it is told', () => {
+    const { rig, root } = lower();
+    rig.pose({ ...STILL, y: -0.4, feet: [{ ...foot, z: 0.45 }, { ...foot, x: 0.25, z: 0.6, lift: 0.15, toe: 0.3, knee: [0.05, 0.25, 0.1] }] });
+    root.updateMatrixWorld(true);
+    expect(at(root, 'footR').distanceTo(joints()[7]!.clone().add(v(0.25, 0.15, 0.6)))).toBeLessThan(0.0025);
+    expect(at(root, 'shinR').y).toBeGreaterThan(at(root, 'shinL').y);
+    expect(at(root, 'shinR').x).toBeGreaterThan(-0.05);
+  });
   test('a knee bends forwards and keeps the bone lengths', () => {
     const [h, k, a] = [v(0, 0), v(0, -0.4), v(0, -0.8)];
     const knee = solveKnee(v(0, -0.05), a, h, k);

@@ -108,6 +108,26 @@ describe('arm rig', () => {
   });
 });
 
+describe('clips and contacts', () => {
+  it('says where a clip has a hand as the gestures would, and puts it back there', () => {
+    const { rig: r } = rig(), turn = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+    const held = { clavicle: turn(0, 0, 0.05), upperarm: turn(-0.5, 0, 0.4), forearm: turn(-0.9, 0, 0), hand: turn(0, 0, 0) };
+    const hand = { ...r.read('L', held), ...SHAPES.relaxed };
+    const [left] = r.solve({ left: hand, right: hand, shrug: 0, clavicles: [held.clavicle, new THREE.Quaternion()] });
+    // (the collarbone goes a little further with the raised arm, the wrist stays)
+    expect(left!.wrist.distanceTo(new THREE.Vector3(...hand.at))).toBeLessThan(2);
+    expect(Math.hypot(...hand.pole)).toBeCloseTo(1, 5);
+  });
+
+  it('leans an elbow where it is told, as far as the arm goes', () => {
+    const { rig: r } = rig();
+    const plain = pose([200, -520, 120]).left, elbow: V = [260, -470, -120];
+    const at = (h: typeof plain) => r.solve({ left: h, right: h, shrug: 0 })[0]!.elbow.distanceTo(new THREE.Vector3(...elbow));
+    expect(at({ ...plain, elbow, leant: 1 })).toBeLessThan(at({ ...plain, flare: 0.3 }));
+    expect(at({ ...plain, elbow, leant: 1 })).toBeLessThan(60);
+  });
+});
+
 describe('helpers', () => {
   it('takes the twist about an axis out of a turn', () => {
     const axis = new THREE.Vector3(0, 1, 0);

@@ -39,7 +39,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?body=` | Upper body | bool | on | reload | advanced | Neck, shoulders and clothes under the head, in every scene. Off (?body=0) shows the head alone, and no outfit. |
 | `?framing=` | Framing | `bust` / `waist` / `knees` / `full` / `life` | auto | live | public | How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders. |
 | `?pose=` | Pose | string | auto | live | advanced | How he stands or sits, when the framing shows him: a name in config/poses.json, or off. Auto: the scene's own. |
-| `?clip=` | Animation clip | string | auto | live | advanced | A clip played under his gestures when the framing shows his arms: a file in /anims (idle-subtle, idle-talking, or a .fbx you put there). Auto: none. |
+| `?clip=` | Animation clip | string | auto | live | advanced | A clip played under his gestures in place of the scene clips: a file in /anims (idle-subtle, idle-talking, or a .fbx you put there). Auto: those of the scene. |
 | `?outfit=` | Outfit | `tshirt` / `casual` / `suit` / `suit-open` / `flight` / `bridge` / `doublet` / `royal` / `clown` | auto | live | public | What he wears; anything but the T-shirt puts the upper body in. Auto: the room's own. |
 | `?hat=` | Hat | `none` / `cap` / `headset` / `cap-headset` / `beanie` / `beret` | auto | live | public | A hat or headset; the hair under it is not drawn. Auto: the room's own. |
 | `?glasses=` | Glasses | `none` / `aviator` | auto | live | public | Sunglasses that reflect the room. Auto: the room's own. |

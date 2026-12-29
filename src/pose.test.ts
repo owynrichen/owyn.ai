@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { HANDS, POSE_DEFS, PoseLife, poseFor, UPRIGHT } from './pose';
+import motion from '../public/anims/motion.json';
+import { HANDS, placed, POSE_DEFS, PoseLife, poseFor, UPRIGHT } from './pose';
 import { planted } from './legs';
 import { Gestures } from './gesture';
 import { SHAPES } from './arms';
@@ -12,11 +13,28 @@ describe('poses', () => {
     for (const k of Object.values(HANDS)) expect(SHAPES[k.shape]).toBeDefined();
     for (const [id, p] of Object.entries(POSE_DEFS)) {
       expect(id === 'default' || id in ROOMS, id).toBe(true);
-      for (const n of (p.rests ?? []).flat()) expect(HANDS[n], `${id}: ${n}`).toBeDefined();
+      for (const n of (p.rests ?? []).flat()) if (n !== 'clip') expect(HANDS[n], `${id}: ${n}`).toBeDefined();
       for (const t of p.props ?? []) expect(PROPS[t.id], `${id}: ${t.id}`).toBeDefined();
       // the neck is tested to 25 degrees of turn against the trunk
       expect(Math.abs(p.turn ?? 0) + 2 * (p.sway ?? 0), id).toBeLessThanOrEqual(25);
     }
+  });
+
+  it('stands on clips there are, and rests hands on places its props have', () => {
+    for (const [id, p] of Object.entries(POSE_DEFS)) {
+      for (const c of [p.clip?.idle, p.clip?.talk]) expect(motion.clips, id).toHaveProperty(c!);
+      const names = new Set<string>();
+      for (const t of p.props ?? []) PROPS[t.id]!().group.traverse((o) => names.add(o.name));
+      for (const n of (p.rests ?? []).flat()) for (const c of [HANDS[n]?.contact, HANDS[n]?.lean]) if (c) expect(names, `${id}: ${n}`).toContain(`contact.${c}`);
+    }
+  });
+
+  it('counts a hand and an elbow from their contacts, mirrored for his right', () => {
+    const key = { ...HANDS['chair-arm-r']!, at: [-10, 20, 5] as [number, number, number], leanOff: [0, 40, 0] as [number, number, number] };
+    const k = placed(key, -1, (n) => (n === 'handR' ? [-300, -500, 100] : [-310, -500, -200]))!;
+    expect(k.at).toEqual([290, -480, 105]);
+    expect(k.elbow).toEqual([310, -460, -200]);
+    expect(placed(key, -1, () => null)).toBeNull();
   });
 
   it('gives a scene its own pose, else the default; the setting wins', () => {

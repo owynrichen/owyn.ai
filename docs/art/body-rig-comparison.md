@@ -15,8 +15,9 @@ he asked to compare open rigs (ActionForge, Quaternius) with his. Licences were 
 - **Two faults in the weights**, hidden or half hidden by that: a quarter of the shirt's hem was tied to the chest, and the
   muscle between neck and shoulder followed the collarbone half as much as on the CC0 body.
 - **Fixed that way:** [body spec, section 19](body-spec.md#19-the-trunk-in-motion-as-built).
-- **Clips stay a supplement.** The free idle clips are 1.6 to 3.6 s long and move the chest less than people expect of a
-  man standing for minutes. Their proportions guided the numbers; none is newly shipped.
+- **Clips were a supplement at first; since owyn-wkk.67 they are the base** (Owyn, round 4), with the rules on top:
+  [motion from clips](../architecture/client.md#motion-from-clips-srcmotionts-srcclipsts-srcrigts). The free idle clips are 1.3 to 2.9 s long and
+  move the chest less than people expect of a man standing for minutes, so they are not enough alone.
 
 ## Licences
 
@@ -84,6 +85,6 @@ turn of the chest, which is most of what makes a standing man look alive, so tho
 | **Keep the rig, fix weights, move the spine** | Fixes the cause; no download; never loops; eye contact and garments keep working | Our numbers, to tune by eye | **Done** |
 | Swap in Quaternius's body | Clean topology | Stylised, not him; new neck join, all garments again; same bones | No |
 | MPFB's 5-bone spine | Smoother deep bends | Three is enough for the 13 degrees he bends; more bones on phones | Not now |
-| CC0 clips as the base | Hand-animated | 2 to 4 s loops show in minutes; hands miss our props | As an option (`?clip=`), now moving the trunk too |
+| CC0 clips as the base | Hand-animated | 2 to 4 s loops show in minutes; hands miss our props | **Done** in owyn-wkk.67, with hands kept on the props by IK |
 | Clips of Owyn himself | His own body language | Needs his video ([body spec](body-spec.md#11-capture-instructions)) | Best later |
 | Corrective shapes | Best deep shoulder bends | One set per garment | Only if his scan's shoulders need it |

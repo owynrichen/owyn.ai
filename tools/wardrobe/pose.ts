@@ -31,6 +31,7 @@ export const BENDS: Record<string, TrunkPose> = {
   forward: { pitch: 13 * DEG, yaw: 0, roll: 0, lift: [0, 0], fwd: [0.05, 0.05] },
   back: { pitch: -8 * DEG, yaw: 0, roll: 0, lift: [0.07, 0.07], fwd: [0, 0] },
   left: { pitch: 3 * DEG, yaw: 14 * DEG, roll: 7 * DEG, lift: [0.07, 0], fwd: [0.05, -0.05] },
+  reach: { pitch: 6 * DEG, yaw: 16 * DEG, roll: -3 * DEG, lift: [-0.02, 0.13], fwd: [-0.12, 0.2] },
   right: { pitch: 3 * DEG, yaw: -14 * DEG, roll: -7 * DEG, lift: [0, 0.07], fwd: [-0.05, 0.05] },
 };
 

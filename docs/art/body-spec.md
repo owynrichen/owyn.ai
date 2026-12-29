@@ -565,3 +565,17 @@ owyn-wkk.66 (Owyn: too rigid, the whole body must move). Why, and what other rig
 - **Checked:** `tools/body/check.ts` with the chest bent (no gap at the neck, nothing through the shirt), the suit's layers and
   the hem at the ends of the range (`tools/wardrobe/build.test.ts`), `src/torso.test.ts`.
 - **Videos:** `npx tsx tools/body/idle.ts <dev server> <folder> <scene ...>`; seeded, so two builds compare.
+
+## 20. Shoulders and trunk going with the arms, as built
+
+owyn-wkk.67 (Owyn, round 4: shoulders still too rigid when the arms move; the whole body should flow more).
+
+- **The clips move the whole body** ([motion from clips](../architecture/client.md#motion-from-clips-srcmotionts-srcclipsts-srcrigts)):
+  pelvis, spine and collarbones, silent and talking. The rules of section 19 are added to it.
+- **Each arm takes its shoulder along** (`REACH`, `src/torso.ts`), on top of the collarbone's rise with the arm: a hand
+  reaching forward brings its shoulder up to 10 degrees forward and turns the chest 10 degrees after it, a raised one lifts it
+  6 degrees more, hands out wide draw both back and open the chest. The shoulder starts sooner than the chest, and the pelvis
+  goes 30 % of the way when he stands.
+- **Stressed syllables** dip the chest and shoulders by about 1.5 degrees.
+- **Between gestures** more drift, and another way of sitting or standing every 5 to 11 s.
+- A hand resting on a prop moves nothing by itself; the shoulder moves over it.

@@ -6,4 +6,13 @@ idle-subtle.glb, idle-talking.glb
   Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
   Mesh2Motion's licence file for models, rigs and animations: LICENSE-CC0.MD in the same repository.
 
+motion.json
+  From the free Standard packs of the Universal Animation Library and Universal Animation Library 2 by Quaternius:
+  Idle_Loop, Idle_Talking_Loop, Sitting_Idle_Loop, Sitting_Talking_Loop, Idle_Torch_Loop, Idle_Rail_Loop,
+  Idle_FoldArms_Loop, Idle_TalkingPhone_Loop. Changed: retargeted onto this site's skeleton, reduced to the bones it
+  moves, resampled at 20 frames a second (tools/body/motion.ts).
+  https://quaternius.itch.io/universal-animation-library
+  https://quaternius.itch.io/universal-animation-library-2
+  Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+
 Do not add Mixamo clips to this repository: Adobe's terms allow their use, not passing the files on.

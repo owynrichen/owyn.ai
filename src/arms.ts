@@ -83,6 +83,8 @@ const THICK = 20;
 const APART = 75;
 /** the most the hand bends against the forearm, radians, and how much of a smaller bend asked for is taken */
 const BEND = 0.6, EASE = 0.65;
+/** a hand put down on something bends as far as that takes */
+const PRESSED = 1.25;
 /** how far out an elbow is held when the pose doesn't say */
 const FLARE = 0.7;
 export const poleOf = (flare = FLARE): V => [flare, -0.7, -0.55];
@@ -281,8 +283,9 @@ export class ArmRig {
       const axis = low0.clone().normalize();
       const tw = twistOf(rel, axis), swing = rel.clone().multiply(tw.clone().invert());
       const angle = 2 * Math.acos(Math.min(1, Math.abs(swing.w)));
-      // a wrist stays near straight: it takes part of the bend asked for, and never more than BEND
-      if (angle > 1e-3) swing.slerp(new THREE.Quaternion(), 1 - (BEND * Math.tanh((angle * EASE) / BEND)) / angle);
+      // a wrist stays near straight: it takes part of the bend asked for, and never more than BEND (PRESSED on the set)
+      const firm = p.stays?.[0] ?? 0, most = BEND + (PRESSED - BEND) * firm, part = EASE + (1 - EASE) * firm;
+      if (angle > 1e-3) swing.slerp(new THREE.Quaternion(), 1 - (most * Math.tanh((angle * part) / most)) / angle);
       a.twist.quaternion.identity().slerp(tw, 0.6);
       a.hand.quaternion.copy(swing.multiply(tw));
       a.fingers.forEach((f, n) => {

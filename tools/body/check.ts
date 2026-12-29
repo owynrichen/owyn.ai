@@ -14,7 +14,7 @@ const [headFile = 'public/models/head.glb', bodyFile = 'public/models/body.glb']
 // (the last: the chest bent under the head too, degrees forward, to his left, his left side up)
 const POSES: Array<[name: string, turn: number, nod: number, roll: number, chest?: [number, number, number]]> = [
   ['rest', 0, 0, 0], ['turn 25', 25, 0, 0], ['turn -25', -25, 0, 0], ['nod 15', 0, 15, 0], ['up 15', 0, -15, 0], ['turn 25 nod 15', 25, 15, 0], ['turn -25 up 15', -25, -15, 0], ['roll 8', 0, 0, 8],
-  ['chest forward', 0, 0, 0, [13, 0, 0]], ['chest back', 0, 0, 0, [-8, 0, 0]], ['chest turned and tipped', 0, 5, 0, [3, 20, 6]], ['against it', 12, 0, -3, [3, -13, 6]],
+  ['chest forward', 0, 0, 0, [13, 0, 0]], ['chest back', 0, 0, 0, [-8, 0, 0]], ['reclined', 5, 5, 0, [-18, 4, -2]], ['chest turned and tipped', 0, 5, 0, [3, 20, 6]], ['against it', 12, 0, -3, [3, -13, 6]],
 ];
 
 const plain = await loadMeshes(headFile);

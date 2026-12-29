@@ -31,7 +31,8 @@ and under-eyes, owyn-259).
   in `owyn.ai-assets/review/mirror-mode/`.
 - Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,
   Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
-  Prop fixes from his 2026-12-28 notes (owyn-wkk.68: palette grip, throne, brush, contact points) wait in owyn-1yz; poses v2 is owyn-wkk.67.
+  Prop fixes from his 2026-12-28 notes (owyn-wkk.68: palette grip, throne, brush, contact points) wait in owyn-1yz; poses v2 (owyn-wkk.67, on `main`): Quaternius's clips under every scene, crossed legs and resting forearms in the study, the lean on the
+  wing, the king's weight on his throne; before/after videos in `owyn.ai-assets/review/poses-v2/`, waiting for Owyn (owyn-4is).
 - Fourth body round (owyn-wkk.66): the whole trunk moves (breath, settling, weight, gestures), shoulder and hem weights fixed
   ([body spec](art/body-spec.md#19-the-trunk-in-motion-as-built)); videos in `owyn.ai-assets/review/body-round4/`, waiting for Owyn. Scene poses v2 (owyn-wkk.67) build on it.
 - Third body round (owyn-wkk.62): the shoulders move with the arms, hands 8 % smaller, a Mixamo-named skeleton with a

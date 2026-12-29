@@ -81,10 +81,10 @@ export class TorsoRig {
 /** breaths a second, the share of one that is breathing in, and what a breath does: the chest comes up and back, the shoulders rise */
 const BREATH = { rate: 0.23, waiting: 0.17, in: 0.4, pitch: -1.3 * DEG, lift: 2.4 * DEG, fwd: -1 * DEG };
 /** he settles into another way of standing this often (s), by up to so much */
-const SETTLE = [6, 14] as const;
+const SETTLE = [5, 11] as const;
 const WAYS = { pitch: [-2.5 * DEG, 4.5 * DEG], yaw: 8 * DEG, roll: 2.6 * DEG, lift: 2 * DEG, fwd: 3 * DEG };
 /** never quite still in between */
-const DRIFT = { pitch: 0.7 * DEG, yaw: 1.4 * DEG, roll: 0.8 * DEG };
+const DRIFT = { pitch: 1.2 * DEG, yaw: 2.2 * DEG, roll: 1.3 * DEG };
 /** the chest against the hips: it tips and turns the other way, as people standing on one leg do */
 const COUNTER = { roll: -0.65, yaw: -0.8 };
 /** the chest's part of where the head turns (measured on his videos, 0.20-0.28: docs/art/body-spec.md, section 2) */

@@ -20,7 +20,8 @@ Built with Llama.
 | Source | By | Licence | Used for | Where |
 | --- | --- | --- | --- | --- |
 | [MPFB2](https://static.makehumancommunity.org/mpfb.html) / [MakeHuman](https://static.makehumancommunity.org) base mesh, skeleton weights and expression units | MakeHuman Community | Assets CC0 1.0 (add-on code GPL-3.0) | The template under the head and body, its eyes, teeth, tongue and face movements | `public/models/head.glb`, `public/models/body.glb`, `tools/blender/` |
-| [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) animation clips `idle-subtle`, `idle-talking`, unchanged ([notice](../public/anims/NOTICE)) | Scott Petrovic | CC0 1.0 | Optional base animation under his gestures (`?clip=`) | `public/anims/` |
+| [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) and [2](https://quaternius.itch.io/universal-animation-library-2), free Standard packs: `Idle_Loop`, `Idle_Talking_Loop`, `Sitting_Idle_Loop`, `Sitting_Talking_Loop`, `Idle_Torch_Loop`, `Idle_Rail_Loop`, `Idle_FoldArms_Loop`, `Idle_TalkingPhone_Loop`, retargeted onto his skeleton ([notice](../public/anims/NOTICE)) | [Quaternius](https://quaternius.com) | CC0 1.0 | The base of how he stands, sits and talks | `public/anims/motion.json` |
+| [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) animation clips `idle-subtle`, `idle-talking`, unchanged ([notice](../public/anims/NOTICE)) | Scott Petrovic | CC0 1.0 | Optional clips to try in place of the scene's (`?clip=`) | `public/anims/` |
 | Mesh2Motion clips `sitting-idle`, `sitting-talking` (not bundled) | Scott Petrovic | CC0 1.0 | Reference for how the seated pose places hips, knees and feet (`config/poses.json`, `study`) | |
 | Mesh2Motion mannequin and clips `idle-a`, `idle-listening`, `idle-rail` and those above (measured, not bundled) | Scott Petrovic | CC0 1.0 | Reference for shoulder weights and how a spine shares a bend ([comparison](art/body-rig-comparison.md)) | `src/torso.ts`, `src/body.ts` |
 | [HDRIs](https://polyhaven.com/hdris), listed one by one in [their notice](../public/scenes/hdri/NOTICE) | Poly Haven: Sergej Majboroda, Greg Zaal, Alexander Scholten, Oliksiy Yakovlyev, Jarod Guest, Dario Barresi | CC0 1.0 | Lighting and reflections; fill light in the rooms | `public/scenes/hdri/`, `config/hdris.json` |
@@ -175,7 +176,7 @@ Looked at or read while building. No pixels, files or code from these are in the
 - **Proportions and shoulder motion** ([body spec](art/body-spec.md#18-rig-and-shoulders-in-motion-as-built)): Drillis and
   Contini, *Body Segment Parameters* (1966), as given in Winter's *Biomechanics and Motor Control of Human Movement*;
   Inman, Saunders and Abbott, *Journal of Bone and Joint Surgery* 26 (1944).
-- **Compared, not used:** [Quaternius](https://quaternius.com)'s Universal Base Characters and Animation Libraries (CC0),
+- **Compared, not used:** [Quaternius](https://quaternius.com)'s Universal Base Characters (CC0; his clips are used, above),
   [ActionForge](https://actionforge.app) (his rig and clips, CC0; the tool is CGstuff's), Rigify, the VRM humanoid
   specification and 100STYLE (CC BY 4.0) ([comparison](art/body-rig-comparison.md)).
 - **Researched, not used:** [Google GNM](https://github.com/google/GNM) head model and fitting models (Google, Apache-2.0;

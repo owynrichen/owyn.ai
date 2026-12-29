@@ -3,6 +3,7 @@
 // Positions are world metres with the head at rest.
 import { blobMaterial } from './blob-shadow';
 import * as THREE from 'three';
+import { noise } from './life';
 import { bone, shortBone } from './rig';
 
 /** a foot against where it stands at rest: moved (x to his left, z forward), turned (to his left), lifted, the heel raised */
@@ -145,6 +146,12 @@ export function planted(feet: ReadonlyArray<{ out?: number; fwd?: number; turn?:
     return { x: side * (f.out ?? 0), z: f.fwd ?? 0, yaw: (side * (f.turn ?? 0) * Math.PI) / 180, lift: f.lift ?? 0, heel: f.heel ?? 0, ...(f.toe !== undefined && { toe: (f.toe * Math.PI) / 180 }), ...(f.knee && { knee: [side * f.knee[0], f.knee[1], f.knee[2]] as [number, number, number] }) };
   }) as [Foot, Foot];
   return { x: 0, y: -0.004 - 0.05 * Math.max(l.x - r.x - 0.1, 0), z: 0, roll: 0, yaw: 0, feet: [l, r] };
+}
+
+/** a foot hanging in the air (a crossed leg's) bobs from the ankle, now more, now less; the others stay */
+export function dangling(s: Shift, t: number): Shift {
+  const much = 0.5 + 0.5 * noise(t * 0.4, 61);
+  return { ...s, feet: s.feet.map((f) => (f.toe === undefined ? f : { ...f, toe: f.toe + 0.11 * much * noise(t * 1.9, 62), lift: f.lift + 0.006 * noise(t * 0.9, 63), x: f.x + 0.007 * noise(t * 0.6, 64) })) as [Foot, Foot] };
 }
 
 /** a pose's own place for the hips (metres, degrees) on top */
