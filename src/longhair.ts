@@ -573,6 +573,8 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
   const blend = !tier.blend ? {} : { transparent: true, depthWrite: false, forceSinglePass: true };
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: THREE.DoubleSide, ...blend });
   mat.name = 'long-hair';
+  // for the node materials (src/tsl/longhair.ts)
+  mat.userData.longHair = { uniforms, local, points: K, cards: tier.cards, blend: !!tier.blend, frizzy: style === 'clown' };
   mat.defines = { LONG_POINTS: K, ...(style === 'clown' ? { LONG_FRIZZY: 1 } : {}) };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms, local);

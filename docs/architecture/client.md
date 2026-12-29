@@ -1041,7 +1041,7 @@ patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in 
 the parity tool does, so the visitor's bundle is unchanged.
 
 `nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`), so both paths choose materials the same way. Custom lighting is
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`), so both paths choose materials the same way. Custom lighting is
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
@@ -1061,7 +1061,7 @@ resets `defines`, so `setupHair` copies the core's over (without them the fringe
 | AO bake (`patchAo`), eyeball shading (`eyes.ts`), teeth/gums/tongue (`oral.ts`), garment weave (`wear.ts`) | ported |
 | skin, wrinkles, lip line, shadow tint (`skin.ts`, `wrinkles.ts`, `lipline.ts`) | ported |
 | hair cards (both passes, wind, springs, hat clip), wig cap, beard shells (`hair.ts`, `beard.ts`) | ported |
-| long hair and wigs' strands (`longhair.ts`, owyn-9ah.133) | not yet |
+| long hair and wigs' strands (`longhair.ts`) | ported |
 | beard strands and their undercoat, brow and lash strands (`strands.ts`, drawn for `brows.ts` too) | ported |
 | paint, dirt, grime overlays (owyn-9ah.130) | not yet |
 | camera environment, rooms, fire, show, props, leg shadow, pull heat (owyn-9ah.131) | not yet |
@@ -1101,7 +1101,7 @@ fine detail in L*, lower is calmer. Values are WebGL (today) / WebGPU.
 
 At high tier WebGPU shimmers 15-20 % more than today, only through the silver fringe: with its melanin restored the two
 match (last row). Likely cause: the linear-light blending below, which makes a bright see-through fringe stand out more. The beard shells' remaining difference is on the WebGPU backend only (its WebGL2 backend is at the floor), likely
-the `sin()` hash that places the strands.
+the `sin()` hash that places the strands (see the long hair below).
 
 Strands and undercoat draw nothing sensible without their patch, so they have no floor; "background" is how far the
 same pixels already differ with them hidden.
@@ -1117,6 +1117,25 @@ same pixels already differ with them hidden.
 | beard strands, high | 2.92 / 3.02 | 0.04 / 0.04 | 0.75 / 0.73 |
 | beard strands, mid | 3.53 / 3.60 | 0.04 / 0.04 | 0.63 / 0.61 |
 | brow and lash strands, high | 5.59 / 5.63 | 0.01 / 0.01 | 3.06 / 2.92 |
+
+| Long hair and wigs (WebGL / WebGPU) | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
+| --- | --- | --- | --- |
+| long hair, high | 1.06 / 0.94 | 0.70 / 0.62 | 3.50 / 3.49 |
+| long hair, mid | 1.14 / 1.01 | 0.78 / 0.69 | 3.37 / 3.37 |
+| long hair, low (cards) | 3.04 / 3.00 | 1.94 / 1.90 | 2.05 / 2.01 |
+| rainbow wig, high | 4.25 / 4.11 | 3.88 / 3.73 | 8.86 / 8.86 |
+| clown wig, low (cards) | 4.96 / 4.99 | 3.76 / 3.79 | 1.74 / 1.75 |
+
+**Random strands land elsewhere on WebGPU.** The shaders draw per-strand randomness from `fract(sin(n) * 43758)`, which
+the WebGPU backend evaluates differently (the WebGL2 backend matches today's). Curls, locks and card cuts scatter
+differently with the same statistics, so pixel differences are large while coverage and shimmer match. Mean difference
+in levels, WebGPU / WebGL2 backend / WebGPU with that randomness held constant in both renderers:
+
+| | WebGPU | WebGL2 backend | Randomness held constant |
+| --- | --- | --- | --- |
+| long hair, high / mid / low | 14 / 19 / 47 | 3.2 / 2.7 / 0.8 | 3.2 / 2.9 / 6.5 |
+| rainbow wig, high | 92 | 9.2 | 24 |
+| clown wig, low | 44 | 12 | 4.4 |
 
 **See-through blending differs.** `WebGPURenderer` blends in linear light, `WebGLRenderer` in sRGB: half-opaque white
 over black reads 188 against 127. So the soft hair edge, the strands and the undercoat come out a little lighter; this

@@ -188,6 +188,24 @@ describe('node materials', () => {
     expect(() => coat.setupDiffuseColor({ object: head, geometry: head.geometry, isOpaque: () => false })).not.toThrow();
   });
 
+  it('ports the long hair: fine strands, cards, coarse cards and a dyed wig', () => {
+    const uniforms = (cards().core.material as THREE.Material).userData.hair.uniforms;
+    const local = {
+      longTex: { value: new THREE.DataTexture() }, longViewH: { value: 800 }, longUnit: { value: 1 }, longCurl: { value: new THREE.Vector4() },
+      longMore: { value: new THREE.Vector2(1, 8) }, longStretch: { value: 1 }, longWide: { value: 1 }, longEyeY: { value: 0 }, longBlend: { value: 1 },
+    };
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshStandardMaterial());
+    const tint = { hairTint: { value: new THREE.Vector4(1, 0, 0, 2) } };
+    for (const [u, isCards, frizzy] of [[uniforms, false, false], [uniforms, true, false], [{ ...uniforms, ...tint }, true, true]] as const) {
+      const m = new THREE.MeshStandardMaterial();
+      m.userData.longHair = { uniforms: u, local, points: 12, cards: isCards, blend: !isCards, frizzy };
+      const n = nodeMaterial(m) as MeshStandardNodeMaterial;
+      expect(n).not.toBe(m);
+      expect(() => build(n, mesh)).not.toThrow();
+      expect(() => shade(n)).not.toThrow();
+    }
+  });
+
   it('marks every twin so that a still mesh gets its uniforms refreshed', () => {
     const m = new THREE.MeshStandardMaterial();
     patchAo(m);

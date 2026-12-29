@@ -38,6 +38,11 @@ const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
   { name: 'beard strands', view: 'strands', tier: 'mid' },
   { name: 'undercoat', view: 'undercoat', tier: 'high' },
   { name: 'brows+lashes', view: 'brows', tier: 'high' },
+  { name: 'long hair', view: 'long', tier: 'high' },
+  { name: 'long hair', view: 'long', tier: 'mid' },
+  { name: 'long hair', view: 'long', tier: 'low' },
+  { name: 'wig, rainbow', view: 'wig', tier: 'high' },
+  { name: 'wig, clown', view: 'clown', tier: 'low' },
   { name: 'eyes', view: 'eyes', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'low' },
   { name: 'teeth+tongue', view: 'mouth', tier: 'high' },
@@ -69,8 +74,8 @@ try {
       return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames, dist: got.dist };
     };
     // without their patch the strands and undercoat are no picture at all: no floor and no stock row for them
-    const bare = !['strands', 'brows', 'undercoat'].includes(c.view);
-    if (['hair', 'beard', 'strands', 'brows'].includes(c.view))
+    const bare = !['strands', 'brows', 'undercoat', 'long', 'wig', 'clown'].includes(c.view);
+    if (['hair', 'beard', 'strands', 'brows', 'long', 'wig', 'clown'].includes(c.view))
       for (const seq of c.view === 'beard' ? (['orbit'] as const) : (['orbit', 'wind'] as const))
         for (const [label, backend] of [['webgl (today)', 'webgl'], ['webgpu', 'webgpu']] as const) {
           const got = await run(backend, true, false, seq);

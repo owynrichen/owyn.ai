@@ -703,9 +703,11 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - Parity is judged against the "floor", the two renderers' difference with the patch removed on both sides, not against zero.
 - Hair (owyn-9ah.128): the twin copies what the GLSL compiles, bugs included (the soft edge loses its melanin in
   `Material.clone`). Fixing that changes the reviewed look, so it is Owyn's call (owyn-9ah.134), not part of the port.
-- Long hair and brow/lash strands moved from owyn-9ah.128 to owyn-9ah.133: they use the beard strands' vertex pipeline.
+- Long hair and brow/lash strands were split from owyn-9ah.128; brows and lashes went in with the beard strands (.129), long hair with .133.
 - WebGPURenderer blends see-through pixels in linear light (188 against WebGL's 127 for half-opaque white on black). The
   twins don't compensate; how the hair layers blend is decided with the switch (owyn-9ah.132).
+- Per-strand `sin()` randomness comes out differently on the WebGPU backend (owyn-9ah.133). Left as is: coverage and
+  shimmer match, and a shared hash would change the reviewed look on the live renderer.
 - 2026-12-28 — Licence (Owyn, owyn-qqe / owyn-uwu): code and docs are Apache-2.0. His likeness, voice, photos, scans, persona, own writing and name are reserved, so the public repo doesn't let anyone make a copy of him.
   Third-party material keeps its own terms, attributed in `docs/CREDITS.md` and folder notices; where no licence is known it is marked all rights reserved by the original author. Measurements of him and speech in his voice
   count as likeness and voice.

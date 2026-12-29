@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { makeBeardShells, SHELLS_BY_TIER } from '../../src/beard';
 import { setupEyes } from '../../src/eyes';
-import { HAIR_MELANIN, makeWigCap, setWind, WIND_PRESETS } from '../../src/hair';
+import { HAIR_MELANIN, makeWigCap, setHairLook, setWind, WIND_PRESETS } from '../../src/hair';
 import { HAIR_LOOK } from '../../src/hairlook';
 import { parseHeadGlb } from '../../src/head';
 import { setupLighting } from '../../src/lighting';
@@ -17,7 +17,7 @@ import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -174,7 +174,7 @@ async function clothScene(piece: string) {
 }
 
 /** clay head with the hair as the page shows it (`hair`: the cards; `beard`: the fur shells; `wigcap`) */
-async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows') {
+async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown') {
   const parsed = await parseHeadGlb(await (await fetch('/__glb')).arrayBuffer(), '/models/');
   const model = parsed.scene, hair = parsed.hair!; // parsing sets the hair up
   const head = model.getObjectByName('head') as THREE.Mesh;
@@ -192,6 +192,13 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strand
     bakeHead(model);
     hair.setBeard(tier);
     pose(model, POSE); // the roots follow the face keys through the root texture
+  }
+  const long = view === 'long' || view === 'wig' || view === 'clown';
+  if (long) {
+    // grown to the shoulders, or a wig over it
+    if (view === 'long') setHairLook({ hairLength: 10 });
+    hair.setBeard(tier);
+    if (view !== 'long') hair.setWig({ melanin: HAIR_MELANIN.scalp, ...(view === 'wig' ? { colour: 'rainbow' } : { style: 'clown' }) });
   }
   const targets: THREE.Mesh[] = view === 'hair' ? cards.flatMap((c) => [c, ...(c.children as THREE.Mesh[])]) : [];
   if (view !== 'hair') for (const c of cards) c.visible = false;
@@ -211,6 +218,7 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strand
     const name = { strands: 'beard-strands', undercoat: 'beard-undercoat', brows: 'brow-strands' }[view];
     targets.push(head.getObjectByName(name) as THREE.Mesh);
   }
+  if (long) targets.push(head.getObjectByName('long-hair') as THREE.Mesh);
   model.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(head);
   if (view === 'brows') {
@@ -220,7 +228,7 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strand
   }
   const size = box.getSize(new THREE.Vector3());
   const at = box.getCenter(new THREE.Vector3());
-  return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * 2.3, box, hair: hair as NonNullable<typeof hair>, scalp: cards[0]! };
+  return { model: model as THREE.Object3D, targets, at, dist: Math.max(size.x, size.y) * (long ? 3.2 : 2.3), box, hair: hair as NonNullable<typeof hair>, scalp: cards[0]! };
 }
 
 async function renderer(backend: Backend) {
