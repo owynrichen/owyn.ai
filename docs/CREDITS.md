@@ -138,6 +138,7 @@ Not shipped. The Spec Kit templates and Beads agent files in the repo are MIT ([
 | [MPFB2](https://static.makehumancommunity.org/mpfb.html) add-on | GPL-3.0 | The base human |
 | [Blender MCP](https://projects.blender.org/lab/blender_mcp) add-on and server (Blender Lab) | GPL-3.0 | Agents driving Blender |
 | [Scaniverse](https://scaniverse.com) (Niantic) | Free app | Owyn's face scan |
+| [Live Link Face](https://apps.apple.com/app/live-link-face/id1495370836) (Epic Games) | Free app | Planned: reference capture for mirror mode ([plan](art/mirror-capture.md)) |
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | GPL-3.0 | Installed on the art PC; checked before GPU jobs |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Face Landmarker and [Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) segmenter | Apache-2.0 | Likeness, hair and video measurements |
 | [LPIPS](https://github.com/richzhang/PerceptualSimilarity) (BSD-2-Clause), [DISTS](https://github.com/dingkeyan93/DISTS) (MIT), [Optuna](https://optuna.org) (MIT) | As listed | Realism scores and tuning |

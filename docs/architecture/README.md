@@ -49,5 +49,6 @@ date.
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-28 |
 | [../art/body-rig-comparison.md](../art/body-rig-comparison.md) | Open bodies, rigs and clips (Quaternius, ActionForge, Mesh2Motion, Mixamo, Rigify, VRM) against ours: licences, bones, weights, what was fixed | 2026-12-28 |
 | [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-28 |
+| [../art/mirror-capture.md](../art/mirror-capture.md) | Mirror mode: reference capture (Live Link Face) and automated comparison plan | 2026-12-29 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |
