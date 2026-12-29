@@ -4,7 +4,7 @@ import { float, vec3 } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { makeBeardShells } from '../beard';
 import { makeWigCap, setupHair } from '../hair';
-import { grimy, layerUniforms } from '../layers';
+import { clothGrime, fillMasks, grimy, layerUniforms } from '../layers';
 import { makeOralMaterial } from '../oral';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { strandMesh } from '../strands';
@@ -230,6 +230,34 @@ describe('node materials', () => {
       const colour = n as unknown as { setupDiffuseColor(b: unknown): void };
       expect(() => colour.setupDiffuseColor({ object: {}, geometry: { hasAttribute: () => false, morphAttributes: {} }, isOpaque: () => true })).not.toThrow();
     }
+    vi.restoreAllMocks();
+  });
+
+  it('follows dirt and masks that change after the material is built', () => {
+    type Node = { updateType: string; value: unknown; update(f: object): void; traverse(f: (n: Node) => void): void };
+    const refresh = (root: unknown) => {
+      const values: unknown[] = [];
+      (root as Node).traverse((c) => {
+        if (c.updateType !== 'render') return;
+        c.update({});
+        values.push(c.value);
+      });
+      return values;
+    };
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockReturnValue(new THREE.Texture() as THREE.Texture<HTMLImageElement>);
+    const cloth = new THREE.MeshStandardMaterial();
+    cloth.name = 'plain:button';
+    const dirty = nodeMaterial(grimy(fabric(cloth, 1), 1)) as MeshStandardNodeMaterial;
+    clothGrime.value = 0.7;
+    expect(refresh(dirty.roughnessNode)).toContain(0.7);
+    clothGrime.value = 0;
+
+    const uniforms = layerUniforms();
+    const frame = { eyeMid: new THREE.Vector3(), ipd: 0.06, wrinkles: new THREE.DataTexture(), eyeLines: false };
+    const skin = makeSkinMaterial(new THREE.MeshStandardMaterial(), TIER_FEATURES.high, frame, new THREE.Texture(), new THREE.Color(1, 1, 1), undefined, { uniforms });
+    const m = nodeMaterial(skin) as MeshPhysicalNodeMaterial;
+    fillMasks(uniforms, { x: 28, y: -66, z: 0 });
+    expect(refresh(m.roughnessNode)).toContain(uniforms.layerGrime.value);
     vi.restoreAllMocks();
   });
 
