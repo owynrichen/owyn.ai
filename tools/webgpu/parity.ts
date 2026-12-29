@@ -61,6 +61,7 @@ const CASES: Array<Omit<Case, 'backend' | 'port'> & { name: string }> = [
   { name: 'fire in the room, no tone mapping', view: 'room', room: 'bridge', tier: 'high', linear: true, flames: true },
   { name: 'show in the room, no tone mapping', view: 'room', room: 'circus', tier: 'high', linear: true, flames: true },
   { name: 'fire on screen, no tone mapping', view: 'fire', tier: 'high', linear: true },
+  { name: 'camera environment', view: 'camenv', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'high' },
   { name: 'eyes', view: 'eyes', tier: 'low' },
   { name: 'teeth+tongue', view: 'mouth', tier: 'high' },
@@ -86,13 +87,13 @@ try {
       page.on('console', (m) => { if ((m.type() === 'error' && !/Failed to load resource/.test(m.text())) || /THREE\..*(rror|WGSL)/.test(m.text())) errors.push(m.text().slice(0, 1500)); });
       await page.goto(`${url}tools/webgpu/parity.html`);
       await page.waitForFunction(() => 'parity' in window, null, { timeout: 120000 });
-      const got = await page.evaluate((a) => (window as never as { parity: { run(c: Case): Promise<{ image: string; without: string; ms: number; frames: Frame[]; dist: number }> } }).parity.run(a), { ...c, backend, port, plain, seq });
+      const got = await page.evaluate((a) => (window as never as { parity: { run(c: Case): Promise<{ image: string; without: string; ms: number; frames: Frame[]; dist: number; extra?: { thumb: number[]; mean: number[] } }> } }).parity.run(a), { ...c, backend, port, plain, seq });
       await page.close();
       if (errors.length) throw new Error(`${c.name} ${backend}: ${errors.join('\n')}`);
-      return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames, dist: got.dist };
+      return { image: png(got.image), without: png(got.without), ms: got.ms, frames: got.frames, dist: got.dist, extra: got.extra };
     };
     // without their patch the strands and undercoat are no picture at all: no floor and no stock row for them
-    const bare = !['strands', 'brows', 'undercoat', 'long', 'wig', 'clown', 'shadow', 'heat', 'room', 'fire'].includes(c.view);
+    const bare = !['strands', 'brows', 'undercoat', 'long', 'wig', 'clown', 'shadow', 'heat', 'room', 'fire', 'camenv'].includes(c.view);
     if (['hair', 'beard', 'strands', 'brows', 'long', 'wig', 'clown'].includes(c.view))
       for (const seq of c.view === 'beard' ? (['orbit'] as const) : (['orbit', 'wind'] as const))
         for (const [label, backend] of [['webgl (today)', 'webgl'], ['webgpu', 'webgpu']] as const) {
@@ -113,6 +114,15 @@ try {
       const row = `| ${c.name} | ${c.tier} | ${label} | ${d.mean.toFixed(2)} | ${d.over2.toFixed(1)} % | ${d.over8.toFixed(1)} % | ${base.ms.toFixed(1)} → ${got.ms.toFixed(1)} |`;
       rows.push(row);
       console.log(row);
+      if (base.extra && got.extra) {
+        const off = base.extra.thumb.reduce((sum, v, i) => sum + Math.abs(v - got.extra!.thumb[i]!), 0) / base.extra.thumb.length;
+        for (const [name, data] of [['webgl', base.extra.thumb], [label.split(' ')[0]!, got.extra.thumb]] as const) {
+          const map = new PNG({ width: 64, height: 32 });
+          map.data.set(data);
+          fs.writeFileSync(path.join(out, `${slug}-map-${name}.png`), PNG.sync.write(PNG.sync.read(PNG.sync.write(map))));
+        }
+        console.log(`| ${c.name} | ${label} | the environment map itself: mean diff ${off.toFixed(2)} | mean colour ${base.extra.mean} → ${got.extra.mean} |`);
+      }
     }
     if (!bare) {
       // the strands' pixels with the strands hidden on both: how far the head under them already differs

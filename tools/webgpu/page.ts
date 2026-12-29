@@ -9,13 +9,15 @@ import { setupEyes } from '../../src/eyes';
 import { HAIR_MELANIN, makeWigCap, setHairLook, setWind, WIND_PRESETS, beardPaint, setGrease, setHairPaint } from '../../src/hair';
 import { HAIR_LOOK } from '../../src/hairlook';
 import { parseHeadGlb } from '../../src/head';
-import { setupLighting } from '../../src/lighting';
+import { setupLighting, studio } from '../../src/lighting';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type Tier } from '../../src/skin';
 import { skinHead } from '../../src/body';
 import { nodeMaterial, nodeObjects } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 import { blobMaterial } from '../../src/blob-shadow';
+import { CameraEnvLight } from '../../src/camera/env-light';
+import { cameraEnvGpu } from '../../src/tsl/camenv';
 import { Fire } from '../../src/scenedebug/fire';
 import { loadModel, RoomView } from '../../src/scenedebug/roomview';
 import { ROOMS } from '../../src/scenedebug/rooms';
@@ -23,7 +25,7 @@ import { heatMaterial } from '../../src/scenedebug/heat';
 import { clothGrime, fillMasks, grimy, layerUniforms, NO_LAYERS, setSkinLayers } from '../../src/layers';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat' | 'room' | 'fire'; /** the room with its fire or show drawn */ flames?: boolean; /** the room's name */ room?: string; /** firelight and heat shimmer far stronger than the page's, to measure them */ strong?: boolean; /** no tone mapping on either renderer */ linear?: boolean; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown' | 'shadow' | 'heat' | 'room' | 'fire' | 'camenv'; /** the room with its fire or show drawn */ flames?: boolean; /** the room's name */ room?: string; /** firelight and heat shimmer far stronger than the page's, to measure them */ strong?: boolean; /** no tone mapping on either renderer */ linear?: boolean; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
@@ -330,6 +332,45 @@ function fireScene() {
   return { model: model as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), at: new THREE.Vector3(), dist: 2.4, port: () => nodeObjects(fire.group, true), fire: true };
 }
 
+/** two spheres lit by the camera environment, the camera a made-up picture with a top, a bottom and two sides */
+async function camenvScene(r: THREE.WebGLRenderer, scene: THREE.Scene, lighting: ReturnType<typeof setupLighting>, gpu: boolean) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
+  const g = canvas.getContext('2d')!;
+  const paint = () => {
+    for (const [colour, x, y, w, h] of [['#d03020', 0, 0, 640, 240], ['#2040c0', 0, 240, 640, 240], ['#20c040', 0, 120, 200, 240], ['#f0f0f0', 420, 60, 120, 120]] as const) {
+      g.fillStyle = colour;
+      g.fillRect(x, y, w, h);
+    }
+  };
+  paint();
+  const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true });
+  video.srcObject = canvas.captureStream(30);
+  const timer = setInterval(paint, 33);
+  await video.play();
+  while (video.readyState < 2) await new Promise((done) => setTimeout(done, 30));
+  // the first frames of a captured canvas are black
+  for (let i = 0; i < 10; i++) await new Promise((done) => video.requestVideoFrameCallback(done));
+  const env = new CameraEnvLight({ gpu: gpu ? cameraEnvGpu(r) : undefined, renderer: r, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill }, { strength: 1 });
+  env.wantThumb = true;
+  env.setVideo(video);
+  env.setEnabled(true);
+  // far apart, so the smoothing keeps only the newest
+  for (let i = 1; i <= 3; i++) {
+    env.update(1000 * 1000 * i);
+    await new Promise((done) => setTimeout(done, 400));
+  }
+  clearInterval(timer);
+  if (!env.thumb) throw new Error('no thumbnail read back: ' + JSON.stringify(env.stats()) + ' gpu=' + gpu + ' ready=' + video.readyState);
+  const model = new THREE.Group();
+  const targets = ([[-0.11, 0.08, 1], [0.11, 0.6, 0]] as const).map(([x, roughness, metalness]) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 64, 48), new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness, metalness }));
+    m.position.x = x;
+    model.add(m);
+    return m;
+  });
+  return { model: model as THREE.Object3D, targets, box: new THREE.Box3().setFromObject(model), at: new THREE.Vector3(), dist: 1, extra: { thumb: Array.from(env.thumb.data), mean: env.stats().mean } };
+}
+
 async function renderer(backend: Backend) {
   if (backend === 'webgl') return new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   const r = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: backend === 'webgpu-gl' });
@@ -350,7 +391,7 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'fire' ? fireScene() : c.view === 'room' ? await roomScene(c.room!, c.strong, c.flames) : c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
+  const s = c.view === 'camenv' ? await camenvScene(r, scene, lighting, gpu) : c.view === 'fire' ? fireScene() : c.view === 'room' ? await roomScene(c.room!, c.strong, c.flames) : c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
     : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view, c.greasy);
   if (c.plain)
     for (const m of s.targets) {
@@ -442,7 +483,7 @@ async function run(c: Case) {
   await sync();
   const ms = (performance.now() - t0) / N;
   r.dispose();
-  return { image, without, ms, frames, dist: s.dist };
+  return { image, without, ms, frames, dist: s.dist, extra: 'extra' in s ? s.extra : undefined };
 }
 
 Object.assign(window, { parity: { run } });

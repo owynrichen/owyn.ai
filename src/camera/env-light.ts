@@ -7,7 +7,17 @@
 import * as THREE from 'three';
 import { DEFAULT_NORMALISE, normaliseGain, smoothAlpha, tintToward, type Normalise, type RGB } from './env-math';
 
+/** what differs under WebGPURenderer (src/tsl/camenv.ts) */
+export type CameraEnvGpu = {
+  material(m: THREE.ShaderMaterial): THREE.Material;
+  cube(size: number): THREE.WebGLCubeRenderTarget;
+  pmrem(renderer: THREE.WebGLRenderer): THREE.PMREMGenerator;
+  /** the target's bytes into `out`, bottom row first as WebGL reads them */
+  read(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, width: number, height: number, out: Uint8Array): Promise<void>;
+};
+
 export type CameraEnvHost = {
+  gpu?: CameraEnvGpu;
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   /** the procedural studio scene the base environment was made from */
@@ -102,7 +112,7 @@ void main() { vec3 c = texture2D(map, vUv).rgb; c = c / (1.0 + c); gl_FragColor 
 export class CameraEnvLight {
   readonly opts: CameraEnvOptions;
   private video: THREE.VideoTexture | null = null;
-  private quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private quad: THREE.Mesh<THREE.PlaneGeometry, THREE.Material>;
   private quadScene = new THREE.Scene();
   private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private small: THREE.WebGLRenderTarget;
@@ -145,7 +155,7 @@ export class CameraEnvLight {
     for (const t of this.acc) t.texture.mapping = THREE.EquirectangularReflectionMapping;
     this.thumbRT = new THREE.WebGLRenderTarget(64, 32, { depthBuffer: false });
     // the studio as a cube, rendered once, so the blend can keep its key softbox and rims
-    this.studioCube = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType });
+    this.studioCube = host.gpu ? host.gpu.cube(64) : new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType });
     const studio = host.studio();
     new THREE.CubeCamera(0.1, 100, this.studioCube).update(renderer, studio);
     studio.traverse((o) => {
@@ -155,13 +165,13 @@ export class CameraEnvLight {
         (m.material as THREE.Material).dispose();
       }
     });
-    this.pmrem = new THREE.PMREMGenerator(renderer);
-    const mat = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+    this.pmrem = host.gpu ? host.gpu.pmrem(renderer) : new THREE.PMREMGenerator(renderer);
+    const mat = (pass: 'down' | 'mean' | 'env' | 'thumb', fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, userData: { envPass: pass } });
     const n = this.opts.normalise;
     this.mats = {
-      down: mat(DOWN, { map: { value: null }, texel: { value: new THREE.Vector2(1 / 32, 1 / 24) } }),
-      mean: mat(MEAN, { map: { value: this.small.texture } }),
-      env: mat(ENV, {
+      down: mat('down', DOWN, { map: { value: null }, texel: { value: new THREE.Vector2(1 / 32, 1 / 24) } }),
+      mean: mat('mean', MEAN, { map: { value: this.small.texture } }),
+      env: mat('env', ENV, {
         small: { value: this.small.texture },
         meanTex: { value: this.meanRT.texture },
         studio: { value: this.studioCube.texture },
@@ -176,7 +186,7 @@ export class CameraEnvLight {
         wbAmount: { value: n.whiteBalance },
         maxWb: { value: n.maxWb },
       }),
-      thumb: mat(THUMB, { map: { value: null } }),
+      thumb: mat('thumb', THUMB, { map: { value: null } }),
     };
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mats.down);
     this.quad.frustumCulled = false;
@@ -257,7 +267,7 @@ export class CameraEnvLight {
     renderer.autoClear = true;
     renderer.shadowMap.autoUpdate = false; // the quad scene has no lights; don't let it touch the head's shadow map
     const pass = (m: THREE.ShaderMaterial, rt: THREE.WebGLRenderTarget) => {
-      this.quad.material = m;
+      this.quad.material = this.host.gpu ? this.host.gpu.material(m) : m;
       renderer.setRenderTarget(rt);
       renderer.render(this.quadScene, this.ortho);
     };
@@ -297,10 +307,12 @@ export class CameraEnvLight {
   private async readBack() {
     if (this.reading) return;
     this.reading = true;
-    const { renderer, key, fill } = this.host;
+    const { renderer, key, fill, gpu } = this.host;
+    const read = (target: THREE.WebGLRenderTarget, width: number, height: number, out: Uint8Array) =>
+      gpu ? gpu.read(renderer, target, width, height, out) : renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height, out);
     try {
       const px = new Uint8Array(4);
-      await renderer.readRenderTargetPixelsAsync(this.meanRT, 0, 0, 1, 1, px);
+      await read(this.meanRT, 1, 1, px);
       const mean = [0, 1, 2].map((i) => (px[i]! / 255) ** 2) as RGB;
       const a = this.stats_.updates <= 1 ? 1 : 0.5;
       this.mean = this.mean.map((c, i) => c + (mean[i]! - c) * a) as RGB;
@@ -312,7 +324,7 @@ export class CameraEnvLight {
       this.stats_.gain = normaliseGain(this.mean, this.opts.normalise).map((c) => +c.toFixed(2)) as RGB;
       if (this.wantThumb) {
         const buf = new Uint8ClampedArray(64 * 32 * 4);
-        await renderer.readRenderTargetPixelsAsync(this.thumbRT, 0, 0, 64, 32, buf as unknown as Uint8Array);
+        await read(this.thumbRT, 64, 32, buf as unknown as Uint8Array);
         // render targets are bottom-up; ImageData is top-down
         const img = new ImageData(64, 32);
         for (let y = 0; y < 32; y++) img.data.set(buf.subarray((31 - y) * 256, (32 - y) * 256), y * 256);

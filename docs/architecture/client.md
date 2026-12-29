@@ -1090,7 +1090,7 @@ resets `defines`, so `setupHair` copies the core's over (without them the fringe
 | floor shadows under feet and props (`blob-shadow.ts`), the pull editor's heat map (`scenedebug/heat.ts`); `tsl/flat.ts` | ported |
 | rooms: firelight and spot pools on the set, lens blur, heat shimmer (`scenedebug/roomview.ts`, `show.ts`; `tsl/room.ts`) | ported |
 | fire and circus show: flames, glow, beams, and embers, smoke and bulbs as a quad per point (`scenedebug/fire.ts`, `show.ts`; `tsl/fire.ts`, `nodeObjects`) | ported |
-| camera environment (owyn-9ah.131.4) | not yet |
+| camera-lit environment: its four passes, cube target, PMREM and readback (`camera/env-light.ts`; `tsl/camenv.ts`) | ported |
 | `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
 
 **Parity** (`npx tsx tools/webgpu/parity.ts`): each ported material in Chrome on the dev Mac, `WebGLRenderer` against
@@ -1197,6 +1197,12 @@ quad per point. Tone mapping off in both (mean difference):
 
 The flames take other shapes on WebGPU (the `sin()` hash, below). On screen the rest is see-through blending in linear
 light, which leaves the flames paler.
+
+**Camera-lit environment**, with a made-up camera picture (two spheres lit by it): the environment map differs by 0.01
+levels, the render by 0.7. Under the node renderers the studio cube is sampled upside down to come out as today, and on the
+WebGPU backend the video goes through a plain texture, a `VideoTexture` reading black in these passes (three r187). The
+picture's mean colour reads about a third brighter on WebGPU, which is what the picture holds; the lighting takes only its
+hue and normalises brightness, so nothing shows.
 
 **Random strands land elsewhere on WebGPU.** The shaders draw per-strand randomness from `fract(sin(n) * 43758)`, which
 the WebGPU backend evaluates differently (the WebGL2 backend matches today's). Curls, locks and card cuts scatter

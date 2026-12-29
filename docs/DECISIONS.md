@@ -711,6 +711,8 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
   is the same case: patches of dirt fall elsewhere.
 - WebGPU draws sized points one pixel wide, so the fire's and show's points become instanced quads (`nodeObjects`,
   owyn-9ah.131.3). `nodeObjects(root, true)` decodes colours for what is drawn straight to the canvas.
+- The camera environment keeps one class: what differs under WebGPURenderer is handed in as `host.gpu`
+  (`src/tsl/camenv.ts`), so `three/webgpu` stays out of the page's bundle (owyn-9ah.131.4).
 - 2026-12-28 — Licence (Owyn, owyn-qqe / owyn-uwu): code and docs are Apache-2.0. His likeness, voice, photos, scans, persona, own writing and name are reserved, so the public repo doesn't let anyone make a copy of him.
   Third-party material keeps its own terms, attributed in `docs/CREDITS.md` and folder notices; where no licence is known it is marked all rights reserved by the original author. Measurements of him and speech in his voice
   count as likeness and voice.

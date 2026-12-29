@@ -2,8 +2,8 @@
 // `nodeMaterial()` takes a material as the WebGL path built it and reads the tags the patch left in its userData, so the
 // two paths share how materials are chosen and what feeds their uniforms. Ported: AO bake, eyes, teeth/gums/tongue,
 // garment weave, skin, hair cards, wig cap, beard shells, beard, brow and lash strands, undercoat, long hair and wigs.
-// paint and grime overlays, floor shadows, the pull editor's heat map, the rooms, fire and show. Not yet
-// (lost under WebGPURenderer): the camera environment's passes.
+// paint and grime overlays, floor shadows, the pull editor's heat map, the rooms, fire and show. The camera
+// environment's passes are in ./camenv, handed to CameraEnvLight as its host's `gpu`.
 import type * as THREE from 'three';
 import { attribute, float, mix, sRGBTransferEOTF } from 'three/tsl';
 import { MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from 'three/webgpu';
