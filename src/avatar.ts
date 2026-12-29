@@ -29,16 +29,24 @@ import { measureNeck } from './orbit-frame';
 import { fetchBody, HANDS, joinBody, neckRing, parseBody, placeBody, poseNeck, skinHead, stillRing, type BodyParts } from './body';
 import { clothGrime, clownNose, fillMasks, grimy, layerUniforms, NO_LAYERS, noseTip, setSkinLayers, skinLayered, type Layers } from './layers';
 import { mouthPlace } from './wrinkles';
-import { setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
+import { getWind, setGrease, setHairPaint, type WigLook, beardPaint, hairChest } from './hair';
 import { setClip, type Clip, type ClipUniforms } from './hairclip';
 import { anchored, ArmRig, FINGERS, type V } from './arms';
 import { loadClip, retarget, type Source } from './clips';
 import { Gestures, type GestureInput, type Rest } from './gesture';
 import { fromClip, loadMotion, MotionLayer, type Carriage, type Clips } from './motion';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
+import { hangCloth, type Cloth, type ClothWind } from './cloth';
+import { windDirWorld, windTime } from './wind';
 import { dangling, LegRig, Stance, STILL, planted, withHips } from './legs';
 import { HEAD_TIPS, STRAIGHT, TorsoRig, TrunkLife, type TrunkPose } from './torso';
 import { OUTFITS, PLAIN_WEAR, WIGS, type Wear, type Framing } from './wardrobe';
+
+/** the hair's wind, for cloth */
+function clothWind(still: boolean): ClothWind | null {
+  const w = getWind();
+  return still || !w.strength ? null : { dir: windDirWorld(w.dir), strength: w.strength, gust: w.gust, t: windTime() };
+}
 
 const FOV = 28; // a portrait lens: little perspective distortion on a face
 /** hair covered by a wig's base: above his hairline and down to the nape (a plane, face mm) */
@@ -59,6 +67,8 @@ export type AvatarOptions = {
   body?: boolean;
   /** how much of him is shown: the face with what little of the body that includes, to the waist, the knees or head to foot */
   framing?: Framing;
+  /** hems, skirts and jackets that hang and swing (src/cloth.ts) */
+  cloth?: boolean;
   /** the height of the screen he is shown on, cm: for the life-size framing (the kiosk) */
   screenHeight?: number;
 };
@@ -276,6 +286,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let worn = '';
   let wearSeq = 0;
   let garments: THREE.Group[] = [];
+  // their loose parts as cloth (src/cloth.ts), and the tier it was made for
+  let clothOn = opts.cloth ?? false, clothTier: Tier | null = null;
+  let cloths: Cloth[] = [];
   let headItems: THREE.Group[] = [];
   let clip: Clip | null = null;
   let headHair: { uniforms: object; setWig(w: WigLook | null): void; setHat(plane: number[] | null): void } | null = null;
@@ -474,6 +487,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   function dropLegs() {
+    dropCloth();
     if (!legs) return;
     legs.reset();
     legs.group.removeFromParent();
@@ -500,8 +514,31 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
   }
 
-  /** Seated, what hangs below his hips goes with his thighs (src/seat.ts). */
+  function dropCloth() {
+    for (const c of cloths.splice(0)) c.takeOff();
+    clothTier = null;
+  }
+
+  /** The loose parts of what he wears as cloth: standing, and where the picture shows them. */
+  function hangLoose() {
+    dropCloth();
+    clothTier = tier;
+    if (!clothOn || !body || !legs || posed?.seated) return;
+    const under = legs.group;
+    const worn = garments.map((root) => ({ name: root.name, root: root as THREE.Object3D, lower: root.parent === under }));
+    // (the T-shirt only with nothing over it)
+    if (body.shirt.visible && worn.every((w) => w.lower)) worn.push({ name: body.shirt.name, root: body.shirt, lower: false });
+    cloths = hangCloth(worn, body.skeleton, { eyeMid, unit: unitNow }, tier);
+  }
+
+  /** Seated, what hangs below his hips goes with his thighs (src/seat.ts); standing, it may hang as cloth. */
   function seatHems() {
+    dropCloth();
+    weighHems();
+    hangLoose();
+  }
+
+  function weighHems() {
     const b = body;
     if (!b) return;
     const bones = b.skeleton.bones, short = bones.map((x) => shortBone(x.name));
@@ -711,6 +748,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   /** The body and garments at the tier's level of detail (the hands have their own meshes, showHands). */
   function showBodyDetail() {
     for (const root of [...(body ? [body.skin, body.shirt] : []), ...garments]) showDetail(root, tier, unitNow);
+    if (clothTier && clothTier !== tier) hangLoose();
   }
 
   /** What the shadows cover: with a body, what the framing shows of him (and some more); else the head, as lighting.fitShadow left it. */
@@ -1199,6 +1237,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         };
         arms.apply({ ...anchored({ left: holding(rub(hands.left, 1), 'L'), right: holding(rub(hands.right, -1), 'R'), shrug: hands.shrug }, chest, hips), lift: trunk.lift, fwd: trunk.fwd, clavicles });
       }
+      if (cloths.length) {
+        const w = clothWind(director.player.reducedMotion);
+        for (const c of cloths) c.step(dt, w);
+      }
       if (bodyFade < 1) {
         bodyFade = Math.min(1, bodyFade + dt / 0.6);
         fadeIn(bodyFade);
@@ -1330,6 +1372,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     canvas: renderer.domElement,
     ready,
     setWear,
+    /** the cloth on him now (scripts/check-cloth.ts) */
+    cloths: () => cloths,
+    /** View > Cloth (src/cloth.ts) */
+    setCloth(on: boolean) {
+      if (on === clothOn) return;
+      clothOn = on;
+      hangLoose();
+    },
     setLayers,
     setVisemes,
     /** which lip-sync keys the head shown has */

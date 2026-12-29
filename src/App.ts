@@ -151,6 +151,7 @@ export function initApp(root: HTMLElement) {
     body: store.bool('body') !== false,
     framing: framingOf(framingAsked()),
     screenHeight: store.num('screenheight') ?? undefined,
+    cloth: store.bool('cloth') === true,
   });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
@@ -221,6 +222,7 @@ export function initApp(root: HTMLElement) {
   store.on('orbit', (v) => avatar.setOrbit(v === true));
   store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
   store.on('framing', () => avatar.setFraming(framingOf(framingAsked())));
+  store.on('cloth', (v) => avatar.setCloth(v === true));
   void avatar.setAnimation(store.str('clip'));
   store.on('clip', () => void avatar.setAnimation(store.str('clip')));
   store.on('head', async () => {
@@ -927,7 +929,7 @@ export function initApp(root: HTMLElement) {
   });
   syncCamDebug();
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
-  if (debug) Object.assign(window, { __owynGestures: avatar.gestures, __owynStance: avatar.setStance, __owynContacts: avatar.contacts }); // tools/body/gestures.ts, contacts.ts
+  if (debug) Object.assign(window, { __owynGestures: avatar.gestures, __owynStance: avatar.setStance, __owynContacts: avatar.contacts, __owynCloths: avatar.cloths }); // tools/body/gestures.ts, contacts.ts, scripts/check-cloth.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv, __owynMirror: avatar.mirror }); // checks inject face boxes, bench the env
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();

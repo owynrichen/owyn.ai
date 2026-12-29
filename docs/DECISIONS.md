@@ -785,3 +785,13 @@ spellings it writes show in captions and history; checks and guardrails are unch
 after four minutes.
 - 2026-12-29 — The royal room is raised on a dais by moving the set down (`lift` in the pose), not by moving him: his eyes, his contacts and the throne stay where they were.
 - 2026-12-29 — The royal dog and the studio console are downloaded CC0 models (Grab3D, Horrd), both AI-assisted and said so in CREDITS; the realistic ones beat the CC0 low-poly packs beside a photographed face. The dog's idle is moved in code (the download's sit clip leaves it half off the floor).
+
+## 2026-12-29: cloth for loose clothing (owyn-wkk.70)
+
+- **One simulated cage per loose garment, on the processor, its points used as bones.** Skinning already draws bones in every pass and in both renderers,
+  so shadows, weave and the WebGPU port need nothing. GPU particles would need shader patches now and a rewrite later; baked simulations and per-pose
+  shapes are wrong as soon as he moves another way.
+- **Only what hangs loose.** Trousers and sleeves fit; their faults are skin weights, and cloth would make them rubbery.
+- **No physics library:** 0.7 to 1.2 MB for a phone, and tying cloth to skinned garments would still be ours to write.
+- **Gravity only counts as far as a garment is tipped from how it was drawn,** so switching cloth on doesn't make clothes sag.
+- **Off by default** until Owyn has seen it and a real phone has been timed.

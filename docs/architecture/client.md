@@ -16,6 +16,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
+| `cloth.ts` | Loose parts of garments as cloth ([Wardrobe](#wardrobe-srcwardrobets-srcwearts)). |
 | `layers.ts` | Overlays on skin, hair and clothes: face paint, dirt, sweat, grime, the clown's nose ([Skin overlays](#skin-overlays-srclayersts)). |
 | `layers.ts` | Overlays on skin, hair and clothes: face paint, dirt, sweat, grime, the clown's nose ([Skin overlays](#skin-overlays-srclayersts)). |
 | `lipline.ts` | Contact shade along the lip line ([Skin shading](#skin-shading-and-lighting)). |
@@ -511,6 +512,10 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 Each room dresses him, and `?outfit=`, `?hat=`, `?glasses=`, `?wig=` or the scene editor choose otherwise; changes apply
 live, including a room change in the editor. Garments need the body (below); with it switched off only hats, glasses and wigs show.
 What there is, how the pieces are built and how hair is hidden under hats: [wardrobe](../art/wardrobe.md).
+
+**Cloth** (`src/cloth.ts`, `config/cloth.json`; `?cloth=1`, off by default): after everything has moved the bones, the loose
+part of a garment with an entry there follows a small simulated cage whose points are extra bones, in a skeleton of the
+garment's own. Standing only, wider than `bust`, not on the low tier. How it works and what it costs: [cloth](../art/cloth.md).
 
 ### Body (`src/body.ts`)
 

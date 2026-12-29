@@ -1,6 +1,6 @@
 # Wardrobe: outfits, hats, glasses and wigs
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 What he wears over the [body](body-spec.md#15-phase-1-as-built). Built on the current **generic** body and head; his real
 build comes later from a scan and the garments are refitted to it by running the build again. Everything here is
@@ -174,7 +174,8 @@ Sources (read 2026-12-27):
 
 - Pieces are fetched only when worn, with [`asset()`](../architecture/deploy.md) content versioning; one that fails to
   load is left out.
-- Garments are skinned to the body's skeleton, so they follow breathing and turns. There is no cloth simulation.
+- Garments are skinned to the body's skeleton, so they follow breathing and turns. The loose parts of the state coat, suit jacket and T-shirt can hang
+  as [cloth](cloth.md) (`?cloth=1`, off by default).
 - Weave: the material's name is `<fabric>:<part>`; `src/wear.ts` tiles that fabric's normal map
   (`public/textures/fabric/`, CC0 from Poly Haven, see its `NOTICE`) along the three axes in the shader.
 - Glasses: a dark see-through tint, and the room's reflection added on top. The eyes and look-at work as before.

@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAvatar, type Avatar, type AvatarOptions } from '../avatar';
+import { CLOTH } from '../cloth';
+import { setWind, WIND_PRESETS } from '../hair';
 import { POSE_DEFS, type PoseDef } from '../pose';
 import { PULLS_KEY, PULLS_VERSION } from '../facepulls';
 import { FakeRenderer } from './fake-webgl';
@@ -421,7 +423,7 @@ describe('avatar', { timeout: 30000 }, () => {
     gltf.make = async (data) => (data.byteLength === 16 ? makeBody(new THREE.Vector3(), true) : data.byteLength === 8 ? makeHead() : new THREE.Group());
     const stubbed = fetch;
     vi.stubGlobal('fetch', async (url: string) => (url.includes('motion.json') ? new Response(readFileSync('public/anims/motion.json', 'utf8')) : stubbed(url)));
-    const a = await make({ body: true });
+    const a = await make({ body: true, tier: 'high' });
     await settle(a);
     a.setFraming('full');
     await settle(a);
@@ -431,6 +433,25 @@ describe('avatar', { timeout: 30000 }, () => {
     for (const n of ['handL', 'footR', 'lowestL', 'lowestR']) expect(standing[n]).toHaveLength(3);
     expect(standing.lowestL![1]).toBeLessThan(standing.handL![1]!);
 
+    // the T-shirt's hem as cloth: standing only, and off again
+    const body = (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).skeleton, held = () => (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).skeleton;
+    expect(a.cloths()).toEqual([]);
+    a.setCloth(true);
+    a.setCloth(true);
+    await vi.waitFor(() => expect(scene(a).getObjectByName('leg-rig')).toBeTruthy());
+    expect(a.cloths()).toEqual([]); // the synthetic shirt ends above the hips
+    const top = CLOTH.shirt!.top;
+    CLOTH.shirt!.top = -170;
+    a.setCloth(false);
+    a.setCloth(true);
+    await vi.waitFor(() => expect(a.cloths()).toHaveLength(1));
+    setWind({ strength: 0.5, dir: 0, gust: 0 });
+    frames(3);
+    setWind(WIND_PRESETS.off);
+    frames(3);
+    expect(a.cloths().map((c) => c.points > 0)).toEqual([true]);
+    expect(held()).not.toBe(body);
+
     const seated: PoseDef = { label: 'test', seated: true, eye: 1.2, bow: true, props: [{ id: 'palette', hand: 'left' }, { id: 'brush', hand: 'right' }, { id: 'stool', at: [0, -0.2] }, { id: 'no-such-thing' }], rests: [['clip', 'thigh']] };
     a.setStance(seated);
     a.setStance(seated);
@@ -439,6 +460,9 @@ describe('avatar', { timeout: 30000 }, () => {
     a.setScreenHeight(60);
     a.sceneDebugHost().standFloor();
     frames(30);
+    CLOTH.shirt!.top = top;
+    expect(a.cloths()).toEqual([]);
+    expect(held()).toBe(body);
     const shirt = () => (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).geometry;
     expect(shirt().userData.standing).toBeTruthy();
     expect(Object.keys(a.contacts().contacts).length).toBeGreaterThan(0);

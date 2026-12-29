@@ -1,6 +1,6 @@
 # Client settings
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-29
 
 <!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->
 
@@ -40,6 +40,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?framing=` | Framing | `bust` / `waist` / `knees` / `full` / `life` | auto | live | public | How much of him is in the picture. Wider than head and shoulders he talks with his hands. Auto: head and shoulders. |
 | `?pose=` | Pose | string | auto | live | advanced | How he stands or sits, when the framing shows him: a name in config/poses.json, or off. Auto: the scene's own. |
 | `?clip=` | Animation clip | string | auto | live | advanced | A clip played under his gestures in place of the scene clips: a file in /anims (idle-subtle, idle-talking, or a .fbx you put there). Auto: those of the scene. |
+| `?cloth=` | Cloth | bool | off | live | advanced | The loose parts of his clothes (coat skirts, the suit jacket, the T-shirt's hem) hang, swing and take the wind, and stay off his legs. Standing, wider than head and shoulders; not on the low tier. |
 | `?outfit=` | Outfit | `tshirt` / `casual` / `suit` / `suit-open` / `flight` / `bridge` / `doublet` / `royal` / `clown` | auto | live | public | What he wears; anything but the T-shirt puts the upper body in. Auto: the room's own. |
 | `?hat=` | Hat | `none` / `cap` / `headset` / `cap-headset` / `beanie` / `beret` | auto | live | public | A hat or headset; the hair under it is not drawn. Auto: the room's own. |
 | `?glasses=` | Glasses | `none` / `aviator` | auto | live | public | Sunglasses that reflect the room. Auto: the room's own. |

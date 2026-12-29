@@ -1,0 +1,5 @@
+{
+  "coat-royal-skirt": { "top": -640, "rows": 9, "cols": 28, "open": 0.24, "loose": 320, "stiff": 45, "damp": 2.5, "wind": 1, "gap": 12, "in": 400 },
+  "jacket-suit": { "top": -480, "rows": 9, "cols": 28, "open": 0.24, "loose": 70, "stiff": 160, "damp": 4, "wind": 0.7, "gap": 9, "in": 4 },
+  "shirt": { "top": -490, "rows": 6, "cols": 28, "loose": 35, "stiff": 220, "damp": 4, "wind": 0.8, "gap": 7, "in": 3 }
+}

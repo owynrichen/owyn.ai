@@ -245,7 +245,7 @@ export function suit(f: Fit, part: MakePart, weigh: (m: Mesh) => number[][], sle
   const seams = merge(
     ...[1, -1].map((s) => tube(raised(column((s * Math.PI) / 2).slice(0, 19), 0.8), 1.7, 6)),
     ...[sleeveL, sleeveR].map((v) => tube(raised([...v.head.slice(32, 40), ...v.head.slice(0, 9)], 0.6), 1.2, 6)),
-    tube(Array.from({ length: 12 }, (_, i) => at(torso, torsoN, 0, BREAK + ((HEM - BREAK) * i) / 11, 1)), 1.4, 6),
+    tube(Array.from({ length: 12 }, (_, i) => at(torso, torsoN, 0, BREAK + ((QUARTERS - BREAK) * i) / 11, 1)), 1.4, 6), // (below that the fronts part)
   );
 
   // ---- lapels, lying on the front from the button to the gorge

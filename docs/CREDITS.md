@@ -1,6 +1,6 @@
 # Credits and sources
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 Everything owyn.ai was built from that someone else made, whether or not its licence asks for credit. What isn't listed
 (the session server, the page, the head and body work, the garments, room geometry, the plane) was made for owyn.ai,
@@ -170,6 +170,12 @@ Looked at or read while building. No pixels, files or code from these are in the
   [Bond Suits: shirts](https://www.bondsuits.com/guide-shirt-design) and [proportions](https://www.bondsuits.com/the-suits-ideal-proportions),
   [Bespoke Maestro](https://bespokemaestro.com/blog/the-definitive-mens-dress-shirt-fit-guide-bespoke-maestro),
   [Men's Wearhouse](https://www.menswearhouse.com/blog/custom-suits/the-complete-guide-to-mens-suit-sizing-and-fit).
+- **Cloth** ([cloth](art/cloth.md)): the method after Müller et al., [Position Based Dynamics](https://matthias-research.github.io/pages/publications/posBasedDyn.pdf) (2006),
+  Macklin et al., [Small Steps in Physics Simulation](https://matthias-research.github.io/pages/publications/smallsteps.pdf) (2019), and
+  Kim et al., [Long Range Attachments](https://matthias-research.github.io/pages/publications/sca2012cloth.pdf) (2012); the limits after Epic's
+  [Clothing Tool](https://dev.epicgames.com/documentation/unreal-engine/clothing-tool-in-unreal-engine) documentation. Compared, not used: three.js's
+  [compute cloth example](https://threejs.org/examples/webgpu_compute_cloth.html) (MIT), [Rapier](https://rapier.rs) (Apache-2.0),
+  [Jolt](https://github.com/jrouwe/JoltPhysics.js) (MIT), [ammo.js](https://github.com/kripken/ammo.js) (zlib).
 - **Published methods**, implemented here from the descriptions: hair shading after Kajiya and Kay (1989), Marschner et
   al. (2003) and Karis (2016); pre-integrated skin after Penner (2011) with d'Eon and Luebke's skin profile; the One Euro
   filter (Casiez et al., 2012).
