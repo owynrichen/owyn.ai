@@ -1078,7 +1078,7 @@ both sides: what the two renderers differ by anyway (shadows mostly).
 | beard shells, high / low | 1.9 / 3.7 | 0.5 / 1.2 | 1.2 / 1.2 | 123 / 120 |
 | wig cap | 1.5 | 0.2 | 1.7 | 8.1 |
 
-**Hair shimmer and coverage** (the measures of [likeness tests](../art/likeness-tests.md#hair-quality), over 24 frames:
+**Hair shimmer and coverage** (the measures of [likeness tests](../art/likeness-tests.md#hair-quality-hairqa-owyn-9ah42), over 24 frames:
 a 0.5°-a-frame orbit, and a fan wind at 30 fps; `tools/webgpu/shimmer.ts`). Flicker is the frame-to-frame change of the
 fine detail in L*, lower is calmer. Values are WebGL (today) / WebGPU.
 
