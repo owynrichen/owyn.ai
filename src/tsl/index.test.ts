@@ -315,7 +315,14 @@ describe('node materials', () => {
   });
 
   it('ports the fire and the show, a quad for each point', () => {
-    type Node = { updateType: string; update(f: object): void; traverse(f: (n: Node) => void): void };
+    type Node = { updateType: string; update(f: object): void; getChildren(): Iterable<Node> };
+    // once each: Node.traverse goes down every path, and these graphs share a lot
+    const refresh = (node: Node, seen: Set<Node>) => {
+      if (seen.has(node)) return;
+      seen.add(node);
+      if (node.updateType === 'render') node.update({});
+      for (const child of node.getChildren()) refresh(child, seen);
+    };
     for (const screen of [false, true]) {
       const fire = new Fire([0, 0, 0]), show = new Show();
       const root = new THREE.Group().add(fire.group, show.group);
@@ -330,7 +337,7 @@ describe('node materials', () => {
         const g = m.geometry as THREE.InstancedBufferGeometry;
         if (g.isInstancedBufferGeometry) counts.push(g.instanceCount);
         for (const node of [material.colorNode, material.opacityNode, material.vertexNode] as unknown as Array<Node | null>)
-          node?.traverse((c) => void (c.updateType === 'render' && c.update({})));
+          if (node) refresh(node, new Set());
       });
       expect(counts.sort((a, b) => a - b)).toEqual([14, 48, bulbs().length]);
     }
