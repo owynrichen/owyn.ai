@@ -1,18 +1,20 @@
 // src/skin.ts's skin shader (SKIN_PARS, SKIN_SURFACE, SKIN_NORMAL, SKIN_DIRECT, SKIN_AO_FRAGMENT, shadowTint), the
-// wrinkles of src/wrinkles.ts and the lip line of src/lipline.ts in TSL. Keep them in step. Not ported: src/layers.ts.
+// wrinkles of src/wrinkles.ts and the lip line of src/lipline.ts in TSL. Keep them in step.
 import {
-  abs, attribute, BRDF_GGX, BRDF_Lambert, BRDF_Sheen, cameraViewMatrix, clamp, cross, dFdx, dFdy, diffuseContribution,
+  abs, attribute, BRDF_GGX, BRDF_Lambert, BRDF_Sheen, cameraViewMatrix, clamp, cross, dFdx, dFdy, diffuseColor, diffuseContribution,
   dot, exp2, F_Schlick, faceDirection, float, length, log, materialNormal, materialReference, materialRoughness, max,
   min, mix, modelNormalMatrix, morphReference, normalize, normalLocal, normalMap, normalView, positionGeometry,
   positionLocal, positionView, positionViewDirection, pow, roughness, saturate, sign, skinning, smoothstep,
   specularColor, specularF90, step, texture, uniform, uv, varyingProperty, vec2, vec3, vec4,
 } from 'three/tsl';
 import type { MeshPhysicalNodeMaterial } from 'three/webgpu';
+import type { LayerUniforms } from '../layers';
 import type { SkinUniforms } from '../skin';
 import { EYE_LINES, HIGH, LOW, RESTING, SIZE, X } from '../wrinkles';
+import { skinLayers } from './layers';
 import type { N, Shading } from './lighting';
 
-export type SkinParts = { sss: boolean; detail: boolean; wrinkle: boolean; eyeLinesBaked: boolean; ao: boolean; dual: boolean; trans: boolean };
+export type SkinParts = { sss: boolean; detail: boolean; wrinkle: boolean; eyeLinesBaked: boolean; ao: boolean; dual: boolean; trans: boolean; layers?: { uniforms: LayerUniforms; body?: boolean } };
 
 const toView = (v: N) => (cameraViewMatrix as N).mul(vec4((modelNormalMatrix as N).mul(v), 0)).xyz as N;
 
@@ -66,7 +68,7 @@ export function skinShading(m: MeshPhysicalNodeMaterial, u: SkinUniforms, p: Ski
     const lids = s(0.22, 0.12, abs(face.y.sub(0.02))).mul(s(0.2, 0.35, ax)).mul(s(0.75, 0.6, ax));
     const nose = s(0.3, 0.15, ax).mul(s(-0.3, -0.5, face.y)).mul(s(-1.05, -0.85, face.y));
     const amount = float(1).sub(lids.mul(0.6)).sub(lips.mul(0.7)).mul(nose.mul(0.4).add(1));
-    detail = toView(d.mul(uniform(u.skinDetailStrength.value)).mul(amount).mul(faceDirection));
+    detail = d.mul(uniform(u.skinDetailStrength.value)).mul(amount);
   }
   m.roughnessNode = clamp(rough.mul(region), 0.25, 1) as N;
 
@@ -102,11 +104,22 @@ export function skinShading(m: MeshPhysicalNodeMaterial, u: SkinUniforms, p: Ski
     cavity = cavity.mul(line);
   }
 
+  // paint, soot and sweat (src/layers.ts), over everything else on the surface
+  const over = p.layers ? skinLayers(p.layers.uniforms, !!p.layers.body, eyeMid, ipd, float(1).sub((smoothstep as N)(0.45, 0.95, bake.x.mul(groove)))) : null;
+  if (over) {
+    m.roughnessNode = over.roughness(m.roughnessNode);
+    const proto = (Object.getPrototypeOf(m) as N).setupDiffuseColor;
+    m.setupDiffuseColor = function (this: N, builder: N) {
+      proto.call(this, builder);
+      diffuseColor.rgb.assign(over.colour(diffuseColor.rgb));
+    } as N;
+  }
+
   // the normal: the head's own map, then the pores, the wrinkles and his own lines round the eyes
   let normal = (p.eyeLinesBaked && m.normalMap
     ? (normalMap as N)(texture(m.normalMap), (materialReference('normalScale', 'vec2') as N).mul(eyeLines.add(1)))
     : materialNormal) as N;
-  if (detail) normal = normalize(normal.add(detail));
+  if (detail) normal = normalize(normal.add(toView(over ? detail.mul(over.detail) : detail).mul(faceDirection)));
   if (p.wrinkle) {
     normal = normalize(normal.sub(toView(vec3(slope, 0)).mul(faceDirection)));
     if (m.map && !p.eyeLinesBaked) {
@@ -124,7 +137,8 @@ export function skinShading(m: MeshPhysicalNodeMaterial, u: SkinUniforms, p: Ski
       normal = eyeLines.greaterThan(0.001).select(bumped, normal);
     }
   }
-  if (detail || p.wrinkle || p.eyeLinesBaked) m.normalNode = normal;
+  if (over) normal = normalize(normal.add(toView(over.bump).mul(faceDirection)));
+  if (detail || over || p.wrinkle || p.eyeLinesBaked) m.normalNode = normal;
 
   const direct: Shading['direct'] = ({ lightDirection, lightColor, lightNode, reflectedLight }, model, builder) => {
     let colour = lightColor as N;

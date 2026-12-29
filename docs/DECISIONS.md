@@ -707,7 +707,8 @@ holds, swapping the roles costs roughly +$0.0004 per turn.
 - WebGPURenderer blends see-through pixels in linear light (188 against WebGL's 127 for half-opaque white on black). The
   twins don't compensate; how the hair layers blend is decided with the switch (owyn-9ah.132).
 - Per-strand `sin()` randomness comes out differently on the WebGPU backend (owyn-9ah.133). Left as is: coverage and
-  shimmer match, and a shared hash would change the reviewed look on the live renderer.
+  shimmer match, and a shared hash would change the reviewed look on the live renderer. The overlays' noise (owyn-9ah.130)
+  is the same case: patches of dirt fall elsewhere.
 - 2026-12-28 — Licence (Owyn, owyn-qqe / owyn-uwu): code and docs are Apache-2.0. His likeness, voice, photos, scans, persona, own writing and name are reserved, so the public repo doesn't let anyone make a copy of him.
   Third-party material keeps its own terms, attributed in `docs/CREDITS.md` and folder notices; where no licence is known it is marked all rights reserved by the original author. Measurements of him and speech in his voice
   count as likeness and voice.

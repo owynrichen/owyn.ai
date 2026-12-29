@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { makeBeardShells, SHELLS_BY_TIER } from '../../src/beard';
 import { setupEyes } from '../../src/eyes';
-import { HAIR_MELANIN, makeWigCap, setHairLook, setWind, WIND_PRESETS } from '../../src/hair';
+import { HAIR_MELANIN, makeWigCap, setHairLook, setWind, WIND_PRESETS, beardPaint, setGrease, setHairPaint } from '../../src/hair';
 import { HAIR_LOOK } from '../../src/hairlook';
 import { parseHeadGlb } from '../../src/head';
 import { setupLighting } from '../../src/lighting';
@@ -15,15 +15,16 @@ import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMateria
 import { skinHead } from '../../src/body';
 import { nodeMaterial } from '../../src/tsl';
 import { fabric } from '../../src/wear';
+import { clothGrime, fillMasks, grimy, layerUniforms, NO_LAYERS, setSkinLayers } from '../../src/layers';
 
 export type Backend = 'webgl' | 'webgpu' | 'webgpu-gl';
-export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown'; tier: Tier; piece?: string; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
+export type Case = { backend: Backend; view: 'eyes' | 'mouth' | 'cloth' | 'skin' | 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown'; tier: Tier; piece?: string; /** the clothes' dirt */ grime?: boolean; /** greasy hair and paint on the beard */ greasy?: boolean; skin?: Skin; port: boolean; /** also a sequence of frames, for shimmer */ seq?: 'orbit' | 'wind'; /** the targets without their patches, to measure the renderers' own difference */ plain?: boolean };
 
 const SIZE = 640;
 
 /** clay as the page shows it; `maps`: a made-up skin image and normal map (nothing of his) for the paths that read them;
  * `baked`: the same with the eye lines taken to be in the normal map; `skinned`: clay on a turned head bone, as with a body */
-export type Skin = 'clay' | 'maps' | 'baked' | 'skinned';
+export type Skin = 'clay' | 'maps' | 'baked' | 'skinned' | 'painted' | 'dirty' | 'dirty-body';
 
 // a face that moves: smile, squint, brows up, so wrinkles and the lip line show
 const POSE = { jawOpen: 0.12, mouthSmileLeft: 0.7, mouthSmileRight: 0.7, eyeSquintLeft: 0.7, eyeSquintRight: 0.7, browInnerUp: 0.8, browOuterUpLeft: 0.6, browOuterUpRight: 0.6, noseSneerLeft: 0.4, noseSneerRight: 0.4 };
@@ -82,9 +83,16 @@ async function skinScene(tier: Tier, variant: Skin) {
   const frame = faceFrame(s.model)!;
   if (f.wrinkle) headWrinkles(head, frame);
   frame.eyeLines = variant === 'baked';
-  const clay = variant === 'clay' || variant === 'skinned';
+  const overlay = variant === 'painted' || variant === 'dirty' || variant === 'dirty-body';
+  const clay = variant === 'clay' || variant === 'skinned' || overlay;
+  let layers: { uniforms: ReturnType<typeof layerUniforms>; body?: boolean } | undefined;
+  if (overlay) {
+    layers = { uniforms: layerUniforms(), body: variant === 'dirty-body' };
+    fillMasks(layers.uniforms, { x: 28, y: -66, z: 0 });
+    setSkinLayers(layers.uniforms, { ...NO_LAYERS, facepaint: variant === 'painted' ? 1 : 0, soot: variant === 'painted' ? 0 : 0.8, sweat: 0.8 });
+  }
   const base = new THREE.MeshStandardMaterial({ roughness: 0.55, map: clay ? null : madeUp('colour'), normalMap: clay ? null : madeUp('normal') });
-  const material = makeSkinMaterial(base, f, frame, detail, clay ? new THREE.Color(0xb9aea4) : undefined);
+  const material = makeSkinMaterial(base, f, frame, detail, clay ? new THREE.Color(0xb9aea4) : undefined, undefined, layers);
   head.material = material;
   let root = s.model, target = head;
   if (variant === 'skinned') {
@@ -150,7 +158,7 @@ async function headScene(tier: Tier, view: 'eyes' | 'mouth') {
   return { model: model as THREE.Object3D, targets, at, dist, box: new THREE.Box3().setFromObject(head) };
 }
 
-async function clothScene(piece: string) {
+async function clothScene(piece: string, grime?: boolean) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const model = (await loader.loadAsync(`/models/wardrobe/${piece}.glb`)).scene;
   model.updateMatrixWorld(true);
@@ -163,7 +171,11 @@ async function clothScene(piece: string) {
     m.castShadow = m.receiveShadow = true;
     if (!m.geometry.getAttribute('normal')) m.geometry.computeVertexNormals();
     const mat = m.material as THREE.MeshStandardMaterial;
-    if (!done.has(mat)) fabric(mat, m.matrixWorld.getMaxScaleOnAxis());
+    if (!done.has(mat)) {
+      fabric(mat, m.matrixWorld.getMaxScaleOnAxis());
+      if (grime) grimy(mat, m.matrixWorld.getMaxScaleOnAxis());
+    }
+    clothGrime.value = grime ? 1 : 0;
     done.add(mat);
     targets.push(m);
   });
@@ -174,7 +186,7 @@ async function clothScene(piece: string) {
 }
 
 /** clay head with the hair as the page shows it (`hair`: the cards; `beard`: the fur shells; `wigcap`) */
-async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown') {
+async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strands' | 'undercoat' | 'brows' | 'long' | 'wig' | 'clown', greasy?: boolean) {
   const parsed = await parseHeadGlb(await (await fetch('/__glb')).arrayBuffer(), '/models/');
   const model = parsed.scene, hair = parsed.hair!; // parsing sets the hair up
   const head = model.getObjectByName('head') as THREE.Mesh;
@@ -187,6 +199,17 @@ async function hairScene(tier: Tier, view: 'hair' | 'beard' | 'wigcap' | 'strand
   });
   const cards = ['hair', 'facial-hair'].map((n) => model.getObjectByName(n) as THREE.Mesh);
   hair.setSoft(TIER_FEATURES[tier].hairsoft);
+  // under SHAVED_PAINT, so the beard is painted rather than shaved off
+  const paint = greasy ? 0.4 : 0;
+  setGrease(greasy ? 1 : 0);
+  setHairPaint(paint);
+  beardPaint.hairBeardPaint.value = paint;
+  if (greasy) {
+    const face = faceFrame(model)!, u = layerUniforms();
+    fillMasks(u, { x: 28, y: -66, z: 0 });
+    beardPaint.hairPaintMap.value = u.layerPaint.value;
+    beardPaint.hairPaintFrame.value.set(face.eyeMid.x, face.eyeMid.y, face.eyeMid.z, face.ipd);
+  }
   const strands = view === 'strands' || view === 'undercoat' || view === 'brows';
   if (strands) {
     bakeHead(model);
@@ -251,8 +274,8 @@ async function run(c: Case) {
   const scene = new THREE.Scene();
   const gpu = c.backend !== 'webgl';
   const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
-  const s = c.view === 'cloth' ? await clothScene(c.piece!) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
-    : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view);
+  const s = c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
+    : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view, c.greasy);
   if (c.plain)
     for (const m of s.targets) {
       const mat = m.material as THREE.Material;

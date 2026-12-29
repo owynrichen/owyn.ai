@@ -208,6 +208,7 @@ export const clothGrime = { value: 0 };
 export function grimy(m: THREE.Material, scale: number) {
   if (m.userData.grimy) return m;
   m.userData.grimy = true;
+  m.userData.grime = { amount: clothGrime, scale: scale * 1000 }; // for the node material (src/tsl/layers.ts)
   const prev = m.onBeforeCompile;
   const key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (s, r) => {

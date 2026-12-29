@@ -4,6 +4,7 @@ import { float, vec3 } from 'three/tsl';
 import { describe, expect, it, vi } from 'vitest';
 import { makeBeardShells } from '../beard';
 import { makeWigCap, setupHair } from '../hair';
+import { grimy, layerUniforms } from '../layers';
 import { makeOralMaterial } from '../oral';
 import { makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES } from '../skin';
 import { strandMesh } from '../strands';
@@ -204,6 +205,32 @@ describe('node materials', () => {
       expect(() => build(n, mesh)).not.toThrow();
       expect(() => shade(n)).not.toThrow();
     }
+  });
+
+  it('ports paint, soot and sweat on the face and the body', () => {
+    const frame = { eyeMid: new THREE.Vector3(), ipd: 0.06, wrinkles: new THREE.DataTexture(), eyeLines: false };
+    for (const body of [false, true]) {
+      const base = new THREE.MeshStandardMaterial();
+      const m = makeSkinMaterial(base, TIER_FEATURES.high, frame, new THREE.Texture(), new THREE.Color(1, 1, 1), undefined, { uniforms: layerUniforms(), body });
+      const n = nodeMaterial(m) as MeshPhysicalNodeMaterial;
+      const colour = n as unknown as { setupDiffuseColor(b: unknown): void };
+      expect(() => colour.setupDiffuseColor({ object: {}, geometry: { hasAttribute: () => false, morphAttributes: {} }, isOpaque: () => true })).not.toThrow();
+      expect(n.roughnessNode && n.normalNode).toBeTruthy();
+    }
+  });
+
+  it('dirties cloth, woven or not', () => {
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockReturnValue(new THREE.Texture() as THREE.Texture<HTMLImageElement>);
+    for (const name of ['hopsack:x', 'plain:button']) {
+      const m = new THREE.MeshStandardMaterial();
+      m.name = name;
+      const n = nodeMaterial(grimy(fabric(m, 1), 1)) as MeshStandardNodeMaterial;
+      expect(n).not.toBe(m);
+      expect(n.roughnessNode).toBeTruthy();
+      const colour = n as unknown as { setupDiffuseColor(b: unknown): void };
+      expect(() => colour.setupDiffuseColor({ object: {}, geometry: { hasAttribute: () => false, morphAttributes: {} }, isOpaque: () => true })).not.toThrow();
+    }
+    vi.restoreAllMocks();
   });
 
   it('marks every twin so that a still mesh gets its uniforms refreshed', () => {

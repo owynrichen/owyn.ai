@@ -1041,7 +1041,7 @@ patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in 
 the parity tool does, so the visitor's bundle is unchanged.
 
 `nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`), so both paths choose materials the same way. Custom lighting is
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`, `grime`), so both paths choose materials the same way. Custom lighting is
 `OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
 to a ported GLSL patch needs the same change in its twin.
 
@@ -1063,7 +1063,7 @@ resets `defines`, so `setupHair` copies the core's over (without them the fringe
 | hair cards (both passes, wind, springs, hat clip), wig cap, beard shells (`hair.ts`, `beard.ts`) | ported |
 | long hair and wigs' strands (`longhair.ts`) | ported |
 | beard strands and their undercoat, brow and lash strands (`strands.ts`, drawn for `brows.ts` too) | ported |
-| paint, dirt, grime overlays (owyn-9ah.130) | not yet |
+| paint, soot, sweat and cloth grime (`layers.ts`, `tsl/layers.ts`); grease, paint and shaving on the hair (with each hair material) | ported |
 | camera environment, rooms, fire, show, props, leg shadow, pull heat (owyn-9ah.131) | not yet |
 | `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
 
@@ -1126,6 +1126,23 @@ same pixels already differ with them hidden.
 | long hair, low (cards) | 3.04 / 3.00 | 1.94 / 1.90 | 2.05 / 2.01 |
 | rainbow wig, high | 4.25 / 4.11 | 3.88 / 3.73 | 8.86 / 8.86 |
 | clown wig, low (cards) | 4.96 / 4.99 | 3.76 / 3.79 | 1.74 / 1.75 |
+
+**Overlays.** Their noise uses the same `sin()` hash (below), so patches of soot, sweat and dirt fall in other places on
+the WebGPU backend; side by side they look alike. "Held constant" is both renderers with the hash replaced by 0.5.
+
+| Overlay, tier | WebGPU | WebGL2 backend | Held constant | Without the port |
+| --- | --- | --- | --- | --- |
+| face paint, high / low | 3.6 / 3.5 | 0.7 / 0.3 | 1.3 / 0.9 | 34 / 38 |
+| soot and sweat, face / body | 12 / 11 | 0.6 / 0.6 | 1.3 / 1.3 | 18 / 14 |
+| grimy hopsack | 12 | 1.3 | 1.6 | 17 |
+| grimy leather and fur | 8.5 | 3.2 | 3.6 | 15 |
+| greasy hair cards | 15 | 4.6 | | 90 |
+| greasy hair, painted beard strands | 6.4 | 6.1 | | |
+
+| Hair with overlays, high (WebGL / WebGPU) | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
+| --- | --- | --- | --- |
+| greasy hair cards | 3.94 / 3.88 | 1.46 / 1.46 | 2.21 / 2.17 |
+| greasy hair, painted beard strands | 3.03 / 3.04 | 0.04 / 0.05 | 0.88 / 0.84 |
 
 **Random strands land elsewhere on WebGPU.** The shaders draw per-strand randomness from `fract(sin(n) * 43758)`, which
 the WebGPU backend evaluates differently (the WebGL2 backend matches today's). Curls, locks and card cuts scatter
