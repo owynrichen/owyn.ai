@@ -55,6 +55,8 @@ export type PoseDef = {
    * things he touches, stands at or holds (src/props.ts). Standing ones: where, metres from under his eyes (x to his left, z to
    * the viewer), and degrees turned. With `hand`, the thing is in that hand; a level one is turned by `turn` and `tilt`.
    */
+  /** metres he stands above the set's floor, on a dais among the props */
+  lift?: number;
   props?: Array<{ id: string; at?: [number, number]; turn?: number; tilt?: number; hand?: 'left' | 'right' }>;
   /** degrees he leans forward while the visitor talks */
   listen?: number;

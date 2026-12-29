@@ -521,6 +521,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     });
   }
 
+  /** face mm from the eyes to the set's floor: under his feet, or below the dais he stands on */
+  function setFloor() {
+    return floorMm - (posed?.lift ?? 0) * 1000;
+  }
+
   /** The pose's things, on its floor, where the picture shows more than his face. */
   function placeProps() {
     props.visible = !!body;
@@ -712,7 +717,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   function shadowBounds(): ShadowBounds | null {
     if (!body) return null;
     const { down, radius } = SHADOWED[framing];
-    const y0 = eyeMid.y + (down ?? floorMm - 20) * unitNow;
+    const y0 = eyeMid.y + (down ?? setFloor() - 20) * unitNow;
     const around = framing !== 'bust' && things.length ? 750 : radius;
     return { x: pivotRest.x, z: pivotRest.z, y0, y1: headBox.max.y + 40 * unitNow, radius: around * unitNow };
   }
@@ -1034,14 +1039,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       // as large as he is: the screen's height in face mm (the head is built 0.9 of life), the floor at its lower edge where
       // all of him fits, else the top of his head at its upper one
       visibleH = screenHeight * 9 * mm;
-      bottom = Math.max(eyeMid.y + floorMm * mm, eyeMid.y + 180 * mm - visibleH);
+      bottom = Math.max(eyeMid.y + setFloor() * mm, eyeMid.y + 180 * mm - visibleH);
       visibleW = 0;
       top = bottom + visibleH;
     } else if (wide) {
       // the bottom stays put, so a tall screen gets headroom and never shows where the body ends
       const box = WIDE[wide];
       // (seated or leaning back, his feet are nearer the lens than he is: more floor under them)
-      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? floorMm - (posed?.feet?.some((f) => (f.fwd ?? 0) > 0.25) ? 110 : 0) : 0)) * mm;
+      bottom = eyeMid.y + (box.bottom + (wide === 'full' ? setFloor() - (posed?.feet?.some((f) => (f.fwd ?? 0) > 0.25) ? 110 : 0) - (posed?.lift ? 130 : 0) : 0)) * mm;
       visibleW = box.width * mm;
       visibleH = Math.max(eyeMid.y + box.top * mm - bottom, visibleW / camera.aspect);
       top = bottom + visibleH;
@@ -1443,7 +1448,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         renderer, scene, camera, lighting, version, studio, headBox: () => headBox, shadowBounds,
         setRoomShown: (on: boolean) => void (roomShown = on),
         eyePoint: () => eyeMid,
-        standFloor: () => (legs && floorY !== null && framing !== 'bust' ? floorY - eyeMid.y : null),
+        standFloor: () => (legs && floorY !== null && framing !== 'bust' ? floorY - eyeMid.y - (posed?.lift ?? 0) * 1000 * unitNow : null),
         onRender: (fn: () => void) => void (renderHook = fn),
       };
     },

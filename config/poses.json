@@ -130,7 +130,8 @@
       "feet": [{ "out": 0.12, "fwd": 0.14, "turn": 34 }, { "out": -0.08, "fwd": -0.02, "turn": 12 }],
       "rests": [["hip", "chair"]],
       "held": [false, true],
-      "props": [{ "id": "throne", "at": [-0.7, 0.03], "turn": 28 }]
+      "lift": 0.24,
+      "props": [{ "id": "dais" }, { "id": "regalia" }, { "id": "throne", "at": [-0.7, 0.03], "turn": 28 }, { "id": "dog", "at": [-0.37, 0.24], "turn": 14 }]
     },
     "study": {
       "label": "seated in a leather armchair",

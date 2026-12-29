@@ -1,12 +1,12 @@
 // The things he touches or stands at (docs/art/scene-poses.md): drawn sharp with him, in front of the blurred room, lit by the
 // scene's lights. Built from code, so there is nothing to download. Sizes are scene metres (0.9 of life, as he is), y up from
 // the floor, +z toward the viewer.
-import { blobMaterial } from './blob-shadow';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Fire } from './scenedebug/fire';
+import { contact, fromFile, lathe, mesh, shadow, std, weld } from './propkit';
+import { dog } from './dog';
+import { dais, gem, gems, regalia } from './regalia';
 import type { Shape } from './arms';
 
 export type Prop = {
@@ -22,18 +22,6 @@ export type Prop = {
   /** per frame, where something on it moves; `height`: of the picture drawn, pixels */
   update?(t: number, height: number, still: boolean): void;
 };
-
-/**
- * A named place on a prop for a hand, elbow, seat or foot: an empty called `contact.<name>` whose +y is the way out of the
- * surface. L and R are his.
- */
-function contact(group: THREE.Group, name: string, at: [number, number, number], normal: [number, number, number] = [0, 1, 0]) {
-  const o = new THREE.Object3D();
-  o.name = `contact.${name}`;
-  o.position.set(...at);
-  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...normal).normalize());
-  group.add(o);
-}
 
 /** A hand's joints in the floor's frame: the wrist, then thumb to little finger, each its three joints and its tip. */
 export type HandJoints = { wrist: THREE.Vector3; fingers: THREE.Vector3[][] };
@@ -53,30 +41,6 @@ export function contactsOf(things: Prop[], floor: THREE.Object3D): Record<string
       found[o.name.slice('contact.'.length)] = { at: at.toArray(), normal: normal.toArray() };
     });
   return found;
-}
-
-const std = (color: string, roughness: number, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-
-function mesh(group: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, at: [number, number, number] = [0, 0, 0], turn: [number, number, number] = [0, 0, 0]) {
-  const m = new THREE.Mesh(geometry, material);
-  m.position.set(...at);
-  m.rotation.set(...turn);
-  m.castShadow = m.receiveShadow = true;
-  group.add(m);
-  return m;
-}
-
-const lathe = (profile: Array<[number, number]>, sides = 32) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
-
-/** a soft dark patch where something stands on the floor */
-function shadow(group: THREE.Group, wide: number, deep: number, dark = 0.75) {
-  const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2),
-    blobMaterial(dark, 1.4),
-  );
-  m.position.y = 0.003;
-  m.renderOrder = -1;
-  group.add(m);
 }
 
 /** rust and soot by vertex, the same every time */
@@ -128,6 +92,7 @@ function throne(): Prop {
   const gilt = std('#c09236', 0.3, 0.8);
   const deep = std('#8a641e', 0.42, 0.75);
   const velvet = std('#760912', 0.85);
+  const jewels = gems();
   const ball = (r: number, at: [number, number, number], material = gilt) => mesh(group, new THREE.SphereGeometry(r, 10, 8), material, at);
   const scroll = (r: number, tube: number, at: [number, number, number], arc = Math.PI * 1.6, turn: [number, number, number] = [0, 0, 0]) => mesh(group, new THREE.TorusGeometry(r, tube, 6, 18, arc), gilt, at, turn);
   const arch = (w: number, lo: number, shoulder: number, top: number) => {
@@ -147,8 +112,15 @@ function throne(): Prop {
   mesh(group, board(arch(0.175, 0.57, 1.46, 1.64), 0.055, 0.014), deep, [0, 0, back + 0.004]);
   mesh(group, board(arch(0.155, 0.6, 1.44, 1.6), 0.07, 0.02), velvet, [0, 0, back + 0.008]);
   const face = back + 0.064;
-  for (let i = 0; i < 17; i++) for (const x of [-0.176, 0.176]) ball(0.011, [x, 0.6 + 0.052 * i, face - 0.012]);
-  for (let row = 0; row < 6; row++) for (let i = 0; i < (row % 2 ? 2 : 3); i++) ball(0.011, [(i - (row % 2 ? 0.5 : 1)) * 0.1, 0.72 + 0.13 * row, face]);
+  // jewels set round the velvet, gilt beads between them, and small stones buttoned into it
+  for (let i = 0; i < 17; i++)
+    for (const x of [-0.176, 0.176])
+      if (i % 2) ball(0.01, [x, 0.6 + 0.052 * i, face - 0.012]);
+      else gem(group, jewels[(i / 2) % 3]!, gilt, 0.015, [x, 0.6 + 0.052 * i, face - 0.01]);
+  for (let row = 0; row < 6; row++) for (let i = 0; i < (row % 2 ? 2 : 3); i++) gem(group, jewels[row % 2 ? 1 : 3]!, gilt, 0.0085, [(i - (row % 2 ? 0.5 : 1)) * 0.1, 0.72 + 0.13 * row, face]);
+  // a row of big stones across the top of the frame, and curled gilt work down its sides
+  for (const [i, x] of [-0.13, -0.065, 0, 0.065, 0.13].entries()) gem(group, jewels[[1, 2, 0, 2, 1][i]!]!, gilt, i === 2 ? 0.03 : 0.018, [x, 1.66 - 1.6 * x * x, back + 0.035]);
+  for (const x of [-0.198, 0.198]) for (let i = 0; i < 7; i++) scroll(0.022, 0.005, [x, 0.66 + 0.125 * i, face - 0.028], Math.PI * 1.7, [0, 0, (i % 2 ? Math.PI : 0) + (x > 0 ? 0.6 : -0.6)]);
   // the crest: a crown between two scrolls, a sunburst under it
   const crest = 1.74;
   mesh(group, lathe([[0.001, 0], [0.07, 0], [0.078, 0.025], [0.062, 0.035], [0.001, 0.04]], 16), gilt, [0, crest - 0.01, back]);
@@ -163,7 +135,9 @@ function throne(): Prop {
     scroll(0.055, 0.016, [x * 0.11, 1.68, back], Math.PI * 1.5, [0, 0, x > 0 ? -0.6 : Math.PI + 0.6]);
     scroll(0.03, 0.012, [x * 0.165, 1.6, back + 0.01], Math.PI * 1.6, [0, 0, x > 0 ? 0 : Math.PI]);
   }
-  mesh(group, new THREE.SphereGeometry(0.035, 16, 10), velvet, [0, 1.535, face - 0.005]).scale.z = 0.45;
+  gem(group, jewels[0]!, gilt, 0.038, [0, 1.535, face]);
+  gem(group, jewels[3]!, gilt, 0.016, [0, crest + 0.02, back + 0.078]);
+  for (const x of [-0.245, 0.245]) for (const [y, c] of [[1.52, 0], [1.71, 2]] as const) gem(group, jewels[c]!, gilt, 0.014, [x, y, back + 0.045]);
   scroll(0.045, 0.01, [0, 1.535, face - 0.002], 2 * Math.PI);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
@@ -178,7 +152,7 @@ function throne(): Prop {
   mesh(group, new RoundedBoxGeometry(0.52, 0.1, 0.48, 2, 0.02), gilt, [0, 0.42, 0]);
   mesh(group, new RoundedBoxGeometry(0.44, 0.1, 0.4, 3, 0.045), velvet, [0, 0.5, 0.01]);
   for (let i = 0; i < 25; i++) mesh(group, new THREE.CylinderGeometry(0.004, 0.008, 0.05, 5), deep, [-0.22 + 0.0183 * i, 0.345, 0.245]);
-  for (let i = 0; i < 9; i++) ball(0.012, [-0.2 + 0.05 * i, 0.42, 0.245]);
+  for (let i = 0; i < 9; i++) gem(group, jewels[i % 4]!, gilt, i === 4 ? 0.022 : 0.013, [-0.2 + 0.05 * i, 0.42, 0.243]);
   scroll(0.06, 0.012, [0, 0.33, 0.235], Math.PI, [0, 0, Math.PI]);
   // legs on ball-and-claw feet
   for (const x of [-0.22, 0.22])
@@ -194,11 +168,14 @@ function throne(): Prop {
     scroll(0.035, 0.018, [x, 0.675, 0.2], Math.PI * 1.7, [0, Math.PI / 2, 0]);
     mesh(group, lathe([[0.03, 0.44], [0.038, 0.52], [0.02, 0.6], [0.03, 0.7], [0.018, 0.75], [0.028, 0.86], [0.016, 0.92], [0.024, 0.945], [0.046, 0.965], [0.046, 0.985], [0.032, KNOB.y], [0.001, KNOB.y]], 16), gilt, [x, 0, KNOB.z]);
   }
+  // (round the knobs' sides: the hand lies on top of his)
+  for (const x of [-KNOB.x, KNOB.x]) for (let i = 0; i < 5; i++) gem(group, jewels[i % 3]!, deep, 0.007, [x + 0.045 * Math.sin(i * 1.2566), 0.975, KNOB.z + 0.045 * Math.cos(i * 1.2566)], i * 1.2566);
   contact(group, 'handR', [KNOB.x, KNOB.y, KNOB.z]);
   contact(group, 'armL', [-KNOB.x, 0.753, -0.05]);
   contact(group, 'armR', [KNOB.x, 0.753, -0.05]);
   contact(group, 'seat', [0, 0.55, 0.01]);
   shadow(group, 0.95, 0.85);
+  weld(group);
   return { group, radius: 0.4 };
 }
 
@@ -256,40 +233,60 @@ function stool(): Prop {
   return { group, radius: 0.2 };
 }
 
-/** The corner of a mixing desk at his side: faders, knobs and lit meters. */
+/** how the console (public/scenes/props/console.glb) stands on the desk: scaled, its front (+z in the file) toward him and
+ * turned `yaw` on toward the viewer, so its controls show; `near` is how close its nearest corner comes to him */
+const CONSOLE = { scale: 1.15, near: -0.145, wide: 0.441, depth: 0.455, yaw: 0.6 };
+
+export function seatConsole(scene: THREE.Object3D, top: number) {
+  scene.scale.setScalar(CONSOLE.scale);
+  const reach = (CONSOLE.scale / 2) * (CONSOLE.depth * Math.cos(CONSOLE.yaw) + CONSOLE.wide * Math.sin(CONSOLE.yaw));
+  scene.position.set(CONSOLE.near + reach, top, 0);
+  scene.rotation.y = CONSOLE.yaw - Math.PI / 2;
+  scene.traverse((o) => {
+    o.castShadow = o.receiveShadow = true;
+  });
+  return scene;
+}
+
+/** A studio desk at his side: the mixing console with a padded armrest along its front, two monitors and headphones. */
 function desk(): Prop {
   const group = new THREE.Group();
-  const shell = std('#17181c', 0.5, 0.3), panel = std('#2a2c33', 0.45, 0.4), cap = std('#d8d4cc', 0.4), wood = std('#4a2c16', 0.45);
-  const top = DESK;
-  mesh(group, new THREE.BoxGeometry(0.4, 0.1, 0.72), shell, [0, top - 0.06, 0]);
-  mesh(group, new THREE.BoxGeometry(0.36, 0.012, 0.68), panel, [0, top - 0.006, 0]);
-  for (const z of [-0.375, 0.375]) mesh(group, new RoundedBoxGeometry(0.42, 0.13, 0.035, 3, 0.012), wood, [0, top - 0.055, z]);
-  for (const x of [-0.16, 0.16]) for (const z of [-0.31, 0.31]) mesh(group, new THREE.CylinderGeometry(0.016, 0.016, top - 0.11, 10), shell, [x, (top - 0.11) / 2, z]);
-  for (let i = 0; i < 8; i++) {
-    const z = -0.28 + 0.08 * i;
-    mesh(group, new THREE.BoxGeometry(0.15, 0.002, 0.008), shell, [0.04, top + 0.001, z]);
-    mesh(group, new THREE.BoxGeometry(0.02, 0.022, 0.034), cap, [0.01 + 0.05 * Math.sin(i * 2.3), top + 0.011, z]);
-    for (const x of [-0.065, -0.11]) mesh(group, new THREE.CylinderGeometry(0.012, 0.014, 0.022, 12), x < -0.1 ? std('#9a3020', 0.4) : cap, [x, top + 0.011, z]);
+  const wood = std('#3a2012', 0.7, 0, { envMapIntensity: 0.4 }), edge = std('#1a0f0a', 0.6), black = std('#101114', 0.45, 0.2), cone = std('#25262b', 0.7), silver = std('#a8adb5', 0.3, 0.9);
+  const leather = std('#1c1210', 0.6);
+  // the desk under it, its top low enough for the console's front to come up to the armrest
+  const top = DESK - 0.035;
+  mesh(group, new RoundedBoxGeometry(0.98, 0.04, 0.86, 2, 0.012), wood, [0.25, top - 0.02, 0]);
+  mesh(group, new THREE.BoxGeometry(0.92, 0.06, 0.8), edge, [0.25, top - 0.07, 0]);
+  for (const x of [-0.19, 0.69]) for (const z of [-0.37, 0.37]) mesh(group, new THREE.BoxGeometry(0.045, top - 0.1, 0.045), edge, [x, (top - 0.1) / 2, z]);
+  // the padded rest along his side: where the hand and elbow go, clear of the knobs
+  mesh(group, new RoundedBoxGeometry(0.09, 0.055, 0.62, 3, 0.022), leather, [-0.19, DESK - 0.01, 0]);
+  contact(group, 'handL', [-0.19, DESK + 0.018, 0.04]);
+  contact(group, 'elbowL', [-0.19, DESK + 0.018, -0.24]);
+  contact(group, 'fader', [-0.05, DESK + 0.04, 0.04]);
+  // near-field monitors on the far corners, turned in
+  for (const z of [-0.33, 0.33]) {
+    const speaker = new THREE.Group();
+    speaker.position.set(0.63, top, z);
+    speaker.rotation.y = z > 0 ? 0.3 : -0.3;
+    group.add(speaker);
+    mesh(speaker, new RoundedBoxGeometry(0.14, 0.27, 0.17, 2, 0.015), black, [0, 0.305, 0]);
+    mesh(speaker, new THREE.CylinderGeometry(0.02, 0.04, 0.16, 12), black, [0, 0.09, 0]);
+    for (const [y, r] of [[0.26, 0.052], [0.37, 0.024]] as const) {
+      mesh(speaker, new THREE.TorusGeometry(r, 0.006, 8, 24), silver, [-0.071, y, 0], [0, -Math.PI / 2, 0]);
+      mesh(speaker, new THREE.ConeGeometry(r - 0.004, 0.018, 24), cone, [-0.064, y, 0], [0, 0, -Math.PI / 2]);
+    }
+    mesh(speaker, new THREE.SphereGeometry(0.005, 6, 6), std('#101010', 0.4, 0, { emissive: '#40ff70', emissiveIntensity: 1.2 }), [-0.072, 0.195, 0.05]);
   }
-  // the padded rest along his side of it: where the hand and elbow go, clear of the knobs
-  mesh(group, new RoundedBoxGeometry(0.09, 0.035, 0.7, 3, 0.016), std('#1c1210', 0.7), [-0.19, top, 0]);
-  contact(group, 'handL', [-0.19, top + 0.018, 0.04]);
-  contact(group, 'elbowL', [-0.19, top + 0.018, -0.24]);
-  contact(group, 'fader', [0.01, top + 0.022, 0.04]);
-  // the meter bridge along the far side, its lamps moving
-  mesh(group, new THREE.BoxGeometry(0.05, 0.09, 0.7), shell, [0.19, top + 0.03, 0]);
-  const lamps: THREE.MeshStandardMaterial[] = [];
-  for (let i = 0; i < 16; i++) {
-    const lamp = std('#101010', 0.4, 0, { emissive: i % 8 > 5 ? '#ff5020' : '#40ff70', emissiveIntensity: 0.2 });
-    lamps.push(lamp);
-    mesh(group, new THREE.BoxGeometry(0.006, 0.02, 0.028), lamp, [0.163, top + 0.045, -0.3 + 0.04 * i]);
+  // headphones put down behind the console
+  mesh(group, new THREE.TorusGeometry(0.078, 0.01, 8, 24, Math.PI), black, [0.63, top + 0.012, 0.02], [-Math.PI / 2, 0, -Math.PI / 2]);
+  for (const z of [-0.078, 0.078]) {
+    mesh(group, new THREE.CylinderGeometry(0.038, 0.042, 0.032, 20), black, [0.63, top + 0.018, z + 0.02]);
+    mesh(group, new THREE.TorusGeometry(0.03, 0.009, 8, 20), leather, [0.63, top + 0.037, z + 0.02], [Math.PI / 2, 0, 0]);
   }
-  shadow(group, 0.8, 1.1);
-  return {
-    group,
-    radius: 0.42,
-    update: (t, _h, still) => lamps.forEach((m, i) => (m.emissiveIntensity = !still && Math.sin(t * 3.1 + i * 1.7) + Math.sin(t * 7.3 + i) > 0.2 ? 1.4 : 0.2)),
-  };
+  shadow(group, 1.25, 1.15);
+  weld(group);
+  fromFile('console', (scene) => void group.add(seatConsole(scene, top)));
+  return { group, radius: 0.42 };
 }
 
 /** A painter's easel with the canvas's painted side toward -z. */
@@ -404,18 +401,16 @@ export const WING: [number, number, number] = [0, 1.14, -0.18];
 /** His Cherokee Six (the hangar): the origin is the point of the wing's leading edge he leans on. */
 function plane(): Prop {
   const group = new THREE.Group();
-  // (no plane on a failed load; he still stands there)
-  if (typeof document !== 'undefined')
-    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('/scenes/props/plane.glb', ({ scene }) => {
-      scene.scale.setScalar(LEAN.scale);
-      scene.position.set(-LEAN.x, 0, -LEAN.z).multiplyScalar(LEAN.scale).setY(LEAN.lift);
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-        // many of its faces are wound either way
-        if (m.isMesh) m.material.side = THREE.DoubleSide;
-      });
-      group.add(scene);
+  fromFile('plane', (scene) => {
+    scene.scale.setScalar(LEAN.scale);
+    scene.position.set(-LEAN.x, 0, -LEAN.z).multiplyScalar(LEAN.scale).setY(LEAN.lift);
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      // many of its faces are wound either way
+      if (m.isMesh) m.material.side = THREE.DoubleSide;
     });
+    group.add(scene);
+  });
   const under = new THREE.Group();
   under.position.set(-LEAN.x, 0, -LEAN.z).multiplyScalar(LEAN.scale);
   shadow(under, 5, 7, 0.45);
@@ -424,4 +419,4 @@ function plane(): Prop {
   return { group, radius: 0.5, always: true };
 }
 
-export const PROPS: Record<string, () => Prop> = { plane,  drum, throne, armchair, stool, desk, easel, palette, brush };
+export const PROPS: Record<string, () => Prop> = { plane, drum, throne, dais, regalia, dog, armchair, stool, desk, easel, palette, brush };

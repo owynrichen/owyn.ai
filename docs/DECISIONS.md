@@ -783,3 +783,5 @@ The `## drunk` notes in the system prompt changed almost nothing with the produc
 providers). A short `## drunk reminder` sent as a system message just before the visitor's words does. The slurred
 spellings it writes show in captions and history; checks and guardrails are unchanged. A drink by voice now wears off
 after four minutes.
+- 2026-12-29 — The royal room is raised on a dais by moving the set down (`lift` in the pose), not by moving him: his eyes, his contacts and the throne stay where they were.
+- 2026-12-29 — The royal dog and the studio console are downloaded CC0 models (Grab3D, Horrd), both AI-assisted and said so in CREDITS; the realistic ones beat the CC0 low-poly packs beside a photographed face. The dog's idle is moved in code (the download's sit clip leaves it half off the floor).

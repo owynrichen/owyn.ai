@@ -1,9 +1,9 @@
 # Scene poses and props: options
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 Options for owyn-wkk.63. Owyn approved the recommended pose per room (owyn-ed9, 2026-12-28); they are being built in the
-order below. **Built:** the [pose system](../architecture/client.md#scene-poses-srcposets-configposesjson), all seven, each awaiting Owyn's review. Contact props are code (`src/props.ts`); the far drum and throne were taken out of
+order below. **Built:** the [pose system](../architecture/client.md#scene-poses-srcposets-configposesjson), all seven, each awaiting Owyn's review. Contact props are code (`src/props.ts`, `src/regalia.ts`) and a few downloaded models (`public/scenes/props/`); the far drum and throne were taken out of
 the `bridge` and `royal` bakes. In `bust` no prop is drawn, so the bridge's close-up keeps the firelight without the fire. Owyn: "each scene needs the body to be posed in a certain way so they
 don't look so rigid at full scale but still work when up-close or at the scale." Today every room has the same stance: he
 stands, shifting his weight ([body spec](body-spec.md#17-legs-and-feet-as-built)). Owyn picks per room
@@ -11,7 +11,24 @@ stands, shifting his weight ([body spec](body-spec.md#17-legs-and-feet-as-built)
 
 ## Props and contact points (as built, owyn-wkk.68)
 
-Changes from Owyn's 2026-12-28 feedback (props only; whole-body poses are redone in owyn-wkk.67):
+**Royal and studio redressed (owyn-wkk.71, .72, 2026-12-29):**
+
+- **Royal:** the throne is set with jewels and more gilt work. He and it stand on a two-step dais carpeted in crimson velvet
+  (`dais`; the pose's `lift` puts the set's floor 0.24 m lower, so his feet and the hand on the throne's knob are unchanged).
+  `regalia` adds blue velvet over the far arm, folded velvet with ermine, two cushions, the crown, orb and sceptre. A golden
+  retriever (`dog`) sits at the throne's foot: it breathes, looks about and now and then sweeps its tail (still with reduced
+  motion). Its sit is posed from the download's standing rig by `tools/blender/props_import.py`.
+- **Music studio:** `desk` is a wooden studio desk with a 12-channel mixing console (turned a little to the viewer), a padded
+  armrest along his side, two near-field monitors and headphones. `contact.handL` and `contact.elbowL` are on the armrest,
+  where they were; `contact.fader` is now over the console's near corner.
+- **Budget:** royal props about 20,000 triangles for the dog (one draw, 0.95 MB with its textures) and under 60,000 in under
+  30 draws for the rest, built in code; the console 14,000 (one draw, 0.5 MB). Both files are fetched only in their room.
+  Still meshes of a prop are joined by material (`weld`), so both rooms draw in fewer calls than before (royal 371 to 120,
+  studio 183 to 84 at `full`, high).
+
+Changes from Owyn's earlier feedback:
+
+From 2026-12-28 (props only; whole-body poses are redone in owyn-wkk.67):
 
 - **Rembrandt:** the palette is fitted to the hand every frame (`paletteFit`, `src/props.ts`): it lies over the fingers,
   which carry it from underneath, with the thumb up through its hole. The brush runs through the hollow of the closed
