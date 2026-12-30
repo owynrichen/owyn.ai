@@ -362,6 +362,38 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
+## head-owyn-b16: expression keys from his own depth (2026-12-30)
+
+b15 with 13 more keys and six bigger ones (owyn-9ah.138), waiting for Owyn. Rest shape, skin and every other key are b15's to the last digit.
+Shapes and sizes come from his [depth take](face-capture-plan.md#using-the-depth-take).
+
+**What b15 lacked**, against ARKit's 52 and that take. All 52 are there and every left/right key stays on its side.
+
+| | b15 | his | b16, mm at weight 1 |
+|---|---|---|---|
+| chin sideways (`jawLeft/Right`) | 6.9 | 12-15 | 10.7 |
+| `jawForward` | 5.9 | 11-12 | 10.1 |
+| `mouthLeft/Right` | 5.9 | 7-12 | 9.8 |
+| `cheekPuff`, cheeks / lips | 6.6 / 3.6 | 10-13 / 8-9 | 8.9 at most, his shape |
+| one corner up (`mouthSmirkLeft/Right`) | only the smile's pull | up and back, lips shut | 8.8 |
+| `cheekSuckLeft/Right` | none | 4-6 in | 4.9 |
+| `lipBite` | none | lower lip 7 back | 10.1, with 2.8 of jaw |
+| `noseFlareLeft/Right` | none | about 1 a side | 2.2 |
+| `lipRollUpper/Lower` | ARKit's `mouthRoll*` slide the lips up, they don't roll | hidden | 5.3 / 5.6 |
+| `lipCurlUpper/Lower` | none | about 2 on average | 7.0 / 7.1 |
+| `corrSmileJawLeft/Right` | an open smile's corners sagged | corners stay up | 6.5 |
+
+- **`mouthRoll*` stay as they were:** expressions use them, and Owyn approved those. So do the smiles, whose size is his own choice.
+- **No pucker-with-open-jaw corrective:** the take has none, and guessing would change approved lip-sync.
+- **Who uses them:** only `corrSmileJaw*` so far (`src/facerig.ts`). Mirror mode is next, once his ARKit take is in (owyn-5v7.56, .57).
+  The larger `mouthLeft` also reaches one library expression (weight 0.2) and the idle life (0.08).
+
+**Build:** `depth_fit.py run`, its `own.npz` to `source/head-owyn-b16/` (likeness: share only), `expr_keys.py` and `head_b16_build.py` to the share's `scripts/`, exec the
+build in an empty Blender file, then step 4 of [b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26).
+
+**Checks:** 4.42 MB (b15 4.16), sha256 `8d41697fcc45`. Lip-sync eval: the same as b15 but for rounded width, 81.2 against 81.1 %. No hair enters the mouth in any key.
+The likeness suite wasn't run: it looks at the resting face, which is unchanged. The publish gate runs it anyway.
+
 ## head-owyn-b15: smaller nostril openings, no false pits round the eyes (2026-12-26)
 
 Owyn on b14: adjust the nostril opening, and some really deep pocks under the eyes look like texture, not him. b15 is b14 with those two changes

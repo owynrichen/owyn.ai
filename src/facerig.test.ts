@@ -29,6 +29,18 @@ describe('faceRig', () => {
     expect(w.corrWorry).toBeCloseTo(0.2);
     expect(w.corrSmileSquintRight).toBeCloseTo(0.3);
   });
+  it('holds the corners of an open smile up, but not on closed or rounded sounds', () => {
+    const w: Record<string, number> = { mouthSmileLeft: 0.6, jawOpen: 0.4 };
+    faceRig(w, smileOf(w), true);
+    expect(w.corrSmileJawLeft).toBeCloseTo(0.6);
+    expect(w).not.toHaveProperty('corrSmileJawRight');
+    const closed: Record<string, number> = { mouthSmileLeft: 0.6, jawOpen: 0.4, lipClosed: 1 };
+    faceRig(closed, smileOf(closed), true);
+    expect(closed).not.toHaveProperty('corrSmileJawLeft');
+    const barely: Record<string, number> = { mouthSmileLeft: 0.6, jawOpen: 0.017 };
+    faceRig(barely, smileOf(barely), true);
+    expect(barely.corrSmileJawLeft).toBeCloseTo(0.06);
+  });
   it('stops a blink at the raised lower lid, and leaves a plain one alone', () => {
     const plain: Record<string, number> = { eyeBlinkLeft: 1 };
     faceRig(plain, NONE, true);

@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -169,6 +169,9 @@ mm at weight 1, measured on the front skin of the brow, lid and cheek (b7; a12 i
 
 `corrWorry` (= `browInnerUp` x mean `browDown`) and `corrSmileSquint*` (= `cheekSquint` x `eyeSquint`) repair the two
 pairs that don't add up: brows raised and drawn together, and the lower lid pushed twice. `src/facerig.ts` sets them.
+
+Since b16, `corrSmileJaw*` (= `mouthSmile*` x `jawOpen` / 0.17, at most 1) keeps the corners of an open smile up. It gives way to `lipClosed`, `lipRound` and
+`mouthPucker`, so speech keeps its shapes. b16's other new keys, and `cheekPuff`'s new size: [pipeline](../art/pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30).
 
 ### 1.5 The smile's direction, since head-owyn-b9 (owyn-vwb.31)
 

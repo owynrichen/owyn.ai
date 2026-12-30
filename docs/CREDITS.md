@@ -194,6 +194,9 @@ Looked at or read while building. No pixels, files or code from these are in the
 - **Compared, not used:** [Quaternius](https://quaternius.com)'s Universal Base Characters (CC0; his clips are used, above),
   [ActionForge](https://actionforge.app) (his rig and clips, CC0; the tool is CGstuff's), Rigify, the VRM humanoid
   specification and 100STYLE (CC BY 4.0) ([comparison](art/body-rig-comparison.md)).
+- **Researched, not used:** MetaHuman Animator (Epic Games): the [Unreal Engine EULA](https://www.unrealengine.com/eula/unrealengine), its [change log](https://www.unrealengine.com/eula-change-log/unreal),
+  the [MetaHuman licence page](https://www.metahuman.com/license) and [documentation](https://dev.epicgames.com/documentation/metahuman/metahuman-data-use), read and quoted in the
+  [capture plan](art/face-capture-plan.md#the-licence-for-route-ii). Nothing of Epic's is in the head.
 - **Researched, not used:** [Google GNM](https://github.com/google/GNM) head model and fitting models (Google, Apache-2.0;
   [research](art/research-google-gnm.md)).
 - **Evaluated:** [Humanoit](https://github.com/azakhary/humanoit) ([evaluation](art/humanoit-evaluation.md)). Other options

@@ -1,6 +1,6 @@
 # Mirror mode: capture and automated comparison
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 How well [mirror mode](../architecture/client.md#mirror-mode) copies a face: the recording, the comparison tool, the results so far and
 the fixes. Tasks: owyn-5v7.51 (the tool, then fixes) and owyn-5v7.52 (Owyn's recording). Other recordings worth making:
@@ -68,7 +68,8 @@ npx tsx tools/mirror/run.ts <take.json> --base http://127.0.0.1:3310 [--before <
 
 Without an ARKit CSV the reference is MediaPipe on the full-size video, a **stand-in**: it can't show what MediaPipe itself misses, except
 where the landmarks move and the blendshape stays at 0. `tools/mirror/sync.py` measures how far a take's sound is behind its picture, and
-`depth.py` reads a MetaHuman Animator take's [depth](face-capture-plan.md#the-depth-file).
+`depth.py` reads a MetaHuman Animator take's [depth](face-capture-plan.md#the-depth-file). `depth_fit.py` puts it on our head
+([how, and what it found](face-capture-plan.md#the-spike-lip-bite-smirk-cheek-puff)).
 
 ## Results, 2026-12-29 (stand-in reference, head-owyn-b15)
 
@@ -101,5 +102,5 @@ Held items on the phone and laptop takes, "copied" as phone / laptop:
   hidden (bite). A cheek puff moves only 2-4 mm seen from the front, so it may stay out of reach (owyn-5v7.56).
 - Gains and ceilings for smirks, sideways mouth and rolled lips, tuned on the ARKit take rather than by eye (owyn-5v7.57).
 - Whether mirror mode should smile wider than he does in conversation is Owyn's choice (owyn-5v7.58).
-- New shape keys (lip bite, cheek suck), made through the [likeness pipeline](pipeline.md), only once the first two are done. Nostril flare moves
-  too little to be worth one.
+- New shape keys (lip bite, cheek suck, smirk, nostril flare and more) are built and wait for Owyn: [head-owyn-b16](pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30).
+  Mirror mode doesn't use them yet; that comes with the first two.

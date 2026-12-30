@@ -7,6 +7,8 @@ const SMILE_CHEEK = 0.6;
 /** mm the lower lid rises at weight 1 of each key, and the upper lid travels in a blink (face_keys.py; heads are alike) */
 const LOWER_LID = { eyeSquint: 2.6, cheekSquint: 1.5, mouthSmile: 0.7, corrSmileSquint: -1.6 };
 const BLINK_MM = 10.3;
+/** the jaw at which his open smile was measured (tools/blender/expr_keys.py): the corrective is whole from there on */
+const SMILE_JAW = 0.17;
 
 const at = (w: Record<string, number>, k: string) => Math.max(0, Math.min(1, w[k] ?? 0));
 
@@ -25,6 +27,10 @@ export function faceRig(w: Record<string, number>, smile: Smile, rigged: boolean
     if (!rigged) continue;
     const corr = cheek * at(w, `eyeSquint${side}`);
     if (corr > 0) w[`corrSmileSquint${side}`] = corr;
+    // an open smile keeps its corners up; closed and rounded sounds have the lips to themselves (heads before b16 lack the key)
+    const lips = Math.max(at(w, 'lipClosed'), at(w, 'lipRound'), at(w, 'mouthPucker'));
+    const open = at(w, `mouthSmile${side}`) * Math.min(1, at(w, 'jawOpen') / SMILE_JAW) * (1 - lips);
+    if (open > 0) w[`corrSmileJaw${side}`] = open;
     // the upper lid stops where the raised lower lid is
     const blink = at(w, `eyeBlink${side}`);
     if (!blink) continue;
@@ -36,9 +42,9 @@ export function faceRig(w: Record<string, number>, smile: Smile, rigged: boolean
   if (worry > 0) w.corrWorry = worry;
 }
 
-/** keys of tools/blender/face_keys.py: the ones whose shape has to show in the shading */
-export const FACE_KEYS = ['browInnerUp', 'corrWorry', 'cheekPuff', 'mouthShrugLower',
-  ...['browDown', 'browOuterUp', 'eyeSquint', 'eyeWide', 'cheekSquint', 'mouthSmile', 'noseSneer', 'corrSmileSquint'].flatMap((k) => [`${k}Left`, `${k}Right`])];
+/** keys of tools/blender/face_keys.py and expr_keys.py: the ones whose shape has to show in the shading */
+export const FACE_KEYS = ['browInnerUp', 'corrWorry', 'cheekPuff', 'mouthShrugLower', 'lipBite', 'lipRollUpper', 'lipRollLower', 'lipCurlUpper', 'lipCurlLower',
+  ...['browDown', 'browOuterUp', 'eyeSquint', 'eyeWide', 'cheekSquint', 'mouthSmile', 'noseSneer', 'corrSmileSquint', 'noseFlare', 'cheekSuck', 'mouthSmirk', 'corrSmileJaw'].flatMap((k) => [`${k}Left`, `${k}Right`])];
 
 /**
  * Normals for the face keys. The GLB has none (morph targets carry positions only), so a raised cheek or a furrowed brow

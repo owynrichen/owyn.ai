@@ -32,7 +32,7 @@ Checked 2026-12-21. Re-verify versions, VRAM and licences before committing to o
 | **C. Image-to-3D in ComfyUI** (Hunyuan3D-2mini fits 8 GB; TRELLIS needs more) | Free (Hunyuan licence excludes EU/UK/South Korea: matters if the installation travels) | Textured bust from the photos | Messy topology, no shape keys, "a similar person". Only as a wrap target for B when no scan exists. |
 | **D. KeenTools FaceBuilder** | Paid (15-day trial) | Clean head from multi-view photos with ARKit blendshapes | Fallback if A/B likeness is weak. |
 | **FaceNinja** free sample heads | Free | Generic MetaHuman-style heads with 52 ARKit keys | Placeholder only (not Owyn); building your own head is paid. |
-| Avoid: FLAME-based fits (DECA/EMOCA/MICA), MetaHuman for web, Gaussian-splat heads | - | - | FLAME licence is non-commercial; MetaHuman EULA is Unreal-only; splats have no GLB/blendshape path for three.js. |
+| Avoid: FLAME-based fits (DECA/EMOCA/MICA), MetaHuman for web, Gaussian-splat heads | - | - | FLAME licence is non-commercial; a MetaHuman is allowed outside Unreal since 5.6 but would replace our head and send his face mesh to Epic (docs/art/face-capture-plan.md); splats have no GLB/blendshape path for three.js. |
 
 ## 3. Spike plan
 
@@ -175,6 +175,13 @@ Run it last, on a finished head, with `head_b7_build.py` (`SRC`, `ASSET`). Look 
 
 To move where or how a key pulls (Owyn's own edits from the scene editor's Face pulls), bake his JSON with
 `tools/blender/face_pulls.py`: `docs/art/pipeline.md`, "head-owyn-b9" (add `SKIN` to take the skin from another head). Don't resculpt the key by hand.
+
+### Expression keys (since b16)
+
+`tools/blender/expr_keys.py` adds what ARKit has no name for: `noseFlareLeft/Right`, `lipBite`, `lipRollUpper/Lower`, `lipCurlUpper/Lower`,
+`cheekSuckLeft/Right`, `mouthSmirkLeft/Right`, and the corrective `corrSmileJawLeft/Right` (`src/facerig.ts` sets it; never put it in a recipe). It
+also rebuilds `cheekPuff` and enlarges the sideways and forward jaw and mouth. Run it last, on a finished head, with `head_b16_build.py`.
+Measure a head's keys against his own movement with `tools/mirror/depth_fit.py score` (docs/art/face-capture-plan.md).
 
 ## 5. Web budget (mobile-first)
 

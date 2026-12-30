@@ -862,3 +862,9 @@ after four minutes.
 - **Only our own sentence about the covers reaches the models**, so the new field can't carry text to them.
 - **Later turns get a short note about the picture as long as it is in the history.** The one invented smile came from such a turn, which had no picture rules at all.
 - **Moderation comes first.** The new check on his words runs only on sentences that passed it, so its refusals and the support line are unchanged.
+
+## 2026-12-30: new face shapes come from our own depth fit, not MetaHuman Animator (owyn-9ah.138)
+
+- **Local fit.** Epic's licence would allow MetaHuman animation on the site, but its depth route sends a mesh of Owyn's face to Epic's cloud, and gives curves for another face, not shapes for ours ([comparison](art/face-capture-plan.md#using-the-depth-take)).
+- **Extra keys instead of changed ones** where something approved uses the old key (`lipRoll*` next to `mouthRoll*`, `mouthSmirk*` next to `mouthSmile*`). Only keys that almost nothing but mirror mode uses were enlarged in place.
+- **Quick repeats are kept out of the build**, so there is a fair test of the new keys.

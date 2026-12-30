@@ -275,7 +275,8 @@ dimple keep two thirds otherwise (less when rounding), and lip lifts, press, rol
 speech narrows the corners so cheeks don't pump on p/b/m. Heads with the upper-face rig (`corrWorry` present: b7, a12;
 [spec 1.4](lipsync-spec.md#14-upper-face-keys-since-head-owyn-b7--a12-owyn-vwb25)) also get the correctives, a blink that
 stops at the raised lower lid, wrinkles, and morph normals for the face keys. The GLB has none, so moved skin used to keep its
-resting light; `addFaceNormals` computes them at load. Mouth keys get zeros and shade as before.
+resting light; `addFaceNormals` computes them at load. Mouth keys get zeros and shade as before, except b16's new lip and
+smirk keys. `corrSmileJaw*` (b16) keeps an open smile's corners up; heads without the key ignore it.
 
 Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
 stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug

@@ -1,6 +1,6 @@
 # Face capture: what we have and what to record next
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 Which recordings of Owyn's face would make mirror mode, lip-sync and expressions more lifelike, in order of value
 (owyn-5v7.54). How a take is used: [mirror-capture.md](mirror-capture.md) for mirror mode, [lipsync-spec.md](../architecture/lipsync-spec.md#5-owyns-reference-recording-ground-truth)
@@ -46,12 +46,75 @@ MetaHuman Animator mode saves `depth_data.bin`, which Epic doesn't document. `to
 the picture filled, almost no holes in the face.
 
 - **Noise:** about 2 mm per point per frame. Fine for held expressions and averages, not for one moment of speech.
-- **Scale is uncertain:** as decoded, his inner eye corners are 25.5 mm apart, so everything is scaled to the 34 mm used elsewhere. A bank card
-  held beside the face in one take would settle it.
-- **It sees what a front view can't** (mm forward): cheek puff 8 at the cheeks and 10 at the lips, jaw forward 14 to 20 at the chin, pucker 5 at the
-  upper lip.
-- **Epic's own route** turns this take into animation curves, but needs Unreal Engine and its MetaHuman Animator Depth Processing plugin.
-  Not installed: large, and the ARKit take gives curves directly.
+- **Scale: 0.133 mm per unit, ±4 %** (0.1 as first read). Three measurements that don't depend on each other: his irises against the 11.7 mm
+  every adult's are close to (x 1.28), the first Scaniverse scan, which is in true metres (x 1.37), and the 34 mm between the inner eye corners
+  that the other tools assume (x 1.33). The spike below doesn't need it: it fits our head to his face with the head's own scale.
+- **It sees what a front view can't** (mm forward): cheek puff 10-13 at the cheeks and 8-9 at the lips, jaw forward 11-12 at the chin, in the
+  head's own mm with the head's movement taken out.
+- **What to do with it:** [below](#using-the-depth-take).
+
+## Using the depth take
+
+Owyn asked whether the MetaHuman Animator take can teach the head more than ARKit's 52 values, above all in cheeks and lips. Yes, by the local
+route. Epic's route is allowed by its licence, but it uploads a mesh of his face.
+
+| | (i) Local: `tools/mirror/depth_fit.py` | (ii) MetaHuman Animator in Unreal |
+|---|---|---|
+| gives | his movement in mm on our head's own vertices, and which of it our keys can make | curves for the controls of a MetaHuman's face rig |
+| onto our head | directly | a second mapping, from those controls to our keys, fitted by hand or on paired poses |
+| new shapes for our head | yes | no, only weights for shapes that belong to a MetaHuman |
+| his face | stays on the Mac and the share | [the face mesh goes to Epic's cloud](https://dev.epicgames.com/documentation/metahuman/metahuman-data-use) for the depth route |
+| needs | built | Unreal, the Depth Processing plugin, an Epic account, Owyn accepting Epic's licence; the art PC's RTX 2070 is Epic's [minimum card](https://dev.epicgames.com/documentation/en-us/metahuman/hardware-requirements-for-animator?application_version=5.6) |
+| weak at | the inside of the lips, single moments of speech (2 mm of noise per frame) | not tried |
+
+**Recommendation: (i).** (ii) only if Owyn wants smooth curves for a long performance and accepts the upload. Its route from plain video needs no
+face mesh and stays on the computer, but it doesn't use the depth.
+
+### The licence for route (ii)
+
+Read 2026-12-30; not legal advice. The [Unreal Engine EULA](https://www.unrealengine.com/eula/unrealengine) of 2026-12-10 covers MetaHuman; there is no separate one.
+
+- **Outside Unreal, on a public site: allowed.** Epic's [MetaHuman licence page](https://www.metahuman.com/license): the EULA "provides for MetaHuman characters and
+  animation to be used across all engines and creative software, subject to applicable terms". The likeness skill's "Unreal-only" was true before Unreal 5.6.
+- **His likeness stays his.** EULA section 2: "Only the Licensed Technology in your Product is licensed under this Agreement; the rest of your Product remains yours to
+  license as you choose". Section 9: Epic "does not claim ownership of your Modified Code or Products". Curves fitted onto our own head contain nothing of
+  Epic's. A MetaHuman's mesh, rig or textures would, so **none of those may go into our GLB**.
+- **Cost: none** for a free site: non-commercial use is free, and so is commercial use under $10 million of yearly revenue.
+- **AI:** the licence page still says MetaHuman animation may not be used to train AI. Epic's [change log](https://www.unrealengine.com/eula-change-log/unreal) says that ban left the EULA on
+  2026-10-30. **Each Unreal version keeps the EULA it came with** (section 8a), so 5.6 and others from before that date still have it: check the installed version's own
+  text, and until then train nothing on its output.
+- **Privacy is the real obstacle.** Depth needs a "MetaHuman Identity" of the performer. Epic's data page: recordings stay on the computer, but the "Face Mesh" "will be uploaded
+  to the MetaHuman cloud service"; Epic says it isn't kept. Our rule is that nothing made from his face goes to an online service without his yes.
+
+### The spike: lip bite, smirk, cheek puff
+
+How `tools/mirror/depth_fit.py` works (no Epic code; `--self-test` checks it on made-up shapes):
+
+1. Places the head in every depth frame by what doesn't move (forehead, nose bridge, temples). Left over: 1.2 depth units and 1.3 px.
+2. Bends our head at rest onto his neutral face: 1.0 mm rms.
+3. Measures how far each point of it moves in each held item, and finds the key weights that come closest.
+
+How much of his movement the keys can make, in % (100 = all of it). The new keys were built from the held items, so only the quick repeats, which the build
+never saw, are a fair test:
+
+| | b15 | b16 | | b15 | b16 |
+|---|---|---|---|---|---|
+| **smirk left, quick** | 65 | 75 | cheek puff | 37 | 86 |
+| **smirk right, quick** | 66 | 77 | lower lip bitten | 47 | 63 |
+| **smile, quick** | 70 | 83 | nostrils flared | 58 | 70 |
+| **wide smile, quick** | 71 | 84 | sneer left / right | 37 / 41 | 51 / 53 |
+| smirk left / right | 67 / 64 | 76 / 77 | jaw forward | 35 | 45 |
+| smile / wide smile | 60 / 72 | 74 / 85 | lips rolled in | 35 | 38 |
+| mean of all 25 | 57 | 67 | squint | 13 | 17 |
+
+- **It works for cheeks, jaw and corners.** Those keys now have his shape and size ([head-owyn-b16](pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30)).
+- **It can't see lips that are rolled in or bitten**: they are hidden. `lipBite` and `lipRoll*` take their depth from him and the rest from anatomy.
+- **Squint** is small and sits by the lids, where the depth is noisiest. Not worth chasing.
+- **Frame by frame, the fit isn't ready to drive a face.** It doesn't know that lips touch: in the bite and the smirks the closest mix of keys parts them and shows
+  teeth, though his were shut (owyn-9ah.140). Over whole clips, starts and ends included, b16 makes 54 % of the bite, 73 / 75 % of the smirks and 84 % of the puff (b15: 41, 64 / 62, 39).
+- **The weights don't name the expression.** With this many keys, several mixes give the same shape (a wide smile uses the lip curls). Fine for building
+  keys; to drive a face, fit fewer keys at once.
+- **Not measured:** speech. At 2 mm of noise per frame it needs averaging over repeats.
 
 ## What to record
 
@@ -65,7 +128,7 @@ All on the phone in ARKit mode unless it says otherwise. Times include setting u
 | 4 | Listening, two minutes, not speaking | idle movement: blinks, glances, small nods, how often and how far. Ours is by rule | 2 min |
 | 5 | Held sounds, 2 s each: ah, ee, oo, oh, a (cat), er, m, f, th, sh, l, w, r | clean mouth shapes, without the neighbouring sounds | 3 min |
 | 6 | The held sounds and a smile again, turned 45° and 90° | how far lips, corners and jaw come forward, which the front view can't show | 5 min |
-| 7 | MetaHuman Animator take: a neutral face with a bank card beside it, then cheek puff, jaw forward, pucker, w, r, sh | true scale for the depth | 3 min |
+| 7 | MetaHuman Animator take: neutral, then each item held 2 s with a neutral second between: cheek puff (both, left, right), cheeks sucked in, lip bite, lips rolled in, each lip curled, smirks, nostril flare, open smile, pucker with the jaw open, w, r, sh | more [real movement](#using-the-depth-take) for the head's keys. No bank card needed any more | 4 min |
 | 8 | Laptop: ten expressions near and far, by day and by evening light | what a visitor's camera sees; how mirror mode fails in poor light | 5 min |
 
 1 to 3 come first: they feed work that is already open (owyn-5v7.57, owyn-vwb.38). 5 to 8 are worth it once those are used.
