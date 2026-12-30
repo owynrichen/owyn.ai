@@ -27,7 +27,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
-| `vision/` | "What do you see?": one camera picture with every face covered on the device, sent once the visitor approves it. Off. |
+| `vision/` | "What do you see?": one camera picture with every face covered on the device, sent once the visitor approves it. |
 | `camera/` | Opt-in camera look-at: on-device face detection (worker), mapping, smoothing, attention policy. |
 | `attract/` | Attract mode: presence from face tracks, greeting clips, hand-off to conversation (pure state machines + `AttractController`). |
 | `report/` | "Report a problem": recent errors and lines said (in memory), and the form (lazy chunk) ([problem-reports.md](problem-reports.md)). |
@@ -846,7 +846,7 @@ flowchart LR
   6 ms" line, and a red crosshair where the eyes aim (`projectToImage`, the
   inverse of the mapping: on the target's eyes when the maths is right). Stats: detections/s, ms per detection,
   faces, target and state, its distance from the camera, the config, the eyes' on-screen position and the target's
-  off-axis angle. With `?vision=1`, the [covered picture preview](#covered-picture-preview). Sliders for fov/x/y/z and a flip toggle change the config live; "copy URL params" copies the
+  off-axis angle. With the `vision` setting on (the default), the [covered picture preview](#covered-picture-preview). Sliders for fov/x/y/z and a flip toggle change the config live; "copy URL params" copies the
   `?camera=1&camfov=...` query for the kiosk (`cameraQuery`). With it, the 3D view shows a ring 0.3 m in front of the
   eyes on the gaze line plus a ray from each eye (`viewport-marker.ts`). All drawn in the page only.
 - **Cost**: in headless Chrome on the dev Mac, ~12 ms per detection on the CPU at 320x240, 11-12 detections/s: about
@@ -876,7 +876,7 @@ flowchart LR
 ### Covered pictures (`src/vision/`)
 
 Phase 1a of [vision-spec.md](vision-spec.md#4-what-is-sent) (owyn-5v7.29): takes one frame and covers every face in it, on the device. It sends nothing
-itself; [What do you see?](#what-do-you-see-srcvisionlookts) does. `?debug=1&vision=1` puts an unloaded `FaceCover` of its own on `window.__owynCover` for checks.
+itself; [What do you see?](#what-do-you-see-srcvisionlookts) does. `?debug=1` puts an unloaded `FaceCover` of its own on `window.__owynCover` for checks.
 The camera debug window has a [preview](#covered-picture-preview) with a `FaceCover` of its own.
 
 ```mermaid
@@ -928,7 +928,7 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
 
 ### What do you see? (`src/vision/look.ts`)
 
-Phase 2 of [vision-spec.md](vision-spec.md#2-describing-people-visitor-flows) (owyn-5v7.20). **Off by default:** it needs the `vision` setting (`?vision=1`) and a server with
+Phase 2 of [vision-spec.md](vision-spec.md#2-describing-people-visitor-flows) (owyn-5v7.20). It needs the `vision` setting (on by default; `?vision=0`) and a server with
 `VISION=on`, and never runs on the kiosk, which needs spoken consent first. Only then does `session.start` say `vision: true`, and do the button, the "Your data" part and
 its link show; otherwise nothing loads and "what do you see?" is an ordinary question.
 
@@ -966,7 +966,7 @@ stateDiagram-v2
   does (`data-pictures`, `allowPictures`). It says what leaves the device (the covered picture and where the covers are), who runs which model, what is kept by us and by others, and how to turn the camera off. Whoever
   changes what is sent, or to whom, changes these texts and the notice too.
 
-Nothing is stored or logged. To try it, run a server with `VISION=on` on your own machine and open `?vision=1`; prod stays off until the [switch](deploy.md#turning-vision-on).
+Nothing is stored or logged. It is on in prod ([turning it off](deploy.md#turning-vision-on)).
 
 #### Covered picture preview
 

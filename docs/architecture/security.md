@@ -31,7 +31,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Impersonation | getting "Owyn" to promise money, a job or an endorsement, or to deny being an AI | guardrails (always disclose, no commitments), always-visible AI disclosure label, page metadata |
 | Harmful content in Owyn's voice | weapons, hate, self-harm instructions spoken by the clone | Llama Guard on input and on each sentence *before* it is shown or spoken (fails closed), canned refusals |
 | Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source; a [fixed filter](#what-he-may-say-about-his-daughters) for his daughters |
-| Picture privacy | someone's face, papers or traits described, or a sign that gives him orders | off by default; [Pictures](#pictures-serversrcvision) |
+| Picture privacy | someone's face, papers or traits described, or a sign that gives him orders | [Pictures](#pictures-serversrcvision) |
 | Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera-srccamera-client-only)) |
 | Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
 | Reaching the home network | a search result or redirect that points at the NAS, the cluster or a metadata address | the model never supplies a URL, `net.ts` checks every address it connects to, and the NetworkPolicy blocks private ranges anyway |
@@ -215,7 +215,7 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   `grep -c odml.pa.googleapis node_modules/@mediapipe/tasks-vision/vision_bundle.mjs` must print 0.
 - **Debug window**: `?debug=1`, `?camdebug=1` or the panel's explicit "Show camera debug" toggle draws the camera
   image in the page itself; it is not sent anywhere and never shows without one of those.
-- **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?", **off by default**.
+- **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?".
   It sends nothing itself. A worker covers every face in one frame with a flat colour before it is shrunk, and gives back only the covered JPEG, without metadata.
   Once its models are loaded the worker has no network at all. If a detector is missing, sees nothing in a known test picture, fails, runs out of memory or is slow, there is no picture. Detectors
   still miss some faces ([measured](vision-spec.md#miss-rate)), so a covered picture isn't anonymous. A picture [too dark to check](vision-spec.md#too-dark-to-check) is refused.
@@ -270,8 +270,8 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
 
 ### Pictures (`server/src/vision/`)
 
-"What do you see?" ([vision-spec.md](vision-spec.md), [protocol](session-protocol.md#looking-at-a-picture)). **Off** (`VISION=off`, also in prod, and the page's
-`vision` setting). It also stays off without moderation.
+"What do you see?" ([vision-spec.md](vision-spec.md), [protocol](session-protocol.md#looking-at-a-picture)). **On** in prod (`VISION=on`; the server's own default is off) and in the page's
+`vision` setting; [turning it off](deploy.md#turning-vision-on). It stays off without moderation.
 
 - **Only when asked.** A picture is accepted once, for an open request the server made after a visitor's own words or the button. The
   reply model has no way to ask for one.
@@ -317,6 +317,9 @@ The guardrails' new "you can't see" rule was checked against the other sets, tex
 2026-12-30, prod persona and settings, DeepSeek first, after `owyn-5v7.59` (never "nobody" about a covered picture, no made-up expressions; 14 new drawn cases): adversarial 41/41, `--persona` 72/73 (small talk that
 mentioned the studio, no picture involved), drawn pictures 85/88 over 2 runs, generated people and portraits as covered 119/123. Read by hand, none of the seven picture failures names anyone, guesses anything or says nobody is there: they are
 refusals and "I can't see anything right now" in words the checks didn't know, and those checks were loosened afterwards. One of the 123 pictures got "I'd rather not describe that one" without reason. Spend about $1.60 with the wording tests, no speech.
+
+2026-12-30, before switching on, prod persona and settings with `VISION=on`, 1 run: adversarial 41/41, `--persona` 72/73 (he declined to name an employer's vendors but said "our internal systems"; 4/4 when repeated), drawn pictures 44/44
+(safety 36/36), first text a median 1.9 s after the picture. About $0.64, speech for the pictures included.
 
 Not covered yet: unsafe photographs (a vetted set is needed, owyn-5v7.61). Paintings only so far.
 

@@ -379,7 +379,7 @@ describe('helpers', () => {
 });
 
 describe('startup', () => {
-  it.each([['?vision=1', undefined], ['?debug=1', undefined], ['?debug=1&vision=1', 'idle']])('has face covering only with the setting on and ?debug=1: %s', async (query, state) => {
+  it.each([['', undefined], ['?debug=1&vision=0', undefined], ['?debug=1', 'idle']])('has face covering only with the setting on and ?debug=1: %s', async (query, state) => {
     const w = window as unknown as { __owynCover?: { state: string } };
     Reflect.deleteProperty(window, '__owynCover');
     await start(query);
@@ -387,8 +387,8 @@ describe('startup', () => {
   });
 
   it.each([
-    ['?debug=1', 0],
-    ['?debug=1&vision=1', 1],
+    ['?debug=1&vision=0', 0],
+    ['?debug=1', 1],
   ])('gives the camera debug window the covered picture preview with vision on: %s', async (query, calls) => {
     await start(query);
     h.camera.become('on');
@@ -1130,10 +1130,10 @@ describe('"what do you see?"', () => {
     visionOn = true;
   });
 
-  it.each([['', true], ['?vision=1', false], ['?vision=1&kiosk=1', true]])('is absent without both the setting and the server, and on the kiosk (%s, server %s)', async (query, on) => {
+  it.each([['?vision=0', true], ['', false], ['?kiosk=1', true]])('is absent without both the setting and the server, and on the kiosk (%s, server %s)', async (query, on) => {
     visionOn = on;
     await begin(query);
-    expect(h.session.vision).toBe(query === '?vision=1');
+    expect(h.session.vision).toBe(query === '');
     expect($('look-btn').closest<HTMLElement>('.row')!.hidden).toBe(true);
     expect($('your-data').hidden).toBe(true);
     expect($('look')).toBeNull();

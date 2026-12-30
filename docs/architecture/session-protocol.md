@@ -258,7 +258,7 @@ and never after distress earlier in the session. Fixed lines are never jokes.
 
 ## Looking at a picture
 
-Off by default (`VISION=off`, and the client's `vision` setting; [the page's side](client.md#what-do-you-see-srcvisionlookts)). The rules and their reasons are in [vision-spec.md](vision-spec.md); the
+Needs `VISION=on` (as in prod) and the client's `vision` setting (on by default; [the page's side](client.md#what-do-you-see-srcvisionlookts)). The rules and their reasons are in [vision-spec.md](vision-spec.md); the
 security side is in [security.md](security.md#pictures-serversrcvision).
 
 ```mermaid

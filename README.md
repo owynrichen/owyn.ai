@@ -33,7 +33,7 @@ Live at <https://owyn.ai>.
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
 - Optional camera look-at, on-device: eye contact, attention across several people, an attract mode that greets
   people who walk up, and a mirror mode ("copy me") where he copies your expression.
-- ["What do you see?"](docs/architecture/vision-spec.md): he describes one picture you approve, every face covered on your device first. Built, not switched on yet ([how](docs/architecture/deploy.md#turning-vision-on)).
+- ["What do you see?"](docs/architecture/vision-spec.md): he describes one picture you approve, every face covered on your device first.
 - A settings menu (every URL parameter is a setting) behind a triple-tap, long-press or the `` ` `` key.
 
 **Safety and running it**
@@ -173,7 +173,7 @@ data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CRE
 | [docs/architecture/deploy.md](docs/architecture/deploy.md) | Cluster, image, GitOps, secrets |
 | [docs/architecture/kiosk.md](docs/architecture/kiosk.md) | Installation kiosk design |
 | [docs/architecture/local-engines.md](docs/architecture/local-engines.md) | Options for running STT, LLM and TTS locally |
-| [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Describing the people in one approved picture (built for the web, off), and recognising those who signed up at the installation |
+| [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Describing the people in one approved picture (on the web), and recognising those who signed up at the installation |
 | [docs/art/pipeline.md](docs/art/pipeline.md) | Photos and scan to web head |
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
 | [docs/art/realism-checks.md](docs/art/realism-checks.md) | What each realism check measures, in plain words |

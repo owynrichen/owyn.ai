@@ -2,16 +2,15 @@
 
 Last reviewed: 2026-12-30
 
-> **Vision is still off.** Since `owyn-5v7.49` covering [hides far less in good light](#covering-less-in-good-light), so he sees clothes, hands and what someone holds, and counts one person right every time and groups
-> of up to four in 88% ([results](#results-with-less-covered); the bar is 90%). Where he can't tell, he [says so](#telling-him-what-was-covered). Phase 3 (`owyn-5v7.21`) is built and waiting: texts, dashboard, prod settings.
-> Before the [switch](deploy.md#turning-vision-on): timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and Owyn's yes to the texts and to [groups counted right in 88%](#results-with-less-covered) (`owyn-osf`).
+> **Describing people is on** on the web, with every face covered ([turning it off](deploy.md#turning-vision-on)). He sees clothes, hands and what someone holds, and counts one person right every time and groups of up to four in
+> 88% ([results](#results-with-less-covered); under the 90% bar, accepted by Owyn, `owyn-osf`). Where he can't tell, he [says so](#telling-him-what-was-covered). Showing a face, the installation and recognition are not built.
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
 
-**Status: phases 1a, 1b and 2 are built and off.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and meets
-its release threshold; real phones are still to be timed. 1b is the server part of describing people (`VISION=off`): [protocol](session-protocol.md#looking-at-a-picture),
-[controls and eval results](security.md#pictures-serversrcvision). 2 is the web page: [notice, covered preview, sending and indicators](client.md#what-do-you-see-srcvisionlookts), also behind a client setting, not yet tried on real phones. With `?debug=1&vision=1` the camera debug window [previews the covered picture](client.md#covered-picture-preview). Everything else here is still a proposal. While it is off, no camera image leaves the device and there is no face recognition
+**Status: phases 1a, 1b, 2 and 3 are built and on.** 1a covers faces on the device ([client.md](client.md#covered-pictures-srcvision), results under [Miss rate](#miss-rate)) and meets
+its release threshold; Owyn's iPhone takes [300-700 ms a picture](#how-long-it-takes). 1b is the server part of describing people (`VISION=on` in prod): [protocol](session-protocol.md#looking-at-a-picture),
+[controls and eval results](security.md#pictures-serversrcvision). 2 is the web page: [notice, covered preview, sending and indicators](client.md#what-do-you-see-srcvisionlookts), also behind a client setting (on by default). With `?debug=1` the camera debug window [previews the covered picture](client.md#covered-picture-preview). Everything else here is still a proposal. Apart from an approved, covered picture no camera image leaves the device, and there is no face recognition
 ([security.md](security.md#camera-srccamera-client-only)). Owyn has decided both parts
 (section 16). The order is: describing with every face covered, then "show my face", then recognition at invited events.
 
@@ -291,10 +290,10 @@ The limit is 2 s for a picture, everything included. `scripts/time-cover.ts`, 20
 | 1 (fewer, or little memory) | 0.87 s | 3.1 s | 4.6 s |
 
 - **Partly calculated:** Chrome can't slow workers down, so all but the 0.41 s is each step timed alone on a slowed page and shared out on paper. Workers cost each other about a tenth more, so expect 1.5 s at 4 times slower. A
-  slowed laptop isn't a phone: phones have fast and slow cores and get hot. **Real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone.
+  slowed laptop isn't a phone: phones have fast and slow cores and get hot. **On a real phone** (`owyn-5v7.38`, Owyn's iPhone 17 Pro Max, iOS 27.2.1 Safari, 2026-12-30): 300-700 ms a picture. No Android or older phone is timed yet.
 - **iPhones and iPads search with one worker** (`owyn-5v7.55`). In Safari's engine (Playwright's WebKit 27.2) on the same laptop that takes 0.86 s a picture, against 0.57 s with three (median of 300, below), and the page's process
   holds about 550 MB instead of 1,250 MB. iOS closes a page that uses too much without an error to catch. Three workers failed on Owyn's iPhone for another reason, the 4 GB each onnxruntime set aside
-  ([client.md](client.md#covered-pictures-srcvision)); that is fixed for every worker count. Whether a real iPhone copes with the 550 MB next to the 3D scene is for `owyn-5v7.38`.
+  ([client.md](client.md#covered-pictures-srcvision)); that is fixed for every worker count. Owyn's iPhone loads and covers next to the 3D scene (`owyn-5v7.38`).
 - **The number of workers changes nothing that is covered:** `scripts/check-cover-workers.ts`, 2026-12-29, 300 frames made from generated tuning pictures (one person, two, two in the dark; 78 or 79 refused as too dark), with one, two and three workers, in
   Chrome and in WebKit: every area and every JPEG byte the same as before `owyn-5v7.55`. The two engines were each compared with themselves; they differ slightly from each other (17,967 and 17,969 areas).
 - **What made it faster** (`owyn-5v7.50`), without changing what is covered: up to three workers share the 30 searches ([client.md](client.md#covered-pictures-srcvision)), and painting the covers, left out of earlier timings, went from 2.8 s to
@@ -1282,8 +1281,8 @@ Generated faces can test the software but not prove wrong-match rates for real p
 | 1a. Cover faces on the device (built, off; [release threshold met](#miss-rate), phones still to be timed) | Two detectors, covered preview, fail-closed, miss-rate test. Sends nothing | Miss rate shown; can't be bypassed in tests |
 | 1b. Server, off | Adapter, people description, picture check, protocol, limits, metering, evals; Workers AI prototype | Evals pass on both models with covered faces; latency with 50+ calls; what covering costs reported to Owyn. **Measured; safety passes, seeing people doesn't** ([results](#results-generated-people)) |
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
-| 2. Web, off (built; phones and Owyn's own try still to come) | Request, notice, covered preview, indicators, and the "Your data" draft. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
-| 3. **Web, on: people description, all faces covered** (built, [not switched on](deploy.md#turning-vision-on)) | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
+| 2. Web, off (built) | Request, notice, covered preview, indicators, and the "Your data" draft. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
+| 3. **Web, on: people description, all faces covered** (built and [on](deploy.md#turning-vision-on)) | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
 | 3b. Permission to show a face | Spoken permission, encrypted records, removal by asking or by code | Permission and removal tests pass; Owyn approves |
 | 4. Installation: people description | Spoken consent, countdown, crop, sign, local model | Hardware exists; venue agrees; tried with a small group |
 | R0. Decide | K1 to K8 | Done 2026-12-26 |

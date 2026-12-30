@@ -1,6 +1,6 @@
 # Client settings
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 <!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->
 
@@ -111,7 +111,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?attnphrase=` | Group: time per person | number 0.5..15 (step 0.1, s) | auto | live | advanced | While Owyn talks to a group, how long he looks at one person before moving on (2.8). |
 | `?attnquiet=` | Group: glance at quiet people | number 0..1 (step 0.05) | auto | live | advanced | Chance a hand-over is a short glance at someone who has not spoken (0.25). |
 | `?attnyaw=` | Turned away above | number 0.1..1 (step 0.05) | auto | live | advanced | Head turn (0 facing, 1 profile) beyond which Owyn does not look at someone (0.5). |
-| `?vision=` | Let Owyn look (pictures) | bool | off | reload | advanced | "What do you see?" and the Show Owyn button: one picture, every face covered on this device, sent only when you approve it. The camera debug window previews what would be sent. Needs a server with VISION=on; not for the kiosk. |
+| `?vision=` | Let Owyn look (pictures) | bool | on | reload | advanced | "What do you see?" and the Show Owyn button: one picture, every face covered on this device, sent only when you approve it. The camera debug window previews what would be sent. Needs a server with VISION=on; not for the kiosk. |
 | `?attract=` | Greet people (attract) at load | bool | off | live | advanced | Greets people who walk up while the camera is on. With "Camera on at load" it is the kiosk. |
 | `?attractdwell=` | Greet after | number 0.2..10 (step 0.1, s) | auto | live | advanced | How long someone must approach. |
 | `?attractcool=` | Greeting cooldown | number 0..3600 (step 5, s) | auto | live | advanced | Between any two greetings. |

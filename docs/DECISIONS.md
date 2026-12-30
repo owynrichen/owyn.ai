@@ -874,7 +874,7 @@ after four minutes.
 - **Texts, dashboard and settings go to `main` first, off.** The switch is one commit on the branch `vision-on` ([steps](architecture/deploy.md#turning-vision-on)). `VISION=on` reaches prod before the image whose page has it on by default, which leaves
   a last test at `?vision=1`; turning it off needs no image.
 - **The texts name the models and say that ElevenLabs keeps what he says aloud.** "Nothing is stored" would only be true of us. A test ties the names to the prod overlay.
-- **Proposed to Owyn: don't wait for Turnstile.** The limits and the spend cap bound the damage at about a dollar a day and "enough looking for today". The dashboard and a new alert show it (the alert needs the ntfy address, owyn-clh.7).
+- **It doesn't wait for Turnstile** (Owyn, 2026-12-30, owyn-5v7.64). The limits and the spend cap bound the damage at about a dollar a day and "enough looking for today". The dashboard and a new alert show it (the alert needs the ntfy address, owyn-clh.7).
 - **Each limit is counted by name** instead of one `capped`, so the dashboard can tell a busy day from one keen visitor.
 ## 2026-12-30: recognition on the web (Owyn; vision-spec section 7, K9 to K11)
 

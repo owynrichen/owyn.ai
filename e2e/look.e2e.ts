@@ -75,7 +75,7 @@ afterAll(async () => {
 });
 
 /** The client, past the first tap, on a phone-sized page. */
-async function open(query = 'vision=1'): Promise<Page> {
+async function open(query = ''): Promise<Page> {
   errors = [];
   outside = [];
   context = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true });
@@ -187,7 +187,7 @@ describe('what do you see?', { timeout: 300_000 }, () => {
   });
 
   it('is an ordinary question while the setting is off', async () => {
-    const p = await open('');
+    const p = await open('vision=0');
     await say(p, 'What do you see?');
     await p.waitForFunction(() => document.getElementById('caption')!.textContent!.includes('One person'));
     expect(await p.locator('#look').count()).toBe(0);

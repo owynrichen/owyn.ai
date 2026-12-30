@@ -176,29 +176,15 @@ Done for owyn.ai; kept for rebuilding the deployment from scratch.
 
 ## Turning vision on
 
-"What do you see?" ([vision-spec.md](vision-spec.md)) is **off**. Everything it needs is on `main`: the texts, the dashboard panels and alerts, and its settings
-in the prod overlay with `VISION: 'off'`. The switch is one commit on the branch **`vision-on`**: `VISION: 'on'`, the page's `vision` setting on by default, and the docs
-that say it is off. Don't merge it before all of these are true:
+"What do you see?" ([vision-spec.md](vision-spec.md)) is **on** in prod: `VISION: 'on'` in the overlay, and the page's `vision` setting is on by default. The kiosk never has it.
 
-- `owyn-5v7.49` (smaller covers) is on `main` (done 2026-12-30), and Owyn finds [88% of groups counted right](vision-spec.md#results-with-less-covered) enough (`owyn-osf`).
-- `owyn-5v7.38` (a real iPhone: covering works, under 2 s, no reload) is closed.
-- Owyn has approved the texts (the review bead named on `owyn-5v7.21`), and any change he asked for is on `main`.
-- Cloudflare's [data-usage page](https://developers.cloudflare.com/workers-ai/platform/data-usage/) still says that it doesn't keep or train on requests; "Your data" repeats that.
+**Turning it off:** set `VISION` to `'off'` in `deploy/k8s/overlays/prod/kustomization.yaml` and push. When Argo CD has synced (`kubectl -n owyn-ai get cm owyn-ai-env -o jsonpath='{.data.VISION}'` says `off`), restart the pod,
+because a changed ConfigMap alone doesn't: `kubectl -n owyn-ai rollout restart deploy/owyn-ai`. No image is needed: the button and the texts about pictures go with it, on the next page load. On again is the same with `'on'`.
 
-Then, in this order:
+**Checking it** after a promote that changes this: `curl -s https://owyn.ai/api/config` has `"vision":true`, and the pod's log says `vision: workers-ai @cf/deepseek-ai/...`. Then, on the site, ask "what do you see?", try cancel and send, and
+read "Your data". One request with a picture that shows nobody real: `EVAL_ORIGIN=https://owyn.ai npx tsx scripts/eval-guardrails.ts wss://owyn.ai/ws --vision --only '^see-two$'` (one of the day's 100).
 
-1. **Promote `main` first**, still off ([GitOps flow](#gitops-flow), steps 1 and 2), so that the image with the texts and smaller covers is live before anything can be sent.
-   Check: `curl -s https://owyn.ai/api/config` has no `vision`.
-2. **Rebase and check the switch:** `git fetch && git switch vision-on && git rebase origin/main`, then `npm run -s typecheck`, `npm run -s build`, `npm run -s test:coverage` and
-   `npm run -s test:browser`. Try it: `npm run server:prod` and `npm run dev`, ask "what do you see?".
-3. **Push it to `main`:** `git push origin vision-on:main`. When Argo CD has synced (`kubectl -n owyn-ai get cm owyn-ai-env -o jsonpath='{.data.VISION}'` says `on`), restart the pod, because a changed
-   ConfigMap alone doesn't: `kubectl -n owyn-ai rollout restart deploy/owyn-ai`. The page that is live still has its setting off, so visitors see no change, and `https://owyn.ai/?vision=1` is the last test on the real site: phone and laptop, one and two people, cancel, send, "Your data".
-   The pod's log says `vision: workers-ai @cf/deepseek-ai/...`, and `/api/config` has `"vision":true`.
-4. **Promote again.** Now it is on for everyone, except the kiosk.
-5. **Watch** the "Pictures" panels in Grafana for a day: `no_detector` (phones too slow), `failed`, `check_failed`, the daily count.
-
-**Turning it off:** set `VISION` to `'off'` in `deploy/k8s/overlays/prod/kustomization.yaml` and push, wait for the sync and restart the pod as in step 3. No image is needed: the button and the texts about pictures go
-with it, on the next page load. An open page's requests are answered as ordinary questions once the pod has restarted.
+**Watch** the "Pictures" panels in Grafana: `no_detector` (phones too slow), `failed`, `check_failed`, the daily count.
 
 **Limits** (there too): 3 pictures a conversation, 20 s apart, 10 an hour per address, 100 a day, none past the soft spend cap. At most about $0.03 a day for looking and $1 for the spoken
 answers. Turnstile isn't needed first ([why](security.md#pictures-serversrcvision)).

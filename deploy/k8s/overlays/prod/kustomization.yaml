@@ -171,7 +171,7 @@ patches:
     # name Cloudflare and these models: change them together (src/ui.ts, src/guard/disclosure.ts, src/vision/look-dialog.ts)
     - op: add
       path: /data/VISION
-      value: 'off'
+      value: 'on'
     - op: add
       path: /data/VISION_PROVIDER
       value: workers-ai

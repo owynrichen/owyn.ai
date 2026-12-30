@@ -20,10 +20,10 @@ date.
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-30 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-30 |
-| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-29 |
+| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-30 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-30 |
 | [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2026-12-29 |
-| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching, turning vision on | 2026-12-30 |
+| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching, turning vision off | 2026-12-30 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-30 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-29 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-29 |
@@ -32,7 +32,7 @@ date.
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-30 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-28 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
-| [vision-spec.md](vision-spec.md) | Server, face covering and web page built and off, the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation; on the web a name-only "remember me", on-device face recognition designed and off); models, legal notes, decisions | 2026-12-30 |
+| [vision-spec.md](vision-spec.md) | Describing people built and on (web), the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation; on the web a name-only "remember me", on-device face recognition designed and off); models, legal notes, decisions | 2026-12-30 |
 
 ## Art
 
