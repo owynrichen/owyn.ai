@@ -848,3 +848,9 @@ after four minutes.
 - **A knee lying over a knee needs the thighs to overlap** on this body (flesh doesn't flatten in skinning). Keeping the old 12 mm limit is what held the study's top knee far too high.
 - **So the pose check allows 40 face mm thigh into thigh, in the study only**; shins and feet keep 12.
 - **A resting hand can keep its place while its elbow stays free** (`follow` in `config/poses.json`), rather than pinning the whole arm to the set.
+
+## 2026-12-30: home-screen icons and link previews (owyn-n3a)
+
+- **Owyn's pick:** icons are the turned head from the committed model faded behind a ring monogram, tab icons the ring alone (the head is mud at 16 to 32 px), and the link picture is him straight ahead without it. Alternatives are in review owyn-cfu. The files are reserved likeness in `NOTICE`.
+- **`standalone`, not `fullscreen`**, with a black status bar: iOS has no `fullscreen`, and hiding a phone's clock gains little.
+- **No new service worker**: Chrome installs without one, and the asset cache already there stores no page or API answer.

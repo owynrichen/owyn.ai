@@ -68,7 +68,7 @@ Start at [docs/architecture/README.md](docs/architecture/README.md) for the deta
 | `src/` | Browser client (Vite, TypeScript, three.js) |
 | `server/` | Session server (`server/src`) and its tests |
 | `shared/` | Session protocol and types used by both |
-| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and rooms (`tools/blender/rooms.py`); all versioned and cached ([Asset caching](docs/architecture/client.md#asset-caching)) |
+| `public/` | Static assets: the head GLB, filler clips, on-device models, HDRIs (`npm run hdri:fetch`) and rooms (`tools/blender/rooms.py`); icons, web app manifest and link picture ([Icons and link previews](docs/architecture/client.md#icons-and-link-previews)); all versioned and cached ([Asset caching](docs/architecture/client.md#asset-caching)) |
 | `config/` | Guardrails, tool prompt, default persona and voice commands |
 | `data/` | Public knowledge corpus and art metadata (numbers only) |
 | `scripts/` | Local runners, smoke tests, evals and browser checks |
@@ -145,7 +145,7 @@ Privacy rules:
 
 Code and documentation: [Apache-2.0](LICENSE), Copyright 2026 Owyn Richen.
 
-**Not included:** Owyn's likeness (including the head model `public/models/head.glb`), voice, photos, scans, persona,
+**Not included:** Owyn's likeness (including the head model `public/models/head.glb` and the icons rendered from it), voice, photos, scans, persona,
 own writing and name are all rights reserved. If you reuse the code, bring your own. Third-party text, models, assets,
 data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CREDITS.md](docs/CREDITS.md).
 

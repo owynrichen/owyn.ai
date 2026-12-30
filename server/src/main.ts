@@ -294,7 +294,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }).end(metrics.registry.render());
     return;
   }
-  if (req.method !== 'GET') {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(404).end();
     return;
   }

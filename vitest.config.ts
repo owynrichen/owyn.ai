@@ -10,6 +10,7 @@ export default mergeConfig(viteConfig, defineConfig({
         '**/*.test.{ts,mjs}', '**/test/**', '**/*.d.ts', // tests and their helpers
         // verification harnesses run by hand against real Chrome, a running server or live providers: test code, not product
         'scripts/check-*.ts', 'scripts/smoke-*.ts', 'tools/webgpu/page.ts', 'tools/webgpu/parity.ts',
+        'tools/icons/make.ts', // draws the icons in a real Chrome; server/test/web-meta.test.ts checks what it made
       ],
       reporter: ['text', 'json-summary', 'html'],
       // The floor only goes up: raise it when coverage rises (docs/architecture/testing.md). Never below 90 (branches 85).

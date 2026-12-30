@@ -1007,6 +1007,28 @@ them to talk; when nobody is there he idles naturally.
 Privacy: face presence only (box size, position, a rough yaw), no identification, nothing stored or sent
 ([security.md](security.md#camera-srccamera-client-only)).
 
+## Icons and link previews
+
+What a bookmark, a home-screen icon and a shared link show. All of it is in `index.html` and `public/`:
+`favicon.ico`, `favicon.svg`, `icons/favicon-16.png` and `-32.png`, `apple-touch-icon.png` (180),
+`manifest.webmanifest` with 192, 512 and maskable 512 icons, `og.jpg` (1200x630, Open Graph and Twitter card), the
+title, description and canonical address. The tags name `https://owyn.ai/` in full, because link fetchers need it.
+
+- **Home screen:** `display: standalone`, not `fullscreen`: the phone's clock and battery stay, and iOS offers nothing
+  else. The status bar style is `black`, so nothing sits under it. No service worker is needed to install (the asset
+  cache's, below, is unchanged). The installed app has its own storage, so saved settings start afresh and the browser
+  asks for the microphone again.
+- **Artwork** (Owyn's pick, 2026-12-30): the icons are the committed head, turned a little, faded behind the monogram
+  (a ring); the tab icons (16, 32, `favicon.svg`) are the monogram alone, because a faded head is mud at that size.
+  The link picture is him straight ahead. `npx tsx tools/icons/make.ts <server> --out <dir>` renders them from the
+  default scene, in Chrome on a Mac: `turned-monogram` (in use; `og-monogram.jpg` there is the link picture with the
+  ring), `turned` (no ring) and `monogram` (no likeness). Put `<dir>` on the share and copy the chosen files into
+  `public/`. `--clay` renders untextured, to check the framing. The ones showing him are reserved likeness
+  ([NOTICE](../../NOTICE)). Redo them after a visible change to the head.
+- **Caching:** unversioned, so `max-age=300` like any old URL; services that unfurl links keep their own copy longer.
+- **Checked** (2026-12-30): Chrome reports no manifest or installability errors and no CSP messages
+  (`default-src 'self'` covers the manifest); WebKit at iPhone size loads without errors. Not tried on a real phone.
+
 ## Asset caching
 
 Everything under `public/` (heads, body, HDRIs, rooms, fillers, textures, VAD and vision models) and the MediaPipe WASM
@@ -1025,7 +1047,7 @@ is versioned by content, so a returning visitor downloads none of it again and a
   | HTML, `/sw.js`, `/asset-manifest.json` | `no-cache` |
   | anything else without `?v=` (old URLs keep working) | `public, max-age=300` |
 
-  Every file has an `ETag` and `Last-Modified` and answers 304; `.br` copies are sent to browsers that accept brotli.
+  Every file has an `ETag` and `Last-Modified`, answers 304 and `HEAD`; `.br` copies are sent to browsers that accept brotli.
 - **Service worker** (`src/sw.ts`, built to `/sw.js`): keeps versioned files and `/assets/*.wasm` in Cache Storage, so they
   survive the HTTP cache's eviction. It stores only answers marked immutable, never pages, `/api/`, `/ws` or
   `/metrics`; a new version replaces the old one, versions the build no longer lists are pruned, and past 200 MB the

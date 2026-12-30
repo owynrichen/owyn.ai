@@ -11,6 +11,8 @@ repository does not license them.
 
 - Owyn Richen's likeness, including public/models/head.glb, any other model, texture or picture that depicts him, and
   measurements of his face, mouth or body (data/art/, tools/lipsync/owyn-*.json, tools/blender/pulls/).
+- The icons and link picture rendered from his likeness: public/favicon.ico, public/favicon.svg,
+  public/apple-touch-icon.png, public/icons/ and public/og.jpg.
 - His voice: recordings, voice clones and speech generated in his voice (public/fillers/*.mp3,
   tools/lipsync/corpus/*.mp3, and timing data taken from them).
 - His photos, scans and video, and anything derived from them.

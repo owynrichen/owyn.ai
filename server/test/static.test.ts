@@ -49,9 +49,9 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const get = (path: string, headers: Record<string, string> = {}) =>
+const get = (path: string, headers: Record<string, string> = {}, method = 'GET') =>
   new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
-    request({ port, path, headers }, (res) => {
+    request({ port, path, headers, method }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks) }));
@@ -114,6 +114,11 @@ describe('static headers', () => {
     for (const h of [{ 'if-none-match': '"other"' }, { 'if-modified-since': 'Thu, 01 Jan 1970 00:00:00 GMT' }, { 'if-modified-since': 'junk' }]) {
       expect((await get('/models/head.glb', h as Record<string, string>)).status).toBe(200);
     }
+  });
+
+  it('answers HEAD with the headers and no body', async () => {
+    const r = await get('/models/head.glb', {}, 'HEAD');
+    expect([r.status, r.body.length, r.headers['content-length']]).toEqual([200, 0, String(GLB.length)]);
   });
 
   it('ignores a brotli copy older than its file, and tags a file outside the manifest by size and date', async () => {

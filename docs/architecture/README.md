@@ -24,7 +24,7 @@ date.
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-29 |
 | [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2026-12-29 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching | 2026-12-29 |
-| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-29 |
+| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-30 |
 | [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-29 |
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-29 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-27 |

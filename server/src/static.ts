@@ -19,6 +19,8 @@ const TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json',
   '.wasm': 'application/wasm',
   '.mp3': 'audio/mpeg',
 };
@@ -89,9 +91,15 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, dec
     res.writeHead(304, headers).end();
     return;
   }
+  const full = { ...headers, 'content-type': type, 'content-length': (encoded ?? file.stat).size, ...(encoded ? { 'content-encoding': 'br' } : {}) };
+  // link-preview fetchers ask with HEAD first
+  if (req.method === 'HEAD') {
+    res.writeHead(200, full).end();
+    return;
+  }
   // streamed, so slow or stalled downloads don't each hold a whole file in memory
   const body = createReadStream(encoded ? `${file.path}.br` : file.path);
-  res.writeHead(200, { ...headers, 'content-type': type, 'content-length': (encoded ?? file.stat).size, ...(encoded ? { 'content-encoding': 'br' } : {}) });
+  res.writeHead(200, full);
   await pipeline(body, res).catch((err) => {
     if (err?.code !== 'ERR_STREAM_PREMATURE_CLOSE') throw err; // else the visitor went away
   });

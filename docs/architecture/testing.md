@@ -1,6 +1,6 @@
 # Testing and coverage
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 `npm test` runs the vitest suites (client, server, tools and docs checks). Tests sit beside the code (`*.test.ts`) or in
 `src/test/` and `server/test/`.
@@ -57,6 +57,7 @@ Excluded, and nothing else (add a reason here and in `vitest.config.ts` for any 
 | --- | --- |
 | `*.test.*`, `test/` folders, `*.d.ts` | Tests, their helpers and type declarations |
 | `scripts/check-*.ts`, `scripts/smoke-*.ts`, `tools/webgpu/{page,parity}.ts` | Verification harnesses run by hand against real Chrome, a running server or live providers. They are test code; mocking the thing they check would prove nothing |
+| `tools/icons/make.ts` | Only drives Chrome to render and draw the icons; its committed output is checked by `server/test/web-meta.test.ts` |
 
 Python scripts aren't counted: V8 measures only JavaScript and TypeScript. The realism suite's have self-tests on synthetic images, run by
 hand on the Mac: `tools/likeness/realism_test.py` and `tools/realism/texture.py --self-test`. The browser smoke tests don't add
