@@ -42,6 +42,36 @@ describe('client config', () => {
 });
 
 describe('disclosure', () => {
+  it('names, in the texts about pictures, who prod really sends them to', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { parse } = await import('yaml');
+    const overlay = parse(readFileSync('deploy/k8s/overlays/prod/kustomization.yaml', 'utf8')) as { patches: Array<{ patch: string }> };
+    const ops = overlay.patches.flatMap((p) => parse(p.patch) as Array<{ path: string; value: string }>);
+    const prod = (name: string) => ops.find((o) => o.path === `/data/${name}`)?.value;
+    expect(prod('VISION_PROVIDER')).toBe('workers-ai');
+    expect(prod('VISION_MODEL')).toContain('deepseek');
+    expect(prod('VISION_FALLBACK_MODEL')).toContain('gemma');
+    expect(prod('VISION_CHECK_MODEL')).toContain('@cf/cloudflare/');
+
+    const { renderShell, allowPictures } = await import('../ui');
+    document.body.innerHTML = '<div id="app"></div>';
+    renderShell(document.getElementById('app')!);
+    (await load()).guard.mountDisclosure();
+    const shown = (id: string) => {
+      const copy = document.getElementById(id)!.cloneNode(true) as HTMLElement;
+      for (const el of copy.querySelectorAll('[hidden]')) el.remove();
+      return copy.textContent!.replace(/\s+/g, ' ');
+    };
+    expect(shown('ai-disclosure-panel')).toContain('no video, images or face data ever leave your browser');
+    allowPictures();
+    const label = shown('ai-disclosure-panel');
+    expect(label).not.toMatch(/ever leave your browser|Conversations aren't stored/);
+    expect(label).toMatch(/Cloudflare Workers AI to be described, with a list of where it is covered/);
+    const data = shown('your-data');
+    for (const said of ['Cloudflare', 'DeepSeek', 'Gemma', 'ElevenLabs', 'a list of where the covers are', 'Covering can miss a face', 'wipes a picture from memory', 'Turning the camera off']) expect(data).toContain(said);
+    expect(shown('about-section')).not.toContain('no video or images leave');
+  });
+
   it('mounts once, opens on click, closes on outside click or Escape, and shows status and camera', async () => {
     const { guard } = await load();
     guard.showServiceState('closed'); // before mounting: ignored

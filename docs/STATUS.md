@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-27._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2026-12-30._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -120,8 +120,7 @@ and under-eyes, owyn-259).
 ## Next
 
 - Seeing people, all decided (`docs/architecture/vision-spec.md`, section 16). The server part (`VISION=off`, owyn-5v7.18), covering faces on the device (owyn-5v7.29) and the page's part (owyn-5v7.20) are built and
-  off. Owyn chose DeepSeek first for vision, Gemma as fallback (owyn-5v7.35). Covering meets its release threshold, also on Sony's FHIBE (1,903 people), and refuses pictures too dark to check. Two people in bad light are covered too, and ordinary photos are hardly ever refused any more, whatever someone's skin tone (owyn-5v7.48: 0.2% of FHIBE's, was 53%). **Still off:** the cover hides so much that he often can't tell who is there (owyn-5v7.19: 24% of counts right, 93% if only faces were covered), so hiding less comes first (owyn-5v7.49); he now says that he can't tell instead of "nobody" (owyn-5v7.59); it failed to load on an iPhone, fixed but not yet confirmed on one (owyn-5v7.55), and real phones are untimed; a stand-in for a mid-range phone now takes about 1.5 s, within the 2 s limit (owyn-5v7.50). Also next: timing it on real phones (owyn-5v7.38), web launch
-  with every face covered, then "show my face", then recognition at invited events.
+  off. Owyn chose DeepSeek first for vision, Gemma as fallback (owyn-5v7.35). Covering meets its release threshold, also on Sony's FHIBE (1,903 people), and refuses pictures too dark to check. Two people in bad light are covered too, and ordinary photos are hardly ever refused any more, whatever someone's skin tone (owyn-5v7.48: 0.2% of FHIBE's, was 53%). **Still off:** the cover hides so much that he often can't tell who is there (owyn-5v7.19: 24% of counts right, 93% if only faces were covered), so hiding less comes first (owyn-5v7.49); he now says that he can't tell instead of "nobody" (owyn-5v7.59); it failed to load on an iPhone, fixed but not yet confirmed on one (owyn-5v7.55), and real phones are untimed; a stand-in for a mid-range phone now takes about 1.5 s, within the 2 s limit (owyn-5v7.50). The web launch with every face covered (owyn-5v7.21) is ready but off: texts, dashboard and settings are on `main`, the switch waits on the branch `vision-on` for owyn-5v7.49, timing on real phones (owyn-5v7.38) and Owyn's yes to the texts ([steps](architecture/deploy.md#turning-vision-on)); then "show my face", then recognition at invited events.
 - Pick the head to ship (A vs B, owyn-9ah.6).
 - Lip-sync tier B spike (owyn-vwb.16).
 - Local engines for the installation (`docs/architecture/local-engines.md`, epic owyn-jbm).

@@ -32,6 +32,7 @@ Live at <https://owyn.ai>.
 - Lip-sync from timed phonemes, with coarticulation and emphasis brows and nods.
 - Optional camera look-at, on-device: eye contact, attention across several people, an attract mode that greets
   people who walk up, and a mirror mode ("copy me") where he copies your expression.
+- ["What do you see?"](docs/architecture/vision-spec.md): he describes one picture you approve, every face covered on your device first. Built, not switched on yet ([how](docs/architecture/deploy.md#turning-vision-on)).
 - A settings menu (every URL parameter is a setting) behind a triple-tap, long-press or the `` ` `` key.
 
 **Safety and running it**

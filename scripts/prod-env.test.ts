@@ -71,9 +71,12 @@ describe('prod env export', () => {
     h.overlay = 'resources: []\n';
     vi.stubEnv('TURNS_PER_IP_PER_HOUR', '7');
     vi.stubEnv('SPEND_SOFT_CAP_FRACTION', '0');
+    vi.stubEnv('VISION', 'on');
+    vi.stubEnv('VISION_GAP_MS', '0');
     const e = env((await run()).out);
     expect(e.TURNS_PER_IP_PER_HOUR).toBe('7');
     expect(e.SPEND_SOFT_CAP_FRACTION).toBe('0'); // text only
+    expect(e).toMatchObject({ VISION: 'on', VISION_GAP_MS: '0' });
     expect(e.ALLOWED_ORIGINS).toContain('http://localhost:3000');
     vi.unstubAllEnvs();
   });

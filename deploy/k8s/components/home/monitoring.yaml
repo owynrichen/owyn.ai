@@ -66,6 +66,17 @@ spec:
           labels: { severity: warning, service: owyn-ai }
           annotations:
             summary: owyn.ai refused over 100 requests in 15 minutes (limits, Turnstile or origin); possible abuse.
+        - alert: OwynAiVisionFailing
+          expr: sum(increase(owyn_vision_total{namespace="owyn-ai", outcome=~"failed|check_failed"}[30m])) > 3
+          labels: { severity: warning, service: owyn-ai }
+          annotations:
+            summary: owyn.ai could not look at several pictures in 30 minutes (picture models failing or slow). VISION=off turns looking off.
+        - alert: OwynAiVisionDailyLimit
+          expr: owyn_vision_today{namespace="owyn-ai"} >= owyn_vision_daily_limit{namespace="owyn-ai"} > 0
+          for: 1m
+          labels: { severity: warning, service: owyn-ai }
+          annotations:
+            summary: owyn.ai has looked at its whole day's pictures (VISION_PER_DAY); he declines until 00:00 UTC. Unusual, so possibly abuse.
 ---
 # Routes service=owyn-ai alerts to ntfy. The operator scopes this route to namespace="owyn-ai", which the alerts carry.
 apiVersion: monitoring.coreos.com/v1alpha1

@@ -167,6 +167,36 @@ patches:
     - op: add
       path: /data/FLIGHTS_PROVIDER
       value: adsblol
+    # "What do you see?" (docs/architecture/deploy.md, "Turning vision on"): VISION is the switch, both ways. The page's texts
+    # name Cloudflare and these models: change them together (src/ui.ts, src/guard/disclosure.ts, src/vision/look-dialog.ts)
+    - op: add
+      path: /data/VISION
+      value: 'off'
+    - op: add
+      path: /data/VISION_PROVIDER
+      value: workers-ai
+    - op: add
+      path: /data/VISION_MODEL
+      value: '@cf/deepseek-ai/deepseek-v4.1-flash-1214'
+    - op: add
+      path: /data/VISION_FALLBACK_MODEL
+      value: '@cf/google/gemma-4-26b-a4b-it'
+    - op: add
+      path: /data/VISION_CHECK_MODEL
+      value: '@cf/cloudflare/clef-flash'
+    # about $0.0003 a picture plus the spoken answer; none past the soft spend cap (vision-spec.md, section 10)
+    - op: add
+      path: /data/VISION_PER_SESSION
+      value: '3'
+    - op: add
+      path: /data/VISION_GAP_MS
+      value: '20000'
+    - op: add
+      path: /data/VISION_PER_IP_PER_HOUR
+      value: '10'
+    - op: add
+      path: /data/VISION_PER_DAY
+      value: '100'
   target:
     kind: ConfigMap
     name: owyn-ai-env

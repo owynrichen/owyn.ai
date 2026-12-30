@@ -728,6 +728,382 @@
     "overrides": []
    },
    "options": {}
+  },
+  {
+   "id": 19,
+   "title": "Pictures: vision on",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 60,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "max(owyn_guard_enabled{namespace=\"owyn-ai\",guard=\"vision\"})",
+     "legendFormat": "on",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value"
+   },
+   "description": "1 = \"What do you see?\" works (VISION=on, moderation up). Nothing here says what was in a picture: only counts, times and cost."
+  },
+  {
+   "id": 20,
+   "title": "Pictures: today (UTC) and the daily limit",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 4,
+    "y": 60,
+    "w": 8,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "max(owyn_vision_today{namespace=\"owyn-ai\"})",
+     "legendFormat": "today",
+     "instant": true,
+     "range": false
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "B",
+     "expr": "max(owyn_vision_daily_limit{namespace=\"owyn-ai\"})",
+     "legendFormat": "limit",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value"
+   }
+  },
+  {
+   "id": 21,
+   "title": "Pictures: answered (range)",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 60,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "sum(increase(owyn_vision_total{namespace=\"owyn-ai\",outcome=\"answered\"}[$__range])) or vector(0)",
+     "legendFormat": "answered",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value"
+   }
+  },
+  {
+   "id": 22,
+   "title": "Pictures: share of requests answered (range)",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 16,
+    "y": 60,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "sum(increase(owyn_vision_total{namespace=\"owyn-ai\",outcome=\"answered\"}[$__range])) / sum(increase(owyn_vision_total{namespace=\"owyn-ai\",outcome=\"requested\"}[$__range]))",
+     "legendFormat": "answered",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value"
+   },
+   "description": "The rest were declined, timed out, could not be covered or checked, or hit a limit: see \"why not\"."
+  },
+  {
+   "id": 23,
+   "title": "Pictures: model spend (range)",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 20,
+    "y": 60,
+    "w": 4,
+    "h": 4
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "sum(increase(owyn_vision_spend_usd_total{namespace=\"owyn-ai\"}[$__range])) or vector(0)",
+     "legendFormat": "spend",
+     "instant": true,
+     "range": false
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value"
+   },
+   "description": "Description, picture check and moderation. The spoken answer costs more and is counted with all other speech."
+  },
+  {
+   "id": 24,
+   "title": "Pictures: requests and answers",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 64,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "sum by (outcome) (increase(owyn_vision_total{namespace=\"owyn-ai\",outcome=~\"requested|answered\"}[$__rate_interval]))",
+     "legendFormat": "{{outcome}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 25,
+   "title": "Pictures: why not, by reason",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 64,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "sum by (outcome) (increase(owyn_vision_total{namespace=\"owyn-ai\",outcome!~\"requested|answered\"}[$__rate_interval]))",
+     "legendFormat": "{{outcome}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {},
+   "description": "By the visitor: declined, timeout, interrupted. On the device: no_camera, no_detector. Limits: limit_day, limit_ip, limit_session, limit_gap, limit_spend, limit_unsafe. Refused before any model: refused, expired, busy, unpermitted. After looking: unsafe, check_failed, failed, dropped."
+  },
+  {
+   "id": 26,
+   "title": "Pictures: time to look, and to his first sound",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 72,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(owyn_turn_stage_seconds_bucket{namespace=\"owyn-ai\",stage=\"vision\"}[$__rate_interval])))",
+     "legendFormat": "look p50"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "B",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(owyn_turn_stage_seconds_bucket{namespace=\"owyn-ai\",stage=\"vision\"}[$__rate_interval])))",
+     "legendFormat": "look p95"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "C",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(owyn_turn_stage_seconds_bucket{namespace=\"owyn-ai\",stage=\"first_audio\",model=~\"vision[+].*\"}[$__rate_interval])))",
+     "legendFormat": "first sound p50"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "D",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(owyn_turn_stage_seconds_bucket{namespace=\"owyn-ai\",stage=\"first_audio\",model=~\"vision[+].*\"}[$__rate_interval])))",
+     "legendFormat": "first sound p95"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "options": {},
+   "description": "From the picture arriving at the server. A look ends at 8 s at the latest."
+  },
+  {
+   "id": 27,
+   "title": "Pictures: model spend by model",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${datasource}"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 72,
+    "w": 12,
+    "h": 8
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "${datasource}"
+     },
+     "refId": "A",
+     "expr": "sum by (model) (increase(owyn_vision_spend_usd_total{namespace=\"owyn-ai\"}[$__rate_interval]))",
+     "legendFormat": "{{model}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "currencyUSD"
+    },
+    "overrides": []
+   },
+   "options": {},
+   "description": "Gemma appears only when the first model failed or was too slow."
   }
  ]
 }

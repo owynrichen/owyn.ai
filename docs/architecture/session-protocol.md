@@ -290,6 +290,8 @@ sequenceDiagram
 - With anything covered the count is never exact and never "nobody" ([why and how](vision-spec.md#telling-him-what-was-covered)). While the look is in the history, later turns get the
   `## later` section of `config/vision.md`.
 - The request and the picture each count as a turn. A frame that arrives while another turn runs is refused.
+- `owyn_vision_total{outcome}` counts each request (`requested`), then `answered` or why not; a limit is counted by name (`limit_day`, `limit_ip`, `limit_session`, `limit_gap`, `limit_spend`, `limit_unsafe`), at the request or again when
+  the picture arrives.
 - A fixed line (`TurnContext.say`) goes through the engine like a reply, without the LLM.
 
 ## Server engines (`server/src/engines/`)

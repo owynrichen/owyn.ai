@@ -3,7 +3,8 @@
 Last reviewed: 2026-12-30
 
 > **Vision is still off.** Covering is safe, but hides so much that he often can't tell who is there ([results](#results-generated-people)); he [says so now](#telling-him-what-was-covered) instead of
-> "nobody" (`owyn-5v7.59`). Before launch: hide less (`owyn-5v7.49`), the iPhone failure (`owyn-5v7.55`), timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and phase 3 (`owyn-5v7.21`).
+> "nobody" (`owyn-5v7.59`). Phase 3 (`owyn-5v7.21`) is built and waiting: texts, dashboard, prod settings.
+> Before the [switch](deploy.md#turning-vision-on): hide less (`owyn-5v7.49`), timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and Owyn's yes to the texts.
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
@@ -135,7 +136,7 @@ The label must stay visible in kiosk mode.
 
 ## 3. Consent and notice for pictures
 
-First-use notice on the web (draft):
+First-use notice on the web (first draft; the current words are in `src/vision/look-dialog.ts` and also say that a list of where the covers are goes along):
 
 > **Let Owyn look?** This takes one picture. **Your device covers every face first**, then sends the picture to Cloudflare's AI service, which
 > describes the people and things in it so Owyn can answer. The picture isn't stored and nobody is identified. Covering can miss a face,
@@ -500,7 +501,8 @@ Checked 2026-12-26. Not legal advice.
   14 December 2026 version no longer does. It points to the data-usage page, "which Cloudflare may update from time to time".
 - **So** the no-training promise is now on a documentation page, not in the contract text we found. We found no sign that practice changed. For a firm commitment, **ask Cloudflare in
   writing**, and save dated copies of the pages.
-- A new self-serve agreement applies from **15 January 2027**. Reread it, the addendum and the data-usage page before launch.
+- A new self-serve agreement applies from **15 January 2027**. Read again 2026-12-30: it and the data-usage page still fit this section. The agreement makes Cloudflare our processor under the
+  addendum (6.1) and may use content only "to the extent necessary to provide the Services" (2.5.1); the data-usage page still says zero retention and no training. The addendum itself wasn't reread.
 
 This also covers the speech and text we already send there.
 
@@ -876,7 +878,8 @@ and typed route with a code may meet part of this. Owyn chose this on 2026-12-26
   timings (section 5). AI Gateway logging and caching would change that, so
   **vision calls must not go through AI Gateway**.
 - **Logs:** outcome and duration only. Never the picture, its hash, the description, the question, a name, a score or a provider's error body.
-- **Metrics:** `owyn_vision_total{outcome}`, a `vision` stage in `owyn_turn_stage_seconds`, and `owyn_guard_enabled{guard="vision"}`. No number of
+- **ElevenLabs** keeps what he says aloud in the account's history, its default. An answer about a picture is in there like any other; "Your data" says so.
+- **Metrics:** `owyn_vision_total{outcome}`, `owyn_vision_spend_usd_total{model}`, the day's count and limit, a `vision` stage in `owyn_turn_stage_seconds`, and `owyn_guard_enabled{guard="vision"}`. No number of
   people or refusal subject. Face checks are counted on the machine as one total, without match or no match: with a few people enrolled, even
   that would show who was there.
 - Debugging uses the test pictures. There is no "save this one" switch.
@@ -982,7 +985,7 @@ All must change **in the same release** as the feature, never after:
   face recognition" once section 7 is on anywhere;
 - the sign in [kiosk.md](kiosk.md#privacy-and-venue-signage): images never sent, and **"nothing is used to identify you"**.
 
-Draft for the panel: "Images stay on your device, with one exception: if you ask Owyn what he sees and approve the picture, that one picture is sent to
+First draft for the panel (as built: `src/guard/disclosure.ts`): "Images stay on your device, with one exception: if you ask Owyn what he sees and approve the picture, that one picture is sent to
 Cloudflare Workers AI to be described. Your device covers every face first. The picture isn't stored. If you ask for your face to be shown, your spoken
 permission is recorded, and you can have it deleted at any time."
 
@@ -1185,7 +1188,7 @@ Generated faces can test the software but not prove wrong-match rates for real p
 | 1b. Server, off | Adapter, people description, picture check, protocol, limits, metering, evals; Workers AI prototype | Evals pass on both models with covered faces; latency with 50+ calls; what covering costs reported to Owyn. **Measured; safety passes, seeing people doesn't** ([results](#results-generated-people)) |
 | 1c. Local models | The candidates in section 5 through the same evals, on the art PC and a CPU node | Owyn has a table of quality, wait and memory, and a recommendation |
 | 2. Web, off (built; phones and Owyn's own try still to come) | Request, notice, covered preview, indicators, and the "Your data" draft. Nobody can be shown yet | Browser tests pass; works on a phone; Owyn has tried it locally |
-| 3. **Web, on: people description, all faces covered** | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
+| 3. **Web, on: people description, all faces covered** (built, [not switched on](deploy.md#turning-vision-on)) | Disclosure texts, "Your data" in the About panel, dashboard panel | "Your data" text agreed; texts live in the same release; Opus-tier review; Owyn approves |
 | 3b. Permission to show a face | Spoken permission, encrypted records, removal by asking or by code | Permission and removal tests pass; Owyn approves |
 | 4. Installation: people description | Spoken consent, countdown, crop, sign, local model | Hardware exists; venue agrees; tried with a small group |
 | R0. Decide | K1 to K8 | Done 2026-12-26 |

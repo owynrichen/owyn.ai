@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -51,7 +51,7 @@ is built, scanned and signed by CI's `image-tts` job on every push to `main`; th
 The cluster's kube-prometheus-stack (Helm release `prometheus-stack` in `default`, not managed from this repo) scrapes
 `/metrics` through the ServiceMonitor, so counters survive deploys in Prometheus even though the pod's restart
 (series and alerts: [security.md](security.md#controls)). The **owyn.ai** Grafana dashboard
-(`deploy/k8s/dashboards/owyn-ai.json`: turns, latency by stage and model, LLM fallbacks, errors, spend) is a ConfigMap
+(`deploy/k8s/dashboards/owyn-ai.json`: turns, latency by stage and model, LLM fallbacks, errors, spend, and pictures: requests, reasons for none, time, spend) is a ConfigMap
 in `default`, where that Grafana's sidecar looks. Edit the JSON and push; the UI copy is read-only.
 
 Check the scrape:
@@ -140,7 +140,7 @@ npm run dev                          # Vite on :5173, proxies /api and /ws
 `scripts/server-prod.sh` decrypts `secret.enc.yaml` into the process environment only and masks secrets in the output, and `scripts/prod-env.ts`
 rebuilds every non-secret value from the base ConfigMap plus the prod overlay's patches (STT, moderation, tools,
 latency knobs...), with local tweaks: the persona from the overlay file, no spend file, localhost origins, a higher
-hourly turn cap, problem reports off. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
+hourly turn cap, problem reports off. `VISION*` variables set by you win: `VISION=on npm run server:prod`. Hand-copying a few values (the old way) silently drifts from prod: e.g. a missing CF_ACCOUNT_ID
 breaks speech-to-text.
 
 ## Persona
@@ -173,6 +173,35 @@ Done for owyn.ai; kept for rebuilding the deployment from scratch.
 8. cloudflared host: add the public hostname `owyn.ai` -> `http://<node IP>:80` with `httpHostHeader: owyn.ai`, and
    the DNS record for `owyn.ai` (CNAME to the tunnel, proxied).
 9. Check: `kubectl -n owyn-ai get pods`, then `https://owyn.ai/api/health`.
+
+## Turning vision on
+
+"What do you see?" ([vision-spec.md](vision-spec.md)) is **off**. Everything it needs is on `main`: the texts, the dashboard panels and alerts, and its settings
+in the prod overlay with `VISION: 'off'`. The switch is one commit on the branch **`vision-on`**: `VISION: 'on'`, the page's `vision` setting on by default, and the docs
+that say it is off. Don't merge it before all of these are true:
+
+- `owyn-5v7.49` (smaller covers) is closed and on `main`.
+- `owyn-5v7.38` (a real iPhone: covering works, under 2 s, no reload) is closed.
+- Owyn has approved the texts (the review bead named on `owyn-5v7.21`), and any change he asked for is on `main`.
+- Cloudflare's [data-usage page](https://developers.cloudflare.com/workers-ai/platform/data-usage/) still says that it doesn't keep or train on requests; "Your data" repeats that.
+
+Then, in this order:
+
+1. **Promote `main` first**, still off ([GitOps flow](#gitops-flow), steps 1 and 2), so that the image with the texts and smaller covers is live before anything can be sent.
+   Check: `curl -s https://owyn.ai/api/config` has no `vision`.
+2. **Rebase and check the switch:** `git fetch && git switch vision-on && git rebase origin/main`, then `npm run -s typecheck`, `npm run -s build`, `npm run -s test:coverage` and
+   `npm run -s test:browser`. Try it: `npm run server:prod` and `npm run dev`, ask "what do you see?".
+3. **Push it to `main`:** `git push origin vision-on:main`. When Argo CD has synced (`kubectl -n owyn-ai get cm owyn-ai-env -o jsonpath='{.data.VISION}'` says `on`), restart the pod, because a changed
+   ConfigMap alone doesn't: `kubectl -n owyn-ai rollout restart deploy/owyn-ai`. The page that is live still has its setting off, so visitors see no change, and `https://owyn.ai/?vision=1` is the last test on the real site: phone and laptop, one and two people, cancel, send, "Your data".
+   The pod's log says `vision: workers-ai @cf/deepseek-ai/...`, and `/api/config` has `"vision":true`.
+4. **Promote again.** Now it is on for everyone, except the kiosk.
+5. **Watch** the "Pictures" panels in Grafana for a day: `no_detector` (phones too slow), `failed`, `check_failed`, the daily count.
+
+**Turning it off:** set `VISION` to `'off'` in `deploy/k8s/overlays/prod/kustomization.yaml` and push, wait for the sync and restart the pod as in step 3. No image is needed: the button and the texts about pictures go
+with it, on the next page load. An open page's requests are answered as ordinary questions once the pod has restarted.
+
+**Limits** (there too): 3 pictures a conversation, 20 s apart, 10 an hour per address, 100 a day, none past the soft spend cap. At most about $0.03 a day for looking and $1 for the spoken
+answers. Turnstile isn't needed first ([why](security.md#pictures-serversrcvision)).
 
 ## Installation kiosk
 

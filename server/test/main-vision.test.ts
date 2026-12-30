@@ -30,6 +30,7 @@ describe('off', () => {
     expect(await c.next('vision.status')).toEqual({ type: 'vision.status', id: 'x', state: 'refused' });
     expect(s.fakes.described).toEqual([]);
     expect(await s.metrics()).toContain('owyn_guard_enabled{guard="vision"} 0');
+    expect(await s.metrics()).toContain('owyn_vision_daily_limit 0');
     expect(await (await fetch(`${s.http}/api/config`)).json()).not.toHaveProperty('vision');
     expect(s.logs).toContain('vision: off (VISION)');
   });
@@ -79,6 +80,8 @@ describe('one look', () => {
     expect(JSON.stringify(s.fakes.llmCalls[1])).not.toMatch(/UNTRUSTED DATA: another|approved one picture/);
     const metrics = await s.metrics();
     expect(metrics).toContain('owyn_vision_total{outcome="answered"} 1');
+    expect(metrics).toContain('owyn_vision_today 1');
+    expect(metrics).toContain('owyn_vision_daily_limit 100');
     expect(metrics).toContain('stage="vision"');
     expect(metrics).toContain('owyn_usage_units_total{kind="llm_in",model="fake-vision"} 500');
     expect(metrics).toContain('owyn_usage_units_total{kind="llm_in",model="fake-check"} 700');
@@ -240,15 +243,17 @@ describe('limits', () => {
     c.send(frame(await ask(c)));
     await c.next('turn.end');
     expect((await c.turn('What do you see?')).find((m) => m.type === 'reply.text.done')).toMatchObject({ text: LINES.session });
+    expect(await outcome('limit_session')).toBe(1);
     await s.stop();
     s = await startServer({ ...ON, VISION_GAP_MS: '20000' });
     const d = await s.session({ vision: true });
     d.send(frame(await ask(d)));
     await d.next('turn.end');
     expect((await d.turn('What do you see?')).find((m) => m.type === 'reply.text.done')).toMatchObject({ text: LINES.soon });
+    expect(await outcome('limit_gap')).toBe(1);
   });
 
-  it.each([['VISION_PER_DAY', '1'], ['VISION_PER_IP_PER_HOUR', '1']])('%s, checked again when the picture arrives', async (name, value) => {
+  it.each([['VISION_PER_DAY', '1', 'limit_day'], ['VISION_PER_IP_PER_HOUR', '1', 'limit_ip']])('%s, checked again when the picture arrives', async (name, value, limit) => {
     s = await startServer({ ...ON, [name]: value });
     const [a, b] = [await s.session({ vision: true }), await s.session({ vision: true })];
     const [one, two] = [await ask(a), await ask(b)];
@@ -257,7 +262,7 @@ describe('limits', () => {
     b.send(frame(two));
     expect(await b.next('vision.status')).toMatchObject({ state: 'refused' });
     expect((await b.turn('Can you see us?')).find((m) => m.type === 'reply.text.done')).toMatchObject({ text: LINES.capped });
-    expect(await outcome('capped')).toBe(2);
+    expect(await outcome(limit)).toBe(2);
     expect(s.fakes.described).toHaveLength(1);
   });
 
@@ -265,6 +270,7 @@ describe('limits', () => {
     s = await startServer({ ...ON, SPEND_SOFT_CAP_FRACTION: '0' });
     const c = await s.session({ vision: true });
     expect((await c.turn('What do you see?')).find((m) => m.type === 'reply.text.done')).toMatchObject({ text: LINES.capped });
+    expect(await outcome('limit_spend')).toBe(1);
   });
 });
 
@@ -285,6 +291,7 @@ describe('failures end in a fixed line', () => {
     c.send(frame(await ask(c)));
     await c.next('turn.end');
     expect((await c.turn('What do you see?')).find((m) => m.type === 'reply.text.done')).toMatchObject({ text: LINES.session });
+    expect(await outcome('limit_unsafe')).toBe(1);
     expect(s.fakes.llmCalls).toEqual([]);
   });
 

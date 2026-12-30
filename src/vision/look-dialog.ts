@@ -13,9 +13,11 @@ export type LookActions = {
 };
 
 const NOTICE = `
-  <p>This takes one picture. <strong>Your device covers every face first</strong>, then sends the picture to Cloudflare's AI service, which
-  describes the people and things in it so Owyn can answer. The picture isn't stored and nobody is identified.</p>
-  <p>Covering can miss a face, so check the picture before you send it, and keep cards, letters and screens out of it.</p>`;
+  <p>This takes one picture. <strong>Your device covers every face first</strong>. If you then press send, the picture and a list of where the
+  covers are go to Cloudflare's AI service, which describes the people and things in it so Owyn can answer. We don't store the picture, and
+  nobody is identified.</p>
+  <p>Covering can miss a face, so check the picture before you send it, and keep cards, letters and screens out of it.</p>
+  <p>More under "Your data", in About.</p>`;
 const STEP = 0.05;
 
 type Action = { label: string; run(): void; main?: boolean; off?: boolean };
@@ -117,7 +119,7 @@ export class LookDialog {
   async preview(pic: CoveredPicture) {
     this.shown = '';
     if (this.shot.hidden) {
-      this.stage('Is every face covered?', '<p>This is exactly what will be sent. Tap anything else you want covered.</p>', this.choices(true));
+      this.stage('Is every face covered?', '<p>This is exactly the picture that will be sent, with a list of where the covers are. Tap anything else you want covered.</p>', this.choices(true));
       this.shot.hidden = false;
       this.at = { x: 0.5, y: 0.5 };
       this.place();

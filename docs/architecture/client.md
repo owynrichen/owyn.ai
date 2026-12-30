@@ -938,9 +938,10 @@ stateDiagram-v2
 - **Keyboard and screen reader** (`look-dialog.ts`): a modal dialog. Focus goes to its heading, never to a button, so a held key can't send. The picture takes the arrow keys (Shift: smaller steps) and Enter to cover
   a spot; what was covered, or that no face was found, is announced. Phones get a bottom sheet with 48 px buttons; phones on their side get the picture next to the text.
 - **"Your data"** (`#your-data`, linked from the first screen) is a section of About. With it, the sentences in About and in the AI label's panel that say no image leaves the browser change to say which one
-  does (`data-pictures`, `allowPictures`).
+  does (`data-pictures`, `allowPictures`). It says what leaves the device (the covered picture and where the covers are), who runs which model, what is kept by us and by others, and how to turn the camera off. Whoever
+  changes what is sent, or to whom, changes these texts and the notice too.
 
-Nothing is stored or logged. To try it, run a server with `VISION=on` on your own machine and open `?vision=1`; prod stays off.
+Nothing is stored or logged. To try it, run a server with `VISION=on` on your own machine and open `?vision=1`; prod stays off until the [switch](deploy.md#turning-vision-on).
 
 #### Covered picture preview
 

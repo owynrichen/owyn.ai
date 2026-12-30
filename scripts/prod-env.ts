@@ -30,6 +30,9 @@ env.TURNS_PER_IP_PER_HOUR = process.env.TURNS_PER_IP_PER_HOUR ?? '600';
 // a local run must not open public issues
 env.BUG_REPORTS = process.env.BUG_REPORTS ?? 'off';
 
+// trying "what do you see?" locally: VISION=on npm run server:prod (and its limits, for evals)
+for (const [k, v] of Object.entries(process.env)) if (/^VISION(_[A-Z_]+)?$/.test(k) && v) env[k] = v;
+
 // evals without speech: SPEND_SOFT_CAP_FRACTION=0 npm run server:prod answers in text only
 if (process.env.SPEND_SOFT_CAP_FRACTION) env.SPEND_SOFT_CAP_FRACTION = process.env.SPEND_SOFT_CAP_FRACTION;
 

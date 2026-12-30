@@ -148,11 +148,12 @@ spend.onChange((state, prev) => {
   for (const l of statusListeners) l(shownState(state));
 });
 
-function meter(kind: UsageKind, model: string, units: number) {
-  if (!(units > 0)) return;
+function meter(kind: UsageKind, model: string, units: number): number {
+  if (!(units > 0)) return 0;
   const usd = spend.record(kind, model, units);
   metrics.units.inc({ kind, model }, units);
   metrics.spendUsd.inc({ kind, model }, usd);
+  return usd;
 }
 
 // knowledge retrieval over Owyn's public writing (server/src/knowledge); a missing index turns it off, not the server
@@ -211,6 +212,8 @@ console.log(`vision: ${eyes.note}`);
 /** a later question that may be about the picture: only then are his words checked against what it could show */
 const ABOUT_PICTURE = /\b(?:who|how many|any ?(?:one|body)|no ?body|no one|alone|empty|picture|photo|see|saw|people|of us|smil\w*|laugh\w*|frown\w*|feel\w*|looks?|looking|face|expression|mood|happy|sad)\b/i;
 const looksToday = () => spend.breakdown.units['tool:vision'] ?? 0;
+const meterLook = (model: string, input: number, output: number) =>
+  metrics.visionSpendUsd.inc({ model }, meter('llm_in', model, input) + meter('llm_out', model, output));
 
 const reports = createReports(config.reports, {
   originAllowed,
@@ -247,6 +250,8 @@ metrics.registry.add(new Gauge('owyn_sessions_active', 'Open sessions', () => [[
 metrics.registry.add(new Gauge('owyn_spend_today_usd', "Estimated spend so far today (UTC), persisted across restarts", () => [[{}, spend.spentUsd]]));
 metrics.registry.add(new Gauge('owyn_spend_budget_usd', 'Daily budget (hard cap)', () => [[{}, spend.budgetUsd], ]));
 metrics.registry.add(new Gauge('owyn_spend_soft_cap_usd', 'Spend at which replies go text-only', () => [[{}, spend.budgetUsd * config.spend.softCapFraction]]));
+metrics.registry.add(new Gauge('owyn_vision_today', 'Pictures looked at today (UTC), persisted across restarts', () => [[{}, looksToday()]]));
+metrics.registry.add(new Gauge('owyn_vision_daily_limit', 'Pictures a day for the whole site (VISION_PER_DAY); 0 while vision is off', () => [[{}, vision ? config.vision.perDay : 0]]));
 metrics.registry.add(new Gauge('owyn_service_state', 'Spend cap state: 0 normal, 1 text_only, 2 closed', () => [[{}, stateCode[spend.state]]]));
 metrics.registry.add(
   new Gauge('owyn_guard_enabled', 'Which guards are on (1) or off (0)', () => [
@@ -874,20 +879,23 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     return device.report ? 'form' : 'off'; // operator mode: the code can only be typed
   }
 
-  /** the line to say instead of looking, when a limit is reached */
-  function lookRefusal(): string | null {
+  /** the limit that is reached, as counted in owyn_vision_total, and the line to say instead of looking */
+  function lookRefusal(): { limit: string; say: string } | null {
     const v = config.vision;
-    if (spend.state !== 'normal' || looksToday() >= v.perDay || !looksPerIp.has(visitor)) return LINES.capped;
-    if (looks >= v.perSession || unsafeLooks >= 2) return LINES.session;
-    return performance.now() - lastLook < v.gapMs ? LINES.soon : null;
+    if (spend.state !== 'normal') return { limit: 'limit_spend', say: LINES.capped };
+    if (looksToday() >= v.perDay) return { limit: 'limit_day', say: LINES.capped };
+    if (!looksPerIp.has(visitor)) return { limit: 'limit_ip', say: LINES.capped };
+    if (unsafeLooks >= 2) return { limit: 'limit_unsafe', say: LINES.session };
+    if (looks >= v.perSession) return { limit: 'limit_session', say: LINES.session };
+    return performance.now() - lastLook < v.gapMs ? { limit: 'limit_gap', say: LINES.soon } : null;
   }
 
   /** opens a request for one picture, or gives the line to say instead */
   function requestPicture(question: string, readText: boolean): string | null {
     const no = lookRefusal();
     if (no) {
-      metrics.vision.inc({ outcome: 'capped' });
-      return no;
+      metrics.vision.inc({ outcome: no.limit });
+      return no.say;
     }
     asked = { id: randomUUID(), until: performance.now() + config.vision.requestMs, question, readText };
     metrics.vision.inc({ outcome: 'requested' });
@@ -911,7 +919,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     const covers = parseCovers(msg.covers);
     if (!jpeg || covers === undefined) return refuse('refused');
     // the limits again: other sessions may have used them up since the request
-    if (lookRefusal()) return refuse('capped');
+    const no = lookRefusal();
+    if (no) return refuse(no.limit);
     if (!startTurn({ text: open.question, picture: { id: open.id, jpeg, readText: open.readText, covers } })) refuse('busy');
   }
 
@@ -1188,16 +1197,12 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         // not check(): what a picture shows says nothing about the visitor's mood
         moderate: async (description) => {
           const v = await moderator!.check([{ role: 'user', content: description }], (u) => {
-            meter('llm_in', moderator!.model, u.inputTokens);
-            meter('llm_out', moderator!.model, u.outputTokens);
+            meterLook(moderator!.model, u.inputTokens, u.outputTokens);
           });
           metrics.moderation.inc({ stage: 'picture', verdict: v.error ? 'error' : v.safe ? 'safe' : 'unsafe' });
           return v.safe;
         },
-        meter: (model, input, output) => {
-          meter('llm_in', model, input);
-          meter('llm_out', model, output);
-        },
+        meter: meterLook,
       }, ctl.signal);
       send({ type: 'vision.status', id: p.id, state: 'deleted' });
       metrics.vision.inc({ outcome });

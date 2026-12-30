@@ -868,3 +868,11 @@ after four minutes.
 - **Local fit.** Epic's licence would allow MetaHuman animation on the site, but its depth route sends a mesh of Owyn's face to Epic's cloud, and gives curves for another face, not shapes for ours ([comparison](art/face-capture-plan.md#using-the-depth-take)).
 - **Extra keys instead of changed ones** where something approved uses the old key (`lipRoll*` next to `mouthRoll*`, `mouthSmirk*` next to `mouthSmile*`). Only keys that almost nothing but mirror mode uses were enlarged in place.
 - **Quick repeats are kept out of the build**, so there is a fair test of the new keys.
+
+## 2026-12-30: how the vision web launch is switched on (owyn-5v7.21)
+
+- **Texts, dashboard and settings go to `main` first, off.** The switch is one commit on the branch `vision-on` ([steps](architecture/deploy.md#turning-vision-on)). `VISION=on` reaches prod before the image whose page has it on by default, which leaves
+  a last test at `?vision=1`; turning it off needs no image.
+- **The texts name the models and say that ElevenLabs keeps what he says aloud.** "Nothing is stored" would only be true of us. A test ties the names to the prod overlay.
+- **Proposed to Owyn: don't wait for Turnstile.** The limits and the spend cap bound the damage at about a dollar a day and "enough looking for today". The dashboard and a new alert show it (the alert needs the ntfy address, owyn-clh.7).
+- **Each limit is counted by name** instead of one `capped`, so the dashboard can tell a busy day from one keen visitor.

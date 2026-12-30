@@ -86,12 +86,21 @@ export function renderShell(root: HTMLElement) {
           <ul>
             <li><strong>What you say or type</strong> goes to Cloudflare Workers AI, which turns speech into text and writes the
             answer. ElevenLabs gets the answer and speaks it. If he looks something up, the search goes out to the web.</li>
-            <li><strong>A picture</strong> goes only if you ask Owyn what he sees and approve it. Your device covers every face
-            first. Cloudflare Workers AI describes that one picture; nobody is identified. Covering can miss a face, so check it.</li>
-            <li><strong>Kept:</strong> we keep no recordings, transcripts or pictures. He forgets the conversation when you leave.
-            To stop overuse, the server counts requests per internet address for about an hour, in memory.</li>
+            <li><strong>A picture</strong> goes only if you ask Owyn what he sees and then press "Send this picture". What leaves this device is
+            that one small picture, with every face your device found already covered, and a list of where the covers are: their position, and whether
+            each is a face, a possible face or a spot you tapped. What is under a cover isn't sent, and neither is a place, a time or a name.
+            Covering can miss a face, so check first.</li>
+            <li><strong>Who looks at it:</strong> AI models that Cloudflare runs on its own computers. DeepSeek's model describes the picture (Google's
+            Gemma if that one fails), and one of Cloudflare's checks that it's fit to describe. DeepSeek and Google don't get it. Nobody is identified.</li>
+            <li><strong>What we keep:</strong> no recordings, transcripts or pictures, not in logs either. Our server wipes a picture from memory as soon as
+            it has been looked at, within seconds. Owyn forgets the conversation when you leave. We count pictures and whether they worked, not what was in
+            them. To stop overuse, the server also counts requests per internet address for about an hour, in memory.</li>
+            <li><strong>What others keep:</strong> Cloudflare says it doesn't keep what it gets or train on it. ElevenLabs keeps a copy of what Owyn says
+            aloud, which can include what he said about your picture.</li>
+            <li><strong>Turning the camera off:</strong> a camera opened for a picture closes by itself once it's taken. Otherwise untick "Camera" above, say
+            "turn off the camera", or block it in your browser's settings.</li>
             <li><strong>On this device:</strong> settings you change here stay in this browser.</li>
-            <li><strong>Deleting:</strong> there is nothing of yours to delete. A picture is wiped as soon as it has been looked at.</li>
+            <li><strong>Deleting:</strong> we hold nothing of yours to delete once you leave.</li>
             <li><strong>Responsible:</strong> Owyn Richen, who made this site. Cloudflare and ElevenLabs handle what they get under
             their own terms.</li>
           </ul>

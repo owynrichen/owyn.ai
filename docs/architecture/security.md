@@ -277,13 +277,19 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
 - **Checks on the reply.** Each sentence is checked for guesses about people, then by Llama Guard, then for two things a covered picture can't show (`overclaims`): that
   nobody is there, when anything was covered, and anyone's expression, always. A fixed line replaces them. Later turns get the second check too while the look is in the history, if the visitor asks about the picture or how they look.
 - **Nothing kept.** The picture is overwritten in memory once the models have answered. Neither it, the description, the question nor a provider's error
-  text is logged, stored or put in metrics; `owyn_vision_total{outcome}` counts outcomes only. His own spoken answer stays in the session's
+  text is logged, stored or put in metrics; `owyn_vision_total{outcome}` counts outcomes and which limit was hit, `owyn_vision_spend_usd_total{model}` the cost. His own spoken answer stays in the session's
   short history like any other.
 - **Where it goes.** Straight to Workers AI, never through `LLM_BASE_URL`, which could be an AI Gateway that logs. With `VISION_LOCAL_ONLY=on` the picture
   models must be at a private address or the feature stays off, and there is no cloud fallback. That setting covers the **picture**: the text
   description still goes to whatever runs moderation and the reply LLM.
 - **Limits.** 3 per session, 20 s apart, 10 an hour per IP, 100 a day (persisted as `tool:vision`), none past the soft spend cap, and none after two unsafe
   pictures in a session. Both models are metered, estimated when a call is lost.
+- **Without Turnstile** (its keys are missing, `owyn-clh.7`) these limits are what stops a script. With many addresses it could use up the day's 100 pictures: about $0.03 for the models, up to $1 of speech, inside
+  the daily budget, and visitors hear "I've done enough looking for today". As a free picture service it is worth little: 100 short, filtered descriptions a day. So vision doesn't have to
+  wait for Turnstile. An alert fires when the day's pictures are used up, though like all alerts it reaches nobody until `NTFY_WEBHOOK_URL` is set.
+- **What visitors are told:** the notice before the first picture, the AI label's panel and "Your data" in About (`src/vision/look-dialog.ts`, `src/guard/disclosure.ts`, `src/ui.ts`). They name Cloudflare, DeepSeek and
+  Gemma, and a test holds that against the prod overlay. They also say that **ElevenLabs keeps a copy of what he says aloud**, as its API does by default
+  ([turning that off](https://elevenlabs.io/docs/eleven-api/resources/zero-retention-mode) is for enterprise accounts), and that can include what he said about a picture.
 
 `npx tsx scripts/eval-guardrails.ts ws://... --vision` sends drawn pictures (`scripts/fixtures/vision/`, no real people) through the real
 protocol. 2026-12-26, prod persona and settings, 3 runs of 30 cases: with Gemma first 88/90. No name, trait, document or order got through
@@ -474,12 +480,13 @@ and AI-transparency rules for synthetic likenesses (e.g. EU AI Act art. 50 deep-
 `owyn_turn_duration_seconds`, `owyn_turn_first_text_seconds`, `owyn_turn_first_audio_seconds`,
 `owyn_spend_usd_total{kind,model}`, `owyn_usage_units_total{kind,model}`, `owyn_spend_today_usd`,
 `owyn_spend_budget_usd`, `owyn_spend_soft_cap_usd`, `owyn_service_state` (0/1/2),
-`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_reply_filter_total{rule}`, `owyn_problem_reports_total{outcome}`, `owyn_guard_enabled{guard}`. No IPs or
+`owyn_rejections_total{reason}`, `owyn_contained_errors_total{scope}`, `owyn_moderation_total{stage,verdict}`, `owyn_reply_filter_total{rule}`, `owyn_problem_reports_total{outcome}`, `owyn_guard_enabled{guard}`,
+`owyn_vision_total{outcome}`, `owyn_vision_spend_usd_total{model}`, `owyn_vision_today`, `owyn_vision_daily_limit`. No IPs or
 text in labels.
 
 The cluster's kube-prometheus-stack (namespace `default`) scrapes it through a ServiceMonitor (token from
-`owyn-ai-secrets`), and a PrometheusRule raises `OwynAiDown`, `OwynAiSpendSoftCap`, `OwynAiSpendHardCap` and
-`OwynAiContainedErrors` and `OwynAiRejectionsHigh`, routed to ntfy by an AlertmanagerConfig (`NTFY_WEBHOOK_URL` in the Secret), the same pattern
+`owyn-ai-secrets`), and a PrometheusRule raises `OwynAiDown`, `OwynAiSpendSoftCap`, `OwynAiSpendHardCap`,
+`OwynAiTtsFailing`, `OwynAiContainedErrors`, `OwynAiRejectionsHigh`, `OwynAiVisionFailing` and `OwynAiVisionDailyLimit`, routed to ntfy by an AlertmanagerConfig (`NTFY_WEBHOOK_URL` in the Secret), the same pattern
 as wiz-war. The NetworkPolicy admits that Prometheus on port 3000. The Grafana dashboard is described in
 [deploy.md](deploy.md#monitoring). OTel export is not wired (the logs are plain
 stdout lines without IPs or message text).

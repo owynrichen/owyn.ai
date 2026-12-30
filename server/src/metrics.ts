@@ -133,6 +133,9 @@ export function createMetrics() {
     vision: registry.add(
       new Counter('owyn_vision_total', 'Picture requests and pictures by outcome (server/src/vision/look.ts): requested, answered, or why not. Never what was in one'),
     ),
+    visionSpendUsd: registry.add(
+      new Counter('owyn_vision_spend_usd_total', 'The part of owyn_spend_usd_total that went on looking at pictures (description, picture check, moderation), by model'),
+    ),
     problemReports: registry.add(
       new Counter('owyn_problem_reports_total', 'Problem reports by outcome (filed, duplicate, queued, failed, or why one was refused). Never what was in one'),
     ),
