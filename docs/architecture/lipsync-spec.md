@@ -671,6 +671,11 @@ pose. One lens per clip: of those his own movement allows, the one our head fits
   our recipe for each expression (`src/expressions.json`) at full strength where he performs it.
 - `curves`: his MediaPipe blendshapes over his rest, on our keys. What this gets wrong is the keys' fault, or MediaPipe's.
 
+**A face capture** instead of the videos: `npm run overlay -- --take <take.json> --heads b15,b16` ([mirror capture](../art/mirror-capture.md)). `lips` then holds the head's
+own key for each expression, full on (`tools/overlay/capture.ts`), and a head without it gets the nearest ARKit keys. `curves` can't show keys MediaPipe has no
+value for. Rest is where the take says he is neutral. Its sentences need `capture.wav` (16 kHz mono, minus the take's sound delay) and `capture.json`
+(`run.ts align`) in `~/.cache/owyn-ai/overlay`.
+
 **Gaps.** Both faces' landmarks are laid on the head at the same pose and compared as movement from each one's own rest, in mm:
 mouth corners, width, lip gap, both lips, chin, cheeks, smile lines, brows, lids. Rest is the same quiet moments for both. The depth
 of each point is our head's, so movement toward the camera is not seen, and turned frames are less exact.

@@ -392,6 +392,23 @@ Shapes and sizes come from his [depth take](face-capture-plan.md#using-the-depth
 build in an empty Blender file, then step 4 of [b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26).
 
 **Checks:** 4.42 MB (b15 4.16), sha256 `8d41697fcc45`. Lip-sync eval: the same as b15 but for rounded width, 81.2 against 81.1 %. No hair enters the mouth in any key.
+
+**Over his videos and the capture** ([overlay](../architecture/lipsync-spec.md#53-the-head-over-his-video-owyn-vwb30), owyn-9ah.141), mean error in mm, b15 / b16:
+
+| | reading, our lip-sync | expressions, ours | capture, key for each | capture, his curves |
+|---|---|---|---|---|
+| corners out | 1.30 / 1.30 | 2.45 / 2.17 | 1.86 / 1.86 | 1.72 / 1.55 |
+| corners up | 1.42 / 1.38 | 2.85 / 2.82 | 2.20 / 2.00 | 2.37 / 2.29 |
+| mouth width | 2.60 / 2.61 | 4.92 / 4.36 | 3.71 / 3.70 | 3.44 / 3.09 |
+| one corner higher | 0.65 / 0.67 | 1.07 / 1.12 | 1.14 / 1.03 | 1.13 / 1.12 |
+| lower lip | 2.67 / 2.64 | 3.68 / 3.83 | 2.83 / 2.81 | 2.48 / 2.44 |
+
+- **Smirks are his now:** one corner is 3.8 / 4.1 mm higher (left / right), his 3.8 / 4.9, b15's 1.5 / 1.9. Speech is unchanged; open smiles are a little wider.
+- **The cheek puff overshoots from the front:** width +4.4 mm, his +2.2 (b15 0.6). The depth wanted that size; Owyn decides.
+- **Smiles are still small**, 1 mm outward against his 5: his own choice (owyn-5v7.58).
+- **Lip curls still fall short:** upper lip 2.1 up, his 4.8; the lower one opens the mouth 3.5, his 4.2 (b15's nearest key 8.4).
+- **Not measured here:** depth, and mouth or jaw going sideways. For those only the depth fit counts.
+
 The likeness suite wasn't run: it looks at the resting face, which is unchanged. The publish gate runs it anyway.
 
 ## head-owyn-b15: smaller nostril openings, no false pits round the eyes (2026-12-26)

@@ -10,6 +10,7 @@ import { MouthDriver } from '../../src/mouth.ts';
 import { browMorphs, prosodyAt } from '../../src/prosody.ts';
 import type { Speech } from '../lipsync/fit.ts';
 import { TAKE_IDS } from '../lipsync/takes.ts';
+import { heldAt, type Held } from './capture.ts';
 import { lift, restShapes, type Camera, type Face, type Pose } from './measure.ts';
 
 export const MODES = { lips: 'our lip-sync', curves: 'his curves on our head' } as const;
@@ -83,7 +84,7 @@ export function startOf(id: string, bs: Shapes[], times: number[], [, from, to]:
   return best[0]!;
 }
 
-export function driveLips(speech: Speech, bs: Array<Shapes | null>, times: number[], gaze: Gaze[], has: Has, takes: Take[] = [], profile = 'owyn'): Weights[] {
+export function driveLips(speech: Speech, bs: Array<Shapes | null>, times: number[], gaze: Gaze[], has: Has, takes: Take[] = [], profile = 'owyn', held: Held[] = []): Weights[] {
   const p = PROFILES[profile]!;
   const o: LipSyncOptions = { ...DEFAULT_LIPSYNC, ...p.options, profile: p, variation: 0, aligned: true, rig: rigOf(has) };
   const his = overRest(bs);
@@ -106,6 +107,7 @@ export function driveLips(speech: Speech, bs: Array<Shapes | null>, times: numbe
     for (const [k, v] of Object.entries(browMorphs(prosodyAt(speech.track, t, speech.env)))) w[k] = (w[k] ?? 0) + v;
     const smile = smileOf(w, expression);
     driver.combine(w, expression);
-    return finish(w, his[i]!, gaze[i]!, has, smile);
+    for (const [k, v] of Object.entries(heldAt(held, until))) w[k] = Math.max(w[k] ?? 0, v);
+    return finish(w, his[i]!, gaze[i]!, has, held.length ? smileOf(w) : smile);
   });
 }

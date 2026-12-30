@@ -3,7 +3,7 @@
 //   npm run overlay -- [--clips reading,expressions] [--heads b10,b9] [--profile owyn] [--seconds 10] [--record]
 //                      [--nudge x,y,scale] [--focal <px>] [--out <dir>] [--config <clips.json>] [--report-only] [--clay]
 //                      [--preset owyn|b9|video|mid] [--numbers]
-//                      [--sample 2400]
+//                      [--sample 2400] [--take <take.json>]
 //   npx tsx tools/overlay/run.ts align <wav> <utterances.json> <out.json>    MFA for a recording cut into [start, end, text]
 // --heads: b10 = head-owyn-b10.glb from the share, or a .glb path. --nudge: px right, px down, size factor, for every frame.
 // --clay: a clay head in the pictures too (with a clip that isn't of Owyn, an agent may then look at the player).
@@ -12,6 +12,8 @@
 // --numbers: only the clay measurement: no skin render, no video, and nothing written to the share.
 // --sample: instead of measuring, writes how the overlay reads this many mouths on the head and on him
 //   (~/.cache/owyn-ai/fit/overlay-<head>.json), which tools/lipsync/fit.ts fits with. Clay only.
+// --take: a mirror-mode capture (docs/art/mirror-capture.md) instead of the two videos; `lips` then holds the head's own key for each
+//   expression, full on. Its sentences come from ~/.cache/owyn-ai/overlay/capture.wav and .json (spec 5.3).
 // PRIVACY: the pictures show Owyn's face. They go to the share (review/video-overlay) and ~/.cache/owyn-ai/overlay only;
 // agents read the printed numbers and never open them. MediaPipe measures clay renders of the head, not the textured ones.
 import { execFileSync } from 'node:child_process';
@@ -28,6 +30,8 @@ import { TAKES } from '../lipsync/takes.ts';
 import type { Pulls } from '../../src/facepulls.ts';
 import { builtins } from '../../src/pullpresets.ts';
 import { reviewDir, root } from '../rating/share.ts';
+import type { Take as Capture } from '../mirror/script.ts';
+import { heldOf, takesOf } from './capture.ts';
 import { driveCurves, driveLips, gazeOf, MODES, type Gaze, type Mode, type Take, type Weights } from './drive.ts';
 import {
   byPhone, byTake, compare, dropMisreads, lift, liftAll, measure, MEASURE_NAMES, MEASURES, median, medianFace, MOUTH, movement, rank, restFrames, restShapes, type Camera, type Face, type Measures, type Pose, type Pt, type Span,
@@ -50,7 +54,7 @@ const json = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
 const save = (f: string, x: unknown) => (writeFileSync(f, JSON.stringify(x)), f);
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 
-type Clip = { id: string; title: string; video: string; alignment: string; wav: string; takes?: Take[] };
+type Clip = { id: string; title: string; video: string; alignment: string; wav: string; takes?: Take[]; capture?: Capture };
 type Track = { w: number; h: number; t: number[]; lm: Face[]; bs: Array<Record<string, number> | null> };
 type Entry = [number, number, string];
 
@@ -200,7 +204,9 @@ async function overlay(clip: Clip, glb: string, out: string) {
   const modes = Object.keys(MODES) as Mode[];
   let camera: { fy: number; poses: Pose[]; info: Record<string, unknown> };
   let model: Array<number[] | null>;
-  const rest = restFrames(bs).filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 24)) === 0);
+  // in a capture he said when he was neutral; elsewhere the quiet moments are found
+  const quiet = clip.capture ? times.flatMap((t, k) => (lm[k] && bs[k] && clip.capture!.neutral.some(([a, b]) => t >= a && t <= b) ? [k] : [])) : restFrames(bs);
+  const rest = quiet.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 24)) === 0);
   // the same part of the picture throughout: his face with room for hair, neck and movement
   const [left, right] = lm.reduce((e, f) => (f ? f.reduce(([a, b], [x]) => [Math.min(a!, x), Math.max(b!, x)], e) : e), [Infinity, -Infinity]) as [number, number];
   const w = Math.min(his.w, 640);
@@ -236,7 +242,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
       const [nx, ny, ns] = (opt('nudge') || '0,0,1').split(',').map(Number) as [number, number, number];
       const has = (k: string) => head.info.keys.includes(k);
       const gaze = gazeOf(lm, bs, camera.poses, cam(), await head.eyeballs());
-      const weights: Record<Mode, Weights[]> = { lips: driveLips(speech, bs, times, gaze, has, clip.takes, opt('profile', 'owyn')), curves: driveCurves(bs, gaze, has) };
+      const weights: Record<Mode, Weights[]> = { lips: driveLips(speech, bs, times, gaze, has, clip.capture ? [] : clip.takes, opt('profile', 'owyn'), clip.capture && heldOf(clip.capture, has)), curves: driveCurves(bs, gaze, has) };
       const samples = Number(opt('sample', '0'));
       if (samples) {
         // half anywhere the lips can go, half near where speech takes them, each at one of his poses
@@ -326,7 +332,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
     clip: clip.id, title: clip.title, head: id, fps: FPS, n, video, tile: [crop[2], crop[3]], grid: GRID, words, phones: speech.phones.filter(([p]) => /^[A-Z]/.test(p)),
     lm: lm.map((f) => dots(f, crop[0], crop[1])), mm: hisMm.map(row),
     modes: modes.map((m) => ({
-      id: m, label: m === 'lips' && clip.takes ? 'our lip-sync and expressions' : MODES[m], lm: clay[m].lm.map((f) => dots(f, 0, 0)), mm: report[m]!.mm.map(row), worst: report[m]!.worst,
+      id: m, label: m === 'lips' && clip.capture ? 'the key for each expression' : m === 'lips' && clip.takes ? 'our lip-sync and expressions' : MODES[m], lm: clay[m].lm.map((f) => dots(f, 0, 0)), mm: report[m]!.mm.map(row), worst: report[m]!.worst,
       summary: [
         ['Head follows yours within', `${camera.info.followMm} mm`], ['Its shape differs by', `${camera.info.placeMm} mm`],
         ...(clip.takes ? [] : (['cornerUp', 'width', 'lipGap', 'chin'] as const).map((k): [string, string] => {
@@ -361,7 +367,10 @@ if (args[0] === 'align') align(args[1]!, args[2]!, args[3]!);
 else {
   const out = resolve(opt('out') || join(reviewDir(), 'video-overlay'));
   const share = resolve(reviewDir(), '..');
-  const clips: Clip[] = opt('config') ? json(opt('config')) : [
+  const capture = opt('take') ? json<Capture>(opt('take')) : null;
+  const clips: Clip[] = capture ? [
+    { id: 'capture', title: 'Face capture', video: resolve(dirname(opt('take')), capture.video), alignment: `${KEEP}/capture.json`, wav: `${KEEP}/capture.wav`, takes: takesOf(capture), capture },
+  ] : opt('config') ? json(opt('config')) : [
     { id: 'reading', title: 'Reading', video: join(share, 'videos/owyn-lip-sync-reading.mp4'), alignment: `${FIT}/script.json`, wav: `${FIT}/script.wav` },
     { id: 'expressions', title: 'Expressions', video: join(share, 'videos/owyn-facial-expressions.mp4'), alignment: `${KEEP}/expressions.json`, wav: `${KEEP}/expressions.wav`, takes: TAKES },
   ];
