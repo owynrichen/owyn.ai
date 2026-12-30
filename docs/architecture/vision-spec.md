@@ -286,10 +286,15 @@ The limit is 2 s for a picture, everything included. `scripts/time-cover.ts`, 20
 | --- | --- | --- | --- |
 | 3 (four cores or more) | 0.38 s; **0.41 s measured in the page's own workers** | **1.34 s** | 2.0 s |
 | 2 (three cores) | 0.50 s | 1.79 s | 2.7 s |
-| 1 (fewer) | 0.87 s | 3.1 s | 4.6 s |
+| 1 (fewer, or little memory) | 0.87 s | 3.1 s | 4.6 s |
 
 - **Partly calculated:** Chrome can't slow workers down, so all but the 0.41 s is each step timed alone on a slowed page and shared out on paper. Workers cost each other about a tenth more, so expect 1.5 s at 4 times slower. A
-  slowed laptop isn't a phone: phones have fast and slow cores and get hot. **Real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone and what three sets of detectors do to its memory.
+  slowed laptop isn't a phone: phones have fast and slow cores and get hot. **Real phones must be timed** (`owyn-5v7.38`), including Safari on an iPhone.
+- **iPhones and iPads search with one worker** (`owyn-5v7.55`). In Safari's engine (Playwright's WebKit 27.2) on the same laptop that takes 0.86 s a picture, against 0.57 s with three (median of 300, below), and the page's process
+  holds about 550 MB instead of 1,250 MB. iOS closes a page that uses too much without an error to catch. Three workers failed on Owyn's iPhone for another reason, the 4 GB each onnxruntime set aside
+  ([client.md](client.md#covered-pictures-srcvision)); that is fixed for every worker count. Whether a real iPhone copes with the 550 MB next to the 3D scene is for `owyn-5v7.38`.
+- **The number of workers changes nothing that is covered:** `scripts/check-cover-workers.ts`, 2026-12-29, 300 frames made from generated tuning pictures (one person, two, two in the dark; 78 or 79 refused as too dark), with one, two and three workers, in
+  Chrome and in WebKit: every area and every JPEG byte the same as before `owyn-5v7.55`. The two engines were each compared with themselves; they differ slightly from each other (17,967 and 17,969 areas).
 - **What made it faster** (`owyn-5v7.50`), without changing what is covered: up to three workers share the 30 searches ([client.md](client.md#covered-pictures-srcvision)), and painting the covers, left out of earlier timings, went from 2.8 s to
   under 0.4 s at 4 times slower. The areas were the same on 300 tuning pictures, and the painted pixels on 400 random areas. No search was left out.
 - **Not done:** the detectors on the graphics chip (WebGPU, WebGL) can round differently, so every miss rate would have to be measured again, on each kind of phone. Threads within one detector need cross-origin isolation, which the site doesn't have.

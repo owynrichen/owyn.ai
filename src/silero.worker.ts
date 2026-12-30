@@ -5,6 +5,7 @@ import * as ort from 'onnxruntime-web/wasm';
 // emitted by Vite as a content-hashed asset on this origin (no CDN); the JS glue is bundled into this worker
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { SileroModel } from './silero';
+import { capSharedMemory } from './wasm-memory';
 
 export type SileroIn = { type: 'init'; base: string } | { type: 'pcm'; pcm: ArrayBuffer } | { type: 'reset' };
 export type SileroOut =
@@ -34,6 +35,7 @@ async function init(base: string) {
   try {
     // single-threaded WASM SIMD: no SharedArrayBuffer (the site isn't cross-origin isolated), no proxy worker
     ort.env.wasm.numThreads = 1;
+    capSharedMemory();
     ort.env.wasm.proxy = false;
     ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, location.href).href };
     const res = await fetch(asset(`${base}silero_vad_v5.onnx`));

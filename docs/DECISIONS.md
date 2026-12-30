@@ -811,6 +811,13 @@ after four minutes.
   have meant measuring safety again.
 - The 2 s limit stays. A phone that can't make it gets no picture, as Owyn accepted.
 
+## 2026-12-29: face covering on iPhones: less memory set aside, one worker (owyn-5v7.55)
+
+- onnxruntime set aside 4 GB of address space per worker, which an iPhone refuses. We lower that to 256 MB by wrapping `WebAssembly.Memory` in our workers rather than patching or rebuilding onnxruntime; a test runs the real one, so an
+  upgrade that gets round it shows.
+- iPhones and iPads get one worker although three would now load: each adds some 350 MB, iOS closes a page that uses too much without an error we could catch, and one is well within 2 s on the laptop.
+- A failure with several workers is followed by one worker, never by a picture that was searched less.
+
 ## 2026-12-29: cloth on by default, seated and on scarf ends (owyn-0y7, owyn-3j6, owyn-55k)
 
 - **On by default on the high and middle tiers** after Owyn's yes (owyn-3zp), before a phone has been timed: a frame-time

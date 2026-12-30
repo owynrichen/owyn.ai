@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CoverIn, CoverOut } from '../vision/cover.worker';
+import { helpersFor, type Device } from '../vision/cover';
 import { TOO_DARK, CoverError, FaceCover, openPictureCamera, type CoverReason, type FaceCoverOptions } from '../vision';
 
 class FakeWorker {
@@ -18,7 +19,7 @@ class FakeWorker {
     queueMicrotask(() => this.answer(m));
   }
   answer(m: Exclude<CoverIn, { type: 'drop' }>, byte = m.id) {
-    if (m.type === 'init') this.onmessage!({ data: { type: 'ready', id: m.id, ms: 1 } });
+    if (m.type === 'init') this.onmessage!({ data: { type: 'ready', id: m.id, ms: 1, workers: 1 + m.helpers } });
     else this.onmessage!({ data: { type: 'picture', id: m.id, jpeg: new Uint8Array([0xff, 0xd8, byte]).buffer, width: 512, height: 288, areas: [{ x: 0, y: 0, w: 1, h: 1, by: 'face' }], ms: 9 } });
   }
   terminate() {
@@ -28,7 +29,7 @@ class FakeWorker {
 const last = () => FakeWorker.all.at(-1)!;
 const blobs = new Map<string, Blob>();
 const video = {} as ImageBitmapSource;
-const make = (o: Partial<FaceCoverOptions> = {}) => new FaceCover({ enabled: true, worker: () => new FakeWorker() as unknown as Worker, ...o });
+const make = (o: Partial<FaceCoverOptions> = {}) => new FaceCover({ enabled: true, helpers: 0, worker: () => new FakeWorker() as unknown as Worker, ...o });
 const ready = async (o?: Partial<FaceCoverOptions>) => {
   const c = make(o);
   await c.load();
@@ -228,5 +229,68 @@ describe('openPictureCamera', () => {
     element.play.mockRejectedValueOnce(new Error('no'));
     await expect(openPictureCamera()).rejects.toThrow('no');
     expect(track.stop).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('how many workers', () => {
+  const inits = () => FakeWorker.all.map((w) => (w.posted[0] as Extract<CoverIn, { type: 'init' }>).helpers);
+
+  it('uses helpers only where there are cores and memory to spare', () => {
+    const on = (d: Partial<Device>) => helpersFor({ userAgent: 'Android', hardwareConcurrency: 8, maxTouchPoints: 5, ...d });
+    expect([undefined, 1, 2, 3, 4, 8, 16].map((hardwareConcurrency) => on({ hardwareConcurrency }))).toEqual([0, 0, 0, 1, 2, 2, 2]);
+    expect([1, 2, 4, 8].map((deviceMemory) => on({ deviceMemory }))).toEqual([0, 0, 2, 2]);
+    expect(on({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15' })).toBe(0);
+    const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15';
+    expect([on({ userAgent: mac, maxTouchPoints: 5 }), on({ userAgent: mac, maxTouchPoints: 0 })]).toEqual([0, 2]); // iPad, Mac
+  });
+
+  it('says how many there are', async () => {
+    expect((await ready({ helpers: 2 })).workers).toBe(3);
+    expect(inits()).toEqual([2]);
+  });
+
+  it('loads again without helpers when it fails with them, and reports a second failure', async () => {
+    FakeWorker.auto = false;
+    const c = make({ helpers: 2 });
+    const loading = c.load();
+    const failed = { type: 'failed', message: 'RangeError: Out of memory' } as const;
+    last().onmessage!({ data: failed });
+    await vi.waitFor(() => expect(inits()).toEqual([2, 0]));
+    expect(FakeWorker.all[0]!.terminated).toBe(true);
+    expect(await reason(c.take(video))).toBe('not-ready');
+    last().answer(last().posted[0] as Extract<CoverIn, { type: 'init' }>);
+    await loading;
+    expect([c.state, c.workers]).toEqual(['ready', 1]);
+
+    const d = make({ helpers: 1 });
+    const never = reason(d.load());
+    last().onmessage!({ data: failed });
+    await vi.waitFor(() => expect(inits().slice(2)).toEqual([1, 0]));
+    last().onmessage!({ data: failed });
+    expect(await never).toBe('failed');
+    expect([d.state, d.error]).toEqual(['failed', 'no picture: failed (RangeError: Out of memory)']);
+    expect(FakeWorker.all).toHaveLength(4);
+  });
+
+  it('gives no picture when it fails with helpers, and does without them from then on', async () => {
+    const c = await ready({ helpers: 2 });
+    FakeWorker.auto = false;
+    const taking = reason(c.take(video));
+    await vi.waitFor(() => expect(last().posted).toHaveLength(2));
+    last().onmessage!({ data: { type: 'failed', message: 'helper: worker error' } });
+    expect(await taking).toBe('failed');
+    FakeWorker.auto = true;
+    await c.load();
+    expect(inits()).toEqual([2, 0]);
+  });
+
+  it('does not try again after a timeout, or when it was closed while loading', async () => {
+    FakeWorker.auto = false;
+    expect(await reason(make({ helpers: 2, loadTimeoutMs: 5 }).load())).toBe('timeout');
+    const c = make({ helpers: 2 });
+    const loading = reason(c.load());
+    c.dispose();
+    expect(await loading).toBe('gone');
+    expect(inits()).toEqual([2, 2]);
   });
 });

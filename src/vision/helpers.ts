@@ -4,9 +4,6 @@ import type { Found } from './boxes';
 import { pool, type Job, type Search } from './find';
 import type { FindIn, FindOut } from './find.worker';
 
-/** How many, for a device with this many cores: one is for this worker, one for the page itself. */
-export const helpersFor = (cores: number | undefined): number => Math.max(0, Math.min(2, (cores ?? 1) - 2));
-
 export class Helper {
   private waiting = new Map<number, { resolve(f: Found[]): void; reject(e: Error): void }>();
   private started!: { resolve(): void; reject(e: Error): void };

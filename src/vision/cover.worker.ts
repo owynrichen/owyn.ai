@@ -8,21 +8,21 @@ import { clampBox } from './boxes';
 import { loadDetectors, type Detectors } from './detectors';
 import { cover } from './fill';
 import { findAreas, lightOf, SCORES, searcher, shrink, type Area } from './find';
-import { Helper, helpersFor, sharedWith } from './helpers';
+import { Helper, sharedWith } from './helpers';
 import { bareJpeg } from './jpeg';
 import { tooDark } from './light';
 import { canvasOf, selfTest } from './selftest';
 
 /** `id` comes back on the answer. */
 export type CoverIn =
-  | { type: 'init'; id: number; base: string }
+  | { type: 'init'; id: number; base: string; helpers: number }
   /** `recent`: faces the camera tracked in the last second, 0..1 */
   | { type: 'take'; id: number; bitmap: ImageBitmap; recent: Box[] }
   /** covers a spot too, 0..1 */
   | { type: 'tap'; id: number; x: number; y: number }
   | { type: 'drop' };
 export type CoverOut =
-  | { type: 'ready'; id: number; ms: number }
+  | { type: 'ready'; id: number; ms: number; /** how many search, this one included */ workers: number }
   | { type: 'picture'; id: number; jpeg: ArrayBuffer; width: number; height: number; /** 0..1 */ areas: Area[]; ms: number }
   /** no picture this time, but the next one may work */
   | { type: 'refused'; id: number; reason: 'too-dark' }
@@ -79,11 +79,11 @@ async function handle(m: CoverIn) {
       return d;
     };
     const make = () => new Worker(new URL('./find.worker.ts', import.meta.url), { type: 'module' });
-    const [d, others] = await Promise.all([own(), Helper.start(helpersFor(navigator.hardwareConcurrency), m.base, make)]);
+    const [d, others] = await Promise.all([own(), Helper.start(m.helpers, m.base, make)]);
     helpers = others;
     shutNetwork();
     detectors = d;
-    return scope.postMessage({ type: 'ready', id: m.id, ms: performance.now() - t0 });
+    return scope.postMessage({ type: 'ready', id: m.id, ms: performance.now() - t0, workers: 1 + helpers.length });
   }
   if (m.type === 'drop') {
     covered = null;

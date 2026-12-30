@@ -35,6 +35,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `mic.ts`, `mic-worklet.js` | getUserMedia -> AudioWorklet -> 16 kHz PCM16 20 ms frames. |
 | `vad.ts`, `voice.ts` | VAD state machine (energy, or neural with an energy pre-gate); utterances, pre-roll, caps, push-to-talk, barge-in (pure, unit-tested). |
 | `silero.ts`, `silero.worker.ts`, `silero-client.ts` | Neural VAD: Silero v5 on onnxruntime-web (WASM SIMD, 1 thread) in a worker. |
+| `wasm-memory.ts` | Keeps onnxruntime from setting aside 4 GB per worker ([why](#covered-pictures-srcvision)). |
 | `player.ts`, `session.ts`, `head.ts` | PCM playback + lip-sync clock, WebSocket client, GLB parsing. |
 | `lipsync.ts`, `lipplot.ts` | Viseme track + loudness envelope -> mouth weights (coarticulation, pure); the `?debug=1` plot. |
 | `scenedebug/` | Scene presets (the default scene), rooms and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
@@ -887,14 +888,17 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
   returns uncovered pixels, and one picture exists at a time.
 - **What is on screen is what goes.** The preview is an object URL of the same byte array `approve()` returns. A tap makes a new version and the old URL stops being
   accepted. `bareJpeg` drops Exif, colour profiles, comments and trailing data, which some browsers write into a canvas JPEG.
-- **Several workers** (`helpers.ts`, `find.worker.ts`): on a device with three cores or more, `cover.worker.ts` starts one or two helpers with detectors of their own and hands out the 30 or so searches, so a
+- **Several workers** (`helpers.ts`, `find.worker.ts`): on a device with three cores or more, other than an iPhone or iPad or one with 2 GB, `cover.worker.ts` starts one or two helpers with detectors of their own and hands out the 30 or so searches, so a
   picture takes less than half the time. The answers are put together in a fixed order: who did what can't change what is covered. Helpers follow the same rules: self-test, no network after loading, the picture is
   dropped after the last search. One that doesn't load isn't used; one that fails during a search means no picture.
+- **Memory** (owyn-5v7.55): even with one thread, onnxruntime's loader asks for shared memory that may grow to 4 GB, and Safari sets all of it aside at once, so on an iPhone the workers failed with "RangeError: Out of
+  memory". `src/wasm-memory.ts` lowers that to 256 MB in the cover workers and the voice detector's; the largest picture needs 96 MB. Past the limit a run fails, so there is no picture. If loading fails with helpers,
+  `FaceCover` tries once more without; after a failed picture, the next `load()` does without too. The debug preview says how many workers there are.
 - **Order**: covered at full size, then shrunk to 512 px. The worker overwrites the frame in place and keeps only the covered one, for taps.
 - **Fill**: the area's average colour, solid over the face plus 40% (and a fifth more on top); the soft rim starts outside that. The average does give away a rough skin or clothing colour.
 - **Files** (`public/vision/`, loaded only by `load()`): YuNet 230 KB (MIT) on the onnxruntime WASM the voice detector uses, MediaPipe's selfie segmenter 250 KB
   (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
-- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `light.ts`, `detectors.ts` or a model, and `scripts/time-cover.ts` for the time.
+- **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `light.ts`, `detectors.ts` or a model, `scripts/time-cover.ts` for the time, and `scripts/check-cover-workers.ts` (same areas with one, two and three workers) after changing how they share work.
 
 ### What do you see? (`src/vision/look.ts`)
 
@@ -940,7 +944,7 @@ Nothing is stored or logged. To try it, run a server with `VISION=on` on your ow
 With the `vision` setting on, the camera debug window has a "what would be sent" panel (`src/camera/cover-panel.ts`, owyn-5v7.39): the JPEG `FaceCover`
 made from the current frame, shown as it would be sent (not mirrored like the feed above it), with what was covered outlined by kind: face found, face
 the camera tracked in the last second, whole head (from the person outline, for anyone without a clearly found face), possible face, dark shape against the light, and tapped spot. The person
-outline itself isn't drawn: the public API only gives the areas covered. Below: detector state, size, find-and-cover and total time, or why there is no
+outline itself isn't drawn: the public API only gives the areas covered. Below: detector state, number of workers, size, find-and-cover and total time, or why there is no
 picture ("too dark" included). If the detectors fail there is no picture and only "take" loads them again.
 
 - **Refresh**: "auto" takes a new one 1.5 s after the last (5 s on phones and the low tier), and never less than twice the last run's time; "take" takes

@@ -177,7 +177,7 @@ export class CoverPanel {
     const pic = this.pic;
     const counts = Object.entries(AREA_KINDS).map(([by, k]) => [k, pic?.areas.filter((a) => a.by === by).length ?? 0] as const);
     this.status.replaceChildren(
-      `detectors ${this.cover.state}${this.cover.state === 'failed' ? ` (${this.cover.error}); "take" tries again` : ''}\n`,
+      `detectors ${this.cover.state}${this.cover.state === 'ready' ? `, workers ${this.cover.workers}` : ''}${this.cover.state === 'failed' ? ` (${this.cover.error}); "take" tries again` : ''}\n`,
       this.note
         ? `${this.note}\n`
         : pic

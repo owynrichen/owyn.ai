@@ -90,12 +90,27 @@ export class CoveredPicture {
   }
 }
 
-export type FaceCoverOptions = { enabled: boolean; base?: string; /** for one picture, ms */ timeoutMs?: number; loadTimeoutMs?: number; worker?: () => Worker };
+export type Device = Pick<Navigator, 'userAgent' | 'hardwareConcurrency' | 'maxTouchPoints'> & { /** GB, not in Safari */ deviceMemory?: number };
+
+/** iPhones and iPads, whatever the browser: they all use Safari's engine. An iPad may say it is a Mac, but no Mac has touch. */
+const isIos = (d: Device) => /iPhone|iPad|iPod/.test(d.userAgent) || (/Macintosh/.test(d.userAgent) && d.maxTouchPoints > 1);
+
+/**
+ * How many: one core is for cover.worker.ts, one for the page itself. None where memory is short: iOS closes a page that uses
+ * too much without telling it, and one of its cores is fast enough alone.
+ */
+export const helpersFor = (d: Device): number => (isIos(d) || (d.deviceMemory ?? 8) <= 2 ? 0 : Math.max(0, Math.min(2, (d.hardwareConcurrency || 1) - 2)));
+
+export type FaceCoverOptions = { enabled: boolean; base?: string; /** for one picture, ms */ timeoutMs?: number; loadTimeoutMs?: number; /** workers besides the first; by default what the device can take */ helpers?: number; worker?: () => Worker };
 
 export class FaceCover {
   state: CoverState;
   /** why it failed, for the debug overlay */
   error = '';
+  /** how many search a picture, once ready */
+  workers = 0;
+  /** none after a failure with some: it may have been too much memory */
+  private helpers: number;
   private worker: Worker | null = null;
   private loading: Promise<void> | null = null;
   private waiting = new Map<number, { resolve(m: CoverOut): void; reject(e: CoverError): void }>();
@@ -105,12 +120,23 @@ export class FaceCover {
 
   constructor(private o: FaceCoverOptions) {
     this.state = o.enabled ? 'idle' : 'off';
+    this.helpers = o.helpers ?? helpersFor(navigator);
   }
 
   /** Loads the detectors and checks that each one works. Again after a failure: starts over. */
   load(): Promise<void> {
     if (this.state === 'off') return Promise.reject(new CoverError('off'));
-    return (this.loading ??= this.start());
+    return (this.loading ??= this.begin());
+  }
+
+  private async begin() {
+    const some = this.helpers > 0;
+    try {
+      await this.start();
+    } catch (err) {
+      if (!some || (err as CoverError).reason !== 'failed') throw err;
+      await this.load(); // with this worker alone, now
+    }
   }
 
   private async start() {
@@ -120,7 +146,8 @@ export class FaceCover {
       const w = (this.worker = this.o.worker ? this.o.worker() : new Worker(new URL('./cover.worker.ts', import.meta.url), { type: 'module' }));
       w.onmessage = (e: MessageEvent<CoverOut>) => this.message(e.data);
       w.onerror = (e) => this.fail('failed', e.message || 'worker error');
-      await this.ask({ type: 'init', id: 0, base: this.o.base ?? import.meta.env.BASE_URL }, this.o.loadTimeoutMs ?? 30_000);
+      const r = await this.ask({ type: 'init', id: 0, base: this.o.base ?? import.meta.env.BASE_URL, helpers: this.helpers }, this.o.loadTimeoutMs ?? 30_000);
+      this.workers = (r as Extract<CoverOut, { type: 'ready' }>).workers;
       this.state = 'ready';
     } catch (err) {
       throw err instanceof CoverError ? err : this.fail('failed', String((err as Error)?.message ?? err));
@@ -179,6 +206,7 @@ export class FaceCover {
   /** Stops everything: the worker (with whatever picture it holds), the request and the picture on screen. */
   private fail(reason: CoverReason, detail = ''): CoverError {
     const err = new CoverError(reason, detail);
+    if (reason === 'failed') this.helpers = 0;
     this.stop();
     this.state = 'failed';
     this.error = err.message;

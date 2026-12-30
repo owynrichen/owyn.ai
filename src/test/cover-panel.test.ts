@@ -30,6 +30,7 @@ function picture() {
 const fake = () => {
   const c = {
     state: 'idle',
+    workers: 3,
     error: '',
     load: vi.fn(async () => void (c.state = 'ready')),
     take: vi.fn(async () => {
@@ -83,7 +84,7 @@ describe('covered picture panel', () => {
     expect(cover.take).toHaveBeenCalledWith(frame.video, frame.recent);
     expect($('img').getAttribute('src')).toBe(pictures[0]!.url);
     expect([...$('.areas').children].map((c) => (c as HTMLElement).dataset.by)).toEqual(['face', 'person']);
-    expect(text()).toMatch(/detectors ready\n512x288 {2}find\+cover 40 ms {2}total \d+ ms\nface found 1\ntracked face 0\nwhole head \(person outline\) 1/);
+    expect(text()).toMatch(/detectors ready, workers 3\n512x288 {2}find\+cover 40 ms {2}total \d+ ms\nface found 1\ntracked face 0\nwhole head \(person outline\) 1/);
     check('[data-cover-boxes]', false);
     expect($('.areas').hidden).toBe(true);
   });

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Detectors } from '../vision/detectors';
 import type { CoverIn, CoverOut } from '../vision/cover.worker';
 import type { FindIn, FindOut } from '../vision/find.worker';
-import { helpersFor } from '../vision/helpers';
 import { FakeCanvas, picture } from './fake-canvas';
 
 const FACE = { x: 0.383, y: 0.228, w: 0.27, h: 0.493 };
@@ -53,7 +52,7 @@ const send = async (data: CoverIn) => {
   await vi.waitFor(() => expect(posted.length).toBeGreaterThan(n));
   return posted.at(-1)!;
 };
-const init = () => send({ type: 'init', id: 1, base: '/' });
+const init = (helpers = 0) => send({ type: 'init', id: 1, base: '/', helpers });
 /** a grey picture with stripes, so there is enough contrast */
 const lit = (...a: Parameters<typeof picture>) => {
   const p = picture(...a);
@@ -73,7 +72,6 @@ beforeEach(async () => {
   vi.stubGlobal('self', scope);
   vi.stubGlobal('fetch', (...a: Parameters<typeof fetch>) => scope.fetch(...a));
   vi.stubGlobal('XMLHttpRequest', XHR);
-  vi.stubGlobal('navigator', { hardwareConcurrency: 2 }); // no helpers
   vi.stubGlobal('location', { href: 'https://owyn.example/', origin: 'https://owyn.example' });
   vi.stubGlobal('OffscreenCanvas', FakeCanvas);
   vi.stubGlobal('createImageBitmap', async () => picture(480, 360));
@@ -203,11 +201,10 @@ describe('cover worker with helpers', () => {
     FakeWorker.made = [];
     FakeWorker.broken = '';
     vi.stubGlobal('Worker', FakeWorker);
-    vi.stubGlobal('navigator', { hardwareConcurrency: 8 });
   });
 
   it('shares the picture with two, covers what they find, and takes it away again', async () => {
-    expect(await init()).toMatchObject({ type: 'ready' });
+    expect(await init(2)).toMatchObject({ type: 'ready', workers: 3 });
     expect(FakeWorker.made).toHaveLength(2);
     seen.test = false;
     const r = (await take(lit(640, 480))) as Extract<CoverOut, { type: 'picture' }>;
@@ -220,7 +217,7 @@ describe('cover worker with helpers', () => {
 
   it('does without helpers that do not load', async () => {
     FakeWorker.broken = 'init';
-    expect(await init()).toMatchObject({ type: 'ready' });
+    expect(await init(2)).toMatchObject({ type: 'ready', workers: 1 });
     expect(FakeWorker.made.map((w) => w.stopped)).toEqual([true, true]);
     seen.test = false;
     seen.face = { x: 0.4, y: 0.3, w: 0.2, h: 0.3 };
@@ -230,7 +227,7 @@ describe('cover worker with helpers', () => {
   });
 
   it('gives no picture when a helper breaks while searching', async () => {
-    await init();
+    await init(2);
     FakeWorker.broken = 'job';
     seen.test = false;
     expect(await take(lit(640, 480))).toEqual({ type: 'failed', message: 'helper: worker error' });
@@ -273,5 +270,3 @@ describe('find worker', () => {
     await vi.waitFor(() => expect(out.at(-1)).toEqual({ type: 'failed', message: 'not ready' }));
   });
 });
-
-it('uses helpers only where there are cores to spare', () => expect([undefined, 1, 2, 3, 4, 8, 16].map(helpersFor)).toEqual([0, 0, 0, 1, 2, 2, 2]));

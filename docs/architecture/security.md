@@ -217,7 +217,7 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   image in the page itself; it is not sent anywhere and never shows without one of those.
 - **Covered pictures** (`src/vision/`, [client.md](client.md#covered-pictures-srcvision)): the building block for "what do you see?", **off by default**.
   It sends nothing itself. A worker covers every face in one frame with a flat colour before it is shrunk, and gives back only the covered JPEG, without metadata.
-  Once its models are loaded the worker has no network at all. If a detector is missing, sees nothing in a known test picture, fails or is slow, there is no picture. Detectors
+  Once its models are loaded the worker has no network at all. If a detector is missing, sees nothing in a known test picture, fails, runs out of memory or is slow, there is no picture. Detectors
   still miss some faces ([measured](vision-spec.md#miss-rate)), so a covered picture isn't anonymous. A picture [too dark to check](vision-spec.md#too-dark-to-check) is refused.
 - **Attract mode** (`src/attract/`, `?attract=1` or the panel's "Greet me when I walk up"): uses the same face boxes
   only, for presence: a face is there, getting closer (box size), facing the screen (a rough yaw from the detector's

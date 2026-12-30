@@ -1,6 +1,7 @@
 // The three detectors that find what to cover: BlazeFace (faces), YuNet (faces) and a person segmenter (outlines).
 // Self-hosted, on the CPU. Loading throws if any of them can't load: there is no partial set.
 import { asset } from '../assets';
+import { capSharedMemory } from '../wasm-memory';
 import { FaceDetector, ImageSegmenter } from '@mediapipe/tasks-vision';
 import * as ort from 'onnxruntime-web/wasm';
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
@@ -25,6 +26,7 @@ export async function loadDetectors(base: string, scores: Scores): Promise<Detec
   const wasm = { wasmLoaderPath: asset(`${base}camera/wasm/vision_wasm_internal.js`), wasmBinaryPath: asset(`${base}camera/wasm/vision_wasm_internal.wasm`) };
   // single-threaded: no SharedArrayBuffer (the site isn't cross-origin isolated)
   ort.env.wasm.numThreads = 1;
+  capSharedMemory();
   ort.env.wasm.proxy = false;
   ort.env.wasm.wasmPaths = { wasm: new URL(wasmUrl, location.href).href };
   const model = fetch(asset(`${base}vision/face_detection_yunet_2026may.onnx`)).then((r) => {
