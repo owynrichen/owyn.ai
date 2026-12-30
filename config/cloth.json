@@ -1,5 +1,12 @@
 {
   "coat-royal-skirt": { "top": -640, "rows": 9, "cols": 28, "open": 0.24, "loose": 320, "stiff": 45, "damp": 2.5, "wind": 1, "gap": 12, "in": 400 },
   "jacket-suit": { "top": -480, "rows": 9, "cols": 28, "open": 0.24, "loose": 70, "stiff": 160, "damp": 4, "wind": 0.7, "gap": 9, "in": 4 },
-  "shirt": { "top": -490, "rows": 6, "cols": 28, "loose": 35, "stiff": 220, "damp": 4, "wind": 0.8, "gap": 7, "in": 3 }
+  "shirt": { "top": -490, "rows": 6, "cols": 28, "loose": 35, "stiff": 220, "damp": 4, "wind": 0.8, "gap": 7, "in": 3 },
+  "overshirt": { "top": -520, "rows": 6, "cols": 28, "loose": 45, "stiff": 190, "damp": 4, "wind": 0.8, "gap": 8, "in": 3 },
+  "jacket-flight": { "top": -520, "rows": 6, "cols": 28, "loose": 25, "stiff": 320, "damp": 6, "wind": 0.35, "gap": 8, "in": 3 },
+  "jacket-field": { "top": -520, "rows": 6, "cols": 28, "loose": 45, "stiff": 190, "damp": 4, "wind": 0.7, "gap": 9, "in": 3 },
+  "doublet": { "top": -520, "rows": 6, "cols": 28, "loose": 25, "stiff": 300, "damp": 5, "wind": 0.4, "gap": 8, "in": 3 },
+  "clown-suit": { "top": -510, "rows": 7, "cols": 36, "loose": 45, "stiff": 170, "damp": 3.5, "wind": 0.9, "gap": 8, "in": 3 },
+  "scarf": { "top": -225, "rows": 6, "cols": 3, "strips": [[-58, 2], [2, 74]], "loose": 30, "stiff": 120, "damp": 4, "wind": 0.8, "gap": 6, "in": 2 },
+  "tie": { "top": -205, "to": -370, "rows": 6, "cols": 3, "strips": [[-32, 26]], "loose": 14, "stiff": 150, "damp": 5, "wind": 0.6, "gap": 4, "in": 1 }
 }

@@ -17,6 +17,8 @@ export type Prop = {
   always?: boolean;
   /** how the hand holding it stays curled, gesture or not */
   grip?: Shape;
+  /** the top he sits on, about its `contact.seat`: its width and depth, half of each (cloth lies on it, src/cloth.ts) */
+  seat?: { half: [number, number]; round?: boolean };
   /** where it goes in a hand, from the hand's joints */
   hold?(hand: HandJoints): void;
   /** per frame, where something on it moves; `height`: of the picture drawn, pixels */
@@ -209,7 +211,7 @@ function armchair(): Prop {
   }
   contact(group, 'seat', [0, SEAT, 0.01]);
   shadow(group, 1.15, 1.0);
-  return { group, radius: 0.45 };
+  return { group, radius: 0.45, seat: { half: [0.25, 0.27] } };
 }
 
 /** how high the stool's seat is, under a man perched with his eyes at 1.4 m, and the mixing desk's top */
@@ -230,7 +232,7 @@ function stool(): Prop {
   mesh(group, new THREE.TorusGeometry(0.16, 0.012, 8, 32), wood, [0, 0.22, 0], [Math.PI / 2, 0, 0]);
   contact(group, 'seat', [0, STOOL, 0]);
   shadow(group, 0.65, 0.65);
-  return { group, radius: 0.2 };
+  return { group, radius: 0.2, seat: { half: [0.18, 0.18], round: true } };
 }
 
 /** how the console (public/scenes/props/console.glb) stands on the desk: scaled, its front (+z in the file) toward him and

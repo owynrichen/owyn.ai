@@ -178,7 +178,7 @@ Sources (read 2026-12-27):
 - Pieces are fetched only when worn, with [`asset()`](../architecture/deploy.md) content versioning; one that fails to
   load is left out.
 - Garments are skinned to the body's skeleton, so they follow breathing and turns. The loose parts of the state coat, suit jacket and T-shirt can hang
-  as [cloth](cloth.md) (`?cloth=1`, off by default).
+  as [cloth](cloth.md) (on by default; `?cloth=0` turns it off).
 - Weave: the material's name is `<fabric>:<part>`; `src/wear.ts` tiles that fabric's normal map
   (`public/textures/fabric/`, CC0 from Poly Haven, see its `NOTICE`) along the three axes in the shader.
 - Glasses: a dark see-through tint, and the room's reflection added on top. The eyes and look-at work as before.

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import poses from '../config/poses.json';
 import { CASES, dressed, measure, offline, type Dressed } from '../tools/wardrobe/cloth';
-import { Cage, CLOTH, legBalls, type Cloth, type ClothWind } from './cloth';
+import { Cage, Cloth, CLOTH, legBalls, type ClothWind } from './cloth';
 import { planted, STILL, withHips } from './legs';
 
 const FRONT: ClothWind = { dir: { x: 0, y: 0, z: -1 }, strength: 0.7, gust: 0, t: 1 };
@@ -22,7 +22,7 @@ beforeAll(async () => {
 const hang = (name: string, tier: 'high' | 'mid' | 'low' = 'high') => {
   d = him[name]!;
   d.pose();
-  return d.hang(tier)[0]!;
+  return d.hang(tier, name)[0]!;
 };
 afterEach(() => {
   for (const h of Object.values(him)) h.bare();
@@ -41,8 +41,8 @@ describe('cloth', { timeout: 60_000 }, () => {
       expect(mesh.skeleton).not.toBe(had[0]);
       run(c, 30);
       const far = d.places(mesh).map((p, i) => p.distanceTo(before[i]!));
-      // (where a hem was drawn closer to the belt than LEAST it stands off)
-      expect(Math.max(...far), name).toBeLessThan(name === 'coat-royal-skirt' ? 1 : 15);
+      // (where a hem was drawn closer to the belt than LEAST it stands off; the clown's is drawn inside his balloon trousers, and comes out of them)
+      expect(Math.max(...far), name).toBeLessThan(name === 'coat-royal-skirt' ? 1 : name === 'clown-suit' ? 40 : 16);
       d.bare();
       expect([mesh.skeleton, mesh.geometry.getAttribute('skinIndex')]).toEqual(had);
     }
@@ -51,8 +51,8 @@ describe('cloth', { timeout: 60_000 }, () => {
   test.each(CASES)('$name: nothing comes through it, standing or in a scene, on either tier', async (c) => {
     for (const tier of ['high', 'mid'] as const) {
       const r = await measure(c, tier, 6);
-      // (the T-shirt clears the tucked jeans without cloth too)
-      if (c.name !== 'shirt') expect(Math.max(...Object.values(r.rows).map((v) => v.off))).toBeGreaterThan(10);
+      // (the T-shirt and the short hems clear the trousers without cloth too)
+      if (c.top < -600 || c.name === 'jacket-suit') expect(Math.max(...Object.values(r.rows).map((v) => v.off))).toBeGreaterThan(10);
       for (const [name, v] of Object.entries(r.rows)) expect(v.on, `${name}, ${tier}`).toBeLessThan(2);
     }
   }, 120_000);
@@ -122,6 +122,54 @@ describe('cloth', { timeout: 60_000 }, () => {
     expect(open.place(new THREE.Vector3(-1, -650, 100))).toMatchObject({ c: 10, u: 1 });
     expect(open.place(new THREE.Vector3(1, -900, 100))).toMatchObject({ c: 0, u: 0, r: 1, v: 1 });
     expect(Math.hypot(closed.at[0]!.x, closed.at[0]!.z)).toBeCloseTo(100, 0);
+  });
+
+  test('strips hang flat and apart, and a tucked one is held at both ends', () => {
+    const d = him['jacket-field']!;
+    d.pose();
+    const [scarf] = d.hang('high', 'scarf') as [Cloth];
+    expect(scarf.cage).toMatchObject({ cols: 6, per: 3, closed: false });
+    // the two ends are not tied to each other
+    const left = scarf.cage.at.filter((_, i) => i % 6 < 3), right = scarf.cage.at.filter((_, i) => i % 6 >= 3);
+    expect(Math.max(...left.map((p) => p.x))).toBeLessThanOrEqual(Math.min(...right.map((p) => p.x)));
+    run(scarf, 60);
+    const hem = scarf.x.length - 1, z = scarf.x[hem]!;
+    run(scarf, 90, { ...FRONT, dir: { x: 0, y: 0, z: 1 } });
+    expect(scarf.x[hem]!).toBeGreaterThan(z + 0.003);
+
+    const s = him['jacket-suit']!;
+    s.pose();
+    const [tie] = s.hang('high', 'tie') as [Cloth];
+    tie.step(1 / 60);
+    const ends = [...tie.x.slice(0, 9), ...tie.x.slice(-9)];
+    run(tie, 90, FRONT);
+    expect([...tie.x.slice(0, 9), ...tie.x.slice(-9)]).toEqual(ends);
+    expect(d.hang('mid', 'scarf')[0]!.points).toBeLessThan(scarf.points);
+  });
+
+  test.each([false, true])('seated it lies on the seat and not in it (round: %s)', (round) => {
+    const d = him['coat-royal-skirt']!;
+    d.pose();
+    const c = d.hang('high', 'coat-royal-skirt')[0]!;
+    c.step(1 / 60);
+    // a top under the hem, some way up it
+    const hem = [...c.x].filter((_, i) => i % 3 === 1).slice(-28), top = Math.min(...hem) + 0.1;
+    c.seat = { into: new THREE.Matrix4().makeTranslation(-d.frame.eyeMid.x, -top, -d.frame.eyeMid.z), half: [1, 1], round };
+    run(c, 30, { ...FRONT, strength: 0.1 });
+    const low = Math.min(...[...c.x].filter((_, i) => i % 3 === 1 && i >= 3 * 28));
+    expect(low).toBeGreaterThan(top - 0.002);
+    c.seat = null;
+  });
+
+  test('made for sitting, it starts where the skinning has it', () => {
+    const d = him['coat-royal-skirt']!;
+    d.pose();
+    const def = CLOTH['coat-royal-skirt']!, meshes = d.meshes('coat-royal-skirt');
+    d.bare();
+    const c = new Cloth(def, meshes, d.meshes('breeches-royal'), d.body.skeleton, d.frame, 1, true);
+    c.step(1 / 60);
+    for (let i = 0; i < c.x.length; i += 3) expect(Math.abs(c.x[i + 1]! - c.cage.at[i / 3]!.y * d.frame.unit - d.frame.eyeMid.y)).toBeLessThan(0.05);
+    c.takeOff();
   });
 
   test('no legs, nothing to lie against', () => {

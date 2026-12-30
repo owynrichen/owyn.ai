@@ -513,9 +513,10 @@ Each room dresses him, and `?outfit=`, `?hat=`, `?glasses=`, `?wig=` or the scen
 live, including a room change in the editor. Garments need the body (below); with it switched off only hats, glasses and wigs show.
 What there is, how the pieces are built and how hair is hidden under hats: [wardrobe](../art/wardrobe.md).
 
-**Cloth** (`src/cloth.ts`, `config/cloth.json`; `?cloth=1`, off by default): after everything has moved the bones, the loose
-part of a garment with an entry there follows a small simulated cage whose points are extra bones, in a skeleton of the
-garment's own. Standing only, wider than `bust`, not on the low tier. How it works and what it costs: [cloth](../art/cloth.md).
+**Cloth** (`src/cloth.ts`, `config/cloth.json`; `?cloth=0` turns it off; on by default on the high and middle tiers): after
+everything has moved the bones, the loose parts of a garment (hems, coat skirts, scarf ends, the tie) are simulated on a coarse
+cage whose points are bones of the garment's own. Standing or seated (the seat's top holds it), wider than `bust`, not on the
+low tier; a frame-time guard drops it where it costs too much. How it works and what it costs: [cloth](../art/cloth.md).
 
 ### Body (`src/body.ts`)
 

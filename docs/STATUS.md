@@ -34,8 +34,9 @@ and under-eyes, owyn-259).
   Prop fixes from his 2026-12-28 notes (owyn-wkk.68: palette grip, throne, brush, contact points) wait in owyn-1yz; poses v2 (owyn-wkk.67, on `main`): Quaternius's clips under every scene, crossed legs and resting forearms in the study, the lean on the
   wing, the king's weight on his throne; before/after videos in `owyn.ai-assets/review/poses-v2/`, reviewed (owyn-4is).
   His notes are answered (owyn-wkk.69: clipping belts and legs, the trembling arm, relaxed hands, a [check](art/scene-poses.md#checks) for all of it); before/after in `owyn.ai-assets/review/poses-v2-fixes/`, waiting for Owyn.
-- Cloth (owyn-wkk.70, [cloth](art/cloth.md)): one system for loose clothing, proven on the state coat, suit jacket and T-shirt; `?cloth=1`, off by
-  default. Clips in `owyn.ai-assets/review/cloth/`, waiting for Owyn. No phone measured yet.
+- Cloth (owyn-wkk.70, [cloth](art/cloth.md)): approved (owyn-3zp) and now on by default on the high and middle tiers, with a frame-time
+  guard; every hem, the scarf ends and tie, and sitting (owyn-0y7, owyn-3j6). Clips in `owyn.ai-assets/review/cloth-hems-seated/`, waiting for
+  Owyn; no phone timed yet (owyn-55k).
 - Fourth body round (owyn-wkk.66): the whole trunk moves (breath, settling, weight, gestures), shoulder and hem weights fixed
   ([body spec](art/body-spec.md#19-the-trunk-in-motion-as-built)); videos in `owyn.ai-assets/review/body-round4/`, waiting for Owyn. Scene poses v2 (owyn-wkk.67) build on it.
 - Third body round (owyn-wkk.62): the shoulders move with the arms, hands 8 % smaller, a Mixamo-named skeleton with a

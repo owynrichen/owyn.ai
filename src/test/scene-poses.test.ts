@@ -89,6 +89,18 @@ describe('scene poses through time', { timeout: 240_000 }, () => {
     for (const [j, path] of Object.entries(paths)) expect(jump(path), `${j} jumps`).toBeLessThan(10);
   });
 
+  // (cloth is hung last here: making its bones draws random numbers, which would change what the runs above do)
+  it.each(['default', 'study', 'musicstudio', 'bridge', 'royal', 'circus'])('nothing comes through at the waist with cloth on: %s', async (scene) => {
+    await s.set(scene);
+    s.avatar.setCloth(true);
+    for (let i = 0; i < 2; i++) {
+      s.run(6);
+      expect(s.avatar.cloths().length).toBeGreaterThan(0);
+      expect(waist(POSE_DEFS[scene]!.seated), scene).toBeLessThan(SHOWS);
+    }
+    s.avatar.setCloth(false);
+  });
+
   it.each(['tshirt', 'casual', 'suit', 'suit-open', 'flight', 'bridge'])('nothing comes through at the waist in %s, standing and sitting', async (outfit) => {
     for (const scene of ['default', 'musicstudio']) {
       if ((ROOM_WEAR[scene]?.outfit ?? 'tshirt') === outfit) continue;

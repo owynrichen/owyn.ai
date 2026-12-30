@@ -26,8 +26,14 @@ export type ClothDef = {
   wind: number;
   /** kept off the legs (face mm) */
   gap: number;
+  /** strips instead of a ring round him (scarf ends, a tie): each from x to x (face mm), `cols` points wide, flat on his front */
+  strips?: Array<[number, number]>;
+  /** face mm: the cage ends here and is held there too (a tie tucked under a buttoned jacket); below it only skinned */
+  to?: number;
 };
-export const CLOTH = table as Record<string, ClothDef>;
+/** the top of what he sits on: `into` takes the world to its middle (y up out of it), `half` its width and depth in metres */
+export type Seat = { into: THREE.Matrix4; half: [number, number]; round?: boolean };
+export const CLOTH = table as unknown as Record<string, ClothDef>;
 
 /** the wind on cloth: which way it blows (world), its strength and gusts as src/hair.ts has them, and its clock */
 export type ClothWind = { dir: { x: number; y: number; z: number }; strength: number; gust: number; t: number };
@@ -46,6 +52,8 @@ const LEG = { from: -835, to: -1240, every: 70 };
 const LEAST = 7;
 /** past this much of an arm's weight a point is sleeve, and left alone */
 const ARM = 0.3;
+/** metres under a seat's top that still count as on it, and face mm kept above it */
+const SEAT_DEEP = 0.2, SEAT_GAP = 6;
 /** quiet frames before it stops being worked out, and metres in one frame that are no movement of his */
 const SLEEP = 40, JUMP = 0.08;
 
@@ -79,30 +87,36 @@ export class Cage {
   readonly at: THREE.Vector3[] = [];
   readonly own: Array<Array<[number, number]>> = [];
   readonly bottom: number;
-  constructor(readonly def: ClothDef, readonly rows: number, readonly cols: number, private readonly axis: { x: number; z: number }, points: Rest[]) {
+  /** points across: all of them, and in each strip (a ring is one) */
+  readonly cols: number;
+  constructor(readonly def: ClothDef, readonly rows: number, readonly per: number, private readonly axis: { x: number; z: number }, points: Rest[]) {
+    const strips = def.strips;
+    this.cols = per * (strips?.length ?? 1);
     const near = points.filter((p) => p.at.y < def.top + 40 && p.arm < ARM).map((p) => ({ ...p, a: angleOf(p.at.x - axis.x, p.at.z - axis.z), r: Math.hypot(p.at.x - axis.x, p.at.z - axis.z) }));
-    this.bottom = near.reduce((m, p) => Math.min(m, p.at.y), def.top - 1);
-    const down = (def.top - this.bottom) / (rows - 1), wide = (TAU * 170) / cols;
+    const inside = strips ? near.filter((p) => p.at.y < def.top && strips.some(([a, b]) => p.at.x > a && p.at.x < b)) : near;
+    this.bottom = def.to ?? inside.reduce((m, p) => Math.min(m, p.at.y), def.top - 1);
+    const down = (def.top - this.bottom) / (rows - 1), wide = strips ? 0 : (TAU * 170) / this.cols;
     for (let r = 0; r < rows; r++)
-      for (let c = 0; c < cols; c++) {
-        const a = this.angle(c), y = def.top - r * down;
+      for (let c = 0; c < this.cols; c++) {
+        const y = def.top - r * down, strip = strips?.[Math.floor(c / per)];
+        const a = strip ? 0 : this.angle(c), x = strip ? strip[0] + ((strip[1] - strip[0]) * (c % per)) / (per - 1) : 0;
         // the mean of the garment about there, the nearest counting most
         let sum = 0, radius = 0;
         const own = new Map<number, number>();
-        for (const p of near) {
-          const across = (Math.abs(((p.a - a + 3 * Math.PI) % TAU) - Math.PI) * 170) / wide, up = (p.at.y - y) / down;
+        for (const p of strip ? inside : near) {
+          const across = strip ? Math.abs(p.at.x - x) / ((strip[1] - strip[0]) / (per - 1)) : (Math.abs(((p.a - a + 3 * Math.PI) % TAU) - Math.PI) * 170) / wide, up = (p.at.y - y) / down;
           const w = Math.exp(-3 * (across * across + up * up)) + 1e-12 / (1e-3 + across * across + up * up);
           sum += w;
-          radius += w * p.r;
+          radius += w * (strip ? p.at.z : p.r);
           for (const [b, k] of p.own) own.set(b, (own.get(b) ?? 0) + w * k);
         }
-        this.at.push(new THREE.Vector3(axis.x + (Math.sin(a) * radius) / sum, y, axis.z + (Math.cos(a) * radius) / sum));
+        this.at.push(strip ? new THREE.Vector3(x, y, radius / sum) : new THREE.Vector3(axis.x + (Math.sin(a) * radius) / sum, y, axis.z + (Math.cos(a) * radius) / sum));
         this.own.push(strongest(own, 4));
       }
   }
 
   get closed() {
-    return this.def.open === undefined;
+    return this.def.open === undefined && !this.def.strips;
   }
 
   private angle(c: number) {
@@ -112,12 +126,19 @@ export class Cage {
 
   /** the column left of a place and how far on to the next, the row above it and how far down */
   place(p: THREE.Vector3): { c: number; right: number; u: number; r: number; v: number } {
-    const a = angleOf(p.x - this.axis.x, p.z - this.axis.z), gap = this.def.open;
+    const down = clamp(((this.def.top - p.y) / (this.def.top - this.bottom)) * (this.rows - 1), 0, this.rows - 1);
+    const r = Math.min(Math.floor(down), this.rows - 2), v = down - r;
+    const { strips, open: gap } = this.def;
+    if (strips) {
+      const off = ([a, b]: [number, number]) => Math.abs(p.x - (a + b) / 2);
+      const k = strips.reduce((best, s, i) => (off(s) < off(strips[best]!) ? i : best), 0), [a, b] = strips[k]!;
+      const across = clamp((p.x - a) / (b - a), 0, 1) * (this.per - 1), c = Math.min(Math.floor(across), this.per - 2);
+      return { c: k * this.per + c, right: k * this.per + c + 1, u: across - c, r, v };
+    }
+    const a = angleOf(p.x - this.axis.x, p.z - this.axis.z);
     const across = gap === undefined ? (a / TAU) * this.cols : clamp(((a - gap) / (TAU - 2 * gap)) * (this.cols - 1), 0, this.cols - 1);
     const c = Math.min(Math.floor(across), this.closed ? this.cols - 1 : this.cols - 2);
-    const down = clamp(((this.def.top - p.y) / (this.def.top - this.bottom)) * (this.rows - 1), 0, this.rows - 1);
-    const r = Math.min(Math.floor(down), this.rows - 2);
-    return { c, right: (c + 1) % this.cols, u: across - c, r, v: down - r };
+    return { c, right: (c + 1) % this.cols, u: across - c, r, v };
   }
 }
 
@@ -184,8 +205,13 @@ export class Cloth {
   private quiet = 0;
   /** how many points move */
   readonly points: number;
+  /** the first point of the held bottom row (all of them move below it without one) */
+  private readonly end: number;
+  /** what he sits on, set by the page before each step */
+  seat: Seat | null = null;
+  private readonly back = new THREE.Matrix4();
 
-  constructor(readonly def: ClothDef, meshes: THREE.SkinnedMesh[], trousers: THREE.SkinnedMesh[], private readonly body: THREE.Skeleton, private readonly frame: Frame, detail = 1) {
+  constructor(readonly def: ClothDef, meshes: THREE.SkinnedMesh[], trousers: THREE.SkinnedMesh[], private readonly body: THREE.Skeleton, private readonly frame: Frame, detail = 1, private readonly sits = false) {
     const bones = body.bones, arms = bones.map((b) => isArm(b.name));
     const place = (name: string) => {
       const i = bones.findIndex((b) => b.name === rigBone(name));
@@ -193,10 +219,11 @@ export class Cloth {
     };
     const hips = place('hips') ?? new THREE.Vector3(0, -700, -130);
     const rests = meshes.map((x) => restOf(x, frame, arms));
-    const cage = (this.cage = new Cage(def, Math.max(3, Math.round((def.rows - 1) * detail) + 1), Math.max(8, Math.round(def.cols * detail)), hips, rests.flat()));
+    const cage = (this.cage = new Cage(def, Math.max(3, Math.round((def.rows - 1) * detail) + 1), Math.max(def.strips ? 2 : 8, Math.round(def.cols * detail)), hips, rests.flat()));
     this.rate = detail < 1 ? RATE / 2 : RATE;
     const n = (this.n = cage.at.length);
     this.points = n - cage.cols;
+    this.end = def.to === undefined ? n : n - cage.cols;
     this.rest = Float32Array.from(cage.at.flatMap((p) => p.clone().multiplyScalar(frame.unit).add(frame.eyeMid).toArray()));
     this.target = this.rest.slice();
     this.was = this.rest.slice();
@@ -230,9 +257,10 @@ export class Cloth {
     const idx = new Uint16Array(4 * rest.length), wt = new Float32Array(4 * rest.length), first = this.body.bones.length, { cols } = this.cage;
     rest.forEach((p, i) => {
       let w = p.own;
-      if (p.at.y < this.def.top && p.arm < ARM) {
+      if (p.at.y < this.def.top && p.at.y > (this.def.to ?? -Infinity) && p.arm < ARM) {
         const { c, right, u, r, v } = this.cage.place(p.at), node = (row: number, col: number) => first + (row - 1) * cols + col;
-        const low: Array<[number, number]> = [[node(r + 1, c), v * (1 - u)], [node(r + 1, right), v * u]];
+        const pinned = this.end < this.n && r + 2 === this.cage.rows;
+        const low: Array<[number, number]> = pinned ? strongest(new Map(p.own), 2).map(([b, k]) => [b, k * v]) : [[node(r + 1, c), v * (1 - u)], [node(r + 1, right), v * u]];
         w = r ? [[node(r, c), (1 - v) * (1 - u)], [node(r, right), (1 - v) * u], ...low] : [...strongest(new Map(p.own), 2).map(([b, k]): [number, number] => [b, k * (1 - v)]), ...low];
       }
       w.forEach(([b, k], j) => {
@@ -254,7 +282,7 @@ export class Cloth {
   private lining(points: Rest[]): Under[] {
     const { cage, frame, def } = this, { cols } = cage, reach = 50, near = 30, out: Under[] = [];
     const axes = new Float32Array(9);
-    for (let i = cols; i < this.n; i++) {
+    for (let i = cols; i < this.end; i++) {
       const at = cage.at[i]!;
       if (at.y < LEG.from - LEG.every) continue;
       this.axes(this.rest, i, axes, 0);
@@ -275,15 +303,15 @@ export class Cloth {
 
   /** The threads: along, down, across the cells and over two (against bending), in groups that share a stiffness. */
   private weave(): Link[] {
-    const { rows, cols, closed } = this.cage;
+    const { rows, cols, closed, per } = this.cage;
     const link = (dr: number, dc: number, k: number): Link => {
       const pairs: Array<[number, number]> = [];
       for (let r = 0; r + dr < rows; r++)
         for (let c = 0; c < cols; c++) {
           const to = c + dc;
-          if (!closed && (to < 0 || to >= cols)) continue;
+          if (!closed && (to < 0 || to >= cols || Math.floor(to / per) !== Math.floor(c / per))) continue;
           // (the top row is held: no thread along it)
-          if (r + dr > 0) pairs.push([r * cols + c, (r + dr) * cols + ((to + cols) % cols)]);
+          if (r + dr > 0 && (r * cols < this.end || (r + dr) * cols < this.end)) pairs.push([r * cols + c, (r + dr) * cols + ((to + cols) % cols)]);
         }
       return { a: Uint16Array.from(pairs, (q) => q[0]), b: Uint16Array.from(pairs, (q) => q[1]), rest: Float32Array.from(pairs, ([a, b]) => Math.hypot(this.rest[3 * a]! - this.rest[3 * b]!, this.rest[3 * a + 1]! - this.rest[3 * b + 1]!, this.rest[3 * a + 2]! - this.rest[3 * b + 2]!)), k };
     };
@@ -326,9 +354,9 @@ export class Cloth {
 
   /** the cage's own axes at each point (along, down, out) for the places `at`, into `out` (columns) */
   private axes(at: Float32Array, i: number, out: Float32Array, o: number) {
-    const { rows, cols, closed } = this.cage;
-    const r = Math.floor(i / cols), c = i % cols;
-    const l = closed ? (c + cols - 1) % cols : Math.max(c - 1, 0), ri = closed ? (c + 1) % cols : Math.min(c + 1, cols - 1);
+    const { rows, cols, closed, per } = this.cage;
+    const r = Math.floor(i / cols), c = i % cols, first = c - (c % per);
+    const l = closed ? (c + cols - 1) % cols : Math.max(c - 1, first), ri = closed ? (c + 1) % cols : Math.min(c + 1, first + per - 1);
     const A = 3 * (r * cols + l), B = 3 * (r * cols + ri), C = 3 * (Math.max(r - 1, 0) * cols + c), D = 3 * (Math.min(r + 1, rows - 1) * cols + c);
     let dx = at[D]! - at[C]!, dy = at[D + 1]! - at[C + 1]!, dz = at[D + 2]! - at[C + 2]!;
     let s = 1 / (Math.hypot(dx, dy, dz) || 1);
@@ -380,9 +408,23 @@ export class Cloth {
   /** Put on: he goes from standing at rest to how he is now, and the cloth is pushed there by his legs, not found on the wrong side of them. */
   private settle() {
     this.settled = true;
+    this.speed.fill(0);
+    // seated, the skinning has the hem over his lap already: it starts there and falls from it
+    if (this.sits) {
+      for (const a of [this.was, this.x, this.p]) a.set(this.target);
+      this.ballsWas.set(this.balls);
+      this.ballsNow.set(this.balls);
+      this.close.fill(0);
+      for (let i = this.cage.cols; i < this.end; i++) this.close[i] = this.offLegs(3 * i);
+      this.p.set(this.target);
+      for (let s = 1; s <= SETTLE; s++) {
+        this.substep(1 / this.rate, 1);
+        for (let i = 0; i < this.speed.length; i++) this.speed[i]! *= 0.95;
+      }
+      return;
+    }
     this.was.set(this.rest);
     this.x.set(this.rest);
-    this.speed.fill(0);
     let k = 0;
     for (const b of this.legs.flat()) {
       v0.copy(b.at).multiplyScalar(this.frame.unit).add(this.frame.eyeMid).toArray(this.ballsWas, k);
@@ -391,7 +433,7 @@ export class Cloth {
     }
     this.close.fill(0);
     this.ballsNow.set(this.ballsWas);
-    for (let i = this.cage.cols; i < this.n; i++) {
+    for (let i = this.cage.cols; i < this.end; i++) {
       v0.fromArray(this.rest, 3 * i).toArray(this.p, 3 * i);
       this.close[i] = this.offLegs(3 * i);
     }
@@ -429,8 +471,10 @@ export class Cloth {
     const { p, x, speed, force, target, was, turn, far, def, frame } = this, { cols } = this.cage, n = this.n;
     const slow = Math.exp(-def.damp * h), pull = (def.stiff * h * h) / (1 + def.stiff * h * h);
     const back = def.in * frame.unit;
-    for (let i = 0; i < 3 * cols; i++) p[i] = was[i]! + (target[i]! - was[i]!) * k;
-    for (let i = cols; i < n; i++) {
+    const end = this.end, seat = this.seat;
+    if (seat) this.back.copy(seat.into).invert();
+    for (let i = 0; i < 3 * n; i++) if (i < 3 * cols || i >= 3 * end) p[i] = was[i]! + (target[i]! - was[i]!) * k;
+    for (let i = cols; i < end; i++) {
       const o = 3 * i;
       const vx = (speed[o]! + force[o]! * h) * slow, vy = (speed[o + 1]! + force[o + 1]! * h) * slow, vz = (speed[o + 2]! + force[o + 2]! * h) * slow;
       const qx = x[o]! + vx * h, qy = x[o + 1]! + vy * h, qz = x[o + 2]! + vz * h;
@@ -440,17 +484,17 @@ export class Cloth {
     }
     for (const { a, b, rest, k: stiff } of this.links)
       for (let j = 0; j < a.length; j++) {
-        const A = 3 * a[j]!, B = 3 * b[j]!, held = A < 3 * cols;
+        const A = 3 * a[j]!, B = 3 * b[j]!, heldA = A < 3 * cols || A >= 3 * end, heldB = B < 3 * cols || B >= 3 * end;
         const dx = p[B]! - p[A]!, dy = p[B + 1]! - p[A + 1]!, dz = p[B + 2]! - p[A + 2]!, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (d < 1e-9) continue;
-        const e = (stiff * (d - rest[j]!)) / d, eb = held ? e : 0.5 * e, ea = held ? 0 : 0.5 * e;
+        const e = (stiff * (d - rest[j]!)) / d, eb = heldB ? 0 : heldA ? e : 0.5 * e, ea = heldA ? 0 : heldB ? e : 0.5 * e;
         p[A]! += ea * dx; p[A + 1]! += ea * dy; p[A + 2]! += ea * dz;
         p[B]! -= eb * dx; p[B + 1]! -= eb * dy; p[B + 2]! -= eb * dz;
       }
     const { balls, ballsWas, ballsNow, planes } = this;
     for (let i = 0; i < balls.length; i++) ballsNow[i] = ballsWas[i]! + (balls[i]! - ballsWas[i]!) * k;
     let fast = 0, next = 0;
-    for (let i = cols; i < n; i++) {
+    for (let i = cols; i < end; i++) {
       const o = 3 * i;
       // no further than it may, nor deeper into him than the skinning (which is clear of the trunk) has it
       const tx = was[o]! + (target[o]! - was[o]!) * k, ty = was[o + 1]! + (target[o + 1]! - was[o + 1]!) * k, tz = was[o + 2]! + (target[o + 2]! - was[o + 2]!) * k;
@@ -465,7 +509,8 @@ export class Cloth {
         const into = this.under[next++]!.room - ((p[o]! - planes[j + 3]!) * px + (p[o + 1]! - planes[j + 4]!) * py + (p[o + 2]! - planes[j + 5]!) * pz);
         if (into > 0) p[o]! += into * px, p[o + 1]! += into * py, p[o + 2]! += into * pz;
       }
-      const touching = this.offLegs(o);
+      let touching = this.offLegs(o);
+      if (seat) touching = Math.max(touching, this.offSeat(o, seat));
       for (let q = 0; q < 3; q++) {
         const s = ((p[o + q]! - x[o + q]!) / h) * (touching > 0 ? 1 - GRIP : 1);
         speed[o + q] = s;
@@ -473,8 +518,19 @@ export class Cloth {
         x[o + q] = p[o + q]!;
       }
     }
-    for (let i = 0; i < 3 * cols; i++) x[i] = p[i]!;
+    for (let i = 0; i < 3 * n; i++) if (i < 3 * cols || i >= 3 * end) x[i] = p[i]!;
     return fast;
+  }
+
+  /** Lays the point at `o` on top of the seat if it is in it; returns how deep it was. */
+  private offSeat(o: number, { into, half: [w, d], round }: Seat): number {
+    const q = v0.fromArray(this.p, o).applyMatrix4(into), top = SEAT_GAP * this.frame.unit;
+    const on = round ? Math.hypot(q.x / w, q.z / d) < 1 : Math.abs(q.x) < w && Math.abs(q.z) < d;
+    const deep = top - q.y;
+    if (!on || deep <= 0 || deep > SEAT_DEEP) return 0;
+    q.y = top;
+    q.applyMatrix4(this.back).toArray(this.p, o);
+    return deep;
   }
 
   /** Pushes the point at `o` out of his legs; returns how deep it was. */
@@ -535,12 +591,12 @@ function hangsBelow(mesh: THREE.SkinnedMesh, top: number, { eyeMid, unit }: Fram
 }
 
 /** Cloth for each of `worn` that has an entry in the table; the other pieces on his legs are what it lies against. */
-export function hangCloth(worn: Array<{ name: string; root: THREE.Object3D; lower: boolean }>, body: THREE.Skeleton, frame: Frame, tier: keyof typeof DETAIL): Cloth[] {
+export function hangCloth(worn: Array<{ name: string; root: THREE.Object3D; lower: boolean }>, body: THREE.Skeleton, frame: Frame, tier: keyof typeof DETAIL, sits = false): Cloth[] {
   if (!DETAIL[tier]) return [];
   const trousers = worn.filter((w) => w.lower && !CLOTH[w.name]).flatMap((w) => meshesOf(w.root));
   return worn.flatMap((w) => {
     const def = Object.hasOwn(CLOTH, w.name) ? CLOTH[w.name]! : null, meshes = meshesOf(w.root);
     // (another body's garment may end above where the cloth would begin)
-    return def && meshes.some((x) => hangsBelow(x, def.top, frame)) ? [new Cloth(def, meshes, trousers, body, frame, DETAIL[tier])] : [];
+    return def && meshes.some((x) => hangsBelow(x, def.top, frame)) ? [new Cloth(def, meshes, trousers, body, frame, DETAIL[tier], sits)] : [];
   });
 }

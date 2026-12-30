@@ -455,8 +455,22 @@ describe('avatar', { timeout: 30000 }, () => {
     a.setScreenHeight(60);
     a.sceneDebugHost().standFloor();
     frames(30);
+    // sitting, the hem stays cloth, made anew for the lap
+    expect(a.cloths()).toHaveLength(1);
+    expect(a.stats().cloth).toMatch(/points/);
+    // a picture that can't keep up: cloth goes, and comes back only when asked for again
+    let at = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (at += 8));
+    frames(200);
+    clock.mockRestore();
     expect(a.cloths()).toEqual([]);
+    expect(a.stats().cloth).toBe('off: too slow here');
     expect(held()).toBe(body);
+    a.setCloth(false);
+    expect(a.stats().cloth).toBe('off');
+    a.setCloth(true);
+    expect(a.cloths()).toHaveLength(1);
+    a.setCloth(false);
     const shirt = () => (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).geometry;
     const onThighs = () => {
       const g = shirt(), index = g.getAttribute('skinIndex'), weight = g.getAttribute('skinWeight'), bones = (scene(a).getObjectByName('shirt') as THREE.SkinnedMesh).skeleton.bones;

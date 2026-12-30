@@ -35,9 +35,10 @@ export async function dressed(outfit: string) {
       torso.pose(trunk);
       body.group.updateMatrixWorld(true);
     },
-    hang(tier: 'high' | 'mid' | 'low' = 'high') {
+    /** the cloth on `name` (or on all he wears) */
+    hang(tier: 'high' | 'mid' | 'low' = 'high', name?: string) {
       for (const c of cloths) c.takeOff();
-      return (cloths = hangCloth(worn, body.skeleton, frame, tier));
+      return (cloths = hangCloth(worn.filter((w) => !name || w.lower || w.name === name), body.skeleton, frame, tier));
     },
     bare() {
       for (const c of cloths.splice(0)) c.takeOff();
@@ -103,6 +104,11 @@ export const CASES = [
   { outfit: 'royal', name: 'coat-royal-skirt', under: 'breeches-royal', top: -660 },
   { outfit: 'suit', name: 'jacket-suit', under: 'trousers-suit', top: -550 },
   { outfit: 'tshirt', name: 'shirt', under: 'jeans', top: -570 },
+  { outfit: 'casual', name: 'overshirt', under: 'chinos', top: -580 },
+  { outfit: 'flight', name: 'jacket-flight', under: 'trousers-flight', top: -580 },
+  { outfit: 'bridge', name: 'jacket-field', under: 'jeans-worn', top: -580 },
+  { outfit: 'doublet', name: 'doublet', under: 'breeches-doublet', top: -580 },
+  { outfit: 'clown', name: 'clown-suit', under: 'trousers-clown', top: -580 },
 ];
 
 /** the mean cells poking through per kind of stance, without cloth and with it, and milliseconds a frame */
@@ -112,7 +118,7 @@ export async function measure(c: (typeof CASES)[number], tier: 'high' | 'mid', s
   for (const on of [false, true]) {
     d.pose();
     d.bare();
-    const cloth = on ? d.hang(tier)[0]! : null;
+    const cloth = on ? d.hang(tier, c.name)[0]! : null;
     points = cloth?.points ?? points;
     let i = 0;
     for (const { name, shift, dt, trunk } of stances(seconds)) {

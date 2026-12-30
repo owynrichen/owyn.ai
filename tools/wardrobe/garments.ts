@@ -409,7 +409,8 @@ export function garments(f: Fit): Record<string, Part[]> {
       part('linen:cravat', merge(...[0, 1, 2, 3].map((i) => bumpy(split(ellipsoid(on(coat.body, coat.n, 0, -184 - 17 * i, 6), [24 - 3 * i, 13, 9], 10)), 2.2, 0.45))), '#ece8dc', 0.8),
     ];
     const open = (p: V) => (p[2] > -100 ? Math.abs(p[0] - cx) - 82 - Math.max(-p[1] - 180, 0) * 0.28 : 100);
-    const mantle = layer(21, open, 1.3, true);
+    // (cut level above the body surface's own lower edge, which is ragged and, this far out, stood off the coat's)
+    const mantle = layer(21, (p) => Math.min(open(p), p[1] + 645), 1.3, true);
     const cape = offset(split(clip(torso, (p) => Math.min((collar(p) - 1.12) * 60, (2.55 - collar(p) + 0.25 * smooth(60, 150, Math.abs(p[0] - cx))) * 60, open(p) + 14))), 27);
     const fur = bumpy(rim(cape, 8), 1.8, 0.45);
     const edge = (s: number) => tube(Array.from({ length: 30 }, (_, i) => {

@@ -47,7 +47,7 @@ date.
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
 | [../art/body-spec.md](../art/body-spec.md) | Body: phase 1, arms and legs built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-29 |
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-29 |
-| [../art/cloth.md](../art/cloth.md) | Cloth for the whole wardrobe: ways compared, garment by garment, the spike on three garments (off by default), cost | 2026-12-29 |
+| [../art/cloth.md](../art/cloth.md) | Cloth for the whole wardrobe: ways compared, garment by garment, what is built (on by default, frame-time guard), cost | 2026-12-29 |
 | [../art/body-rig-comparison.md](../art/body-rig-comparison.md) | Open bodies, rigs and clips (Quaternius, ActionForge, Mesh2Motion, Mixamo, Rigify, VRM) against ours: licences, bones, weights, what was fixed | 2026-12-28 |
 | [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-29 |
 | [../art/mirror-capture.md](../art/mirror-capture.md) | Mirror mode: reference capture (Live Link Face) and automated comparison plan | 2026-12-29 |

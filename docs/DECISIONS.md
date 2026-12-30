@@ -810,3 +810,14 @@ after four minutes.
 - Up to three workers share the same searches, and painting was rewritten. What is covered stays exactly the same, so the measured miss rates hold. Leaving out searches or moving the detectors to the graphics chip would
   have meant measuring safety again.
 - The 2 s limit stays. A phone that can't make it gets no picture, as Owyn accepted.
+
+## 2026-12-29: cloth on by default, seated and on scarf ends (owyn-0y7, owyn-3j6, owyn-55k)
+
+- **On by default on the high and middle tiers** after Owyn's yes (owyn-3zp), before a phone has been timed: a frame-time
+  guard (over 4 ms, or over 1.5 ms while under 45 frames a second) takes it off for the visit, so a slow phone gets skinned
+  garments again rather than a slow page.
+- **Seated cloth starts from the skinned seated pose** (hems on the thighs) and falls from there; only the seat's top is an
+  obstacle, not the chair's back or arms.
+- **Closed jackets are closed rings:** an open cage let the overshirt, flight and field jackets gape where the mesh has no opening.
+- **The tie is held at both ends:** under a buttoned jacket, a free end would swing through the cloth over it.
+- **The mantle's hem is cut level** in the wardrobe build rather than hung as cloth; that stays on owyn-1hi.

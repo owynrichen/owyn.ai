@@ -34,7 +34,7 @@ context; loaders, `Worker`, MediaPipe). Shaders are checked by running `onBefore
 source; what they draw is left to `tools/realism` and the browser.
 
 `src/test/scene-poses.test.ts` puts the real head, body, clothes and props in that stand-in browser (`src/test/stage.ts`) and measures
-clipping, resting hands and arm jumps in every scene over time ([what it checks](../art/scene-poses.md#checks)).
+clipping, resting hands and arm jumps in every scene over time, and the waist again with cloth on ([what it checks](../art/scene-poses.md#checks)).
 
 ## Coverage
 
