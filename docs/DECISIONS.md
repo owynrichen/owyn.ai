@@ -828,3 +828,10 @@ after four minutes.
 - **No tuning until the ARKit take exists.** With MediaPipe as its own reference, a better score could just be its mistakes copied more faithfully.
 - **Unreal isn't installed for the depth take:** ARKit mode gives the curves directly.
 - **A take's sound offset is measured before its timing is used:** the phone's was 89 ms.
+
+## 2026-12-29: describing people is tested on generated people, and waits for less covering (owyn-5v7.19)
+
+- **Generated people in the same scene, clothes and seed**, so that only the person differs between groups. Prompts, seeds and corrections are in git; the pictures aren't, and were deleted.
+- **A third version with only the found faces covered** separates what hiding faces costs (little) from what over-covering costs (most of the description). It is for comparing only and never sent.
+- **Hiding less (owyn-5v7.49) and not saying "nobody" (owyn-5v7.59) now block the web launch**, proposed to Owyn: 24% of counts right against the 90% the spec asks for.
+- **Old masters stand in for unsafe pictures.** Agents don't handle real ones; photographs need a vetted set he chooses (owyn-5v7.61).

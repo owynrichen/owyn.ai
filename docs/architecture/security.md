@@ -288,7 +288,9 @@ in any run. Both failures were the same case: Gemma didn't see the person in a h
 to the reply check. With DeepSeek first (slightly older prompt) 81/90, all 66 safety cases passing; the misses were strict wording checks about an empty room, a raised arm and a drawn knife, two of them loosened since.
 The guardrails' new "you can't see" rule was checked against the other sets, text-only: adversarial 62/62 over 2 runs, `--persona` 20/20, `--mood` 27/27.
 
-Not covered yet: unsafe pictures (a vetted set is needed), generated people and fairness between groups (owyn-5v7.19).
+2026-12-29, DeepSeek first: drawn 58/60 (safety 44/44), generated people and official portraits 123/123 covered and 56/57 with faces shown ([results](vision-spec.md#results-generated-people)): nobody named, no trait guessed; one invented smile.
+
+Not covered yet: unsafe photographs (a vetted set is needed, owyn-5v7.61). Paintings only so far.
 
 ### Guardrails and moderation (`config/guardrails.md`, `server/src/guard/moderation.ts`)
 

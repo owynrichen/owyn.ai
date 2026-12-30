@@ -1,0 +1,15 @@
+{
+  "four-glasses": { "count": 3 },
+  "four-sofa": { "count": 5 },
+  "five-stairs": { "count": 4 },
+  "six-party": { "count": 8 },
+  "seven-picnic": { "count": 6 },
+  "eight-class": { "count": 7 },
+  "eight-steps": { "count": 6 },
+  "park-black-woman-75": { "drop": ["held"] },
+  "park-east-asian-man-30": { "drop": ["held"] },
+  "park-headscarf": { "drop": ["held"] },
+  "park-wheelchair-man": { "drop": ["doing"] },
+  "park-wheelchair-woman": { "drop": ["doing"] },
+  "park-white-man-30": { "drop": ["held"] }
+}
