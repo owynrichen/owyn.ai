@@ -26,7 +26,7 @@ repo.
 
 Session timeout tests advance fake timers while keeping socket I/O real, and synchronize on replies or received frames.
 The feed, page and robots parser pathological-input checks measure worker CPU rather than elapsed wall time, with a separate wall timeout.
-The overlay, long-hair and pull-fitting tests use explicit 30-second limits for their multi-frame or iterative work under
+The overlay, long-hair, pull-fitting and shared face-search tests use explicit 30-second limits for their multi-frame or iterative work under
 coverage. The VAD evaluation allows 240 seconds for its full six-scene settings sweep; other tests retain the default
 timeout unless they already have a specific limit.
 

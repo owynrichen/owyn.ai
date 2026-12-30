@@ -180,7 +180,7 @@ Done for owyn.ai; kept for rebuilding the deployment from scratch.
 in the prod overlay with `VISION: 'off'`. The switch is one commit on the branch **`vision-on`**: `VISION: 'on'`, the page's `vision` setting on by default, and the docs
 that say it is off. Don't merge it before all of these are true:
 
-- `owyn-5v7.49` (smaller covers) is closed and on `main`.
+- `owyn-5v7.49` (smaller covers) is on `main` (done 2026-12-30), and Owyn finds [88% of groups counted right](vision-spec.md#results-with-less-covered) enough (`owyn-osf`).
 - `owyn-5v7.38` (a real iPhone: covering works, under 2 s, no reload) is closed.
 - Owyn has approved the texts (the review bead named on `owyn-5v7.21`), and any change he asked for is on `main`.
 - Cloudflare's [data-usage page](https://developers.cloudflare.com/workers-ai/platform/data-usage/) still says that it doesn't keep or train on requests; "Your data" repeats that.

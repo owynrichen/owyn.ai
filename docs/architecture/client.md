@@ -867,10 +867,14 @@ flowchart LR
   w --> n[both with far lower scores, brightness stretched: everywhere in parts, and closer under each clear face]
   w --> s[dark shapes without detail in front of something burnt out]
   w --> p[person outline: the whole head of anyone without a clearly found face]
-  b & y & e & n & s & p --> f[flat fill, 40% bigger than the face and a fifth higher, overlapping finds joined]
+  b & y & e & n & s & p --> l{someone clearly seen, in good light?}
+  l -->|yes: weak finds and dark shapes need more, most of all on their body| f
+  l -->|no: everything found| f[flat fill, 40% bigger than the face and a fifth higher or more, overlapping finds joined]
   f --> j[512 px JPEG, metadata stripped]
   j --> c[CoveredPicture: preview URL and approve]
 ```
+
+What decides is `areasOf` in `find.ts`, apart from the searching (`lookFor`), so other rules can be tried on kept finds in minutes (`scripts/tune-cover.ts`). Why covering depends on the light: [vision-spec.md](vision-spec.md#covering-less-in-good-light).
 
 A picture in which nothing has clear contrast, or no more than its grain explains, is [too dark to check](vision-spec.md#too-dark-to-check): the worker refuses it before looking for faces.
 
@@ -896,7 +900,7 @@ const jpeg = pic.approve(img.src);       // refuses any version but the one on s
   memory". `src/wasm-memory.ts` lowers that to 256 MB in the cover workers and the voice detector's; the largest picture needs 96 MB. Past the limit a run fails, so there is no picture. If loading fails with helpers,
   `FaceCover` tries once more without; after a failed picture, the next `load()` does without too. The debug preview says how many workers there are.
 - **Order**: covered at full size, then shrunk to 512 px. The worker overwrites the frame in place and keeps only the covered one, for taps.
-- **Fill**: the area's average colour, solid over the face plus 40% (and a fifth more on top); the soft rim starts outside that. The average does give away a rough skin or clothing colour.
+- **Fill**: the area's average colour, solid over the face plus 40% (and a fifth more on top, a third where the face isn't clearly seen); the soft rim starts outside that. The average does give away a rough skin or clothing colour.
 - **Files** (`public/vision/`, loaded only by `load()`): YuNet 230 KB (MIT) on the onnxruntime WASM the voice detector uses, MediaPipe's selfie segmenter 250 KB
   (Apache-2.0), self-test picture 23 KB. BlazeFace and MediaPipe's WASM are the look-at's.
 - **Miss rate and speed**: [vision-spec.md](vision-spec.md#miss-rate). Rerun `scripts/check-cover.ts` after changing anything in `find.ts`, `light.ts`, `detectors.ts` or a model, `scripts/time-cover.ts` for the time, and `scripts/check-cover-workers.ts` (same areas with one, two and three workers) after changing how they share work.

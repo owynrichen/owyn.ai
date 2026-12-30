@@ -4,7 +4,7 @@ import { FloatType } from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { loadDetectors, type Detectors } from '../src/vision/detectors';
 import { reach } from '../src/vision/fill';
-import { findAreas, lightOf, SCORES, shrink } from '../src/vision/find';
+import { areasOf, lightOf, lookFor, SCORES, shrink, type Finds } from '../src/vision/find';
 import { tooDark } from '../src/vision/light';
 import type { YunetFace } from '../src/vision/yunet';
 import { clampBox, type Box } from '../src/vision/boxes';
@@ -308,18 +308,30 @@ export const usable = async (url: string, t: Truth, k: Case, next?: { url: strin
 export const build = async (url: string, t: Truth, k: Case, next?: { url: string; t: Truth }): Promise<Frame[]> =>
   k.second ? two(await load(url), t, await load(next!.url), next!.t, k) : [frame(await load(url), t, k)];
 
-/** `taken`: as the client does it, so a picture refused for its light isn't looked at any further. */
-export async function run(url: string, t: Truth, k: Case, next?: { url: string; t: Truth }, taken = false) {
+const base64 = (b: ArrayLike<number>) => {
+  let s = '';
+  for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...Array.prototype.slice.call(b, i, i + 8192));
+  return btoa(s);
+};
+/** Finds as plain text, for scripts/tune-cover.ts: the outline and the small grey copy at one byte a cell. */
+export function packed({ mask, light, ...f }: Finds) {
+  const grey = new Uint8Array(light.width * light.height).map((_, i) => Math.round(light.data[i * 4]! * 0.3 + light.data[i * 4 + 1]! * 0.59 + light.data[i * 4 + 2]! * 0.11));
+  return { ...f, mask: { w: mask.w, h: mask.h, data: base64(Uint8Array.from(mask.data, (v) => (v > 0.5 ? Math.max(128, v * 255) : v * 255))) }, light: { width: light.width, height: light.height, grey: base64(grey) } };
+}
+
+/** `keep`: with everything found, to try other rules on. `taken`: as the client does it, so a picture refused for its light isn't looked at any further. */
+export async function run(url: string, t: Truth, k: Case, next?: { url: string; t: Truth }, taken = false, keep = false) {
   const people = await build(url, t, k, next);
   const f = people[0]!;
   const t0 = performance.now();
   const refused = tooDark(lightOf(f.frame));
-  const areas = refused && taken ? [] : await findAreas(f.frame, d);
+  const finds = refused && taken ? null : await lookFor(f.frame, d);
+  const areas = finds ? areasOf(finds) : [];
   const ms = performance.now() - t0;
   // what lies outside the picture isn't in it
   const { width: w, height: h } = f.frame;
   const visible = people.map(({ face, points, behind }) => ({ face: clampBox(face, w, h), points: points.filter((_, i) => { const j = i - (i % 2); return points[j]! >= 0 && points[j]! < w && points[j + 1]! >= 0 && points[j + 1]! < h; }), behind })).filter((p) => p.face.w > 0 && p.face.h > 0);
-  return { areas, people: refused && taken ? [] : visible, ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height) };
+  return { areas, people: refused && taken ? [] : visible, ms, refused, hidden: hiddenBy(areas, f.face, f.frame.width, f.frame.height), size: [w, h], finds: keep && finds ? packed(finds) : undefined };
 }
 
 export { d as detectors };

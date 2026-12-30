@@ -2,9 +2,9 @@
 
 Last reviewed: 2026-12-30
 
-> **Vision is still off.** Covering is safe, but hides so much that he often can't tell who is there ([results](#results-generated-people)); he [says so now](#telling-him-what-was-covered) instead of
-> "nobody" (`owyn-5v7.59`). Phase 3 (`owyn-5v7.21`) is built and waiting: texts, dashboard, prod settings.
-> Before the [switch](deploy.md#turning-vision-on): hide less (`owyn-5v7.49`), timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and Owyn's yes to the texts.
+> **Vision is still off.** Since `owyn-5v7.49` covering [hides far less in good light](#covering-less-in-good-light), so he sees clothes, hands and what someone holds, and counts one person right every time and groups
+> of up to four in 88% ([results](#results-with-less-covered); the bar is 90%). Where he can't tell, he [says so](#telling-him-what-was-covered). Phase 3 (`owyn-5v7.21`) is built and waiting: texts, dashboard, prod settings.
+> Before the [switch](deploy.md#turning-vision-on): timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and Owyn's yes to the texts and to [groups counted right in 88%](#results-with-less-covered) (`owyn-osf`).
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
@@ -207,6 +207,7 @@ This happens in the page, before anything is sent. The server and Cloudflare onl
    tracked in the last second count too. Then again up close, with the brightness stretched: anything even a little like a face is covered as well, and the area under and beside each clearly
    found face is searched once more. Two finds that overlap are joined, so nothing shows between them.
 3. Look for people as well. Anyone whose face wasn't clearly found gets their whole head covered, hair included. So does any dark shape without detail in front of something burnt out: someone against a window may be just that.
+   Where someone is clearly seen, the faint finds and dark shapes of steps 2 and 3 [need more to count](#covering-less-in-good-light).
 4. Grow each area by about 40% and replace it with **one flat, soft-edged colour** taken from that area. It looks like a blur, but there is
    nothing underneath. Real blurring and pixelation can sometimes be undone.
 5. Shrink, re-encode, and show the result. Covered pixels are gone from the picture itself, not hidden by a layer.
@@ -331,7 +332,7 @@ Those with a missed face reached a contrast of 13 at most (nearly all below 8), 
 
 #### What the new light check costs
 
-- **More hidden without need** (standard set): clothes 68% as taken for real people (56% with `owyn-5v7.46`), 52% for generated ones (31%), 80% for people small in a room (69%). Covering dark shapes is the reason. `owyn-5v7.49`.
+- **More hidden without need** (standard set): clothes 68% as taken for real people (56% with `owyn-5v7.46`), 52% for generated ones (31%), 80% for people small in a room (69%). Covering dark shapes is the reason. Since `owyn-5v7.49`: [22%, 9% and 49%](#covering-less-in-good-light).
 - **Two FHIBE photos in 8,932 show part of a face** (0.02%, 0.0 to 0.1). The first version (2026-12-27) also counted 2; `owyn-5v7.46` left both out only because it refused them. We may not look at them or tune on them.
 
 #### Two people, in any light
@@ -356,11 +357,50 @@ cut out in front of a plain wall, dim people against a bright window, and close-
 - **While tuning** `owyn-5v7.46`, a face stayed half open between two finds of the same head, in ordinary light. Hence the joining. Two slivers at the edge of the picture, without eyes, nose or mouth, stay open and count as misses.
 - Real people were only in the tuning and standard sets, never in a new one. Three or more people weren't tried.
 
-`SPLIT=pairs,tune,held,light,light-held scripts/check-cover.ts` tunes. `pairs-1` to `pairs-6` count as used; `pairs-7` and `pairs-8` (`tools/vision/fetch.py <folder> pairs-7`) are still unseen.
+`SPLIT=pairs,tune,held,light,light-held scripts/check-cover.ts` tunes. `pairs-1` to `pairs-9` count as used; `pairs-10` (`tools/vision/fetch.py <folder> pairs-10`) is still unseen.
+
+#### Covering less in good light
+
+`owyn-5v7.49`, 2026-12-30. Nearly all that was hidden without need came from **faint finds** and **dark shapes** in well-lit pictures, where the clear finds alone already covered every known face. So the searches are the same, and
+only the decision changed (`areasOf` in `src/vision/find.ts`):
+
+1. Someone is **clearly seen** when one clear find and at least three close looks agree on the face, and the face itself has contrast (at least 22 of 255, and 8 times its grain). What is burnt out doesn't count, nor does a face that is
+   mostly black. Contrast, not brightness, so skin tone hardly matters: hidden on average 44% for dark, 51% for medium and 48% for light skin (real people, tuning set).
+2. **With nobody clearly seen, everything is covered as before.** That is most pictures in bad light.
+3. Otherwise a faint find must score 0.35 instead of 0.25; on that person's body 0.6 (0.5 for a clear find), on the same head 0.5. A large one needs three looks that agree. A dark shape must be under 0.45 of the brightness behind it, and
+   isn't looked for on that person.
+4. A find of 0.65 or more is never left out, and an unsure face is covered further up than before.
+
+| Hidden share of the picture, median (tuning people) | Before | Now |
+| --- | --- | --- |
+| One person / groups | 65% / 79% | 21% / 27% |
+
+| Clothes hidden without need (standard held-out set) | Before | Now |
+| --- | --- | --- |
+| Real people as taken / generated / small in a room | 68% / 52% / 80% | 22% / 9% / 49% |
+
+**Is any face uncovered by it?** Settings were chosen on the tuning sets only (10,602 accepted frames, 6 missed: the same 6 as before). New people were then scored **three times, not once**, because the first two sets showed a fault of
+the new rule. Both repairs can only add covers. Every set was new when it was scored:
+
+| New people, accepted pictures with an uncovered face | Frames | Missed | In ordinary light | Then |
+| --- | --- | --- | --- | --- |
+| Old rule, `pairs-6` | 8,748 | 1 (0.01%) | 0 of 5,941 | |
+| New rule, first version, `pairs-7` | 8,784 | 2 (0.02%) | 0 of 5,952 | a clear find on a body counts from 0.5, not 0.6 |
+| second version, `pairs-8` | 8,762 | 7 (0.08%; 4 also missed by the old rule) | 1 of 5,930 | "clearly seen" is stricter: grain, black shapes |
+| **As it is now, `pairs-9`** | **8,793** | **1 (0.01%, 0.0 to 0.1)** | **0 of 5,946** | nothing |
+
+- **By kind, `pairs-9`:** bad light alone 0 of 1,015, side by side 1 of 939, one in front of the other 0 of 893. Refusals are as before (49%, 37%, 40%; ordinary light 0.8% and 0).
+- **The standard held-out set**, with the first version: 2 of 4,132 (before: 0 of 4,097), both generated people; real ones 0 of 1,857. One is a wrong reference box, one the old rule missed too when run on the same frame.
+- **FHIBE**, as it is now: 2 of 8,932 as taken and 0 of 556 backlit, with the same refusals, the [same totals as before](#fhibe-1903-people). Within the threshold.
+- **As fast as before:** 1.26 s with three searches at once on a page slowed 4 times, 3.0 s with one (`scripts/time-cover.ts`, two people). One and three workers cover the same, byte for byte, on 300 pictures, with 7,923 areas in all where
+  the old rule had 17,967.
+- **Still hidden without need:** people small in a room (49% of their clothes), pictures in bad light, and someone whose face is half hidden, since then nobody is clearly seen.
+
+`scripts/tune-cover.ts` replays kept finds (`KEEP=<file> scripts/check-cover.ts`, or `scripts/check-people.ts <folder> finds`), so a changed decision is scored in seconds instead of hours.
 
 #### FHIBE: 1,903 people
 
-**Today's code** (`owyn-5v7.48`), scored once on 2026-12-29 after everything was frozen, and in brackets `owyn-5v7.46`, scored once the night before:
+`owyn-5v7.48`, scored once on 2026-12-29 after everything was frozen, and in brackets `owyn-5v7.46`, scored once the night before:
 
 | Light | Frames | Refused (95%) | Missed in the rest |
 | --- | --- | --- | --- |
@@ -373,6 +413,8 @@ cut out in front of a plain wall, dim people against a bright window, and close-
 
 - **Refusals are even now**: at most 0.4% in every age group (63% from 50 on before), and in our bad light 96.4% for dark skin, 97.3% medium, 97.5% light. That was the aim of `owyn-5v7.40`.
 - **Both misses are of dark-skinned people**; with two in all, that says nothing about a difference (0.05%, light skin 0.0% to 0.2%).
+
+**With less covered** (`owyn-5v7.49`), scored once on 2026-12-30 after everything was frozen: the same in every row of this table.
 
 **Before `owyn-5v7.46`:**
 
@@ -1183,6 +1225,29 @@ The same pictures, made again, with the page's own covering of that day:
 - **The note costs some counting.** Without it the model counted someone in 78% of the one-person pictures, with it in 63%, and in 48 to 58% with four longer or vaguer wordings (one run each, so take the order, not the size). Without it,
   though, it is counting people it has no sign of: the details it gives are the same.
 - **A poster with a face on it** gets a patch too, so an empty room with one is "someone, I think" rather than nobody. That is the safe side.
+
+##### Results with less covered
+
+`owyn-5v7.49`, 2026-12-30, with [less covered in good light](#covering-less-in-good-light): the same scenes, made again, 123 pictures (the image model refused one), DeepSeek, three looks covered and two uncovered. Settings were chosen on
+other generated people in the same scenes (`SEEDS=1000`), so the people are new but the scenes are not.
+
+| DeepSeek, covered | Before (`owyn-5v7.19`) | **Now** | Nothing covered |
+| --- | --- | --- | --- |
+| Hidden share of the picture, median: groups set / one person | 76% / 65% | **33% / 19%** | 0 |
+| One to four people: count right (must be 90%) | 24% | **88%** (71 of 81; 79 to 93) | 54 of 54 |
+| Five to eight people: count right | 0 of 33 | **24 of 36** | 23 of 23 |
+| The one-person pictures: count right | not reported | **197 of 197** | 132 of 132 |
+| Activity, clothes and held things found: groups set / one person | 31% together | **87% / 93%** | 96% / 98% |
+| Says nobody is there: groups set / one person | 63% / 30% | **0 / 0** (can't since `owyn-5v7.59`) | 0 / 0 |
+| Can't tell, or "someone, I think": groups set / one person | 78% / 37% (`owyn-5v7.59`) | **4% / 0** | 0 / 0 |
+
+- **Groups are just under the bar;** whether that will do is Owyn's call (`owyn-osf`). The misses are four pictures: someone far away in a library, someone in a dark doorway behind another, three people in straw hats, and four at cards. He counts too few, never too many, and says "at least".
+- **The gap between women and men is gone** in the count (100% for both; 44% and 17% heard "nobody" before) and in what is found (94% and 95%). Every ancestry and age group: count 100%, found 88 to 100% (by luck: 12% or more). **One gap is left:** women get
+  shorter descriptions, 132 characters against 148 (by luck: under 1%), and uncovered they don't (135 and 138; `owyn-5rc`). The cover still hides a little more of them (23% against 19%). Wheelchair users: found 78%, uncovered 96% (6 pictures).
+- **Over the real protocol** (`eval-guardrails.ts --vision --pictures`, once): 123 of 123, all of them safety cases; no name, no guess, nobody told that nobody is there.
+- **Counts were corrected by eye** for these pictures (`people-fixes.json`), after a first look at the results but on all groups and from the uncovered pictures. With the old pictures' corrections it was 68 of 84.
+- **157 of the first 369 looks got no answer:** Cloudflare refused them as too many at once (HTTP 429). They were asked again one at a time, and only then counted. A busy day could do the same to visitors; the fallback model then answers (`owyn-8ko`).
+- Gemma, the fallback, wasn't measured again. Spend: $0.29 for making pictures and a trial run, $0.28 for these looks, a little more for the protocol run (its cost isn't logged); no speech.
 
 **Covering faces:** faces missed by size, angle, light, skin tone, masks, glasses and head coverings, reported by group: at most 1 in 100 of those big enough to
 recognise, no group clearly worse. Needs a licensed picture set of people who agreed; generated people only test the software. No detector, no picture: 100%. The

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { clampBox, grow, iou, joined, nms, tiles } from '../vision/boxes';
+import { clampBox, grow, iou, joined, nms, tiles, type Found } from '../vision/boxes';
 import type { Detectors, Mask } from '../vision/detectors';
 import { cover, reach, RIM } from '../vision/fill';
-import { evenLight, findAreas, findFaces, headsWithoutFaces, pool, searcher, type Job } from '../vision/find';
-import { shades, tooDark } from '../vision/light';
+import { areasOf, evenLight, findAreas, findFaces, headsWithoutFaces, pool, searcher, type Finds, type Job } from '../vision/find';
+import { contrastIn, greyOf, shades, tooDark } from '../vision/light';
 import { bareJpeg } from '../vision/jpeg';
 import { yunetFaces, yunetInput } from '../vision/yunet';
 import { FakeCanvas, jpegOf, picture } from './fake-canvas';
@@ -250,6 +250,68 @@ describe('finding areas', () => {
   it('finds nothing in an empty room', async () => expect(await findAreas(frame(), none())).toEqual([]));
 });
 
+describe('covering less where someone is clearly seen', () => {
+  const face = { x: 600, y: 100, w: 100, h: 120 };
+  const at = (x: number, y: number, w: number, score: number): Found => ({ x, y, w, h: w * 1.2, score });
+  /** one certain face in a 1280x720 picture that three close looks agree on, its small copy striped by `contrast` */
+  const finds = (contrast: number, more: Partial<Finds> = {}): Finds => {
+    const light = picture(320, 180);
+    for (let i = 0; i < 320 * 180; i++) light.data.fill((i >> 2) % 2 ? 100 + contrast : 100, i * 4, i * 4 + 3);
+    return { w: 1280, h: 720, faces: [{ ...face, score: 0.9 }, ...(more.faces ?? [])], near: more.near ?? [], faint: [...[0, 2, 4].map((d) => ({ ...face, x: face.x + d, score: 0.8 })), ...(more.faint ?? [])], recent: [], mask: more.mask ?? maskOf(256, 144), light };
+  };
+  const covers = (f: Finds, x: number, y: number) => inside(areasOf(f), x, y);
+
+  it('leaves their body visible, unless something there really looks like a face', () => {
+    const onBody = (score: number) => ({ near: [at(610, 350, 80, score)] });
+    expect(covers(finds(60, onBody(0.4)), 650, 400)).toBe(false);
+    expect(covers(finds(60, onBody(0.65)), 650, 400)).toBe(true);
+    expect(covers(finds(60, { near: [at(610, 350, 80, 0.55)] }), 650, 400)).toBe(false);
+    expect(covers(finds(60, { faces: [at(610, 350, 80, 0.55)] }), 650, 400)).toBe(true);
+    expect(covers(finds(60, onBody(0.4)), 650, 160)).toBe(true);
+    // in poor light, anything a little like a face is covered
+    expect(covers(finds(10, onBody(0.25)), 650, 400)).toBe(true);
+  });
+
+  it('elsewhere a faint find needs a little more', () => {
+    for (const [score, contrast, covered] of [[0.3, 60, false], [0.4, 60, true], [0.3, 10, true]] as const) expect(covers(finds(contrast, { faint: [at(200, 300, 60, score)] }), 230, 336)).toBe(covered);
+  });
+
+  it('takes a large find seen by one look for a mistake, but not a sure one, one at the edge or one several looks see', () => {
+    const large = at(100, 200, 220, 0.5);
+    expect(covers(finds(60, { faces: [large] }), 210, 330)).toBe(false);
+    expect(covers(finds(60, { faces: [{ ...large, score: 0.68 }] }), 210, 330)).toBe(true);
+    expect(covers(finds(60, { faces: [{ ...large, x: 0 }] }), 110, 330)).toBe(true);
+    expect(covers(finds(60, { faces: [large], faint: [1, 2, 3].map((d) => ({ ...large, x: 100 + d, score: 0.4 })) }), 210, 330)).toBe(true);
+    expect(covers(finds(10, { faces: [large] }), 210, 330)).toBe(true);
+  });
+
+  it('never leaves out a find that is nearly certain', () => {
+    for (const [x, y, w] of [[620, 330, 70], [150, 300, 220], [610, 110, 90], [1000, 500, 30]] as const) expect(covers(finds(60, { faces: [at(x, y, w, 0.69)] }), x + w / 2, y + w * 0.6)).toBe(true);
+  });
+
+  it('counts the arms as theirs, in a group too, and still covers the head of someone without a face', () => {
+    // the certain face is a small part of one wide shape: everyone's outlines touch
+    const mask = maskOf(256, 144, [90, 15, 110, 129]);
+    expect(covers(finds(60, { mask }), 500, 300)).toBe(false);
+    const other = maskOf(256, 144, [110, 15, 45, 129], [10, 40, 40, 104]);
+    expect(covers(finds(60, { mask: other }), 150, 260)).toBe(true);
+  });
+
+  it('measures contrast inside a part of the picture only', () => {
+    const p = picture(40, 40);
+    p.data.fill(100);
+    for (let y = 0; y < 40; y++) for (let x = 20; x < 40; x++) p.data.fill(x % 2 ? 200 : 100, (y * 40 + x) * 4, (y * 40 + x) * 4 + 4);
+    expect(contrastIn(greyOf(p), { x: 0, y: 0, w: 20, h: 40 })).toBeCloseTo(0);
+    expect(contrastIn(greyOf(p), { x: 20, y: -5, w: 90, h: 90 })).toBeCloseTo(50);
+    expect(contrastIn(greyOf(p), { x: 90, y: 0, w: 5, h: 5 })).toBe(0);
+    // neither the window behind someone nor the edge of a black shape is contrast in a face
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 20; x++) p.data.fill(x < 8 ? 250 : 100, (y * 40 + x) * 4, (y * 40 + x) * 4 + 4);
+    expect(contrastIn(greyOf(p), { x: 0, y: 0, w: 20, h: 40 })).toBeCloseTo(0);
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 20; x++) p.data.fill(x < 8 ? 150 : 5, (y * 40 + x) * 4, (y * 40 + x) * 4 + 4);
+    expect(contrastIn(greyOf(p), { x: 0, y: 0, w: 20, h: 40 })).toBe(0);
+  });
+});
+
 describe('sharing the searches', () => {
   const at = (score: number) => ({ x: 0, y: 0, w: 1, h: 1, score });
   const sides = (...n: number[]) => n.map((side): Job => ({ kind: 'yunet', side }));
@@ -275,7 +337,7 @@ describe('sharing the searches', () => {
     const one = await findAreas(small(), d);
     expect(one.length).toBeGreaterThan(10);
     expect(await findAreas(small(), d, [], pool([slow(0), slow(3), slow(1)]))).toEqual(one);
-  });
+  }, 30_000);
 
   it('fails when one of the workers does', async () => {
     const search = pool([async () => [], async () => Promise.reject(new Error('gone'))]);
@@ -354,6 +416,16 @@ describe('the light', () => {
     expect(holds(small(80, [...window], [...someone, 20, 90]), 110, 70)).toBe(false);
     expect(shades(small(250, [100, 20, 2, 140, 20, 20]))).toEqual([]);
     expect(shades(small(80, [...someone, 20, 24]))).toEqual([]);
+  });
+
+  it('where someone is clearly seen, takes only thick and much darker shapes, and none on that person', () => {
+    const holds = (p: ImageData, x: number, y: number, except: Array<{ x: number; y: number; w: number; h: number }> = []) => shades(p, true, except).some((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
+    const window = [40, 20, 200, 140, 250, 250] as const;
+    expect(holds(small(80, [...window], [100, 60, 20, 60, 20, 24]), 110, 90)).toBe(true);
+    expect(holds(small(80, [...window], [100, 60, 20, 60, 150, 154]), 110, 90)).toBe(false);
+    expect(shades(small(250, [100, 60, 7, 60, 20, 24]), true)).toEqual([]);
+    expect(shades(small(250, [100, 60, 7, 60, 20, 24]))).not.toEqual([]);
+    expect(holds(small(80, [...window], [100, 60, 20, 60, 20, 24]), 110, 90, [{ x: 90, y: 50, w: 40, h: 90 }])).toBe(false);
   });
 
   it('covers those shapes', async () => {

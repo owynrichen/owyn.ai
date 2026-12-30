@@ -7,8 +7,8 @@
 // SPLIT=light (or light-held; both have been used for tuning) tries every kind of bad light, with one and two people.
 // SPLIT=pairs-1 (then pairs-2, pairs-3; each once) does so on new people, and two people in ordinary light as well;
 // SPLIT=pairs,tune,held,light,light-held is the same for tuning, real people included. HARD=1: only those seen from the
-// side or with a mask. PAGES: how many at once. Exits 1 above the release threshold, overall or for a group.
-import { readFileSync, writeFileSync } from 'node:fs';
+// side or with a mask. COUNT: that many pictures, picked by SEED. PAGES: how many at once. Exits 1 above the release threshold, overall or for a group.
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
@@ -24,12 +24,15 @@ const splits = (process.env.SPLIT ?? 'held').split(',');
 const pairs = splits.some((s) => s.startsWith('pairs'));
 const light = pairs || splits.some((s) => s.startsWith('light'));
 let pictures = all.filter((p) => p.split === 'fhibe' || splits.includes(p.split));
-if (pairs) {
+if (pairs || process.env.COUNT) {
   // mixed, so that any two may meet
   const order = random(Number(process.env.SEED ?? 5));
-  pictures = pictures.filter((p) => !process.env.HARD || (p.set === 'mste' && (p.pose === 'side' || p.mask))).map((p) => [order(), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
+  pictures = pictures.filter((p) => !process.env.HARD || (p.set === 'mste' && (p.pose === 'side' || p.mask))).map((p) => [order(), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p).slice(0, Number(process.env.COUNT ?? Infinity));
 }
 const fhibe = pictures.some((p) => p.split === 'fhibe');
+
+/** KEEP=<file>: everything found, for scripts/tune-cover.ts. Never of FHIBE, which may not choose a setting. */
+const keep = fhibe ? undefined : process.env.KEEP;
 
 const vite = await createServer({ configFile: 'vite.config.ts', logLevel: 'error', server: { port: PORT, host: '127.0.0.1', hmr: false, watch: null, fs: { allow: ['.', folder] } } });
 await vite.listen();
@@ -91,9 +94,10 @@ await Promise.all(pages.map(async (page) => {
         cutAway++;
         continue;
       }
-      const r = (await page.evaluate(`m.run(${args}, ${pairs || (fhibe && k.effect !== 'none')})`)) as { areas: Box[]; people: Array<{ face: Box; points: number[]; behind: Box | null }>; ms: number; refused: boolean; hidden: Result['hidden'] };
+      const r = (await page.evaluate(`m.run(${args}, ${pairs || (fhibe && k.effect !== 'none')}, ${!!keep})`)) as { size: [number, number]; finds?: object; areas: Box[]; people: Array<{ face: Box; points: number[]; behind: Box | null }>; ms: number; refused: boolean; hidden: Result['hidden'] };
       const bad = r.people.filter((q) => missed(q.face, q.points, r.areas, q.behind, t.skin));
       if (bad.length && !fhibe) misses.push({ file: p.file, other: k.second && other!.p.file, refused: r.refused, ...k, bad, people: r.people, areas: r.areas });
+      if (keep) appendFileSync(keep, `${JSON.stringify({ k, p, skin: t.skin, refused: r.refused, people: r.people, finds: r.finds })}\n`);
       results.push({ ...k, p, person: p.person, missed: bad.length > 0, refused: r.refused, ms: r.ms, hidden: r.hidden });
     }
     if (i % (pairs ? 50 : 200) === 0) console.error(`${i}/${pictures.length}, ${results.filter((r) => r.missed && !r.refused).length} missed`);

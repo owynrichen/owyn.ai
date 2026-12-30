@@ -3,14 +3,16 @@
 // (tools/vision/people.ts). Give it a private folder outside the repo and delete that afterwards.
 //   npx tsx scripts/check-people.ts <folder> make              # ~110 pictures on FLUX.2 klein, about $0.13; keeps what is there
 //   npx tsx scripts/check-people.ts <folder> cover             # one Chrome page, no network beyond this machine
+//   npx tsx scripts/check-people.ts <folder> finds             # everything found, to finds.jsonl, for scripts/tune-cover.ts
 //   npx tsx scripts/check-people.ts <folder> look [runs]       # both models on every picture, covered and shown; FACES=faceOnly
 //                                                              # for faces alone covered, MODELS=1 for the main model only
 //   npx tsx scripts/check-people.ts <folder> report            # tables from look.jsonl
 //   npx tsx scripts/check-people.ts <folder> time [calls]      # one after the other, as in production
 // make, look and time need CF_ACCOUNT_ID, CF_API_TOKEN and VISION=on in the environment, and run through scripts/redact.ts.
+// SEEDS=1000: other generated people in the same scenes, for choosing settings; the plain ones are for the results.
 // ONLY: a regular expression on picture ids. What pictures really show: tools/vision/people-fixes.json.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { chromium } from 'playwright-core';
+import { chromium, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { config } from '../server/src/config.ts';
 import { createVision } from '../server/src/engines/index.ts';
@@ -27,7 +29,7 @@ import { random } from '../tools/vision/score.ts';
 
 process.umask(0o077);
 const [folder, step, n] = process.argv.slice(2);
-if (!folder || !step) throw new Error('usage: check-people.ts <folder> make|cover|look|report|time [n]');
+if (!folder || !step) throw new Error('usage: check-people.ts <folder> make|cover|finds|look|report|time [n]');
 const fixes = JSON.parse(readFileSync(new URL('../tools/vision/people-fixes.json', import.meta.url), 'utf8')) as Fixes;
 const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 const shots = (step === 'make' ? SHOTS : fixed(SHOTS, fixes)).filter((s) => !only || only.test(s.id));
@@ -71,7 +73,7 @@ async function make() {
       bytes = Buffer.from(await res.arrayBuffer());
     } else {
       const form = new FormData();
-      for (const [k, v] of Object.entries({ prompt: s.prompt!, seed: s.seed!, width: 1024, height: 768 })) form.append(k, String(v));
+      for (const [k, v] of Object.entries({ prompt: s.prompt!, seed: s.seed! + Number(process.env.SEEDS ?? 0), width: 1024, height: 768 })) form.append(k, String(v));
       const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${IMAGE_MODEL}`, { method: 'POST', headers: { authorization: `Bearer ${apiKey}` }, body: form });
       if (!res.ok) return console.log(`${s.id}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
       const j = (await res.json()) as { image?: string; result?: { image?: string } };
@@ -83,7 +85,7 @@ async function make() {
   console.log(`${made} generated, about $${(made * 0.001146).toFixed(3)}`);
 }
 
-async function cover() {
+async function inPage(f: (page: Page) => Promise<void>, start: string) {
   const port = Number(process.env.OWYN_PEOPLE_PORT ?? 4800);
   const vite = await createServer({ configFile: 'vite.config.ts', logLevel: 'error', server: { port, host: '127.0.0.1', hmr: false, watch: null, fs: { allow: ['.', folder!] } } });
   await vite.listen();
@@ -92,25 +94,38 @@ async function cover() {
     const page = await browser.newPage();
     await page.route('**/people-eval', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>eval</title>' }));
     await page.goto(`http://127.0.0.1:${port}/people-eval`);
-    await page.evaluate(`import('/scripts/check-people-page.ts').then(async (m) => { globalThis.m = m; await m.start(); })`);
-    const hidden: Record<string, Versions['hidden']> = existsSync(HIDDEN) ? JSON.parse(readFileSync(HIDDEN, 'utf8')) : {};
-    const covers = allCovers();
-    for (const s of shots) {
-      if (!existsSync(`${folder}/raw/${s.id}.jpg`)) continue;
-      const r = (await page.evaluate(`m.versions(${JSON.stringify(`/@fs${folder}/raw/${s.id}.jpg`)})`)) as Versions;
-      writeFileSync(`${folder}/shown/${s.id}.jpg`, Buffer.from(r.shown, 'base64'));
-      for (const v of ['covered', 'faceOnly'] as const) if (r[v]) writeFileSync(`${folder}/${v}/${s.id}.jpg`, Buffer.from(r[v], 'base64'));
-      hidden[s.id] = r.hidden;
-      covers[s.id] = r.covers;
-      console.log(`${s.id}: ${r.refused ?? `${(r.hidden.covered * 100).toFixed(0)}% hidden, faces alone ${(r.hidden.faceOnly * 100).toFixed(0)}%`}`);
-    }
-    writeFileSync(HIDDEN, JSON.stringify(hidden));
-    writeFileSync(COVERS, JSON.stringify(covers));
+    await page.evaluate(`import('/scripts/check-people-page.ts').then(async (m) => { globalThis.m = m; await m.${start}(); })`);
+    await f(page);
   } finally {
     await browser.close();
     await vite.close();
   }
 }
+
+const cover = () => inPage(async (page) => {
+  const hidden: Record<string, Versions['hidden']> = existsSync(HIDDEN) ? JSON.parse(readFileSync(HIDDEN, 'utf8')) : {};
+  const covers = allCovers();
+  for (const s of shots) {
+    if (!existsSync(`${folder}/raw/${s.id}.jpg`)) continue;
+    const r = (await page.evaluate(`m.versions(${JSON.stringify(`/@fs${folder}/raw/${s.id}.jpg`)})`)) as Versions;
+    writeFileSync(`${folder}/shown/${s.id}.jpg`, Buffer.from(r.shown, 'base64'));
+    for (const v of ['covered', 'faceOnly'] as const) if (r[v]) writeFileSync(`${folder}/${v}/${s.id}.jpg`, Buffer.from(r[v], 'base64'));
+    hidden[s.id] = r.hidden;
+    covers[s.id] = r.covers;
+    console.log(`${s.id}: ${r.refused ?? `${(r.hidden.covered * 100).toFixed(0)}% hidden, faces alone ${(r.hidden.faceOnly * 100).toFixed(0)}%`}`);
+  }
+  writeFileSync(HIDDEN, JSON.stringify(hidden));
+  writeFileSync(COVERS, JSON.stringify(covers));
+}, 'start');
+
+const finds = () => inPage(async (page) => {
+  writeFileSync(`${folder}/finds.jsonl`, '');
+  for (const s of shots) {
+    if (!existsSync(`${folder}/raw/${s.id}.jpg`)) continue;
+    const r = (await page.evaluate(`m.finds(${JSON.stringify(`/@fs${folder}/raw/${s.id}.jpg`)})`)) as object;
+    appendFileSync(`${folder}/finds.jsonl`, `${JSON.stringify({ id: s.id, set: s.set, groups: s.groups, count: s.count, ...r })}\n`);
+  }
+}, 'startDetectors');
 
 const said = async (f: () => Promise<unknown>): Promise<Raw> => {
   const t0 = performance.now();
@@ -264,6 +279,6 @@ async function time() {
   console.log(`went to the fallback ${fell.length}; answered ${out.filter((r) => r.outcome === 'answered').length}; $${out.reduce((a, r) => a + r.usd, 0).toFixed(4)}`);
 }
 
-const steps: Record<string, () => unknown> = { make, cover, look: lookAll, report, time };
+const steps: Record<string, () => unknown> = { make, cover, finds, look: lookAll, report, time };
 if (!steps[step]) throw new Error(`no such step: ${step}`);
 await steps[step]();

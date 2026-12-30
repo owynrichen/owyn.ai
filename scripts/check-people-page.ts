@@ -5,8 +5,11 @@ import type { Cover } from '../shared/protocol';
 import { coversOf } from '../src/vision/covers';
 import { CoverError, FaceCover } from '../src/vision/cover';
 import { cover as paint, reach } from '../src/vision/fill';
-import { shrink } from '../src/vision/find';
+import { loadDetectors, type Detectors } from '../src/vision/detectors';
+import { lightOf, lookFor, SCORES, shrink } from '../src/vision/find';
 import { bareJpeg } from '../src/vision/jpeg';
+import { tooDark } from '../src/vision/light';
+import { packed } from './check-cover-page';
 
 // far more than the client's 2 s: this machine may be busy, and speed isn't measured here
 const faces = new FaceCover({ enabled: true, base: '/', timeoutMs: 30_000, loadTimeoutMs: 120_000 });
@@ -19,6 +22,22 @@ const jpeg = async (c: OffscreenCanvas) => {
   return base64(bareJpeg(new Uint8Array(await blob.arrayBuffer())));
 };
 
+let d: Detectors;
+export const startDetectors = async () => void (d = await loadDetectors('/', SCORES));
+
+async function picture(url: string): Promise<OffscreenCanvas> {
+  const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+  const c = new OffscreenCanvas(bitmap.width, bitmap.height);
+  c.getContext('2d', { willReadFrequently: true })!.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return c;
+}
+
+export async function finds(url: string) {
+  const c = await picture(url);
+  return { refused: tooDark(lightOf(c)), finds: packed(await lookFor(c, d)) };
+}
+
 export type Versions = { shown: string; covered: string | null; faceOnly: string | null; refused?: string; /** what the page tells the server about the covered one */ covers: Cover[]; /** share of the picture hidden, 0..1 */ hidden: { covered: number; faceOnly: number; /** each kind of area alone */ faint: number; person: number; shade: number } };
 
 /**
@@ -26,11 +45,8 @@ export type Versions = { shown: string; covered: string | null; faceOnly: string
  * tell what hiding faces costs from what hiding everything else costs. Not safe to send, only to compare.
  */
 export async function versions(url: string): Promise<Versions> {
-  const bitmap = await createImageBitmap(await (await fetch(url)).blob());
-  const c = new OffscreenCanvas(bitmap.width, bitmap.height);
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(bitmap, 0, 0);
-  bitmap.close();
+  const c = await picture(url);
+  const g = c.getContext('2d')!;
   const shown = await jpeg(c);
   try {
     const pic = await faces.take(c);

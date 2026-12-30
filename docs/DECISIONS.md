@@ -884,3 +884,13 @@ after four minutes.
   measured only when asked; designed and off (owyn-5v7.66).
 - It isn't switched on without a legal check (owyn-5v7.28): processing on the device still counts under Washington's My Health My Data Act,
   and BIPA, CUBI and the GDPR may apply.
+
+## 2026-12-30: covering less in good light (owyn-5v7.49)
+
+- **Only where someone is clearly seen.** Then faint finds and dark shapes need more to count, because they were nearly all of the needless cover and none of the needed one. With nobody clearly seen, the old rule stays whole:
+  bad light is where faint finds matter.
+- **"Clearly seen" is measured in the face, not the picture:** several looks agree, and contrast in it without what is burnt out. Brightness would have favoured light skin.
+- **The searches didn't change, only the decision,** so time and memory stay the same, and kept finds can be replayed to try a rule in seconds.
+- **Three new sets were spent instead of one** (`pairs-7`, `-8`, `-9`). The first two passed the threshold, but some misses were the new rule's own fault, so it was repaired and scored on new people again. Both repairs only add covers.
+  The result is the old rule's: 1 missed in 8,793 ([numbers](architecture/vision-spec.md#covering-less-in-good-light)).
+- **Groups count right in 88%, under the spec's 90%.** Not tuned further: these pictures are for results, and the rest of the gap is mostly people far away or in a dark doorway, where covering more is right. Whether that is enough is Owyn's call.
