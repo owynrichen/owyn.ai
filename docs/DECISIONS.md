@@ -854,3 +854,11 @@ after four minutes.
 - **Owyn's pick:** icons are the turned head from the committed model faded behind a ring monogram, tab icons the ring alone (the head is mud at 16 to 32 px), and the link picture is him straight ahead without it. Alternatives are in review owyn-cfu. The files are reserved likeness in `NOTICE`.
 - **`standalone`, not `fullscreen`**, with a black status bar: iOS has no `fullscreen`, and hiding a phone's clock gains little.
 - **No new service worker**: Chrome installs without one, and the asset cache already there stores no page or API answer.
+
+## 2026-12-30: a covered picture never has nobody in it (owyn-5v7.59)
+
+- **Decided in code, not left to the prompt:** the page says where its patches are, and with any patch the count is "at least N", "probably someone" or "unclear". A prompt rule alone would be broken now and then.
+- **The page sends boxes and three words, nothing finer.** The patches are visible in the picture anyway, and the detectors' scores and reasons stay on the device. A page that doesn't say counts as covered.
+- **Only our own sentence about the covers reaches the models**, so the new field can't carry text to them.
+- **Later turns get a short note about the picture as long as it is in the history.** The one invented smile came from such a turn, which had no picture rules at all.
+- **Moderation comes first.** The new check on his words runs only on sentences that passed it, so its refusals and the support line are unchanged.

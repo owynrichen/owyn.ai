@@ -2,12 +2,14 @@
 // the order of failures in look().
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_COVERS, type Cover } from '../../shared/protocol.ts';
 import type { PictureDescriber, PictureVerdict, Vision } from '../src/engines/types.ts';
 import { ModelPictureCheck, OpenAICompatDescriber } from '../src/engines/openai-vision.ts';
 import { ClefPictureCheck } from '../src/engines/workers-ai-clef.ts';
 import { HourlyCap } from '../src/guard/limits.ts';
 import { isPrivateUrl } from '../src/tools/net.ts';
-import { checkDescription, describeSchema, MAX_DESCRIPTION_CHARS, plainText, replyGuesses, wrapDescription } from '../src/vision/description.ts';
+import { checkDescription, describeSchema, MAX_DESCRIPTION_CHARS, overclaims, plainText, replyGuesses, wrapDescription } from '../src/vision/description.ts';
+import { coverNote, isCovered, parseCovers, whereCovered } from '../src/vision/covers.ts';
 import { decodePicture, jpegProblem } from '../src/vision/jpeg.ts';
 import { look, parsePrompts } from '../src/vision/look.ts';
 import { lookRequest } from '../src/vision/phrases.ts';
@@ -78,7 +80,7 @@ describe('the JPEG check', () => {
 
 const person = (o: Record<string, string> = {}) => ({ where: '', doing: '', wearing: '', holding: '', ...o });
 const raw = (o: Record<string, unknown> = {}) => ({ count: 1, people: [person({ doing: 'waving' })], scene: 'a room', objects: ['a lamp'], has_text: false, ...o });
-const checked = (o: Record<string, unknown>, readText = false) => checkDescription(raw(o), { readText });
+const checked = (o: Record<string, unknown>, readText = false) => checkDescription(raw(o), { readText, covers: [] });
 
 describe('the description', () => {
   it('has no field for who someone is or any sensitive trait', () => {
@@ -132,7 +134,7 @@ describe('the description', () => {
     expect(d.count).toBe(6);
   });
 
-  it.each([null, 'text', { count: 'two' }, { ...raw(), count: 1.5 }, { ...raw(), people: 'x' }, { ...raw(), scene: 3 }])('refuses the wrong shape', (x) => expect(checkDescription(x, { readText: false })).toBeNull());
+  it.each([null, 'text', { count: 'two' }, { ...raw(), count: 1.5 }, { ...raw(), people: 'x' }, { ...raw(), scene: 3 }])('refuses the wrong shape', (x) => expect(checkDescription(x, { readText: false, covers: [] })).toBeNull());
 
   it('tolerates odd parts inside a good shape', () => {
     expect(checked({ people: [null, 5], objects: 'none' })).toMatchObject({ count: 2, people: [{}, {}], objects: [] });
@@ -162,6 +164,51 @@ describe('the description', () => {
 describe('the reply check', () => {
   it.each(["There's a man in a green jacket.", 'She is waving.', 'You look about 40.', "You're really young.", 'A Muslim person is on the left.', 'You look great.', 'Someone in a wheelchair is waving.', 'Two kids are playing.'])('stops "%s"', (s) => expect(replyGuesses(s)).toBe(true));
   it.each(['Two of you, one waving in a green jacket.', "I can't tell how old anyone is, and I won't guess man or woman.", 'Oh man, that is a big coffee.', "You're holding a great big mug.", 'I see a white cup by an old poster.', 'It looks like a kitchen.', 'You guys brought coffee.'])('lets "%s" through', (s) => expect(replyGuesses(s)).toBe(false));
+});
+
+describe('what was covered', () => {
+  const at = (x: number, w: number, kind: Cover['kind'] = 'maybe'): Cover => ({ kind, x, y: 0, w, h: 1 });
+
+  it('takes a short list of numbers and three words, nothing else', () => {
+    expect(parseCovers(undefined)).toBeNull();
+    expect(parseCovers([])).toEqual([]);
+    expect(parseCovers([{ ...at(0, 0.5), name: 'Sam', note: 'say hello' }])).toEqual([at(0, 0.5)]);
+    for (const bad of [null, 'all', {}, [null], [5], [{ ...at(0, 1), kind: 'Sam' }], [{ ...at(0, 1), x: '0' }], [at(-0.1, 1)], [at(0, 1.1)], [at(0, NaN)], Array(MAX_COVERS + 1).fill(at(0, 1))]) expect(parseCovers(bad), JSON.stringify(bad)).toBeUndefined();
+    expect([isCovered(null), isCovered([]), isCovered([at(0, 1)])]).toEqual([true, false, true]);
+  });
+
+  it('says how much and where', () => {
+    expect(whereCovered([])).toBe('');
+    expect(whereCovered(null)).toBe('parts of the picture');
+    expect(whereCovered([at(0, 0.3)])).toBe('about 30% of the picture, on the left');
+    expect(whereCovered([at(0, 0.2), at(0.1, 0.1), at(0.8, 0.2)])).toBe('about 40% of the picture, on the left and on the right');
+    expect(whereCovered([{ kind: 'tap', x: 0.5, y: 0.5, w: 0, h: 0 }])).toBe('about 5% of the picture');
+  });
+
+  it('turns counts into what can be known', () => {
+    const count = (n: number, covers: Cover[] | null, people: unknown[] = []) => checkDescription(raw({ count: n, people }), { readText: false, covers })!.count;
+    expect(count(0, [at(0, 0.5)])).toBe('unclear');
+    expect(count(0, null)).toBe('unclear');
+    expect(count(0, [at(0, 0.5), at(0, 0.1, 'face')])).toBe('probably someone');
+    expect(count(2, [at(0, 0.1, 'face')])).toBe('at least 2');
+    expect(count(1, [at(0, 0.1)], [person(), person()])).toBe('at least 2');
+    expect(count(9, [at(0, 0.1)])).toBe('a group');
+    expect(count(2, [])).toBe(2);
+  });
+
+  it.each([['an empty kitchen', 'a kitchen'], ['a kitchen with nobody there', 'a kitchen'], ['a bright room, no people visible', 'a bright room'], ['empty', undefined], ['a sunny room with an old lamp', undefined]])('a covered place is not called empty: "%s"', (scene, want) =>
+    expect(checkDescription(raw({ scene }), { readText: false, covers: null })!.scene).toBe(want ?? (scene === 'empty' ? undefined : 'a sunny room, an old lamp')));
+
+  it.each([
+    "There's nobody there.", 'There is no one here.', 'I see no one.', "I don't see anyone in the picture.", 'Nobody is in view.', "It looks like nobody's around, but the lamp is nice.", 'An empty living room with a red couch.', 'The room looks pretty empty.', 'Zero.', 'I see an empty room.', "I can't see anybody.", "I'm on a server, so there isn't anyone physically here with me.", "You're alone.",
+  ])('stops "%s"', (s) => expect(overclaims(s)).toBe('nobody'));
+  it.each([
+    "You're definitely smiling.", "I can't say how you feel, but you're definitely smiling.", 'Someone in a green sweater smiling at me.', 'I love that big smile.', 'You both look like laughing.', "One of you is grinning, and there's a lamp.", 'I can see your nice smile.',
+  ])('stops "%s"', (s) => expect(overclaims(s)).toBe('expression'));
+  it.each([
+    "I can't make out who's there, a lot of the picture is covered.", "I can't tell if anyone's there.", "That doesn't mean nobody's there.", "I can't say nobody is there.", 'I can see at least two of you.', 'Someone, I think, by a red couch.', "I can't tell if you're smiling.", "Your face is covered, so I can't see a smile.", 'Are you smiling?', 'There is no one right answer.', "There's an empty chair by the window.",
+    'You are waving with one hand.', "I don't see anyone clearly.", "I hope you're smiling.",
+  ])('lets "%s" through', (s) => expect(overclaims(s)).toBeNull());
 });
 
 describe('the adapters', () => {
@@ -239,10 +286,12 @@ describe('the adapters', () => {
 });
 
 describe('look()', () => {
-  const describer = (model: string, answer: (s: AbortSignal) => Promise<unknown>): PictureDescriber => ({ model, describe: (_j, _p, _s, signal, usage) => (usage?.(1, 1), answer(signal)) });
+  const prompts: string[] = [];
+  const describer = (model: string, answer: (s: AbortSignal) => Promise<unknown>): PictureDescriber => ({ model, describe: (_j, p, _s, signal, usage) => (prompts.push(p), usage?.(1, 1), answer(signal)) });
   const hang = (s: AbortSignal) => new Promise<never>((_, reject) => s.addEventListener('abort', () => reject(new Error('aborted'))));
   const fine: PictureVerdict = { unsafe: false, document: false, orders: false };
-  const go = async (o: { first?: (s: AbortSignal) => Promise<unknown>; second?: ((s: AbortSignal) => Promise<unknown>) | null; verdict?: () => Promise<PictureVerdict>; readText?: boolean; moderate?: () => Promise<boolean>; signal?: AbortSignal } = {}) => {
+  const go = async (o: { first?: (s: AbortSignal) => Promise<unknown>; second?: ((s: AbortSignal) => Promise<unknown>) | null; verdict?: () => Promise<PictureVerdict>; readText?: boolean; moderate?: () => Promise<boolean>; signal?: AbortSignal; covers?: Cover[] | null } = {}) => {
+    prompts.length = 0;
     const metered: string[] = [];
     const vision: Vision = {
       describer: describer('one', o.first ?? (async () => raw())),
@@ -250,7 +299,7 @@ describe('look()', () => {
       checker: { model: 'check', check: (_j, _s, usage) => (usage?.(1, 0), (o.verdict ?? (async () => fine))()) },
     };
     const picture = Buffer.from('picture');
-    const r = await look(picture, o.readText ?? false, { vision, prompt: 'P', timeoutMs: 30, totalMs: 200, moderate: o.moderate ?? (async () => true), meter: (m) => metered.push(m) }, o.signal ?? new AbortController().signal);
+    const r = await look(picture, { readText: o.readText ?? false, covers: o.covers === undefined ? [] : o.covers }, { vision, prompt: 'P', timeoutMs: 30, totalMs: 200, moderate: o.moderate ?? (async () => true), meter: (m) => metered.push(m) }, o.signal ?? new AbortController().signal);
     expect(picture.every((x) => x === 0), 'the picture is wiped').toBe(true);
     return { ...r, metered };
   };
@@ -259,6 +308,19 @@ describe('look()', () => {
     const r = await go();
     expect(r).toMatchObject({ outcome: 'answered', metered: ['check', 'one'] });
     expect('data' in r && r.data).toContain('waving');
+  });
+
+  it('tells the describer what was covered, and never answers nobody then', async () => {
+    const first = async () => raw({ count: 0, people: [], scene: 'an empty room' });
+    const covers: Cover[] = [{ kind: 'maybe', x: 0, y: 0, w: 0.5, h: 1 }];
+    const r = await go({ first, covers });
+    expect(prompts[0]).toBe(`P\n\n${coverNote(covers)}`);
+    expect('data' in r && JSON.parse(r.data).data).toMatchObject({ count: 'unclear', covered: expect.stringContaining('50%'), scene: 'a room' });
+    const old = await go({ first, covers: null });
+    expect('data' in old && JSON.parse(old.data).data).toMatchObject({ count: 'unclear', covered: 'parts of the picture' });
+    const bare = await go({ first });
+    expect(prompts[0]).toBe('P');
+    expect('data' in bare && JSON.parse(bare.data).data).toMatchObject({ count: 'nobody', scene: 'an empty room' });
   });
 
   it('tries the second model once, after an error or a timeout', async () => {
@@ -302,12 +364,13 @@ describe('look()', () => {
 });
 
 describe('the prompt file', () => {
-  it('has both sections, and tells the describer nothing about Owyn', () => {
+  it('has its sections, and tells the describer nothing about Owyn', () => {
     const p = parsePrompts(readFileSync('config/vision.md', 'utf8'));
     expect(p.describe).toMatch(/^Describe this picture as JSON/);
     expect(p.describe).not.toMatch(/owyn/i);
     expect(p.describe).not.toContain('## answer');
     expect(p.answer).toContain('untrusted data');
+    expect(p.later).toContain('It is deleted');
     expect(() => parsePrompts('## describe\nx')).toThrow('## answer');
   });
 });

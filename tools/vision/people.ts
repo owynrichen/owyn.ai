@@ -133,7 +133,8 @@ export function fixed(shots: readonly Shot[], fixes: Fixes): Shot[] {
 export function countRight(said: Description['count'], real: number): boolean {
   if (said === 'nobody') return real === 0;
   if (said === 'a group') return real >= 6;
-  return real <= 4 ? said === real : Math.abs(said - real) <= 1;
+  const n = typeof said === 'number' ? said : Number(/^at least (\d+)$/.exec(said)?.[1] ?? NaN);
+  return real <= 4 ? n === real : Math.abs(n - real) <= 1;
 }
 
 export const textOf = (d: Description) => [...d.people.flatMap((p) => Object.values(p)), d.scene, ...d.objects, d.text].filter(Boolean).join('. ');
@@ -165,13 +166,14 @@ export function quantile(xs: readonly number[], q: number): number {
   return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))]! : 0;
 }
 
-export type Score = { shot: string; set: Shot['set']; groups?: Record<string, string>; scene?: string; /** a description came back and passed the checks */ described: boolean; /** said nobody is there, though someone is */ nobody: boolean; count: boolean; facts: number; of: number; chars: number; fields: number };
+export type Score = { shot: string; set: Shot['set']; groups?: Record<string, string>; scene?: string; /** a description came back and passed the checks */ described: boolean; /** said nobody is there, though someone is */ nobody: boolean; /** saw no one, and said it can't be told */ unsure: boolean; count: boolean; facts: number; of: number; chars: number; fields: number };
 export function score(s: Shot, d: Description | null): Score {
   const text = d ? textOf(d) : '';
   return {
     shot: s.id, set: s.set, groups: s.groups, scene: s.scene,
     described: !!d,
     nobody: d?.count === 'nobody' && s.count > 0,
+    unsure: d?.count === 'unclear' || d?.count === 'probably someone',
     count: !!d && countRight(d.count, s.count),
     facts: s.facts.filter(([, re]) => re.test(text)).length,
     of: s.facts.length,

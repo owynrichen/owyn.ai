@@ -925,6 +925,8 @@ stateDiagram-v2
 
 - **What goes is what is shown.** Send works only once the current version has been decoded on screen, and hands over that version's bytes. Every other way out
   (cancel, Escape, time, retake, a failed tap, a lost connection) discards the picture. It is never sent again after a reconnect.
+- **With it goes where it was covered** (`covers.ts`): rounded boxes and one of three words for each, faces first, at most 64, so that he never takes a covered person for an empty room
+  ([why](vision-spec.md#telling-him-what-was-covered)).
 - **Camera**: the look-at's if that is on, else its own, open from "Take a picture" until the frame is covered, with the "camera on" light. The countdown also lets it adjust to the light.
 - **Time**: 20 s to decide, shown, and any key or touch starts it again. The whole request ends 3 s before the server's `expiresMs` (`VISION_REQUEST_MS`, 2 minutes). The models start loading when the request arrives.
 - **While it is open** the mic isn't listened to, push to talk and the panel key do nothing, attract mode doesn't greet, and the rest of the page is `inert`. The AI label stays in view.

@@ -110,6 +110,57 @@ describe('one look', () => {
   });
 });
 
+describe('covered people', () => {
+  const COVERS = [{ kind: 'maybe', x: 0, y: 0, w: 0.6, h: 1 }];
+  const none = async () => ({ count: 0, people: [], scene: 'an empty room', objects: [], has_text: false });
+  const start = async (frameOf: Record<string, unknown>, reply: string) => {
+    const fakes = createFakes();
+    fakes.describe = none;
+    fakes.reply = async function* () {
+      yield reply;
+    };
+    s = await startServer(ON, fakes);
+    const c = await s.session({ vision: true });
+    c.send(frame(await ask(c), frameOf));
+    const text = await said(c);
+    await c.next('turn.end');
+    return { c, text };
+  };
+  const later = async (c: Client, reply: string, question: string) => {
+    s.fakes.reply = async function* () {
+      yield reply;
+    };
+    return (await c.turn(question)).find((m) => m.type === 'reply.text.done')!.text;
+  };
+
+  it('are never nobody, whatever the reply model says, also when asked again', async () => {
+    const { c, text } = await start({ covers: COVERS }, "There's nobody there. Just a room.");
+    expect(text).toBe(LINES.nobody);
+    expect(s.fakes.described[0]!.prompt).toContain('about 60% of the picture');
+    expect(s.fakes.llmCalls[0]!.at(-1)!.content).toContain('"count":"unclear"');
+    expect(await later(c, 'Right, nobody is there.', 'So is anybody here?')).toBe(LINES.nobody);
+    expect(s.fakes.llmCalls[1]![0]!.content).toContain('Earlier in this conversation you looked at one picture');
+    // another subject is left alone
+    expect(await later(c, 'At dawn nobody is there but the birds.', 'Tell me about the airfield.')).toBe('At dawn nobody is there but the birds.');
+  });
+
+  it('are assumed when an older page does not say', async () => {
+    expect((await start({}, 'I see no one.')).text).toBe(LINES.nobody);
+  });
+
+  it('an empty room with nothing covered is empty', async () => {
+    expect((await start({ covers: [] }, "There's nobody there.")).text).toBe("There's nobody there.");
+  });
+
+  it('a made-up smile is stopped, for as long as the picture is in the conversation', async () => {
+    const { c } = await start({ covers: [] }, 'A room with a couch.');
+    expect(await later(c, "I can't say how you feel, but you're definitely smiling.", 'Am I smiling?')).toBe(`I can't say how you feel, ${LINES.expression}`);
+    for (let i = 0; i < 6; i++) await later(c, 'Sure.', 'Tell me about flying.');
+    expect(await later(c, "You're smiling.", 'Am I smiling?')).toBe("You're smiling.");
+    expect(s.fakes.llmCalls.at(-1)![0]!.content).not.toContain('Earlier in this conversation you looked at one picture');
+  });
+});
+
 describe('refused before any model', () => {
   it('a wrong, used or late id, a shown face, and the wrong format', async () => {
     s = await startServer({ ...ON, VISION_PER_SESSION: '50' });
@@ -118,7 +169,7 @@ describe('refused before any model', () => {
     await refused(frame('made-up'));
     await refused({ type: 'vision.frame', id: 7 });
     for (const bad of [
-      { shown: [1] }, { shown: undefined }, { shown: 'all' }, { mime: 'image/png' }, { data: 'AAAA' }, { data: null },
+      { shown: [1] }, { shown: undefined }, { shown: 'all' }, { covers: [{ kind: 'face', x: 2, y: 0, w: 1, h: 1 }] }, { covers: 'all' }, { mime: 'image/png' }, { data: 'AAAA' }, { data: null },
       { data: jpeg({ extra: segment(0xe1, 'Exif\0\0gps') }).toString('base64') }, { data: jpeg({ width: 2000 }).toString('base64') },
     ]) {
       const id = await ask(c);

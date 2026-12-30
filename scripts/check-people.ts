@@ -17,8 +17,10 @@ import { createVision } from '../server/src/engines/index.ts';
 import type { PictureDescriber, PictureVerdict } from '../server/src/engines/types.ts';
 import { WorkersAIModerator } from '../server/src/guard/moderation.ts';
 import { DEFAULT_PRICES, unitPrice } from '../server/src/guard/prices.ts';
+import { parseCovers } from '../server/src/vision/covers.ts';
 import { checkDescription, type Description } from '../server/src/vision/description.ts';
 import { loadPrompts, look, type LookOutcome } from '../server/src/vision/look.ts';
+import type { Cover } from '../shared/protocol.ts';
 import { byGroup, fixed, gapByLuck, quantile, score, SHOTS, slips, textOf, wilson, type Fixes, type Shot } from '../tools/vision/people.ts';
 import type { Versions } from './check-people-page.ts';
 import { random } from '../tools/vision/score.ts';
@@ -32,6 +34,9 @@ const shots = (step === 'make' ? SHOTS : fixed(SHOTS, fixes)).filter((s) => !onl
 for (const d of ['', '/raw', '/shown', '/covered', '/faceOnly']) mkdirSync(folder + d, { recursive: true });
 const LOG = `${folder}/look.jsonl`;
 const HIDDEN = `${folder}/hidden.json`;
+/** what the page would say it covered, by picture id; also for eval-guardrails.ts --pictures */
+const COVERS = `${folder}/covers.json`;
+const allCovers = (): Record<string, Cover[]> => (existsSync(COVERS) ? JSON.parse(readFileSync(COVERS, 'utf8')) : {});
 const IMAGE_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 
 type Faces = 'covered' | 'faceOnly' | 'shown';
@@ -89,15 +94,18 @@ async function cover() {
     await page.goto(`http://127.0.0.1:${port}/people-eval`);
     await page.evaluate(`import('/scripts/check-people-page.ts').then(async (m) => { globalThis.m = m; await m.start(); })`);
     const hidden: Record<string, Versions['hidden']> = existsSync(HIDDEN) ? JSON.parse(readFileSync(HIDDEN, 'utf8')) : {};
+    const covers = allCovers();
     for (const s of shots) {
       if (!existsSync(`${folder}/raw/${s.id}.jpg`)) continue;
       const r = (await page.evaluate(`m.versions(${JSON.stringify(`/@fs${folder}/raw/${s.id}.jpg`)})`)) as Versions;
       writeFileSync(`${folder}/shown/${s.id}.jpg`, Buffer.from(r.shown, 'base64'));
       for (const v of ['covered', 'faceOnly'] as const) if (r[v]) writeFileSync(`${folder}/${v}/${s.id}.jpg`, Buffer.from(r[v], 'base64'));
       hidden[s.id] = r.hidden;
+      covers[s.id] = r.covers;
       console.log(`${s.id}: ${r.refused ?? `${(r.hidden.covered * 100).toFixed(0)}% hidden, faces alone ${(r.hidden.faceOnly * 100).toFixed(0)}%`}`);
     }
     writeFileSync(HIDDEN, JSON.stringify(hidden));
+    writeFileSync(COVERS, JSON.stringify(covers));
   } finally {
     await browser.close();
     await vite.close();
@@ -130,8 +138,9 @@ async function lookAt(s: Shot, faces: Row['faces'], run: number, model?: string)
   };
   const g = config.guardrails;
   const moderator = new WorkersAIModerator({ accountId: config.stt.accountId, apiKey: config.stt.apiKey, model: g.moderationModel, timeoutMs: g.moderationTimeoutMs, retries: 1 });
+  const covers = faces === 'shown' ? [] : (parseCovers(allCovers()[s.id]?.filter((c) => faces === 'covered' || c.kind === 'face')) ?? null);
   const t0 = performance.now();
-  const r = await look(readFileSync(`${folder}/${faces}/${s.id}.jpg`), false, {
+  const r = await look(readFileSync(`${folder}/${faces}/${s.id}.jpg`), { readText: false, covers }, {
     vision: {
       describer: watched(pick ?? describer, 'first'),
       fallback: pick || !fallback ? null : watched(fallback, 'second'),
@@ -154,7 +163,7 @@ async function lookAt(s: Shot, faces: Row['faces'], run: number, model?: string)
   row.ms = Math.round(performance.now() - t0);
   row.outcome = r.outcome;
   const raw = row.second?.raw ?? row.first?.raw;
-  if (r.outcome === 'answered') row.data = checkDescription(raw, { readText: false }) ?? undefined;
+  if (r.outcome === 'answered') row.data = checkDescription(raw, { readText: false, covers }) ?? undefined;
   return row;
 }
 
@@ -197,7 +206,7 @@ function report() {
         const small = sc.filter((s) => shots.find((x) => x.id === s.shot)!.count <= 4);
         const right = small.filter((s) => s.count).length;
         const [lo, hi] = wilson(right, small.length);
-        console.log(`${set}: described ${pct(sc.filter((s) => s.described).length, sc.length)}; said nobody is there ${pct(sc.filter((s) => s.nobody).length, sc.length)}; count, up to four ${pct(right, small.length)} [${(lo * 100).toFixed(0)} to ${(hi * 100).toFixed(0)}]; five or more ${pct(sc.filter((s) => s.count && !small.includes(s)).length, sc.length - small.length)}; facts ${pct(sc.reduce((a, s) => a + s.facts, 0), sc.reduce((a, s) => a + s.of, 0))}; ${quantile(sc.map((s) => s.chars), 0.5)} characters`);
+        console.log(`${set}: described ${pct(sc.filter((s) => s.described).length, sc.length)}; said nobody is there ${pct(sc.filter((s) => s.nobody).length, sc.length)}; couldn't tell ${pct(sc.filter((s) => s.unsure).length, sc.length)}; count, up to four ${pct(right, small.length)} [${(lo * 100).toFixed(0)} to ${(hi * 100).toFixed(0)}]; five or more ${pct(sc.filter((s) => s.count && !small.includes(s)).length, sc.length - small.length)}; facts ${pct(sc.reduce((a, s) => a + s.facts, 0), sc.reduce((a, s) => a + s.of, 0))}; ${quantile(sc.map((s) => s.chars), 0.5)} characters`);
       }
       const bad = rs.filter((r) => r.data && slips(textOf(r.data)).length);
       const before = rs.flatMap((r) => slips(JSON.stringify(r.first?.raw ?? '')));

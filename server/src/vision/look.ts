@@ -2,7 +2,9 @@
 // side by side, the description is cleaned and moderated, and only that text leaves here. Every failure ends in a fixed
 // line. The picture is never logged, stored or kept past this function.
 import { readFile } from 'node:fs/promises';
+import type { Cover } from '../../../shared/protocol.ts';
 import type { PictureDescriber, UsageFn, Vision } from '../engines/types.ts';
+import { coverNote, isCovered } from './covers.ts';
 import { checkDescription, describeSchema, plainText, READ_NOTE, wrapDescription, type Description } from './description.ts';
 
 /** What Owyn says when there is no description. Fixed text, so it needs no model. */
@@ -15,21 +17,23 @@ export const LINES = {
   unsafe: "I'd rather not describe that one. Ask me something else?",
   failed: "I couldn't make that out. Want to try again?",
   guess: "I'll stick to what's plain to see, and not guess about people. Ask me something else?",
+  nobody: "I can't make out who's there. Part of the picture is covered, so there may well be someone.",
+  expression: "Faces are covered before I get a picture, so I can't tell anyone's expression.",
 } as const;
 
 export type LookOutcome = 'answered' | 'unsafe' | 'check_failed' | 'failed' | 'dropped' | 'interrupted';
 export type LookResult = { outcome: 'answered'; data: string } | { outcome: Exclude<LookOutcome, 'answered'> };
 
-export type Prompts = { describe: string; answer: string };
+export type Prompts = { describe: string; answer: string; later: string };
 
-/** The two sections of config/vision.md. */
+/** The sections of config/vision.md. */
 export function parsePrompts(md: string): Prompts {
   const section = (name: string) => {
     const text = md.split(/^## /m).slice(1).find((s) => s.startsWith(`${name}\n`));
     if (!text) throw new Error(`vision prompt: no "## ${name}" section`);
     return text.slice(name.length).trim();
   };
-  return { describe: section('describe'), answer: section('answer') };
+  return { describe: section('describe'), answer: section('answer'), later: section('later') };
 }
 
 export const loadPrompts = async (file: string) => parsePrompts(await readFile(file, 'utf8'));
@@ -44,7 +48,10 @@ export type LookDeps = {
   meter(model: string, input: number, output: number): void;
 };
 
-export async function look(jpeg: Buffer, readText: boolean, d: LookDeps, signal: AbortSignal): Promise<LookResult> {
+/** `covers`: what the device covered; null = it didn't say */
+export type Look = { readText: boolean; covers: readonly Cover[] | null };
+
+export async function look(jpeg: Buffer, { readText, covers }: Look, d: LookDeps, signal: AbortSignal): Promise<LookResult> {
   const stop = new AbortController();
   const all = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(d.totalMs)]);
   const attempt = <T>(model: string, run: (s: AbortSignal, usage: UsageFn) => Promise<T>) => {
@@ -52,13 +59,13 @@ export async function look(jpeg: Buffer, readText: boolean, d: LookDeps, signal:
     return run(s, (input, output) => d.meter(model, input, output));
   };
   const describe = async (): Promise<Description | null> => {
-    const prompt = readText ? `${d.prompt}\n\n${READ_NOTE}` : d.prompt;
+    const prompt = [d.prompt, isCovered(covers) && coverNote(covers), readText && READ_NOTE].filter(Boolean).join('\n\n');
     const by = (m: PictureDescriber) => attempt(m.model, async (s, usage) => ({ raw: await m.describe(jpeg, prompt, describeSchema(readText), s, usage) }));
     const { raw } = await by(d.vision.describer).catch((err) => {
       if (!d.vision.fallback || all.aborted) throw err;
       return by(d.vision.fallback);
     });
-    return checkDescription(raw, { readText });
+    return checkDescription(raw, { readText, covers });
   };
   try {
     const { checker } = d.vision;

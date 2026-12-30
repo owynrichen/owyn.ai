@@ -1,6 +1,8 @@
 // Runs in the page for scripts/check-people.ts: covers a picture with the client's own code (src/vision), or only its
 // faces, or only shrinks and encodes it the same way.
 import { MAX_PICTURE_SIDE } from '../shared/protocol';
+import type { Cover } from '../shared/protocol';
+import { coversOf } from '../src/vision/covers';
 import { CoverError, FaceCover } from '../src/vision/cover';
 import { cover as paint, reach } from '../src/vision/fill';
 import { shrink } from '../src/vision/find';
@@ -17,7 +19,7 @@ const jpeg = async (c: OffscreenCanvas) => {
   return base64(bareJpeg(new Uint8Array(await blob.arrayBuffer())));
 };
 
-export type Versions = { shown: string; covered: string | null; faceOnly: string | null; refused?: string; /** share of the picture hidden, 0..1 */ hidden: { covered: number; faceOnly: number; /** each kind of area alone */ faint: number; person: number; shade: number } };
+export type Versions = { shown: string; covered: string | null; faceOnly: string | null; refused?: string; /** what the page tells the server about the covered one */ covers: Cover[]; /** share of the picture hidden, 0..1 */ hidden: { covered: number; faceOnly: number; /** each kind of area alone */ faint: number; person: number; shade: number } };
 
 /**
  * `covered`: what would be sent. `shown`: nothing covered. `faceOnly`: only the faces found, none of the other areas, to
@@ -33,6 +35,7 @@ export async function versions(url: string): Promise<Versions> {
   try {
     const pic = await faces.take(c);
     const all = pic.areas.map((a) => ({ by: a.by, x: a.x * c.width, y: a.y * c.height, w: a.w * c.width, h: a.h * c.height }));
+    const covers = coversOf(pic.areas);
     const covered = base64(pic.approve(pic.url));
     const some = all.filter((a) => a.by === 'face');
     const share = (list: typeof all) => {
@@ -44,9 +47,9 @@ export async function versions(url: string): Promise<Versions> {
     const p = g.getImageData(0, 0, c.width, c.height);
     for (const a of some) paint(p, a);
     g.putImageData(p, 0, 0);
-    return { shown, covered, faceOnly: await jpeg(c), hidden: { covered: share(all), faceOnly: share(some), faint: only('faint'), person: only('person'), shade: only('shade') } };
+    return { shown, covered, covers, faceOnly: await jpeg(c), hidden: { covered: share(all), faceOnly: share(some), faint: only('faint'), person: only('person'), shade: only('shade') } };
   } catch (err) {
-    if (err instanceof CoverError && err.reason === 'too-dark') return { shown, covered: null, faceOnly: null, refused: err.reason, hidden: { covered: 0, faceOnly: 0, faint: 0, person: 0, shade: 0 } };
+    if (err instanceof CoverError && err.reason === 'too-dark') return { shown, covered: null, faceOnly: null, refused: err.reason, covers: [], hidden: { covered: 0, faceOnly: 0, faint: 0, person: 0, shade: 0 } };
     throw err;
   }
 }

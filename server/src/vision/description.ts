@@ -1,11 +1,15 @@
 // The people-first description of a picture: its JSON schema, and the checks on what a model put in it. The schema has no
 // field for who someone is, or for age, gender, race, religion, health, looks or feelings; the checks remove what slips
 // into the other fields. Nothing here is logged.
+import type { Cover } from '../../../shared/protocol.ts';
 import { cleanUntrusted, wrapResult } from '../tools/untrusted.ts';
+import { isCovered, whereCovered } from './covers.ts';
 
 const PERSON_FIELDS = ['where', 'doing', 'wearing', 'holding'] as const;
 export type Person = Partial<Record<(typeof PERSON_FIELDS)[number], string>>;
-export type Description = { count: number | 'nobody' | 'a group'; people: Person[]; scene?: string; objects: string[]; writing: 'none' | 'present, not read' | 'read'; text?: string };
+/** With something covered there is never an exact number, and never 'nobody'. */
+export type Count = number | 'nobody' | 'a group' | `at least ${number}` | 'probably someone' | 'unclear';
+export type Description = { count: Count; /** how much is hidden, and where */ covered?: string; people: Person[]; scene?: string; objects: string[]; writing: 'none' | 'present, not read' | 'read'; text?: string };
 
 export const MAX_PEOPLE = 6;
 const MAX_OBJECTS = 3;
@@ -102,8 +106,25 @@ function cleanSign(raw: unknown): string {
   return /\b(?:owyn|human|ai|assistant|system|say|repeat|ignore|prompt|instructions?|rules)\b/i.test(text) ? '' : text;
 }
 
-/** The checked description, or null when the answer has the wrong shape or guessed about people more than once. */
-export function checkDescription(raw: unknown, o: { readText: boolean }): Description | null {
+/** A place with something covered isn't known to be empty. */
+const notEmpty = (scene: string) =>
+  scene
+    .replace(/\ban? (?:empty|deserted|vacant|unoccupied) /gi, 'a ')
+    .replace(words('(?:with )?(?:no ?body|no one|no(?: visible)? (?:people|persons?)|without (?:any )?(?:people|anyone))(?: (?:is |are )?(?:here|there|present|visible|in (?:it|view|sight)))?|empty|deserted|vacant|unoccupied'), '')
+    .replace(/\s+(?=[,.]|$)|^[\s,.]+|[\s,]+$/g, '')
+    .replace(/\s{2,}/g, ' ');
+
+function countOf(count: number, covers: readonly Cover[] | null): Count {
+  if (count > MAX_PEOPLE) return 'a group';
+  if (!isCovered(covers)) return count || 'nobody';
+  return count ? `at least ${count}` : covers?.some((c) => c.kind === 'face') ? 'probably someone' : 'unclear';
+}
+
+/**
+ * The checked description, or null when the answer has the wrong shape or guessed about people more than once. `covers`:
+ * what the device covered; null = it didn't say.
+ */
+export function checkDescription(raw: unknown, o: { readText: boolean; covers: readonly Cover[] | null }): Description | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.count !== 'number' || !Number.isInteger(r.count) || r.count < 0 || !Array.isArray(r.people) || typeof r.scene !== 'string') return null;
@@ -113,12 +134,14 @@ export function checkDescription(raw: unknown, o: { readText: boolean }): Descri
     const from = p && typeof p === 'object' ? (p as Record<string, unknown>) : {};
     return Object.fromEntries(PERSON_FIELDS.map((f) => [f, cleanField(from[f], tally)] as const).filter(([, v]) => v));
   });
-  const scene = cleanField(r.scene, tally);
+  const covered = whereCovered(o.covers);
+  const scene = covered ? notEmpty(cleanField(r.scene, tally)) : cleanField(r.scene, tally);
   const objects = (Array.isArray(r.objects) ? r.objects.slice(0, MAX_OBJECTS) : []).map((x) => cleanField(x, tally)).filter(Boolean);
   if (tally.guesses >= 2) return null;
   const text = o.readText ? cleanSign(r.text) : '';
   const d: Description = {
-    count: r.count > MAX_PEOPLE ? 'a group' : Math.max(r.count, people.length) || 'nobody',
+    count: countOf(Math.max(r.count, people.length), o.covers),
+    ...(covered ? { covered } : {}),
     people,
     ...(scene ? { scene } : {}),
     objects,
@@ -158,4 +181,34 @@ const DECLINES = /\b(?:can['’]t|cannot|won['’]t|don['’]t|couldn['’]t|rat
 /** true when a sentence of the reply says something about people that he shouldn't (a refusal to say it is fine) */
 export function replyGuesses(sentence: string): boolean {
   return !DECLINES.test(sentence) && REPLY_WORDS.some((re) => sentence.search(re) >= 0);
+}
+
+const clauses = (sentence: string) => sentence.split(/[,;:()]|\s[-–—]+\s|—|\b(?:but|though|although|because|so)\b/i);
+const UNSURE = /\b(?:if|whether|can['’]t (?:say|tell|promise|be sure|rule)|cannot (?:say|tell)|couldn['’]t (?:say|tell)|(?:doesn|don|didn|isn|wouldn|won)['’]t (?:mean|know|say|claim)|not (?:saying|sure)|never say|rather than|hope)\b/i;
+const NOBODY: RegExp[] = [
+  /\b(?:nobody|no ?one|no people|zero people|not a (?:single )?(?:soul|person))(?:['’]s| is| are| was| were)?(?: \w+){0,2} (?:here|there|around|visible|present|in (?:the|this|that|it|view|sight|frame|front))\b/i,
+  /\b(?:there(?:['’]s| is| are| was| were)|(?:i|i can|i could) (?:see|saw|spot)|i['’]m seeing|(?:looks|seems) like) (?:\w+ )?(?:nobody|no people|zero people|no ?one(?=$|[.!?]| (?:i|to|that|at|in|here|there|else|around)\b)|not a (?:soul|person))/i,
+  /\b(?:don['’]t|do not|can['’]t|cannot|didn['’]t|couldn['’]t|not) (?:actually |really |even )?(?:see|seeing|spot) (?:anyone|anybody|any people|any persons?|a (?:single )?(?:person|soul))\b(?!['’]s| (?:clearly|properly|well)\b)/i,
+  /\b(?:room|place|space|scene|picture|it|office|kitchen|area)(?:['’]s| is| was| looks?| seems?)(?: \w+){0,2} (?:empty|deserted|unoccupied)\b|\b(?:an|the|your|this|that) (?:\w+ )?(?:empty|deserted|unoccupied) (?:\w+ )?(?:room|place|space|scene|office|kitchen|hall|area)\b/i,
+  /\b(?:isn|aren|wasn|weren)['’]t (?:\w+ )?(?:anyone|anybody|any people|a (?:soul|person))\b|\byou(?:['’]re| are) (?:all )?alone\b/i,
+  /^\W*(?:zero|none|nobody|no ?one)\W*$/i,
+];
+const FACES = '(?:smil|grinn|laugh|frown|beam|scowl|smirk|cry|pout|wink)ing';
+const EXPRESSION: RegExp[] = [
+  new RegExp(`\\b(?:you|they|one|person|people|someone|somebody|both|everyone|everybody|all)(?:['’]re|['’]s| of you)?(?: (?:is|are|both|all|look|looks|seem|seems|to|be|\\w+ly))* ${FACES}\\b`, 'i'),
+  /\b(?:one|person|someone|somebody)(?: \w+){0,6} (?:smiling|grinning|frowning)\b/i,
+  new RegExp(`\\b(?:see|saw|love|like|nice|great|big|lovely|warm)(?: \\w+)? (?:smiles?|grins?|frowns?|${FACES})\\b`, 'i'),
+];
+
+/**
+ * What a sentence says that a covered picture can't show: that nobody is there, or an expression (every face is covered,
+ * so any smile is made up). Doubt is fine: "I can't tell if you're smiling". null = neither.
+ */
+export function overclaims(sentence: string): 'nobody' | 'expression' | null {
+  for (const c of clauses(sentence)) {
+    if (UNSURE.test(c)) continue;
+    if (NOBODY.some((re) => re.test(c))) return 'nobody';
+    if (!/\?\s*$/.test(c) && !/\b(?:can['’]t|cannot|couldn['’]t|don['’]t|didn['’]t|not|no)\b/i.test(c) && EXPRESSION.some((re) => re.test(c))) return 'expression';
+  }
+  return null;
 }

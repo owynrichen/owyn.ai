@@ -17,11 +17,11 @@ function picture(areas = 1) {
 function makePicture(areas: number) {
   const p = {
     url: `blob:x/${++urls}`,
-    areas: Array.from({ length: areas }, () => ({})),
+    areas: Array.from({ length: areas }, () => ({ by: 'face', x: 0.1, y: 0.2, w: 0.3, h: 0.4 })),
     discard: vi.fn(),
     cover: vi.fn(async (_x: number, _y: number) => {
       p.url = `blob:x/${++urls}`;
-      p.areas.push({});
+      p.areas.push({ by: 'tap', x: 0.5, y: 0.5, w: 0.1, h: 0.1 });
     }),
     approve: vi.fn((shown: string) => {
       if (shown !== p.url) throw new CoverError('not-shown');
@@ -212,7 +212,7 @@ describe('the covered preview', () => {
     const { url } = pictures[0]!;
     button('Send this picture').click();
     expect(pictures[0]!.approve).toHaveBeenCalledWith(url);
-    expect(sent()).toEqual([{ type: 'vision.frame', id: 'r1', mime: 'image/jpeg', data: Buffer.from(BYTES).toString('base64'), shown: [] }]);
+    expect(sent()).toEqual([{ type: 'vision.frame', id: 'r1', mime: 'image/jpeg', data: Buffer.from(BYTES).toString('base64'), shown: [], covers: [{ kind: 'face', x: 0.1, y: 0.2, w: 0.3, h: 0.4 }] }]);
     expect(host.answering).toHaveBeenCalledOnce();
     expect(host.indicate).toHaveBeenLastCalledWith('Picture sent');
     expect(hidden()).toBe(true);

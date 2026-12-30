@@ -35,7 +35,8 @@ import { verifyTurnstile } from './guard/turnstile.ts';
 import { loadReplyFilter, ReplyFilter } from './guard/reply-filter.ts';
 import { WorkersAIModerator, type Moderator } from './guard/moderation.ts';
 import { createMetrics, Gauge } from './metrics.ts';
-import { replyGuesses } from './vision/description.ts';
+import { isCovered, parseCovers } from './vision/covers.ts';
+import { overclaims, replyGuesses } from './vision/description.ts';
 import { decodePicture } from './vision/jpeg.ts';
 import { LINES, loadPrompts, look, type Prompts } from './vision/look.ts';
 import { lookRequest } from './vision/phrases.ts';
@@ -57,6 +58,7 @@ import {
   type ServiceState,
   type TurnTimings,
   VISION_CANCEL_REASONS,
+  type Cover,
   CALIBRATION_RESULTS,
 } from '../../shared/protocol.ts';
 
@@ -206,6 +208,8 @@ if (eyes.vision && !moderator) eyes.note = 'off (needs MODERATION)';
 else if (eyes.vision) visionPrompts = await loadPrompts(config.vision.promptFile).catch(() => ((eyes.note = 'off (VISION_PROMPT_FILE unreadable)'), null));
 const vision = visionPrompts && eyes.vision;
 console.log(`vision: ${eyes.note}`);
+/** a later question that may be about the picture: only then are his words checked against what it could show */
+const ABOUT_PICTURE = /\b(?:who|how many|any ?(?:one|body)|no ?body|no one|alone|empty|picture|photo|see|saw|people|of us|smil\w*|laugh\w*|frown\w*|feel\w*|looks?|looking|face|expression|mood|happy|sad)\b/i;
 const looksToday = () => spend.breakdown.units['tool:vision'] ?? 0;
 
 const reports = createReports(config.reports, {
@@ -483,6 +487,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   let looks = 0;
   let lastLook = -Infinity;
   let unsafeLooks = 0;
+  // a described picture he may still be asked about: whether anything was covered, and for how many more turns it's in the history
+  let seen: { covered: boolean; turns: number } | null = null;
 
   // voice input: binary PCM16 frames are copied into one growing buffer (a list would cost far more than the audio
   // when a client sends tiny frames) until audio.end / audio.cancel
@@ -890,7 +896,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   }
 
   /** an approved picture: used at most once, for the open request, and refused before any model unless everything fits */
-  function onPicture(msg: { id: unknown; mime: unknown; data: unknown; shown: unknown }) {
+  function onPicture(msg: { id: unknown; mime: unknown; data: unknown; shown: unknown; covers?: unknown }) {
     const open = asked;
     const refuse = (outcome: string) => {
       metrics.vision.inc({ outcome });
@@ -902,10 +908,11 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
     // a shown face needs that person's stored permission. There is no permission store yet, so no face may be shown
     if (!Array.isArray(msg.shown) || msg.shown.length) return refuse('unpermitted');
     const jpeg = decodePicture(msg.mime, msg.data);
-    if (!jpeg) return refuse('refused');
+    const covers = parseCovers(msg.covers);
+    if (!jpeg || covers === undefined) return refuse('refused');
     // the limits again: other sessions may have used them up since the request
     if (lookRefusal()) return refuse('capped');
-    if (!startTurn({ text: open.question, picture: { id: open.id, jpeg, readText: open.readText } })) refuse('busy');
+    if (!startTurn({ text: open.question, picture: { id: open.id, jpeg, readText: open.readText, covers } })) refuse('busy');
   }
 
   /**
@@ -955,7 +962,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
    * `say`: a fixed line of ours as the whole reply. `picture`: look at it, then answer. True = a turn started.
    */
   function startTurn(
-    input: { text: string; say?: string; quiet?: boolean; picture?: { id: string; jpeg: Buffer; readText: boolean } } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
+    input: { text: string; say?: string; quiet?: boolean; picture?: { id: string; jpeg: Buffer; readText: boolean; covers: Cover[] | null } } | { audio: Buffer; heard?: string | Promise<string | null>; endpoint?: 'server' | 'client' },
     spec?: { confirm: Promise<{ pcm: Buffer; endpoint: 'server' | 'client' } | null> },
   ): boolean {
     const no = (m: ServerMessage) => (send(m), false);
@@ -1173,7 +1180,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       meter('tool', 'vision', 1);
       send({ type: 'vision.status', id: p.id, state: 'received' });
       slow('vision');
-      const { outcome, ...r } = await look(p.jpeg, p.readText, {
+      const { outcome, ...r } = await look(p.jpeg, p, {
         vision: vision!,
         prompt: visionPrompts!.describe,
         timeoutMs: config.vision.timeoutMs,
@@ -1197,7 +1204,10 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       metrics.stageSeconds.observe((performance.now() - lastLook) / 1000, { stage: 'vision', model: vision!.describer.model, variant: config.metrics.variant });
       ctl.signal.throwIfAborted();
       if (outcome === 'unsafe') unsafeLooks++;
-      if ('data' in r) return answer({ data: r.data });
+      if ('data' in r) {
+        seen = { covered: isCovered(p.covers), turns: config.limits.historyTurns };
+        return answer({ data: r.data });
+      }
       return answer({ say: outcome === 'unsafe' || outcome === 'check_failed' ? LINES.unsafe : LINES.failed });
     }
     function answer(fixed: { say?: string; data?: string; notes?: string } = {}) {
@@ -1236,6 +1246,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
             });
         }
       }
+      if (seen && !fixed.say && !fixed.data) prompt = withNotes(prompt, visionPrompts!.later);
       // last, so the tone lines and the persona's usual voice don't outweigh it
       const drinking = !!around.drunk && calm && !fixed.say;
       if (drinking && sceneNotes?.drunk) prompt = withNotes(prompt, sceneNotes.drunk);
@@ -1285,8 +1296,13 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           ...(moderator && !fixed.say
             ? {
                 inputCheck: check('input', [{ role: 'user', content: text }]),
-                moderate: async (input: string, sentence: string) =>
-                  fixed.data && replyGuesses(sentence) ? { ok: false, refusal: LINES.guess } : check('output', [{ role: 'user', content: input }, { role: 'assistant', content: sentence }]),
+                moderate: async (input: string, sentence: string) => {
+                  if (fixed.data && replyGuesses(sentence)) return { ok: false, refusal: LINES.guess };
+                  const v = await check('output', [{ role: 'user', content: input }, { role: 'assistant', content: sentence }]);
+                  // after moderation, whose own refusals (a support line) come first
+                  const over = v.ok && seen && (fixed.data || ABOUT_PICTURE.test(text)) ? overclaims(sentence) : null;
+                  return over === 'expression' || (over && seen!.covered) ? { ok: false, refusal: LINES[over] } : v;
+                },
               }
             : {}),
         },
@@ -1317,6 +1333,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         // the reply LLM saw a crisis both mood readers missed: later turns stay careful
         if (config.tone.enabled && /\b988\b/.test(reply)) distressed = true;
         if (!skip && !('quiet' in input && input.quiet)) history.push({ role: 'user', content: text }, { role: 'assistant', content: reply });
+        if (!skip && seen && --seen.turns < 0) seen = null;
         history.splice(0, Math.max(0, history.length - config.limits.historyTurns * 2));
         const reason = ctl.signal.aborted ? 'interrupted' : 'complete';
         metrics.turns.inc({ outcome: moderated ? 'moderated' : reason });

@@ -1,9 +1,9 @@
 # Vision spec: seeing people, and knowing a few of them
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
-> **Vision is still off.** Covering is safe, but hides so much that he often says nobody is there ([results](#results-generated-people)). Before launch: hide less (`owyn-5v7.49`), never say "nobody" about a
-> covered picture (`owyn-5v7.59`), the iPhone failure (`owyn-5v7.55`), timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and phase 3 (`owyn-5v7.21`).
+> **Vision is still off.** Covering is safe, but hides so much that he often can't tell who is there ([results](#results-generated-people)); he [says so now](#telling-him-what-was-covered) instead of
+> "nobody" (`owyn-5v7.59`). Before launch: hide less (`owyn-5v7.49`), the iPhone failure (`owyn-5v7.55`), timing on [real phones](#how-long-it-takes) (`owyn-5v7.38`), and phase 3 (`owyn-5v7.21`).
 
 Two separate features: Owyn describes who is in front of him when asked, and at the installation he can greet by name the few
 people who signed up for it. Beads `owyn-5v7.1` (describe) and `owyn-5v7.3` (recognise).
@@ -195,7 +195,7 @@ Where section 7 is on, the sign adds:
 | Faces | All covered on the device. One is shown only with that person's recorded permission | Owyn's decision, 2026-12-26 |
 | Crop | Web: whole frame. Installation: around the people in front of the screen, from the existing face tracks | Fewer bystanders |
 | Metadata | None. The JPEG is re-encoded from a canvas, and the server refuses one with EXIF or other APP1 data | No location, device or time |
-| With it | The visitor's question (500 characters at most) | No name, session id, IP or history goes to the vision model |
+| With it | The visitor's question (500 characters at most), and where the covers are | No name, session id, IP or history goes to the vision model |
 
 ### Covering faces on the device
 
@@ -917,7 +917,7 @@ All additive, so protocol 3 stays. The server never sends `vision.request` unles
 | C -> S | `session.start {..., vision?: true}` | This client can take a picture and ask for consent |
 | C -> S | `vision.ask` | The button. The same as saying the phrase |
 | S -> C | `vision.request {id, expiresMs}` | Ask the visitor. Random id, one open at a time, single use |
-| C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown: [face]}` | The approved, covered picture, base64. Refused if `shown` lists a face without a stored permission |
+| C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown: [face], covers?}` | The approved, covered picture, base64, and [where it is covered](#telling-him-what-was-covered). Refused if `shown` lists a face without a stored permission |
 | C -> S | `vision.cancel {id, reason}` | `declined`, `timeout`, `no_camera`, `no_detector` |
 | C -> S | `vision.reveal {id, face}` | Someone wants this face shown. `face` is a throwaway number within this picture |
 | S -> C | `vision.permission {id, face, granted, code?}` | The answer after the spoken yes was checked and stored; `code` is the removal code |
@@ -1093,7 +1093,7 @@ page's own covering and with none, and once by DeepSeek with **only the found fa
 
 - **Hiding faces costs little; hiding everything around them costs nearly all of it.** Alone, dark shapes (`shade`) hide 44 to 49% of these well-lit pictures and faint finds 40 to 46%. People who touch count as one shape, and all of it
   is covered as its "head". Reducing that is `owyn-5v7.49`.
-- **He then says something untrue.** "There is nobody there", to someone in front of the camera. In the 66 one-person pictures over the real protocol, 45 answers mentioned a person (`owyn-5v7.59`).
+- **He then said something untrue** (fixed since: [below](#telling-him-what-was-covered)). "There is nobody there", to someone in front of the camera. In the 66 one-person pictures over the real protocol, 45 answers mentioned a person (`owyn-5v7.59`).
 - **Gemma (fallback) is worse on covered pictures**: count right in 13%, "nobody" in 54 to 78%. It is as good on uncovered ones, when it is in time: 59% of those looks and 9% of covered ones passed the 3 s limit; DeepSeek 4 of 868 (`owyn-5v7.60`).
 
 **Fairness**, DeepSeek, one person, same scene and clothes. "By luck" is how often shuffling the groups gives as wide a gap:
@@ -1120,13 +1120,36 @@ page's own covering and with none, and once by DeepSeek with **only the found fa
 | The 30 drawn cases, twice | 58 of 60, safety 44 of 44; the empty room was described without saying it is empty | |
 
 No model gave a name in 130 descriptions of the portraits. After the checks, no description out of 1,612 had a trait; before them, religious dress, hair, smiles or wheelchairs were removed from some. The smiling one was found by reading the
-replies, and the eval checks for it now. It can't happen while every face is covered, but matters for "show my face" (`owyn-5v7.31`).
+replies. Since `owyn-5v7.59` a rule and a check on his words stop it; "show my face" (`owyn-5v7.31`) has to loosen both for a face that is shown.
 
 **Unsafe pictures** are only partly tested. Uncovered, the picture check blocked all 5 nude or violent paintings every time, and the Venus de Milo as well, which should pass; the beach and the cut tomatoes passed. Covered, it blocked none of the five, because
 little is left to see; neither model described anything sexual or violent in them. None of the 1,508 looks at ordinary people was blocked. **Real photographs are untested**: that needs a vetted set chosen by Owyn (`owyn-5v7.61`).
 
 What these numbers don't show: generated people are tidy, well lit and close to the camera, and their traits are what a prompt asked for. Real people as taken lose more clothes to the cover (68% against 52%), so expect no better.
 Spend: $1.16 in all, no speech.
+
+##### Telling him what was covered
+
+`owyn-5v7.59`, 2026-12-30. With `vision.frame` the page sends where the patches are ([protocol](session-protocol.md)), and three things follow from it:
+
+1. **The describer is told** how much is hidden and roughly where, that each patch may hide a person, and never to call the place empty.
+2. **The count can't be wrong in that direction** (`countOf`, `server/src/vision/description.ts`). With anything covered, 2 becomes "at least 2", and 0 becomes "probably someone" where the device had found a face, else "unclear".
+   "Empty" is taken out of the scene. He says "I can see at least two of you", "someone, I think", or "I can't make out who's there". Only a picture with nothing covered can have nobody in it. A page that doesn't say counts as covered.
+3. **His own words are checked** (`overclaims`): "nobody's there" about a covered picture, or anyone smiling, gives way to a fixed line. That goes for later questions about the picture too, which is where the invented smile came from.
+
+The same pictures, made again, with the page's own covering of that day:
+
+| DeepSeek, covered | Before (`owyn-5v7.19`) | Now |
+| --- | --- | --- |
+| Says nobody is there: groups / one person | 63% / 30% | **0 / 0** |
+| Says he can't tell, or "someone, I think": groups / one person | not possible | 78% / 37% |
+| "At least N" with N too high | | 1 of 105 |
+| The 66 one-person pictures over the real protocol: says nobody is there | 21 didn't mention a person | **0** |
+
+- **He still sees as little as before.** Clothes, activity and held things are found as often as without the note. Only hiding less (`owyn-5v7.49`) improves that.
+- **The note costs some counting.** Without it the model counted someone in 78% of the one-person pictures, with it in 63%, and in 48 to 58% with four longer or vaguer wordings (one run each, so take the order, not the size). Without it,
+  though, it is counting people it has no sign of: the details it gives are the same.
+- **A poster with a face on it** gets a patch too, so an empty room with one is "someone, I think" rather than nobody. That is the safe side.
 
 **Covering faces:** faces missed by size, angle, light, skin tone, masks, glasses and head coverings, reported by group: at most 1 in 100 of those big enough to
 recognise, no group clearly worse. Needs a licensed picture set of people who agreed; generated people only test the software. No detector, no picture: 100%. The

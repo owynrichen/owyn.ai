@@ -12,7 +12,7 @@ so panel toggles convert it to a boolean while retaining its truthiness.
 `server/test/harness/main-server.ts`: the environment is emptied, the engine adapters are fakes and `fetch` is stubbed,
 so no secret or network is used.
 
-`vision.test.ts` and `main-vision.test.ts` cover pictures: the pieces, and every refusal, limit and failure over the protocol.
+`vision.test.ts` and `main-vision.test.ts` cover pictures: the pieces, every refusal, limit and failure over the protocol, and that he never says "nobody" about a covered picture or makes up a smile.
 `scripts/check-people.ts`, run by hand against the live models (about $1), measures how well he describes generated people
 and whether everyone gets the same answer ([results](vision-spec.md#results-generated-people)).
 

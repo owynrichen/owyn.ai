@@ -3,6 +3,7 @@
 // out discards it. Nothing here is logged or kept.
 import type { ClientMessage, ServerMessage, VisionCancelReason } from '../../shared/protocol';
 import type { Box } from './boxes';
+import { coversOf } from './covers';
 import { TOO_DARK, CoverError, type CoveredPicture, type FaceCover } from './cover';
 import { openPictureCamera } from './frame';
 import { LookDialog } from './look-dialog';
@@ -214,12 +215,14 @@ export class LookFlow {
     const { pic, id } = this;
     if (!pic || this.tapping || this.host.busy()) return;
     let jpeg: Uint8Array;
+    // before approve(), which ends the picture
+    const covers = coversOf(pic.areas);
     try {
       jpeg = pic.approve(this.dialog.shown);
     } catch (err) {
       return this.failed(err);
     }
-    const ok = this.host.send({ type: 'vision.frame', id, mime: 'image/jpeg', data: base64(jpeg), shown: [] });
+    const ok = this.host.send({ type: 'vision.frame', id, mime: 'image/jpeg', data: base64(jpeg), shown: [], covers });
     jpeg.fill(0);
     this.close();
     if (!ok) return this.host.say(SAY.offline);

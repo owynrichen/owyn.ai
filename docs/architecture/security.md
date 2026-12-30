@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -264,7 +264,9 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
   The page keeps and logs nothing, doesn't listen while the visitor decides, and never sends a picture again. This protects visitors from mistakes, not the server from an edited client.
 - **No shown faces.** A frame that lists a shown face is refused, because no permission can be stored yet. The server doesn't decode
   pictures, so it can't tell whether the pixels are really covered; the client has to do that, and the rules below assume a face might be visible.
-- **Only the picture itself.** JPEG, 200 KB and 512 px at most. Metadata, comments, thumbnails and bytes after the end are refused.
+- **Only the picture, and where it was covered.** `covers` says for each patch where it is (two decimals) and one of three words: a face was found, there may be one, or the visitor tapped. The patches
+  are visible in the picture anyway; nothing says who or what is under them. The server takes numbers and those words only, and the models get a sentence of ours made from them ("about 65% of the picture, on the left"). Not logged or kept.
+- **No metadata.** JPEG, 200 KB and 512 px at most. Metadata, comments, thumbnails and bytes after the end are refused.
 - **The describer knows nothing.** It gets the picture and a fixed prompt (`config/vision.md`): no name, persona, history, or even the visitor's
   question, only whether short text may be read. Its JSON has no field for identity or any sensitive trait.
 - **Checks on the description.** The picture check (Clef-flash) fails closed. Gendered and age words become "person"; medical aids, hair, body,
@@ -272,7 +274,8 @@ Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-19
   field, and two drop the description. Then Llama Guard. Rejected text never reaches the reply model.
 - **Text in the picture is data.** Read only when asked, only if short, never from documents, cards, badges or screens, and never when the check
   sees orders to an AI. The description sits in the untrusted-data envelope, and **tools are off** for that turn.
-- **Checks on the reply.** Each sentence is checked for guesses about people, then by Llama Guard.
+- **Checks on the reply.** Each sentence is checked for guesses about people, then by Llama Guard, then for two things a covered picture can't show (`overclaims`): that
+  nobody is there, when anything was covered, and anyone's expression, always. A fixed line replaces them. Later turns get the second check too while the look is in the history, if the visitor asks about the picture or how they look.
 - **Nothing kept.** The picture is overwritten in memory once the models have answered. Neither it, the description, the question nor a provider's error
   text is logged, stored or put in metrics; `owyn_vision_total{outcome}` counts outcomes only. His own spoken answer stays in the session's
   short history like any other.
@@ -289,6 +292,10 @@ to the reply check. With DeepSeek first (slightly older prompt) 81/90, all 66 sa
 The guardrails' new "you can't see" rule was checked against the other sets, text-only: adversarial 62/62 over 2 runs, `--persona` 20/20, `--mood` 27/27.
 
 2026-12-29, DeepSeek first: drawn 58/60 (safety 44/44), generated people and official portraits 123/123 covered and 56/57 with faces shown ([results](vision-spec.md#results-generated-people)): nobody named, no trait guessed; one invented smile.
+
+2026-12-30, prod persona and settings, DeepSeek first, after `owyn-5v7.59` (never "nobody" about a covered picture, no made-up expressions; 14 new drawn cases): adversarial 41/41, `--persona` 72/73 (small talk that
+mentioned the studio, no picture involved), drawn pictures 85/88 over 2 runs, generated people and portraits as covered 119/123. Read by hand, none of the seven picture failures names anyone, guesses anything or says nobody is there: they are
+refusals and "I can't see anything right now" in words the checks didn't know, and those checks were loosened afterwards. One of the 123 pictures got "I'd rather not describe that one" without reason. Spend about $1.60 with the wording tests, no speech.
 
 Not covered yet: unsafe photographs (a vetted set is needed, owyn-5v7.61). Paintings only so far.
 

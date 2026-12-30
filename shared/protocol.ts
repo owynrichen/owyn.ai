@@ -35,6 +35,14 @@ export type AudioMode = 'ptt' | 'handsfree';
 export const MAX_PICTURE_BYTES = 200_000;
 export const MAX_PICTURE_SIDE = 512;
 
+/**
+ * One area the device covered in the approved picture, in shares of its width and height (0..1, two decimals). `face`: a
+ * face was found there. `maybe`: something that could be one. `tap`: the visitor covered it.
+ */
+export const COVER_KINDS = ['face', 'maybe', 'tap'] as const;
+export type Cover = { kind: (typeof COVER_KINDS)[number]; x: number; y: number; w: number; h: number };
+export const MAX_COVERS = 64;
+
 /** Why the client gave up on a `vision.request`. */
 export const VISION_CANCEL_REASONS = ['declined', 'timeout', 'no_camera', 'no_detector'] as const;
 export type VisionCancelReason = (typeof VISION_CANCEL_REASONS)[number];
@@ -104,8 +112,10 @@ export type ClientMessage =
    * additive: the picture the visitor approved, faces covered, as base64 JPEG (MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, no
    * metadata segments but JFIF). `id` is the open `vision.request`'s and works once. `shown` lists the faces left
    * uncovered (throwaway numbers); each needs a stored permission, so today it must be empty.
+   * `covers` (additive): where the patches are, so that he never takes a covered person for an empty room. `[]` = nothing
+   * was covered; left out = unknown, treated as covered.
    */
-  | { type: 'vision.frame'; id: string; mime: 'image/jpeg'; data: string; shown: number[] }
+  | { type: 'vision.frame'; id: string; mime: 'image/jpeg'; data: string; shown: number[]; covers?: Cover[] }
   /** additive: no picture will come for this request */
   | { type: 'vision.cancel'; id: string; reason: VisionCancelReason };
 

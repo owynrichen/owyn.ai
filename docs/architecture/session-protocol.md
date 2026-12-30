@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -26,7 +26,7 @@ JSON text frames carry messages; binary frames carry audio.
 | C -> S | `scene.failed` | Additive: the room asked for by `ui.command scene` couldn't be shown. Taken once, within 90 s; he says so. |
 | C -> S | `report.context {context}` | Additive: the page's technical details for the [report being told to him](problem-reports.md#by-voice), in answer to `report.status open`. Taken once per draft, checked against `REPORT_CONTEXT`; ignored without a draft. |
 | C -> S | `vision.ask` | Additive: the "Show Owyn" button. The same as saying "What do you see?". |
-| C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown}` | Additive: the approved picture as base64, for the open request. `shown` lists uncovered faces and must be `[]` until permissions exist. |
+| C -> S | `vision.frame {id, mime: 'image/jpeg', data, shown, covers?}` | Additive: the approved picture as base64, for the open request. `shown` lists uncovered faces and must be `[]` until permissions exist. `covers` (additive, at most 64): the areas covered, `{kind: 'face' \| 'maybe' \| 'tap', x, y, w, h}` in shares of the picture. `[]` = nothing covered; left out = unknown, treated as covered; anything malformed refuses the picture. |
 | C -> S | `vision.cancel {id, reason}` | Additive: no picture will come: `declined`, `timeout`, `no_camera` or `no_detector`. For the last two he says a fixed line; otherwise nothing. |
 | S -> C | `vision.request {id, expiresMs}` | Additive: ask the visitor for one picture; `turn.end` follows. Random id, single use, one open at a time (a new one replaces it). |
 | S -> C | `vision.status {id, state}` | Additive: `received` (being looked at), `deleted` (gone from memory), `refused` (never looked at). |
@@ -270,13 +270,13 @@ sequenceDiagram
   C->>S: "What do you see?" (voice, text or vision.ask)
   S->>S: closed phrase list, limits, spend state
   S-->>C: vision.request, turn.end
-  C->>S: vision.frame (approved, faces covered)
+  C->>S: vision.frame (approved, faces covered, where the covers are)
   S->>S: id, permission, JPEG structure, limits
   S-->>C: vision.status received, turn.slow vision
   par
     S->>P: picture
   and
-    S->>D: picture + fixed prompt
+    S->>D: picture + fixed prompt + how much is covered
   end
   S->>S: clean and moderate the description, wipe the picture
   S-->>C: vision.status deleted
@@ -285,8 +285,10 @@ sequenceDiagram
 ```
 
 - `server/src/vision/`: `phrases.ts` (which whole utterances ask for a look), `jpeg.ts` (structure check, nothing is decoded),
-  `look.ts` (both models, one fallback, time limits, the fixed lines), `description.ts` (schema and word checks).
+  `covers.ts` (what the device covered, in our own words), `look.ts` (both models, one fallback, time limits, the fixed lines), `description.ts` (schema and word checks).
 - Adapters in `server/src/engines/`: `openai-vision.ts` (Workers AI, or a model of our own) and `workers-ai-clef.ts` (the picture check).
+- With anything covered the count is never exact and never "nobody" ([why and how](vision-spec.md#telling-him-what-was-covered)). While the look is in the history, later turns get the
+  `## later` section of `config/vision.md`.
 - The request and the picture each count as a turn. A frame that arrives while another turn runs is refused.
 - A fixed line (`TurnContext.say`) goes through the engine like a reply, without the LLM.
 
