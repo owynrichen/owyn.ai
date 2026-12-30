@@ -19,7 +19,7 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-29 |
-| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-29 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-30 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-29 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-29 |
 | [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2026-12-29 |
@@ -49,7 +49,7 @@ date.
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-29 |
 | [../art/cloth.md](../art/cloth.md) | Cloth for the whole wardrobe: ways compared, garment by garment, what is built (on by default, frame-time guard), cost | 2026-12-29 |
 | [../art/body-rig-comparison.md](../art/body-rig-comparison.md) | Open bodies, rigs and clips (Quaternius, ActionForge, Mesh2Motion, Mixamo, Rigify, VRM) against ours: licences, bones, weights, what was fixed | 2026-12-28 |
-| [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-29 |
+| [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-30 |
 | [../art/mirror-capture.md](../art/mirror-capture.md) | Mirror mode: reference capture (Live Link Face), the comparison tool and its results | 2026-12-29 |
 | [../art/face-capture-plan.md](../art/face-capture-plan.md) | What Owyn's first face capture is good for, and which recordings to make next | 2026-12-29 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |

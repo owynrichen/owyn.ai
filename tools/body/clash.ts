@@ -36,6 +36,11 @@ export class Skin {
 
   /** how far `p` is out of the surface, mm (inside: below nothing); null when it is nowhere near */
   height(p: V, reach = REACH): number | null {
+    return this.near(p, reach)?.height ?? null;
+  }
+
+  /** `height`, and the point of the mesh it is measured from */
+  near(p: V, reach = REACH): { height: number; i: number } | null {
     const [x, y, z] = this.cell(p), rings = Math.ceil(reach / this.size);
     let best = -1, d = reach * reach;
     for (let r = 0; r <= rings; r++) {
@@ -49,7 +54,7 @@ export class Skin {
         }
       }
     }
-    return best < 0 ? null : dot(sub(p, this.mesh.P[best]!), this.out[best]!);
+    return best < 0 ? null : { height: dot(sub(p, this.mesh.P[best]!), this.out[best]!), i: best };
   }
 }
 

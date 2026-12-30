@@ -118,6 +118,8 @@ type Plan = { gesture: Gesture; hand: 'left' | 'right' | 'both'; from: number; u
 const LEAD = 0.42;
 /** s the hands stay up after the last phrase with a gesture */
 const HOLD = 0.45;
+/** a free elbow (Key.follow): how much of the clip's way it takes, and how far it drifts by itself */
+const CLIPS_ELBOW = 0.35, DRIFTS = 0.3;
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -257,6 +259,8 @@ export class Gestures {
     if (speaking && input.clip && !input.reduced)
       [left, right] = [left, right].map((h, i) => {
         if (held[i]) return h;
+        // (a hand whose elbow follows stays where it is laid: the clip moves only that)
+        if (h.follow) return h;
         const w = THREE.MathUtils.smoothstep(noise(this.time * 0.55, 51 + 7 * i), -0.55, 0.15), a = flat(h), b = flat(input.clip![i]!);
         return unflat(a.map((v, k) => mix(v, b[k]!, w)), 0);
       }) as [HandPose, HandPose];
@@ -298,7 +302,17 @@ export class Gestures {
       return loose ? unflat(flat(input.clip[i]!).map((v, n) => mix(loose[n]!, v, k)), 0) : input.clip[i]!;
     }
     const k = rest === 'clip' ? REST.hang[i]! : rest;
-    return { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, stays: STAYS[k.on ?? 'chest'], ...(k.elbow && { elbow: k.elbow, leant: 1 }), ...SHAPES[k.shape] };
+    const hand: HandPose = { at: [...k.at], point: [...k.point], palm: [...k.palm], flare: k.flare, stays: STAYS[k.on ?? 'chest'], ...(k.elbow && { elbow: k.elbow, leant: 1 }), ...SHAPES[k.shape] };
+    return k.follow ? { ...hand, follow: k.follow, pole: this.loose(k.flare, i, input) } : hand;
+  }
+
+  /** the way a free elbow points: the pose's, some of the clip's, and never quite still */
+  private loose(flare: number, i: number, input: GestureInput): V {
+    const own = unit(poleOf(flare)), clip = input.clip?.[i]!.pole;
+    const pole = clip ? (own.map((v, n) => mix(v, clip[n]!, CLIPS_ELBOW)) as V) : own;
+    if (input.reduced) return pole;
+    const drift = (seed: number) => DRIFTS * noise(this.time * 0.4, seed + 5 * i);
+    return [pole[0] + drift(61), pole[1], pole[2] + drift(62)];
   }
 
   /** Advances by dt and returns the pose to show. */
@@ -345,11 +359,11 @@ export function restPose(kind: keyof typeof REST): ArmsPose {
   return g.update(0, { state: 'idle', speech: null, reduced: true });
 }
 
-const N = 34;
-// at(3) point(3) palm(3) curls(15) spread(1), the elbow's way(3), stays(2), where it leans(3) and how much(1)
-const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, ...unit(h.pole ?? poleOf(h.flare)), ...(h.stays ?? [0, 0]), ...(h.elbow ?? [h.at[0] + 60, h.at[1], h.at[2] - 230]), h.elbow ? (h.leant ?? 1) : 0];
+const N = 35;
+// at(3) point(3) palm(3) curls(15) spread(1), the elbow's way(3), stays(2), where it leans(3) and how much(1), follow(1)
+const flat = (h: HandPose) => [...h.at, ...h.point, ...h.palm, ...h.curl.flat(), h.spread, ...unit(h.pole ?? poleOf(h.flare)), ...(h.stays ?? [0, 0]), ...(h.elbow ?? [h.at[0] + 60, h.at[1], h.at[2] - 230]), h.elbow ? (h.leant ?? 1) : 0, h.follow ?? 0];
 const unit = (v: V): V => v.map((x) => x / (Math.hypot(...v) || 1)) as V;
 const unflat = (p: number[], i: number): HandPose => ({
   at: p.slice(i, i + 3) as V, point: p.slice(i + 3, i + 6) as V, palm: p.slice(i + 6, i + 9) as V,
-  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, pole: p.slice(i + 25, i + 28) as V, stays: [p[i + 28]!, p[i + 29]!], elbow: p.slice(i + 30, i + 33) as V, leant: p[i + 33]!,
+  curl: [0, 1, 2, 3, 4].map((f) => p.slice(i + 9 + 3 * f, i + 12 + 3 * f)), spread: p[i + 24]!, pole: p.slice(i + 25, i + 28) as V, stays: [p[i + 28]!, p[i + 29]!], elbow: p.slice(i + 30, i + 33) as V, leant: p[i + 33]!, follow: p[i + 34]!,
 });

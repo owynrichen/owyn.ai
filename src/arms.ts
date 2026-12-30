@@ -39,7 +39,7 @@ export type ShapeName = keyof typeof SHAPES;
  */
 export type HandPose = { at: V; point: V; palm: V; curl: number[][]; spread: number; /** how far the elbow is held out from his side */ flare?: number;
   /** or which way it points from the line between shoulder and wrist */ pole?: V; /** or where it rests, as far as `leant` (0..1) */ elbow?: V; leant?: number;
-  /** how much the hand stays with the set (a chair, a table) and with his hips (a pocket) rather than with his chest, 0..1 */ stays?: [number, number] };
+  /** how much the hand stays with the set (a chair, a table) and with his hips (a pocket) rather than with his chest, 0..1 */ stays?: [number, number]; /** how much the elbow goes its own way though the hand stays with the set, 0..1 */ follow?: number };
 export type ArmsPose = { left: HandPose; right: HandPose; /** shoulders lifted, 0..1 */ shrug: number;
   /** his left and right shoulder raised and brought forward besides, radians (src/torso.ts) */ lift?: [number, number]; fwd?: [number, number];
   /** how a clip holds each collarbone (src/motion.ts) */ clavicles?: [THREE.Quaternion, THREE.Quaternion]; /** 0..1 on a stressed syllable */ accent?: number };
@@ -164,7 +164,8 @@ export function anchored(pose: ArmsPose, chest: THREE.Matrix4, hips: THREE.Matri
       for (const [k, m] of [[set, back], [hip, withHips]] as const) if (k) q.addScaledVector(direction ? p.clone().transformDirection(m).multiplyScalar(p.length()) : p.clone().applyMatrix4(m), k);
       return [q.x * side, q.y, q.z];
     };
-    return { ...h, at: place(h.at, false), point: place(h.point, true), palm: place(h.palm, true), ...(h.pole && { pole: place(h.pole, true) }), ...(h.elbow && { elbow: place(h.elbow, false) }) };
+    const own = (v: V) => place(v, true).map((x, k) => x + (v[k]! - x) * (h.follow ?? 0)) as V;
+    return { ...h, at: place(h.at, false), point: place(h.point, true), palm: place(h.palm, true), ...(h.pole && { pole: own(h.pole) }), ...(h.elbow && { elbow: place(h.elbow, false) }) };
   };
   return { ...pose, left: one(pose.left, 1), right: one(pose.right, -1) };
 }

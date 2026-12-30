@@ -8,7 +8,7 @@ vi.mock('three', async (load) => {
   return { ...(await load<object>()), WebGLRenderer: fake.FakeRenderer, PMREMGenerator: fake.FakePMREM };
 });
 
-import { deepest, fine, jump, part, Skin } from '../../tools/body/clash';
+import { fine, jump, part, Skin } from '../../tools/body/clash';
 import type { V } from '../../tools/wardrobe/fit';
 import { clip } from '../../tools/wardrobe/geo';
 import { through } from '../../tools/wardrobe/through';
@@ -25,6 +25,8 @@ afterAll(() => {
 
 /** face mm one leg may press into the other (cloth and flesh give), and share of a garment's front that may have something in front of it */
 const PRESS = 12, SHOWS = 0.01;
+/** face mm one thigh may press into the other where a knee lies over a knee: flesh gives a good deal there, a shin or a foot doesn't */
+const THIGHS = 40;
 /** below this much of the hip joint the legs are apart */
 const HIP = 170;
 /** the clown's trousers are two balloons wide: they meet, and nobody minds */
@@ -33,14 +35,24 @@ const BAGGY = new Set(['circus']);
 const LOWER = /trousers|chinos|jeans|breeches|shoes|boots|sneakers/;
 const dist = (a: V, b: V) => Math.hypot(...a.map((v, k) => v - b[k]!));
 
-/** how deep one leg is in the other, mm */
+/** how deep one leg is in the other, mm: thigh in thigh, and anything with a shin or a foot in it */
 function legs() {
   const all = s.skinned((_, group) => LOWER.test(group));
   const [l, r] = (['L', 'R'] as const).map((side) => {
     const hip = s.joint(`thigh${side}`);
     return part(all, (i) => all.bones[i]!.endsWith(side) && dist(all.P[i]!, hip) > HIP);
   }) as [ReturnType<typeof part>, ReturnType<typeof part>];
-  return Math.max(...([[l, r], [r, l]] as const).map(([a, b]) => deepest([...new Set(a.F.flat())].map((i) => a.P[i]!), new Skin(b))));
+  const most = { thighs: 0, other: 0 };
+  for (const [a, b] of [[l, r], [r, l]] as const) {
+    const skin = new Skin(b);
+    for (const i of new Set(a.F.flat())) {
+      const at = skin.near(a.P[i]!);
+      if (!at) continue;
+      const k = all.bones[i]!.startsWith('thigh') && all.bones[at.i]!.startsWith('thigh') ? 'thighs' : 'other';
+      most[k] = Math.max(most[k], -at.height);
+    }
+  }
+  return most;
 }
 
 /** the most of what hangs over the belt that belt, buckle or waistband comes through. (Sitting, only belt and buckle: a raised thigh is in front of the hem, as it should be.) */
@@ -83,7 +95,11 @@ describe('scene poses through time', { timeout: 240_000 }, () => {
     for (let i = 0; i < 6; i++) {
       if (i === 4) s.talk(3);
       s.run(5, follow, 60);
-      if (!BAGGY.has(scene)) expect(legs(), `leg in leg, ${i}`).toBeLessThan(PRESS);
+      if (!BAGGY.has(scene)) {
+        const { thighs, other } = legs();
+        expect(other, `leg in leg, ${i}`).toBeLessThan(PRESS);
+        expect(thighs, `thigh in thigh, ${i}`).toBeLessThan(scene === 'study' ? THIGHS : PRESS);
+      }
       expect(waist(POSE_DEFS[scene]!.seated), `waist through what covers it, ${i}`).toBeLessThan(SHOWS);
     }
     for (const [j, path] of Object.entries(paths)) expect(jump(path), `${j} jumps`).toBeLessThan(10);

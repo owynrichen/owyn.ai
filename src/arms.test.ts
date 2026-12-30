@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { ArmRig, clear, FINGERS, SHAPES, stretched, Trunk, twistOf, type ArmsPose, type V } from './arms';
+import { anchored, ArmRig, clear, FINGERS, SHAPES, stretched, Trunk, twistOf, type ArmsPose, type V } from './arms';
 import { POSES, REST } from './gesture';
 import { bone as rigName } from './rig';
 
@@ -187,5 +187,16 @@ describe('arm rig, read back', () => {
     const settled = rig().rig.solve(inside)[0]!.wrist.z;
     expect(first).toBeLessThan(settled - 20);
     expect(last).toBeCloseTo(settled, 0);
+  });
+});
+
+describe('a hand on the set with a free elbow', () => {
+  it('keeps its place while the elbow goes with the chest', () => {
+    const hand = { at: [100, -600, 100] as V, point: [0, 0, 1] as V, palm: [0, -1, 0] as V, pole: [1, 0, 0] as V, curl: [], spread: 0, stays: [1, 0] as [number, number] };
+    const chest = new THREE.Matrix4().makeRotationY(0.5), still = new THREE.Matrix4();
+    const [fixed, free] = [0, 1].map((follow) => anchored({ left: { ...hand, follow }, right: hand, shrug: 0 }, chest, still).left);
+    expect(free!.at).toEqual(fixed!.at);
+    expect(free!.pole).toEqual([1, 0, 0]);
+    expect(fixed!.pole![0]).toBeCloseTo(Math.cos(0.5));
   });
 });

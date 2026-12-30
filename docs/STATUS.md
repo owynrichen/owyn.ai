@@ -34,7 +34,7 @@ and under-eyes, owyn-259).
   Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
   Prop fixes from his 2026-12-28 notes (owyn-wkk.68: palette grip, throne, brush, contact points) wait in owyn-1yz; poses v2 (owyn-wkk.67, on `main`): Quaternius's clips under every scene, crossed legs and resting forearms in the study, the lean on the
   wing, the king's weight on his throne; before/after videos in `owyn.ai-assets/review/poses-v2/`, reviewed (owyn-4is).
-  His notes are answered (owyn-wkk.69: clipping belts and legs, the trembling arm, relaxed hands, a [check](art/scene-poses.md#checks) for all of it); before/after in `owyn.ai-assets/review/poses-v2-fixes/`, waiting for Owyn.
+  His notes are answered (owyn-wkk.69: clipping belts and legs, the trembling arm, relaxed hands, a [check](art/scene-poses.md#checks) for all of it); before/after in `owyn.ai-assets/review/poses-v2-fixes/`, reviewed (owyn-0qa): default, hangar, bridge and royal approved; study legs lowered and the studio's right arm relaxed (owyn-wkk.73), before/after in `review/poses-v3/`, waiting for Owyn.
 - Cloth (owyn-wkk.70, [cloth](art/cloth.md)): approved (owyn-3zp) and now on by default on the high and middle tiers, with a frame-time
   guard; every hem, the scarf ends and tie, and sitting (owyn-0y7, owyn-3j6). Clips in `owyn.ai-assets/review/cloth-hems-seated/`, waiting for
   Owyn; no phone timed yet (owyn-55k).

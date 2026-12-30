@@ -9,7 +9,7 @@ import type { MotionDef } from './motion';
  * a hand's place, said for his left hand (x outward, face mm from the eyes); the right mirrors it. With a `contact`, a named place
  * on a prop (src/props.ts), `at` is counted from there, and the elbow rests on the one `lean` names, `leanOff` away.
  */
-export type Key = { at: V; contact?: string; lean?: string; leanOff?: V; /** where the elbow rests, once the props stand (`placed`) */ elbow?: V; point: V; palm: V; shape: ShapeName; flare: number; /** what the hand stays with as he moves: the set, his hips, half with them (hanging); else his chest */ on?: 'set' | 'hips' | 'loose' };
+export type Key = { at: V; contact?: string; lean?: string; leanOff?: V; /** where the elbow rests, once the props stand (`placed`) */ elbow?: V; point: V; palm: V; shape: ShapeName; flare: number; /** 0..1: its elbow is not fixed with the hand but goes with his chest, the clip and a little drift of its own */ follow?: number; /** what the hand stays with as he moves: the set, his hips, half with them (hanging); else his chest */ on?: 'set' | 'hips' | 'loose' };
 /** a foot against where it stands at rest: metres out from the middle, forward, lifted; degrees turned out; radians of heel */
 export type FootDef = { out?: number; fwd?: number; turn?: number; lift?: number; heel?: number; /** in the air: degrees toes down, and where the knee points (out, up, forward) */ toe?: number; knee?: [number, number, number] };
 

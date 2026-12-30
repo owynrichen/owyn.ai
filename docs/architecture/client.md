@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -583,7 +583,7 @@ same in every pose.
 | `eye` | metres from the floor to the eyes where he isn't standing: the floor, set and shadows come up to him. With `seated`, the hems of shirts, jackets and the state coat's skirts go with the trousers where they lie on them, else with his thighs ([hems](../art/wardrobe.md#below-the-waist); `bust` leaves them) |
 | `listen` | degrees he leans forward while the visitor talks |
 | `lift` | metres he stands above the set's floor, on a dais among the props (royal): the set is that much lower and `full` shows more below his feet |
-| `rests` | pairs of hand places (the file's `hands`, or `clip`: as the clip has that hand), changed every 18-43 s; a place with a `contact` is counted from that point of a prop, and its elbow rests on the one `lean` names (`placed`); a place's `on` says what the hand stays with: the `set`, his `hips`, `loose`, else his chest |
+| `rests` | pairs of hand places (the file's `hands`, or `clip`: as the clip has that hand), changed every 18-43 s; a place with a `contact` is counted from that point of a prop, and its elbow rests on the one `lean` names (`placed`); a place's `on` says what the hand stays with: the `set`, his `hips`, `loose`, else his chest; with `follow` (0..1) the hand keeps its place but its elbow goes with his chest, takes some of the clip's elbow and drifts a little (the hand on the thigh in the music studio) |
 | `held` | hands no gesture takes |
 | `gesture` | size of the gestures |
 | `props`, `rub` | contact props (`src/props.ts`, mostly built from code: the bridge's drum with its fire, the royal throne, its dais and regalia (`src/regalia.ts`) and dog (`src/dog.ts`), the study's armchair, the music studio's stool and desk, the painter's easel, and his plane; the plane, the dog and the desk's mixing console are loaded from `public/scenes/props/`); a prop with `hand` follows that hand's joints (the brush runs through the closed hand, the palette is fitted under the thumb and over the fingers) and its `grip` holds those fingers curled through any gesture; props name [contact points](../art/scene-poses.md#props-and-contact-points-as-built-owyn-wkk68) for the pose, sharp on the pose's floor, shown wider than `bust` (the plane, which was part of the set, in `bust` too); `rub` warms his hands, only while they are together (`rubbed`) |

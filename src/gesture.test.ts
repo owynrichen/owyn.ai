@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Viseme } from '../shared/protocol';
+import type { V } from './arms';
 import { cue, Gestures, phrases, sentences, syllables, type GestureInput } from './gesture';
 
 /** a track of phrases, each of `n` syllables 0.2 s apart (every second one stressed), with pauses between */
@@ -112,5 +113,30 @@ describe('gestures', () => {
       if ([0.9, 2.5, 4].some((at) => Math.abs(t - at) < 1 / 120)) counts.push(curled());
     });
     expect(counts).toEqual([1, 2, 3]);
+  });
+});
+
+describe('a free elbow (Key.follow)', () => {
+  const thigh = { at: [146, -645, 82] as V, point: [0, 0, 1] as V, palm: [0, -1, 0] as V, shape: 'lay' as const, flare: 1.3, follow: 0.85, on: 'set' as const };
+  const clipHand = { at: [200, -300, 200] as V, point: [1, 0, 0] as V, palm: [0, 1, 0] as V, pole: [0, 0, -1] as V, curl: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], spread: 0 };
+
+  it('stays where it is laid while the elbow takes some of the clip and drifts', () => {
+    const g = new Gestures(seeded());
+    g.setStyle({ rests: [[thigh, thigh]] });
+    const clip: [typeof clipHand, typeof clipHand] = [clipHand, clipHand];
+    const poles: number[] = [];
+    const speech = { track: track(1), t: 100 };
+    const last = run(g, () => ({ state: 'speaking', speech, clip }), 8, () => poles.push(g.update(0, { state: 'speaking', speech, clip }).left.pole![0]));
+    expect(last.left.at).toEqual([expect.closeTo(146, 0), expect.closeTo(-645, 0), expect.closeTo(82, 0)]);
+    expect(last.left.follow).toBeCloseTo(0.85);
+    expect(Math.max(...poles) - Math.min(...poles)).toBeGreaterThan(0.05);
+  });
+
+  it('holds still with reduced motion, on the pose alone or with the clip', () => {
+    const g = new Gestures(seeded());
+    g.setStyle({ rests: [[thigh, thigh]] });
+    const alone = g.update(0, { state: 'idle', speech: null, reduced: true }).left.pole!;
+    const clipped = g.update(1, { state: 'idle', speech: null, reduced: true, clip: [clipHand, clipHand] }).left.pole!;
+    expect(clipped[2]).toBeLessThan(alone[2]);
   });
 });

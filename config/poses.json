@@ -72,7 +72,7 @@
       "flare": 0.5,
       "on": "set"
     },
-    "knee": { "at": [146, -645, 82], "point": [0.13, -0.47, 1], "palm": [-0.1, -1, -0.78], "shape": "lay", "flare": 1.3, "on": "set" },
+    "knee": { "at": [140, -599, 35], "point": [0.13, -0.47, 1], "palm": [-0.1, -1, -0.78], "shape": "lay", "flare": 1.7, "follow": 0.85, "on": "set" },
     "dab": { "at": [300, -455, 190], "point": [0.35, 0.3, 0.85], "palm": [-0.75, -0.5, 0.3], "shape": "pinch", "flare": 1.5, "on": "set" }
   },
   "poses": {
@@ -143,13 +143,13 @@
       "sway": 1.2,
       "gesture": 0.85,
       "feet": [
-        { "out": -0.095, "fwd": 0.76, "turn": 4, "knee": [-0.416, 1, 0.6] },
-        { "out": -0.344, "fwd": 0.495, "lift": 0.252, "turn": -8, "toe": 20, "knee": [-0.177, 0.806, 0.082] }
+        {"out": -0.129, "fwd": 0.77, "turn": 4, "knee": [-0.012, 0.033, 0.398]},
+        {"out": -0.4, "fwd": 0.628, "lift": 0.254, "turn": -8, "toe": 20, "knee": [-0.311, 0.208, 0.182]}
       ],
       "rests": [["chair-arm", "chair-arm-r"], ["lap", "lap-under"], ["chair-arm", "clip"], ["steeple", "steeple"], ["chair-arm", "chair-arm-r"]],
       "props": [{ "id": "armchair", "at": [0, 0] }],
       "seated": true,
-      "hips": { "pitch": -14, "roll": -3.8 }
+      "hips": {"pitch": -14, "roll": -4.6, "turn": -4.1}
     },
     "musicstudio": {
       "label": "perched on a stool by the mixing desk",

@@ -1,6 +1,6 @@
 # Scene poses and props: options
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-30
 
 Options for owyn-wkk.63. Owyn approved the recommended pose per room (owyn-ed9, 2026-12-28); they are being built in the
 order below. **Built:** the [pose system](../architecture/client.md#scene-poses-srcposets-configposesjson), all seven, each awaiting Owyn's review. Contact props are code (`src/props.ts`, `src/regalia.ts`) and a few downloaded models (`public/scenes/props/`); the far drum and throne were taken out of
@@ -67,8 +67,8 @@ Every pose stands on Quaternius's clips ([motion from clips](../architecture/cli
 | --- | --- | --- |
 | default | trunk, arms, feet | clasped hands and a hand at the pocket as other rests |
 | circus | trunk, livelier (`size` 2.2) | showman's feet, fists on the hips, open arms, bounce |
-| study | trunk, the talking hands | reclined against the back, right leg crossed over the left, both forearms on the armrests, fingers hanging over their ends (`drape`) |
-| musicstudio | trunk slumped, the talking hand | leaning on the heel of the hand on the desk's rest, fingers let down over its edge (`edge`), the other laid along his thigh (`lay`) |
+| study | trunk, the talking hands | reclined against the back, right knee over the left with the foot hanging (hips tipped and turned a little), both forearms on the armrests, fingers hanging over their ends (`drape`) |
+| musicstudio | trunk slumped, the talking hand | leaning on the heel of the hand on the desk's rest, fingers let down over its edge (`edge`), the other laid along his thigh (`lay`), its elbow bent and free (`follow`) |
 | hangar | trunk, the free arm | leaning back and to his left with the elbow on the wing, ankles crossed, the front foot on its toes |
 | royal | trunk | leaning onto the hand on the throne's knob, the other fist on his hip, one foot forward |
 | bridge | trunk stooped | palms to the fire, short of the drum; rubbing them near his chest, only when they are together |
@@ -83,7 +83,7 @@ and talking, with no browser (`src/test/stage.ts`; about 45 s in all). It fails 
 
 | Check | Limit |
 | --- | --- |
-| one leg is in the other (below the crotch) | 12 face mm: cloth and flesh give that much, and crossed legs do press. The clown's balloon trousers are exempt |
+| one leg is in the other (below the crotch) | 12 face mm: cloth and flesh give that much. Thigh into thigh in the study, where a knee lies over a knee, 40. The clown's balloon trousers are exempt |
 | belt, buckle or waistband comes through the shirt or jacket | 1 % of its front; sitting, belt and buckle only. Every belted outfit is also run standing and on the stool |
 | a resting hand (study, music studio) hovers over its place or sinks into it | 6 face mm |
 | a wrist or elbow jumps from one frame to the next | 10 face mm |
