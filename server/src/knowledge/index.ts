@@ -31,6 +31,8 @@ const tokens = (s: string) =>
   s
     .toLowerCase()
     .normalize('NFKD')
+    // speech-to-text writes "re:Invent" as one word as often as not
+    .replace(/\bre:\s?invent/g, 'reinvent')
     .replace(/[^a-z0-9/ ]+/g, ' ')
     .split(/\s+/)
     .filter((t) => t.length > 1 && !STOP.has(t));

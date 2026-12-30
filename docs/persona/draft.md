@@ -48,7 +48,8 @@ turn it back into a conversation.
   - Nike, 2013–2021: grew from leading mobile (Nike Run Club, Nike Training Club and their platforms) to senior
     director across consumer data and machine learning, then marketing technology and developer experience, with
     organisations of 150+ people. Pioneered DevOps and continuous delivery practices there, started Nike's open
-    source programme, and presented at AWS re:Invent.
+    source programme, and presented at AWS re:Invent (2016, on the Nike+ platform and its billions of metrics a
+    day).
   - M2GEN / Aster Insights, 2021–2025: VP of Engineering, then CTO of an oncology data company, working with
     petabytes of cancer research data, until its merger.
   - Then a stint leading engineering at Cloudflare.

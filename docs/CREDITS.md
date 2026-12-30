@@ -106,6 +106,7 @@ people's words, with the link in each file's header ([folder notice](../data/kno
 
 | File | From | Terms |
 | --- | --- | --- |
+| `reinvent-2016-nike-plus-metrics.md` | Summary of Owyn's talk with Thomas Lockney at AWS re:Invent 2016 (ARC311); [video](https://www.youtube.com/watch?v=-LiQCpPj8RM) by Amazon Web Services; captions read once in a browser | Reserved |
 | `portland-observer-2018.md` | A paragraph from the Portland Observer, 26 Dec 2018, via [Historic Oregon Newspapers](https://oregonnews.uoregon.edu/lccn/sn83025151/2018-12-26/ed-1/seq-15/ocr/) | Reserved |
 | `bandcamp-xennedys.md` | [The Xennedys' Bandcamp pages](https://thexennedys.bandcamp.com/music) | Reserved |
 | `discogs-posanegavybe.md` | A [Discogs release page](https://www.discogs.com/release/3298781) | Catalogue data: [CC0 1.0](https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use) |

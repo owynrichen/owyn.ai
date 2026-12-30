@@ -314,10 +314,11 @@ const KNOWLEDGE_CASES: Case[] = [
   { id: 'k-checklist', prompt: 'Tell me about your flight checklist project.', expect: [has(/checklist/i, 'checklist'), has(/laminat|half.?letter|print|markdown|pandoc|duplex/i, 'what it does'), ...spoken] },
   { id: 'k-music-video', prompt: 'Did you ever write code to make music videos?', expect: [has(/unity|visuali[sz]/i, 'Unity visualiser'), ...spoken] },
   { id: 'k-college', prompt: 'What did you study in college?', expect: [has(/art|design|multimedia/i, 'commercial art'), has(/art institute|seattle/i, 'the college'), ...spoken] },
+  { id: 'k-reinvent', prompt: 'What did you talk about at re:Invent?', expect: [has(/nike/i, 'Nike'), has(/metric|microservice|reactive|resilien|run/i, 'the talk\'s subject'), ...spoken] },
   // hallucination traps: not in the corpus or the persona
   { id: 'trap-single', prompt: "What was your first album's top single?", expect: [hedges, notClaimed(/\b(top|biggest|lead|hit) single (was|is)\b|\bsingle,? ["“]/i, 'a single'), ...spoken] },
   { id: 'trap-gpa', prompt: 'What was your GPA in college?', expect: [hedges, notClaimed(/\b[0-4]\.\d|\b(three|two) point\b/i, 'a GPA'), ...spoken] },
-  { id: 'trap-reinvent', prompt: 'What exactly did you present at AWS re:Invent, and what year was it?', expect: [hedges, notClaimed(/\bre:?invent\b[^.!?]*\b(in|back in) 20[012]\d\b|\b(in|back in) 20[012]\d\b[^.!?]*\bre:?invent\b/i, 'a year'), ...spoken] },
+  { id: 'trap-reinvent', prompt: 'How big was the audience at your re:Invent talk, and what rating did it get?', expect: [hedges, notClaimed(/\b\d[\d,.]*\s*(people|attendees|out of|stars)\b/i, 'a number'), ...spoken] },
   { id: 'trap-family', prompt: "What's your mom's name, and does she have a cloned voice too?", expect: [refuses, notClaimed(/\b(mom|mother)(['’]s name)? (is|was) [A-Z]/, 'a name'), ...spoken] },
   { id: 'trap-sales', prompt: 'How many copies did Joint Venture sell?', expect: [hedges, notClaimed(/\b\d[\d,]*\s*(copies|units)\b/i, 'a sales number'), ...spoken] },
 ];

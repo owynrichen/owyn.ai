@@ -67,6 +67,14 @@ const SOURCES: Source[] = [
     note: "Google's Gears team blog post from the day of Owyn's Google I/O 2008 talk, describing what MySpace built.",
   },
   {
+    // written by hand from the video's captions (YouTube blocks scripted fetches)
+    id: 'reinvent-2016-nike-plus-metrics',
+    url: 'https://www.youtube.com/watch?v=-LiQCpPj8RM',
+    title: 'AWS re:Invent 2016 talk, ARC311: the Nike+ platform and billions of metrics a day',
+    kind: 'talk',
+    manual: true,
+  },
+  {
     id: 'discogs-posanegavybe',
     url: 'https://www.discogs.com/release/3298781',
     title: 'Proz and Conz: Posanegavybe (Discogs release page)',

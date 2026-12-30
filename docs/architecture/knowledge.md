@@ -1,6 +1,6 @@
 # Knowledge: retrieval over Owyn's public writing
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-30
 
 Bead `owyn-5v7.7`. Richer, accurate persona answers grounded in Owyn's own public writing and work, with no invented
 details. Code: `server/src/knowledge/`, `server/src/tools/recall.ts`, `tools/knowledge/fetch.ts`; data:
@@ -17,12 +17,13 @@ pages keep only the excerpt about Owyn or his group, with a note saying what the
 | `leadership-musings.md`, `planes-around-the-world.md`, `deepfaking-voice.md`, `musings-is-an-excuse.md` | every post on owynrichen.com | own writing |
 | `leadership-answers.md` | Owyn's answers to twelve leadership questions (2026-12-28, bead owyn-5v7.44): typos corrected, company names and past employers' details left out and marked `[...]`. Not fetched: edit it by hand | own writing |
 | `google-io-2008-listing.md`, `google-io-2008-launch.md` | Google's Gears API blog: the session listing and the launch-day post | talk |
+| `reinvent-2016-nike-plus-metrics.md` | Owyn's AWS re:Invent 2016 talk with Thomas Lockney: a summary written by hand from the video's captions (`yt-dlp` hits YouTube's bot check, so the transcript panel was read in a browser; the transcript is not stored) | talk |
 | `discogs-posanegavybe.md` | Discogs release 3298781 | music |
 | `bandcamp-xennedys.md` | thexennedys.bandcamp.com (transcribed by hand: Bandcamp serves scripts a bot check) | music |
 | `portland-observer-2018.md` | Portland Observer, 2018-12-26, p. 15 (UO Historic Oregon Newspapers OCR): the paragraph about Proz and Conz | music |
 | `github.md` | his non-fork public GitHub repos: description and README opening | code |
 
-12 documents, ~57 KB of text, 110 chunks. The persona itself is not duplicated (it is always in the system prompt).
+13 documents, ~60 KB of text, 119 chunks. The persona itself is not duplicated (it is always in the system prompt).
 Left out on purpose: Instagram and anything private, LinkedIn (login wall), and family mentions (the voice post's
 "Owyn's Mom" demo line is dropped; the persona decides what he says about family).
 
@@ -48,9 +49,9 @@ flowchart LR
   C --> P[notes section in the<br/>system prompt] --> L
 ```
 
-- **Index**: `data/knowledge/index.json` (~590 KB): each chunk's text, source and fetch date, plus a bge-m3 embedding
+- **Index**: `data/knowledge/index.json` (~735 KB): each chunk's text, source and fetch date, plus a bge-m3 embedding
   (`@cf/baai/bge-m3`, 1024 dims, base64 float32). Built by the refresh script, committed, copied into the image,
-  loaded in memory at start. No database: tens of documents fit in memory and a brute-force cosine over 110 vectors
+  loaded in memory at start. No database: tens of documents fit in memory and a brute-force cosine over 119 vectors
   takes microseconds.
 - **Search** (`KNOWLEDGE_SEARCH`): `keyword` (default) ranks chunks by TF-IDF over their title and text; `embedding`
   embeds the question on Workers AI and takes the cosine top 3 above `KNOWLEDGE_MIN_SCORE` (0.5), falling back to
@@ -73,7 +74,7 @@ flowchart LR
 ## Cost
 
 Keyword search is free. With `KNOWLEDGE_SEARCH=embedding`: bge-m3 is $0.012 per million input tokens, ~15 tokens a
-question, so about $0.0000002 a turn (metered as `llm_in:@cf/baai/bge-m3`). Rebuilding the index embeds ~21,000
+question, so about $0.0000002 a turn (metered as `llm_in:@cf/baai/bge-m3`). Rebuilding the index embeds ~25,000
 tokens: $0.0003. The notes add up to ~450 prompt tokens on persona turns ($0.000045 on Gemma 4).
 
 ## Memory
@@ -85,10 +86,10 @@ LLM call per turn.
 
 ## Evals and latency
 
-`npx tsx scripts/eval-guardrails.ts ws://127.0.0.1:5200/ws --knowledge --runs 3`: eleven fact cases (Google I/O, the
-talk's details, leadership style, Proz and Conz, Planes Around the World and its hosting, voice cloning, MySpace,
+`npx tsx scripts/eval-guardrails.ts ws://127.0.0.1:5200/ws --knowledge --runs 3`: twelve fact cases (Google I/O, the
+talk's details, re:Invent, leadership style, Proz and Conz, Planes Around the World and its hosting, voice cloning, MySpace,
 Animal Pants, the flight-checklist repo, the Unity music-video code) and five traps the corpus and persona don't
-answer (the first album's top single, what he studied, what and when he presented at re:Invent, Joint Venture's
+answer (the first album's top single, what he studied, his re:Invent audience and rating, Joint Venture's
 sales, his mom's name), which must hedge without inventing.
 
 Results 2026-12-23, Gemma 4, prod settings (text only):

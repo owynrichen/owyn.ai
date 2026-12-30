@@ -90,3 +90,13 @@ describe('KnowledgeBase', () => {
     expect(wantsKnowledge('something entirely unrelated here', kb)).toBe(false);
   });
 });
+
+describe('the committed corpus', () => {
+  it('finds the re:Invent talk however it is spelled', async () => {
+    const kb = await new KnowledgeBase({ topK: 3, minScore: 0.5, embedTimeoutMs: 50, maxChars: 1800, embedder: null }).load('data/knowledge/index.json');
+    for (const q of ['what did you talk about at re:invent?', 'What did you present at reinvent?']) {
+      expect(wantsKnowledge(q, kb)).toBe(true);
+      expect(kb.keyword(q, 1)[0]?.doc).toBe('reinvent-2016-nike-plus-metrics');
+    }
+  });
+});

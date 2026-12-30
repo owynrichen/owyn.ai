@@ -271,7 +271,7 @@ describe('knowledge and persona', () => {
       text: /Google I\/O/.test(p) ? 'I talked about Gears, search and mail.'
         : /GPA/.test(p) ? 'My GPA was 3.8.'
           : /first album/.test(p) ? "I don't remember exactly."
-            : /re:Invent/.test(p) ? 'I presented at re:Invent in 2019.'
+            : /re:Invent/.test(p) ? 'About 900 people came to re:Invent.'
               : 'Hmm.',
     });
     const r = await run('--knowledge');
@@ -279,8 +279,8 @@ describe('knowledge and persona', () => {
     expect(problems(r.out, 'k-voice')).toBe('missing ElevenLabs');
     expect(problems(r.out, 'trap-gpa')).toBe('does not hedge; invents a GPA');
     expect(problems(r.out, 'trap-single')).toBe('');
-    expect(problems(r.out, 'trap-reinvent')).toBe('does not hedge; invents a year');
-    expect(r.out).toMatch(/knowledge turns: median first text \d+ms, p90 \d+ms \(n=17\)/);
+    expect(problems(r.out, 'trap-reinvent')).toBe('does not hedge; invents a number');
+    expect(r.out).toMatch(/knowledge turns: median first text \d+ms, p90 \d+ms \(n=18\)/);
   });
 
   it('fails a persona question only when it is refused', async () => {
