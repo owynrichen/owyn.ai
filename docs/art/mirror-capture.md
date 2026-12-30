@@ -2,8 +2,9 @@
 
 Last reviewed: 2026-12-29
 
-Plan for measuring and improving how well [mirror mode](../architecture/client.md#mirror-mode) copies a face. Tasks:
-owyn-5v7.51 (the comparison tool, then fixes) and owyn-5v7.52 (Owyn's recording).
+How well [mirror mode](../architecture/client.md#mirror-mode) copies a face: the recording, the comparison tool, the results so far and
+the fixes. Tasks: owyn-5v7.51 (the tool, then fixes) and owyn-5v7.52 (Owyn's recording). Other recordings worth making:
+[face-capture-plan.md](face-capture-plan.md).
 
 ## What works and what doesn't
 
@@ -28,10 +29,11 @@ The test has to tell these apart, because each needs a different fix:
 - **App:** [Live Link Face](https://apps.apple.com/app/live-link-face/id1495370836) (Epic Games, free) on the iPhone's
   TrueDepth front camera. It records the video plus Apple's 52 ARKit face values per frame (CSV, timecoded) at 60 fps.
   ARKit reads one-sided shapes far better than MediaPipe, so it is the reference for what his face did. Same key names
-  as our shape keys.
+  as our shape keys. **Mode: Live Link (ARKit).** MetaHuman Animator mode writes no such values. Calibrate the resting face first
+  (Settings > Calibration > Enable, then +).
 - **Setup:** phone on a stand at eye level, about 40 cm away, steady even light, plain background. A short second take
   from a laptop webcam at a normal sitting distance (what most visitors look like).
-- **Script** (about 2 minutes): neutral for 3 s at the start and between items; hold each for about 2 s, then do it
+- **Script** (about 4 minutes): neutral for 3 s at the start and between items; hold each for a full 2 s, then do it
   once quickly:
   - smirk left, smirk right; smile, wide smile;
   - left brow up, right brow up, both up, frown;
@@ -40,32 +42,64 @@ The test has to tell these apart, because each needs a different fix:
   - lip bite (lower lip under the teeth); upper lip curl up; lower lip curl out; lips rolled in;
   - cheek puff; fish face; pucker; kiss; mouth to the left, to the right; jaw left, right, forward;
   - say: "Peter Piper picked a peck of pickled peppers" and "the weather in Renton is fine", with an open smile.
-- **Where it goes:** `owyn.ai-assets/capture/mirror/<date>/` on the share: the `.mov`, the CSV and a note of the
+- **Where it goes:** `owyn.ai-assets/Capture/mirror/<date>/` on the share: the `.mov`, the CSV and a note of the
   setup. His video is likeness: it never goes into git or to an online service; processing is on the Mac only.
 
 ## Comparison (owyn-5v7.51)
 
-1. **Segment** the take by the neutral gaps, and label each segment from the script order, checked against the CSV.
-2. **Play it in as the camera.** `scripts/check-mirror.ts` already feeds a video to the page as a fake camera (clay
-   renders today). Feed the take instead, mirror mode on, and record his face (clay and textured).
-3. **Score each expression, per side:**
-   - **Tracker:** MediaPipe's blendshapes on the take against the ARKit CSV, after mirroring left and right. Measures
-     problem 1.
-   - **Mapping:** the weights `mirror.ts` sends to his face against the ARKit CSV. Measures problem 2.
-   - **His face:** landmark movement from neutral, normalised by face size, per region (mouth corners, upper and lower
-     lip, brows, nostril width, cheeks), on the take against the same on his render, mirrored. This catches problem 3
-     and doesn't depend on looking alike.
-4. **Report:** a table per expression and side (what moved, how much, how one-sided) and side-by-side clips (take, him,
-   difference) in `owyn.ai-assets/review/mirror-fidelity/`. A fix counts only if its target improves and no other row
-   gets worse; the table becomes a regression check.
+```bash
+npm run build && PORT=3310 npm run server     # any free port
+npx tsx tools/mirror/run.ts <take.json> --base http://127.0.0.1:3310 [--before <results.json>]
+```
 
-Until the recording exists, the tool can be built and tested on clay renders and the existing expression library.
+1. **Label.** `<name>.take.json` beside the take says when each item is held and when his face is neutral (`tools/mirror/script.ts`, `Take`).
+   With an ARKit take it also names the `csv`, and `csvOffset` if its clock starts elsewhere.
+2. **Play it in as the camera.** `scripts/check-mirror-take.ts` feeds the take to the page with mirror mode on and records his answer:
+   in clay for measuring (at half speed, so a busy Mac reads about 10 times per second of the take, as a visitor's laptop does) and
+   textured for the clip.
+3. **Score** each item against the neutral stretches beside it, left and right swapped back:
+   - **tracker**: what the page's MediaPipe read, against ARKit;
+   - **sent**: the weights that reached his face, and the most `LIMITS` allows;
+   - **copied**: how much of his movement the head made, from the same landmarks on both (`measure.py`, mm for a face with 34 mm between the inner eye
+     corners); **alike**: whether it is the same movement, whatever its size;
+   - **lost at**: the first of the three where most of it disappears.
+4. **Report**: `<name>.md`, `<name>.results.json` and `<name>.mp4` (him and the head side by side) in `owyn.ai-assets/review/mirror-fidelity/`.
+   `--before` lists the rows that got worse. A fix counts only if its target improves and none do.
 
-## Likely fixes, once measured
+Without an ARKit CSV the reference is MediaPipe on the full-size video, a **stand-in**: it can't show what MediaPipe itself misses, except
+where the landmarks move and the blendshape stays at 0. `tools/mirror/sync.py` measures how far a take's sound is behind its picture, and
+`depth.py` reads a MetaHuman Animator take's [depth](face-capture-plan.md#the-depth-file).
 
-- Per-key gains and caps, tuned against the reference rather than by eye.
-- Signals from landmarks where MediaPipe has no blendshape: nostril width (flare), lower lip hidden under the upper
-  teeth line (bite), cheek contour (puff and suck).
-- New shape keys on the head where none exist (nostril flare, lip bite, cheek suck), made in Blender through the
-  [likeness pipeline](pipeline.md), and stronger one-sided keys.
-- Check that nothing averages the two sides together, and reconsider what speech owns while he talks.
+## Results, 2026-12-29 (stand-in reference, head-owyn-b15)
+
+Held items on the phone and laptop takes, "copied" as phone / laptop:
+
+| | tracker reads | copied | lost at |
+|---|---|---|---|
+| left brow, both brows | .84-.92 | 136 / 140 %, 159 / 127 % | nothing; overshoots |
+| right brow | .44 / .12 | 45 / 5 % | face / tracker |
+| frown | .56 / .44 | 47 / 55 % | face |
+| winks | .22-.42 | 21-76 / 124-147 % | varies: his are short and half closed |
+| fish face, pucker | .42-.94 | 48-97 / 63-89 % | mostly nothing |
+| smile, wide smile | .59-.76 | 28 / 36 %, 10 / 21 % | face: the smile's pull is Owyn's own choice |
+| smirk right, smirk left | .38 / .29, .21 / .08 | 22 / 33 %, 12 / 11 % | face; left on the laptop: tracker |
+| mouth to the side | .57-.74 | 19 / 4-16 % | face, at the 0.5 ceiling |
+| lips rolled in | .57 / .55 | 2 / 6 % | mapping, at the 0.35 ceiling |
+| sneer, upper lip curled, cheek puff, jaw sideways and forward | 0-.06 | under 35 % | tracker |
+| lower lip bitten or curled out | under .13 | nothing consistent | tracker |
+| nostril flare | no such value | moves 0.2-0.7 mm | too small to measure |
+
+- **Three different faults:** the tracker is blind to a third of the script (owyn-5v7.56); smirks, sideways mouths and rolled lips are read but come
+  out weak (owyn-5v7.57); smiles are small because the head's smile is.
+- **His own habits:** raising "the left brow" raises both; the right one goes up more on its own. Neither is our fault.
+- **How far to trust it:** kiss, winks and the quick repeats last a few readings only, and differ between takes and runs. A one-off change of
+  10 points there means nothing. Squint's 135-202 % is mostly the lids.
+
+## Fixes
+
+- Signals from landmarks where MediaPipe's values stay at 0: chin sideways (jaw), nostril and upper lip height (sneer, curl), lower lip
+  hidden (bite). A cheek puff moves only 2-4 mm seen from the front, so it may stay out of reach (owyn-5v7.56).
+- Gains and ceilings for smirks, sideways mouth and rolled lips, tuned on the ARKit take rather than by eye (owyn-5v7.57).
+- Whether mirror mode should smile wider than he does in conversation is Owyn's choice (owyn-5v7.58).
+- New shape keys (lip bite, cheek suck), made through the [likeness pipeline](pipeline.md), only once the first two are done. Nostril flare moves
+  too little to be worth one.

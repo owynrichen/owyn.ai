@@ -704,7 +704,8 @@ notice and red dot), and turning the camera off ends it. On a kiosk, voice works
   logged. The server only learns that the command was said.
 - **Check**: `npx tsx scripts/check-mirror.ts [url] [outDir]` plays clay renders of his own head to the page as its
   camera. MediaPipe reads little of one-sided mouth shapes on clay; the wink and the head turns show the mirroring.
-- **Next**: a reference capture and a three-way score (tracker, mapping, his face) for the mouth shapes it misses:
+- **How well it copies**: `tools/mirror/run.ts` plays a recorded take to the page and scores tracker, mapping and face for each expression.
+  Brows and puckers copy well, smirks and smiles weakly; sneers, cheek puffs and jaw moves aren't read at all:
   [mirror-capture.md](../art/mirror-capture.md).
 
 ## Camera look-at (`src/camera/`)

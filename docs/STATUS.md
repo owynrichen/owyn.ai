@@ -28,7 +28,8 @@ and under-eyes, owyn-259).
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;
   live. By voice (owyn-clh.14): "report a bug", a summary read back, and a yes; on `main`, not promoted.
 - Mirror mode (owyn-5v7.34, [mirror mode](architecture/client.md#mirror-mode)): "copy me" or `?mirror=1`; on `main`, not promoted. Clay demo
-  in `owyn.ai-assets/review/mirror-mode/`.
+  in `owyn.ai-assets/review/mirror-mode/`. Scored against Owyn's first face capture ([results](art/mirror-capture.md#results-2026-12-29-stand-in-reference-head-owyn-b15));
+  fixes wait for his ARKit take (owyn-5v7.52).
 - Scene poses (owyn-wkk.63, [scene poses](art/scene-poses.md)): the pose system, default, circus, bridge, royal, the seated study, music studio,
   Rembrandt and the hangar (leaning on the plane's wing), and life-size kiosk framing; each stage waits for Owyn's review.
   Prop fixes from his 2026-12-28 notes (owyn-wkk.68: palette grip, throne, brush, contact points) wait in owyn-1yz; poses v2 (owyn-wkk.67, on `main`): Quaternius's clips under every scene, crossed legs and resting forearms in the study, the lean on the

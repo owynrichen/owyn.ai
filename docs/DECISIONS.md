@@ -821,3 +821,10 @@ after four minutes.
 - **Closed jackets are closed rings:** an open cage let the overshirt, flight and field jackets gape where the mesh has no opening.
 - **The tie is held at both ends:** under a buttoned jacket, a free end would swing through the cloth over it.
 - **The mantle's hem is cut level** in the wardrobe build rather than hung as cloth; that stays on owyn-1hi.
+
+## 2026-12-29: measuring mirror mode against a recording (owyn-5v7.51, owyn-5v7.54)
+
+- **Movement is measured from the same landmarks on both faces**, not from blendshapes alone: MediaPipe reads 0 on expressions that move his face 5-20 mm.
+- **No tuning until the ARKit take exists.** With MediaPipe as its own reference, a better score could just be its mistakes copied more faithfully.
+- **Unreal isn't installed for the depth take:** ARKit mode gives the curves directly.
+- **A take's sound offset is measured before its timing is used:** the phone's was 89 ms.

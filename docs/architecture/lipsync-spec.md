@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -919,6 +919,32 @@ correlations are equal or lower (corners 0.52 / 0.56, upper lip 0.37 / 0.42). So
 **Still off.** The corners' errors are smaller but they move no further than before. "Judge" and the other ch/j/sh keep the upper lip 3 mm above his: the
 rule shows the teeth (4). Open vowels still don't widen ("five"). Big smiles reach a quarter of his width and lift, which is Owyn's
 choice of pull, and opening them costs the corners a little more. In the pause at 0:33 the mouth widens 4 mm (his 10) and the upper lip doesn't lift.
+
+### 5.8 Two sentences he hadn't read before (owyn-5v7.54)
+
+"Peter Piper picked a peck of pickled peppers" and "the weather in Renton is fine", said twice on 2026-12-29: phone (60 fps) and laptop (30 fps).
+Same method as 5.3, b15. The Renton line is new to the fit; the reading has a longer Peter Piper line. The phone's sound runs 89 ms behind its picture
+(`tools/mirror/sync.py`, from the bursts of eight p's; laptop 5 ms), so its audio was moved first. Any take needs that check before timing is read from it.
+
+| phone / laptop | rmse, mm | range, % of his | r |
+|---|---|---|---|
+| lip gap | 2.02 / 2.42 | 108 / 113 | 0.75 / 0.74 |
+| mouth width | 1.87 / 2.10 | 96 / 102 | 0.60 / 0.58 |
+| corners, height | 1.06 / 1.31 | 75 / 66 | 0.70 / 0.42 |
+| upper lip | 1.29 / 1.37 | 101 / 114 | 0.17 / 0.20 |
+| lower lip | 2.85 / 2.73 | 71 / 86 | 0.78 / 0.80 |
+| chin | 2.03 / 1.45 | 82 / 123 | 0.65 / 0.68 |
+
+- **It holds on new speech:** the lip gap, lower lip and chin follow him better than in the reading (r 0.60, 0.61, 0.48 in 5.7). Two short lines, so a hint and not proof.
+- **Timing:** within one frame (0-33 ms) for lip gap, width, lower lip and chin.
+- **p:** every closure is made. His lips stay shut about 170 ms; on the laptop take ours do for about 130.
+- **Jaw or lips:** his chin drops 0.4-0.5 mm per mm of opening, ours 0.45. **Sides:** even in both.
+- **Beside w and r** ("the weather", "in Renton") his lips stay almost shut, 0-1 mm on "the weather", where ours open 4-7: the largest error in both takes.
+  The phone's depth has his lips about 7 mm forward on w and 5 on r, ours 3.8 and 0.4 (scale uncertain; owyn-vwb.38).
+- **f and v:** his upper lip stays within about 1 mm of rest, ours rises 2.6-4 mm to show the teeth (4.2). Owyn decides by eye (owyn-vwb.39).
+- **Upper lip and brows** don't follow him (r under 0.35), as in the reading.
+
+What to record next, and why: [face-capture-plan.md](../art/face-capture-plan.md).
 
 ## 6. Steps (beads under owyn-vwb)
 
