@@ -82,10 +82,19 @@ describe('client wiring', () => {
     await p.click('#start-btn');
     await p.waitForSelector('#intro', { state: 'detached' });
     await p.keyboard.press('`');
+    // watched on every frame from before the reply: on a slow runner it can be over by the time the caption is seen
+    await p.evaluate(() => {
+      const w = window as any;
+      const watch = () => {
+        w.mouthMoved ||= Object.entries(w.__owynMouth()).some(([k, v]) => k !== 'viseme_sil' && (v as number) > 0.1);
+        requestAnimationFrame(watch);
+      };
+      watch();
+    });
     await p.fill('#user-input', 'hi there');
     await p.click('#ask-btn');
     await p.waitForFunction((reply) => document.getElementById('caption')!.textContent!.includes(reply), REPLY);
-    await p.waitForFunction(() => Object.entries((window as any).__owynMouth()).some(([k, v]) => k !== 'viseme_sil' && (v as number) > 0.1));
+    await p.waitForFunction(() => (window as any).mouthMoved);
     expect(mock.received).toContainEqual({ type: 'text.input', text: 'hi there' });
     await p.waitForFunction(() => (window as any).__owyn.state === 'idle', null, { timeout: 30_000 });
     expect(errors).toEqual([]);
