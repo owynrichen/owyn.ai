@@ -1028,6 +1028,8 @@ title, description and canonical address. The tags name `https://owyn.ai/` in fu
   ring), `turned` (no ring) and `monogram` (no likeness). Put `<dir>` on the share and copy the chosen files into
   `public/`. `--clay` renders untextured, to check the framing. The ones showing him are reserved likeness
   ([NOTICE](../../NOTICE)). Redo them after a visible change to the head.
+- **Link text** (Owyn, 2026-12-30): the shared card teases him ("because one wasn't enough... still-debated hairline") but
+  still ends "Not the real person"; the page description and the manifest stay plain, for search and the AI disclosure.
 - **Caching:** unversioned, so `max-age=300` like any old URL; services that unfurl links keep their own copy longer.
 - **Checked** (2026-12-30): Chrome reports no manifest or installability errors and no CSP messages
   (`default-src 'self'` covers the manifest); WebKit at iPhone size loads without errors. Not tried on a real phone.
