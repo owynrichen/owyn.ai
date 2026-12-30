@@ -23,12 +23,13 @@ def update(path: Path, tag: str, digest: str) -> None:
     if len(names) != 1:
         raise ValueError("expected exactly one application image")
     entry = names[0]
-    pattern = rb"(?m)^- digest: sha256:[0-9a-f]{64}\n  name: " + re.escape(IMAGE.encode()) + rb"\n  newTag: [A-Za-z0-9._-]+\n"
+    pattern = rb"(?m)^- digest: sha256:[0-9a-f]{64}\n  name: " + re.escape(IMAGE.encode()) + rb"\n  newTag: (?:\"[A-Za-z0-9._-]+\"|[A-Za-z0-9._-]+)\n"
     match = re.match(pattern, entry.group())
     if not match or re.search(rb"(?m)^(?!\s*(?:#|$))", entry.group()[match.end():]):
         raise ValueError("unexpected application image format")
 
-    replacement = f"- digest: {digest}\n  name: {IMAGE}\n  newTag: {tag}\n".encode()
+    # Quoted: an all-digit short sha would otherwise be a YAML number, which kustomize rejects.
+    replacement = f'- digest: {digest}\n  name: {IMAGE}\n  newTag: "{tag}"\n'.encode()
     start = section.start(1) + entry.start()
     end = start + match.end()
     updated = text[:start] + replacement + text[end:]

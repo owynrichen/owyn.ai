@@ -26,7 +26,7 @@ configMapGenerator:
 images:
 - digest: sha256:cf2f76265f327c36e0c22effb95059b86de8ca3dcbdcf02e18bd18ebdb6a1f9b
   name: ghcr.io/owynrichen/owyn.ai
-  newTag: 6369459
+  newTag: "6369459"
 - digest: sha256:034a54dcfd4799146f14708cfe076e714fa5fe0811f1c69762dbc1b780a71f59
   name: ghcr.io/owynrichen/owyn.ai-pocket-tts
   newTag: 2d8ed67

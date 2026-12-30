@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -90,7 +90,7 @@ Check with `curl -sI 'https://owyn.ai/<path>?v=<hash from /asset-manifest.json>'
 
 1. Push to `main` -> CI publishes the image.
 2. Actions -> **promote** -> Run workflow (tag = short sha; empty = main HEAD). After verifying that CI signed the digest,
-   `scripts/promote-image.py` updates only the app image's tag and digest in the prod kustomization, preserving all other
+   `scripts/promote-image.py` updates only the app image's tag (always quoted: an all-digit short sha would be a YAML number) and digest in the prod kustomization, preserving all other
    bytes. It rejects unexpected image layouts rather than rewriting the YAML; tests check repeated edits are idempotent.
    The workflow commits `deploy: owyn-ai <tag>` to `main` with `GITHUB_TOKEN`. Images built before signing was added
    can't be promoted; roll back to one by reverting its deploy commit. If `main` ever gets a branch ruleset, switch to a

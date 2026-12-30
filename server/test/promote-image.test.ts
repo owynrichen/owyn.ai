@@ -26,14 +26,22 @@ describe('promotion image edit', () => {
   it('changes only the app tag and digest and is idempotent', () => {
     const file = fixture();
     const expected = original.replace(
-      /(- digest: )sha256:[0-9a-f]{64}(\n  name: ghcr\.io\/owynrichen\/owyn\.ai\n  newTag: )[A-Za-z0-9._-]+/,
-      `$1${digest}$2${tag}`,
+      /(- digest: )sha256:[0-9a-f]{64}(\n  name: ghcr\.io\/owynrichen\/owyn\.ai\n  newTag: )"?[A-Za-z0-9._-]+"?/,
+      `$1${digest}$2"${tag}"`,
     );
     expect(expected).not.toBe(original);
     execFileSync('python3', [script, file, tag, digest]);
     expect(readFileSync(file, 'utf8')).toBe(expected);
     execFileSync('python3', [script, file, tag, digest]);
     expect(readFileSync(file, 'utf8')).toBe(expected);
+  });
+
+  it('quotes an all-digit tag so YAML keeps it a string', () => {
+    const file = fixture();
+    execFileSync('python3', [script, file, '6369459', digest]);
+    expect(readFileSync(file, 'utf8')).toContain('  newTag: "6369459"\n');
+    execFileSync('python3', [script, file, tag, digest]);
+    expect(readFileSync(file, 'utf8')).toContain(`  newTag: "${tag}"\n`);
   });
 
   it.each([
