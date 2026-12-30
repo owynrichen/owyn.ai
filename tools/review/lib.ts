@@ -202,22 +202,36 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') show(at - 1);
 });`;
 
-/** `realism`: show the realism job's own page (tools/realism/report.ts), which is rewritten without this one */
-export function render({ items, other }: ReturnType<typeof collect>, generated = new Date(), realism = false): string {
-  const pending = items.filter((i) => !i.done);
-  const done = items.filter((i) => i.done);
-  return `<!doctype html>
+const page = (title: string, body: string, generated: Date) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>owyn.ai review</title><style>${STYLE}</style></head><body>
-<h1>Waiting for review (${pending.length})</h1>
+<meta name="referrer" content="no-referrer"><title>${title}</title><style>${STYLE}</style></head><body>
+${body}
 <p class="muted">Generated ${generated.toISOString().slice(0, 16).replace('T', ' ')} UTC by <code>npm run review:index</code></p>
-<ul>${pending.map((i) => `<li><a href="#${esc(i.bead?.id ?? i.folders[0]!.name)}">${esc(i.title)}</a></li>`).join('')}</ul>
-${pending.map(itemHtml).join('\n')}
-${realism ? '<details open><summary>Realism suite (updated by the nightly job)</summary><iframe src="realism/index.html" title="Realism suite"></iframe></details>' : ''}
-<details><summary>Done (${done.length})</summary>${done.map(itemHtml).join('\n')}</details>
-<details><summary>Other folders, no review asked (${other.length})</summary>${other.map((f) => `<details><summary>${esc(f.name)}</summary><section>${folderHtml(f)}</section></details>`).join('\n')}</details>
 <div id="box" hidden><img alt=""><p></p></div>
 <script>${SCRIPT}</script>
 </body></html>
 `;
+
+/**
+ * index.html: only what waits for Owyn. Done items and folders with no review go to done.html, so the main page
+ * doesn't load their media. `realism`: show the realism job's own page (tools/realism/report.ts).
+ */
+export function render({ items }: ReturnType<typeof collect>, generated = new Date(), realism = false): string {
+  const pending = items.filter((i) => !i.done);
+  const done = items.length - pending.length;
+  return page('owyn.ai review', `<h1>Waiting for review (${pending.length})</h1>
+<ul>${pending.map((i) => `<li><a href="#${esc(i.bead?.id ?? i.folders[0]!.name)}">${esc(i.title)}</a></li>`).join('')}</ul>
+${pending.map(itemHtml).join('\n')}
+${realism ? '<details open><summary>Realism suite (updated by the nightly job)</summary><iframe src="realism/index.html" title="Realism suite"></iframe></details>' : ''}
+<p><a href="done.html">Done (${done}) and other folders</a></p>`, generated);
+}
+
+/** done.html: closed reviews, newest first, each collapsed so nothing loads until opened; then folders with no review. */
+export function renderDone({ items, other }: ReturnType<typeof collect>, generated = new Date()): string {
+  const done = items.filter((i) => i.done);
+  return page('owyn.ai review: done', `<h1>Done (${done.length})</h1>
+<p><a href="index.html">Back to what's waiting</a></p>
+${done.map((i) => `<details><summary>${esc(i.title)} <span class="muted">${i.bead ? esc(i.bead.id) : ''}: ${esc(i.done!)}</span></summary>${itemHtml(i)}</details>`).join('\n')}
+<h2>Other folders, no review asked (${other.length})</h2>
+${other.map((f) => `<details><summary>${esc(f.name)}</summary><section>${folderHtml(f)}</section></details>`).join('\n')}`, generated);
 }

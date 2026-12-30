@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { collect, render, type Bead } from './lib.ts';
+import { collect, render, renderDone, type Bead } from './lib.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'review-'));
 const put = (file: string, text = '') => {
@@ -39,5 +39,17 @@ describe('review index', () => {
     expect(html).toContain('New &#60;thing&#62;');
     expect(html).toContain('http://localhost:5173/?head=a');
     expect(html).not.toContain('example.com');
+  });
+
+  it('keeps done items and other folders off the main page, on done.html', () => {
+    const done = renderDone(found);
+    expect(html).not.toContain('old/o.png');
+    expect(html).not.toContain('stray/s.png');
+    expect(html).toContain('<a href="done.html">Done (1) and other folders</a>');
+    expect(done).toContain('Done (1)');
+    expect(done).toContain('Approved');
+    expect(done).toContain('old/o.png');
+    expect(done).toContain('stray/s.png');
+    expect(done).not.toContain('new/a-before.png');
   });
 });

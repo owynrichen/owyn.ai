@@ -22,6 +22,7 @@ describe('review:index', () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain('1 pending, 1 done');
     expect(fs.readFileSync(path.join(h.review, 'index.html'), 'utf8')).toContain('Waiting for review (1)');
+    expect(fs.readFileSync(path.join(h.review, 'done.html'), 'utf8')).toContain('Done (1)');
   });
 
   it('exits 1 when the folder is missing', async () => {

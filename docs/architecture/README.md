@@ -38,7 +38,7 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-28 |
+| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-30 |
 | [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM face research | 2026-12-28 |
 | [../art/plane.md](../art/plane.md) | The model of N563VW in the hangar room: sources, registration, rebuild | 2026-12-28 |
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-28 |

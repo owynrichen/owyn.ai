@@ -55,6 +55,6 @@ Any step that needs Owyn's eyes or ears (art or not) does all of this, then tell
    ```
 
    `*-before.*` / `*-after.*` names pair without `pairs`. Only `localhost` URLs are shown. No photos needed: a step with only URLs still gets a folder.
-3. `npm run review:index` (again after closing the bead, which moves the item to Done with the close reason).
+3. `npm run review:index` (again after closing the bead, which moves the item to `review/done.html` with the close reason).
 
 The generator reads file names, manifests and beads only. Never open the images or videos to write a manifest.
