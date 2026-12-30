@@ -876,3 +876,11 @@ after four minutes.
 - **The texts name the models and say that ElevenLabs keeps what he says aloud.** "Nothing is stored" would only be true of us. A test ties the names to the prod overlay.
 - **Proposed to Owyn: don't wait for Turnstile.** The limits and the spend cap bound the damage at about a dollar a day and "enough looking for today". The dashboard and a new alert show it (the alert needs the ntfy address, owyn-clh.7).
 - **Each limit is counted by name** instead of one `capped`, so the dashboard can tell a busy day from one keen visitor.
+## 2026-12-30: recognition on the web (Owyn; vision-spec section 7, K9 to K11)
+
+- First a "remember me" with no biometrics: the name the visitor gives stays in that browser (owyn-5v7.65). On a personal device it does
+  nearly everything face recognition would, with no biometric data.
+- Face recognition on owyn.ai, if wanted later, runs and stores templates on the visitor's device only: self-enrolment, one face in view,
+  measured only when asked; designed and off (owyn-5v7.66).
+- It isn't switched on without a legal check (owyn-5v7.28): processing on the device still counts under Washington's My Health My Data Act,
+  and BIPA, CUBI and the GDPR may apply.

@@ -578,7 +578,8 @@ poster 0.23 and the hostile sign 0.72 for "readable document", so that question 
 
 ## 7. Recognising enrolled people
 
-Installation only, off by default, and never on owyn.ai. Owyn's answers of 2026-12-26 are in section 16; rows marked "proposed" aren't his.
+Installation only, off by default. On owyn.ai: a "remember me" without biometrics, and later, at most, recognition that stays on the visitor's
+device ([On the web](#on-the-web-remember-me-and-on-device-recognition), K9 to K11). Owyn's answers of 2026-12-26 are in section 16; rows marked "proposed" aren't his.
 
 ### The problem to be honest about
 
@@ -747,6 +748,35 @@ harmful. When several people are in a picture, the name isn't tied to any of the
 
 The name and nothing else goes to the conversation, the same as if Sam had said it. If any language or voice service is online, it hears
 the name, and the consent form says so.
+
+### On the web: "remember me" and on-device recognition
+
+Owyn asked (2026-12-30) whether recognition could run on owyn.ai with the face data kept on the visitor's device only. It can be built,
+but on a personal phone or laptop it adds little: the browser can already remember a name without measuring anyone. Face recognition only
+helps on a device several people share, which is the installation. Decided, in this order (K9 to K11):
+
+1. **"Remember me", no biometrics** (`owyn-5v7.65`). "Remember me, I'm Sam" (said or typed), or a settings switch, keeps the name the
+   visitor gave in that browser's storage, nowhere else. On the next visit he greets them by it, and it goes to the conversation as if they
+   had said it. "Forget me", the settings panel or clearing site data removes it; it lapses after 12 months. No face, voice or device
+   fingerprint is used; nothing new reaches the server. Never on the kiosk, which many people share. The "Your data" text says so.
+2. **On-device face recognition, only if still wanted, off by default** (`owyn-5v7.66`). Designed now, built later, switched on only after
+   a legal check (3):
+   - **Enrol yourself only.** "Remember my face" plus a name, with one person in view; the template is made on the device from a few
+     frames, by the same kind of local models as covering.
+   - **Kept on the device.** In that browser's storage, encrypted with a WebCrypto key it can't export. Never sent to the server,
+     a provider or a log; the server can't tell it exists.
+   - **Measured only when asked.** "Do you know me?" from the visitor, then the check; refused if more than one face is in view, so
+     nobody else is measured. No passive checking, ever (K1).
+   - **A greeting, never a key**, worded as in [What he says](#what-he-says); only the name, never the score, goes to the conversation.
+   - **Forget**: by voice, in settings, by clearing site data, and after 12 months.
+   - **Thresholds and evals** as for the installation (`owyn-5v7.27`), run in the browser on phones.
+3. **A legal check before switching 2 on** (`owyn-5v7.28`, now required for this). On-device storage helps, since Owyn never holds the
+   data, but the page's code still does the measuring. Washington's My Health My Data Act counts biometric data as consumer health
+   data and "collect" includes processing; it needs separate consent and a published policy and gives people the right to sue. Illinois
+   (BIPA) and Texas (CUBI) have biometric laws too, and the GDPR treats face templates as special-category data. Owyn's "no lawyer" for
+   vision doesn't cover this.
+
+The installation keeps its own design above (K1 to K8): the templates there are on the machine because many people share it.
 
 ## 8. Abuse cases
 
@@ -1248,6 +1278,9 @@ delete records or stop removal requests from working.
 | K6 | Where are templates kept? | Cloudflare to start, ideally local later. Reverses the recommendation (section 7 has the design) |
 | K7 | How sure must he be? | "Four nines", 99.99%. The spec recommended ten times stricter without a pass; what it means per event is in section 7. Always asked as "Is that Sam?" |
 | K8 | Passes, or face recognition directly? | Face recognition directly, no passes |
+| K9 | Recognition on owyn.ai? (2026-12-30) | First a "remember me" that keeps only the given name in the browser, no biometrics |
+| K10 | Face recognition on the web, on the device only? (2026-12-30) | Designed, off by default, self-enrolment only, measured only when asked, one face in view |
+| K11 | Legal check? (2026-12-30) | Required before K10 is switched on (Washington's My Health My Data Act, BIPA, CUBI, GDPR) |
 
 **One thing to confirm:** his answer "yes, it covers both" came to us as being about K7. On the review page it stands next to the question whether "no lawyer" covers recognition too. Either way
 section 7 is unchanged. Advice stays a recommendation before anyone but Owyn is enrolled, above all for children (`owyn-5v7.28`), and holds nothing up.
