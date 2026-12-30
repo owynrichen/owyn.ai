@@ -42,6 +42,6 @@ describe('web app metadata', () => {
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image" />');
     expect(html).toContain('<link rel="canonical" href="https://owyn.ai/" />');
     expect(jpegSize('/og.jpg')).toBe('1200x630');
-    for (const [, text] of html.matchAll(/(?:og|twitter):description" content="([^"]+)"/g)) expect(text).toContain('AI likeness');
+    for (const [, text] of html.matchAll(/(?:og|twitter):description" content="([^"]+)"/g)) expect(text).toMatch(/\bAI\b.*[Nn]ot the real person/);
   });
 });
