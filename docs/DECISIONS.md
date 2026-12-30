@@ -842,3 +842,9 @@ after four minutes.
 - **A third version with only the found faces covered** separates what hiding faces costs (little) from what over-covering costs (most of the description). It is for comparing only and never sent.
 - **Hiding less (owyn-5v7.49) and not saying "nobody" (owyn-5v7.59) now block the web launch**, proposed to Owyn: 24% of counts right against the 90% the spec asks for.
 - **Old masters stand in for unsafe pictures.** Agents don't handle real ones; photographs need a vetted set he chooses (owyn-5v7.61).
+
+## 2026-12-30: crossed thighs may press into each other more than other leg parts (owyn-wkk.73)
+
+- **A knee lying over a knee needs the thighs to overlap** on this body (flesh doesn't flatten in skinning). Keeping the old 12 mm limit is what held the study's top knee far too high.
+- **So the pose check allows 40 face mm thigh into thigh, in the study only**; shins and feet keep 12.
+- **A resting hand can keep its place while its elbow stays free** (`follow` in `config/poses.json`), rather than pinning the whole arm to the set.
