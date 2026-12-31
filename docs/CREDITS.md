@@ -183,7 +183,7 @@ Looked at or read while building. No pixels, files or code from these are in the
   [Clothing Tool](https://dev.epicgames.com/documentation/unreal-engine/clothing-tool-in-unreal-engine) documentation. Compared, not used: three.js's
   [compute cloth example](https://threejs.org/examples/webgpu_compute_cloth.html) (MIT), [Rapier](https://rapier.rs) (Apache-2.0),
   [Jolt](https://github.com/jrouwe/JoltPhysics.js) (MIT), [ammo.js](https://github.com/kripken/ammo.js) (zlib).
-- **Style shaders** (proposed, not built; [spec](architecture/style-shaders.md#references-and-licences), with licences):
+- **Style shaders** (read for the plan and the build; [spec](architecture/style-shaders.md#references-and-licences), with licences):
   anisotropic Kuwahara filtering by [Kyprianidis, Kang and Döllner](https://www.kyprianidis.com/p/pg2009/) (2009; their
   GPL-3.0 code not used) and [with Semmo](https://www.kyprianidis.com/p/tpcg2010/) (2010); Maxime Heckel's
   [On Crafting Painterly Shaders](https://blog.maximeheckel.com/posts/on-crafting-painterly-shaders/); the

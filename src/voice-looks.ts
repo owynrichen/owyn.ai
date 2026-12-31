@@ -14,9 +14,11 @@ export type Held = {
   paint: boolean | null;
   wind: 'fan' | 'off' | null;
   framing: Framing | null;
+  /** a style id, or `off`; null: the setting's or the room's own */
+  style: string | null;
 };
 
-const nothing = (): Held => ({ wear: {}, hair: 0, beard: 0, honk: null, paint: null, wind: null, framing: null });
+const nothing = (): Held => ({ wear: {}, hair: 0, beard: 0, honk: null, paint: null, wind: null, framing: null, style: null });
 /** narrowest first; life size is as wide as he gets */
 const FRAMINGS: readonly Framing[] = ['bust', 'waist', 'knees', 'full'];
 /** the clown's own strengths (config/wardrobe.json) */
@@ -47,6 +49,7 @@ export class VoiceLooks {
     if (typeof change.honk === 'boolean') h.honk = change.honk;
     if (change.paint !== undefined) h.paint = change.paint;
     if (change.wind) h.wind = change.wind;
+    if (change.style) h.style = change.style;
     if (change.framing === 'full') h.framing = 'full';
     else if (change.framing) {
       const at = now.framing === 'life' ? FRAMINGS.length - 1 : FRAMINGS.indexOf(now.framing);

@@ -49,6 +49,7 @@ vi.mock('../avatar', () => ({
       thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
       curtain: { cover: vi.fn(async (swap: () => unknown) => swap()) }, dressed: vi.fn(async () => {}), preloadWear: vi.fn(async () => {}),
       mirror: { on: false, feed: vi.fn() }, facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
+      styleHost: vi.fn(() => ({ renderer: {}, tier: () => 'high', fps: () => 60, reducedMotion: () => false, mask: vi.fn(), onDrawn: vi.fn(), holdTier: vi.fn() })),
     };
     return h.avatar;
   }),
@@ -1404,6 +1405,23 @@ describe('rooms and outfits by voice', () => {
     change({ room: 'default' });
     await tick();
     expect(outfit().outfit).toBe('tshirt');
+  });
+
+  it('paints the painting rooms, and a style asked for wins until reset', async () => {
+    await begin('?mic=off');
+    change({ room: 'rembrandt' });
+    await tick();
+    expect(h.session.sent.at(-1)).toMatchObject({ scene: 'rembrandt', style: 'oil' });
+    change({ style: 'off' });
+    await tick();
+    expect(h.session.sent.at(-1)).not.toHaveProperty('style');
+    change({ room: 'study' });
+    change({ style: 'oil' });
+    await tick();
+    expect(h.session.sent.at(-1)).toMatchObject({ scene: 'study', style: 'oil' });
+    change({ reset: true });
+    await tick();
+    expect(h.session.sent.at(-1)).not.toHaveProperty('style');
   });
 
   it('a room that does not load leaves things as they were, and says so', async () => {

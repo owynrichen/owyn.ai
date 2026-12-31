@@ -8,6 +8,7 @@ import wardrobe from '../config/wardrobe.json' with { type: 'json' };
 import { commandNorm, saidForms } from './command-registry.ts';
 import { BEARD_STEPS, clampLevel, HAIR_STEPS, maxLevel, type Steps } from './looks.ts';
 import type { SceneChange } from './protocol.ts';
+import { STYLE_IDS, STYLE_LINES, STYLE_NEXT_PHRASES, STYLE_OFF_PHRASES, STYLES } from './styles.ts';
 
 type Slot = keyof NonNullable<SceneChange['wear']>;
 type Entry = { name?: string; names?: string[]; bare?: string[]; line?: string };
@@ -46,8 +47,13 @@ type Fun = { id: string; phrases: string[]; line: string; change: Omit<SceneChan
 const FUN = new Map<string, Fun>();
 for (const f of cfg.fun as Fun[]) for (const p of f.phrases) FUN.set(commandNorm(p), f);
 
+const STYLE_NAMES = new Map<string, string>();
+for (const id of STYLE_IDS) for (const p of STYLES[id]!.phrases) STYLE_NAMES.set(commandNorm(p), id);
+
+const styleCommand = (id: string): SceneCommand => ({ id: 'style', change: { style: id }, say: STYLES[id]?.line ?? STYLE_LINES.off });
+
 /** what the page last reported, or what was last asked of it */
-export type SceneState = { outfit?: string; scene?: string; hair?: number; beard?: number };
+export type SceneState = { outfit?: string; scene?: string; hair?: number; beard?: number; style?: string };
 
 export type SceneCommand = {
   id: string;
@@ -110,6 +116,10 @@ export function matchScene(text: string, now: SceneState = {}, random: () => num
   for (const said of saidForms(text)) {
     const fun = FUN.get(said);
     if (fun) return funCommand(fun, now);
+    const style = STYLE_NAMES.get(said);
+    if (style) return styleCommand(style);
+    if (is(STYLE_OFF_PHRASES, said)) return styleCommand('off');
+    if (is(STYLE_NEXT_PHRASES, said)) return styleCommand(nextOf(STYLE_IDS, now.style));
     const outfits = Object.keys(wardrobe.outfit);
     const surprise = is(cfg.surprise, said);
     if (surprise || is(cfg.nextOutfit, said)) {

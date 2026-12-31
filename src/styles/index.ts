@@ -1,0 +1,31 @@
+// The style stack's passes, one file a style: fetched when a style is first asked for (src/style-control.ts).
+import type * as THREE from 'three';
+import type { Tier } from '../skin';
+import type { Level, StyleMask } from '../style-control';
+import { oil } from './oil';
+
+export type StyleFrame = {
+  /** 0: the plain picture, 1: the style */
+  mix: number;
+  level: Level;
+  tier: Tier;
+  mask: StyleMask;
+  brush?: number;
+  /** seconds, for styles that move */
+  time: number;
+  /** reduced motion: nothing moves by itself */
+  still: boolean;
+};
+
+export type StylePass = {
+  /** draws over what is on the canvas */
+  render(frame: StyleFrame): void;
+  dispose(): void;
+};
+
+const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer) => Promise<StylePass>> = { oil };
+
+export function createStyle(id: string, renderer: THREE.WebGLRenderer): Promise<StylePass> {
+  const make = STYLE_PASSES[id];
+  return make ? make(renderer) : Promise.reject(new Error(`no such style: ${id}`));
+}

@@ -170,6 +170,13 @@
       "requires": ["scenes"]
     },
     {
+      "id": "style",
+      "group": "looks",
+      "phrases": [],
+      "description": "a style over the whole picture (listed from config/styles.json)",
+      "requires": ["scenes"]
+    },
+    {
       "id": "reset",
       "group": "looks",
       "phrases": ["back to normal", "reset your hair", "reset your beard"],

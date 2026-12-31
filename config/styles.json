@@ -1,0 +1,14 @@
+{
+  "lines": { "off": "Back to the plain picture.", "slow": "That style was too much for this device, so I've put the plain picture back." },
+  "off": ["normal style", "no style", "plain style", "stop painting", "no more painting", "turn off the style", "style off", "stop the style"],
+  "next": ["next style", "another style", "change style", "change the style", "different style", "try another style"],
+  "styles": {
+    "oil": {
+      "label": "Rembrandt oil",
+      "line": "Hold still, I'm painting.",
+      "phrases": ["paint me like Rembrandt", "oil painting", "paint me", "Rembrandt style", "paint me in oils", "make it an oil painting", "make it a painting", "paint yourself like Rembrandt"],
+      "rooms": ["rembrandt", "royal"],
+      "moves": false
+    }
+  }
+}

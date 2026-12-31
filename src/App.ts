@@ -15,6 +15,8 @@ import { Honker } from './honk';
 import { HelpCard } from './help-card';
 import { MORPH_S } from './morph';
 import { VoiceLooks } from './voice-looks';
+import { StyleControl } from './style-control';
+import { effectiveStyle, STYLE_LINES } from '../shared/styles';
 import { availableCommands } from '../shared/command-registry';
 import { SETTING, type NumberDef } from './settings/registry';
 import type { SceneDebug } from './scenedebug';
@@ -161,6 +163,10 @@ export function initApp(root: HTMLElement) {
     screenHeight: store.num('screenheight') ?? undefined,
     cloth: store.bool('cloth') === true,
   });
+  // the style over the picture (src/style-control.ts): voice, then the setting, then the room's own
+  const styles = new StyleControl(avatar.styleHost(), () => toast(ui, STYLE_LINES.slow, 6000));
+  const styleNow = () => effectiveStyle(voiced.held.style, store.str('style'), room);
+  const showStyle = () => styles.show(styleNow(), { strength: store.num('stylestrength') ?? 1, guard: store.bool('styleguard') !== false });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
   const layers = (outfit: string) => voiced.layers(chooseLayers(Object.fromEntries(LAYER_KEYS.map((k) => [k, store.num(k)])), outfit, room));
@@ -169,6 +175,7 @@ export function initApp(root: HTMLElement) {
     avatar.setWear(w);
     avatar.setStance(poseFor(room, store.str('pose')));
     avatar.setLayers(layers(w.outfit));
+    showStyle();
     reportScene();
   };
   dress();
@@ -179,6 +186,8 @@ export function initApp(root: HTMLElement) {
   for (const k of SLOTS) store.on(k, () => (delete voiced.held.wear[k], dress()));
   for (const k of LAYER_KEYS) store.on(k, () => ((k === 'facepaint' || k === 'rednose') && voiced.release('paint'), dress()));
   store.on('pose', dress);
+  store.on('style', () => (voiced.release('style'), styles.retry(), dress()));
+  for (const k of ['stylestrength', 'styleguard']) store.on(k, showStyle);
   store.on('screenheight', (v) => avatar.setScreenHeight(typeof v === 'number' ? v : 144));
   // the clown horn (src/honk.ts): with the clown outfit unless the setting says otherwise, and never when muted
   const honker = new Honker();
@@ -432,10 +441,10 @@ export function initApp(root: HTMLElement) {
   // what he wears and the room he's in, for the server (ids only): on every new session and whenever one changes
   let reported = '';
   reportScene = (newSession) => {
-    const { hair, beard } = voiced.held;
-    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}), ...(hair ? { hair } : {}), ...(beard ? { beard } : {}) };
+    const { hair, beard } = voiced.held, style = styleNow();
+    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(style ? { style } : {}), ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}), ...(hair ? { hair } : {}), ...(beard ? { beard } : {}) };
     // the plain T-shirt and no room is what the server assumes anyway
-    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !msg.jokes && !msg.drunk && !hair && !beard) || (!newSession && JSON.stringify(msg) === reported)) return;
+    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !style && !msg.jokes && !msg.drunk && !hair && !beard) || (!newSession && JSON.stringify(msg) === reported)) return;
     reported = JSON.stringify(msg);
     session.send(msg);
   };
@@ -957,6 +966,8 @@ export function initApp(root: HTMLElement) {
     voiced.take(change, { wear: wear(), paint: layers(wear().outfit).facepaint, framing: framingOf(framingAsked()) });
     if (change.framing) avatar.setFraming(framingOf(framingAsked()));
     if (change.wind) applyWind();
+    // asking for a style again gives a slow device another go at it
+    if (change.style) styles.retry();
     if (change.face) avatar.expressions.fire(change.face);
     if (change.honk === 'now' && player.context) {
       honkNow = true;
@@ -1043,6 +1054,7 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
   if (debug) Object.assign(window, { __owynGestures: avatar.gestures, __owynStance: avatar.setStance, __owynContacts: avatar.contacts, __owynCloths: avatar.cloths }); // tools/body/gestures.ts, contacts.ts, scripts/check-cloth.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
+  if (debug) Object.assign(window, { __owynStyles: styles }); // scripts/check-style.ts
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv, __owynMirror: avatar.mirror }); // checks inject face boxes, bench the env
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
 

@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME 
 for (const scene of scenes) {
   const page = await browser.newPage({ viewport: { width: 700, height: 1000 } });
   page.on('pageerror', (e) => console.log(scene, String(e).slice(0, 300)));
-  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&tier=high&framing=full&scene=${scene}`);
+  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&style=off&tier=high&framing=full&scene=${scene}`);
   await page.waitForFunction(() => /body on/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 90000 }).catch(async () => console.log(await page.evaluate(() => document.querySelector('.debug')?.textContent?.slice(0, 1500))));
   await page.waitForTimeout(4000);
   const found = await page.evaluate(() => (window as unknown as { __owynContacts(): { contacts: Record<string, { at: number[]; normal: number[] }>; joints: Record<string, number[]> } }).__owynContacts());

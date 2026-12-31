@@ -34,6 +34,11 @@ export class FakeRenderer {
   getDrawingBufferSize(v: THREE.Vector2) {
     return v.set(this.size[0]!, this.size[1]!);
   }
+  copies = 0;
+  copyFramebufferToTexture() {
+    this.copies++;
+  }
+  async compileAsync() {}
   setAnimationLoop(fn: () => void) {
     this.loop = fn;
   }

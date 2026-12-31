@@ -174,6 +174,18 @@ describe('rooms and outfits by voice', () => {
     expect(s.logs.join('\n')).not.toContain('hangar');
   });
 
+  it('paints by voice, and counts "next style" from what the page shows', async () => {
+    s = await startServer({ TURNS_PER_MINUTE: '30' }, createFakes());
+    const c = await s.session(scenes);
+    const got = await c.turn('paint me like Rembrandt');
+    expect(change(got)).toEqual([{ style: 'oil' }]);
+    expect(said(got)).toBe("Hold still, I'm painting.");
+    expect(change(await c.turn('normal style'))).toEqual([{ style: 'off' }]);
+    c.send({ type: 'scene', outfit: 'suit', style: 'oil' });
+    expect(change(await c.turn('next style'))).toHaveLength(1);
+    expect(change(await c.turn('back to normal'))).toEqual([{ reset: true }]);
+  });
+
   it('says so once when the room could not be shown', async () => {
     const fakes = createFakes();
     s = await startServer({}, fakes);

@@ -1192,8 +1192,8 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           // his line about it is already said that way; the page reports it again
           if (scene.change.drunk !== undefined) around = { ...around, drunk: scene.change.drunk };
           // so a second "grow your hair" counts from here before the page has reported
-          const { hair, beard, reset, wear } = scene.change;
-          around = { ...around, ...(hair !== undefined ? { hair } : {}), ...(beard !== undefined ? { beard } : {}), ...(wear?.outfit ? { outfit: wear.outfit } : {}), ...(reset ? { hair: 0, beard: 0, drunk: false } : {}) };
+          const { hair, beard, reset, wear, style } = scene.change;
+          around = { ...around, ...(hair !== undefined ? { hair } : {}), ...(beard !== undefined ? { beard } : {}), ...(wear?.outfit ? { outfit: wear.outfit } : {}), ...(style ? { style: style === 'off' ? undefined : style } : {}), ...(reset ? { hair: 0, beard: 0, drunk: false, style: undefined } : {}) };
           send({ type: 'ui.command', command: 'scene', change: scene.change });
         }
         return answer({ say: scene.say });

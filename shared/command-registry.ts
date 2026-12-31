@@ -2,6 +2,7 @@
 // whole utterance asks for one. The server matches (never the LLM); the About panel lists the same file.
 import registry from '../config/commands.json' with { type: 'json' };
 import { normalizePhrase } from './commands.ts';
+import { STYLE_IDS, STYLE_OFF_PHRASES, STYLES } from './styles.ts';
 
 export type CommandContext = {
   /** the device has a camera API */
@@ -23,7 +24,11 @@ export type CommandContext = {
 
 export type Command = { id: string; group: string; phrases: string[]; description: string; requires: string[]; example?: string; /** said in the spoken help */ spoken?: string };
 
-export const COMMANDS: Command[] = registry.commands;
+/** the style entry's phrases and description come from the style registry, so a new style is listed by itself */
+const styled = (c: Command): Command =>
+  c.id !== 'style' ? c : { ...c, phrases: [STYLES[STYLE_IDS[0]!]!.phrases[0]!, STYLE_OFF_PHRASES[0]!], description: `paints the whole picture: ${STYLE_IDS.map((id) => STYLES[id]!.label).join(', ')}; or plain again` };
+
+export const COMMANDS: Command[] = registry.commands.map(styled);
 export const COMMAND_LINES = registry.lines;
 
 export function availableCommands(ctx: CommandContext): Command[] {

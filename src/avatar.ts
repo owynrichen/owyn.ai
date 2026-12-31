@@ -10,6 +10,7 @@ import { placed, PoseLife, rubbed, HANDS as POSE_HANDS, UPRIGHT, type PoseDef } 
 import { asset } from './assets';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
+import type { StyleHost, StyleMask } from './style-control';
 import { rigOf, type Rig, type VisemeWeights } from './lipsync';
 import { faceRig, smileOf } from './facerig';
 import { Mirror } from './camera/mirror';
@@ -1349,6 +1350,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   let frameHook: ((dt: number) => void) | null = null;
+  // the style stack (src/style-control.ts): drawn over the finished picture, and holds the tier while it steps itself down
+  let afterDraw: ((dt: number) => void) | null = null;
+  let tierHeld = () => false;
+  let drawn = { calls: 0, triangles: 0 };
   let last = performance.now();
   let fps = 60;
   renderer.setAnimationLoop(() => {
@@ -1357,7 +1362,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
     stepOrbit(dt);
-    if (autoTier && morphs && !capped) watchFps(now);
+    if (autoTier && morphs && !capped && !tierHeld()) watchFps(now);
+    else windowStart = 0;
     frameHook?.(dt);
     stepSway(dt, now / 1000);
     apply(dt);
@@ -1367,7 +1373,34 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
     renderHook();
     renderer.render(scene, camera);
+    drawn = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    afterDraw?.(dt);
   });
+
+  /** Where the face, eyes and mouth are in the picture, for the styles to go lightly there. */
+  function styleMask(): StyleMask {
+    const at = new THREE.Vector3(), mid = new THREE.Vector3(), axis = new THREE.Vector3(0, -1, 0).applyQuaternion(pivot.quaternion);
+    const found = eyes.map(({ node }) => node.getWorldPosition(new THREE.Vector3()));
+    if (found.length === 2) mid.addVectors(found[0]!, found[1]!).multiplyScalar(0.5);
+    else mid.copy(eyeMid);
+    const ipd = found.length === 2 ? found[0]!.distanceTo(found[1]!) : 0.063 * unitNow * 1000;
+    const d = Math.max(0.01, camera.position.distanceTo(mid));
+    // the interpupillary distance as a share of the picture's height
+    const r = ipd / (2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    const place = (p: THREE.Vector3, rx: number, ry: number): [number, number, number, number] => {
+      at.copy(p).project(camera);
+      return [(at.x + 1) / 2, (at.y + 1) / 2, rx * r, ry * r];
+    };
+    const down = (k: number) => axis.clone().multiplyScalar(k * ipd).add(mid);
+    return {
+      // gone once he is turned well away, where an ellipse means nothing
+      weight: THREE.MathUtils.clamp((Math.cos(orbitYaw) - 0.25) * 2, 0, 1),
+      face: place(down(0.5), 1.35, 1.9),
+      eyeL: place(found[0] ?? mid, 0.34, 0.24),
+      eyeR: place(found[1] ?? mid, 0.34, 0.24),
+      mouth: place(down(1.15), 0.62, 0.4),
+    };
+  }
 
   // auto quality: after the head loads, a 3 s window under 45 fps (smoothed) steps the tier down. A lower tier that is
   // no faster means the frame rate is capped (a 30 fps power saver), not the GPU: back to the first tier, for good
@@ -1445,6 +1478,18 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   return {
     canvas: renderer.domElement,
     ready,
+    /** what the style stack (src/style-control.ts) needs */
+    styleHost(): StyleHost {
+      return {
+        renderer,
+        tier: () => tier,
+        fps: () => fps,
+        reducedMotion: () => director.player.reducedMotion,
+        mask: styleMask,
+        onDrawn: (fn) => void (afterDraw = fn),
+        holdTier: (fn) => void (tierHeld = fn),
+      };
+    },
     setWear,
     curtain,
     /** once the clothes last asked for are on him and on screen */
@@ -1637,8 +1682,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     stats(): AvatarStats {
       return {
         fps: Math.round(fps),
-        drawCalls: renderer.info.render.calls,
-        triangles: renderer.info.render.triangles,
+        drawCalls: drawn.calls,
+        triangles: drawn.triangles,
         morphs: morphs?.size ?? 0,
         pixelRatio: renderer.getPixelRatio(),
         head: morphs ? 'glb' : 'placeholder',

@@ -933,3 +933,10 @@ after four minutes.
 - **The eyes option closes half the measured gap:** video and photos say 4 mm, both scans 1.5-3, and looking at a near camera explains part of it.
 - **Lip shapes that must touch something end at a place, not at a distance from rest:** a change to the resting mouth is taken out of them again.
 - **His blink times are a setting (`blink`), off by default,** because they would change the live head at once.
+
+## 2026-12-31: the style stack (owyn-wkk.77)
+
+- **The style is drawn from a copy of the canvas,** not a render target, so the unstyled picture is untouched and off costs nothing.
+- **The royal portrait is painted in oils** until its own `portrait` style is built.
+- **The frame guard undoes its steps where they make nothing faster:** a 30 fps power saver keeps the style.
+- **No TSL twins yet:** the page draws with WebGL; they come with the WebGPU switch (owyn-9ah.132).

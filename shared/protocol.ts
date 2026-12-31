@@ -52,7 +52,8 @@ export type VisionCancelReason = (typeof VISION_CANCEL_REASONS)[number];
  * room's own clothes. `wear`: ids in config/wardrobe.json, over the room's own for this visit. The rest is additive
  * and also lasts for the page view: `hair` / `beard` a length level (0 = as set; shared/looks.ts), `honk` the joke horn
  * on or off, or once now, `paint` clown face paint, `wind` a preset, `framing` one step wider (1) or closer (-1) or a
- * framing, `face` an expression id, `reset` undoes all of these and what came before.
+ * framing, `face` an expression id, `style` (additive) a config/styles.json id or `off` over the room's own, `reset`
+ * undoes all of these and what came before.
  */
 export type SceneChange = {
   room?: string;
@@ -65,6 +66,7 @@ export type SceneChange = {
   wind?: 'fan' | 'off';
   framing?: 1 | -1 | 'full';
   face?: string;
+  style?: string;
   reset?: boolean;
 };
 
@@ -113,7 +115,7 @@ export type ClientMessage =
    * digits, `-` and `_`, max 40). Sent once the session is ready and when either changes; each message replaces the last, and
    * an absent id means unknown. The server may adjust his manner to them; ids it doesn't know do nothing.
    */
-  | { type: 'scene'; outfit?: string; scene?: string; jokes?: boolean; drunk?: boolean; hair?: number; beard?: number }
+  | { type: 'scene'; outfit?: string; scene?: string; jokes?: boolean; drunk?: boolean; hair?: number; beard?: number; style?: string }
   /** additive: the room asked for by `ui.command scene` couldn't be shown; he says so. Sent at most once per request */
   | { type: 'scene.failed' }
   /**

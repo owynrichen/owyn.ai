@@ -9,7 +9,7 @@ for (const tier of ['high', 'mid'])
   for (const wear of ['scene=royal', 'preset=default&outfit=suit', 'preset=default', 'scene=study', 'scene=bridge']) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     page.on('pageerror', (e) => console.log(wear, String(e).slice(0, 300)));
-    await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin&framing=full&tier=${tier}&${wear}`);
+    await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&style=off&clay=skin&framing=full&tier=${tier}&${wear}`);
     await page.waitForFunction(() => (window as unknown as { __owynCloths?: () => unknown[] }).__owynCloths?.().length, null, { timeout: 90000 });
     await page.waitForTimeout(2000);
     // (held on to: throttled, the page's frame-time guard may take its cloth off)

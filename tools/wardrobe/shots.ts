@@ -96,7 +96,7 @@ if (process.argv[1]?.endsWith("shots.ts") || process.env.PROBE) {
       if ((m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) || /wardrobe|no body/.test(m.text())) console.log(name, m.text().slice(0, 600), bad++);
     });
     page.on('pageerror', (e) => console.log(name, String(e).slice(0, 300), bad++));
-    await page.goto(`${base}/?debug=1&motion=reduce&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin${s.size ? '' : '&tier=high'}&${s.query}`);
+    await page.goto(`${base}/?debug=1&motion=reduce&camera=0&windviz=0&camdebug=0&expressions=0&style=off&clay=skin${s.size ? '' : '&tier=high'}&${s.query}`);
     await page.waitForFunction(() => /wear \S+ \S+/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => console.log(name, 'not dressed', bad++));
     await page.waitForTimeout(Number(process.env.WAIT ?? 2500));
     await page.evaluate(([key, view]) => (window as unknown as { __owynPose(w: object, v: object): void }).__owynPose(key, view), [s.key ?? {}, s.view ?? {}] as const);

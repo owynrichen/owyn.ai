@@ -2,10 +2,30 @@
 
 Last reviewed: 2026-12-31
 
-**A proposal; nothing here is built** (owyn-wkk.76, which extends the painterly shader owyn-wkk.8). A style is a look laid
-over the whole 3D picture, head and room, chosen by voice, menu or URL. Today's picture stays the default. Rendering it
-rests on is in [client.md](client.md#scene-and-performance); choices wait for Owyn
-([questions](#open-questions-for-owyn)).
+A style is a look laid over the whole 3D picture, head and room, chosen by voice, menu or URL (owyn-wkk.76; it extends
+the painterly shader, owyn-wkk.8). Today's picture stays the default, except in the Rembrandt corner and the royal
+portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests on is in
+[client.md](client.md#styles-srcstyle-controlts).
+
+**Built:** the [stack](#what-is-built) (owyn-wkk.77). The rest of the catalogue is still a proposal, with a
+[Matrix view](#catalogue) added by Owyn (owyn-wkk.83).
+
+## What is built
+
+| Part | Where |
+| --- | --- |
+| Registry: names, lines, default rooms | [`config/styles.json`](../../config/styles.json), read by [`shared/styles.ts`](../../shared/styles.ts) |
+| Which style is on, the fade, the frame-time guard | [`src/style-control.ts`](../../src/style-control.ts) |
+| Copy of the canvas, backdrop, face mask, passes (a lazy chunk) | [`src/styles/`](../../src/styles/index.ts) |
+| Voice, help, `scene` message | [voice-commands.md](voice-commands.md), [session-protocol.md](session-protocol.md#voice-commands) |
+| Settings `style`, `stylestrength`, `styleguard` | [settings.md](settings.md) |
+
+- **Order:** a style asked for by voice, else the `style` setting, else the room's default. "Normal style" holds `off`
+  for the visit, in every room; "back to normal" goes back to the room's own.
+- **The royal portrait is painted in oils for now;** its own `portrait` style (below) can take it over when built.
+- **A new style** is an entry in the registry and a pass in `src/styles/`; the menu, voice, help and default rooms follow.
+- **WebGL only.** The page doesn't use `WebGPURenderer` yet; the passes get TSL twins when it does (owyn-9ah.132).
+- **Not built from the plan below:** per-style "he can't on this device" (every built style runs on every tier).
 
 ## Rules every style follows
 
@@ -43,6 +63,7 @@ low / mid / high (a phone usually starts on mid and may step down).
 | 14 | Stained glass (`glass`) | Coloured panes with lead lines, lit from behind | Post: Voronoi cells fixed to the screen (room) and seeded by face regions; material option: the room as glass | Face panes small and mostly undistorted; eyes and mouth kept whole inside their own panes | M / M / M | royal, Rembrandt |
 | 15 | Blueprint / hologram (`blueprint`) | White line drawing on blue with a grid, or a cyan projection with scan bands | Post: depth/luminance edges; the hologram also a rim glow | Face keeps soft shading under the lines | S / S / M | hangar (the plane reads well), bridge |
 | 16 | Ukiyo-e woodblock (`ukiyoe`) | Flat muted colour, firm line, wood grain, gradated sky | Post: palette mapping, DoG line, grain, bokashi gradient | Skin one flat tone with a soft second; features in line | M / M / M | plain, study |
+| 18 | Matrix (`matrix`, owyn-wkk.83) | Green falling code; the face and room rebuilt from glyph brightness, scanlines | Post: screen-fixed glyph grid, luminance, a slow fall | Glyphs much finer on the face | not measured | any |
 | 17 | Claymation (`clay`) | Plasticine surfaces, animated on twos | Material: a clay shader (the `?clay=1` mode is a start) with thumb-print normals; motion held to 12 fps | Keeps lip and eye colours; holding frames makes lip-sync coarser, so the mouth may stay at full rate | S / S / S | circus, plain |
 
 Unlike the others, `clay` is mostly material work and needs its own design; `clay=1` today is a privacy tool for agents
@@ -202,7 +223,12 @@ Effort is an agent's working time, roughly, with headless checks but without Owy
 Each style is done when: clay stills and a talking clip per tier for Owyn's review, flicker and frame time measured, the
 reduced version tried, credits added and this page updated. Textured pictures are Owyn's to look at, never an agent's.
 
-## Open questions for Owyn
+## Questions put to Owyn
+
+Answered 2026-12-31 (owyn-wkk.82): the catalogue and the order of the plan are right; add a Matrix view; paint the
+Rembrandt corner and the royal portrait by default. Question 1 is not answered: it is a setting, and the review shows
+both. The others stand.
+
 
 1. Is Rembrandt "brushy and dramatic" (visible strokes) or "old master smooth" (glaze and light, strokes barely seen)?
 2. Which three or four after Rembrandt? Proposed: silent film, comic, charcoal, watercolour.

@@ -195,6 +195,22 @@ describe('avatar', { timeout: 30000 }, () => {
     expect(a.debugEyes().eyes).toHaveLength(2);
     const at = a.eyesInPage();
     expect(at).toEqual({ x: 0, y: 0 }); // jsdom canvases have no size
+    const style = a.styleHost();
+    const mask = style.mask();
+    expect(mask.weight).toBe(1);
+    expect(mask.mouth[1]).toBeLessThan(mask.eyeL[1]);
+    expect(mask.face[3]).toBeGreaterThan(mask.eyeL[3]);
+    const drawn: number[] = [];
+    let held = false;
+    style.onDrawn((dt) => void drawn.push(dt));
+    style.holdTier(() => held);
+    frames(2);
+    held = true;
+    frames(2);
+    expect(drawn).toHaveLength(4);
+    expect(style.tier()).toBe(a.tier());
+    expect(style.fps()).toBeGreaterThan(0);
+    expect(style.reducedMotion()).toBe(false);
     a.expressions.fire('smile');
     a.greet('nudge');
     a.greet();

@@ -536,6 +536,21 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
   rates on the dev Mac are in [DECISIONS](../DECISIONS.md) (2026-12-23, hair). Not yet measured on phones. Rendering
   stops while the tab is hidden (`setAnimationLoop`).
 
+### Styles (`src/style-control.ts`)
+
+A [style](style-shaders.md) is a look over the finished picture, head and room. With none on, nothing extra is drawn or
+loaded. With one on, after the scene is rendered the canvas is copied back (`copyFramebufferToTexture`) and redrawn by
+the style's passes, so MSAA, see-through blending and the untoned room background stay as they are. Where the canvas is
+see-through the pass puts the CSS backdrop's gradient under him first.
+
+- **Face mask:** soft ellipses over the face, eyes and mouth, projected from the eyes each frame; styles go lightly there.
+- **Fade:** out 0.3 s, in 0.4 s (0.12 s with reduced motion), mixed in the shader; one style to another goes through the
+  plain picture.
+- **Frame-time guard:** a 120-frame average under 45 fps and 15 % under the rate before steps the style down (full, a
+  reduced version, colours only, off with a note); a step that makes nothing faster means a capped frame rate, and the
+  full style comes back. The quality tier's own watcher waits meanwhile. Asking for a style again retries.
+- Captions and the rest of the page are above the canvas and untouched.
+
 ### Wardrobe (`src/wardrobe.ts`, `src/wear.ts`)
 
 Each room dresses him, and `?outfit=`, `?hat=`, `?glasses=`, `?wig=` or the scene editor choose otherwise; changes apply

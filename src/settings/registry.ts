@@ -8,6 +8,7 @@ import { POSE_NAME } from '../pose';
 import { CLIP_NAME } from '../clips-name';
 import { HAIR_LOOK, type HairLook } from '../hairlook';
 import { DEFAULT_MODEL, MODEL_NAME } from '../../shared/models';
+import { STYLE_IDS, STYLES } from '../../shared/styles';
 import { CATALOGUE, type Slot } from '../wardrobe';
 
 export type GroupId = 'voice' | 'view' | 'lipsync' | 'fillers' | 'camera' | 'appearance' | 'hair' | 'debug' | 'kiosk';
@@ -93,6 +94,9 @@ export const SETTINGS: readonly SettingDef[] = [
   ms('lead', 'lead', 'voice', 'Player lead', 'Audio buffered before playback starts.', 0, 1000),
 
   // view
+  { key: 'style', url: ['style'], group: 'view', type: 'enum', default: null, options: [{ value: 'off', label: 'Off' }, ...STYLE_IDS.map((value) => ({ value, label: STYLES[value]!.label }))], label: 'Style', help: 'A painted or filmed look over the whole picture. Auto: the room\'s own (Rembrandt corner and royal portrait are painted). Also "paint me like Rembrandt", "normal style".', apply: 'live', public: true },
+  { key: 'stylestrength', url: ['stylestrength'], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Style strength', help: 'How much of the style is mixed over the picture. Auto: 1.', apply: 'live', public: true },
+  { key: 'styleguard', url: ['styleguard'], group: 'view', type: 'bool', default: true, label: 'Style frame guard', help: 'Gives a style up, a step at a time, where frames take too long. Off for measuring and screenshots.', apply: 'live', debugOnly: true },
   { key: 'orbit', url: ['orbit'], group: 'view', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset.', apply: 'live', public: true },
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },

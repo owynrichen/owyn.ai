@@ -39,7 +39,7 @@ for (const [name, s] of Object.entries(SHOTS)) {
     if ((m.type() === 'error' && !/Failed to load resource|WebSocket/.test(m.text())) || /no body|does not fit/.test(m.text())) console.log(name, m.text().slice(0, 500), bad++);
   });
   page.on('pageerror', (e) => console.log(name, String(e).slice(0, 300), bad++));
-  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin${s.size ? '' : '&tier=high'}&${s.query ?? 'framing=waist'}&outfit=${s.outfit ?? 'tshirt'}`);
+  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&style=off&clay=skin${s.size ? '' : '&tier=high'}&${s.query ?? 'framing=waist'}&outfit=${s.outfit ?? 'tshirt'}`);
   await page.waitForFunction(() => /body on/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => console.log(name, 'no body', bad++));
   await page.waitForTimeout(1500);
   await page.evaluate(({ force, yaw, zoom }) => {
@@ -79,7 +79,7 @@ for (const [name, query] of [
   if (only.length && !only.some((o) => name.startsWith(o) || o === 'video')) continue;
   const context = await browser.newContext({ viewport: { width: 720, height: 880 }, recordVideo: { dir: out, size: { width: 720, height: 880 } } });
   const page = await context.newPage();
-  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&clay=skin&${query}`);
+  await page.goto(`${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&style=off&clay=skin&${query}`);
   await page.waitForFunction(() => /body on/.test(document.querySelector('.debug')?.textContent ?? ''), null, { timeout: 60000 });
   await page.addStyleTag({ content: 'body *:not(:has(.avatar-canvas)):not(.avatar-canvas){visibility:hidden!important}' });
   await page.waitForTimeout(2000);
