@@ -1,5 +1,5 @@
 // The twins of the drawn and printed styles (src/styles: comic.ts and the files beside it). Keep them in step.
-import { min, clamp, dot, exp, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
+import { abs, cos, min, clamp, dot, exp, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
 import type * as THREE from 'three';
 import type { N } from './lighting';
 import { drawn, faded, live, made, shared } from './styles';
@@ -228,4 +228,36 @@ const popart: Pass = (u, p, { SOFT }) => {
   return faded(s.was(p), mix(out, black, line), live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait, ink, popart };
+const vhs: Pass = (u, p) => {
+  const s = shared(u), at = p.mul(s.size) as N;
+  const face = s.faceMask(p).toVar() as N;
+  const q = p.sub(0.5).toVar() as N;
+  const curved = q.mul(dot(q, q).mul(0.045).add(1 - 0.012)).add(0.5) as N;
+  const unit = max(1, s.size.y.div(600)).toVar() as N;
+  const noiseAt = live(u.uNoiseAt!);
+  const row = floor(at.y.div(unit.mul(2))) as N;
+  const jitter = made(u.tNoise!, vec2(fract(row.div(128)).mul(128).add(0.5).div(128), noiseAt.y)).r.sub(0.5) as N;
+  const to = curved.add(vec2(jitter.mul(1.6).mul(unit).div(s.size.x).mul(float(1).sub(face.mul(0.8))), 0)).toVar() as N;
+  const l = luma(s.picture(to)).toVar() as N;
+  const apart = unit.mul(3).div(s.size.x).mul(float(1).sub(face.mul(0.4))).toVar() as N;
+  let chroma = vec3(0) as N;
+  for (let i = 0; i < 5; i++) {
+    const v = s.picture(to.add(vec2(apart.mul(i - 1.2), 0))).toVar() as N;
+    chroma = chroma.add(v.sub(luma(v)).mul(0.2));
+  }
+  let c = chroma.mul(1.3).add(l).toVar() as N;
+  const ahead = luma(s.picture(to.add(vec2(unit.mul(1.5).div(s.size.x), 0)))) as N;
+  c = c.add(vec3(ahead.sub(l).mul(0.3).mul(float(1).sub(face)), 0, 0)) as N;
+  c = c.mul(0.92).add(vec3(0.035, 0.03, 0.05));
+  const snow = made(u.tNoise!, at.div(vec2(3, 1).mul(unit).mul(128)).add(noiseAt)).g.sub(0.5) as N;
+  c = c.add(snow.mul(0.1).mul(float(1).sub(face.mul(0.5))));
+  const period = max(3, floor(s.size.y.div(300))) as N;
+  const scan = float(0.5).sub((cos(at.y.mul(6.2831853).div(period)) as N).mul(0.5)) as N;
+  c = c.mul(float(1).sub(scan.mul(0.22).mul(float(1).sub(face.mul(0.5)))));
+  c = c.mul(float(1).sub(smoothstep(0.4, 0.75, length(q.mul(vec2(1.1, 1)))).mul(0.45)).mul(1.08));
+  const beyond = abs(curved.sub(0.5)).toVar() as N;
+  c = c.mul(float(1).sub(step(0.5, max(beyond.x, beyond.y))));
+  return faded(s.was(p), c, live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait, ink, popart, vhs };

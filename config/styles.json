@@ -74,6 +74,13 @@
       "phrases": ["pop art", "pop art style", "make it pop art", "lichtenstein style", "comic dots", "big dots"],
       "rooms": [],
       "moves": false
+    },
+    "vhs": {
+      "label": "VHS and CRT",
+      "line": "Be kind, rewind.",
+      "phrases": ["vhs", "vhs style", "make it vhs", "old tv", "crt", "retro tv", "video tape", "eighties style", "make it the eighties"],
+      "rooms": [],
+      "moves": true
     }
   }
 }
