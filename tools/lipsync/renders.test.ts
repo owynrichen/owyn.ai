@@ -99,7 +99,7 @@ describe('exprs.ts', () => {
     fake.logs.push('a.glb loaded: ok', 'b.glb loaded: ok');
     const { out } = captureConsole();
     await load(['shots', 'http://localhost:8372', 'a,b', '/virtual/shots']);
-    expect(fake.visited).toEqual(['http://localhost:8372/?clay=skin&body=0&head=a&tier=high', 'http://localhost:8372/?clay=skin&body=0&head=b&tier=high']);
+    expect(fake.visited).toEqual(['http://localhost:8372/?clay=skin&body=0&head=a&tier=high&renderer=webgl', 'http://localhost:8372/?clay=skin&body=0&head=b&tier=high&renderer=webgl']);
     expect(fake.routed).toBe(2);
     expect(clicked).toHaveLength(2 * EXPRESSIONS_LIBRARY.length);
     expect(labels).toContain(`${EXPRESSIONS_LIBRARY[0]!.label} · a`);
@@ -137,7 +137,7 @@ describe('poses.ts', () => {
     const { out } = captureConsole();
     await load(['http://localhost:8373', 'a', '/virtual/p/out.png', '--yaw', '30', '--zoom', '2', '--query', 'x=1', '--pulls', '/virtual/pulls.json',
       'browDown=.5 jawOpen', 'warm*0.5', 'warm', 'jawOpen=1', 'mouthSmile', 'mouthSmileLeft=.2']);
-    expect(fake.visited[0]).toBe('http://localhost:8373/?clay=skin&body=0&debug=1&expr=off&windviz=0&tier=high&head=a&x=1');
+    expect(fake.visited[0]).toBe('http://localhost:8373/?clay=skin&body=0&renderer=webgl&debug=1&expr=off&windviz=0&tier=high&head=a&x=1');
     expect(drawn.slice(0, 2)).toEqual([{}, { browDownLeft: 0.5, browDownRight: 0.5, jawOpen: 1 }]);
     expect(drawn[2]!.mouthSmileLeft).toBeCloseTo(EXPRESSIONS_LIBRARY.find((e) => e.id === 'warm')!.weights.mouthSmileLeft! / 2);
     expect(drawn[5]).toEqual({ mouthSmileLeft: 1, mouthSmileRight: 1 });

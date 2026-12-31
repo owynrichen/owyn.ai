@@ -13,7 +13,7 @@ describe('openGpu', () => {
   beforeEach(async () => {
     vi.resetModules();
     vi.spyOn(console, 'info').mockImplementation(() => {});
-    vi.stubGlobal('location', { href: 'https://owyn.test/?renderer=webgpu&scene=study', replace });
+    vi.stubGlobal('location', { href: 'https://owyn.test/?scene=study', replace });
     replace.mockClear();
     ({ openGpu } = await import('./gpu'));
   });
@@ -21,7 +21,9 @@ describe('openGpu', () => {
 
   it('is null, so WebGL, where WebGPU is missing, refused, emulated or stuck', async () => {
     browser(undefined);
-    expect(await openGpu(load)).toBe(null);
+    const fetched = vi.fn(load);
+    expect(await openGpu(fetched)).toBe(null);
+    expect(fetched).not.toHaveBeenCalled();
     browser({ requestAdapter: async () => null });
     expect(await openGpu(load)).toBe(null);
     browser({ requestAdapter: async () => adapter({ isFallbackAdapter: true }) });
@@ -30,6 +32,7 @@ describe('openGpu', () => {
     expect(await openGpu(async () => { throw new Error('chunk'); })).toBe(null);
     browser({ requestAdapter: () => new Promise(() => {}) });
     expect(await openGpu(load, 5)).toBe(null);
+    expect(await openGpu(load, 5000, 5)).toBe(null);
   });
 
   it('starts the page again on WebGL, once, when the device is lost', async () => {
@@ -38,7 +41,7 @@ describe('openGpu', () => {
     failure('device lost', true);
     failure('device lost', true);
     expect(replace).toHaveBeenCalledTimes(1);
-    expect(String(replace.mock.calls[0]![0])).toBe('https://owyn.test/?renderer=webgl&scene=study');
+    expect(String(replace.mock.calls[0]![0])).toBe('https://owyn.test/?scene=study&renderer=webgl');
   });
 
   it('puts up with a few complaints but not with one a frame', async () => {

@@ -1,4 +1,4 @@
-// The page's renderer under `?renderer=webgpu` (docs/architecture/client.md "WebGPU port"): WebGPURenderer made to draw
+// The page's renderer where the browser has WebGPU (docs/architecture/client.md "WebGPU port"): WebGPURenderer made to draw
 // what WebGLRenderer draws. The scene keeps the materials the WebGL path builds; each is swapped for its node twin as it
 // is drawn. Tone mapping and sRGB are written by the materials, as WebGL's are, not in a pass over a half-float picture:
 // see-through hair and shadows then blend alike, backgrounds stay untoned, and that second (multisampled) picture is not
@@ -19,6 +19,8 @@ export type Gpu = {
   cameraEnv: CameraEnvGpu;
   /** the rect-area lights' lookup tables */
   initRectLights(): Promise<void>;
+  /** once the graphics chip has done all it was given so far */
+  finished(): Promise<unknown>;
   /** hears of a lost device or full memory (fatal), or a complaint about a pipeline */
   onFailure(fn: (why: string, fatal: boolean) => void): void;
   /** as if the device were lost, for checks */
@@ -175,6 +177,7 @@ export async function createGpu(backend: 'webgpu' | 'webgl2' = 'webgpu'): Promis
       const { RectAreaLightTexturesLib } = await import('three/examples/jsm/lights/RectAreaLightTexturesLib.js');
       RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init() as never);
     },
+    finished: async () => (r.backend as N).device?.queue.onSubmittedWorkDone(),
     onFailure: (fn) => void (failed = fn),
     fail: () => failed('device lost: a check', true),
   };

@@ -471,9 +471,24 @@ the tier's strands (42k high, 20k mid and low): more of those already grown are 
 **Easing.** A change asked for by voice (and its reset) takes 1.2 s (`MORPH_S`, `src/morph.ts`). Nothing is rebuilt per
 frame: beard strands, undercoat and scalp cards keep the old per-hair values beside the new ones and the vertex shader
 mixes them (`strandMorph`, `hairMorph`); long hair grows out along where it will lie, or draws back along where it lay
-(`longGrow`). WebGL and the TSL twins (`src/tsl/`) both do this. The per-hair values are computed once, as the change
-starts (one frame of 40-60 ms on an Intel UHD 630; the first growth of long hair up to 0.4 s, owyn-vqv). Sliders, grey
+(`longGrow`). WebGL and the TSL twins (`src/tsl/`) both do this. Sliders, grey
 and colour apply at once, as do the low tier's beard shells on heads with no strands. Reduced motion: at once.
+
+**No long frame at the start** (owyn-vqv). Working out a new look (every hair's length, the guides of long hair, and the
+first time its roots) took one frame, and on WebGPU the first frame with long hair also built its pipeline, again after
+every trim, because trimmed hair was thrown away. Now the look is worked out while the old one stays on screen, 4 ms of
+each frame (`Job`, `src/morph.ts`); long hair is made hidden, its shader built in the background, and kept when trimmed.
+The change starts a moment later instead of stuttering. Buffers have a fixed size per tier; only the draw count changes.
+
+Longest frame, `npx tsx scripts/check-webgpu.ts <url> <dir> grow` (390x844, mid tier, dev Mac, 2026-12-31), before / after in ms:
+
+| | WebGPU, processor 4x slower | WebGL, 4x slower | WebGPU, full speed |
+| --- | --- | --- | --- |
+| beard, first step | 150 / 51 | 153 / 36 | 59 / 29 |
+| hair, first growth | 510 then 404 / 81 | 424 / 60 | 124 / 37 |
+| hair, longer still | 321 / 29 | 338 / 23 | 94 / 21 |
+| hair, trimmed | 108 / 30 | 137 / 28 | 43 / 21 |
+| hair, grown again | 495 / 23 | 507 / 22 | 128 / 20 |
 
 ## Decisions in this spec
 

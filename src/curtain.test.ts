@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Curtain, FADE } from './curtain';
+import { Curtain, FADE, LIMIT_MS } from './curtain';
 
 const make = (reduced = false) => {
   const el = { style: { opacity: '', transition: '' } };
@@ -43,22 +43,74 @@ describe('curtain', () => {
     await failed;
     expect(el.style.opacity).toBe('1');
     void curtain.cover(() => new Promise(() => {}));
-    await vi.advanceTimersByTimeAsync(7000);
+    await vi.advanceTimersByTimeAsync(LIMIT_MS + 100);
     expect(el.style.opacity).toBe('1');
   });
 
-  it('waits for two drawn frames where the page draws them', async () => {
-    const drawn: Array<() => void> = [];
-    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => drawn.push(fn));
-    const { el, curtain } = make();
-    void curtain.cover(() => {});
-    await vi.advanceTimersByTimeAsync(FADE.out + 60);
-    drawn.shift()!();
-    await vi.advanceTimersByTimeAsync(0);
+  it('stays down until the new picture is on screen, and draws nothing before the swap is done', async () => {
+    let onScreen = () => {}, swapped = () => {};
+    const el = { style: { opacity: '', transition: '' } };
+    const curtain = new Curtain(el, () => false, () => new Promise<void>((resolve) => (onScreen = resolve)));
+    void curtain.cover(() => new Promise<void>((resolve) => (swapped = resolve)));
+    expect(curtain.dark).toBe(false);
+    await vi.advanceTimersByTimeAsync(FADE.out + 100);
+    expect(curtain.dark).toBe(true);
+    swapped();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(curtain.dark).toBe(false);
     expect(el.style.opacity).toBe('0');
-    drawn.shift()!();
+    onScreen();
     await vi.advanceTimersByTimeAsync(0);
     expect(el.style.opacity).toBe('1');
+  });
+
+  it('waits again for a change made while the one before was still being drawn', async () => {
+    const el = { style: { opacity: '', transition: '' } }, onScreen: Array<() => void> = [];
+    const curtain = new Curtain(el, () => false, () => new Promise<void>((resolve) => onScreen.push(resolve)));
+    void curtain.cover(() => {});
+    await vi.advanceTimersByTimeAsync(1000);
+    void curtain.cover(() => {});
+    await vi.advanceTimersByTimeAsync(10);
+    expect(curtain.dark).toBe(false);
+    expect(onScreen).toHaveLength(2);
+    onScreen[0]!();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(el.style.opacity).toBe('0');
+    onScreen[1]!();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(el.style.opacity).toBe('1');
+  });
+
+  it('shows him again after the limit though the new picture never comes, and may be used again', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const el = { style: { opacity: '', transition: '' } };
+    const shown = vi.fn<() => Promise<void>>(() => new Promise(() => {}));
+    const curtain = new Curtain(el, () => false, shown);
+    void curtain.cover(() => {});
+    await vi.advanceTimersByTimeAsync(LIMIT_MS - 100);
+    expect(el.style.opacity).toBe('0');
+    await vi.advanceTimersByTimeAsync(200);
+    expect(el.style.opacity).toBe('1');
+    const other = new Curtain(el, () => false, () => Promise.reject(new Error('lost')));
+    void other.cover(() => {});
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(el.style.opacity).toBe('1');
+    expect(info).toHaveBeenCalled();
+  });
+
+  it('counts the fade from when the page got round to it', async () => {
+    const asked: Array<() => void> = [];
+    vi.stubGlobal('requestAnimationFrame', (fn: () => void) => asked.push(fn));
+    const { curtain } = make();
+    const swap = vi.fn();
+    void curtain.cover(swap);
+    await vi.advanceTimersByTimeAsync(200);
+    asked.shift()!();
+    asked.shift()!();
+    await vi.advanceTimersByTimeAsync(FADE.out);
+    expect(swap).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(swap).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

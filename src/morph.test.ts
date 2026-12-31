@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HAIR_LOOK } from './hairlook';
-import { freeze, Morph } from './morph';
+import { atOnce, freeze, Job, Morph, type Steps } from './morph';
 import { makeStrands } from './strands';
 import { synthHead } from './test/synth-head';
 
@@ -21,6 +21,33 @@ describe('morph', () => {
     expect(m.done).toBe(true);
     m.start(0);
     expect(m.t).toBe(1);
+  });
+
+  it('works a little at a time, waits for what it needs, or does it all at once', async () => {
+    let now = 0, done = 0, ready = () => {};
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const steps = function* (): Steps<number> {
+      for (let i = 0; i < 4; i++) {
+        now += 3;
+        done++;
+        yield;
+      }
+      yield new Promise<void>((resolve) => (ready = resolve));
+      return ++done;
+    };
+    const job = new Job(steps());
+    expect(job.run(4)).toBe(false);
+    expect(done).toBe(2);
+    job.run(4);
+    expect(done).toBe(4);
+    job.run(4);
+    expect(job.run(4)).toBe(false);
+    ready();
+    await Promise.resolve();
+    expect(job.run(4)).toBe(true);
+    expect(done).toBe(5);
+    expect(atOnce(steps())).toBe(10);
+    clock.mockRestore();
   });
 
   it('keeps what is on screen as the start of the next change', () => {

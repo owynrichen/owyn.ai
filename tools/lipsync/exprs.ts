@@ -68,7 +68,7 @@ if (cmd === 'read') {
       const logged: string[] = [];
       page.on('console', (m) => logged.push(m.text()));
       await page.route('**/api/models', (r) => r.abort()); // the page's own server may not list a candidate head
-      await page.goto(`${url}/?clay=skin&body=0&head=${head}&tier=high`);
+      await page.goto(`${url}/?clay=skin&body=0&head=${head}&tier=high&renderer=webgl`);
       await page.waitForFunction(() => !!document.querySelector('[data-action="expr-warm"]'));
       await page.addStyleTag({ content: '#app > :not(:has(canvas.avatar-canvas)), .intro, .toast, .ai-label, .caption { visibility: hidden !important } #expr-label { position: fixed; left: 8px; top: 6px; font: 15px sans-serif; color: #fff; z-index: 99 }' });
       await page.evaluate(() => document.body.appendChild(Object.assign(document.createElement('div'), { id: 'expr-label' })));

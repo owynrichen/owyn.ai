@@ -71,7 +71,7 @@ afterEach(() => {
 /** the parts of src/tsl/renderer.ts's Gpu the avatar uses, around the fake renderer */
 function fakeGpu() {
   const r = new FakeRenderer();
-  return { renderer: r, makePmrem: () => new FakePMREM(), cameraEnv: {}, initRectLights: async () => {}, onFailure() {}, fail() {} } as unknown as NonNullable<AvatarOptions['gpu']>;
+  return { renderer: r, makePmrem: () => new FakePMREM(), cameraEnv: {}, initRectLights: async () => {}, finished: vi.fn(async () => {}), onFailure() {}, fail() {} } as unknown as NonNullable<AvatarOptions['gpu']>;
 }
 
 async function make(opts: AvatarOptions = {}) {
@@ -443,6 +443,39 @@ describe('avatar', { timeout: 30000 }, () => {
     expect(a.stats().wear).toBe('suit none none none');
     expect(a.canvas.style.opacity).toBe('1');
   });
+  it('keeps him covered until a frame of the new clothes is built, drawn and finished', async () => {
+    gltf.make = async (data) => (data.byteLength === 16 ? makeBody() : makeHead());
+    const suit = { outfit: 'suit', hat: 'none', glasses: 'none', wig: 'none' };
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+    for (const gpu of [fakeGpu(), undefined]) {
+      const a = await make({ body: true, gpu });
+      await settle(a);
+      await a.dressed();
+      await tick();
+      let built = () => {}, finished = false;
+      const sync = { fenceSync: vi.fn(() => ({})), clientWaitSync: vi.fn(() => (finished ? 1 : 2)), deleteSync: vi.fn(), TIMEOUT_EXPIRED: 2 };
+      Object.assign(renderer, { getContext: () => sync });
+      renderer.compileAsync = () => new Promise<void>((resolve) => (built = resolve));
+      if (gpu) vi.mocked(gpu.finished).mockImplementation(() => vi.waitFor(() => expect(finished).toBe(true)));
+      a.setWear(suit);
+      await vi.waitFor(() => expect(a.stats().wear).toBe('suit none none none'));
+      await tick();
+      const before = renderer.renders.length;
+      frames(2);
+      expect(renderer.renders.length).toBe(before);
+      built();
+      await tick();
+      frames(1);
+      expect(renderer.renders.length).toBeGreaterThan(before);
+      await tick();
+      expect(a.canvas.style.opacity).toBe('0');
+      finished = true;
+      await a.dressed();
+      expect(a.canvas.style.opacity).toBe('1');
+      expect(gpu ? gpu.finished : sync.deleteSync).toHaveBeenCalled();
+    }
+  });
+
   it('hangs the body under the head when asked, and takes it along to the next head', async () => {
     gltf.make = async (data) => (data.byteLength === 16 ? makeBody() : makeHead());
     const a = await make({ body: true, tier: 'high' });

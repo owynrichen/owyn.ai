@@ -1,6 +1,6 @@
 // The page under ?renderer=webgpu against WebGL (docs/architecture/client.md "WebGPU port"): the same moments pixel by
 // pixel, frame time per tier with the frame rate uncapped, how the start goes, and GPU memory. Clay skin throughout.
-//   npx tsx scripts/check-webgpu.ts <http://dev-server> <out dir> [looks] [time] [start] [live] [memory] [fallback]
+//   npx tsx scripts/check-webgpu.ts <http://dev-server> <out dir> [looks] [time] [start] [live] [memory] [fallback] [fade] [grow]
 // CASES=<part of a name> runs some of the looks or timings; PAIR=webgl,webgl compares WebGL with itself, for what differs from run to run. Pictures are of Owyn: keep them out of git.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -206,3 +206,106 @@ if (wants('fallback')) {
   console.log(`device lost while running: ${await page.evaluate(() => (window as unknown as Debug).__owynStats().renderer)}`);
   await browser.close();
 }
+
+/** the page with a stand-in for the server, started, on a phone-sized screen; `ask` is a change asked for by voice */
+async function talking(page: Page, renderer: string, q: string) {
+  let send: (m: object) => void = () => {};
+  await page.route('**/api/config', (r) => r.fulfill({ json: { voice: {} } }));
+  await page.route('**/api/models', (r) => r.fulfill({ json: { models: [] } }));
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    send = (m) => ws.send(JSON.stringify(m));
+    ws.onMessage((m) => typeof m === 'string' && JSON.parse(m).type === 'session.start' && send({ type: 'session.ready', protocol: 3, sessionId: 'check' }));
+  });
+  await page.goto(url(renderer, q));
+  await page.click('#start-btn:not([disabled])', { timeout: 90_000 });
+  await ready(page);
+  await page.addStyleTag({ content: 'body > *:not(#app), #app > *:not(:has(canvas.avatar-canvas)):not(canvas) { visibility: hidden !important; } html, body, #app { background: #000 !important; }' });
+  return (change: object) => send({ type: 'ui.command', command: 'scene', change });
+}
+const SLOW = Number(process.env.SLOW ?? 4); // times slower the processor is made
+const PIPELINE = Number(process.env.PIPELINE ?? SLOW * 100); // ms a WebGPU pipeline takes to build, on top
+const slowGpu = (ms: number) => {
+  const P = (window as unknown as { GPUDevice?: { prototype: { createRenderPipelineAsync(d: unknown): Promise<unknown> } } }).GPUDevice?.prototype;
+  const real = P?.createRenderPipelineAsync;
+  if (P && real) P.createRenderPipelineAsync = async function (d) {
+    const made = real.call(this, d); // (three uses `d` again)
+    await new Promise((r) => setTimeout(r, ms));
+    return made;
+  };
+};
+
+// what is really on the screen while a room changes: the browser's own pictures of the page, each told apart by its colours
+if (wants('fade'))
+  for (const renderer of (process.env.PAIR ?? 'webgl,webgpu').split(',')) {
+    const browser = await launch();
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 });
+    watch(page, `fade ${renderer}`);
+    await page.addInitScript(slowGpu, PIPELINE);
+    const ask = await talking(page, renderer, 'tier=mid&scene=study&style=off');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+    let frames: Array<{ t: number; png: PNG }> = [];
+    cdp.on('Page.screencastFrame', (f) => {
+      frames.push({ t: f.metadata.timestamp! * 1000, png: PNG.sync.read(Buffer.from(f.data, 'base64')) });
+      cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
+    });
+    await page.evaluate(() => {
+      const c = document.querySelector<HTMLElement>('canvas.avatar-canvas')!, log: Array<[number, string]> = [];
+      Object.assign(window, { __fades: log });
+      new MutationObserver(() => log.at(-1)?.[1] !== c.style.opacity && log.push([Date.now(), c.style.opacity])).observe(c, { attributes: true, attributeFilter: ['style'] });
+    });
+    for (const change of [{ room: 'circus' }, { room: 'study' }, { room: 'default' }, { room: 'bridge' }, { wear: { outfit: 'suit' } }]) {
+      frames = [];
+      await page.evaluate(() => void ((window as unknown as { __fades: unknown[] }).__fades.length = 0));
+      await cdp.send('Page.startScreencast', { format: 'png', maxWidth: 195, maxHeight: 422 });
+      await page.waitForTimeout(500);
+      ask(change);
+      await page.waitForFunction(() => (window as unknown as { __fades: Array<[number, string]> }).__fades.at(-1)?.[1] === '1', null, { timeout: 60_000 });
+      await page.waitForTimeout(6000);
+      await cdp.send('Page.stopScreencast');
+      const fades = await page.evaluate(() => (window as unknown as { __fades: Array<[number, string]> }).__fades);
+      const out = fades[0]![0], back = fades.at(-1)![0];
+      // the room above his shoulders, clothes below his chin: his head moves by itself
+      const part = (p: PNG) => ('room' in change ? p.data.subarray(0, p.width * Math.round(p.height * 0.2) * 4) : p.data.subarray(p.width * Math.round(p.height * 0.75) * 4));
+      const before = part(frames.filter((f) => f.t < out).at(-1)!.png), after = part(frames.at(-1)!.png);
+      /** how alike two pictures are, whatever the brightness (1 = the same) */
+      const like = (a: Buffer, b: Buffer) => {
+        let ab = 0, aa = 0, bb = 0;
+        for (let i = 0; i < a.length; i++) if (i % 4 < 3) (ab += a[i]! * b[i]!), (aa += a[i]! ** 2), (bb += b[i]! ** 2);
+        return ab / Math.sqrt(aa * bb || 1);
+      };
+      const light = (a: Buffer) => a.reduce((s, v, i) => (i % 4 < 3 ? s + v : s), 0) / (0.75 * a.length);
+      const old = frames.filter((f) => f.t > back && light(part(f.png)) > light(after) * 0.1 && like(part(f.png), before) > Math.max(0.97, like(part(f.png), after)));
+      console.log(`${renderer} ${JSON.stringify(change)}: hidden for ${back - out} ms; after that the old picture for ${old.length ? Math.round(old.at(-1)!.t - back) : 0} ms (${old.length} of ${frames.filter((f) => f.t > back).length} pictures; old and new ${like(before, after).toFixed(3)} alike)`);
+    }
+    await browser.close();
+  }
+
+// frame times while hair and beard grow and are trimmed
+if (wants('grow'))
+  for (const renderer of (process.env.PAIR ?? 'webgl,webgpu').split(',')) {
+    const browser = await launch();
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 });
+    watch(page, `grow ${renderer}`);
+    const ask = await talking(page, renderer, `tier=${process.env.TIER ?? 'mid'}&style=off`);
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: SLOW });
+    for (const change of [{ beard: 1 }, { beard: 2 }, { hair: 1 }, { hair: 2 }, { hair: 3 }, { hair: 0 }, { hair: 3 }, { hair: 0, beard: 0 }]) {
+      const measured = page.evaluate(async () => {
+        const gaps: number[] = [];
+        let last = performance.now();
+        const end = last + 4500;
+        while (last < end) {
+          const now = await new Promise<number>((r) => requestAnimationFrame(() => r(performance.now())));
+          gaps.push(now - last);
+          last = now;
+        }
+        gaps.sort((x, y) => y - x);
+        return { worst: gaps.slice(0, 4).map(Math.round), over: Math.round(gaps.filter((g) => g > 50).reduce((x, y) => x + y, 0)), mean: 4500 / gaps.length };
+      });
+      await page.waitForTimeout(300);
+      ask(change);
+      const m = await measured;
+      console.log(`${renderer} ${JSON.stringify(change)}: longest frames ${m.worst.join(', ')} ms; over 50 ms ${m.over} ms in all; mean ${m.mean.toFixed(1)} ms`);
+    }
+    await browser.close();
+  }

@@ -1,6 +1,6 @@
 # Problem reports
 
-Last reviewed: 2026-12-29
+Last reviewed: 2026-12-31
 
 A visitor (or Owyn) can report a problem from inside the page, with a form or [by telling him](#by-voice). The server checks and cleans the report and files it as an
 issue on the public repository `owynrichen/owyn.ai`. The design is wiz-war's, without its report store and admin viewer:

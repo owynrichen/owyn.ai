@@ -104,6 +104,11 @@ describe('TwinRenderer', () => {
     expect(heard).toEqual([false, true, true, true]);
     expect(gpu.makePmrem(gpu.renderer)).toBeTruthy();
     await gpu.initRectLights();
+    await gpu.finished();
+    const done = vi.fn(async () => {});
+    renderer.backend.device = { queue: { onSubmittedWorkDone: done } };
+    await gpu.finished();
+    expect(done).toHaveBeenCalled();
   });
 
   it('refuses to be WebGPU in name only', async () => {

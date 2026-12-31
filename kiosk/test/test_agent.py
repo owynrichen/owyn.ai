@@ -113,7 +113,7 @@ class HttpTest(unittest.TestCase):
     def test_start_redirects(self):
         r, _ = self.req("GET", "/start")
         self.assertEqual(r.status, 302)
-        self.assertEqual(r.getheader("Location"), "https://owyn.ai/?camera=1&attract=1&kiosk=1")
+        self.assertEqual(r.getheader("Location"), "https://owyn.ai/?camera=1&attract=1&renderer=webgl&kiosk=1")
 
     def test_heartbeat_cors(self):
         r, _ = self.req("OPTIONS", "/heartbeat", headers={"Origin": "https://owyn.ai"})

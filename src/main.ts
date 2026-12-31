@@ -17,8 +17,7 @@ if (kioskAgent) startKiosk(kioskAgent, () => window.__owyn?.state);
 void startAssetCache(settings().get('nosw') === true);
 
 const mount = document.getElementById('app')!;
-if (settings().str('renderer') === 'webgpu') void openGpu().then((gpu) => (initApp(mount, gpu), initGuard()));
-else {
+if (settings().str('renderer') === 'webgl') {
   initApp(mount);
   initGuard();
-}
+} else void openGpu().then((gpu) => (initApp(mount, gpu), initGuard()));

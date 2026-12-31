@@ -149,9 +149,10 @@ describe('growing and trimming', () => {
     setHairLook(all(1), 1);
     draw(30);
     expect(grow()).toBeLessThan(1);
-    expect(longHair()).toBeDefined();
+    expect(longHair()!.visible).toBe(true);
     draw(40);
-    expect(longHair()).toBeUndefined();
+    // kept for the next time, not drawn
+    expect(longHair()!.visible).toBe(false);
     // without a time, and with reduced motion, it is there at once
     setHairLook(all(3));
     draw();
@@ -163,6 +164,48 @@ describe('growing and trimming', () => {
     expect(still.uniforms.hairMorph.value).toBe(1);
     setHairLook(HAIR_LOOK);
     clock.mockRestore();
+  }, 60000);
+});
+
+describe('long hair by voice', () => {
+  it('is built before it grows, and only the first time', async () => {
+    const { root, head } = scalped();
+    const hair = setupHair(root, { reducedMotion: false })!;
+    const scalp = root.getObjectByName('hair') as THREE.Mesh;
+    let frame = 0, ready = () => {};
+    const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
+    const until = (ok: () => boolean) => vi.waitFor(() => (draw(), expect(ok()).toBe(true)), { timeout: 20_000, interval: 1 });
+    const build = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
+    hair.onNew(build);
+    setHairLook(look({ hairTop: 1, hairSides: 1, hairBack: 1 }));
+    hair.setBeard('low');
+    draw();
+    const all = (k: number) => ({ hairTop: k, hairSides: k, hairBack: k });
+    const long = () => head.getObjectByName('long-hair');
+    setHairLook(all(3), 0.1);
+    await until(() => build.mock.calls.length > 0);
+    for (let i = 0; i < 300; i++) draw();
+    expect(long()!.visible).toBe(false);
+    expect(hair.uniforms.hairMorph.value).toBe(1);
+    ready();
+    await until(() => long()!.visible && hair.uniforms.hairMorph.value === 1);
+    // shorter, still long: laid down again at its new length once it has drawn back
+    const grow = () => ((long() as THREE.Mesh).material as THREE.Material).userData.longHair.local.longGrow.value as number;
+    setHairLook(all(2.6), 0.1);
+    await until(() => grow() < 1);
+    await until(() => grow() === 1);
+    expect(long()!.visible).toBe(true);
+    setHairLook(all(1), 0.1);
+    await until(() => !long()!.visible);
+    setHairLook(all(3), 0.1);
+    // a hat put on meanwhile doesn't wait for it
+    draw();
+    hair.setHat([0, 1, 0, 60]);
+    expect(long()!.visible).toBe(true);
+    expect(build).toHaveBeenCalledTimes(1);
+    hair.setBeard('off');
+    expect(long()).toBeUndefined();
+    setHairLook(HAIR_LOOK);
   }, 60000);
 });
 

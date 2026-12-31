@@ -41,7 +41,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `scenedebug/` | Scene presets (the default scene), rooms and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
-| `gpu.ts`, `tsl/` | The page on WebGPU, on trial behind `?renderer=webgpu` ([WebGPU port](#webgpu-port-srctsl)). |
+| `gpu.ts`, `tsl/` | The page on WebGPU, the default, and the way back to WebGL ([WebGPU port](#webgpu-port-srctsl)). |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
@@ -525,7 +525,7 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 
 ## Scene and performance
 
-- Renderer: WebGL, alpha (the background is a CSS radial gradient + vignette, warm near-black for an installation),
+- Renderer: WebGPU where the browser has it, else WebGL ([WebGPU port](#webgpu-port-srctsl)), alpha (the background is a CSS radial gradient + vignette, warm near-black for an installation),
   sRGB output, pixel ratio capped at 2 (1.5 on touch devices, 1.25 at the low tier). Lighting and tone mapping
   depend on the shading model (`src/lighting.ts`, see [Skin shading and lighting](#skin-shading-and-lighting)).
 - Framing (`avatar.ts onResize`) is in units of the distance between the eyes (the mesh includes neck and crown, so
@@ -568,12 +568,23 @@ low tier; a frame-time guard drops it where it costs too much. How it works and 
 A change of clothes, hats, glasses or wig, and a room asked for by voice (with "back to normal"), is faded over: the
 canvas's CSS opacity goes out in 0.3 s and back in 0.4 s (0.12 s each way with reduced motion). The compositor runs it,
 so the render loop, lip-sync and audio go on. Everything is loaded first (`preloadWear`, `SceneRuntime.preload`), and the
-swap, its shader compile and the fabric weaves happen while nothing shows, so a long frame there isn't seen. What goes
+swap, its shader compile and the fabric weaves happen while nothing shows, so a long frame there isn't seen.
+He is shown again only once the new picture is on the canvas (`onScreen` in `src/avatar.ts`, owyn-59p): every shader
+built (`compileAsync`, at most 5 s), the weaves there, a frame of it drawn and the graphics chip done with that frame
+(`onSubmittedWorkDone`, or a fence on WebGL; at most 3 s). Nothing is drawn in between. What goes
 with the clothes (the clown's paint) is put on with them. The first clothes, a change of framing, a room picked in the
-scene editor and a `?scene=` at startup are not faded. A swap that hangs shows him again after 6 s.
+scene editor and a `?scene=` at startup are not faded. A swap that hangs shows him again after 10 s (`LIMIT_MS`).
 
 Measured 2026-12-31 (owyn-dp4; Chrome, Intel UHD 630, high tier at 900 px and mid tier in a phone-sized viewport): no
-frame over 34 ms while anything was visibly fading; the swap itself took 0.2-0.7 s, unseen. No phone measured.
+frame over 34 ms while anything was visibly fading; the swap itself took 0.2-0.7 s, unseen.
+
+Until owyn-59p the wait for shaders gave up after 2 s and two frames counted as drawn whether or not anything had been, so on
+Owyn's iPhone the old room faded back in and then jumped. `npx tsx scripts/check-webgpu.ts <url> <dir> fade` films a
+phone-sized page through changes of room (`SLOW`: times slower the processor, `PIPELINE`: ms added to each WebGPU
+pipeline) and says how long the old picture showed after the fade-in began. Dev Mac, 2026-12-31, WebGPU, 4x slower, 1.5 s
+a pipeline, before / after: circus 447 / 0 ms, study to default 449 / 0 ms; he is hidden for 4.4 / 6.3 s and 2.5 / 3.0 s.
+At full speed with 0.1 s a pipeline: 0 / 0 ms, hidden 1.1-1.6 / 1.2-1.7 s. Building the next room's shaders before the
+fade-out would shorten that (owyn-36z).
 
 ### Body (`src/body.ts`)
 
@@ -1171,8 +1182,11 @@ cornea for catchlights. The skin is replaced at load by the v2 skin material (be
 
 ### WebGPU port (`src/tsl/`)
 
-`?renderer=webgpu` draws the page with three's `WebGPURenderer`; WebGL is the default (owyn-9ah.132). The WebGPU code is
-a chunk of its own (187 KB gzipped), fetched only when asked for; the default bundle grew by under 3 KB.
+The page draws with three's `WebGPURenderer` where the browser has WebGPU, and with `WebGLRenderer` elsewhere or under
+`?renderer=webgl` (built in owyn-9ah.132; the default since 2026-12-31, when Owyn saw it at 54-60 fps on an iPhone 17 Pro Max.
+No Android phone tried yet). The WebGPU code is a chunk of its own (187 KB gzipped), fetched while the browser is asked for
+its graphics chip, and not at all without `navigator.gpu`. The kiosk asks for WebGL until its own box has been tried
+([kiosk](kiosk.md#choices)). Tools that compare pictures or timings with older ones ask for `renderer=webgl` themselves.
 
 | Part | Where |
 | --- | --- |
@@ -1195,13 +1209,15 @@ multisampled picture in memory. `TwinRenderer` has no such pass: each material w
 WebGL's do. A `ShaderMaterial`'s twin writes its colours as they are.
 
 **Falling back.** WebGL is used when there is no `navigator.gpu` (in-app browsers, older phones), no core adapter, only a
-software one, or no answer in 8 s. When the device is lost, memory runs out, or 30 GPU errors have come, the page notes it
+software one, no answer about it in 3 s, or no renderer in 8 s (nothing shows until then). When the device is lost, memory runs out, or 30 GPU errors have come, the page notes it
 for problem reports and starts again with `renderer=webgl` in its address (a canvas can't change kind). three's own WebGL2
 backend is never used: it is slower than `WebGLRenderer`.
 
 **Warm-up.** WebGPU builds a pipeline per material. `warm()` in `src/avatar.ts` has them built in the background after the
-head, the body and a change of clothes, and keeps the last picture up meanwhile (at most 8 s). Shadow pipelines are still
-built on their first frame.
+head and the body, and keeps the last picture up meanwhile (at most 8 s); [changes of clothes and
+room](#changes-of-clothes-and-room-srccurtaints) have their own wait. Long hair is built while hidden, with the page drawing
+on (`buildHidden`), before it starts to grow. `compileAsync` must not be called in the middle of a frame (`onBeforeRender`):
+it takes over the list being drawn. Shadow pipelines are still built on their first frame.
 
 Things to know when writing a twin:
 - The GLSL skin reads the position before skinning but the normal after it (`setupPosition` is replaced to do the same),
@@ -1234,7 +1250,7 @@ What is left:
   offsets shadows along a normal that points inward there; WebGPU uses the side seen and has no streaks. WebGPU is right.
 - **Antialiased edges** of the hair cards differ in single pixels.
 
-**Frame time**, WebGL / WebGPU: mean ms per frame with the frame rate uncapped, on the dev Mac (no phone yet: owyn-eb2).
+**Frame time**, WebGL / WebGPU: mean ms per frame with the frame rate uncapped, on the dev Mac (on Owyn's iPhone 17 Pro Max the page runs at 54-60 fps).
 Capped to the display the two run at the same rate, and the page's own work per frame is about the same (plain, high: 2.4 ms on both).
 
 | Picture, tier | Plain | Brushwork | Silent film |
@@ -1502,7 +1518,8 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   ([likeness-tests.md](../art/likeness-tests.md#hair-colour)). Ranges and URL parameters: [settings.md](settings.md).
   `setHairLook()` takes changes live; with a time (hair and beard by voice, and their reset: 1.2 s, none with reduced
   motion) the head eases there ([growing and trimming](../art/hair-and-beard-spec.md#growing-trimming-and-a-fuller-beard));
-  the head on screen picks them up on its next frame, once however many changed
+  the head on screen picks them up on its next frame, once however many changed; an eased change is worked out over
+  the next frames, 4 ms of each, and then starts (`Job` in `src/morph.ts`)
   (dragging a slider costs at most one dropped frame on the dev Mac), and nothing is regrown or reloaded.
   - *Places*: every hair knows where its root sits on the unrolled head (u = mm around it, + = his left; v = mm above
     the eyes), so one description covers strands, cards and shells on every head.
@@ -1617,7 +1634,7 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     beard's (above), after the cards' soft edge pass. At hair length 7 the hair covers the same area, frame time is
     unchanged within noise, and flicker in a slow turn went from 5.3 to 1.6 on high and 4.5 to 1.5 on mid (at length
     16: 8.5 to 3.3, mid 7.6 to 3.2). Low a card fallback of 750 wide ribbons x 16 cut into
-    strands by the fragment shader. One draw; not drawn at all at short lengths. Curls that need more segments than a
+    strands by the fragment shader. One draw; made when first needed, and hidden, not thrown away, at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
   - *Chest and hats*: what hangs below the chin (fully from 23 cm under the eyes) stays with the chest when the head
     turns (`hairChest`, set each frame from the neck bone's parent). Under a hat, strands rooted at the front of the crown

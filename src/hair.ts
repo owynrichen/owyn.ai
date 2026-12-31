@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
 import { makeBrows } from './brows';
 import { clipUniforms, HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
-import { Morph } from './morph';
+import { atOnce, Job, Morph, type Steps } from './morph';
 import { beardAt, CARD_BUILT, CARD_MAX, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook, hairLengthAt, longestHair } from './hairlook';
-import { LONG_BY_TIER, makeLongHair, type LongTier } from './longhair';
+import { LONG_BY_TIER, longHairSteps, makeLongHair, type LongHairDrawing, type LongTier } from './longhair';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
@@ -148,6 +148,8 @@ export const hairChest = { value: new THREE.Matrix4() };
 let look: HairLook = { ...HAIR_LOOK };
 let lookVersion = 0;
 let morphAsked = 0; // seconds
+/** of each frame, for working out a look asked for by voice, ms */
+const JOB_MS = 4;
 /**
  * Length, density and colour of hair and beard (src/hairlook.ts), live: the head on screen picks it up next frame.
  * `seconds`: ease there over that long (src/morph.ts), unless motion is reduced.
@@ -325,7 +327,11 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     const f = info.frame ?? info.calls;
     if (f === frame) return;
     frame = f;
-    if (applied !== lookVersion) applyLook();
+    if (applied !== lookVersion) {
+      if (morphAsked > 0 && !still()) ask();
+      else applyLook();
+    }
+    if (job?.run(JOB_MS)) job = null;
     const now = performance.now() / 1000;
     if (morph.step(now - stepped)) setMorph(morph.t);
     stepped = now;
@@ -343,36 +349,62 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   let applied = -1;
   let melanin0: Record<MelaninRegion, [number, number]> = HAIR_MELANIN;
   // long curling hair (owyn-9ah.100): grown only once the length asks for it, per tier
-  let long: ReturnType<typeof makeLongHair> = null;
+  let long: LongHairDrawing | null = null;
   let longTier: 'high' | 'mid' | 'low' | 'off' = 'off';
   let shownLong = 0; // the longest length factor the long hair is laid down at
   let longFrom = 1, longTo = 1; // its share showing, before and after a change
   let longAfter = false; // trimmed: lay it down at the new length once it has drawn back
-  function applyLong(length = longestHair(look)) {
-    const want = !wig && longTier !== 'off' && length > CARD_MAX ? LONG_BY_TIER[longTier] : null;
-    if (long && long.hair.tier !== want) {
+  /** the tier's long hair if a hair this long needs it; what another tier left goes, what is only not needed now is hidden */
+  function wantLong(length: number): LongTier | null {
+    const tier = longTier === 'off' || !headMesh?.isMesh ? null : LONG_BY_TIER[longTier];
+    if (long && long.hair.tier !== tier) {
       long.dispose();
       long = null;
     }
-    if (!want || !headMesh?.isMesh) return;
-    long ??= makeLongHair(headMesh, want, uniforms);
+    const want = !wig && length > CARD_MAX ? tier : null;
+    if (long && !want) long.mesh.visible = false;
+    return want;
+  }
+  function applyLong(length = longestHair(look)) {
+    const want = wantLong(length);
+    if (!want) return;
+    long ??= makeLongHair(headMesh!, want, uniforms);
     long?.setHat(hat);
     long?.setLook(look);
     shownLong = longestHair(look);
   }
+  /** what it draws first is made ready while the page draws on (src/avatar.ts), so the first frame with it isn't a long one */
+  let build: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
+  let built: Promise<unknown> | undefined;
+  /** how long the long hair reaches now; the cards' longest without it */
+  const reach = () => (long?.mesh.visible ? shownLong * long.grow.value : CARD_MAX);
   /** Long hair grows out along where it will lie, or draws back along where it lies now. */
-  function morphLong(ease: boolean) {
-    const reach = long ? shownLong * long.grow.value : CARD_MAX;
-    const next = Math.max(longestHair(look), CARD_MAX);
-    longAfter = ease && !!long && next < reach;
-    if (longAfter) {
-      longFrom = long!.grow.value;
-      longTo = next / shownLong;
-      return;
+  function* longSteps(l: HairLook): Steps<() => void> {
+    const next = Math.max(longestHair(l), CARD_MAX);
+    if (long?.mesh.visible && next < reach())
+      return () => {
+        longAfter = true;
+        longFrom = long!.grow.value;
+        longTo = next / shownLong;
+      };
+    const want = !wig && next > CARD_MAX && longTier !== 'off' && headMesh?.isMesh ? LONG_BY_TIER[longTier] : null;
+    if (want && !long) {
+      long = yield* longHairSteps(headMesh!, want, uniforms);
+      built = long ? build?.(long.mesh) : undefined;
     }
-    applyLong();
-    longFrom = ease && long ? Math.min(reach / shownLong, 1) : 1;
-    longTo = 1;
+    long?.setHat(hat);
+    const lay = want && long ? yield* long.prepare(l) : null;
+    if (lay && built) yield built;
+    return () => {
+      const now = reach();
+      longAfter = false;
+      if (lay) {
+        lay();
+        shownLong = longestHair(l);
+      } else wantLong(longestHair(l));
+      longFrom = lay ? Math.min(now / shownLong, 1) : 1;
+      longTo = 1;
+    };
   }
   const morph = new Morph();
   /** every drawing's share of the way to the new look */
@@ -382,8 +414,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     if (long) long.grow.value = longFrom + (longTo - longFrom) * t;
     if (t >= 1 && longAfter) {
       longAfter = false;
-      if (long) long.grow.value = 1;
-      applyLong();
+      // (a new look being worked out goes on from here)
+      job ??= new Job(trimSteps(look));
     }
   }
   // a wig (docs/art/wardrobe.md): his scalp hair goes, and long curls with a cap under them take its place
@@ -414,39 +446,81 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     if (wigCap) wigCap.userData.wig = JSON.stringify(wig);
     if (wigCap) headMesh!.add(wigCap);
   }
+  /** Drawn back to its new length: laid down again at it, or away. */
+  function* trimSteps(l: HairLook): Steps<void> {
+    const lay = long && longestHair(l) > CARD_MAX ? yield* long.prepare(l) : null;
+    if (!long) return;
+    if (lay) lay();
+    else long.mesh.visible = false;
+    if (lay) shownLong = longestHair(l);
+    long.grow.value = longFrom = longTo = 1;
+  }
+  let job: Job | null = null;
+  /** Works out the look asked for over the next frames, then starts easing to it. */
+  function ask() {
+    applied = lookVersion;
+    const l = look, seconds = morphAsked;
+    morphAsked = 0;
+    job = new Job((function* () {
+      const cards: Array<(ease: boolean) => void> = [];
+      for (const c of cardLooks) if (c) cards.push(yield* c(l));
+      const beard = strands && (yield* strands.prepare(l));
+      const lengthen = yield* longSteps(l);
+      setLookValues();
+      for (const put of cards) put(true);
+      beard?.(true);
+      lengthen();
+      applyWig();
+      brows?.setLook(l);
+      if (shells?.mesh.visible) shells.setLook(l);
+      morph.start(seconds);
+      setMorph(morph.t);
+    })());
+  }
+  /** what hangs on a change still being worked out is put on at once */
+  function settleNow() {
+    if (job) applyLook();
+  }
   let hat: number[] | null = null;
   /** A hat's cover as a plane in mm from between the eyes, or none: long hair lies flat under it. */
   function setHat(plane: number[] | null) {
+    settleNow();
     hat = plane && [plane[0]!, plane[1]!, plane[2]!, plane[3]! / 1000];
     long?.setHat(hat);
     applyLong();
   }
   /** Puts a wig on or takes it off. */
   function setWig(w: WigLook | null) {
+    settleNow();
     wig = w;
     applyLong();
     applyWig();
   }
-  /** The hair look into uniforms and per-hair attributes; a few ms, only when it changed. */
-  function applyLook() {
-    applied = lookVersion;
-    const seconds = still() ? 0 : morphAsked;
-    morphAsked = 0;
-    const ease = seconds > 0;
+  function setLookValues() {
     const dark = { scalp: look.hairDark, beard: look.beardDark, moustache: look.beardDark, brows: look.browDark, lashes: look.lashDark, grey: 1 };
     MELANIN_REGIONS.forEach((r, i) => uniforms.hairMel.value[i]!.set(...melanin0[r]).multiplyScalar(dark[r]));
     uniforms.hairWarm.value.set(look.hairWarm, look.beardWarm);
     uniforms.hairTips.value.set(look.hairTips, look.beardTips);
     uniforms.hairVary.value.set(look.hairVary, look.beardVary);
     uniforms.hairGreyTone.value = look.greyTone;
-    for (const c of cardLooks) c?.(look, ease);
-    strands?.setLook(look, ease);
-    morphLong(ease);
+  }
+  /** The hair look into uniforms and per-hair attributes, all at once (a long frame); only when it changed. */
+  function applyLook() {
+    applied = lookVersion;
+    morphAsked = 0;
+    job = null;
+    longAfter = false;
+    setLookValues();
+    for (const c of cardLooks) if (c) atOnce(c(look))(false);
+    strands?.setLook(look);
+    if (long) long.grow.value = 1;
+    longFrom = longTo = 1;
+    applyLong();
     applyWig();
     brows?.setLook(look);
     if (shells?.mesh.visible) shells.setLook(look);
-    morph.start(seconds);
-    setMorph(morph.t);
+    morph.start(0);
+    setMorph(1);
   }
   let drawn = 0; // strands of the tier shown last
   /**
@@ -484,7 +558,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   function setTime(t: number | null) {
     fixedTime = t;
   }
-  return { uniforms, update, setSoft, setBeard, setMelanin, setTime, setWig, setHat, melanin, shells: !!shells, edges };
+  return { uniforms, update, setSoft, setBeard, setMelanin, setTime, setWig, setHat, onNew: (fn: typeof build) => void (build = fn), melanin, shells: !!shells, edges };
 }
 
 /** A wig: its fibre's [eumelanin, pheomelanin], or a dye; 'clown' is a ball of tight curls. */
@@ -608,13 +682,11 @@ function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D, m
   const mod = new THREE.BufferAttribute(new Float32Array(4 * n), 4);
   g.setAttribute('hairAxis', new THREE.BufferAttribute(axis, 3));
   g.setAttribute('hairMod', mod);
-  return (l: HairLook, ease = false) => {
-    if (ease)
-      for (let i = 0; i < n; i++) {
-        mod.setZ(i, mod.getZ(i) + (mod.getX(i) - mod.getZ(i)) * morph.value);
-        mod.setW(i, mod.getW(i) + (mod.getY(i) - mod.getW(i)) * morph.value);
-      }
-    for (const { is, x, y, z, u, v, col, h } of cards) {
+  const next = new Float32Array(2 * n);
+  /** Works out a look; what it returns puts it on. */
+  return function* (l: HairLook): Steps<(ease: boolean) => void> {
+    for (const [k, { is, x, y, z, u, v, col, h }] of cards.entries()) {
+      if (k % 128 === 127) yield;
       let len = 1, grey = 0;
       // columns: scalp < 10, beard and grey beard 10-11 and 13, moustache 12, brows and lashes from 14 (left alone)
       if (col < 10) len = Math.min(hairLengthAt(l, x, y, z), CARD_MAX);
@@ -624,9 +696,18 @@ function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D, m
         len = h < at.density ? (col === 12 ? Math.min(at.length, 1) : at.length) : 0;
       }
       if (col < 14) grey = greyHair(l, greyAt(l, u, v), h);
-      for (const i of is) mod.setXY(i, len, grey);
+      for (const i of is) (next[2 * i] = len), (next[2 * i + 1] = grey);
     }
-    mod.needsUpdate = true;
+    return (ease) => {
+      for (let i = 0; i < n; i++) {
+        if (ease) {
+          mod.setZ(i, mod.getZ(i) + (mod.getX(i) - mod.getZ(i)) * morph.value);
+          mod.setW(i, mod.getW(i) + (mod.getY(i) - mod.getW(i)) * morph.value);
+        }
+        mod.setXY(i, next[2 * i]!, next[2 * i + 1]!);
+      }
+      mod.needsUpdate = true;
+    };
   };
 }
 

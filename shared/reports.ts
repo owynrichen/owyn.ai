@@ -13,7 +13,7 @@ export const REPORT_CONTEXT = {
   os: /^(?:Android|ChromeOS|iOS|Linux|macOS|Windows|Other)$/,
   device: /^(?:desktop|phone|tablet)$/,
   viewport: /^\d{1,5}x\d{1,5} @\d(?:\.\d{1,2})?$/,
-  renderer: /^(?:webgl2|webgl|other)$/,
+  renderer: /^(?:webgpu|webgl2|webgl|other)$/,
   gpu: /^[\w .,()/+-]{1,80}$/,
   tier: /^(?:high|mid|low)$/,
   fps: /^\d{1,3}$/,

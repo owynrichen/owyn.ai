@@ -1,6 +1,6 @@
 // Skin shading bench: loads the client headless with given query strings, waits for the head, then reports the
 // debug overlay's FPS and shading line and saves a screenshot. Use ?clay=1 or a non-photo head for screenshots
-// an AI will look at. FPS in headless Chrome is a rough proxy (GPU: --gpu, else SwiftShader).
+// an AI will look at. Add renderer=webgl to compare with runs from before WebGPU was the default (2026-12-31). FPS in headless Chrome is a rough proxy (GPU: --gpu, else SwiftShader).
 // Usage: node tools/skin/bench.mjs --base http://localhost:5391 --out /tmp/shots [--gpu] [--viewport 390x844] "debug=1&clay=1&skin=v1" ...
 import fs from 'node:fs';
 import path from 'node:path';

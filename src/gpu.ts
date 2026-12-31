@@ -1,26 +1,30 @@
-// Which renderer draws him: WebGL unless `renderer=webgpu` asks for WebGPU and this browser has it (docs/architecture/client.md
-// "WebGPU port"). The WebGPU code is a chunk of its own, fetched only then. Whatever goes wrong, before or after he is on
+// Which renderer draws him: WebGPU where this browser has it, else (or with `renderer=webgl`) WebGL (docs/architecture/client.md
+// "WebGPU port"). The WebGPU code is a chunk of its own, fetched only where it can be used. Whatever goes wrong, before or after he is on
 // screen, ends in WebGL.
 import { noteError } from './report/diagnostics';
 import type { Gpu } from './tsl/renderer';
 
-const PATIENCE = 8000;
+/** ms for all of it, and for the browser to say whether it has a graphics chip for this: nothing shows until then */
+const PATIENCE = 8000, ANSWER = 3000;
 /** a broken pipeline complains every frame; one complaint may be nothing */
 const MOST_ERRORS = 30;
 
 /** null: use WebGL */
-export async function openGpu(load = () => import('./tsl/renderer'), patience = PATIENCE): Promise<Gpu | null> {
+export async function openGpu(load = () => import('./tsl/renderer'), patience = PATIENCE, answer = ANSWER): Promise<Gpu | null> {
+  const timers: Array<ReturnType<typeof setTimeout>> = [];
+  const slow = (ms: number) => new Promise<never>((_, reject) => timers.push(setTimeout(() => reject(new Error('no answer')), ms)));
   const open = async () => {
+    if (!navigator.gpu) throw new Error('not in this browser');
+    const code = load(); // most browsers that have it can use it
+    code.catch(() => {});
     // a core adapter, not one for "compatibility" (old phones: no multisampling there) or drawn by the CPU
-    const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) throw new Error('not in this browser');
+    const adapter = await Promise.race([navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), slow(answer)]);
+    if (!adapter) throw new Error('no adapter');
     if (adapter.info?.isFallbackAdapter) throw new Error('software only');
-    return (await load()).createGpu();
+    return (await code).createGpu();
   };
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('no answer')), patience)));
   try {
-    const gpu = await Promise.race([open(), slow]);
+    const gpu = await Promise.race([open(), slow(patience)]);
     let errors = 0;
     gpu.onFailure((why, fatal) => {
       if (fatal || ++errors >= MOST_ERRORS) leave(why);
@@ -30,7 +34,7 @@ export async function openGpu(load = () => import('./tsl/renderer'), patience = 
     console.info('WebGPU:', (err as Error)?.message ?? err, '- using WebGL');
     return null;
   } finally {
-    clearTimeout(timer);
+    timers.forEach(clearTimeout);
   }
 }
 

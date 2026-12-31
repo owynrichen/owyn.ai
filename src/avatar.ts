@@ -2,7 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
-import { Curtain } from './curtain';
+import { Curtain, painted } from './curtain';
 import { contactsOf, PROPS, type HandJoints, type Prop } from './props';
 import { clothUnder, hangHems, weightsAt } from './seat';
 import { bone, shortBone } from './rig';
@@ -304,7 +304,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const seat: Seat & { at: THREE.Object3D | null } = { at: null, into: new THREE.Matrix4(), half: [0, 0] };
   let headItems: THREE.Group[] = [];
   let clip: Clip | null = null;
-  let headHair: { uniforms: object; setWig(w: WigLook | null): void; setHat(plane: number[] | null): void } | null = null;
+  let headHair: { uniforms: object; onNew(fn: (o: THREE.Object3D) => Promise<unknown>): void; setWig(w: WigLook | null): void; setHat(plane: number[] | null): void } | null = null;
   let unitNow = 0.001; // metres per face mm of the head shown
   const view = new THREE.Matrix4();
   // overlays on skin, hair and clothes (src/layers.ts)
@@ -418,6 +418,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     dropNose();
     masksFor = null;
     headHair = hair;
+    hair?.onNew(buildHidden);
     if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
     rigged = map.has('corrWorry');
     skinMaterial = null;
@@ -669,7 +670,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   /** Puts on what is wanted (docs/art/wardrobe.md): all of it at once, when its files are there. */
   // a change of clothes is faded over (src/curtain.ts); the first ones put on, and a change of framing, are not
-  const curtain = new Curtain(renderer.domElement, () => director.player.reducedMotion);
+  const curtain = new Curtain(renderer.domElement, () => director.player.reducedMotion, () => onScreen());
   const changing = () => !!morphs && !!worn && worn !== Object.values(wanted).join(' ');
   let layersDue: Layers | null = null; // what goes with the new clothes (the clown's paint)
   let dressing: Promise<void> = Promise.resolve();
@@ -686,12 +687,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (layersDue) applyLayers(layersDue);
     };
     if (!changing()) return swap();
-    await curtain.cover(async () => {
-      swap();
-      // shaders and weaves ready before he is seen again
-      const slow = new Promise((resolve) => setTimeout(resolve, 2000));
-      await Promise.race([Promise.all([gpu ? warm() : renderer.compileAsync(scene, camera), weavesReady()]), slow]);
-    });
+    await curtain.cover(swap);
   }
 
   function putOn(wear: Wear, pieces: Piece[]) {
@@ -1357,16 +1353,42 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
   }
 
-  // WebGPU builds a pipeline for each material, which would hold up the page if left to the first frame that needs it: they are
-  // made ready a few at a time, and the picture stays as it is meanwhile
+  const within = (ms: number, work: Promise<unknown>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise((resolve) => (timer = setTimeout(resolve, ms)));
+    return Promise.race([work, slow]).catch((err) => console.info('warm-up:', err)).finally(() => clearTimeout(timer));
+  };
+
+  // Shaders are built when a material is first drawn, which would hold up the page: they are made ready a few at a time, and
+  // the picture stays as it is meanwhile
   let warming = 0;
-  async function warm() {
-    if (!gpu) return;
+  async function build(ms: number) {
     warming++;
-    const slow = new Promise((resolve) => setTimeout(resolve, 8000));
-    await Promise.race([renderer.compileAsync(scene, camera), slow]).catch((err) => console.info('warm-up:', err));
+    await within(ms, renderer.compileAsync(scene, camera));
     warming--;
   }
+  const warm = async () => void (gpu && (await build(8000)));
+
+  /** The same for one thing not drawn yet, while the page draws on without it. */
+  async function buildHidden(o: THREE.Object3D) {
+    await null; // asked for in the middle of a frame, which has to end first
+    o.visible = true; // what is hidden is passed over, and the list is made before this returns
+    const made = renderer.compileAsync(o, camera, scene);
+    o.visible = false;
+    return within(5000, made);
+  }
+
+  /**
+   * Once all of what is in the scene now has been drawn: its shaders built, a frame of it sent, and the graphics chip done
+   * with that frame. Until then the canvas may still hold the picture from before, on a phone for a second or more.
+   */
+  async function onScreen() {
+    await Promise.all([build(5000), within(2000, weavesReady())]);
+    if (document.hidden) return;
+    await within(3000, new Promise<void>((resolve) => onceDrawn.push(resolve)).then(() => (gpu ? gpu.finished() : glFinished(renderer.getContext()))));
+    await painted();
+  }
+  let onceDrawn: Array<() => void> = [];
 
   let frameHook: ((dt: number) => void) | null = null;
   // the style stack (src/style-control.ts): drawn over the finished picture, and holds the tier while it steps itself down
@@ -1390,12 +1412,15 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       holdThings();
       for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
     }
-    if (warming) return;
+    if (warming || curtain.dark) return;
     renderHook();
     renderer.render(scene, camera);
     const info = renderer.info.render as { calls: number; drawCalls?: number };
     drawn = { calls: info.drawCalls ?? info.calls, triangles: renderer.info.render.triangles };
     afterDraw?.(dt);
+    const waiting = onceDrawn;
+    onceDrawn = [];
+    for (const fn of waiting) fn();
   });
 
   /** Where the face, eyes and mouth are in the picture, for the styles to go lightly there. */
@@ -1722,6 +1747,15 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       frameHook = fn;
     },
   };
+}
+
+/** once the graphics chip has done what it was given; asking outright (gl.finish) would hold up the page */
+async function glFinished(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const sync = 'fenceSync' in gl ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
+  if (!sync) return;
+  const { clientWaitSync, SYNC_FLUSH_COMMANDS_BIT, TIMEOUT_EXPIRED } = gl as WebGL2RenderingContext;
+  while (clientWaitSync.call(gl, sync, SYNC_FLUSH_COMMANDS_BIT, 0) === TIMEOUT_EXPIRED) await new Promise((r) => setTimeout(r, 4));
+  (gl as WebGL2RenderingContext).deleteSync(sync);
 }
 
 const modelOf = (url: string) => url.replace(/^.*\/|\.glb$/g, '');

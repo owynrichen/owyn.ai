@@ -1,6 +1,6 @@
 # Kiosk shell (installation)
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-31
 
 The installation runs the normal client in Chromium on a small Linux box with a portrait screen, a USB webcam, a mic
 and speakers: no keyboard, no tap needed, recovers by itself. Code: `kiosk/` (install script, agent, units, policy;
@@ -52,6 +52,9 @@ flowchart LR
   (plus the launcher marks the profile's last exit clean), `--disable-pinch`, `--overscroll-history-navigation=0`,
   `--disable-features=Translate,...`, `--no-first-run`, `--check-for-update-interval=31536000`. These cover the
   list attract mode needs ([client.md](client.md#attract-mode-srcattract)).
+- **WebGL, not the page's default WebGPU** (`renderer=webgl` in `KIOSK_PARAMS`): it runs for days with nobody there to
+  reload it, and Chromium on Linux often has WebGPU switched off or new. Take the parameter out to try WebGPU on the real
+  box, over a full day; if it fails the page goes back to WebGL by itself ([client.md](client.md#webgpu-port-srctsl)).
 - **A heartbeat agent instead of the DevTools protocol**: the CDP port would give anything local full control of the
   browser, and DevTools stays disabled by policy. The agent is ~400 lines of Python stdlib (no pip), bound to
   127.0.0.1 only.

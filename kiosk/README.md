@@ -34,7 +34,7 @@ screen, opening hours and a nightly restart. Design and rationale: [docs/archite
    masks sleep, sets the graphical target, and enables and starts the units. Run it again after updating the repo.
 3. Calibrate the camera once: temporarily put `debug=1&camdebug=1` in `KIOSK_PARAMS` with a keyboard and mouse
    attached, use the camera debug window's calibration and **copy URL params**, paste them into `KIOSK_PARAMS`
-   (keep `camera=1&attract=1`, add `tier=` / `scene=` if wanted), drop the debug params, `sudo owyn-kiosk-ctl apply`.
+   (keep `camera=1&attract=1&renderer=webgl`, add `tier=` / `scene=` if wanted), drop the debug params, `sudo owyn-kiosk-ctl apply`.
 4. Optional: an Owyn-approved image for the offline screen at `/etc/owyn-kiosk/resting.jpg` (not in git).
 5. Remote access: `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up --ssh`. Open no ports.
 

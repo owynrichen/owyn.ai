@@ -36,3 +36,39 @@ export class Morph {
 export function freeze(from: ArrayLike<number> & { [i: number]: number }, to: ArrayLike<number>, t: number) {
   for (let i = 0; i < from.length; i++) from[i] = from[i]! + (to[i]! - from[i]!) * t;
 }
+
+/**
+ * Work done a little at a time: each `yield` is a place to stop until the next frame, a promise one to wait for. A new look
+ * is worked out this way while the old one stays on screen, then put on at once.
+ */
+export type Steps<T> = Generator<Promise<unknown> | void, T>;
+
+/** all of it now (what it would wait for is not waited for) */
+export function atOnce<T>(steps: Steps<T>): T {
+  for (;;) {
+    const s = steps.next();
+    if (s.done) return s.value;
+  }
+}
+
+export class Job {
+  private waiting = false;
+  private over = false;
+
+  constructor(private steps: Steps<unknown>) {}
+
+  /** Goes on for about `ms`; true once it is finished. */
+  run(ms: number): boolean {
+    const end = performance.now() + ms;
+    while (!this.over && !this.waiting) {
+      const s = this.steps.next();
+      if (s.done) this.over = true;
+      else if (s.value) {
+        this.waiting = true;
+        const go = () => void (this.waiting = false);
+        s.value.then(go, go);
+      } else if (performance.now() >= end) break;
+    }
+    return this.over;
+  }
+}

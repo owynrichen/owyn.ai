@@ -33,7 +33,7 @@ later decision, after owyn-163. Everything below describes the styles with the s
 - **Default rooms:** brushwork in the Rembrandt corner, old master in the royal portrait (Owyn liked both finishes,
   owyn-wkk.84; which room gets which is in review). The `portrait` style (below) can take the royal room over when built.
 - **A new style** is an entry in the registry and a pass in `src/styles/`; the menu, voice, help and default rooms follow.
-- **On both renderers.** WebGL runs the GLSL in `src/styles/`; under `?renderer=webgpu` each pass is drawn by its TSL twin
+- **On both renderers.** WebGL runs the GLSL in `src/styles/`; on WebGPU, the default, each pass is drawn by its TSL twin
   ([below](#webgpu)). A change to a pass needs the same change in its twin.
 - **Not built from the plan below:** per-style "he can't on this device" (every built style runs on every tier).
 
@@ -199,8 +199,10 @@ Frame times are in [client.md](client.md#webgpu-port-srctsl).
 **One source for both?** three can run TSL on `WebGLRenderer` too (`WebGLNodesHandler`), and brushwork and the film drawn
 that way match the GLSL exactly. The GLSL stays on WebGL all the same: TSL needs three's WebGPU code, 187 KB gzipped,
 against 6 KB for the styles today, and every visitor to a painted room would download it. Brushwork on the high tier also
-took 29 ms a frame that way against 25 (mid and low were the same). Once WebGPU is the default the
-question is open again.
+took 29 ms a frame that way against 25 (mid and low were the same). WebGPU being the default since 2026-12-31 doesn't
+change that yet: those left on WebGL are the older phones and in-app browsers, which the download and the slower strokes
+would hurt most. So both sources stay, and a change to a pass is made twice. Drop the GLSL when few visitors are left on
+WebGL (problem reports name the renderer), or when keeping the two in step costs more than it saves.
 
 ### The face mask
 

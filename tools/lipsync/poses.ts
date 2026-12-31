@@ -45,7 +45,7 @@ try {
     page.on('console', (m) => logged.push(m.text()));
     page.on('pageerror', (e) => logged.push(String(e)));
     await page.route('**/api/models', (r) => r.abort()); // the page's own server may not list a candidate head
-    await page.goto(`${url}/?clay=skin&body=0&debug=1&expr=off&windviz=0&tier=high&head=${head}&${query}`);
+    await page.goto(`${url}/?clay=skin&body=0&renderer=webgl&debug=1&expr=off&windviz=0&tier=high&head=${head}&${query}`);
     await page.addStyleTag({ content: 'body * { visibility: hidden !important } canvas.avatar-canvas, #pose-label { visibility: visible !important } #pose-label { position: fixed; left: 8px; top: 6px; font: 13px sans-serif; color: #fff; z-index: 99 }' });
     for (let i = 0; i < 200 && !logged.some((l) => l.includes(`${head}.glb loaded`)); i++) await page.waitForTimeout(100);
     if (!logged.some((l) => l.includes(`${head}.glb loaded`))) throw new Error(`${head} not loaded: ${logged.join('\n')}`);

@@ -28,7 +28,7 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'],
 });
 const page = await browser.newPage({ viewport: { width: vw, height: vh } });
-await page.goto(`${base}/?head=${encodeURIComponent(head)}&orbit=1&body=0&${q}&scenedebug=1`);
+await page.goto(`${base}/?head=${encodeURIComponent(head)}&orbit=1&renderer=webgl&body=0&${q}&scenedebug=1`);
 await page.waitForTimeout(Number(opt('settle', '12000')));
 await page.waitForFunction(() => window.__owynView?.().head && window.__owynScene, null, { timeout: 30000 });
 await page.evaluate(() => window.__owynScene.setPanel(false)); // use its scene/camera, never its visible gizmos

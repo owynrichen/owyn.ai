@@ -5,7 +5,7 @@
 # window's "copy URL params" into KIOSK_PARAMS. kiosk=1 is added automatically.
 KIOSK_NAME="owyn-kiosk-1"
 KIOSK_URL="https://owyn.ai/"
-KIOSK_PARAMS="camera=1&attract=1&tier=auto"
+KIOSK_PARAMS="camera=1&attract=1&tier=auto&renderer=webgl"
 # Local server on this box instead (see kiosk/README.md "Local mode"); localhost is a secure context for the camera.
 #KIOSK_URL="http://localhost:3000/"
 # Reachability check; default: <origin of KIOSK_URL>/api/health

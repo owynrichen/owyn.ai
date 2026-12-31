@@ -73,7 +73,7 @@ describe('describeBrowser', () => {
 });
 
 describe('form', () => {
-  async function mount(answer: unknown = { state: 'filed', url: 'https://github.com/o/r/issues/4' }, o: { operator?: boolean; search?: string } = {}) {
+  async function mount(answer: unknown = { state: 'filed', url: 'https://github.com/o/r/issues/4' }, o: { operator?: boolean; search?: string; webgpu?: boolean } = {}) {
     const { d, f } = await load();
     d.heard('visitor', 'where are you from');
     d.heard('owyn', 'Seattle.');
@@ -82,7 +82,9 @@ describe('form', () => {
     vi.stubGlobal('fetch', post);
     const host = document.getElementById('host')!;
     const canvas = document.createElement('canvas');
-    canvas.getContext = ((kind: string) => (kind === 'webgl2' ? { RENDERER: 1, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }), getParameter: (p: number) => (p === 2 ? 'ANGLE (Apple, M4 @ [x])' : 'WebKit') } : null)) as never;
+const webgl = { RENDERER: 1, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }), getParameter: (p: number) => (p === 2 ? 'ANGLE (Apple, M4 @ [x])' : 'WebKit') };
+    const webgpu = { getConfiguration: () => ({ device: { adapterInfo: { vendor: 'apple', architecture: 'metal-3', description: '' } } }) };
+    canvas.getContext = ((kind: string) => (kind === (o.webgpu ? 'webgpu' : 'webgl2') ? (o.webgpu ? webgpu : webgl) : null)) as never;
     document.body.append(Object.assign(document.createElement('div'), { id: 'canvas-container' }));
     document.getElementById('canvas-container')!.append(canvas);
     const handle = f.mountReportForm(host, { operator: !!o.operator, store: new Settings({ search: o.search ?? '?tier=low&secret=abc&preset=%7B%22a%22%3A1%7D', storage: null }), app: () => ({ tier: 'low', state: 'idle', scene: 'a b' }) });
@@ -95,6 +97,12 @@ describe('form', () => {
     const sent = () => JSON.parse(String(post.mock.calls[0]![1].body)) as ProblemReport;
     return { handle, d, $, post, submit, sent, preview: () => $('#report-preview pre').textContent! };
   }
+
+  it('names the graphics chip under WebGPU, whose canvas has no WebGL', async () => {
+    const { submit, sent } = await mount(undefined, { webgpu: true });
+    await submit();
+    expect(sent().context).toMatchObject({ renderer: 'webgpu', gpu: 'apple metal-3' });
+  });
 
   it('says it is public, and sends what the preview shows and no conversation by default', async () => {
     const { $, submit, sent, preview } = await mount();

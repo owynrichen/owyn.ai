@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HAIR_SPRING_GLSL } from './hair';
 import { CARD_MAX, hairLengthAt, longestHair, scalpRegion, smooth, type HairLook } from './hairlook';
+import { atOnce, type Steps } from './morph';
 import { eyeMid, rng, STRAND_COLOUR, STRAND_COVERAGE, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
 import { WIND_GLSL } from './wind';
 
@@ -191,7 +192,9 @@ export interface LongHair {
 }
 
 /** Scalp roots, guides and the collider of a head. Null without the scalp maps (`_shellscalp`). */
-export function growLongHair(head: THREE.Mesh, tier: LongTier, seed = 100): LongHair | null {
+export const growLongHair = (head: THREE.Mesh, tier: LongTier, seed = 100): LongHair | null => atOnce(growSteps(head, tier, seed));
+
+function* growSteps(head: THREE.Mesh, tier: LongTier, seed: number): Steps<LongHair | null> {
   const g = head.geometry;
   const sA = g.getAttribute('_shellscalp'), dA = g.getAttribute('_beard'), pA = g.getAttribute('position'), nA = g.getAttribute('normal'), idx = g.index;
   if (!sA || !dA || !pA || !nA || !idx) return null;
@@ -215,7 +218,9 @@ export function growLongHair(head: THREE.Mesh, tier: LongTier, seed = 100): Long
     if (sA.getX(i) > 0.5 && !inner && !mouth) dens[i] = Math.min(Math.max(dA.getX(i), 0), 1);
   }
   const eye = eyeMid(head).map((x) => x * unit);
+  yield;
   const collider = new HeadCollider(pos, nrm, eye);
+  yield;
 
   const tris: number[] = [], cum: number[] = [];
   let total = 0;
@@ -235,6 +240,7 @@ export function growLongHair(head: THREE.Mesh, tier: LongTier, seed = 100): Long
   const R = rng(seed);
   const roots: Root[] = [];
   for (let s = 0; s < tier.strands; s++) {
+    if (s % 512 === 511) yield;
     // stratified over the area, so no clots or holes
     const want = ((s + R()) / tier.strands) * total;
     let lo = 0, hi = cum.length - 1;
@@ -259,13 +265,14 @@ export function growLongHair(head: THREE.Mesh, tier: LongTier, seed = 100): Long
   const step = roots.length / Math.min(tier.guides, roots.length);
   const guides = Array.from({ length: Math.min(tier.guides, roots.length) }, (_, i) => roots[Math.floor(i * step)]!);
   const guideOf = new Uint16Array(roots.length);
-  roots.forEach((r, i) => {
+  for (const [i, r] of roots.entries()) {
+    if (i % 128 === 127) yield;
     let best = Infinity;
     guides.forEach((q, k) => {
       const e = r.p.distanceToSquared(q.p);
       if (e < best) (best = e), (guideOf[i] = k);
     });
-  });
+  }
   return { tier, unit, roots: order.map((i) => roots[i]!), guides, guideOf: Uint16Array.from(order, (i) => guideOf[i]!), eye, collider };
 }
 
@@ -282,13 +289,16 @@ export interface Settled {
 export type HairStyle = 'own' | 'wig' | 'clown';
 
 /** `hat`: the plane [n, d] (metres from between the eyes) above which a hat holds the hair against the skull. */
-export function settleGuides(h: LongHair, look: HairLook, style: HairStyle = 'own', hat: readonly number[] | null = null): Settled {
+export const settleGuides = (h: LongHair, look: HairLook, style: HairStyle = 'own', hat: readonly number[] | null = null): Settled => atOnce(settleSteps(h, look, style, hat));
+
+function* settleSteps(h: LongHair, look: HairLook, style: HairStyle, hat: readonly number[] | null): Steps<Settled> {
   const { guides, collider, eye, tier } = h;
   const K = tier.points;
   const data = new Float32Array(guides.length * K * 8), length = new Float32Array(guides.length), curl = new Float32Array(guides.length);
   const p = new THREE.Vector3(), prev = new THREE.Vector3(), dir = new THREE.Vector3(), comb = new THREE.Vector3(), n = new THREE.Vector3();
   const R = rng(7);
-  guides.forEach((root, g) => {
+  for (const [g, root] of guides.entries()) {
+    if (g % 4 === 3) yield;
     const [x, y, z] = [root.p.x - eye[0]!, root.p.y - eye[1]!, root.p.z - eye[2]!];
     const region = regionOf(x, y, z, look.curlNape);
     const len = TOP_LENGTH * hairLengthAt(look, x, y, z) * region.length * (0.9 + 0.2 * R());
@@ -358,7 +368,7 @@ export function settleGuides(h: LongHair, look: HairLook, style: HairStyle = 'ow
       const o = 8 * (g * K + k);
       data.set([p.x, p.y, p.z, Math.max(d, 0), n.x, n.y, n.z, 0], o);
     }
-  });
+  }
   return { data, length, curl };
 }
 
@@ -530,8 +540,13 @@ function ribbon(segments: number) {
 const settleKey = (l: HairLook) => [l.hairLength, l.hairTop, l.hairSides, l.hairBack, l.curlOnset, l.curlFull, l.curlSize, l.curlPitch, l.curlPoof, l.curlNape].join();
 
 /** The long hair of one tier as a child of `head`. */
-export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>, style: HairStyle = 'own') {
-  const hair = growLongHair(head, tier);
+export const makeLongHair = (head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>, style: HairStyle = 'own') => atOnce(longHairSteps(head, tier, uniforms, style));
+
+export type LongHairDrawing = NonNullable<ReturnType<typeof makeLongHair>>;
+
+/** makeLongHair a little at a time (src/morph.ts); what it makes is hidden until its first look is put on. */
+export function* longHairSteps(head: THREE.Mesh, tier: LongTier, uniforms: Record<string, THREE.IUniform>, style: HairStyle = 'own') {
+  const hair = yield* growSteps(head, tier, 100);
   if (!hair) return null;
   if (style === 'wig') hair.collider.shoulder.y += 0.025; // it lies on a coat, not on bare shoulders
   const n = hair.roots.length, K = tier.points;
@@ -597,6 +612,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';
+  mesh.visible = false;
   mesh.frustumCulled = false;
   if (tier.blend) mesh.renderOrder = 4; // after the cards' soft edge pass, which would paint over them
   mesh.castShadow = false;
@@ -614,6 +630,48 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
   let hat: readonly number[] | null = null;
   let key = '';
   let settled: Settled | null = null;
+  /** Lays the hair down for a look; what it returns puts it on. */
+  function* prepare(l: HairLook): Steps<() => void> {
+    const [ex, ey, ez] = hair!.eye as [number, number, number];
+    const wants = settleKey(l), was = hat;
+    let laid: Settled | null = null;
+    const shown = new Float32Array(n);
+    if (wants !== key) {
+      laid = yield* settleSteps(hair!, l, style, was);
+      // under a hat's crown the front's hair stays inside it: from there it would stick out over the brim
+      const under = (x: number, y: number, z: number) => !!was && z > -0.06 && was[0]! * x + was[1]! * y + was[2]! * z > was[3]! - 0.014;
+      for (const [i, s] of hair!.roots.entries()) {
+        if (i % 512 === 511) yield;
+        const [x, y, z] = [s.p.x - ex, s.p.y - ey, s.p.z - ez];
+        shown[i] = under(x, y, z) ? 0 : grownAt(l, x, y, z);
+      }
+    }
+    return () => {
+      mesh.visible = true;
+      local.longCurl.value.set(l.curlSize / 1000, l.curlPitch / 1000, l.curlClump, l.curlFrizz);
+      local.longMore.value.x = l.curlPoof;
+      // the roots are in random order, so the first of them are an even subset
+      const budget = longBudget(tier, longestHair(l));
+      geo.instanceCount = Math.min(budget.strands, n);
+      geo.setDrawRange(0, budget.segments * 6);
+      local.longMore.value.y = budget.segments;
+      local.longStretch.value = tier.segments / budget.segments;
+      local.longWide.value = (tier.strands / Math.max(budget.strands, 1)) ** 0.75;
+      if (!laid) return;
+      key = wants;
+      settled = laid;
+      data.set(laid.data);
+      tex.needsUpdate = true;
+      for (let i = 0; i < n; i++) {
+        const g = hair!.guideOf[i]!;
+        info[4 * i + 1] = laid.length[g]!;
+        info[4 * i + 2] = laid.curl[g]!;
+      }
+      infoAttr.needsUpdate = true;
+      grown.array.set(shown);
+      grown.needsUpdate = true;
+    };
+  }
   return {
     mesh,
     hair,
@@ -626,36 +684,8 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       if (String(h) !== String(hat)) key = '';
       hat = h;
     },
-    setLook(l: HairLook) {
-      local.longCurl.value.set(l.curlSize / 1000, l.curlPitch / 1000, l.curlClump, l.curlFrizz);
-      local.longMore.value.x = l.curlPoof;
-      // the roots are in random order, so the first of them are an even subset
-      const budget = longBudget(tier, longestHair(l));
-      geo.instanceCount = Math.min(budget.strands, n);
-      geo.setDrawRange(0, budget.segments * 6);
-      local.longMore.value.y = budget.segments;
-      local.longStretch.value = tier.segments / budget.segments;
-      local.longWide.value = (tier.strands / Math.max(budget.strands, 1)) ** 0.75;
-      if (settleKey(l) === key) return;
-      key = settleKey(l);
-      settled = settleGuides(hair, l, style, hat);
-      data.set(settled.data);
-      tex.needsUpdate = true;
-      for (let i = 0; i < n; i++) {
-        const g = hair.guideOf[i]!;
-        info[4 * i + 1] = settled.length[g]!;
-        info[4 * i + 2] = settled.curl[g]!;
-      }
-      infoAttr.needsUpdate = true;
-      const [ex, ey, ez] = hair.eye as [number, number, number];
-      // under a hat's crown the front's hair stays inside it: from there it would stick out over the brim
-      const under = (x: number, y: number, z: number) => !!hat && z > -0.06 && hat[0]! * x + hat[1]! * y + hat[2]! * z > hat[3]! - 0.014;
-      hair.roots.forEach((s, i) => {
-        const [x, y, z] = [s.p.x - ex, s.p.y - ey, s.p.z - ez];
-        grown.array[i] = under(x, y, z) ? 0 : grownAt(l, x, y, z);
-      });
-      grown.needsUpdate = true;
-    },
+    prepare,
+    setLook: (l: HairLook) => atOnce(prepare(l))(),
     dispose() {
       mesh.removeFromParent();
       geo.dispose();

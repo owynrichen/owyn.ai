@@ -2,7 +2,7 @@ import { MASK } from './layers';
 import { HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
 import * as THREE from 'three';
 import { beardAt, beardFullness, FULLER, greyAt, greyHair, PLACE, placeVertices, smooth, type HairLook } from './hairlook';
-import { freeze } from './morph';
+import { atOnce, freeze, type Steps } from './morph';
 import { WIND_GLSL } from './wind';
 import { MORPHS_CHANGED } from './facepulls';
 
@@ -441,9 +441,14 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
  * in random order, so a strand's index is its rank for the density. Returns how many must be drawn to include them all.
  */
 export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float32Array): number {
+  return atOnce(lookSteps(set, look, n, mod));
+}
+
+function* lookSteps(set: StrandSet, look: HairLook, n: number, mod: Float32Array): Steps<number> {
   let last = 0;
   const thicker = 1 + FULLER.width * beardFullness(look);
   for (let i = 0; i < n; i++) {
+    if (i % 512 === 511) yield;
     const [u, v, neck, edge] = [set.place[PLACE * i]!, set.place[PLACE * i + 1]!, set.place[PLACE * i + 2]!, set.place[PLACE * i + 3]!];
     const kind = set.kind[i]!;
     const back = set.place[PLACE * i + 4]!;
@@ -786,23 +791,31 @@ export function makeStrands(head: THREE.Mesh, facial: THREE.Mesh | undefined, un
     local.strandPuff.value = puff[0]! + (puff[1]! - puff[0]!) * t;
     if (t >= 1 && shown) mesh.geometry.instanceCount = last;
   }
-  /** `morph`: ease to it from what is on screen, as setMorph() goes from 0 to 1 */
-  function setLook(l: HairLook, morph = false) {
-    look = l;
-    if (!shown) return;
-    const was = local.strandMorph.value;
-    if (morph) freeze(from, mod, was);
-    const drawn = mesh.geometry.instanceCount;
-    last = applyLook(set!, l, shown, mod);
-    draw.commit();
-    puff = [morph ? local.strandPuff.value : 0, 1 + FULLER.lift * beardFullness(l)];
-    mesh.geometry.instanceCount = morph ? Math.max(drawn, last) : last;
-    under.setLook(l, morph, was);
-    if (!morph) setMorph(1);
+  const next = new Float32Array(mod.length);
+  /** Works out a look; what it returns puts it on (`morph`: eased to from what is on screen, as setMorph() goes from 0 to 1). */
+  function* prepare(l: HairLook): Steps<(morph: boolean) => void> {
+    const upTo = shown ? yield* lookSteps(set!, l, shown, next) : 0;
+    const coat = shown ? yield* under.prepare(l) : null;
+    return (morph) => {
+      look = l;
+      if (!coat) return;
+      const was = local.strandMorph.value;
+      if (morph) freeze(from, mod, was);
+      mod.set(next);
+      const drawn = mesh.geometry.instanceCount;
+      last = upTo;
+      draw.commit();
+      puff = [morph ? local.strandPuff.value : 0, 1 + FULLER.lift * beardFullness(l)];
+      mesh.geometry.instanceCount = morph ? Math.max(drawn, last) : last;
+      coat(morph, was);
+      if (!morph) setMorph(1);
+    };
   }
+  const setLook = (l: HairLook, morph = false) => atOnce(prepare(l))(morph);
   return {
     mesh,
     under: under.mesh,
+    prepare,
     setLook,
     setMorph,
     count: set.count,
@@ -894,25 +907,30 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   mesh.visible = false;
   head.add(mesh);
   /** less shade under a thinner beard, none above a lowered cheek edge */
-  function setLook(l: HairLook, ease: boolean, was: number) {
-    if (ease) freeze(from.array as Float32Array, coat.array, was);
-    from.needsUpdate = true;
-    const d = new Float32Array(set.coat.length);
+  function* prepare(l: HairLook): Steps<(ease: boolean, was: number) => void> {
+    const next = Float32Array.from(coat.array), d = new Float32Array(set.coat.length);
     for (let i = 0; i < set.coat.length; i++) {
+      if (i % 512 === 511) yield;
       const [pu, pv, neck, edge] = [set.coatPlace[PLACE * i]!, set.coatPlace[PLACE * i + 1]!, set.coatPlace[PLACE * i + 2]!, set.coatPlace[PLACE * i + 3]!];
       if (set.coat[i]! <= 0) continue;
       const k = set.coatScalp[i] ? 1 : Math.min(beardAt(l, pu, pv, neck, edge, false, set.coatPlace[PLACE * i + 4]!).density, 1.2);
-      d[i] = set.coat[i]! * k;
-      coat.setXY(i, d[i]!, greyAt(l, pu, pv));
+      next[3 * i] = d[i] = set.coat[i]! * k;
+      next[3 * i + 1] = greyAt(l, pu, pv);
     }
+    yield;
     near.forEach((list, i) => {
       let s = 0;
       for (const [j, w] of list ?? []) s = Math.max(s, w * smooth(0, 0.35, d[j]!));
-      coat.setZ(i, s);
+      next[3 * i + 2] = s;
     });
-    coat.needsUpdate = true;
+    return (ease, was) => {
+      if (ease) freeze(from.array as Float32Array, coat.array, was);
+      from.needsUpdate = true;
+      coat.array.set(next);
+      coat.needsUpdate = true;
+    };
   }
-  return { mesh, setLook };
+  return { mesh, prepare };
 }
 
 /**

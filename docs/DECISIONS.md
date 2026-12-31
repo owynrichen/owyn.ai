@@ -983,3 +983,15 @@ after four minutes.
 - **Open tools on our own machines:** COLMAP and OpenMVS, with Meshroom as the fallback. No splats (soft surfaces, and Inria's code is non-commercial), nothing that needs Epic's cloud.
 - **A studio or dentist scan is Owyn's call,** because it leaves the local-only rule; the default is the scan at home.
 - **Test sentences are set aside before recording,** and two candidates are the limit, so the rebuild can't turn into the same loop.
+
+## 2026-12-31: WebGPU is the default renderer (owyn-eb2, owyn-59p, owyn-vqv)
+
+- **Owyn's call after his iPhone 17 Pro Max** (54-60 fps, same picture). Android is untested; the way back to WebGL is automatic, and
+  `?renderer=webgl` forces it.
+- **The kiosk stays on WebGL** through `KIOSK_PARAMS`, not in the page's code: it runs unattended on hardware nobody has tried WebGPU on.
+- **The styles keep both sources** (GLSL on WebGL, TSL on WebGPU): those left on WebGL are the ones the 187 KB would hurt most.
+- **A fade ends when the new picture is on the canvas,** not after a set time, with 10 s as the limit: a longer dark moment is better than the old
+  room coming back.
+- **Hair changes start a moment later instead of stuttering:** the work is spread over frames and shaders are built first. Nothing is made
+  ahead for visitors who never ask for long hair.
+- **Checks that compare with older pictures or timings pin `renderer=webgl`,** so their history stays comparable.

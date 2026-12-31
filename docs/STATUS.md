@@ -26,9 +26,9 @@ Owyn's pick, all four options, was refused by the gate and comes with b19. Mirro
 
 - Styles are **shipped dark** (owyn-7kb): off unless `?styles=1`, so `main` can be promoted while the WebGPU work
   (owyn-9ah.132, owyn-163) lands; switching them on is a later decision, after owyn-163.
-- WebGPU on trial (owyn-9ah.132, [WebGPU port](architecture/client.md#webgpu-port-srctsl)): `?renderer=webgpu` draws the same picture,
-  styles included, with about half the graphics memory on the Mac; WebGL stays the default. On `main`, not promoted. Needs a real iPhone
-  and an Android phone (owyn-eb2, steps in the bead).
+- WebGPU is the default renderer (owyn-9ah.132, owyn-eb2, [WebGPU port](architecture/client.md#webgpu-port-srctsl)): Owyn saw it at
+  54-60 fps on his iPhone; WebGL stays the fallback, `?renderer=webgl`, and the kiosk's choice. With it: the new room no longer fades in as the
+  old one (owyn-59p) and hair grows without a long first frame (owyn-vqv). On `main`, not promoted; no Android phone tried.
 - Styles (owyn-wkk.77, .8, .78, [style shaders](architecture/style-shaders.md#what-is-built)): Rembrandt brushwork (default in the
   Rembrandt corner), old master (default in the royal portrait) and a silent film, by voice, menu or `?style=`; on `main`, not promoted. Waiting for
   Owyn (`owyn.ai-assets/review/style-shaders-build/`): the room defaults and the stronger film look. No phone tested. Next: comic, charcoal,

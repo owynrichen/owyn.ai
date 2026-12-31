@@ -32,15 +32,20 @@ export function describeBrowser(ua: string, touch: number): { browser: string; o
   return { browser: `${name} ${version}`.trim(), os, device };
 }
 
+const tidy = (name: string) => name.replace(/[^\w .,()/+-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+
 function graphics(): { renderer: string; gpu?: string } {
   // asking for the context the page already draws with returns that one
   const canvas = document.querySelector<HTMLCanvasElement>('#canvas-container canvas');
   const gl2 = canvas?.getContext('webgl2');
   const gl = gl2 ?? canvas?.getContext('webgl');
-  if (!gl) return { renderer: 'other' };
+  if (!gl) {
+    const gpu = (canvas?.getContext('webgpu') as GPUCanvasContext | null)?.getConfiguration?.()?.device.adapterInfo;
+    return gpu ? { renderer: 'webgpu', gpu: tidy([gpu.vendor, gpu.architecture, gpu.description].join(' ')) } : { renderer: 'other' };
+  }
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
-  return { renderer: gl2 ? 'webgl2' : 'webgl', gpu: name.replace(/[^\w .,()/+-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) };
+  return { renderer: gl2 ? 'webgl2' : 'webgl', gpu: tidy(name) };
 }
 
 export function collectContext(app: Record<string, string>): ReportContext {

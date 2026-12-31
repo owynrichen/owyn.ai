@@ -23,7 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULTS = {
     "KIOSK_URL": "https://owyn.ai/",
-    "KIOSK_PARAMS": "camera=1&attract=1",
+    "KIOSK_PARAMS": "camera=1&attract=1&renderer=webgl",
     "HEALTH_URL": "",
     "AGENT_PORT": "9333",
     "OPEN_HOURS": "",
