@@ -45,7 +45,7 @@ const LIPSYNC = `lipRound lipSpread lipClosed lipSeal lipTuck lipFlare lipUpperU
 tongueTipUp tongueTipForward tongueBack`.split(/\s+/);
 // tools/blender/expr_keys.py NEW (b16 and later)
 const EXPR = `noseFlareLeft noseFlareRight lipBite lipRollUpper lipRollLower lipCurlUpper lipCurlLower cheekSuckLeft cheekSuckRight
-mouthSmirkLeft mouthSmirkRight corrSmileJawLeft corrSmileJawRight`.split(/\s+/);
+mouthSmirkLeft mouthSmirkRight corrSmileJawLeft corrSmileJawRight corrSmileShutLeft corrSmileShutRight`.split(/\s+/);
 // also drop an asset-id prefix on mesh data names (head-owyn-a2-head -> head): datablocks are prefixed in Blender
 const strip = (n) => n.replace(/\.\d{3}$/, '').replace(/^head-owyn-[a-z0-9]+-/, '');
 
@@ -95,7 +95,7 @@ if (cmd === 'fix') {
   const noFace = FACE.filter((n) => !headNames.includes(n));
   console.log(noFace.length ? `note: no upper-face rig (face_keys.py): ${noFace.join(' ')}` : 'upper-face rig keys: all present');
   const noExpr = EXPR.filter((n) => !headNames.includes(n));
-  console.log(noExpr.length ? `note: no expression keys (expr_keys.py): ${noExpr.join(' ')}` : 'expression keys: all present');
+  console.log(noExpr.length ? `note: no expression keys (expr_keys.py, grin_keys.py): ${noExpr.join(' ')}` : 'expression keys: all present');
   console.log(ok ? 'OK: head has all 52 ARKit + 15 viseme targets' : 'FAIL');
   process.exit(ok ? 0 : 1);
 } else {

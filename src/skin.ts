@@ -363,7 +363,7 @@ export function faceFrame(root: THREE.Object3D): SkinFrame | null {
 
 /** The wrinkle map for this head, once (kept in `frame`; free it with the head). */
 export function headWrinkles(head: THREE.Mesh, frame: SkinFrame) {
-  return (frame.wrinkles ??= wrinkleTexture(mouthPlace(head, frame.eyeMid, frame.ipd)));
+  return (frame.wrinkles ??= wrinkleTexture(mouthPlace(head, frame.eyeMid, frame.ipd), 'corrSmileShutLeft' in (head.morphTargetDictionary ?? {})));
 }
 
 /** Per frame: the wrinkles and the lip line's shade for the face's weights. */

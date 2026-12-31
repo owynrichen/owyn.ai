@@ -116,7 +116,7 @@ describe('art-glb', () => {
     const r = await run('check', 'f.glb');
     expect(r.out).toContain('lip-sync channel keys: all present');
     expect(r.out).toContain('upper-face rig keys: all present');
-    expect(r.out).toContain('note: no expression keys (expr_keys.py): noseFlareLeft');
+    expect(r.out).toContain('note: no expression keys (expr_keys.py, grin_keys.py): noseFlareLeft');
   });
 
   it.each([[[mesh('head', targets.slice(1))], 'MISSING browDownLeft'], [[mesh('head')], '0 targets'], [[mesh('hair', targets)], 'FAIL']])('check fails %#', async (meshes, text) => {

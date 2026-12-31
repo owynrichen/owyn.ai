@@ -12,8 +12,9 @@ type Curve = { pts: Array<[number, number]>; width: number; depth: number; chann
 /** Where the mouth's corners are, in face mm: the fold ends beside them. */
 export type MouthPlace = { x: number; y: number };
 
-/** The wrinkle lines in face mm. Channels: 0 forehead, 1 between the brows, 2 around the eyes, 3 nose and fold. */
-export function wrinkleCurves(mouth: MouthPlace): Curve[] {
+/** The wrinkle lines in face mm. Channels: 0 forehead, 1 between the brows, 2 around the eyes, 3 nose and fold.
+ * `knot`: the head's frown bunches the skin between the brows (tools/blender/grin_keys.py), and its lines are as deep as his. */
+export function wrinkleCurves(mouth: MouthPlace, knot = false): Curve[] {
   const out: Curve[] = [];
   const line = (n: number, f: (t: number) => [number, number], width: number, depth: number, channel: Curve['channel']) =>
     out.push({ pts: Array.from({ length: n + 1 }, (_, i) => f(i / n)), width, depth, channel });
@@ -26,8 +27,8 @@ export function wrinkleCurves(mouth: MouthPlace): Curve[] {
   }
   for (const s of [1, -1]) {
     // frown: one line on each side, not quite alike, and the crease across the bridge
-    line(24, (t) => [s * (6.2 + 2.6 * t * t + (s > 0 ? 0.5 : 0)), 7 + 17 * t], 1.9, s > 0 ? 0.75 : 0.62, 1);
-    line(18, (t) => [s * 8 * t, -1 - 1.2 * t * t], 1.6, 0.6, 1);
+    line(24, (t) => [s * (6.2 + 2.6 * t * t + (s > 0 ? 0.5 : 0)), 7 + (knot ? 13 : 17) * t], knot ? 2.3 : 1.9, (s > 0 ? 0.75 : 0.62) * (knot ? 2.6 : 1), 1);
+    line(18, (t) => [s * 8 * t, -1 - 1.2 * t * t], knot ? 1.9 : 1.6, knot ? 1 : 0.6, 1);
     // crow's feet, and two creases below the lower lid
     for (const [a, len, y0, d] of [[36, 9, 2.5, 0.2], [13, 13, 0, 0.36], [-9, 12, -3, 0.42], [-31, 10, -6.5, 0.28]] as const) {
       const r = (a * Math.PI) / 180;
@@ -43,10 +44,10 @@ export function wrinkleCurves(mouth: MouthPlace): Curve[] {
 }
 
 /** The height map (mm, negative = groove with raised shoulders), RGBA = the four channels. */
-export function wrinkleMap(mouth: MouthPlace, size = SIZE): { data: Float32Array; size: number } {
+export function wrinkleMap(mouth: MouthPlace, size = SIZE, knot = false): { data: Float32Array; size: number } {
   const data = new Float32Array(size * size * 4);
   const [sx, sy] = [(2 * X) / size, (HIGH - LOW) / size]; // mm per texel
-  for (const { pts, width, depth, channel } of wrinkleCurves(mouth)) {
+  for (const { pts, width, depth, channel } of wrinkleCurves(mouth, knot)) {
     const reach = 3.2 * width;
     const near = new Map<number, [number, number]>(); // texel -> distance, place along the curve
     pts.forEach(([ax, ay], i) => {
@@ -88,8 +89,8 @@ export function mouthPlace(head: THREE.Mesh, eyeMid: THREE.Vector3, ipd: number)
   return n ? { x: (60 * x) / ipd, y: (60 * y) / n / ipd } : { x: 28, y: -66 };
 }
 
-export function wrinkleTexture(mouth: MouthPlace) {
-  const { data, size } = wrinkleMap(mouth);
+export function wrinkleTexture(mouth: MouthPlace, knot = false) {
+  const { data, size } = wrinkleMap(mouth, SIZE, knot);
   const half = Uint16Array.from(data, (v) => THREE.DataUtils.toHalfFloat(v));
   const t = new THREE.DataTexture(half, size, size, THREE.RGBAFormat, THREE.HalfFloatType);
   t.magFilter = THREE.LinearFilter;

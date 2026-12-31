@@ -9,6 +9,10 @@ const LOWER_LID = { eyeSquint: 2.6, cheekSquint: 1.5, mouthSmile: 0.7, corrSmile
 const BLINK_MM = 10.3;
 /** the jaw at which his open smile was measured (tools/blender/expr_keys.py): the corrective is whole from there on */
 const SMILE_JAW = 0.17;
+/** a smile this faint doesn't lift the mouth (src/life.ts smiles 0.1 while speaking) */
+const SMILE_FAINT = 0.15;
+/** the lip-sync's own lip keys (src/lipsync.ts) */
+const SPEECH_LIPS = ['lipSpread', 'lipUpperUp', 'lipLowerDown', 'lipFlare', 'lipTuck', 'lipDrop'];
 
 const at = (w: Record<string, number>, k: string) => Math.max(0, Math.min(1, w[k] ?? 0));
 
@@ -31,6 +35,11 @@ export function faceRig(w: Record<string, number>, smile: Smile, rigged: boolean
     const lips = Math.max(at(w, 'lipClosed'), at(w, 'lipRound'), at(w, 'mouthPucker'));
     const open = at(w, `mouthSmile${side}`) * Math.min(1, at(w, 'jawOpen') / SMILE_JAW) * (1 - lips);
     if (open > 0) w[`corrSmileJaw${side}`] = open;
+    // with the lips shut it lifts the whole mouth (b17). Not the faint smile of a talking face, and not while a sound shapes the lips
+    const parted = Math.min(1, at(w, 'jawOpen') / SMILE_JAW + 2 * Math.max(at(w, `mouthUpperUp${side}`), at(w, `mouthLowerDown${side}`)));
+    const sound = Math.max(lips, ...SPEECH_LIPS.map((k) => at(w, k)));
+    const shut = Math.max(0, (at(w, `mouthSmile${side}`) - SMILE_FAINT) / (1 - SMILE_FAINT)) * (1 - parted) * (1 - sound);
+    if (shut > 0) w[`corrSmileShut${side}`] = shut;
     // the upper lid stops where the raised lower lid is
     const blink = at(w, `eyeBlink${side}`);
     if (!blink) continue;
@@ -42,9 +51,9 @@ export function faceRig(w: Record<string, number>, smile: Smile, rigged: boolean
   if (worry > 0) w.corrWorry = worry;
 }
 
-/** keys of tools/blender/face_keys.py and expr_keys.py: the ones whose shape has to show in the shading */
+/** keys of tools/blender/face_keys.py, expr_keys.py and grin_keys.py: the ones whose shape has to show in the shading */
 export const FACE_KEYS = ['browInnerUp', 'corrWorry', 'cheekPuff', 'mouthShrugLower', 'lipBite', 'lipRollUpper', 'lipRollLower', 'lipCurlUpper', 'lipCurlLower',
-  ...['browDown', 'browOuterUp', 'eyeSquint', 'eyeWide', 'cheekSquint', 'mouthSmile', 'noseSneer', 'corrSmileSquint', 'noseFlare', 'cheekSuck', 'mouthSmirk', 'corrSmileJaw'].flatMap((k) => [`${k}Left`, `${k}Right`])];
+  ...['browDown', 'browOuterUp', 'eyeSquint', 'eyeWide', 'cheekSquint', 'mouthSmile', 'noseSneer', 'corrSmileSquint', 'noseFlare', 'cheekSuck', 'mouthSmirk', 'corrSmileJaw', 'corrSmileShut'].flatMap((k) => [`${k}Left`, `${k}Right`])];
 
 /**
  * Normals for the face keys. The GLB has none (morph targets carry positions only), so a raised cheek or a furrowed brow

@@ -362,6 +362,53 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
+## head-owyn-b17: the grin, smirks, frown, shut smile and lower lids (2026-12-30)
+
+A candidate, **not live**: Owyn decides on owyn-9ah.144. b16 with the faults he marked in the overlay repaired (owyn-9ah.142) and one correction to the face at rest
+(owyn-9ah.143). Skin, eyes, teeth and every key not named here are b16's.
+
+| Owyn saw | Cause in b16 | b17 (`tools/blender/grin_keys.py`) |
+|---|---|---|
+| widest grin: the upper lip looks wrong | `mouthUpperUp*` pushed the lip's red 9-11 mm back while the rows behind it moved 1-2, so the lip turned inside out (112 flipped triangles) | the whole lip rises as one, 4.6 mm at the middle and 5.3 beside it (10 flipped, all hidden) |
+| left smirk tears the upper lip | `mouthSmirk*` jumped to full height near the corner and ended in a knob; `corrSmileJaw*` moved neighbouring points by 0.5 and 5 mm | one even ramp from the other side of the middle, the same for both lips; the corner's movement evened out |
+| his brow furrows more | `browDown*` slid the skin down without bunching it | the skin between the brows comes 2 mm forward, the forehead above stays, frown lines 2.6 times as deep (`src/wrinkles.ts`) |
+| his tight-lipped smile lifts the mouth more | `mouthSmile*` moved only the corners | new `corrSmileShut*`: both lips 2.7 mm up, corners 3.4 up and 1.6 out, set by `src/facerig.ts` only while the lips are shut and silent |
+| (measured) | the roll under the lower lid stood 3-5 mm in front of his depth and both scans | up to 3.9 mm back, never closer than 0.9 mm to the eyeball; lashes follow |
+
+At his four moments (`npm run overlay -- --at`, the head's own key held; mm of movement):
+
+| | | his | b16 | b17 |
+|---|---|---|---|---|
+| grin, expressions 0:17.87 | upper lip up | 3.8 | 0.9 | 3.9 |
+| | corners up / lips apart | 7.0 / 11.2 | 2.6 / 6.9 | 5.2 / 9.0 |
+| shut smile, capture 0:12.03 | corners up / out | 5.1 / 4.8 | 1.4 / 1.1 | 4.4 / 2.8 |
+| | lower lip up | 2.5 | -0.1 | 3.1 |
+| left smirk, capture 0:20.1 | one corner higher | 2.8 | 4.0 | 3.6 |
+| | lower lip up | 1.5 | 0.4 | 1.8 |
+| frown, capture 0:39.1 | lids | -1.5 | -0.9 | -1.5 |
+
+- **The second moment he marked (expressions 0:20.30) holds no smirk:** he is speaking there. The capture's quick left smirk (0:20.1) is measured instead; the player has both.
+- **The upper lip in the shut smile** rises 2.6 mm on the mesh; the landmarks see 0.9, because the moustache covers its edge.
+- **Still less than his:** corners outward (the smile's size is Owyn's own choice, owyn-5v7.58). In a frown his mouth also rises 3 mm; ours doesn't.
+- **Speech is unchanged:** in the lip-sync eval no number moves by more than 0.02 mm.
+- **b16 is unchanged too:** the deeper frown lines and the new corrective need b17's `corrSmileShutLeft`.
+
+**Build:** `expr_keys.py`, `grin_keys.py` and `head_b17_build.py` to the share's `scripts/`, exec the build in an empty Blender file, load an empty file, then
+step 4 of [b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26).
+
+**Over his videos and the capture**, mean error in mm, b16 / b17 (every row's method: [b16](#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30)):
+
+| | reading, our lip-sync | expressions, ours | capture, key for each | capture, his curves |
+|---|---|---|---|---|
+| corners out | 1.30 / 1.25 | 2.17 / 1.71 | 1.86 / 1.67 | 1.55 / 1.43 |
+| corners up | 1.38 / 1.39 | 2.82 / 2.27 | 2.00 / 1.78 | 2.29 / 2.11 |
+| mouth width | 2.61 / 2.50 | 4.36 / 3.42 | 3.70 / 3.32 | 3.09 / 2.86 |
+| lips apart | 2.37 / 2.40 | 2.04 / 2.00 | 1.98 / 1.63 | 1.56 / 1.32 |
+| upper lip | 1.40 / 1.35 | 1.92 / 1.68 | 1.97 / 1.86 | 2.03 / 1.89 |
+
+**Checks:** 4.45 MB, sha256 `1f762a6fab6e`, 99 keys. No hair enters the mouth in any key. Likeness suite (`full-202612310624-head-owyn-b17`): 53 of 54 pass, none
+blocking fails; as on b16, only `hair.scalpGap` does. `head:publish --dry-run` finds one thing in the way: Owyn's yes.
+
 ## head-owyn-b16: expression keys from his own depth (2026-12-30)
 
 b15 with 13 more keys and six bigger ones (owyn-9ah.138), approved and published 2026-12-30 (owyn-9ah.139). Rest shape, skin and every other key are b15's to the last digit.

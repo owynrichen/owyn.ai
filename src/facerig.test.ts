@@ -41,6 +41,16 @@ describe('faceRig', () => {
     faceRig(barely, smileOf(barely), true);
     expect(barely.corrSmileJawLeft).toBeCloseTo(0.06);
   });
+  it('lifts the mouth in a smile with shut lips, not in an open one, a faint one or on a sound', () => {
+    const shut = (w: Record<string, number>) => (faceRig(w, smileOf(w), true), w.corrSmileShutLeft ?? 0);
+    expect(shut({ mouthSmileLeft: 1 })).toBeCloseTo(1);
+    expect(shut({ mouthSmileLeft: 0.575 })).toBeCloseTo(0.5);
+    expect(shut({ mouthSmileLeft: 0.1 })).toBe(0);
+    expect(shut({ mouthSmileLeft: 1, jawOpen: 0.17 })).toBe(0);
+    expect(shut({ mouthSmileLeft: 1, mouthUpperUpLeft: 0.5 })).toBe(0);
+    expect(shut({ mouthSmileLeft: 1, lipClosed: 1 })).toBe(0);
+    expect(shut({ mouthSmileLeft: 1, lipSpread: 0.5 })).toBeCloseTo(0.5);
+  });
   it('stops a blink at the raised lower lid, and leaves a plain one alone', () => {
     const plain: Record<string, number> = { eyeBlinkLeft: 1 };
     faceRig(plain, NONE, true);
@@ -85,6 +95,11 @@ describe('wrinkles', () => {
     wrinkleWeights({ mouthSmileLeft: 1, cheekSquintLeft: 0.6 }, l, r, m);
     expect(Math.max(...l.toArray())).toBeGreaterThan(0.5);
     expect(r.toArray()).toEqual(rest);
+  });
+  it('frown as deep as he does on a head whose brows bunch the skin, and change nothing else', () => {
+    const depth = (knot: boolean, channel: number) => wrinkleMap({ x: 28, y: -65 }, 128, knot).data.reduce((a, v, i) => (i % 4 === channel ? Math.min(a, v) : a), 0);
+    expect(depth(true, 1)).toBeLessThan(2 * depth(false, 1));
+    for (const c of [0, 2, 3]) expect(depth(true, c)).toBe(depth(false, c));
   });
   it('are shallow grooves', () => {
     const { data } = wrinkleMap({ x: 28, y: -65 }, 128);

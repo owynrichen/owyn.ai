@@ -388,10 +388,13 @@ def score(folder, heads):
     """how much of his movement (its energy) the best mix of a head's face keys makes, per item"""
     U = np.load(os.path.join(folder, 'fields.npz'))
     H = [Head.load(p) for p in heads]
+    # the movement lies on the vertices of the head `run` had, ordered by where they rest: another resting shape, another order
+    V = np.load(os.path.join(folder, 'own.npz'))['V']
+    same = [cKDTree(V).query(h.V)[1] for h in H]
     items = [k for k in U.files if not k.startswith(('brow', 'wink', 'frown'))]
     rows = {}
     for k in items:
-        got = [fit(h, U[k], pick(h), h.K) for h in H]
+        got = [fit(h, U[k][j], pick(h), h.K) for h, j in zip(H, same)]
         moved = max(g[1] for g in got)
         rows[k] = [round(100 * (1 - (g[2] / moved) ** 2)) for g in got]
         used = sorted(((round(float(v), 2), n) for n, v in got[-1][0].items() if v > .15), reverse=True)[:5]

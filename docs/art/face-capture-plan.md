@@ -116,6 +116,60 @@ never saw, are a fair test:
   keys; to drive a face, fit fewer keys at once.
 - **Not measured:** speech. At 2 mm of noise per frame it needs averaging over repeats.
 
+### Can this capture improve the model?
+
+Owyn asked, for eyes and mouth above all (owyn-9ah.143). **Yes: for relief, movement and timing; no for the outline of eyes and lips, and never for texture.**
+The phone take and the MetaHuman take are one recording; it holds no ARKit values.
+
+| From the capture | Verdict | Used |
+|---|---|---|
+| Resting shape of the skin, averaged over his neutral frames | **Works** where there is no hair, to about 1 mm, once both scans agree with it | b17: the roll under the lower lids |
+| Shape of each held expression | **Works** for cheeks, jaw, corners, brows | b16's keys; b17: the skin that bunches between his brows |
+| Blinks (the 60 fps video) | **Works** | not yet: owyn-9ah.145 |
+| Lips and philtrum at rest | **Doubtful:** the moustache's surface is all it sees, and the two scans differ from each other by 5 mm | asks Owyn: owyn-9ah.146 |
+| Landmarks lifted onto the depth (lid edge, lip border) | **No:** 2-8 mm off | |
+| The seam of the lips, lids over the eye, single frames | **No:** lips part in the fit (owyn-9ah.140), 2 mm of noise | |
+| Colour, pores, wetness | **No:** it has no usable texture; photos stay the source | |
+
+**Scale first.** The absolute scale is only known to 4-5 % (0.133 mm per unit by irises, eye corners and scan; 0.140 against the first scan alone). It doesn't matter here:
+each surface is laid on our head by forehead, nose bridge and cheeks with its own scale, and what is left over is the shape. Absolute sizes (eye spacing) can't be settled
+this way.
+
+**At rest, how far he stands in front of the head**, mm (`tools/mirror/depth_rest.py`; minus = the head is too far forward):
+
+| | depth | scan 1 | scan 2 | b17: depth / scan 1 / scan 2 |
+|---|---|---|---|---|
+| forehead, brow, cheek | 0.3 at most | 0.3 | 0.5 | the same |
+| **under the lower lid** | -5.2 | -4.0 | -3.2 | **-2.7 / -1.2 / -0.7** |
+| under the eye | -1.8 | -0.5 | -0.6 | -1.7 / -0.4 / -0.5 |
+| upper lid | -2.5 | -1.9 | +0.4 | not changed: they disagree |
+| nose tip | +4.0 | +1.0 | -1.0 | not changed: they disagree |
+| red of the upper / lower lip | -2.5 / -2.2 | -3.7 / -2.0 | -8.2 / -6.3 | not changed: see below |
+
+**Eyes and mouth from the front, at rest**, mm, on the reading video (`tools/overlay/shape.py`; the expressions video agrees):
+
+| | his | b16 | | his | b16 |
+|---|---|---|---|---|---|
+| eye width | 23.1 | 23.1 | mouth width | 39.7 | 42.0 |
+| eye opening | 5.7 | 5.2 | red of the upper lip | 3.2 | 4.8 |
+| lower lid's middle below the corners | 3.1 | 2.3 | red of the lower lip | 7.6 | 8.7 |
+| brow above the eye | 17.0 | 15.4 | nose to upper lip | 12.9 | 12.3 |
+| inner end of the brow | 12.6 | 11.2 | nose width | 35.6 | 37.3 |
+| between the inner eye corners | 28.2 (30.9 by depth) | 33.1 | | | |
+
+b17's lower lids bring the eye opening to 5.7, his own, and the lower lid to 2.7.
+
+So his eyes are a little more open and rounder below, his brows 1.5 mm higher, his mouth slightly narrower with thinner lips. All of that is under 2.5 mm, a change to his
+face at rest that he has already approved, and the lips would touch every lip-sync shape. It is a question for him, not a fix (owyn-9ah.146).
+
+**Movement:**
+
+- **Shut smile:** the whole mouth rises (upper lip 2.8, lower 2.5, corners 5.1); ours only pulled the corners. Fixed in b17.
+- **Grin:** the upper lip rises 3.8 mm; ours rose 0.9 and turned inside out. Fixed in b17.
+- **Frown:** his brows come 3.5-4.7 mm down, ours already 5-6. What was missing is the relief: the skin between them bunches 1.5-1.9 mm forward. Fixed in b17.
+- **Lower lids:** in a wide smile his close 1.2 mm, ours 4.3; in a hard squint his 3.9, ours 2.4 (owyn-9ah.145).
+- **Blinks:** his lids close in about 33 ms, stay shut 75 and open in 180: some 290 ms. Ours (`src/life.ts`) take 160 ms with no hold (owyn-9ah.145).
+
 ## What to record
 
 All on the phone in ARKit mode unless it says otherwise. Times include setting up and a retry.

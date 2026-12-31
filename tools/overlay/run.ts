@@ -3,7 +3,7 @@
 //   npm run overlay -- [--clips reading,expressions] [--heads b10,b9] [--profile owyn] [--seconds 10] [--record]
 //                      [--nudge x,y,scale] [--focal <px>] [--out <dir>] [--config <clips.json>] [--report-only] [--clay]
 //                      [--preset owyn|b9|video|mid] [--numbers]
-//                      [--sample 2400] [--take <take.json>]
+//                      [--sample 2400] [--take <take.json>] [--at 17.87,20.3 [--stills <dir>]]
 //   npx tsx tools/overlay/run.ts align <wav> <utterances.json> <out.json>    MFA for a recording cut into [start, end, text]
 // --heads: b10 = head-owyn-b10.glb from the share, or a .glb path. --nudge: px right, px down, size factor, for every frame.
 // --clay: a clay head in the pictures too (with a clip that isn't of Owyn, an agent may then look at the player).
@@ -14,6 +14,8 @@
 //   (~/.cache/owyn-ai/fit/overlay-<head>.json), which tools/lipsync/fit.ts fits with. Clay only.
 // --take: a mirror-mode capture (docs/art/mirror-capture.md) instead of the two videos; `lips` then holds the head's own key for each
 //   expression, full on. Its sentences come from ~/.cache/owyn-ai/overlay/capture.wav and .json (spec 5.3).
+// --at: only these moments (s): what drives the head there and how far it moves, his beside ours. --stills: close-ups of them too,
+//   clay (*-clay.png, an agent may look) and, unless --clay, in his skin (*-skin.png, for him).
 // PRIVACY: the pictures show Owyn's face. They go to the share (review/video-overlay) and ~/.cache/owyn-ai/overlay only;
 // agents read the printed numbers and never open them. MediaPipe measures clay renders of the head, not the textured ones.
 import { execFileSync } from 'node:child_process';
@@ -121,7 +123,7 @@ async function openHead(glb: string, pulls: Pulls) {
     return { page, info: await page.evaluate(([u, p]) => (window as unknown as Page).likeness.load(u, p), ['/__glb', pulls] as const) };
   };
   // the site's light for Owyn's eyes, even light for the measuring
-  const site = numbers ? null : (await load('site')).page;
+  const site = numbers || (opt('at') && (clayOnly || !opt('stills'))) ? null : (await load('site')).page;
   const { page, info } = await load('v2');
   return {
     info,
@@ -171,6 +173,25 @@ async function shoot(head: Head, dir: string, views: object[]): Promise<Track> {
   return json<Track>(`${dir}.json`);
 }
 
+/** mouth and eyes close up, from the front and turned */
+async function stills(head: Head, dir: string, name: string, id: string, poses: Record<string, Weights>, gaze: Gaze) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const [l, r] = (await head.eyeballs()).map((e) => e.c) as [number[], number[]];
+  const mid = [(l[0]! + r[0]!) / 2, (l[1]! + r[1]!) / 2, l[2]!];
+  const mm = Math.hypot(l[0]! - r[0]!, l[1]! - r[1]!, l[2]! - r[2]!) / 60;
+  for (const [m, morphs] of Object.entries(poses)) for (const [part, down, span] of [['mouth', 62, 90], ['eyes', -4, 120]] as const) for (const yaw of [0, 35]) {
+    const a = (yaw * Math.PI) / 180;
+    const c = [mid[0]!, mid[1]! - down * mm, mid[2]! + 12 * mm];
+    const C = [c[0]! + 0.5 * Math.sin(a), c[1]!, c[2]! + 0.5 * Math.cos(a)];
+    const R = [[Math.cos(a), 0, -Math.sin(a)], [0, -1, 0], [-Math.sin(a), 0, -Math.cos(a)]];
+    const [w, h] = [720, 540];
+    const view = { w, h, fullW: w, fullH: h, offX: 0, offY: 0, fy: (0.5 * w) / (span * mm), R, t: R.map((v) => -(v[0]! * C[0]! + v[1]! * C[1]! + v[2]! * C[2]!)), morphs, gaze, wrinkles: true };
+    const file = join(dir, `${name}-${m}-${part}${yaw || ''}-${id}`);
+    await head.render({ ...view, ...CLAY }, `${file}-clay.png`);
+    if (!clayOnly) await head.render(view, `${file}-skin.png`, 'skin');
+  }
+}
+
 async function overlay(clip: Clip, glb: string, out: string) {
   const name = basename(glb, '.glb');
   const chosen = preset ? builtins(name).find((p) => p.id === preset) : undefined;
@@ -178,7 +199,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
   const id = preset ? `${name}-${preset}` : name;
   const work = `${KEEP}/${clip.id}`;
   mkdirSync(work, { recursive: true, mode: 0o700 });
-  if (!numbers) mkdirSync(join(out, 'media'), { recursive: true });
+  if (!numbers && !opt('at')) mkdirSync(join(out, 'media'), { recursive: true });
   const at = `${work}/${id}`;
   const lap = ((t0) => (s: string) => console.log(`[${Math.round((Date.now() - t0) / 1000)} s] ${clip.id} ${id}: ${s}`))(Date.now());
 
@@ -243,6 +264,29 @@ async function overlay(clip: Clip, glb: string, out: string) {
       const has = (k: string) => head.info.keys.includes(k);
       const gaze = gazeOf(lm, bs, camera.poses, cam(), await head.eyeballs());
       const weights: Record<Mode, Weights[]> = { lips: driveLips(speech, bs, times, gaze, has, clip.capture ? [] : clip.takes, opt('profile', 'owyn'), clip.capture && heldOf(clip.capture, has)), curves: driveCurves(bs, gaze, has) };
+      if (opt('at')) {
+        const z = model.map((p) => p?.[2] ?? 0);
+        const seen = (faces: Face[], ks: number[], x = 0, y = 0) => faces.map((f, i) => f && measure(liftAll(f.map(([a, b]): Pt => [a + x, b + y]), camera.poses[ks[i]!]!, cam(), z)));
+        const moved = (all: Array<Measures | null>) => {
+          const mid = medianFace(all.slice(rest.length).filter((v) => v !== null));
+          const still = medianFace(all.slice(0, rest.length).filter((v) => v !== null));
+          return movement([mid], still)[0]!;
+        };
+        for (const s of opt('at').split(',').map(Number)) {
+          const k = Math.min(n - 1, Math.round(s * FPS));
+          // five frames round it: one alone is noisy
+          const ks = [...rest, ...[-2, -1, 0, 1, 2].map((d) => Math.max(0, Math.min(n - 1, k + d)))];
+          const rows: Record<string, Partial<Measures>> = { his: moved(seen(ks.map((i) => lm[i]!), ks)) };
+          for (const m of modes) {
+            const { lm: found } = await shoot(head, `${at}-at-clay`, ks.map((i) => ({ ...frameOf(i, weights[m][i]!, gaze[i]), ...CLAY })));
+            rows[m] = moved(seen(found, ks, crop[0], crop[1]));
+            console.log(`${clip.id} ${s} s, ${id}, ${m}: ${Object.entries(weights[m][k]!).filter(([, v]) => v >= 0.02).map(([key, v]) => `${key} ${v.toFixed(2)}`).join(', ')}`);
+          }
+          console.table(Object.fromEntries(MEASURES.map((x) => [x, Object.fromEntries(Object.entries(rows).map(([who, r]) => [who, +r[x]!.toFixed(1)]))])));
+          if (opt('stills')) await stills(head, resolve(opt('stills')), `${clip.id}-${s.toFixed(2)}`, id, Object.fromEntries(modes.map((m) => [m, weights[m][k]!])), gaze[k]!);
+        }
+        return;
+      }
       const samples = Number(opt('sample', '0'));
       if (samples) {
         // half anywhere the lips can go, half near where speech takes them, each at one of his poses
@@ -377,7 +421,7 @@ else {
   const want = opt('clips');
   const heads = opt('heads', 'b10').split(',').map((h) => (h.endsWith('.glb') ? resolve(h) : join(share, 'export/models', `head-owyn-${h}.glb`)));
   for (const c of clips.filter((x) => !want || want.split(',').includes(x.id))) for (const h of heads) await overlay(c, h, out);
-  if (!numbers) {
+  if (!numbers && !opt('at')) {
     await writePlayer(out);
     console.log(`✓ ${join(out, 'index.html')}`);
   }

@@ -170,6 +170,21 @@ describe('overlay', () => {
     expect(rendered.every((r) => r.view.clayHair)).toBe(true);
   });
 
+  it('--at measures single moments, with close-ups on request, and writes nothing else', async () => {
+    const shared = () => [...vfs.vfs.files.keys()].filter((f) => f.startsWith(OUT));
+    const before = shared();
+    const { error, out } = await overlay('--clips', 'reading', '--heads', 'b10', '--at', '2,5.9', '--stills', '/virtual/stills');
+    expect(error).toBeUndefined();
+    expect(out).toMatch(/reading 2 s, head-owyn-b10, lips: .*mouthSmileLeft/);
+    expect(out).toContain('cornerUp');
+    expect(shared()).toEqual(before);
+    const files = [...vfs.vfs.files.keys()].filter((f) => f.startsWith('/virtual/stills/'));
+    expect(files).toHaveLength(2 * 2 * 2 * 2 * 2); // moments, ways of driving, mouth and eyes, angles, clay and skin
+    expect(files).toContain('/virtual/stills/reading-2.00-lips-mouth35-head-owyn-b10-clay.png');
+    expect((await overlay('--clips', 'reading', '--heads', 'b10', '--at', '2', '--clay')).error).toBeUndefined();
+    expect(out).not.toContain('index.html');
+  }, 30_000);
+
   it('stops, and closes the browser, when the head has no face to find', async () => {
     faceFound = false;
     expect((await overlay('--clips', 'reading')).error?.message).toContain('no face found');

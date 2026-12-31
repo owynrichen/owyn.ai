@@ -173,6 +173,10 @@ pairs that don't add up: brows raised and drawn together, and the lower lid push
 Since b16, `corrSmileJaw*` (= `mouthSmile*` x `jawOpen` / 0.17, at most 1) keeps the corners of an open smile up. It gives way to `lipClosed`, `lipRound` and
 `mouthPucker`, so speech keeps its shapes. b16's other new keys, and `cheekPuff`'s new size: [pipeline](../art/pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30).
 
+Since b17, `corrSmileShut*` lifts both lips and the corners when he smiles with his lips shut, as his whole mouth rises then. It is `mouthSmile*` above 0.15
+(a talking face's faint smile stays as it was), less as the jaw or lips part, and gone on any lip-sync lip key, so speech keeps its shapes:
+[b17](../art/pipeline.md#head-owyn-b17-the-grin-smirks-frown-shut-smile-and-lower-lids-2026-12-30).
+
 ### 1.5 The smile's direction, since head-owyn-b9 (owyn-vwb.31)
 
 Owyn on b7: the smile pulls too high, "like a clown". Height was not the problem, the missing outward pull was. `mouthSmile*`
@@ -675,6 +679,12 @@ pose. One lens per clip: of those his own movement allows, the one our head fits
 own key for each expression, full on (`tools/overlay/capture.ts`), and a head without it gets the nearest ARKit keys. `curves` can't show keys MediaPipe has no
 value for. Rest is where the take says he is neutral. Its sentences need `capture.wav` (16 kHz mono, minus the take's sound delay) and `capture.json`
 (`run.ts align`) in `~/.cache/owyn-ai/overlay`.
+
+**One moment** instead of a whole clip: `--at 17.87,20.3` prints his movement beside ours and the weights we play, in about two minutes, and writes nothing to the
+share. `--stills <private folder>` adds close-ups of mouth and eyes from the front and at 35°, clay and skin (`--clay`: clay only, which is all agents open).
+
+**Resting shape:** `tools/overlay/shape.py` measures eyes, brows, nose and lips at rest on his videos and on the head, and times his blinks. Results:
+[face-capture-plan](../art/face-capture-plan.md#can-this-capture-improve-the-model).
 
 **Gaps.** Both faces' landmarks are laid on the head at the same pose and compared as movement from each one's own rest, in mm:
 mouth corners, width, lip gap, both lips, chin, cheeks, smile lines, brows, lids. Rest is the same quiet moments for both. The depth

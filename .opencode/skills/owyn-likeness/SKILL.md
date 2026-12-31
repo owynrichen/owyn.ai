@@ -181,6 +181,8 @@ To move where or how a key pulls (Owyn's own edits from the scene editor's Face 
 `tools/blender/expr_keys.py` adds what ARKit has no name for: `noseFlareLeft/Right`, `lipBite`, `lipRollUpper/Lower`, `lipCurlUpper/Lower`,
 `cheekSuckLeft/Right`, `mouthSmirkLeft/Right`, and the corrective `corrSmileJawLeft/Right` (`src/facerig.ts` sets it; never put it in a recipe). It
 also rebuilds `cheekPuff` and enlarges the sideways and forward jaw and mouth. Run it last, on a finished head, with `head_b16_build.py`.
+`grin_keys.py` (since b17, after it, with `head_b17_build.py`) repairs the grin's and smirks' upper lip and the frown, and adds the corrective
+`corrSmileShutLeft/Right`. A key that moves the lip's red must move the inner rows behind it alike, or the lip turns inside out.
 Measure a head's keys against his own movement with `tools/mirror/depth_fit.py score` (docs/art/face-capture-plan.md).
 
 ## 5. Web budget (mobile-first)

@@ -26,6 +26,8 @@ is on `main`, approved on owyn-9ah.139; it reaches owyn.ai with the next promote
 
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
+- `head-owyn-b17` ([b17](art/pipeline.md#head-owyn-b17-the-grin-smirks-frown-shut-smile-and-lower-lids-2026-12-30)): b16 with the grin's and smirks' upper lip, the frown,
+  the shut smile and the skin under the lower lids repaired. Waits for Owyn's yes on owyn-9ah.144.
 - "Remember me" and the corrected privacy text (owyn-5v7.65, on `main`): in the next promoted image.
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;
   live. By voice (owyn-clh.14): "report a bug", a summary read back, and a yes; on `main`, not promoted.

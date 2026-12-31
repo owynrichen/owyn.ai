@@ -277,6 +277,7 @@ speech narrows the corners so cheeks don't pump on p/b/m. Heads with the upper-f
 stops at the raised lower lid, wrinkles, and morph normals for the face keys. The GLB has none, so moved skin used to keep its
 resting light; `addFaceNormals` computes them at load. Mouth keys get zeros and shade as before, except b16's new lip and
 smirk keys. `corrSmileJaw*` (b16) keeps an open smile's corners up; heads without the key ignore it.
+`corrSmileShut*` (b17) lifts the whole mouth in a smile with shut lips, not in one fainter than 0.15, an open one or on a sound's lip shape.
 
 Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
 stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug
@@ -1351,7 +1352,7 @@ flowchart LR
   nasolabial fold and nose lines. `wrinkles.ts` draws them from curves into one 512² half-float height map at load (four
   channels; synthetic, not from photos), and the shader blends the channels per side with the weights of the keys that cause
   them. It tilts the normal and slightly darkens the groove. At rest a third of the crow's feet and the fold stays, because his face has them
-  before any muscle moves; heads without the rig have none.
+  before any muscle moves; heads without the rig have none. A head whose frown bunches the skin between the brows (b17) gets frown lines 2.6 times as deep, and shorter.
   Around the eyes the skin image's own lines get relief too (`EYE_LINES`): a crease is darker than the skin beside it, so its darkness is read
   as depth and tilts the normal, more so towards the crow's feet and when he squeezes his eyes. The lines are where his are, and nothing
   photo-derived is in the code. More of the drawn lines made his eyes less like him by the numbers ([pipeline](../art/pipeline.md)).

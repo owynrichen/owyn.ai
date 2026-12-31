@@ -911,3 +911,10 @@ after four minutes.
 - **Changes last for the page view** and are never settings, like mirror mode, so one visitor can't leave him with a metre of hair.
 - **One kiosk switch** (`kioskscenes`) covers rooms, looks and tricks.
 - **The server keeps the hair and beard level,** taken from the page's `scene` message, so the line at either end is true.
+
+## 2026-12-30: head-owyn-b17, and what the depth take may change (owyn-9ah.142, .143)
+
+- **The depth take corrects the resting face only where both scans agree with it and no hair covers him:** the skin under the lower lids. Lips, eye spacing and brow
+  height differ too, but by little or by an uncertain amount, on a face he approved: his decision (owyn-9ah.146).
+- **The shut smile is a corrective, not a bigger `mouthSmile*`:** he set that key's size himself, and speech and open smiles use it.
+- **Client changes for a candidate head hang on a key only it has** (`corrSmileShutLeft`), so the live head looks the same until he approves.
