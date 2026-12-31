@@ -1607,6 +1607,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
   Which hairs grow is one random draw over the head's triangles, so any change of its shape redraws them all. A head can keep the draw it was reviewed
   with: `strandSeed` in the head mesh's glTF extras (default 62; written by `tools/realism/texture.py`).
+- **Size of the face** (`src/eyespan.ts`): body, clothes, camera framing and the regions of the face are sized in face mm, 60 of them between the eyes. A head whose eyes
+  were moved (from head-owyn-b19 on, 2.4 mm closer) says so in `eyesMm` in the head mesh's glTF extras (`texture.py ... eyesMm=57.601`); without it the whole body
+  would shrink with the distance between the eyes.
 - **Long, curling hair** (`src/longhair.ts`, owyn-9ah.100; heads with `_shellscalp`): the **Hair length** control runs
   from 0.5 to 16 (1 = about 2.5 cm on top). Up to 3.5 (`CARD_MAX`) the scalp cards stretch,
   and past the built 1.5 they also stand off the scalp (most on top), so longer card hair reads as longer; past 3.5 real

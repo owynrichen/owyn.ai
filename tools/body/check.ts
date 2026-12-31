@@ -7,6 +7,7 @@ import { applyLook, growStrands, STRANDS_BY_TIER } from '../../src/strands.ts';
 import { HAIR_LOOK } from '../../src/hairlook.ts';
 import { joinBody, neckRing, parseBody, poseBody, skinHead, stillRing } from '../../src/body.ts';
 import { STRAIGHT, TorsoRig } from '../../src/torso.ts';
+import { eyesTo60 } from '../../src/eyespan.ts';
 import { measureNeck } from '../../src/orbit-frame.ts';
 import { loadMeshes } from '../lipsync/geom.ts';
 
@@ -22,7 +23,7 @@ let root: THREE.Object3D = plain.get('head')!;
 while (root.parent) root = root.parent;
 const eye = (n: string) => new THREE.Box3().setFromObject(plain.get(n)!).getCenter(new THREE.Vector3());
 const [l, r] = [eye('eye-L'), eye('eye-R')];
-const eyeMid = l.clone().add(r).multiplyScalar(0.5), unit = l.distanceTo(r) / 60;
+const eyeMid = l.clone().add(r).multiplyScalar(0.5), unit = (l.distanceTo(r) * eyesTo60(plain.get('head'))) / 60;
 // how far the keys move the edge as the file has them
 const worst = (m: THREE.Mesh, pts: number[]) => {
   let out = ['', 0] as [string, number];

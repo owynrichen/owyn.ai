@@ -1,9 +1,9 @@
 """The face at rest, nearer to his: the mouth higher and flatter, the bridge of the nose with his own bump (owyn-9ah.152, .153).
 head_b19_build.py runs it, last, on a finished head that has eye_keys.py's changes.
 
-- mouth   the lips, everything inside the mouth, teeth and tongue go up and back as one piece, so lips and teeth keep their places to each other and
-          every key its movement. The skin round it follows less and less: the upper lip's border hardly rises and the lower one's rises more, so
-          both lips get thinner. Corners up a little more.
+- mouth   the lips, everything inside the mouth, teeth and tongue go up and back as one piece, so every key keeps its movement; teeth and tongue half
+          a millimetre further back, or they stand light behind the thinner lips. The skin round it follows less and less: the upper lip's border hardly
+          rises and the lower one's rises more, so both lips get thinner. Corners up a little more.
 - nose    the ridge comes forward between the eyes and the middle of the nose, most where the bone ends. Its sides come along, so it stays as narrow.
 - tip     only when asked (WANT): the tip lower and its underside fuller, a look he should choose.
 compute() is plain numpy in face mm (x to his left, y up, z forward), like expr_keys.py, whose helpers it uses. Sizes are P0.
@@ -13,6 +13,7 @@ import numpy as np
 
 P0 = {"EYES": 57.6,                                             # mm between the eyeballs of a head with eye_keys.py's `eyes`
       "UP": 1.5, "BACK": 2.2, "UPPER_BORDER": .15, "LOWER_BORDER": 1.45, "CORNER": .6,        # borders: share of UP
+      "TEETH_BACK": .5,                                         # teeth and tongue this much further back than the lips (mouth.innerLift)
       "HUMP": 2.2, "HUMP_AT": -14., "HUMP_ABOVE": 12., "HUMP_BELOW": 9., "RIDGE": .8,
       "TIP_DOWN": 1.2, "TIP_UNDER": 1.0}
 
@@ -104,7 +105,7 @@ def compute(M, want=None, params=None):
         d[:, 1] -= k * p["TIP_DOWN"] * tip
         d[:, 2] += k * p["TIP_UNDER"] * np.exp(-((Y + 47) / 4) ** 2) * smooth(16, 26, Z) * (1 - smooth(4, 10, a))
     d[np.linalg.norm(d, axis=1) < .02] = 0
-    return d[inv], np.array([0, p["UP"], -p["BACK"]]), {"seam_y": round(seam, 1), "corner_x": round(xc, 1), "inside": int(inside.sum())}
+    return d[inv], np.array([0, p["UP"], -p["BACK"] - p["TEETH_BACK"]]), {"seam_y": round(seam, 1), "corner_x": round(xc, 1), "inside": int(inside.sum())}
 
 
 def _run(SHARE, ASSET, want, params):

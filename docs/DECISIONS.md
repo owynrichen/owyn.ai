@@ -1004,3 +1004,9 @@ after four minutes.
 - **No room has any of them by default**; they are asked for.
 - **The line and flat-colour styles work on a reduced, blurred copy** (`src/styles/soft.ts`), so lines don't flicker on hair and beard.
 - **Matrix glyphs are made-up shapes from fixed noise,** not a font: nothing on screen reads as text.
+
+## 2026-12-31: head-owyn-b19 live (owyn-9ah.154)
+
+- **A head says how far apart its eyes are** (`eyesMm`), instead of the client measuring everything by them: b19's closer eyes shrank body and clothes by 4 %.
+  Refitting the clothes to a smaller body would have hidden the fault.
+- **The teeth moved after Owyn's review, by 0.5 mm:** that fixes an advisory check he would otherwise have had to waive, and changes no lip-sync score.

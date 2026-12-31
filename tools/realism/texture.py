@@ -190,8 +190,8 @@ def main(src, raw, out, args):
     extras = {}
     for a in args:
         n, v = a.split("=")
-        if n in ("strandSeed", "eyeLines"):   # not knobs: which draw of beard and fringe strands the client grows (src/strands.ts);
-            extras[n] = int(v)                # 1 = the normal map has the lines round the eyes (src/wrinkles.ts)
+        if n in ("strandSeed", "eyeLines", "eyesMm"):   # not knobs: which draw of beard and fringe strands the client grows (src/strands.ts);
+            extras[n] = float(v) if n == "eyesMm" else int(v)   # 1 = the normal map has the lines round the eyes (src/wrinkles.ts)
             continue
         if n not in k:
             sys.exit(f"unknown knob {n}: {', '.join(k)}")

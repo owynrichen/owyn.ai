@@ -5,6 +5,7 @@
 // (tools/lipsync/pulls.ts compares them). See docs/architecture/client.md "Face pulls".
 import * as THREE from 'three';
 import { addFaceNormals } from './facerig';
+import { eyesTo60 } from './eyespan';
 
 /** A change to one key, relative to how the head came: mm at 60 mm between the eyes, degrees, factors. */
 export type Pull = {
@@ -330,7 +331,7 @@ export class HeadPulls {
     const inv = root.matrixWorld.clone().invert();
     const place = (m: THREE.Object3D) => new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
     const c = eyes.map((m) => new THREE.Vector3().setFromMatrixPosition(place(m)));
-    const mm = c[0]!.distanceTo(c[1]!) / 60;
+    const mm = (c[0]!.distanceTo(c[1]!) * eyesTo60(head)) / 60;
     const face = new THREE.Matrix4().makeScale(1 / mm, 1 / mm, 1 / mm).multiply(new THREE.Matrix4().setPosition(c[0]!.clone().add(c[1]!).multiplyScalar(-0.5)));
     const v = new THREE.Vector3();
     const read = (mesh: THREE.Mesh, m: THREE.Matrix4) => {

@@ -26,6 +26,7 @@ import type { ConvState } from './state';
 import { setupEyes } from './eyes';
 import { lodReady } from './lod';
 import { fitShadowCamera, setupLighting, studio, type ToneMap, type ShadowBounds } from './lighting';
+import { eyesTo60 } from './eyespan';
 import { bakeBody, bakeHands, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
@@ -1136,7 +1137,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // frame the face: from just under the chin to the upper forehead (crown slightly cropped), centred on the face
     // the head mesh may include neck, crown and ears, so frame in units of the distance between the eyes
     // (measured on head-owyn-a: eye line to chin ~1.7, cheek to cheek ~1.9)
-    const ipd = eyes.length === 2 ? eyes[0]!.node.getWorldPosition(new THREE.Vector3()).distanceTo(eyes[1]!.node.getWorldPosition(new THREE.Vector3())) : size.x * 0.4;
+    const ipd = eyes.length === 2 ? eyes[0]!.node.getWorldPosition(new THREE.Vector3()).distanceTo(eyes[1]!.node.getWorldPosition(new THREE.Vector3())) * eyesTo60(holder.getObjectByName('head')) : size.x * 0.4;
     const wide = framing !== 'bust' && !!opts.body ? framing : null;
     const mm = ipd / 60;
     let bottom = eyeMid.y - ipd * 1.8;

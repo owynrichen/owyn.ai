@@ -8,7 +8,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - Voice and typed conversation, session protocol 3: Flux streaming STT with a Nova-3 fallback, Gemma 4 with a DeepSeek
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
-- <!-- live-head -->Live head: `head-owyn-b18` (sha256 `088e11adb196`, since 2026-12-31), as `public/models/head.glb`.<!-- /live-head -->
+- <!-- live-head -->Live head: `head-owyn-b19` (sha256 `0abd3b59a711`, since 2027-01-01), as `public/models/head.glb`.<!-- /live-head -->
 - Lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
@@ -17,10 +17,10 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile and ntfy
   alerts are off until their keys are added (`docs/architecture/security.md`).
 
-`head-owyn-b18` (b17 with lids that travel as far as his and no teeth between shut lips:
-[b18](art/pipeline.md#head-owyn-b18-lids-that-travel-as-far-as-his-shut-lips-that-shut-2026-12-31)) is on `main`, approved on owyn-9ah.150; it reaches
-owyn.ai with the next promote. One waiver, of an advisory check (`skin.lips.detail`); `hair.scalpGap` fails as on b16, advisory and unreliable (owyn-9ah.86).
-Owyn's pick, all four options, was refused by the gate and comes with b19. Mirror mode doesn't drive b16's new keys yet (owyn-5v7.56, .57).
+`head-owyn-b19` (b18 with his four options for the face at rest, the mouth higher and flatter, and the bridge of his nose:
+[b19](art/pipeline.md#head-owyn-b19-mouth-higher-and-softer-his-bridge-2026-12-31)) is on `main`, approved on owyn-9ah.154; it reaches owyn.ai with the next
+promote. One waiver, accepted by Owyn: one borderline "ch" of 21 sounds shows too little teeth (CI smoke). `hair.scalpGap` fails as on b16, advisory and
+unreliable (owyn-9ah.86). Known gaps, for the next head: that "ch", pucker, sucked-in cheeks and curled upper lip (owyn-9ah.155). Mirror mode doesn't drive b16's new keys yet (owyn-5v7.56, .57).
 
 ## In review (built, not live)
 
@@ -34,8 +34,7 @@ Owyn's pick, all four options, was refused by the gate and comes with b19. Mirro
   portrait, ink and wash, pop art, VHS and pixel art (owyn-wkk.79-.81, .83, .85-.89), by voice, menu or `?style=`, on both renderers;
   on `main`, not promoted. Waiting for Owyn (`owyn.ai-assets/review/style-shaders-build/` and `-build-2/`). No phone tested. Not built:
   impasto, pointillism, risograph, stained glass, blueprint, ukiyo-e, claymation (owyn-wkk.90-.96).
-- `head-owyn-b19` ([b19](art/pipeline.md#head-owyn-b19-mouth-higher-and-softer-his-bridge-candidate-2026-12-31)): b18 with all four options (eyes, brows, lips, iris), the
-  mouth higher and flatter, the bridge of his nose; option `head-owyn-b19-tip` (lower tip). Still open from b18: his blink times (`?blink=his`).
+- From b18's review, still open: Owyn's blink times (`?blink=his`). `head-owyn-b19-tip` (b19 with a lower tip of the nose) is built but not approved.
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
 - Smoother changes (owyn-dp4): outfits and rooms fade over, hair and beard grow and trim over 1.2 s, and a longer beard is fuller; on `main`, not
@@ -111,7 +110,7 @@ Owyn's pick, all four options, was refused by the gate and comes with b19. Mirro
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
 - Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac, a loop tunes knobs and stops for Owyn, and
-  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b12 and b15 to b18 pass every blocking check;
+  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b12 and b15 to b19 pass every blocking check;
   b10 and b11 fail two each, on skin detail.
 
 ## Waiting on Owyn

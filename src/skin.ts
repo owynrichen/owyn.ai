@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { LAYER_NORMAL, LAYER_PARS, LAYER_SURFACE, LAYER_VERTEX, LAYER_VERTEX_PARS, type LayerUniforms } from './layers';
 import { LIP_LINE_SURFACE, lipLine, lipsMeet } from './lipline';
+import { eyesTo60 } from './eyespan';
 import { BAKED_EYE_LINES, mouthPlace, WRINKLE_LINES, WRINKLE_NORMAL, WRINKLE_PARS, WRINKLE_SURFACE, wrinkleTexture, wrinkleWeights } from './wrinkles';
 
 export type SkinVersion = 'v1' | 'v2';
@@ -224,7 +225,7 @@ export function bakeHead(root: THREE.Object3D) {
   }
   head.geometry.setAttribute('skinBake', new THREE.BufferAttribute(bake, 4));
   const eyes = ['eye-L', 'eye-R'].map((k) => meshes.find((m) => m.name === k)?.getWorldPosition(new THREE.Vector3()));
-  const line = eyes[0] && eyes[1] ? lipLine(head, eyes[0].distanceTo(eyes[1]) / head.getWorldScale(new THREE.Vector3()).x) : null;
+  const line = eyes[0] && eyes[1] ? lipLine(head, (eyes[0].distanceTo(eyes[1]) * eyesTo60(head)) / head.getWorldScale(new THREE.Vector3()).x) : null;
   head.geometry.setAttribute('lipLine', new THREE.BufferAttribute(line ?? new Float32Array(P.length * 2), 2));
 
   // the mouth has its own grid: about 1 mm cells, the whole head's are 3 mm
@@ -349,7 +350,7 @@ export type SkinFrame = {
   eyeLines?: boolean; // the head's normal map has the lines round his eyes (`eyeLines` in the head mesh's glTF extras)
 };
 
-/** Eye midpoint and interocular distance in the head mesh's local space (face regions are measured in these). */
+/** Eye midpoint and 60 face mm (the distance between the eyes, `eyesTo60`) in the head mesh's local space (face regions are measured in these). */
 export function faceFrame(root: THREE.Object3D): SkinFrame | null {
   root.updateMatrixWorld(true);
   const head = root.getObjectByName('head');
@@ -358,7 +359,7 @@ export function faceFrame(root: THREE.Object3D): SkinFrame | null {
   const inv = head.matrixWorld.clone().invert();
   const a = l.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
   const b = r.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv);
-  return { eyeMid: a.clone().add(b).multiplyScalar(0.5), ipd: a.distanceTo(b), eyeLines: !!head.userData.eyeLines };
+  return { eyeMid: a.clone().add(b).multiplyScalar(0.5), ipd: a.distanceTo(b) * eyesTo60(head), eyeLines: !!head.userData.eyeLines };
 }
 
 /** The wrinkle map for this head, once (kept in `frame`; free it with the head). */

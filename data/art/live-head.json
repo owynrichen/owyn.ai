@@ -1,72 +1,72 @@
 {
- "head": "head-owyn-b18",
- "sha256": "088e11adb196991f6e00789df8cc21dd5d61bb003b5287d5ca5332414ecc35b8",
- "date": "2026-12-31T17:28:42.754Z",
- "run": "full-202612311721-head-owyn-b18",
+ "head": "head-owyn-b19",
+ "sha256": "0abd3b59a711380114255057d465e6cf93912f9ba36e66bc79e59fc10678fb68",
+ "date": "2027-01-01T01:40:46.149Z",
+ "run": "full-202701010114-head-owyn-b19",
  "suite": 2,
  "checks": {
   "skin.pores": [
-   -0.1911,
+   -0.2382,
    true
   ],
   "skin.modelling": [
-   -0.2449,
+   -0.4067,
    true
   ],
   "skin.redBlotch": [
-   -0.3359,
+   -0.3881,
    true
   ],
   "skin.saturation": [
-   -0.0278,
+   -0.0372,
    true
   ],
   "skin.regionTone": [
-   2.0861,
+   1.8859,
    true
   ],
   "skin.bakedShade": [
-   1.1405,
+   1.1341,
    true
   ],
   "skin.asymmetry": [
-   1.4777,
+   1.7102,
    true
   ],
   "skin.seams": [
-   3.3298,
+   2.8931,
    true
   ],
   "skin.periocular.block": [
-   0.0234,
+   0.0194,
    true
   ],
   "skin.periocular.chroma": [
-   2.0817,
+   2.1023,
    true
   ],
   "skin.periocular.outlier": [
-   0.0441,
+   0.0443,
    true
   ],
   "skin.perioral.block": [
-   0.0048,
+   0.0052,
    true
   ],
   "skin.perioral.chroma": [
-   1.8363,
+   1.8597,
    true
   ],
   "skin.perioral.outlier": [
-   0,
+   0.0003,
    true
   ],
   "skin.lips.block": [
-   0.0001,
+   0,
    true
   ],
   "skin.lips.chroma": [
-   3.3127,
+   2.4779,
    true
   ],
   "skin.lips.outlier": [
@@ -78,83 +78,83 @@
    true
   ],
   "skin.lids.detail": [
-   -0.2924,
+   -0.3456,
    true
   ],
   "skin.underEye.detail": [
-   -0.2239,
+   -0.2285,
    true
   ],
   "skin.crowsFeet.detail": [
-   -0.2451,
+   -0.3645,
    true
   ],
   "skin.canthus.detail": [
-   -0.1282,
+   -0.0817,
    true
   ],
   "skin.corners.detail": [
-   -0.3847,
+   -0.2472,
    true
   ],
   "skin.lips.detail": [
-   -0.6331,
-   false
+   -0.5358,
+   true
   ],
   "skin.lipBorder.detail": [
-   -0.479,
+   -0.4882,
    true
   ],
   "skin.underBeard.detail": [
-   -0.3336,
+   -0.3772,
    true
   ],
   "skin.eyes.even": [
-   -0.4233,
+   -0.3785,
    true
   ],
   "skin.eyes.match": [
-   0.4813,
+   0.4449,
    true
   ],
   "skin.canthus.match": [
-   0.6829,
+   0.6738,
    true
   ],
   "beard.strands": [
-   0.5933,
+   0.5894,
    true
   ],
   "beard.contrast": [
-   -0.1913,
+   -0.1674,
    true
   ],
   "beard.height": [
-   1.054,
+   1.0019,
    true
   ],
   "beard.outline": [
-   0.3051,
+   0.3989,
    true
   ],
   "beard.edgeWidth": [
-   4.3333,
+   4.3556,
    true
   ],
   "beard.edgeSpecks": [
-   2.6215,
+   2.1119,
    true
   ],
   "beard.edgeJag": [
-   0.4908,
+   0.4354,
    true
   ],
   "beard.contactShadow": [
-   0.697,
+   0.7258,
    true
   ],
   "beard.coverage": [
-   0.1684,
+   0.1841,
    true
   ],
   "hair.scalpGap": [
@@ -162,15 +162,15 @@
    false
   ],
   "hair.sideburn": [
-   0.0948,
+   0.0817,
    true
   ],
   "eyes.aperture": [
-   0.0295,
+   0.0307,
    true
   ],
   "eyes.lidEdge": [
-   0.1221,
+   0.1291,
    true
   ],
   "mouth.hole": [
@@ -178,57 +178,57 @@
    true
   ],
   "mouth.innerLift": [
-   0,
+   0.3989,
    true
   ],
   "shape.nme": [
-   0.0616,
+   0.056,
    true
   ],
   "perc.lpips.skin": [
-   0.2081,
+   0.2098,
    true
   ],
   "perc.lpips.beard": [
-   0.4393,
+   0.4265,
    true
   ],
   "perc.lpips.eyes": [
-   0.3151,
+   0.3178,
    true
   ],
   "perc.dists.face": [
-   0.2073,
+   0.2001,
    true
   ],
   "perc.dists.beard": [
-   0.2454,
+   0.2479,
    true
   ],
   "perc.dists.cheek": [
-   0.1765,
+   0.1762,
    true
   ],
   "hist.cheek": [
-   0.5447,
+   0.4868,
    true
   ],
   "hist.jaw": [
-   2.9926,
+   3.2265,
    true
   ],
   "hist.moustache": [
-   4.5597,
+   4.6507,
    true
   ]
  },
  "waivers": {
-  "skin.lips.detail": "advisory; b18's skin image is b17's byte for byte, only the lower lip sits 0.5 mm higher, which shifts where the face detector draws the lips this check reads"
+  "lipsync.ch/sh/zh/jh flared %": "Owyn accepted on owyn-9ah.154 2026-12-31: one borderline ch; fix follows in owyn-9ah.155"
  },
  "override": null,
  "approval": {
-  "bead": "owyn-9ah.150",
-  "date": "2026-12-31T16:22:17Z",
-  "reason": "approved by Owyn for live (b18 with all options)"
+  "bead": "owyn-9ah.154",
+  "date": "2026-12-31T21:25:32Z",
+  "reason": "approved by Owyn for live (head-owyn-b19)"
  }
 }

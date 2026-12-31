@@ -12,6 +12,7 @@ import { poseFor, type PoseDef } from '../pose';
 import { bone, shortBone } from '../rig';
 import { chooseWear, type Slot } from '../wardrobe';
 import { FakeRenderer } from './fake-webgl';
+import { eyesTo60 } from '../eyespan';
 
 /** the same numbers every run */
 export function seeded(s: number) {
@@ -74,7 +75,7 @@ export async function stage() {
   await avatar.ready;
   await vi.waitFor(() => { if (avatar.stats().body !== 'on') throw new Error('no body yet'); }, 60_000);
   const root = avatar.sceneDebugHost().scene;
-  const eye = avatar.debugEyes().rest, unit = new THREE.Vector3(...(['x', 'y', 'z'] as const).map((k) => avatar.debugEyes().eyes[0]![k] - avatar.debugEyes().eyes[1]![k])).length() / 60;
+  const eye = avatar.debugEyes().rest, unit = new THREE.Vector3(...(['x', 'y', 'z'] as const).map((k) => avatar.debugEyes().eyes[0]![k] - avatar.debugEyes().eyes[1]![k])).length() * eyesTo60(root.getObjectByName('head')) / 60;
   const run = () => FakeRenderer.last.loop ?? loop!;
   let speech: { track: Viseme[]; from: number } | null = null;
   const at = new THREE.Vector3();

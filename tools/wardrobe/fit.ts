@@ -3,6 +3,7 @@
 // built on what this returns, so a new head or body is followed by running tools/wardrobe/build.ts again.
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
+import { eyesTo60 } from '../../src/eyespan.ts';
 import { joinBody, parseBody, skinHead, stillRing } from '../../src/body.ts';
 import { measureNeck } from '../../src/orbit-frame.ts';
 import { bone, shortBone } from '../../src/rig.ts';
@@ -64,7 +65,7 @@ export async function fit(headFile = 'public/models/head.glb', bodyFile = 'publi
   while (root.parent) root = root.parent;
   const centre = (n: string) => new THREE.Box3().setFromObject(meshes.get(n)!).getCenter(new THREE.Vector3());
   const [l, r] = [centre('eye-L'), centre('eye-R')];
-  const eyeMid = l.clone().add(r).multiplyScalar(0.5), unit = l.distanceTo(r) / 60;
+  const eyeMid = l.clone().add(r).multiplyScalar(0.5), unit = (l.distanceTo(r) * eyesTo60(meshes.get('head'))) / 60;
   const mm = (a: ArrayLike<number>, i: number): V => [(a[3 * i]! - eyeMid.x) / unit, (a[3 * i + 1]! - eyeMid.y) / unit, (a[3 * i + 2]! - eyeMid.z) / unit];
   const surf = (m: THREE.Mesh, pos = worldPos(m)): Surf => {
     const idx = m.geometry.index!;
