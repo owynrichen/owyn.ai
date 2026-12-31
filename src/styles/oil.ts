@@ -160,7 +160,8 @@ void main() {
   gl_FragColor = vec4(mix(was.rgb, clamp(c, 0.0, 1.0), uMix), mix(was.a, 1.0, uMix));
 }`;
 
-export async function oil(renderer: THREE.WebGLRenderer, tier: Tier): Promise<StylePass> {
+/** `brush`: the style's own strokes (config/styles.json): Rembrandt brushwork 1, old master 0 */
+export async function oil(renderer: THREE.WebGLRenderer, tier: Tier, brush = 1): Promise<StylePass> {
   const screen = new Screen(renderer);
   const noise = noiseTexture();
   const base = target(), tensor = target(THREE.HalfFloatType), blurred = target(THREE.HalfFloatType), painted = target();
@@ -185,7 +186,7 @@ export async function oil(renderer: THREE.WebGLRenderer, tier: Tier): Promise<St
     render(f: StyleFrame) {
       const size = screen.grab(f.mask);
       uMix.value = f.mix;
-      uBrush.value = f.brush ?? 1;
+      uBrush.value = f.brush ?? brush;
       if (f.level === 'grade' || f.level === 'off') return screen.draw(plain, null);
       const q = qualityFor(f.level, f.tier);
       const scale = Math.min(q.scale, Math.sqrt((q.most * 1e6) / (size.x * size.y)));

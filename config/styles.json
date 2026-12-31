@@ -4,11 +4,20 @@
   "next": ["next style", "another style", "change style", "change the style", "different style", "try another style"],
   "styles": {
     "oil": {
-      "label": "Rembrandt oil",
+      "label": "Rembrandt brushwork",
       "line": "Hold still, I'm painting.",
-      "phrases": ["paint me like Rembrandt", "oil painting", "paint me", "Rembrandt style", "paint me in oils", "make it an oil painting", "make it a painting", "paint yourself like Rembrandt"],
-      "rooms": ["rembrandt", "royal"],
-      "moves": false
+      "phrases": ["paint me like Rembrandt", "paint me with brush strokes", "brush strokes", "brushwork style", "oil painting", "paint me", "Rembrandt style", "paint me in oils", "make it an oil painting", "make it a painting", "paint yourself like Rembrandt"],
+      "rooms": ["rembrandt"],
+      "moves": false,
+      "brush": 1
+    },
+    "oldmaster": {
+      "label": "Old master",
+      "line": "Hold still, this one takes a while to dry.",
+      "phrases": ["old master style", "old master", "paint me like an old master", "old master portrait", "smooth painting", "smooth oil painting", "paint me smooth"],
+      "rooms": ["royal"],
+      "moves": false,
+      "brush": 0
     },
     "silent": {
       "label": "1920s silent film",

@@ -13,6 +13,8 @@ export type StyleDef = {
   rooms: string[];
   /** it moves by itself (grain, flicker): held still with reduced motion */
   moves: boolean;
+  /** the painted styles: their strokes, 0 smooth to 1 broad (the `oilbrush` setting overrides) */
+  brush?: number;
 };
 
 export const STYLES: Record<string, StyleDef> = registry.styles;

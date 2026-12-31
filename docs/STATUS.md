@@ -24,9 +24,9 @@ mode doesn't drive b16's new keys yet (owyn-5v7.56, .57). `head-owyn-b11` is sup
 
 ## In review (built, not live)
 
-- Styles (owyn-wkk.77, .8, .78, [style shaders](architecture/style-shaders.md#what-is-built)): Rembrandt oil (painted by default in the
-  Rembrandt corner and royal portrait) and a silent film, by voice, menu or `?style=`; on `main`, not promoted. Waiting for
-  Owyn (`owyn.ai-assets/review/style-shaders-build/`): brush strokes or smooth. No phone tested. Next: comic, charcoal,
+- Styles (owyn-wkk.77, .8, .78, [style shaders](architecture/style-shaders.md#what-is-built)): Rembrandt brushwork (default in the
+  Rembrandt corner), old master (default in the royal portrait) and a silent film, by voice, menu or `?style=`; on `main`, not promoted. Waiting for
+  Owyn (`owyn.ai-assets/review/style-shaders-build/`): the room defaults and the stronger film look. No phone tested. Next: comic, charcoal,
   watercolour, Matrix (owyn-wkk.79, .80, .81, .83).
 - `head-owyn-b18` ([b18](art/pipeline.md#head-owyn-b18-lids-that-travel-as-far-as-his-shut-lips-that-shut-candidate-2026-12-31)): lids that travel as far as his, no
   teeth between shut lips; four options for his face at rest (eyes, brows, lips, iris colour) and his blink times (`?blink=his`).

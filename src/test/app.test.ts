@@ -1412,6 +1412,9 @@ describe('rooms and outfits by voice', () => {
     change({ room: 'rembrandt' });
     await tick();
     expect(h.session.sent.at(-1)).toMatchObject({ scene: 'rembrandt', style: 'oil' });
+    change({ room: 'royal' });
+    await tick();
+    expect(h.session.sent.at(-1)).toMatchObject({ scene: 'royal', style: 'oldmaster' });
     change({ style: 'off' });
     await tick();
     expect(h.session.sent.at(-1)).not.toHaveProperty('style');

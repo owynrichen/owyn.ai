@@ -7,7 +7,7 @@ the painterly shader, owyn-wkk.8). Today's picture stays the default, except in 
 portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests on is in
 [client.md](client.md#styles-srcstyle-controlts).
 
-**Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt oil](#rembrandt-oil-as-built) (owyn-wkk.8) and
+**Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt brushwork and old master](#rembrandt-oil-as-built) (owyn-wkk.8) and
 [silent film](#silent-film-as-built) (owyn-wkk.78). The rest of the catalogue is still a proposal, with a
 [Matrix view](#catalogue) added by Owyn (owyn-wkk.83).
 
@@ -23,7 +23,8 @@ portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests 
 
 - **Order:** a style asked for by voice, else the `style` setting, else the room's default. "Normal style" holds `off`
   for the visit, in every room; "back to normal" goes back to the room's own.
-- **The royal portrait is painted in oils for now;** its own `portrait` style (below) can take it over when built.
+- **Default rooms:** brushwork in the Rembrandt corner, old master in the royal portrait (Owyn liked both finishes,
+  owyn-wkk.84; which room gets which is in review). The `portrait` style (below) can take the royal room over when built.
 - **A new style** is an entry in the registry and a pass in `src/styles/`; the menu, voice, help and default rooms follow.
 - **WebGL only.** The page doesn't use `WebGPURenderer` yet; the passes get TSL twins when it does (owyn-9ah.132).
 - **Not built from the plan below:** per-style "he can't on this device" (every built style runs on every tier).
@@ -48,8 +49,9 @@ varnish, and shadow falling off away from the face. No frame history.
 
 - **Face:** strokes 60 % shorter on the face and half that again at the eyes and mouth, which keep 80 % of the rendered
   picture; relief and weave much fainter there; the shadow-side eye is never deepened.
-- **Brush strokes (`oilbrush`):** 1 (the default) visible, directional strokes; 0 a smooth old-master finish (short
-  filter, hardly any relief). Which he prefers is Owyn's to say.
+- **Two styles, one pass:** `oil` (Rembrandt brushwork, brush 1: visible, directional strokes; "paint me like
+  Rembrandt", "paint me with brush strokes") and `oldmaster` (brush 0: short filter, hardly any relief; "old master
+  style"). The `oilbrush` setting overrides either's strokes.
 - **Flat areas** get one slanted stroke direction, so direction can't flip from frame to frame.
 
 | Tier | Filter size | Samples | Lite (the guard's first step) |
@@ -67,15 +69,18 @@ varnish, and shadow falling off away from the face. No frame history.
 | 1440x900 at 2x | 3.5 / 3.5 / 2.6 | 6.7 / 3.9 / 2.8 | 9.4 / 4.3 / 2.8 |
 
 **Steadiness** (clay, slow orbit and moving mouth, mean change from frame to frame as a share of the plain picture's;
-the target is at most 1.5): Rembrandt corner 0.53 (brushy) and 0.51 (smooth), royal portrait 0.41 and 0.37.
+the target is at most 1.5): Rembrandt corner 0.53 (brushwork) and 0.51 (old master), royal portrait 0.41 and 0.37.
 
 ### Silent film, as built
 
 [`src/styles/silent.ts`](../../src/styles/silent.ts), one full-size pass: black and white with a warm sepia cast and a
-harder curve, grain (a fixed noise walked at 16 steps a second, fainter on the face), vignette, a slight weave and a
-flicker of two waves (1.3 and 2.3 Hz, 2 % at most). With reduced motion nothing moves. No iris-in: the ordinary fade.
-It has no default room; every tier runs it whole. Measured as below: 0.5-0.7 ms a frame at phone size, 2 ms at
-1440x900 at 2x; frame-to-frame change 0.95 (Rembrandt corner) and 0.89 (royal portrait) of the plain picture's.
+harder curve, strong grain (a fixed noise walked at 16 steps a second, fainter on the face), a heavy vignette, a slight
+weave and a flicker of two waves (1.3 and 2.3 Hz, 2 % at most). Up to 3 vertical scratches, each lasting 1-2 s with a
+fade in and out, and up to 7 specks of a few pixels lasting two film frames; both are thinner over the face and never
+over the eyes or mouth, and too small to count as a flash (WCAG 2.3.1). With reduced motion nothing moves and there is
+no dust. No iris-in: the ordinary fade. It has no default room; every tier runs it whole. Measured as above: 0.6-0.7 ms
+a frame at phone size, 3 ms at 1440x900 at 2x; frame-to-frame change 0.89 (Rembrandt corner) and 0.70 (royal portrait)
+of the plain picture's.
 
 ## Catalogue
 

@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME 
 const url = (room: string, extra: string) => `${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&mic=off&styleguard=0&scene=${room}&${extra}`;
 const skins = { clay: '&clay=skin', textured: '' };
 /** name -> what is in the address */
-const looks: Record<string, string> = { plain: 'style=off', oil: 'style=oil', 'oil-smooth': 'style=oil&oilbrush=0', silent: 'style=silent' };
+const looks: Record<string, string> = { plain: 'style=off', oil: 'style=oil', oldmaster: 'style=oldmaster', silent: 'style=silent' };
 const rooms = (process.env.ROOMS ?? 'rembrandt,royal,study').split(',');
 
 async function ready(page: Page, styled: boolean) {
@@ -53,14 +53,14 @@ if (wants('stills'))
   }
 
 if (wants('clips'))
-  for (const style of ['oil', 'silent'])
+  for (const style of ['oil', 'oldmaster', 'silent'])
     for (const [skin, s] of Object.entries(skins))
       for (const room of rooms.slice(0, 2)) {
         const context = await browser.newContext({ viewport: { width: 600, height: 750 }, recordVideo: { dir: out, size: { width: 600, height: 750 } } });
         const page = await context.newPage();
         await page.goto(url(room, `style=off${s}&tier=high`));
         await ready(page, false);
-        // plain, then styled as he moves his mouth (the oil: brushy, then smooth), then plain again
+        // plain, then styled as he moves his mouth, then plain again
         const set = (k: string, v: unknown) => page.evaluate(([key, value]) => (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set(key as string, value), [k, v]);
         const talk = (ms: number) => page.evaluate(async (time) => {
           const pose = (window as unknown as { __owynPose(w: Record<string, number> | null): void }).__owynPose;
@@ -76,10 +76,6 @@ if (wants('clips'))
         await set('style', style);
         await page.waitForTimeout(3000);
         await talk(3000);
-        if (style === 'oil') {
-          await set('oilbrush', 0);
-          await talk(3000);
-        }
         await set('style', 'off');
         await page.waitForTimeout(1500);
         const video = page.video()!;

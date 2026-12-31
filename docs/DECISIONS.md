@@ -941,3 +941,9 @@ after four minutes.
 - **The frame guard undoes its steps where they make nothing faster:** a 30 fps power saver keeps the style.
 - **No TSL twins yet:** the page draws with WebGL; they come with the WebGPU switch (owyn-9ah.132).
 - **Rembrandt oil defaults to visible strokes** (`oilbrush` 1), the catalogue's description; the smooth finish is `oilbrush` 0, for Owyn to compare.
+
+## 2026-12-31: two painted styles, and a dirtier film (owyn-wkk.84)
+
+- **Owyn liked both finishes,** so they are two styles (`oil` brushwork, `oldmaster`) over one pass. Brushwork keeps "paint me like Rembrandt".
+- **Room defaults:** brushwork for the Rembrandt corner, old master for the royal portrait (smooth, like a court painting); his to change.
+- **Film scratches last a second or two and specks are tiny,** so the added grain and dust flash nothing of any size.

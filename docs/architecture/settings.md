@@ -33,9 +33,9 @@ See [client.md, Settings](client.md#settings-srcsettings).
 
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `?style=` | Style | `off` / `oil` / `silent` | auto | live | public | A painted or filmed look over the whole picture. Auto: the room's own (Rembrandt corner and royal portrait are painted). Also "paint me like Rembrandt", "normal style". |
+| `?style=` | Style | `off` / `oil` / `oldmaster` / `silent` | auto | live | public | A painted or filmed look over the whole picture. Auto: the room's own (brushwork in the Rembrandt corner, old master in the royal portrait). Also "paint me like Rembrandt", "old master style", "normal style". |
 | `?stylestrength=` | Style strength | number 0..1 (step 0.05) | auto | live | public | How much of the style is mixed over the picture. Auto: 1. |
-| `?oilbrush=` | Oil: brush strokes | number 0..1 (step 0.05) | auto | live | public | The Rembrandt style's strokes: 0 smooth like an old master's glaze, 1 broad and visible. Auto: 1. |
+| `?oilbrush=` | Painted styles: brush strokes | number 0..1 (step 0.05) | auto | live | public | The strokes of the painted styles: 0 smooth, 1 broad and visible. Auto: the style's own (brushwork 1, old master 0). |
 | `?styleguard=` | Style frame guard | bool | on | live | advanced, debug-only | Gives a style up, a step at a time, where frames take too long. Off for measuring and screenshots. |
 | `?orbit=` | Orbit | bool | off | live | public | Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset. |
 | `?spin=` | Spin | number -180..180 (step 1, °/s) | `0` | live | public | Turns the head on its own. 0 is off. |

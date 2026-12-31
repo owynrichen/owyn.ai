@@ -1,5 +1,6 @@
 // The style stack's passes, one file a style: fetched when a style is first asked for (src/style-control.ts).
 import type * as THREE from 'three';
+import { STYLES } from '../../shared/styles';
 import type { Tier } from '../skin';
 import type { Level, StyleMask } from '../style-control';
 import { oil } from './oil';
@@ -24,7 +25,11 @@ export type StylePass = {
   dispose(): void;
 };
 
-const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer, tier: Tier) => Promise<StylePass>> = { oil, silent };
+const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer, tier: Tier) => Promise<StylePass>> = {
+  oil: (renderer, tier) => oil(renderer, tier, STYLES.oil!.brush),
+  oldmaster: (renderer, tier) => oil(renderer, tier, STYLES.oldmaster!.brush),
+  silent,
+};
 
 export function createStyle(id: string, renderer: THREE.WebGLRenderer, tier: Tier): Promise<StylePass> {
   const make = STYLE_PASSES[id];

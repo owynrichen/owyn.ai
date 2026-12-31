@@ -31,7 +31,7 @@ commands are in [client.md](client.md#voice-commands). Phrases, groups and the l
 | Drunk mode | "have a drink", "sober up" | [drunk mode](client.md#drunk-mode) | wears off after 4 minutes | "sober up" |
 | Joke horn | "turn on the horn", "horn off", "honk" | [clown horn](client.md#clown-horn) after some jokes, or one honk now | volume setting still applies; muted at 0 | "back to normal" (then the outfit decides) |
 | Pull a face | "smile", "make a funny face", "look surprised" | plays one of his expressions | a few seconds | by itself |
-| Style | "paint me like Rembrandt", "next style", "normal style" | a [style](style-shaders.md) over the picture, or none | the styles in [`config/styles.json`](../../config/styles.json), whose phrases these are; "rembrandt" alone is the room | "back to normal" (then the room's own) |
+| Style | "paint me like Rembrandt" (or "with brush strokes"), "old master style", "next style", "normal style" | a [style](style-shaders.md) over the picture, or none | the styles in [`config/styles.json`](../../config/styles.json), whose phrases these are; "rembrandt" alone is the room | "back to normal" (then the room's own) |
 | Mirror | "copy me", "stop copying" | [mirror mode](client.md#mirror-mode) | needs the camera | "stop copying" |
 
 Clothes and rooms [fade over](client.md#changes-of-clothes-and-room-srccurtaints); hair and beard

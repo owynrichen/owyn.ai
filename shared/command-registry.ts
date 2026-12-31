@@ -26,7 +26,7 @@ export type Command = { id: string; group: string; phrases: string[]; descriptio
 
 /** the style entry's phrases and description come from the style registry, so a new style is listed by itself */
 const styled = (c: Command): Command =>
-  c.id !== 'style' ? c : { ...c, phrases: [STYLES[STYLE_IDS[0]!]!.phrases[0]!, STYLE_OFF_PHRASES[0]!], description: `paints the whole picture: ${STYLE_IDS.map((id) => STYLES[id]!.label).join(', ')}; or plain again` };
+  c.id !== 'style' ? c : { ...c, phrases: [...STYLE_IDS.slice(0, 2).map((id) => STYLES[id]!.phrases[0]!), STYLE_OFF_PHRASES[0]!], description: `over the whole picture: ${STYLE_IDS.map((id) => `${STYLES[id]!.label} ("${STYLES[id]!.phrases[0]}")`).join(', ')}; "${STYLE_OFF_PHRASES[0]}" for plain again` };
 
 export const COMMANDS: Command[] = registry.commands.map(styled);
 export const COMMAND_LINES = registry.lines;
