@@ -60,6 +60,13 @@
       "phrases": ["state portrait", "court painting", "court portrait", "paint me like a king", "paint me like royalty", "official portrait", "paint my state portrait"],
       "rooms": [],
       "moves": false
+    },
+    "ink": {
+      "label": "Ink and wash",
+      "line": "One brush, a little water.",
+      "phrases": ["ink and wash", "ink wash", "ink painting", "ink drawing", "draw me in ink", "paint me in ink", "brush and ink", "make it an ink painting"],
+      "rooms": [],
+      "moves": false
     }
   }
 }

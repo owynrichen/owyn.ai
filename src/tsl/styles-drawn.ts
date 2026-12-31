@@ -169,4 +169,34 @@ const portrait: Pass = (u, p, { PAINTED }) => {
   return faded(s.was(p), c, live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait };
+const ink: Pass = (u, p, { SOFT }) => {
+  const s = shared(u), at = p.mul(s.size) as N;
+  const face = s.faceMask(p).toVar() as N, eyes = s.featureMask(p).toVar() as N;
+  const original = s.picture(p).toVar() as N;
+  const l = luma(original).toVar() as N;
+  let line = float(0) as N, tone = l;
+  const unit = max(1, s.size.y.div(800)).toVar() as N;
+  const px = at.div(unit).toVar() as N;
+  const noise = (q: N) => made(u.tNoise!, q) as N;
+  if (SOFT) {
+    const fine = luma(drawn(u.tSoft0!, p).rgb).toVar() as N, broad = luma(drawn(u.tSoft1!, p).rgb).toVar() as N;
+    const dry = noise(px.div(260)).b.sub(0.5) as N;
+    line = smoothstep(0.03, 0.12, broad.sub(fine).div(broad.add(0.12)).add(dry.mul(0.04).mul(float(1).sub(face)))).mul(float(1).sub(face.mul(0.3).mul(float(1).sub(eyes)))).toVar() as N;
+    const bleed = noise(px.div(900)).rg.sub(0.5).mul(12).mul(unit).div(s.size) as N;
+    tone = mix(luma(drawn(u.tSoft2!, p.add(bleed.mul(float(1).sub(face)))).rgb), l, max(eyes.mul(0.8), face.mul(0.3))) as N;
+  }
+  const t = (clamp(tone, 0, 1) as N).pow(float(0.6).sub(face.mul(0.12))).toVar() as N;
+  const under = (a: number, b: number) => float(1).sub(smoothstep(a, b, t)) as N;
+  let wash = under(0.54, 0.66).mul(0.24).add(under(0.34, 0.46).mul(0.26)).add(under(0.15, 0.27).mul(0.3)) as N;
+  wash = wash.add(float(1).sub(t).mul(0.1).mul(face));
+  const tooth = noise(px.div(220)).g.sub(0.5).toVar() as N;
+  const pool = noise(px.div(3000).add(0.53)).a.sub(0.5) as N;
+  wash = wash.mul(pool.mul(0.5).add(tooth.mul(0.35)).add(1)).mul(float(1).sub(face.mul(0.3)));
+  const amount = clamp(max(wash, line), 0, 1) as N;
+  const paper = vec3(0.95, 0.925, 0.87).add(tooth.mul(0.06)) as N;
+  let c = mix(paper, vec3(0.07, 0.07, 0.09), amount.mul(0.95)).toVar() as N;
+  c = mix(c, c.mul(original.add(0.55)), eyes.mul(0.25)) as N;
+  return faded(s.was(p), c, live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait, ink };

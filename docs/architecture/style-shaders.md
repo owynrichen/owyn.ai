@@ -112,6 +112,8 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
   flashes; with reduced motion the rain stands still.
 - **State portrait** ([`portrait.ts`](../../src/styles/portrait.ts), owyn-wkk.85): the oil filter at a small radius (little on
   the face), deeper shadows, warm reds and gold, a vignette and craquelure from cells fixed to the screen, none on the face.
+- **Ink and wash** ([`ink.ts`](../../src/styles/ink.ts), owyn-wkk.86): a dry-brush line from a difference of blurs, three
+  soft washes by tone and much bare paper; thinner inside the face, eyes keeping their tones.
 
 ## Catalogue
 
