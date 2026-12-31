@@ -32,6 +32,13 @@
       "phrases": ["make it a comic", "cartoon style", "comic style", "comic book", "comic book style", "make me a cartoon", "make it a cartoon", "draw me as a cartoon", "turn me into a comic"],
       "rooms": [],
       "moves": false
+    },
+    "sketch": {
+      "label": "Charcoal sketch",
+      "line": "Sit still, I am sketching.",
+      "phrases": ["sketch me", "charcoal drawing", "charcoal sketch", "pencil sketch", "pencil drawing", "draw me", "draw me in charcoal", "make it a sketch", "make it a drawing"],
+      "rooms": [],
+      "moves": false
     }
   }
 }

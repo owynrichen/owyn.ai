@@ -100,6 +100,9 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
 - **Comic** ([`comic.ts`](../../src/styles/comic.ts)): four soft-edged cel bands, black outlines from the blurred
   picture (a higher bar inside the face, weaker over eyes and mouth) and a dot screen at 45 degrees in the shadows,
   finer and fainter on the face.
+- **Charcoal** ([`sketch.ts`](../../src/styles/sketch.ts)): lines from a difference of two blurs (after XDoG), tone as two
+  layers of hatching stretched from fixed noise, on warm paper; hatching is sparse on the lit side and the eyes and lips
+  keep their own tones. The rooms' darkness is lifted so it reads as a drawing.
 
 ## Catalogue
 

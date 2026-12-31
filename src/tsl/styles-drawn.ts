@@ -2,7 +2,7 @@
 import { clamp, dot, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
 import type * as THREE from 'three';
 import type { N } from './lighting';
-import { drawn, faded, live, shared } from './styles';
+import { drawn, faded, live, made, shared } from './styles';
 
 type Uniforms = Record<string, THREE.IUniform>;
 type Pass = (u: Uniforms, p: N, d: Record<string, number>) => N;
@@ -41,4 +41,31 @@ const comic: Pass = (u, p, { SOFT }) => {
   return faded(s.was(p), mix(flat, vec3(0.03, 0.02, 0.03), line), live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic };
+function hatch(u: Uniforms, p: N, x: number, y: number, thread: N): N {
+  const q = vec2(dot(p, vec2(-y, x)), dot(p, vec2(x, y))) as N;
+  return smoothstep(0.34, 0.66, made(u.tNoise!, q.div(vec2(1.6, 22).mul(thread).mul(128))).r) as N;
+}
+
+const sketch: Pass = (u, p, { SOFT }) => {
+  const s = shared(u), at = p.mul(s.size) as N;
+  const face = s.faceMask(p).toVar() as N, eyes = s.featureMask(p).toVar() as N;
+  const l = luma(s.picture(p)).toVar() as N;
+  let line = float(0) as N, tone = l;
+  if (SOFT) {
+    const fine = luma(drawn(u.tSoft0!, p).rgb).toVar() as N, broad = luma(drawn(u.tSoft1!, p).rgb).toVar() as N;
+    line = smoothstep(0.015, 0.11, broad.sub(fine).div(broad.add(0.12))).mul(float(1).sub(face.mul(0.25).mul(float(1).sub(eyes)))) as N;
+    tone = mix(mix(fine, broad, 0.4), l, eyes.mul(0.55).add(0.35)) as N;
+  }
+  let dark = float(1).sub((clamp(tone, 0, 1) as N).pow(float(0.62).sub(face.mul(0.12)))) as N;
+  dark = mix(dark, smoothstep(0.1, 0.95, dark), 0.5).toVar() as N;
+  const thread = max(1, s.size.y.div(800)).toVar() as N;
+  const first = hatch(u, at, 0.707, 0.707, thread), second = hatch(u, at, 0.906, -0.423, thread);
+  let shade = dark.mul(first.mul(0.75).add(0.5)).add(smoothstep(0.45, 0.85, dark).mul(second).mul(0.35)) as N;
+  shade = mix(shade, dark.mul(1.05), eyes.mul(0.75)).mul(float(1).sub(face.mul(0.18))) as N;
+  const ink = clamp(shade.mul(0.88).add(line.mul(0.85)), 0, 1).toVar() as N;
+  const tooth = made(u.tNoise!, at.div(thread.mul(1.4 * 128))).g.sub(0.5).toVar() as N;
+  const paper = vec3(0.93, 0.9, 0.83).add(tooth.mul(0.09)) as N;
+  return faded(s.was(p), mix(paper, vec3(0.13, 0.12, 0.12), clamp(ink.add(tooth.mul(0.3).mul(ink)), 0, 1)), live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch };
