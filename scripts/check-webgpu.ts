@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { PNG } from 'pngjs';
+import { STYLE_IDS } from '../shared/styles';
 
 const [base = 'http://127.0.0.1:5173', out = 'webgpu-shots', ...what] = process.argv.slice(2);
 const wants = (k: string) => !what.length || what.includes(k);
@@ -45,7 +46,9 @@ const LOOKS: Record<string, string> = {
   'long hair': 'tier=high&hairlength=10', 'clown': 'tier=high&outfit=clown&wig=clown&facepaint=1&rednose=1',
   'full length': 'tier=high&framing=full', 'cloth seated': 'tier=high&framing=full&scene=royal&style=off',
   'room study': 'tier=high&scene=study&style=off', 'room rembrandt': 'tier=high&scene=rembrandt&style=off', 'room bridge': 'tier=high&scene=bridge&style=off&framing=full', 'room circus': 'tier=high&scene=circus&style=off',
-  'style oil': 'tier=high&scene=rembrandt&style=oil', 'style oil mid': 'tier=mid&scene=rembrandt&style=oil', 'style oil low': 'tier=low&scene=rembrandt&style=oil', 'style oldmaster': 'tier=high&scene=royal&style=oldmaster', 'style silent': 'tier=high&scene=study&style=silent', 'style silent no room': 'tier=high&style=silent',
+  'style oil mid': 'tier=mid&scene=rembrandt&style=oil', 'style oil low': 'tier=low&scene=rembrandt&style=oil', 'style silent no room': 'tier=high&style=silent',
+  // every style, in the Rembrandt corner
+  ...Object.fromEntries(STYLE_IDS.map((id) => [`style ${id}`, `tier=high&scene=rembrandt&style=${id}`])),
 };
 
 /** one row: mean difference, pixels off by more than 8, mean shift per channel; and the difference as a picture */

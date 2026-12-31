@@ -196,6 +196,7 @@ Looked at or read while building. No pixels, files or code from these are in the
   [real-time hatching](https://hhoppe.com/proj/hatching/) (Praun et al., 2001); Lake et al. on stylised real-time
   rendering (2000); Hertzmann's painterly strokes (1998); Haeberli's *Paint by Numbers* (1990); Secord's stippling (2002);
   Worley's cellular noise (1996); Bayer's ordered dithering (1973).
+  The second batch (comic and after, `src/styles/`) is written here from these descriptions; no code was copied.
 - **Review references** (on the share only, not in git): public-domain paintings and prints from
   [The Met Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) (CC0): Rembrandt,
   *Self-Portrait* (1660); Van Gogh, *Self-Portrait with a Straw Hat*; Seurat, study for *La Grande Jatte*; Hokusai,

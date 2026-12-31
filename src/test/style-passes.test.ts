@@ -6,6 +6,8 @@ import type { StyleFrame } from '../styles';
 import { oil } from '../styles/oil';
 import { silent } from '../styles/silent';
 import { nodeMaterial } from '../tsl';
+import { STYLE_IDS } from '../../shared/styles';
+import { createStyle } from '../styles';
 
 const notes = (extensions?: string[]) => {
   const drawn: THREE.ShaderMaterial[] = [];
@@ -36,7 +38,21 @@ describe('style passes', () => {
     expect(without.passes()).toEqual(['final']);
   });
 
-  it('has a WebGPU twin of every pass', async () => {
+  it.each(STYLE_IDS)('draws %s at every level, ending on the canvas, each pass with a WebGPU twin', async (id) => {
+    for (const tier of ['high', 'mid', 'low'] as const) {
+      const n = notes(['EXT_color_buffer_float']), pass = await createStyle(id, n.renderer, tier);
+      for (const level of ['full', 'lite', 'grade'] as const) pass.render(frame({ tier, level: level as never }));
+      pass.render(frame({ tier, still: true }));
+      expect(n.drawn.length).toBeGreaterThanOrEqual(4);
+      for (const m of n.drawn) {
+        const twin = nodeMaterial(m) as unknown as { fragmentNode: { shaderNode: { jsFunc(): unknown } } };
+        expect(twin.fragmentNode.shaderNode.jsFunc(), m.userData.stylePass).toBeTruthy();
+      }
+      pass.dispose();
+    }
+  });
+
+  it('has a WebGPU twin of every painted and filmed pass', async () => {
     const n = notes(), painted = await oil(n.renderer, 'low'), film = await silent(n.renderer);
     painted.render(frame());
     painted.render(frame({ level: 'grade' as never }));

@@ -25,6 +25,13 @@
       "phrases": ["silent film", "silent movie", "black and white film", "black and white movie", "make it black and white", "old movie style", "make it a silent film", "make it a silent movie"],
       "rooms": [],
       "moves": true
+    },
+    "comic": {
+      "label": "Comic",
+      "line": "Pow. Hold that pose.",
+      "phrases": ["make it a comic", "cartoon style", "comic style", "comic book", "comic book style", "make me a cartoon", "make it a cartoon", "draw me as a cartoon", "turn me into a comic"],
+      "rooms": [],
+      "moves": false
     }
   }
 }

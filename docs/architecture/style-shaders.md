@@ -14,9 +14,9 @@ style chunk is fetched, every room is plain (no default style), the style phrase
 brings it all back; the page tells the server in `session.start` (`device.styles`). Switching it on for everyone is a
 later decision, after owyn-163. Everything below describes the styles with the switch on.
 
-**Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt brushwork and old master](#rembrandt-oil-as-built) (owyn-wkk.8) and
-[silent film](#silent-film-as-built) (owyn-wkk.78). The rest of the catalogue is still a proposal, with a
-[Matrix view](#catalogue) added by Owyn (owyn-wkk.83).
+**Built:** the [stack](#what-is-built) (owyn-wkk.77), [Rembrandt brushwork and old master](#rembrandt-oil-as-built)
+(owyn-wkk.8), [silent film](#silent-film-as-built) (owyn-wkk.78) and a [second batch](#the-second-batch-as-built). What
+the [catalogue](#catalogue) has beyond those is still a proposal.
 
 ## What is built
 
@@ -89,6 +89,17 @@ over the eyes or mouth, and too small to count as a flash (WCAG 2.3.1). With red
 no dust. No iris-in: the ordinary fade. It has no default room; every tier runs it whole. Measured as above: 0.6-0.7 ms
 a frame at phone size, 3 ms at 1440x900 at 2x; frame-to-frame change 0.89 (Rembrandt corner) and 0.70 (royal portrait)
 of the plain picture's.
+
+### The second batch, as built
+
+Every one has a WebGPU twin ([`src/tsl/styles-drawn.ts`](../../src/tsl/styles-drawn.ts)). Those that look for lines or
+flat colour first reduce and blur the picture ([`src/styles/soft.ts`](../../src/styles/soft.ts): 0.75x, 0.66x, 0.5x of
+the canvas by tier, less when the guard steps to lite; on `grade` the blur is left out and only the colours change).
+None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch) are below.
+
+- **Comic** ([`comic.ts`](../../src/styles/comic.ts)): four soft-edged cel bands, black outlines from the blurred
+  picture (a higher bar inside the face, weaker over eyes and mouth) and a dot screen at 45 degrees in the shadows,
+  finer and fainter on the face.
 
 ## Catalogue
 

@@ -2,22 +2,27 @@
 // styled, and what a styled frame costs per tier on this machine's GPU. The pictures are for Owyn: put them on the share,
 // never in git, and agents look at the clay ones only.
 //   npx tsx scripts/check-style.ts <http://dev-server> <out dir> [stills] [clips] [cost] [flicker]
+// STYLES=a,b picks styles (default all), ROOMS=a,b rooms, RENDERER=webgl for the old renderer in stills, clips and flicker.
+// `cost`: the frame time added on both renderers, per tier, with the frame rate uncapped (styled minus plain).
 // `flicker`: how much the picture changes from frame to frame under a slow orbit and a moving mouth (clay, motion held
 // still otherwise), styled against plain.
 import { mkdirSync, renameSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
 import { PNG } from 'pngjs';
+import { STYLE_IDS } from '../shared/styles';
 
 const [base = 'http://127.0.0.1:5173', out = 'style-shots', ...what] = process.argv.slice(2);
 const wants = (k: string) => !what.length || what.includes(k);
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
+const launch = (more: string[] = []) => chromium.launch({ executablePath: process.env.OWYN_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal', '--enable-unsafe-webgpu', ...more] });
+const browser = await launch();
 
-const url = (room: string, extra: string) => `${base}/?debug=1&renderer=webgl&styles=1&camera=0&windviz=0&camdebug=0&expressions=0&mic=off&styleguard=0&scene=${room}&${extra}`;
+const url = (room: string, extra: string, renderer = process.env.RENDERER ?? 'webgpu') => `${base}/?debug=1&renderer=${renderer}&styles=1&camera=0&windviz=0&camdebug=0&expressions=0&mic=off&styleguard=0&nosw=1&scene=${room}&${extra}`;
 const skins = { clay: '&clay=skin', textured: '' };
+const styles = process.env.STYLES?.split(',') ?? STYLE_IDS;
 /** name -> what is in the address */
-const looks: Record<string, string> = { plain: 'style=off', oil: 'style=oil', oldmaster: 'style=oldmaster', silent: 'style=silent' };
-const rooms = (process.env.ROOMS ?? 'rembrandt,royal,study').split(',');
+const looks: Record<string, string> = { plain: 'style=off', ...Object.fromEntries(styles.map((id) => [id, `style=${id}`])) };
+const rooms = (process.env.ROOMS ?? 'rembrandt,royal').split(',');
 
 async function ready(page: Page, styled: boolean) {
   // tsx names the functions handed to the page with a helper the page lacks
@@ -44,16 +49,16 @@ if (wants('stills'))
 
 // the reduced versions, as a phone would see them (clay)
 if (wants('stills'))
-  for (const tier of ['low', 'mid']) {
+  for (const [tier, id] of ['low', 'mid'].flatMap((t) => styles.map((id) => [t, id] as const))) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5 });
-    await page.goto(url('rembrandt', `style=oil&clay=skin&tier=${tier}`));
+    await page.goto(url('rembrandt', `style=${id}&clay=skin&tier=${tier}`));
     await ready(page, true);
-    await page.screenshot({ path: `${out}/clay-rembrandt-oil-phone-${tier}.png` });
+    await page.screenshot({ path: `${out}/clay-rembrandt-${id}-phone-${tier}.png` });
     await page.close();
   }
 
 if (wants('clips'))
-  for (const style of ['oil', 'oldmaster', 'silent'])
+  for (const style of styles)
     for (const [skin, s] of Object.entries(skins))
       for (const room of rooms.slice(0, 2)) {
         const context = await browser.newContext({ viewport: { width: 600, height: 750 }, recordVideo: { dir: out, size: { width: 600, height: 750 } } });
@@ -83,37 +88,48 @@ if (wants('clips'))
         renameSync(await video.path(), `${out}/${skin}-${room}-${style}.webm`);
       }
 
-if (wants('cost'))
-  for (const [name, viewport, scale] of [['phone 390x844 @1.5', { width: 390, height: 844 }, 1.5], ['desktop 1440x900 @2', { width: 1440, height: 900 }, 2]] as const)
-    for (const tier of ['low', 'mid', 'high']) {
-      const page = await browser.newPage({ viewport, deviceScaleFactor: scale });
-      await page.goto(url('rembrandt', `style=oil&clay=skin&tier=${tier}`));
-      await ready(page, true);
-      const ms = await page.evaluate(async () => {
-        const styles = (window as unknown as { __owynStyles: { draw(): void; guard: { level: number } } }).__owynStyles;
-        const gl = document.querySelector<HTMLCanvasElement>('canvas.avatar-canvas')!.getContext('webgl2')!;
-        const px = new Uint8Array(4);
-        const time = (level: number) => {
-          styles.guard.level = level;
-          const t: number[] = [];
-          for (let i = 0; i < 12; i++) {
-            const t0 = performance.now();
-            for (let k = 0; k < 10; k++) styles.draw();
-            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-            t.push((performance.now() - t0) / 10);
+if (wants('cost')) {
+  const sizes = [['phone 390x844 @1.5', { width: 390, height: 844 }, 1.5], ['desktop 1440x900 @2', { width: 1440, height: 900 }, 2]] as const;
+  console.log(`| picture | renderer | tier | plain ms | ${styles.join(' | ')} |\n|---|---|---|---|${styles.map(() => '---|').join('')}`);
+  const fast = await launch(['--disable-frame-rate-limit', '--disable-gpu-vsync']);
+  for (const [name, viewport, scale] of sizes)
+    for (const renderer of ['webgl', 'webgpu'])
+      for (const tier of ['low', 'mid', 'high']) {
+        const page = await fast.newPage({ viewport, deviceScaleFactor: scale });
+        await page.goto(url('rembrandt', `style=off&clay=skin&tier=${tier}&motion=full`, renderer));
+        await ready(page, false);
+        const frameMs = () => page.evaluate(async () => {
+          const gaps: number[] = [];
+          let last = performance.now();
+          const end = last + 2000;
+          while (last < end) {
+            const now = await new Promise<number>((r) => requestAnimationFrame(() => r(performance.now())));
+            gaps.push(now - last);
+            last = now;
           }
-          t.sort((a, b) => a - b);
-          return +t[6]!.toFixed(2);
+          gaps.sort((x, y) => x - y);
+          // the middle of them: a stray long frame says nothing about the style
+          const mid = gaps.slice(gaps.length >> 3, gaps.length - (gaps.length >> 3));
+          return mid.reduce((x, y) => x + y, 0) / mid.length;
+        });
+        const show = async (id: string) => {
+          await page.evaluate((v) => (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set('style', v), id);
+          await page.waitForFunction((v) => {
+            const s = (window as unknown as { __owynStyles: { state(): { shown: string | null; k: number } } }).__owynStyles.state();
+            return v === 'off' ? !s.shown : s.shown === v && s.k === 1;
+          }, id, { timeout: 60_000 });
+          await page.waitForTimeout(500);
         };
-        const oil = { full: time(0), lite: time(1), grade: time(2) };
-        styles.guard.level = 0;
-        (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set('style', 'silent');
-        await new Promise((r) => setTimeout(r, 1500));
-        return { ...oil, silent: time(0) };
-      });
-      console.log(`${name} tier=${tier} ms a styled frame: full ${ms.full}, lite ${ms.lite}, grade ${ms.grade}; silent ${ms.silent}`);
-      await page.close();
-    }
+        const plain = await frameMs(), added: string[] = [];
+        for (const id of styles) {
+          await show(id);
+          added.push(((await frameMs()) - plain).toFixed(1));
+        }
+        console.log(`| ${name} | ${renderer} | ${tier} | ${plain.toFixed(1)} | ${added.join(' | ')} |`);
+        await page.close();
+      }
+  await fast.close();
+}
 if (wants('flicker'))
   for (const room of rooms.slice(0, 2)) {
     const change: Record<string, number> = {};

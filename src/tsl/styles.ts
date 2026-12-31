@@ -8,18 +8,19 @@ import {
 } from 'three/tsl';
 import { NodeMaterial } from 'three/webgpu';
 import type { N } from './lighting';
+import { DRAWN } from './styles-drawn';
 
 type Uniforms = Record<string, THREE.IUniform>;
 type Defines = Record<string, string | number>;
 
-const live = (u: THREE.IUniform) => (uniform(u.value as N) as N).onRenderUpdate(() => u.value) as N;
+export const live = (u: THREE.IUniform) => (uniform(u.value as N) as N).onRenderUpdate(() => u.value) as N;
 /** a texture as it was made: the noise */
-const made = (u: THREE.IUniform, at: N) => (texture(u.value as THREE.Texture, at) as N).onRenderUpdate(() => u.value).level(0) as N;
+export const made = (u: THREE.IUniform, at: N) => (texture(u.value as THREE.Texture, at) as N).onRenderUpdate(() => u.value).level(0) as N;
 /** one that was drawn into, or copied from the canvas */
-const drawn = (u: THREE.IUniform, at: N) => made(u, vec2(at.x, float(1).sub(at.y)));
+export const drawn = (u: THREE.IUniform, at: N) => made(u, vec2(at.x, float(1).sub(at.y)));
 
 /** common.ts PICTURE */
-function shared(u: Uniforms) {
+export function shared(u: Uniforms) {
   const size = live(u.uSize!), weight = live(u.uFaceWeight!), face = live(u.uFace!);
   const aspect = vec2(size.x.div(size.y), 1) as N;
   const oval = (e: N, p: N, soft: number) => {
@@ -41,7 +42,7 @@ function shared(u: Uniforms) {
 }
 
 /** a cross-fade that also holds over the CSS backdrop behind a transparent canvas */
-const faded = (was: N, to: N, by: N) => vec4(mix(was.rgb, clamp(to, 0, 1), by), (mix as N)(was.a, 1, by)) as N;
+export const faded = (was: N, to: N, by: N) => vec4(mix(was.rgb, clamp(to, 0, 1), by), (mix as N)(was.a, 1, by)) as N;
 
 function tensor(u: Uniforms, p: N): N {
   const texel = live(u.uTexel!);
@@ -178,11 +179,12 @@ const PASSES: Record<string, (u: Uniforms, p: N, d: never) => N> = {
   tensor, blur, paint, final, film,
 };
 
+
 export function styleTwin(m: THREE.ShaderMaterial) {
   const out = new NodeMaterial();
   Object.assign(out, { depthTest: false, depthWrite: false, blending: m.blending, fog: false, lights: false, toneMapped: false });
   out.vertexNode = vec4((positionGeometry as N).xy, 0, 1) as N;
-  out.fragmentNode = (Fn as N)(() => PASSES[m.userData.stylePass as string]!(m.uniforms, uv() as N, (m.defines ?? {}) as never))();
+  out.fragmentNode = (Fn as N)(() => (PASSES[m.userData.stylePass as string] ?? DRAWN[m.userData.stylePass as string])!(m.uniforms, uv() as N, (m.defines ?? {}) as never))();
   out.customProgramCacheKey = () => `owyn-style-${out.uuid}`;
   return out;
 }

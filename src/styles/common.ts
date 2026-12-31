@@ -37,6 +37,12 @@ float oval(vec4 e, vec2 p, float soft) {
 }
 float faceMask(vec2 p) { return oval(uFace, p, 0.35); }
 float featureMask(vec2 p) { return max(max(oval(uEyeL, p, 0.6), oval(uEyeR, p, 0.6)), oval(uMouth, p, 0.55)); }
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// a cross-fade that also holds over the CSS backdrop behind a transparent canvas
+vec4 faded(vec2 p, vec3 c, float k) {
+  vec4 was = texture2D(tScene, p);
+  return vec4(mix(was.rgb, clamp(c, 0.0, 1.0), k), mix(was.a, 1.0, k));
+}
 `;
 
 /** `twin`: its name in src/tsl/styles.ts, which draws it on WebGPU */
@@ -47,6 +53,9 @@ export function pass(twin: string, fragmentShader: string, uniforms: Uniforms, d
 export function target(type: THREE.TextureDataType = THREE.UnsignedByteType) {
   return new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 }
+
+/** a target at a size, resized only when it differs */
+export const fit = (t: THREE.WebGLRenderTarget, w: number, h: number) => (t.width !== w || t.height !== h) && t.setSize(w, h);
 
 /** Fixed noise from a seeded generator (not a shader hash, which differs from GPU to GPU), smoothed once so it tiles. */
 export function noiseTexture(size = 128, seed = 7) {

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { Tier } from '../skin';
 import type { Level } from '../style-control';
 import type { StyleFrame, StylePass } from './index';
-import { noiseTexture, pass, PICTURE, Screen, target } from './common';
+import { fit, noiseTexture, pass, PICTURE, Screen, target } from './common';
 
 /** the filter's size as a share of the canvas's (and at most `most` million pixels), its samples (rings x spokes); aniso 0: round strokes */
 type Quality = { scale: number; most: number; rings: number; spokes: number; aniso: number };
@@ -21,7 +21,7 @@ export const qualityFor = (level: Level, tier: Tier): Quality => {
   return level === 'lite' ? { scale: q.scale * 0.75, most: q.most * 0.55, rings: 2, spokes: Math.min(q.spokes, 8), aniso: q.aniso } : q;
 };
 
-const BASE = /* glsl */ `
+export const BASE = /* glsl */ `
 varying vec2 vUv;
 ${PICTURE}
 void main() {
@@ -39,7 +39,7 @@ void main() {
   gl_FragColor = vec4(dot(gx, gx), dot(gy, gy), dot(gx, gy), 1.0);
 }`;
 
-const BLUR = /* glsl */ `
+export const BLUR = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D tMap;
 uniform vec2 uStep;
@@ -160,44 +160,36 @@ void main() {
   gl_FragColor = vec4(mix(was.rgb, clamp(c, 0.0, 1.0), uMix), mix(was.a, 1.0, uMix));
 }`;
 
-/** `brush`: the style's own strokes (config/styles.json): Rembrandt brushwork 1, old master 0 */
-export async function oil(renderer: THREE.WebGLRenderer, tier: Tier, brush = 1): Promise<StylePass> {
-  const screen = new Screen(renderer);
-  const noise = noiseTexture();
+/**
+ * The filter alone: the picture reduced, its structure tensor, then strokes along it, into a target (colour, and the
+ * paint's height in alpha). `ok` is false without half-float targets, which the tensor needs (WebGL has them by extension).
+ */
+export function strokes(screen: Screen, noise: THREE.Texture) {
   const base = target(), tensor = target(THREE.HalfFloatType), blurred = target(THREE.HalfFloatType), painted = target();
-  const texel = { value: new THREE.Vector2() }, filtered = { value: new THREE.Vector2(1, 1) };
-  const uMix = { value: 0 }, uBrush = { value: 1 }, uRadius = { value: 4 };
+  const texel = { value: new THREE.Vector2() }, filtered = { value: new THREE.Vector2(1, 1) }, uRadius = { value: 4 };
   const baseMaterial = pass('base', BASE, screen.picture);
   const tensorMaterial = pass('tensor', TENSOR, { tBase: { value: base.texture }, uTexel: texel });
   const across = pass('blur', BLUR, { tMap: { value: tensor.texture }, uStep: { value: new THREE.Vector2() } });
   const down = pass('blur', BLUR, { tMap: { value: blurred.texture }, uStep: { value: new THREE.Vector2() } });
   const paintUniforms = { ...screen.picture, tBase: { value: base.texture }, tTensor: { value: tensor.texture }, tNoise: { value: noise }, uTexel: texel, uFiltered: filtered, uRadius };
-  const final = { ...screen.picture, uMix, uBrush, tPaint: { value: painted.texture }, tNoise: { value: noise } };
-  const withPaint = pass('final', FINAL, final, { PAINTED: 1 }), plain = pass('final', FINAL, final);
-  // (the tensor needs half-float targets, which WebGL has by extension: without them, the colours alone)
-  const half = !renderer.extensions || ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((e) => renderer.extensions.has(e));
   const paints = new Map<string, THREE.ShaderMaterial>();
   const paintFor = (q: Quality) => {
     const key = `${q.rings}x${q.spokes}x${q.aniso}`;
     if (!paints.has(key)) paints.set(key, pass('paint', PAINT, paintUniforms, { RINGS: q.rings, SPOKES: q.spokes, ANISO: q.aniso }));
     return paints.get(key)!;
   };
-  await screen.compile([baseMaterial, tensorMaterial, across, down, paintFor(qualityFor('full', tier)), withPaint, plain]);
-  const fit = (t: THREE.WebGLRenderTarget, w: number, h: number) => (t.width !== w || t.height !== h) && t.setSize(w, h);
   return {
-    render(f: StyleFrame) {
-      const size = screen.grab(f.mask);
-      uMix.value = f.mix;
-      uBrush.value = f.brush ?? brush;
-      if (!half || f.level === 'grade' || f.level === 'off') return screen.draw(plain, null);
-      const q = qualityFor(f.level, f.tier);
+    texture: painted.texture,
+    ok: !screen.renderer.extensions || ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((e) => screen.renderer.extensions.has(e)),
+    materials: (tier: Tier) => [baseMaterial, tensorMaterial, across, down, paintFor(qualityFor('full', tier))],
+    /** `radius`: the strokes' length in the filter's pixels, from its height */
+    run(q: Quality, size: THREE.Vector2, radius: (height: number) => number) {
       const scale = Math.min(q.scale, Math.sqrt((q.most * 1e6) / (size.x * size.y)));
       const w = Math.max(1, Math.round(size.x * scale)), h = Math.max(1, Math.round(size.y * scale));
       for (const t of [base, tensor, blurred, painted]) fit(t, w, h);
       texel.value.set(1 / w, 1 / h);
       filtered.value.set(w, h);
-      // stroke length with the picture's size, so it looks alike on a phone and a desktop
-      uRadius.value = Math.max(2, h * (0.004 + 0.007 * uBrush.value));
+      uRadius.value = radius(h);
       screen.draw(baseMaterial, base);
       screen.draw(tensorMaterial, tensor);
       across.uniforms.uStep!.value.set(1.5 / w, 0);
@@ -205,11 +197,36 @@ export async function oil(renderer: THREE.WebGLRenderer, tier: Tier, brush = 1):
       down.uniforms.uStep!.value.set(0, 1.5 / h);
       screen.draw(down, tensor);
       screen.draw(paintFor(q), painted);
+    },
+    dispose() {
+      for (const m of [baseMaterial, tensorMaterial, across, down, ...paints.values()]) m.dispose();
+      for (const t of [base, tensor, blurred, painted]) t.dispose();
+    },
+  };
+}
+
+/** `brush`: the style's own strokes (config/styles.json): Rembrandt brushwork 1, old master 0 */
+export async function oil(renderer: THREE.WebGLRenderer, tier: Tier, brush = 1): Promise<StylePass> {
+  const screen = new Screen(renderer);
+  const noise = noiseTexture();
+  const filter = strokes(screen, noise);
+  const uMix = { value: 0 }, uBrush = { value: 1 };
+  const final = { ...screen.picture, uMix, uBrush, tPaint: { value: filter.texture }, tNoise: { value: noise } };
+  const withPaint = pass('final', FINAL, final, { PAINTED: 1 }), plain = pass('final', FINAL, final);
+  await screen.compile([...filter.materials(tier), withPaint, plain]);
+  return {
+    render(f: StyleFrame) {
+      const size = screen.grab(f.mask);
+      uMix.value = f.mix;
+      uBrush.value = f.brush ?? brush;
+      if (!filter.ok || f.level === 'grade' || f.level === 'off') return screen.draw(plain, null);
+      // stroke length with the picture's size, so it looks alike on a phone and a desktop
+      filter.run(qualityFor(f.level, f.tier), size, (h) => Math.max(2, h * (0.004 + 0.007 * uBrush.value)));
       screen.draw(withPaint, null);
     },
     dispose() {
-      for (const m of [baseMaterial, tensorMaterial, across, down, withPaint, plain, ...paints.values()]) m.dispose();
-      for (const t of [base, tensor, blurred, painted]) t.dispose();
+      for (const m of [withPaint, plain]) m.dispose();
+      filter.dispose();
       noise.dispose();
       screen.dispose();
     },
