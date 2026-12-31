@@ -53,6 +53,13 @@
       "phrases": ["enter the matrix", "take the red pill", "matrix", "the matrix", "matrix view", "matrix mode", "matrix style", "show me the code", "show me the matrix"],
       "rooms": [],
       "moves": true
+    },
+    "portrait": {
+      "label": "State portrait",
+      "line": "Chin up. This is for posterity.",
+      "phrases": ["state portrait", "court painting", "court portrait", "paint me like a king", "paint me like royalty", "official portrait", "paint my state portrait"],
+      "rooms": [],
+      "moves": false
     }
   }
 }

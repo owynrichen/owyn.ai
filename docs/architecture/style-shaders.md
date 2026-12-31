@@ -110,6 +110,8 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
   5 x 7 glyphs from fixed noise on a screen-fixed grid, half the size on the face, lit by the picture under each cell, one
   falling drop a column, a faint green picture beneath and scanlines. Only small glyph heads are bright, so nothing
   flashes; with reduced motion the rain stands still.
+- **State portrait** ([`portrait.ts`](../../src/styles/portrait.ts), owyn-wkk.85): the oil filter at a small radius (little on
+  the face), deeper shadows, warm reds and gold, a vignette and craquelure from cells fixed to the screen, none on the face.
 
 ## Catalogue
 

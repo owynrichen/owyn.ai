@@ -1,5 +1,5 @@
 // The twins of the drawn and printed styles (src/styles: comic.ts and the files beside it). Keep them in step.
-import { clamp, dot, exp, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
+import { min, clamp, dot, exp, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
 import type * as THREE from 'three';
 import type { N } from './lighting';
 import { drawn, faded, live, made, shared } from './styles';
@@ -136,4 +136,37 @@ const matrix: Pass = (u, p) => {
   return faded(s.was(p), c, live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix };
+const portrait: Pass = (u, p, { PAINTED }) => {
+  const s = shared(u), at = p.mul(s.size) as N;
+  const face = s.faceMask(p).toVar() as N, eyes = s.featureMask(p).toVar() as N;
+  const original = s.picture(p).toVar() as N;
+  let c = original;
+  if (PAINTED) c = mix(drawn(u.tPaint!, p).rgb, original, max(eyes.mul(0.85), face.mul(0.35))) as N;
+  c = c.toVar();
+  c = mix(c, c.mul(c).mul(float(3).sub(c.mul(2))), float(1).sub(eyes).mul(0.4)).toVar() as N;
+  const l = luma(c).toVar() as N;
+  const warm = clamp(c.r.sub(c.b).mul(3), 0, 1) as N;
+  c = mix(vec3(l), c, mix(0.85, 1.35, warm)) as N;
+  c = c.mul(mix(vec3(1.02, 0.97, 0.92), vec3(1.07, 1.01, 0.88), smoothstep(0.2, 0.8, l))).toVar() as N;
+  if (PAINTED) {
+    const noise = (q: N) => made(u.tNoise!, q) as N;
+    const start = at.div(max(1, s.size.y.div(800)).mul(17)).toVar() as N;
+    const q = start.add(noise(start.div(40)).ba.sub(0.5).mul(0.9)).toVar() as N;
+    const cell = floor(q).toVar() as N;
+    const near = float(8).toVar() as N, next = float(8).toVar() as N;
+    for (let y = -1; y <= 1; y++)
+      for (let x = -1; x <= 1; x++) {
+        const other = cell.add(vec2(x, y)).toVar() as N;
+        const d = length(q.sub(other.add(noise(fract(other.div(128)).mul(128).add(0.5).div(128)).rg))).toVar() as N;
+        next.assign(min(next, max(near, d)));
+        near.assign(min(near, d));
+      }
+    const shown = float(1).sub(smoothstep(0.02, 0.1, next.sub(near))).mul(float(1).sub(face)).mul(float(1).sub(eyes)).toVar() as N;
+    c = c.mul(float(1).sub(shown.mul(0.22))).add(shown.mul(0.025));
+  }
+  const edge = length(p.sub(vec2(0.5, 0.54)).mul(vec2(1.2, 1))) as N;
+  c = c.mul(float(1).sub(smoothstep(0.3, 0.75, edge).mul(0.5).mul(float(1).sub(face))));
+  return faded(s.was(p), c, live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait };
