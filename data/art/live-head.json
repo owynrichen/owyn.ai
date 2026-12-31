@@ -1,60 +1,60 @@
 {
- "head": "head-owyn-b15",
- "sha256": "0587622f48e8bf43c8fe836e6d3a47ed0da6f941d0602f7f3da6869afcac373c",
- "date": "2026-12-27T14:41:20.555Z",
- "run": "full-202612270634-head-owyn-b15",
+ "head": "head-owyn-b16",
+ "sha256": "8d41697fcc4539254f29c0aed2d08d21c914dbebd58417e42f3cf139465012dc",
+ "date": "2026-12-31T03:06:39.704Z",
+ "run": "full-202612310258-head-owyn-b16",
  "suite": 2,
  "checks": {
   "skin.pores": [
-   -0.1606,
+   -0.1903,
    true
   ],
   "skin.modelling": [
-   0.0149,
+   -0.0938,
    true
   ],
   "skin.redBlotch": [
-   -0.1954,
+   -0.242,
    true
   ],
   "skin.saturation": [
-   -0.0293,
+   -0.0323,
    true
   ],
   "skin.regionTone": [
-   2.5513,
+   2.1778,
    true
   ],
   "skin.bakedShade": [
-   1.1369,
+   1.1373,
    true
   ],
   "skin.asymmetry": [
-   1.8627,
+   1.5912,
    true
   ],
   "skin.seams": [
-   2.89,
+   2.8794,
    true
   ],
   "skin.periocular.block": [
-   0.01,
+   0.0245,
    true
   ],
   "skin.periocular.chroma": [
-   2.0154,
+   2.0537,
    true
   ],
   "skin.periocular.outlier": [
-   0.0359,
+   0.0463,
    true
   ],
   "skin.perioral.block": [
-   0.0052,
+   0.0054,
    true
   ],
   "skin.perioral.chroma": [
-   1.8331,
+   1.8362,
    true
   ],
   "skin.perioral.outlier": [
@@ -66,7 +66,7 @@
    true
   ],
   "skin.lips.chroma": [
-   3.3356,
+   3.3223,
    true
   ],
   "skin.lips.outlier": [
@@ -78,99 +78,99 @@
    true
   ],
   "skin.lids.detail": [
-   -0.2399,
+   -0.3059,
    true
   ],
   "skin.underEye.detail": [
-   -0.2359,
+   -0.237,
    true
   ],
   "skin.crowsFeet.detail": [
-   -0.2903,
+   -0.2725,
    true
   ],
   "skin.canthus.detail": [
-   -0.0631,
+   -0.0979,
    true
   ],
   "skin.corners.detail": [
-   -0.3593,
+   -0.3627,
    true
   ],
   "skin.lips.detail": [
-   -0.4272,
+   -0.4309,
    true
   ],
   "skin.lipBorder.detail": [
-   -0.3983,
+   -0.4061,
    true
   ],
   "skin.underBeard.detail": [
-   -0.3473,
+   -0.3457,
    true
   ],
   "skin.eyes.even": [
-   -0.4207,
+   -0.4286,
    true
   ],
   "skin.eyes.match": [
-   0.4973,
+   0.4582,
    true
   ],
   "skin.canthus.match": [
-   0.6712,
+   0.6785,
    true
   ],
   "beard.strands": [
-   0.5733,
+   0.6026,
    true
   ],
   "beard.contrast": [
-   -0.219,
+   -0.1661,
    true
   ],
   "beard.height": [
-   1.0768,
+   0.9767,
    true
   ],
   "beard.outline": [
-   0.361,
+   0.3667,
    true
   ],
   "beard.edgeWidth": [
-   4.3556,
+   4.4,
    true
   ],
   "beard.edgeSpecks": [
-   3.5147,
+   2.7859,
    true
   ],
   "beard.edgeJag": [
-   0.4986,
+   0.4957,
    true
   ],
   "beard.contactShadow": [
-   0.7013,
+   0.6959,
    true
   ],
   "beard.coverage": [
-   0.1703,
+   0.1566,
    true
   ],
   "hair.scalpGap": [
-   104.2175,
+   21.3623,
    false
   ],
   "hair.sideburn": [
-   0.11,
+   0.1045,
    true
   ],
   "eyes.aperture": [
-   0.0251,
+   0.0315,
    true
   ],
   "eyes.lidEdge": [
-   0.1177,
+   0.0124,
    true
   ],
   "mouth.hole": [
@@ -182,51 +182,51 @@
    true
   ],
   "shape.nme": [
-   0.0619,
+   0.0615,
    true
   ],
   "perc.lpips.skin": [
-   0.2202,
+   0.2195,
    true
   ],
   "perc.lpips.beard": [
-   0.4377,
+   0.4339,
    true
   ],
   "perc.lpips.eyes": [
-   0.3288,
+   0.326,
    true
   ],
   "perc.dists.face": [
-   0.1988,
+   0.2043,
    true
   ],
   "perc.dists.beard": [
-   0.2495,
+   0.2462,
    true
   ],
   "perc.dists.cheek": [
-   0.1725,
+   0.1719,
    true
   ],
   "hist.cheek": [
-   0.5441,
+   0.5513,
    true
   ],
   "hist.jaw": [
-   3.258,
+   3.1644,
    true
   ],
   "hist.moustache": [
-   5.6214,
+   4.8754,
    true
   ]
  },
  "waivers": {},
  "override": null,
  "approval": {
-  "bead": "owyn-9ah.120",
-  "date": "2026-12-27T14:34:59Z",
-  "reason": "approved (Owyn 2026-12-27): publish b15"
+  "bead": "owyn-9ah.139",
+  "date": "2026-12-31T03:04:07Z",
+  "reason": "approved (Owyn 2026-12-30): b16 for live, after the publish gate"
  }
 }

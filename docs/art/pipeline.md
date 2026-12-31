@@ -4,12 +4,12 @@ Last reviewed: 2026-12-30
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-<!-- live-head -->Live head: `head-owyn-b15` (sha256 `0587622f48e8`, since 2026-12-27), as `public/models/head.glb`.<!-- /live-head -->
+<!-- live-head -->Live head: `head-owyn-b16` (sha256 `8d41697fcc45`, since 2026-12-31), as `public/models/head.glb`.<!-- /live-head -->
 Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)).
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes) and b15 (= b14 + smaller nostril openings, no false pits round the eyes) followed; b15 is the live head. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes) and b16 (= b15 + expression keys from his own depth) followed; b16 is the live head. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -364,7 +364,7 @@ Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
 ## head-owyn-b16: expression keys from his own depth (2026-12-30)
 
-b15 with 13 more keys and six bigger ones (owyn-9ah.138), waiting for Owyn. Rest shape, skin and every other key are b15's to the last digit.
+b15 with 13 more keys and six bigger ones (owyn-9ah.138), approved and published 2026-12-30 (owyn-9ah.139). Rest shape, skin and every other key are b15's to the last digit.
 Shapes and sizes come from his [depth take](face-capture-plan.md#using-the-depth-take).
 
 **What b15 lacked**, against ARKit's 52 and that take. All 52 are there and every left/right key stays on its side.
@@ -386,7 +386,8 @@ Shapes and sizes come from his [depth take](face-capture-plan.md#using-the-depth
 - **`mouthRoll*` stay as they were:** expressions use them, and Owyn approved those. So do the smiles, whose size is his own choice.
 - **No pucker-with-open-jaw corrective:** the take has none, and guessing would change approved lip-sync.
 - **Who uses them:** only `corrSmileJaw*` so far (`src/facerig.ts`). Mirror mode is next, once his ARKit take is in (owyn-5v7.56, .57).
-  The larger `mouthLeft` also reaches one library expression (weight 0.2) and the idle life (0.08).
+  The larger `mouthLeft` also reaches one library expression (weight 0.2) and the thinking look (0.08, plus 0.15 to
+  either side while he looks away). On clay at those weights b15 and b16 look the same: at most 0.9 mm further, no fold, gap or stray hair.
 
 **Build:** `depth_fit.py run`, its `own.npz` to `source/head-owyn-b16/` (likeness: share only), `expr_keys.py` and `head_b16_build.py` to the share's `scripts/`, exec the
 build in an empty Blender file, then step 4 of [b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26).
@@ -409,7 +410,8 @@ build in an empty Blender file, then step 4 of [b15](#head-owyn-b15-smaller-nost
 - **Lip curls still fall short:** upper lip 2.1 up, his 4.8; the lower one opens the mouth 3.5, his 4.2 (b15's nearest key 8.4).
 - **Not measured here:** depth, and mouth or jaw going sideways. For those only the depth fit counts.
 
-The likeness suite wasn't run: it looks at the resting face, which is unchanged. The publish gate runs it anyway.
+**In the likeness suite** (`full-202612310258-head-owyn-b16` against the live b15's `full-202612310202-head`, same code): 53 of 54 checks pass on both, none
+blocking fails. The one that fails, `hair.scalpGap`, is 21.4 mm² on both. Nothing was waived.
 
 ## head-owyn-b15: smaller nostril openings, no false pits round the eyes (2026-12-26)
 

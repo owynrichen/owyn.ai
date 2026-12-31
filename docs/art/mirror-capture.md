@@ -102,5 +102,5 @@ Held items on the phone and laptop takes, "copied" as phone / laptop:
   hidden (bite). A cheek puff moves only 2-4 mm seen from the front, so it may stay out of reach (owyn-5v7.56).
 - Gains and ceilings for smirks, sideways mouth and rolled lips, tuned on the ARKit take rather than by eye (owyn-5v7.57).
 - Whether mirror mode should smile wider than he does in conversation is Owyn's choice (owyn-5v7.58).
-- New shape keys (lip bite, cheek suck, smirk, nostril flare and more) are built and wait for Owyn: [head-owyn-b16](pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30).
+- New shape keys (lip bite, cheek suck, smirk, nostril flare and more) are in the live head: [head-owyn-b16](pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30).
   Mirror mode doesn't use them yet; that comes with the first two.
