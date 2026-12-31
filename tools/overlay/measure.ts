@@ -145,3 +145,13 @@ export function dropMisreads(lifted: Array<Pt[] | null>, limit = 10): Array<Pt[]
   const at = still.map((i) => [0, 1].map((a) => median(seen.map((f) => f[i]![a]!))));
   return lifted.map((f) => (f && still.every((i, k) => Math.hypot(f[i]![0] - at[k]![0]!, f[i]![1] - at[k]![1]!) < limit) ? f : null));
 }
+
+/** which frame of a video each of `n` steps shows: phones drop a frame here and there, so it is the one nearest in time */
+export function frameMap(t: number[], n: number, fps: number): number[] {
+  const src: number[] = [];
+  for (let k = 0, i = 0; k < n; k++) {
+    while (i < t.length - 1 && Math.abs(t[i + 1]! - k / fps) <= Math.abs(t[i]! - k / fps)) i++;
+    src.push(i);
+  }
+  return src;
+}

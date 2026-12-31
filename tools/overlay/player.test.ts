@@ -68,6 +68,14 @@ const key = (type: string, k: string, on: Element = document.body) => on.dispatc
 const tiles = (clear = true) => { const t = drawn.map((d) => Number(d[1]) / 640 + 4 * (Number(d[2]) / 720)); if (clear) drawn = []; return t; };
 
 describe('overlay player', () => {
+  it('opens a moment from the States view, on this head or the one it has', () => {
+    const p = player([clip(), clip({ clip: 'capture', head: 'head-b11' })]);
+    expect(p.openAt('capture', 'head-b10', 3)).toBe(true);
+    expect(p.state()).toMatchObject({ clip: 'capture', head: 'head-b11', frame: 90 });
+    p.pause();
+    expect(p.openAt('nope', 'head-b10', 3)).toBe(false);
+  });
+
   it('draws each view from the right tiles of the one video', () => {
     player([clip()]);
     drawn = [];

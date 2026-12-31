@@ -280,7 +280,7 @@ export function player(clips: ClipData[], doc: Document = document) {
   stage.addEventListener('pointerdown', wipeTo);
   stage.addEventListener('pointermove', wipeTo);
   doc.addEventListener('keydown', (e) => {
-    if (/^(TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+    if (main.hidden || /^(TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
     if (e.key === ' ') toggle();
     else if (e.key === 'ArrowLeft') step(-1);
     else if (e.key === 'ArrowRight') step(1);
@@ -356,6 +356,12 @@ export function player(clips: ClipData[], doc: Document = document) {
     seek(f);
     if (playing) void video.play();
   }
+  /** a moment of a clip, on this head or another one the clip has; false when the page hasn't got the clip */
+  function openAt(id: string, head: string, t: number): boolean {
+    const c = clips.find((x) => x.clip === id && x.head === head) ?? clips.find((x) => x.clip === id);
+    if (c) open(c, t * c.fps);
+    return !!c;
+  }
   open(clip, 0);
-  return { seek, state: () => ({ frame, view, mode, zoom, clip: clip.clip, head: clip.head, loop }) };
+  return { seek, openAt, pause: () => video.pause(), state: () => ({ frame, view, mode, zoom, clip: clip.clip, head: clip.head, loop }) };
 }

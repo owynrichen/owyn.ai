@@ -53,7 +53,8 @@ function overRest(bs: Array<Shapes | null>): Shapes[] {
 /** whether the head has a morph key */
 export type Has = (key: string) => boolean;
 
-const finish = (w: Weights, his: Shapes, gaze: Gaze, has: Has, smile = smileOf(w)): Weights => {
+/** `w` as the head shows it: his blinks (from `his`) and gaze, and what the face rig adds */
+export const finish = (w: Weights, his: Shapes, gaze: Gaze, has: Has, smile = smileOf(w)): Weights => {
   for (const k of ['eyeBlinkLeft', 'eyeBlinkRight']) w[k] = his[k] ?? 0;
   Object.assign(w, eyeLookMorphs(gaze.yaw, gaze.pitch));
   faceRig(w, smile, has('corrWorry'));

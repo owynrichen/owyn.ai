@@ -3,6 +3,9 @@
   python face.py track <video | dir of renders> <out.json>     landmarks (px) and blendshapes per frame
   python face.py solve <in.json> <out.json>                    focal length and one head pose per frame
   python face.py compose <job.json>                            the player's video
+  python face.py photos <dir> <out.json>                       as track, for photos: each with its own size and lens (EXIF)
+  python face.py grab <job.json>                               cut-outs of his frames and photos, for the States view
+  python face.py pack <dir>                                    the dir's .png as .webp, see-through kept
   python face.py check <job.json>                              landmarks on that video again: how well the heads sit, px
 
 PRIVACY: everything here reads or writes Owyn's face. Input and output stay in ~/.cache/owyn-ai/overlay and on the share;
@@ -216,5 +219,48 @@ def check(job):
     print(json.dumps({'frames': n, 'expected': j['n'], 'modes': out}))
 
 
+def photos(src, out):
+    from PIL import Image
+    det, rows = detector(), []
+    for p in sorted(glob.glob(os.path.join(src, '*.jpg'))):
+        f = cv2.imread(p)                                       # turned upright by its EXIF
+        h, w = f.shape[:2]
+        lm, bs = detect(det, f)
+        x = Image.open(p).getexif().get_ifd(0x8769)
+        f35 = x.get(0xA405) or 26
+        rows.append({'file': p, 'w': w, 'h': h, 'focal': float(f35) * float(np.hypot(w, h)) / 43.27, 'lm': None if lm is None else lm.round(2).tolist(), 'bs': bs})
+    json.dump(rows, open(out, 'w'))
+    print(f"{len(rows)} photos, face in {sum(r['lm'] is not None for r in rows)}")
+
+
+def grab(job):
+    """items: src, frame (videos), crop [x, y, w, h] of the source (may reach over its edge), size [w, h], out"""
+    by = {}
+    for i in json.load(open(job)):
+        by.setdefault(i['src'], []).append(i)
+    for src, items in by.items():
+        want = {}
+        for i in items:
+            want.setdefault(i.get('frame', 0), []).append(i)
+        still = src.lower().endswith(('.jpg', '.jpeg', '.png'))
+        for k, f in enumerate([cv2.imread(src)] if still else (f for _, f in frames(src))):
+            for i in want.pop(k, []):
+                x, y, w, h = i['crop']
+                s = i['size'][0] / w
+                M = np.float32([[s, 0, -x * s + (s - 1) / 2], [0, s, -y * s + (s - 1) / 2]])
+                small = cv2.GaussianBlur(f, (0, 0), .4 / s) if s < .8 else f
+                cv2.imwrite(i['out'], cv2.warpAffine(small, M, tuple(i['size']), flags=cv2.INTER_CUBIC if s > 1 else cv2.INTER_AREA, borderValue=(22, 22, 22)), [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if not want:
+                break
+        if want:
+            sys.exit(f'{os.path.basename(src)}: no frame {sorted(want)}')
+
+
+def pack(src):
+    for p in glob.glob(os.path.join(src, '*.png')):
+        cv2.imwrite(p[:-4] + '.webp', cv2.imread(p, cv2.IMREAD_UNCHANGED), [cv2.IMWRITE_WEBP_QUALITY, 90])
+        os.remove(p)
+
+
 if __name__ == '__main__':
-    {'track': track, 'solve': solve, 'compose': compose, 'check': check}[sys.argv[1]](*sys.argv[2:])
+    {'photos': photos, 'grab': grab, 'pack': pack, 'track': track, 'solve': solve, 'compose': compose, 'check': check}[sys.argv[1]](*sys.argv[2:])

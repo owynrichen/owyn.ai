@@ -23,26 +23,24 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { build, createServer } from 'vite';
 import { eyeLookMorphs } from '../../src/gaze.ts';
-import { findChrome } from '../lipsync/audio.ts';
 import { loadSpeech } from '../lipsync/fit.ts';
 import { CACHE as FIT, corners, featuresOfOverlay, PYTHON, randomMouths, train, vectorOf } from '../lipsync/response.ts';
 import { TAKES } from '../lipsync/takes.ts';
-import type { Pulls } from '../../src/facepulls.ts';
 import { builtins } from '../../src/pullpresets.ts';
 import { reviewDir, root } from '../rating/share.ts';
 import type { Take as Capture } from '../mirror/script.ts';
 import { heldOf, takesOf } from './capture.ts';
+import { CLAY, face, json, KEEP, landmarksOn, openHead, draw, save, shoot, type Head, type Track } from './head.ts';
 import { driveCurves, driveLips, gazeOf, MODES, type Gaze, type Mode, type Take, type Weights } from './drive.ts';
 import {
-  byPhone, byTake, compare, dropMisreads, lift, liftAll, measure, MEASURE_NAMES, MEASURES, median, medianFace, MOUTH, movement, rank, restFrames, restShapes, type Camera, type Face, type Measures, type Pose, type Pt, type Span,
+  byPhone, byTake, compare, dropMisreads, frameMap, lift, liftAll, measure, MEASURE_NAMES, MEASURES, median, medianFace, MOUTH, movement, rank, restFrames, restShapes, type Camera, type Face, type Measures, type Pose, type Pt, type Span,
 } from './measure.ts';
+import { writePlayer } from './page.ts';
 import { POINTS, type ClipData } from './player.ts';
 
 const args = process.argv.slice(2);
 const opt = (k: string, d = '') => (args.includes(`--${k}`) ? args[args.indexOf(`--${k}`) + 1]! : d);
-const KEEP = `${homedir()}/.cache/owyn-ai/overlay`;
 const MFA = process.env.OWYN_MFA ?? `${homedir()}/.cache/owyn-ai/mamba/mfa/bin/mfa`;
 const ffmpeg = process.env.FFMPEG ?? join(dirname(MFA), 'ffmpeg');
 const clayOnly = args.includes('--clay');
@@ -51,13 +49,9 @@ const preset = opt('preset');
 const FPS = 30;
 const GRID: [number, number] = [4, 2];
 const RECORD = 'tools/lipsync/owyn-video.json';
-const face = (...a: string[]) => execFileSync(PYTHON, [join(root, 'tools/overlay/face.py'), ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }).trim();
-const json = <T>(f: string) => JSON.parse(readFileSync(f, 'utf8')) as T;
-const save = (f: string, x: unknown) => (writeFileSync(f, JSON.stringify(x)), f);
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
 
 type Clip = { id: string; title: string; video: string; alignment: string; wav: string; takes?: Take[]; capture?: Capture };
-type Track = { w: number; h: number; t: number[]; lm: Face[]; bs: Array<Record<string, number> | null> };
 type Entry = [number, number, string];
 
 /** MFA on each utterance by itself, so noises and asides between them can't pull it off */
@@ -83,94 +77,6 @@ function align(wav: string, list: string, out: string) {
   save(out, { tiers });
   rmSync(dir, { recursive: true, force: true });
   console.log(`${said.length - missing.length}/${said.length} utterances aligned${missing.length ? `, not: ${missing.join(', ')}` : ''}`);
-}
-
-const PAGE = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Video overlay</title></head><body>
-<script>window.OVERLAY = [];</script>
-SCRIPTS
-<script src="player.js"></script>
-</body></html>
-`;
-/** index.html, and player.js bundled as a plain script: browsers refuse modules from disk */
-async function writePlayer(out: string) {
-  const media = readdirSync(join(out, 'media')).filter((f) => f.endsWith('.js'));
-  // the newest head first, the reading before the expressions
-  const order = (f: string) => (f.startsWith('reading') ? 0 : 1);
-  media.sort((a, b) => order(a) - order(b) || b.localeCompare(a, 'en', { numeric: true }));
-  const r = (await build({ configFile: false, root, logLevel: 'error', build: { write: false, lib: { entry: join(root, 'tools/overlay/main.ts'), formats: ['iife'], name: 'overlayPlayer' } } })) as unknown as Array<{ output: Array<{ code: string }> }>;
-  writeFileSync(join(out, 'player.js'), r[0]!.output[0]!.code);
-  writeFileSync(join(out, 'index.html'), PAGE.replace('SCRIPTS', media.map((f) => `<script src="media/${encodeURIComponent(f)}"></script>`).join('\n')));
-}
-
-type Page = { likeness: { load(u: string, p: Pulls): Promise<{ keys: string[] }>; render(v: object): string; raycast(v: object, p: Pt[]): Array<number[] | null>; eyeballs(): Array<{ c: number[]; r: number }>; ready: boolean } };
-
-/** the head in the client's skin and hair, driven through tools/likeness/render.ts */
-async function openHead(glb: string, pulls: Pulls) {
-  const port = Number(process.env.OVERLAY_PORT ?? 8600);
-  const server = await createServer({
-    configFile: false, root, logLevel: 'error', server: { port, strictPort: true, host: '127.0.0.1', hmr: false, watch: null },
-    plugins: [{ name: 'overlay-glb', configureServer(s) { s.middlewares.use('/__glb', (_q, res) => { res.setHeader('content-type', 'model/gltf-binary'); res.end(readFileSync(glb)); }); } }],
-  });
-  await server.listen();
-  const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({ executablePath: findChrome(), args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])] });
-  const load = async (shading: string) => {
-    const page = await browser.newPage();
-    page.on('pageerror', (e) => console.error('page:', e.message));
-    await page.goto(`http://127.0.0.1:${port}/tools/likeness/render.html?shading=${shading}&alpha=1`);
-    await page.waitForFunction(() => (window as unknown as Page).likeness?.ready);
-    return { page, info: await page.evaluate(([u, p]) => (window as unknown as Page).likeness.load(u, p), ['/__glb', pulls] as const) };
-  };
-  // the site's light for Owyn's eyes, even light for the measuring
-  const site = numbers || (opt('at') && (clayOnly || !opt('stills'))) ? null : (await load('site')).page;
-  const { page, info } = await load('v2');
-  return {
-    info,
-    render: async (view: object, file: string, on: 'clay' | 'skin' = 'clay') => {
-      const url = await (on === 'skin' ? site! : page).evaluate((v) => (window as unknown as Page).likeness.render(v), view);
-      writeFileSync(file, Buffer.from(url.split(',')[1]!, 'base64'));
-    },
-    raycast: (v: object, p: Pt[]) => page.evaluate(([a, b]) => (window as unknown as Page).likeness.raycast(a as object, b as Pt[]), [v, p] as const),
-    eyeballs: () => page.evaluate(() => (window as unknown as Page).likeness.eyeballs()),
-    close: async () => { await browser.close(); await server.close(); },
-  };
-}
-type Head = Awaited<ReturnType<typeof openHead>>;
-/** what an agent may look at and MediaPipe measures: no skin texture, but brows and lashes (synthetic) and teeth */
-const CLAY = { clayHair: true, clayMouth: true };
-
-/** where MediaPipe's landmarks sit on the head (m): found on clay renders from the front and both sides */
-async function landmarksOn(head: Head, dir: string): Promise<Array<number[] | null>> {
-  const [l, r] = (await head.eyeballs()).map((e) => e.c) as [number[], number[]];
-  const c = [(l[0]! + r[0]!) / 2, l[1]! - 0.03, l[2]!];
-  const views = [0, 30, -30].map((deg) => {
-    const a = (deg * Math.PI) / 180;
-    const C = [c[0]! + 0.6 * Math.sin(a), c[1]!, c[2]! + 0.6 * Math.cos(a)];
-    const R = [[Math.cos(a), 0, -Math.sin(a)], [0, -1, 0], [-Math.sin(a), 0, -Math.cos(a)]];
-    return { w: 768, h: 768, fullW: 768, fullH: 768, offX: 0, offY: 0, fy: 1300, R, t: R.map((r) => -(r[0]! * C[0]! + r[1]! * C[1]! + r[2]! * C[2]!)) };
-  });
-  mkdirSync(dir, { recursive: true });
-  for (const [i, v] of views.entries()) await head.render({ ...v, ...CLAY }, `${dir}/${i}.png`);
-  face('track', dir, `${dir}.json`);
-  const found = json<Track>(`${dir}.json`).lm;
-  const at: Array<number[] | null> = new Array(478).fill(null);
-  for (const [i, v] of views.entries()) if (found[i]) (await head.raycast(v, found[i]!)).forEach((p, k) => { at[k] ??= p; });
-  if (!found[0]) throw new Error('no face found on the clay head');
-  return at;
-}
-
-async function draw(head: Head, dir: string, views: object[], on: 'clay' | 'skin') {
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  for (const [i, v] of views.entries()) await head.render(v, `${dir}/${String(i).padStart(5, '0')}.png`, on);
-}
-/** draws clay views and finds the face in each (kept in <dir>.json) */
-async function shoot(head: Head, dir: string, views: object[]): Promise<Track> {
-  await draw(head, dir, views, 'clay');
-  face('track', dir, `${dir}.json`);
-  rmSync(dir, { recursive: true, force: true });
-  return json<Track>(`${dir}.json`);
 }
 
 /** mouth and eyes close up, from the front and turned */
@@ -208,12 +114,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
   const his = json<Track>(seen);
   const limit = Number(opt('seconds', '0')) || Infinity;
   const n = Math.floor(Math.min(limit, his.t.at(-1)! + 1 / FPS) * FPS);
-  // the phone dropped a frame here and there: every 1/30 s shows the frame nearest to it
-  const src: number[] = [];
-  for (let k = 0, i = 0; k < n; k++) {
-    while (i < his.t.length - 1 && Math.abs(his.t[i + 1]! - k / FPS) <= Math.abs(his.t[i]! - k / FPS)) i++;
-    src.push(i);
-  }
+  const src = frameMap(his.t, n, FPS);
   const lm = src.map((i) => his.lm[i]!);
   const bs = src.map((i) => his.bs[i]!);
   const times = src.map((i, k) => (k ? his.t[i]! : 0));
@@ -221,7 +122,7 @@ async function overlay(clip: Clip, glb: string, out: string) {
   const fresh = !args.includes('--report-only');
 
   // 1. the head: where its landmarks are, his camera and pose
-  const head = fresh ? await openHead(glb, chosen?.pulls ?? {}) : null;
+  const head = fresh ? await openHead(glb, chosen?.pulls ?? {}, !numbers && !(opt('at') && (clayOnly || !opt('stills')))) : null;
   const modes = Object.keys(MODES) as Mode[];
   let camera: { fy: number; poses: Pose[]; info: Record<string, unknown> };
   let model: Array<number[] | null>;

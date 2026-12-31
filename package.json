@@ -21,6 +21,7 @@
     "art:likeness-test": "tsx tools/likeness/run.ts",
     "review:index": "tsx tools/review/index.ts",
     "overlay": "tsx tools/overlay/run.ts",
+    "overlay:states": "tsx tools/overlay/states-run.ts",
     "overlay:import": "tsx tools/overlay/import.ts",
     "rating:sheet": "tsx tools/rating/sheet.ts",
     "rating:import": "tsx tools/rating/import.ts",
