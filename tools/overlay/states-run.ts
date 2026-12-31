@@ -5,6 +5,7 @@
 // --like: take lens and poses from this head's run (a new candidate that hasn't been over the clips; its forehead, nose and eye corners must be the same).
 // --clips: a folder run.ts wrote a player to; its clips open in the same page, at the moment each picture is from.
 // --measure: no pictures: his landmarks and each head's at rest, at the same poses, for tools/likeness/eyes.py (~/.cache/owyn-ai/overlay/eyes.json).
+// Photos where he is turned take their pose from tools/likeness/nose.py once it has run (not with --measure, which nose.py starts from).
 // --only: these states again, the rest of the page stays. --clay: no skin pictures.
 // PRIVACY: his pictures and ours in his skin go to the share only; working files to a private folder, deleted at the end. An agent reads the
 // printed numbers and may open *-clay.webp, nothing else. MediaPipe sees his frames and clay, not our skin.
@@ -39,6 +40,8 @@ type Source = {
   id: string; title: string; video: string; w: number; h: number; lm: Face[]; bs: Array<Record<string, number> | null>;
   /** video frame of each step; photos have one */
   src: number[]; words: Array<[string, number, number]>; rest: number[]; mm: Array<Measures | null>;
+  /** a photo's turn as its landmarks alone have it: what its title has always said */
+  yaw?: number;
   solved: (head: string) => Solved; model: (head: string) => Array<number[] | null>;
 };
 type Job = { state: State; source: Source; k: number; crop: [number, number, number, number]; size: [number, number]; name: string; title: string; heads: Shot['heads']; his: Measures | null; ours: Measures[] };
@@ -67,25 +70,35 @@ function clip(id: string, title: string, video: string, capture?: Capture): Sour
 function photos(work: string, like0: Source): Source[] {
   const f = join(work, 'photos.json');
   face('photos', join(share, 'Head/jpg'), f);
+  // tools/likeness/nose.py puts the photos where he is turned better in place
+  const settled = !measuring && existsSync(`${KEEP}/nose-poses.json`) ? json<Record<string, Pose & { fy: number }>>(`${KEEP}/nose-poses.json`) : {};
   type Photo = { file: string; w: number; h: number; focal: number; lm: Face; bs: Record<string, number> | null };
   return json<Photo[]>(f).filter((p) => p.lm).map((p, i): Source => {
     const seen = new Map<string, Solved>();
+    let yaw: number | undefined;
     const solved = (h: string) => {
       if (!seen.has(h)) {
         face('solve', save(join(work, 'solve-in.json'), { w: p.w, h: p.h, model: like0.model(h), lm: [p.lm], focal: p.focal }), join(work, 'solve.json'));
-        seen.set(h, json(join(work, 'solve.json')));
+        const first = json<Solved>(join(work, 'solve.json'));
+        yaw ??= yawOf(first.poses[0]!.R);
+        const own = settled[basename(p.file)];
+        seen.set(h, own ? { fy: own.fy, poses: [own] } : first);
       }
       return seen.get(h)!;
     };
-    return { id: `photo-${i}`, title: 'Photo', video: p.file, w: p.w, h: p.h, lm: [p.lm], bs: [p.bs], src: [0], words: [], rest: [0], mm: [null], solved, model: like0.model };
+    return { id: `photo-${i}`, title: 'Photo', video: p.file, w: p.w, h: p.h, lm: [p.lm], bs: [p.bs], src: [0], words: [], rest: [0], mm: [null], solved, model: like0.model, get yaw() { solved(names.at(-1)!); return yaw; } };
   });
 }
 
-/** the part of the picture shown: his whole head, or his eyes */
-function cropOf(f: Pt[], close?: boolean): { crop: Job['crop']; size: Job['size'] } {
+/** the part of the picture shown: his whole head, his eyes or his nose */
+function cropOf(f: Pt[], close?: State['close']): { crop: Job['crop']; size: Job['size'] } {
   const [xs, ys] = [f.map((p) => p[0]), f.map((p) => p[1])];
   const tall = Math.max(...ys) - Math.min(...ys);
-  const size: [number, number] = close ? [1200, 720] : [720, 900];
+  const size: [number, number] = close === 'eyes' ? [1200, 720] : [720, 900];
+  if (close === 'nose') {
+    const w = 0.5 * tall;
+    return { crop: [(f[168]![0] + f[2]![0]) / 2 - w / 2, (f[168]![1] + f[2]![1]) / 2 - 0.6 * w, w, 1.25 * w], size };
+  }
   const [cx, cy] = close ? [(f[33]![0] + f[263]![0]) / 2, (f[33]![1] + f[263]![1]) / 2 - 0.02 * tall] : [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys) + 0.44 * tall];
   const w = close ? 0.92 * tall : 1.36 * tall;
   return { crop: [cx - w / 2, cy - (w * size[1]) / size[0] / 2, w, (w * size[1]) / size[0]], size };
@@ -108,6 +121,7 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
     jobs.push({ state, source, k, crop, size, title, name: `${state.id}-${source.id}-${k}`, heads: [], his: source.mm[k]!, ours: [] });
   };
   for (const s of STATES) for (const c of clips) {
+    if (s.close === 'nose') continue;
     if (!s.keys.length) {
       // the quiet moment closest to all of them
       const calm = c.rest.filter((k) => c.mm[k]).sort((a, b) => Object.values(c.mm[a]!).reduce((x, v) => x + v * v, 0) - Object.values(c.mm[b]!).reduce((x, v) => x + v * v, 0))[0];
@@ -126,7 +140,7 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
     }
   }
   const byId = (id: string) => STATES.find((s) => s.id === id)!;
-  const turned = (p: Source) => yawOf(p.solved(names.at(-1)!).poses[0]!.R);
+  const turned = (p: Source) => p.yaw ?? yawOf(p.solved(names.at(-1)!).poses[0]!.R);
   // the reading's lens is his phone's as well, and he is at rest longest there
   const read = clips.find((c) => c.id === 'reading') ?? clips[0]!;
   const own = read.solved(names.at(-1)!);
@@ -143,6 +157,7 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
   for (const { p, yaw, id } of found.sort((a, b) => Math.abs(a.yaw) - Math.abs(b.yaw))) {
     add(byId(id), p, 0, `Photo, ${angle(yaw)}`);
     if (p.bs[0]!.eyeBlinkLeft! < 0.5) add(byId('eyes'), p, 0, `Photo, ${angle(yaw)}`);
+    if (Math.abs(yaw) > 30) add(byId('nose'), p, 0, `Photo, ${angle(yaw)}`);
   }
   return jobs;
 }

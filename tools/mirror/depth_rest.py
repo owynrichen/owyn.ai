@@ -15,7 +15,7 @@ from depth_fit import NX, NY, X0, Y0, even, load_glb, surface_normals
 from scans import icp, rigid_face
 
 AREAS = {'forehead': (0, 40, 26, 46), 'brow': (12, 45, 10, 20), 'upper lid': (18, 42, 2, 8), 'under the lower lid': (22, 38, -12, -7), 'under the eye': (16, 42, -24, -13),
-         'cheek': (24, 50, -46, -26), 'nose tip': (0, 8, -46, -28), 'upper lip, red': (0, 12, -65, -60), 'lower lip, red': (0, 12, -75, -69), 'chin (beard)': (0, 18, -106, -90)}
+         'cheek': (24, 50, -46, -26), 'root of the nose': (0, 2, -8, 0), 'bridge': (0, 2, -18, -11), 'lower bridge': (0, 2, -27, -21), 'nose tip': (0, 8, -46, -28), 'upper lip, red': (0, 12, -65, -60), 'lower lip, red': (0, 12, -75, -69), 'chin (beard)': (0, 18, -106, -90)}
 y, x = np.mgrid[0:NY, 0:NX].astype(float)
 x, y = x + X0, y + Y0
 flat = lambda G: (lambda q: q[np.isfinite(q).all(1)])(np.dstack([x, y, G]).reshape(-1, 3))

@@ -683,7 +683,7 @@ value for. Rest is where the take says he is neutral. Its sentences need `captur
 **One moment** instead of a whole clip: `--at 17.87,20.3` prints his movement beside ours and the weights we play, in about two minutes, and writes nothing to the
 share. `--stills <private folder>` adds close-ups of mouth and eyes from the front and at 35°, clay and skin (`--clay`: clay only, which is all agents open).
 
-**Face by face: the States view** (`npm run overlay:states -- --heads b16,b17 --clips <player folder>`, `tools/overlay/states-run.ts`). 32 states (rest, eyes close up, smiles,
+**Face by face: the States view** (`npm run overlay:states -- --heads b16,b17 --clips <player folder>`, `tools/overlay/states-run.ts`). 33 states (rest, eyes close up, the nose close up in photos turned over 30 degrees, smiles,
 smirks, brows, lids, lips, cheeks, jaw), each with his own picture beside our heads, side by side or under a wipe or fade, skin or clay. In the capture his label says when; elsewhere
 the frame with the most of that movement counts, if it is enough (`score`, `min` in `tools/overlay/states.ts`); his nine photos with a detectable face are sorted by lips and corners. Head pose and
 lens are the overlay's, for a photo from its EXIF. Our keys are tried at seven strengths (and six jaw openings in open smiles) and the one whose landmarks come closest is shown, so

@@ -14,8 +14,8 @@ export type State = {
   item?: string;
   /** how much a frame is this face, from his movement (mm); under `min` it isn't. Without it only labelled takes count */
   score?: (m: Measures) => number; min?: number;
-  /** pictures of the eyes only, larger */
-  close?: boolean;
+  /** pictures of the eyes or nose only, larger; the nose from photos where he is turned */
+  close?: 'eyes' | 'nose';
 };
 
 const both = (k: string) => [`${k}Left`, `${k}Right`];
@@ -26,7 +26,8 @@ const calm = (m: Measures) => 0.5 * (Math.abs(m.lipGap) + Math.abs(smile(m)));
 
 export const STATES: State[] = [
   { id: 'rest', label: 'Face at rest', group: 'At rest', zoom: 'face', keys: [], moves: [] },
-  { id: 'eyes', label: 'Eyes at rest, close up', group: 'At rest', zoom: 'eyes', keys: [], moves: [], close: true },
+  { id: 'eyes', label: 'Eyes at rest, close up', group: 'At rest', zoom: 'eyes', keys: [], moves: [], close: 'eyes' },
+  { id: 'nose', label: 'Nose from the side, close up', group: 'At rest', zoom: 'face', keys: [], moves: [], close: 'nose' },
   { id: 'smile', label: 'Smile', group: 'Smiles', zoom: 'mouth', keys: both('mouthSmile'), old: [], jaw: true, moves: ['cornerOut', 'cornerUp', 'width', 'lipGap'], item: 'smile', score: (m) => smile(m) - 0.5 * Math.abs(m.lipGap - 4), min: 2.5 },
   { id: 'grin', label: 'Widest grin', group: 'Smiles', zoom: 'mouth', keys: [...both('mouthSmile'), ...both('mouthUpperUp'), ...both('mouthLowerDown')], jaw: true, moves: ['cornerOut', 'cornerUp', 'width', 'lipGap', 'upperLip'], item: 'wide-smile', score: (m) => smile(m) + 0.4 * m.lipGap, min: 6 },
   { id: 'shut-smile', label: 'Tight-lipped smile', group: 'Smiles', zoom: 'mouth', keys: both('mouthSmile'), moves: ['cornerOut', 'cornerUp', 'width', 'upperLip'], score: (m) => smile(m) - 3 * shut(m), min: 2.2 },

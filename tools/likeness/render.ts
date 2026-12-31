@@ -12,6 +12,7 @@ import { isHairMaterial, setHairLook, setWind, WIND_PRESETS, type Wind } from '.
 import { setupLighting } from '../../src/lighting';
 import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, SKIN_LOOK, TIER_FEATURES } from '../../src/skin';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
+import { placeOf } from './uvplace';
 
 const query = new URLSearchParams(location.search);
 const shading = query.get('shading') ?? 'v1';
@@ -303,6 +304,20 @@ function vertices(ids: number[]) {
   return { count: pos.count, points: ids.map((i) => new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(head.matrixWorld).toArray()) };
 }
 
+/** Where each place of the skin image sits on the loaded head, world space (uvplace.ts); a place that isn't found stays at its `near`. */
+function atUv(uv: Record<string, [number, number]>, near: Record<string, number[]>) {
+  const head = model!.getObjectByName('head') as THREE.Mesh;
+  const g = head.geometry, map = (original.get(head) as THREE.MeshStandardMaterial).map;
+  const tex = (g.getAttribute('uv') as THREE.BufferAttribute).clone();
+  if (map) { map.updateMatrix(); tex.applyMatrix3(map.matrix); }
+  const world = head.matrixWorld, inv = world.clone().invert();
+  const scale = new THREE.Vector3().setFromMatrixScale(world).x;
+  return Object.fromEntries(Object.entries(near).map(([i, p]) => {
+    const q = uv[i] && placeOf(uv[i], new THREE.Vector3(...(p as [number, number, number])).applyMatrix4(inv).toArray(), g.getAttribute('position') as THREE.BufferAttribute, tex, g.index!, 0.006 / scale);
+    return [i, q ? new THREE.Vector3(...(q as [number, number, number])).applyMatrix4(world).toArray() : p];
+  }));
+}
+
 /** The head vertex closest to each point (-1 for null). */
 function nearestVertices(pts: Array<number[] | null>) {
   const { count } = vertices([]);
@@ -328,4 +343,4 @@ function gpuName() {
 /** Draw calls and triangles of the last render. */
 const drawStats = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
 
-(window as unknown as { likeness: unknown }).likeness = { load, eyes, eyeballs, render, raycast, skinPoints, headStats, vertices, nearestVertices, drawStats, gpuName, ready: true };
+(window as unknown as { likeness: unknown }).likeness = { load, eyes, eyeballs, render, raycast, skinPoints, headStats, vertices, nearestVertices, atUv, drawStats, gpuName, ready: true };

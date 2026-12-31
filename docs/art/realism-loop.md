@@ -1,6 +1,6 @@
 # Realism loop: measure, compare, iterate until it looks real
 
-Last reviewed: 2026-12-27
+Last reviewed: 2026-12-31
 
 Spec for owyn-9ah.61. Owyn, 2026-12-24: "the textures of b2 and b3 are terrible and the beard looks painted on still in
 all 3 ... establish a quality pass and a comparison pass against the pictures, and draft a spec for how to build an AI
@@ -313,7 +313,7 @@ npm run realism:loop -- --resume <session> [--back]             # after Owyn's r
 
 - **Shading knobs** go to the render page (`--look`, `SKIN_LOOK` in `src/skin.ts`); nothing is rebuilt. A value Owyn accepts
   is made the client's default by hand, like any code change.
-- **Texture knobs** (`detail`, `relief`, `mottle`, `chroma`, `even`, `delight`, and `eyes`: the lines around the eyes alone) change the skin image of the finished GLB and
+- **Texture knobs** (`detail`, `relief`, `mottle`, `chroma`, `even`, `delight`, `eyes`: the lines around the eyes alone, and by hand only `lips`: the lines on the red of the lips, and `lidShade`: lightens far too dark skin round the eyes) change the skin image of the finished GLB and
   need its `.raw.glb` on the share (lossless image). Only the front of the face changes, fading to nothing at its border, so no
   seam appears. The start is encoded the same way, so the encoder isn't mistaken for a knob. Not a knob: the crossover
   between scan and photo, which only the texture build knows.

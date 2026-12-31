@@ -10,13 +10,14 @@ never view them; this prints numbers only.
 """
 import io
 import json
+import os
 import struct
 import sys
 
 import cv2
 import numpy as np
 
-KNOBS = {"detail": 1.0, "relief": 1.0, "mottle": 1.0, "chroma": 1.0, "even": 0.0, "delight": 0.0, "eyes": 1.0}
+KNOBS = {"detail": 1.0, "relief": 1.0, "mottle": 1.0, "chroma": 1.0, "even": 0.0, "delight": 0.0, "eyes": 1.0, "lips": 1.0, "lidShade": 0.0}
 LUM = np.array([.2126, .7152, .0722], np.float32)
 QUALITY, NORMAL_QUALITY = 90, 95   # webp
 
@@ -110,6 +111,14 @@ def round_eyes(q):
     return (t * t * (3 - 2 * t)).astype(np.float32)
 
 
+def lip_mask(n, mm):
+    """0..1: the red of the lips, by its border in the skin image (data/art/lip-border.json), fading over a millimetre"""
+    uv = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../data/art/lip-border.json")))["uv"]
+    ring = [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
+    m = cv2.fillPoly(np.zeros((n, n), np.uint8), [np.round(np.array([uv[str(i)] for i in ring]) * n).astype(np.int32)], 1)
+    return cv2.GaussianBlur(m.astype(np.float32), (0, 0), .7 / mm)
+
+
 def edit(rgb, pos, nrm, hit, eyes, k):
     """rgb (0..1 sRGB), positions (m) and normals per texel, eye centres (left, right). Returns the edited image."""
     ipd = np.linalg.norm(eyes[0] - eyes[1])
@@ -150,6 +159,16 @@ def edit(rgb, pos, nrm, hit, eyes, k):
         # a line that is already dark (or a highlight already light) isn't pushed on to an odd colour (skin.periocular.outlier)
         dev = blur(y, .3) - blur(y, 8.0)
         dn *= np.where(dn * dev > 0, np.clip((.34 - np.abs(dev)) / .2, 0, 1), 1)
+    lip = np.zeros_like(y)
+    if k["lips"] != 1:
+        # the mouth's lining shares these texels, so `front` may not have them: straight on the image
+        g = lambda s: cv2.GaussianBlur(y, (0, 0), s / mm)
+        lip = (k["lips"] - 1) * lip_mask(len(y), mm) * (g(.2) - g(2.8))
+    if k["lidShade"]:
+        # skin round the eyes much darker than the rest of it: that much of the excess goes
+        at = round_eyes(q)
+        low = blur(y, .5)
+        dn = dn + k["lidShade"] * at * np.clip(np.median(low[(at > .5) & front.astype(bool)]) - low - .35, 0, .5)
     r = np.stack([np.hypot(*(pos - e)[..., :2].transpose(2, 0, 1)) for e in eyes], -1).min(-1) / ipd
     bare = (m > 0) & (r > .42) & (q[..., 1] > -.75) & ~((q[..., 1] > .15) & (q[..., 1] < .6))
     if k["even"]:
@@ -161,8 +180,8 @@ def edit(rgb, pos, nrm, hit, eyes, k):
         fit = B @ np.linalg.lstsq(B[bare], y[bare], rcond=None)[0]
         lo, hi = np.percentile(fit[bare], [1, 99])
         dy -= k["delight"] * (np.clip(fit, lo, hi) - np.median(fit[bare]))
-    out = to_srgb(np.exp(x + w * (dy[..., None] + dc) + (wn * dn)[..., None]))
-    return np.where((w > 0) | (wn[..., None] > 0), out, rgb), mm
+    out = to_srgb(np.exp(x + w * (dy[..., None] + dc) + (wn * dn + lip)[..., None]))
+    return np.where((w > 0) | ((wn > 0) | (lip != 0))[..., None], out, rgb), mm
 
 
 def main(src, raw, out, args):
@@ -242,6 +261,13 @@ def self_test():
     m, o = round_eyes((pos - eyes.mean(0)) / .06), run(eyes=1.8)[4] - base[4]
     assert np.abs(o[m > .9]).mean() > .003 and np.abs(o[m == 0]).max() < 1e-4
     assert np.abs(run(relief=1.4)[4] - base[4])[:2].max() < 1e-3   # nothing at the border
+    m, o = lip_mask(n, .24), run(lips=1.6)[4] - base[4]
+    assert m.max() > .9 and np.abs(o[m > .9]).mean() > .003 and np.abs(o[m == 0]).max() < 1e-4
+    dark = img.copy()
+    dark[165:190, 90:115] *= .5                                   # beside the right eye
+    a, b = (log(edit(dark, pos, nrm, hit, eyes, {**KNOBS, "lidShade": x})[0]) @ LUM for x in (0, .6))
+    at = np.unravel_index(np.argmax(b - a), a.shape)
+    assert (b - a).min() > -2e-3 and (b - a).max() > .01, (at, (b - a).max())   # only ever lighter
     # replacing a view moves the ones behind it, compressed ones too
     B = b"aaaa" + b"IMGIMG00" + b"zzzz1234"
     j = {"buffers": [{"byteLength": len(B)}, {"byteLength": 99}], "bufferViews": [{"buffer": 0, "byteLength": 4}, {"buffer": 0, "byteOffset": 4, "byteLength": 6},

@@ -947,3 +947,10 @@ after four minutes.
 - **Owyn liked both finishes,** so they are two styles (`oil` brushwork, `oldmaster`) over one pass. Brushwork keeps "paint me like Rembrandt".
 - **Room defaults:** brushwork for the Rembrandt corner, old master for the royal portrait (smooth, like a court painting); his to change.
 - **Film scratches last a second or two and specks are tiny,** so the added grain and dust flash nothing of any size.
+
+## 2026-12-31: b18 live, head-owyn-b19 (owyn-9ah.150, .152, .153)
+
+- **Plain b18 was published, not b18 with all options:** a blocking skin check failed there and blocking checks aren't waived. b19 carries the options.
+- **The lips are found by their place in the skin image,** not by a fixed place in space: a head whose lips moved was measured beside them.
+- **The mouth moves as one piece** with teeth and tongue, so the lip-sync shapes stay valid; thinner lips come from moving the borders at different rates.
+- **Only the bridge of the nose changes in b19:** it is the one gap photos, depth take and a scan agree on. The lower tip is an option, the rest within the noise.

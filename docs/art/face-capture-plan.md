@@ -167,7 +167,7 @@ face at rest that he has already approved, and the lips would touch every lip-sy
 - **Shut smile:** the whole mouth rises (upper lip 2.8, lower 2.5, corners 5.1); ours only pulled the corners. Fixed in b17.
 - **Grin:** the upper lip rises 3.8 mm; ours rose 0.9 and turned inside out. Fixed in b17.
 - **Frown:** his brows come 3.5-4.7 mm down, ours already 5-6. What was missing is the relief: the skin between them bunches 1.5-1.9 mm forward. Fixed in b17.
-- **Lids:** in a wide smile his lower lids close 1.2 mm, ours 4.3; a hard squint closes his eyes 5.8 mm, ours 2.7; surprise opens them up to 4.1, ours 1.9. Changed in the b18 candidate.
+- **Lids:** in a wide smile his lower lids close 1.2 mm, ours 4.3; a hard squint closes his eyes 5.8 mm, ours 2.7; surprise opens them up to 4.1, ours 1.9. Changed in b18.
 - **Blinks:** his lids close in about 33 ms, stay shut 75 and open in 180: some 290 ms. Ours take 160 ms with no hold; `?blink=his` uses his times
   (`src/life.ts`), the default stays until Owyn picks (owyn-9ah.145).
 
@@ -194,6 +194,37 @@ video moments and 3 frontal photos. Lengths in mm with 60 between the head's eye
   sources disagree by more than the gap, so nothing changes; a sharp close scan of one eye would settle it.
 - **Colour,** against the cheek in six frontal pictures: his iris 0.14 (red, green and blue alike), ours 0.06 / 0.05 / 0.01; his white 0.28, ours 0.09. The option *iris*
   gets to 0.08 / 0.07 / 0.02 and 0.13. Blur and reflections in his pictures brighten both by an unknown amount, so it is an option, not a fix. Limbal ring, lid crease and the pink inner corner (missing on ours) can't be measured at this sharpness.
+
+### His nose, measured
+
+owyn-9ah.153. `tools/likeness/nose.py`: turned 32-51 degrees, the bridge hides part of the far cheek, so that outline is its true profile. The pose is refined on
+everything but the nose (far forehead, brow, cheek), then the photo's edge is compared with the head's. Two of six photos show enough of the far side to pin the pose (32 degrees
+one way, 45 the other); in the other four the lower nose drifts by up to 5 mm either way, so there only the bridge counts.
+
+His outline outside ours, mm, mean of the two well-placed photos (median of all six):
+
+| below the eyes | b18-all | b19 |
+|---|---|---|
+| 6 mm | 1.7 (1.6) | 0.9 (0.9) |
+| 9 mm | 1.7 (1.6) | 0.7 (0.7) |
+| 12 mm | 1.8 (1.8) | 0.5 (0.4) |
+| 24 mm | 1.1 (2.6) | 0.4 (1.7) |
+| 36 mm, tip | 0.1 (1.8) | 0.0 (1.8) |
+
+How far he stands in front of ours in the middle, mm (`depth_rest.py`), b18-all to b19:
+
+| | depth take | scan 1 | scan 2 |
+|---|---|---|---|
+| root (0-8 below the eyes) | 2.9 to 1.9 | 1.0 to 0.7 | 0.2 to -0.2 |
+| bridge (11-18) | 3.8 to 1.4 | 1.0 to -0.1 | 0.4 to -1.1 |
+| lower bridge (21-27) | 3.3 to 1.9 | 0.0 to -0.5 | -0.9 to -1.4 |
+| tip | 4.2 to 3.5 | 0.3 to 1.0 | -1.6 to -1.4 |
+
+- **Bridge: fixed in b19.** Photos, depth take and scan 1 agree that it stands further out; scan 2 disagrees: it now has the bridge 1.1 further back.
+- **Root depth, tip projection:** the sources disagree by more than the gap. Left.
+- **Tip height:** his is 0.7-0.9 mm lower and both scans have a fuller underside, partly moustache. A change of looks: option `head-owyn-b19-tip`.
+- **Width over the wings:** his 36.0, ours 36.2-36.5: fits. Width of the bridge: left as narrow as he asked for (b13, b14).
+- **Nostrils and the skin between them** (`nostrils.py`): the scans smooth them over and in the photos nostril, shadow and moustache are equally dark. Not measurable; left.
 
 ## What to record
 

@@ -43,9 +43,9 @@ date.
 | [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-31 |
 | [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM face research | 2026-12-28 |
 | [../art/plane.md](../art/plane.md) | The model of N563VW in the hangar room: sources, registration, rebuild | 2026-12-28 |
-| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-28 |
+| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-31 |
 | [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-28 |
-| [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-27 |
+| [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-31 |
 | [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-31 |
 | [../art/body-spec.md](../art/body-spec.md) | Body: phase 1, arms and legs built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-29 |
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-29 |

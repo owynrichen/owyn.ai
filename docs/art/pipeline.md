@@ -4,12 +4,12 @@ Last reviewed: 2026-12-31
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-<!-- live-head -->Live head: `head-owyn-b17` (sha256 `1f762a6fab6e`, since 2026-12-31), as `public/models/head.glb`.<!-- /live-head -->
+<!-- live-head -->Live head: `head-owyn-b18` (sha256 `088e11adb196`, since 2026-12-31), as `public/models/head.glb`.<!-- /live-head -->
 Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)).
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b17 is the live head, b18 (= b17 + lids and shut lips) the candidate. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips) is the live head, b19 (= b18 with all four options + mouth and bridge of the nose) the candidate. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -362,9 +362,43 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
-## head-owyn-b18: lids that travel as far as his, shut lips that shut (candidate, 2026-12-31)
+## head-owyn-b19: mouth higher and softer, his bridge (candidate, 2026-12-31)
 
-b17 with `tools/blender/eye_keys.py` (owyn-9ah.145, .146, .147); not published. Skin, eyes and every key not named here are b17's.
+`head-owyn-b18-all` with `tools/blender/rest_face.py` (owyn-9ah.152, .153); not published. Owyn on b18: the mouth is better, but "set a little too low and too pronounced".
+
+**Mouth.** Lips, the inside of the mouth, teeth and tongue go 1.5 mm up and 2.2 mm back as one piece, so every key keeps its movement. The upper border hardly rises and the
+lower one rises more, so both lips get thinner. Same detector on him and on our clay at his pose, mm (minus: ours is lower), median of six sources that differ by 2-4:
+
+| | b18-all minus his | b19 minus his |
+|---|---|---|
+| line between the lips | -1.4 | +0.1 |
+| corners | -2.0 | -1.3 |
+| lower border / upper border | -2.3 / +0.3 | -0.9 / +1.1 |
+| red of the upper / lower lip | +2.0 / +1.1 | +1.2 / +0.9 |
+| his lips in front of ours, upper / lower: depth take | -1.2 / -2.4 | +0.3 / +0.5 |
+| the same, scan 1 / scan 2 (moustache in the way) | -3.3, -2.9 / -7.9, -7.3 | -1.5, +0.1 / -6.3, -4.5 |
+
+**Nose.** The bridge comes forward, most (2.2 mm) at 14 mm below the eye line, where his bone ends; the width stays. Reasons and what was left alone:
+[his nose, measured](face-capture-plan.md#his-nose-measured). `head-owyn-b19-tip` is b19 with the tip 1.2 mm lower and fuller below, for Owyn to pick.
+
+**Skin image.** Two new knobs of `tools/realism/texture.py`: `lidShade=0.4` lightens skin round the eyes that is far darker than the rest of it (moving the eyes inwards had
+brought more of it into view, which is what blocked b18-all), `lips=1.6` strengthens the fine lines on the red of the lips.
+
+**Lip-sync eval:** as b18-all: closures 100 %, f/v tucked 95.5 %, ch/sh flared 90.5 % (b18 95.2), within 25 ms 78 % (80); ch/sh squareness 0.91.
+
+**Expressions at his own moments** (States view, b18 to b19, mm off): smiles widen a little closer to his (6.6-8.4 of his 10-14, b18 4.9-7.3), wide grins are mixed, open mouths 0.1-0.5
+better. **Worse:** pucker 3.5 to 4.8 and 1.2 to 1.5 (one moment better, 2.0 to 1.3), sucked-in cheeks 1.7 to 3.3, curled upper lip 3.7 to 5.8 (it hardly parts the lips now), wide eyes by up to 0.6
+(owyn-9ah.155).
+
+**Checks** (`full-202612311743-head-owyn-b19`): 52 of 54 pass, none that blocks fails. `hair.scalpGap` fails as on every head since b14. `mouth.innerLift` is new: 3.2 against a
+limit of 3 (the inside of the open mouth a little lighter than the lips), advisory; publishing needs it fixed or waived. 4.49 MB, 99 keys, sha256 `e7d98890c15b`.
+
+**Build:** `expr_keys.py`, `rest_face.py` and `head_b19_build.py` to the share's `scripts/`, exec the build in an empty Blender file (`WANT: {"tip": 1}` for the option), then
+step 4 of [b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26) with `lips=1.6 lidShade=0.4` added to its texture step.
+
+## head-owyn-b18: lids that travel as far as his, shut lips that shut (2026-12-31)
+
+b17 with `tools/blender/eye_keys.py` (owyn-9ah.145, .146, .147); the live head. Skin, eyes and every key not named here are b17's.
 
 | | b17 | b18 |
 |---|---|---|
@@ -389,6 +423,10 @@ end where b17's do; without that f/v fell from 95 % to 45 % tucked. **Lip-sync e
 | `head-owyn-b18-lips` | upper lip 1.4 mm and lower lip 1.0 thinner, mouth 1.5 narrower. ch/sh flared 90.5 % (95.2), closures within 25 ms 78 % (80) |
 | `head-owyn-b18-iris` | brighter, less orange iris, brighter white (texture only) |
 | `head-owyn-b18-all` | all four |
+
+**Publishing:** Owyn picked all four. The gate refused `head-owyn-b18-all`: `skin.periocular.outlier` 0.053 (at most 0.05, blocking), and both lip detail checks, which pass on the live
+head. So plain b18 went live and the four options carry over into b19. b18 needed one waiver, of an advisory check: `skin.lips.detail` -0.63 (limit 0.6). Its skin
+image is b17's byte for byte; only the lip under it moved.
 
 **Build:** `expr_keys.py`, `eye_keys.py` and `head_b18_build.py` to the share's `scripts/`, exec the build in an empty Blender file (`REST` for an option), then step 4 of
 [b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26). 4.48 MB, sha256 `088e11adb196`.

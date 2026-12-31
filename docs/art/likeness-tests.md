@@ -1,6 +1,6 @@
 # Likeness tests
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-31
 
 `npm run art:likeness-test` scores a head GLB against Owyn's photos so each new head can be compared with the
 last one by numbers. The point is **relative improvement** between heads; absolute scores stay poor while the head
@@ -98,7 +98,7 @@ one head with a longer, denser beard: a skin number should not notice.
   of the Mac do differ (`beard.edgeJag` by 1.1 mm).
 - **Landmarks were the main source.** They are now found on bald clay, taken from the front view where the skin faces it. Before the detail
   comparison the head is moved onto the photo by its larger structure, because landmarks on clay and on photos differ by a few mm.
-- Runs from before (no `suite` in `results.json`) can't be compared with new ones. b8's skin detail reads lower than in its first review
+- Since owyn-9ah.150 that border is stored by its place in the skin image (`uv`), so it follows a head whose lips moved; before, such a head was measured partly beside its lips. Runs from before (no `suite` in `results.json`) can't be compared with new ones. b8's skin detail reads lower than in its first review
   (`skin.eyes.even` -0.50 then, -0.65 now; limit -0.6), although its skin is the same.
 
 - **`skin.seams` now keeps 5 mm from the brows, not 2** (owyn-vwb.37). b11's score jumped from 4.1 to 5.9 with b10's very texture: its brow ridge moved
@@ -192,7 +192,7 @@ npx tsx tools/likeness/checklist.ts <run> [<run> ...]     # --json for machine-r
 | `real.perc.<lpips\|dists>.<area>` | Perceptual distance after warping onto the photo's landmarks. Judged against photo-against-photo scores. |
 | `real.albedo.*` | The base colour alone: leftover shading, left-right difference, steepest gradients. |
 | `real.patch.<region>.*` | Base colour in unlit close-ups of the skin around the eyes (`periocular`), around the mouth (`perioral`), the `lips`, and the `cheek` as control: `block` (share of the area with detail missing, `flat`, or far too strong, `harsh`), `chroma` (colour steps), `outlier` (share with odd colours), `lips.bare` (lips no redder than the cheek). Since owyn-9ah.116 the lips are the area inside the head's own border (`data/art/lip-border.json`), not the landmarks'. Runs from before owyn-9ah.90 lack the renders. |
-| `real.detail.<region>.*` | Is it his skin (owyn-9ah.94): the unlit base colour of the close-ups against the front photos, moved onto each other by landmarks and local matching (`facemap.py`). `level` = detail strength 0.35-2.8 mm relative to the same image's cheek, log2 against the photos' median; `even` = how unevenly it is spread, log2 against the photos; `match` = correlation of the 1.2-3 mm structure, best photo left out; `strong` = share far stronger than the cheek; `bare` = philtrum and chin against the cheek. `real.detail.photo.*` = the photos among themselves (`mirror` = against mirror images). |
+| `real.detail.<region>.*` | Lips and corners by the head's own lip border since owyn-9ah.152 (the detector is 2-4 mm off on clay). Is it his skin (owyn-9ah.94): the unlit base colour of the close-ups against the front photos, moved onto each other by landmarks and local matching (`facemap.py`). `level` = detail strength 0.35-2.8 mm relative to the same image's cheek, log2 against the photos' median; `even` = how unevenly it is spread, log2 against the photos; `match` = correlation of the 1.2-3 mm structure, best photo left out; `strong` = share far stronger than the cheek; `bare` = philtrum and chin against the cheek. `real.detail.photo.*` = the photos among themselves (`mirror` = against mirror images). |
 | `real.beard.*` | Strand coherence, contrast, apparent height from parallax in a 6° turn, outline roughness, edge width, specks and teeth (from 5 mm past the mouth corner; since 2026-12-25), contact shadow. |
 | `real.eyes.*` | Lid edge hardness against the photos. |
 

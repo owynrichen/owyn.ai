@@ -303,7 +303,7 @@ async function main() {
       };
       const man = await realismRenders({
         render, site, skinPoints: (v, p) => page.evaluate(([a, b]) => (window as any).likeness.skinPoints(a, b), [v, p] as const), model3d, photos, poses, work,
-        lipBorder: JSON.parse(fs.readFileSync(path.join(ROOT, 'data/art/lip-border.json'), 'utf8')).at,
+        lipBorder: await page.evaluate((b) => (window as any).likeness.atUv(b.uv, b.at), JSON.parse(fs.readFileSync(path.join(ROOT, 'data/art/lip-border.json'), 'utf8'))),
       });
       lap('realism renders done');
       const head = await page.evaluate(() => (window as any).likeness.headStats());

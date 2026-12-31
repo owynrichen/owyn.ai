@@ -679,6 +679,8 @@ def measure_detail(inp, cache):
     head = []
     for v in (inp["fixed"]["cu-eyes"], inp["fixed"]["cu-mouth"]):
         lm = np.array([p if p else [np.nan] * 2 for p in v["lm"][:468]], float)
+        for i, p in (v.get("lipBorder") or {}).items():    # the detector is 2-4 mm off on the clay's lips and corners
+            lm[int(i)] = p
         lm[(lm < 0).any(1) | (lm > 900).any(1)] = np.nan   # beyond the picture
         head.append(fm.log_lum(fm.pull(read(v["files"]["albedo"]), fm.warp(flm, lm, size), DETAIL_MM / v["mmPx"])))
     eyes_half = np.mgrid[0:size, 0:size][0] < flm[4][1]

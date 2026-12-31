@@ -98,6 +98,7 @@ vi.mock('playwright-core', () => {
   let cached = '';
   const url = () => (cached ||= `data:image/png;base64,${png(128, 128, 7).toString('base64')}`);
   const likeness = {
+    atUv: async (_uv: unknown, near: unknown) => near,
     ready: true,
     load: () => ({ min: [-0.1, -0.15, -0.1], max: [0.1, 0.15, 0.1] }),
     render: url,
