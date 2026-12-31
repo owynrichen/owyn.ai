@@ -166,7 +166,7 @@ export function initApp(root: HTMLElement) {
   // the style over the picture (src/style-control.ts): voice, then the setting, then the room's own
   const styles = new StyleControl(avatar.styleHost(), () => toast(ui, STYLE_LINES.slow, 6000));
   const styleNow = () => effectiveStyle(voiced.held.style, store.str('style'), room);
-  const showStyle = () => styles.show(styleNow(), { strength: store.num('stylestrength') ?? 1, guard: store.bool('styleguard') !== false });
+  const showStyle = () => styles.show(styleNow(), { strength: store.num('stylestrength') ?? 1, guard: store.bool('styleguard') !== false, brush: store.num('oilbrush') ?? undefined });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
   const layers = (outfit: string) => voiced.layers(chooseLayers(Object.fromEntries(LAYER_KEYS.map((k) => [k, store.num(k)])), outfit, room));
@@ -187,7 +187,7 @@ export function initApp(root: HTMLElement) {
   for (const k of LAYER_KEYS) store.on(k, () => ((k === 'facepaint' || k === 'rednose') && voiced.release('paint'), dress()));
   store.on('pose', dress);
   store.on('style', () => (voiced.release('style'), styles.retry(), dress()));
-  for (const k of ['stylestrength', 'styleguard']) store.on(k, showStyle);
+  for (const k of ['stylestrength', 'oilbrush', 'styleguard']) store.on(k, showStyle);
   store.on('screenheight', (v) => avatar.setScreenHeight(typeof v === 'number' ? v : 144));
   // the clown horn (src/honk.ts): with the clown outfit unless the setting says otherwise, and never when muted
   const honker = new Honker();

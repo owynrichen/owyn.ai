@@ -179,7 +179,7 @@ describe('style passes', () => {
     for (const id of STYLE_IDS) {
       const renderer = fakeRenderer();
       renderer.setSize(400, 800);
-      const pass = await createStyle(id, renderer);
+      const pass = await createStyle(id, renderer, 'mid');
       for (const level of ['full', 'lite', 'grade'] as const)
         for (const tier of ['high', 'low'] as const) pass.render({ mix: 1, level, tier, mask: MASK, brush: 0.5, time: 1, still: level === 'lite' });
       expect(renderer.copies).toBe(6);
@@ -191,6 +191,6 @@ describe('style passes', () => {
   });
 
   it('knows no other style', async () => {
-    await expect(createStyle('nope', fakeRenderer())).rejects.toThrow(/no such style/);
+    await expect(createStyle('nope', fakeRenderer(), 'mid')).rejects.toThrow(/no such style/);
   });
 });

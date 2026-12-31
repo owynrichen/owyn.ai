@@ -7,7 +7,7 @@ the painterly shader, owyn-wkk.8). Today's picture stays the default, except in 
 portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests on is in
 [client.md](client.md#styles-srcstyle-controlts).
 
-**Built:** the [stack](#what-is-built) (owyn-wkk.77). The rest of the catalogue is still a proposal, with a
+**Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt oil](#rembrandt-oil-as-built) (owyn-wkk.8). The rest of the catalogue is still a proposal, with a
 [Matrix view](#catalogue) added by Owyn (owyn-wkk.83).
 
 ## What is built
@@ -18,7 +18,7 @@ portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests 
 | Which style is on, the fade, the frame-time guard | [`src/style-control.ts`](../../src/style-control.ts) |
 | Copy of the canvas, backdrop, face mask, passes (a lazy chunk) | [`src/styles/`](../../src/styles/index.ts) |
 | Voice, help, `scene` message | [voice-commands.md](voice-commands.md), [session-protocol.md](session-protocol.md#voice-commands) |
-| Settings `style`, `stylestrength`, `styleguard` | [settings.md](settings.md) |
+| Settings `style`, `stylestrength`, `oilbrush`, `styleguard` | [settings.md](settings.md) |
 
 - **Order:** a style asked for by voice, else the `style` setting, else the room's default. "Normal style" holds `off`
   for the visit, in every room; "back to normal" goes back to the room's own.
@@ -37,6 +37,36 @@ portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests 
    canvas. A style never draws text of its own that says something.
 4. **Off costs nothing** and leaves the picture pixel for pixel as today (so the realism checks don't move).
 5. **A slow device loses the style, not the conversation** ([guard](#frame-time-guard)).
+
+### Rembrandt oil, as built
+
+[`src/styles/oil.ts`](../../src/styles/oil.ts), per frame: the canvas copied and reduced; a structure tensor (Sobel),
+blurred; an anisotropic Kuwahara filter with polynomial sector weights, which also lays streaks of fixed noise along
+each stroke (the paint's height); then at full size the relief from that height, canvas weave, a warm glaze and
+varnish, and shadow falling off away from the face. No frame history.
+
+- **Face:** strokes 60 % shorter on the face and half that again at the eyes and mouth, which keep 80 % of the rendered
+  picture; relief and weave much fainter there; the shadow-side eye is never deepened.
+- **Brush strokes (`oilbrush`):** 1 (the default) visible, directional strokes; 0 a smooth old-master finish (short
+  filter, hardly any relief). Which he prefers is Owyn's to say.
+- **Flat areas** get one slanted stroke direction, so direction can't flip from frame to frame.
+
+| Tier | Filter size | Samples | Lite (the guard's first step) |
+| --- | --- | --- | --- |
+| high | 0.75x, at most 1.1 MP | 64, anisotropic | 0.56x, 16 |
+| mid | 0.66x, at most 0.8 MP | 48, anisotropic | 0.5x, 16 |
+| low | 0.5x, at most 0.4 MP | 24, round strokes | 0.38x, 16 |
+
+**Measured** (2026-12-31, Chrome on the development Mac's GPU, ms added a frame: full / lite / colours only;
+`npx tsx scripts/check-style.ts <server> <dir> cost`). No phone has been measured (owyn-55k).
+
+| Picture | low | mid | high |
+| --- | --- | --- | --- |
+| 390x844 at 1.5x (phone size) | 0.9 / 0.9 / 0.5 | 2.6 / 1.1 / 0.5 | 3.3 / 1.2 / 0.5 |
+| 1440x900 at 2x | 3.5 / 3.5 / 2.6 | 6.7 / 3.9 / 2.8 | 9.4 / 4.3 / 2.8 |
+
+**Steadiness** (clay, slow orbit and moving mouth, mean change from frame to frame as a share of the plain picture's;
+the target is at most 1.5): Rembrandt corner 0.53 (brushy) and 0.51 (smooth), royal portrait 0.41 and 0.37.
 
 ## Catalogue
 

@@ -23,9 +23,9 @@ export type StylePass = {
   dispose(): void;
 };
 
-const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer) => Promise<StylePass>> = { oil };
+const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer, tier: Tier) => Promise<StylePass>> = { oil };
 
-export function createStyle(id: string, renderer: THREE.WebGLRenderer): Promise<StylePass> {
+export function createStyle(id: string, renderer: THREE.WebGLRenderer, tier: Tier): Promise<StylePass> {
   const make = STYLE_PASSES[id];
-  return make ? make(renderer) : Promise.reject(new Error(`no such style: ${id}`));
+  return make ? make(renderer, tier) : Promise.reject(new Error(`no such style: ${id}`));
 }

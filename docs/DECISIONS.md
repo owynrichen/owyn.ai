@@ -940,3 +940,4 @@ after four minutes.
 - **The royal portrait is painted in oils** until its own `portrait` style is built.
 - **The frame guard undoes its steps where they make nothing faster:** a 30 fps power saver keeps the style.
 - **No TSL twins yet:** the page draws with WebGL; they come with the WebGPU switch (owyn-9ah.132).
+- **Rembrandt oil defaults to visible strokes** (`oilbrush` 1), the catalogue's description; the smooth finish is `oilbrush` 0, for Owyn to compare.

@@ -167,7 +167,7 @@ export class StyleControl {
   private async fetch(id: string) {
     this.loading = id;
     try {
-      const pass = await (await this.load()).createStyle(id, this.host.renderer);
+      const pass = await (await this.load()).createStyle(id, this.host.renderer, this.host.tier());
       if (this.wanted !== id || this.pass) return pass.dispose();
       this.pass = pass;
       this.shown = id;

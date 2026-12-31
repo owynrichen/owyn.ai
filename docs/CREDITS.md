@@ -185,7 +185,9 @@ Looked at or read while building. No pixels, files or code from these are in the
   [Jolt](https://github.com/jrouwe/JoltPhysics.js) (MIT), [ammo.js](https://github.com/kripken/ammo.js) (zlib).
 - **Style shaders** (read for the plan and the build; [spec](architecture/style-shaders.md#references-and-licences), with licences):
   anisotropic Kuwahara filtering by [Kyprianidis, Kang and Döllner](https://www.kyprianidis.com/p/pg2009/) (2009; their
-  GPL-3.0 code not used) and [with Semmo](https://www.kyprianidis.com/p/tpcg2010/) (2010); Maxime Heckel's
+  GPL-3.0 code not used) and [with Semmo](https://www.kyprianidis.com/p/tpcg2010/) (2010), with its polynomial sector weights:
+  both implemented in `src/styles/oil.ts` from the papers, strokes' relief by line integral convolution (Cabral and
+  Leedom, 1993); Maxime Heckel's
   [On Crafting Painterly Shaders](https://blog.maximeheckel.com/posts/on-crafting-painterly-shaders/); the
   [react-postprocessing Kuwahara effect](https://github.com/pmndrs/react-postprocessing) (MIT) and
   [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing) (Zlib), compared;
