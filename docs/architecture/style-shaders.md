@@ -119,6 +119,8 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
 - **VHS and CRT** ([`vhs.ts`](../../src/styles/vhs.ts), owyn-wkk.88): colour bleeding sideways with brightness left sharp,
   scanlines, a slight curve and tape noise at 12 steps a second, all fainter on the face; no tracking tear, no flicker,
   the noise still with reduced motion.
+- **Pixel art** ([`pixel.ts`](../../src/styles/pixel.ts), owyn-wkk.89): blocks on a screen grid, half the size on the face and a
+  quarter at the eyes and mouth, six levels a channel with ordered dithering.
 
 ## Catalogue
 

@@ -81,6 +81,13 @@
       "phrases": ["vhs", "vhs style", "make it vhs", "old tv", "crt", "retro tv", "video tape", "eighties style", "make it the eighties"],
       "rooms": [],
       "moves": true
+    },
+    "pixel": {
+      "label": "Pixel art",
+      "line": "Eight bits of me.",
+      "phrases": ["pixel art", "pixel style", "make me pixels", "pixelate me", "8 bit", "eight bit", "video game style", "make it a video game"],
+      "rooms": [],
+      "moves": false
     }
   }
 }

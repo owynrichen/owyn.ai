@@ -4,6 +4,7 @@ import { STYLES } from '../../shared/styles';
 import type { Tier } from '../skin';
 import type { Level, StyleMask } from '../style-control';
 import { oil } from './oil';
+import { pixel } from './pixel';
 import { vhs } from './vhs';
 import { popart } from './popart';
 import { ink } from './ink';
@@ -45,6 +46,7 @@ const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer, tier: Tier) =
   ink,
   popart,
   vhs,
+  pixel,
 };
 
 export function createStyle(id: string, renderer: THREE.WebGLRenderer, tier: Tier): Promise<StylePass> {

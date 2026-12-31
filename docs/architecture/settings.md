@@ -34,7 +34,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `?styles=` | Style shaders | bool | off | reload | advanced | The feature switch for styles (the painted and filmed looks): off, there are none, by room, voice, menu or URL. On: ?styles=1. |
-| `?style=` | Style | `off` / `oil` / `oldmaster` / `silent` / `comic` / `sketch` / `watercolour` / `matrix` / `portrait` / `ink` / `popart` / `vhs` | auto | live | public | A painted or filmed look over the whole picture. Auto: the room's own (brushwork in the Rembrandt corner, old master in the royal portrait). Also "paint me like Rembrandt", "old master style", "normal style". |
+| `?style=` | Style | `off` / `oil` / `oldmaster` / `silent` / `comic` / `sketch` / `watercolour` / `matrix` / `portrait` / `ink` / `popart` / `vhs` / `pixel` | auto | live | public | A painted or filmed look over the whole picture. Auto: the room's own (brushwork in the Rembrandt corner, old master in the royal portrait). Also "paint me like Rembrandt", "old master style", "normal style". |
 | `?stylestrength=` | Style strength | number 0..1 (step 0.05) | auto | live | public | How much of the style is mixed over the picture. Auto: 1. |
 | `?oilbrush=` | Painted styles: brush strokes | number 0..1 (step 0.05) | auto | live | public | The strokes of the painted styles: 0 smooth, 1 broad and visible. Auto: the style's own (brushwork 1, old master 0). |
 | `?styleguard=` | Style frame guard | bool | on | live | advanced, debug-only | Gives a style up, a step at a time, where frames take too long. Off for measuring and screenshots. |

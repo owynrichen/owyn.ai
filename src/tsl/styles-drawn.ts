@@ -260,4 +260,21 @@ const vhs: Pass = (u, p) => {
   return faded(s.was(p), c, live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait, ink, popart, vhs };
+const pixel: Pass = (u, p) => {
+  const s = shared(u), frag = p.mul(s.size).toVar() as N;
+  const big = max(4, floor(s.size.y.div(100))).toVar() as N;
+  const mid = floor(frag.div(big)).add(0.5).mul(big).div(s.size).toVar() as N;
+  const size = s.featureMask(mid).greaterThan(0.3).select(max(2, floor(big.div(4))), s.faceMask(mid).greaterThan(0.4).select(max(2, floor(big.div(2))), big)).toVar() as N;
+  const cell = floor(frag.div(size)).toVar() as N;
+  let c = (s.picture(cell.add(0.5).mul(size).div(s.size)).pow(vec3(0.9)) as N).toVar() as N;
+  c = mix(vec3(luma(c)), c, 1.25) as N;
+  const bayer2 = (a: N) => {
+    const f = floor(a).toVar() as N;
+    return fract(f.x.mul(0.5).add(f.y.mul(f.y).mul(0.75))) as N;
+  };
+  const dither = bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell)).sub(0.47) as N;
+  c = floor(c.mul(6).add(0.5).add(dither.mul(0.8))).div(6) as N;
+  return faded(s.was(p), c, live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix, portrait, ink, popart, vhs, pixel };
