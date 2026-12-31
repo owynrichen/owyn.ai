@@ -175,6 +175,7 @@ data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CRE
 | [docs/architecture/kiosk.md](docs/architecture/kiosk.md) | Installation kiosk design |
 | [docs/architecture/local-engines.md](docs/architecture/local-engines.md) | Options for running STT, LLM and TTS locally |
 | [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Describing the people in one approved picture (on the web), and recognising those who signed up at the installation |
+| [docs/architecture/style-shaders.md](docs/architecture/style-shaders.md) | Proposed painterly and other styles over the picture: catalogue, pipeline, voice, phases |
 | [docs/art/pipeline.md](docs/art/pipeline.md) | Photos and scan to web head |
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
 | [docs/art/realism-checks.md](docs/art/realism-checks.md) | What each realism check measures, in plain words |

@@ -1,6 +1,6 @@
 # Credits and sources
 
-Last reviewed: 2026-12-30
+Last reviewed: 2026-12-31
 
 Everything owyn.ai was built from that someone else made, whether or not its licence asks for credit. What isn't listed
 (the session server, the page, the head and body work, the garments, room geometry, the plane) was made for owyn.ai,
@@ -183,6 +183,21 @@ Looked at or read while building. No pixels, files or code from these are in the
   [Clothing Tool](https://dev.epicgames.com/documentation/unreal-engine/clothing-tool-in-unreal-engine) documentation. Compared, not used: three.js's
   [compute cloth example](https://threejs.org/examples/webgpu_compute_cloth.html) (MIT), [Rapier](https://rapier.rs) (Apache-2.0),
   [Jolt](https://github.com/jrouwe/JoltPhysics.js) (MIT), [ammo.js](https://github.com/kripken/ammo.js) (zlib).
+- **Style shaders** (proposed, not built; [spec](architecture/style-shaders.md#references-and-licences), with licences):
+  anisotropic Kuwahara filtering by [Kyprianidis, Kang and Döllner](https://www.kyprianidis.com/p/pg2009/) (2009; their
+  GPL-3.0 code not used) and [with Semmo](https://www.kyprianidis.com/p/tpcg2010/) (2010); Maxime Heckel's
+  [On Crafting Painterly Shaders](https://blog.maximeheckel.com/posts/on-crafting-painterly-shaders/); the
+  [react-postprocessing Kuwahara effect](https://github.com/pmndrs/react-postprocessing) (MIT) and
+  [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing) (Zlib), compared;
+  [Bousseau et al.](https://artis.inrialpes.fr/Publications/2006/BKTS06/watercolor.pdf) on watercolour (2006);
+  [XDoG](https://www.kyprianidis.com/p/cag2012/) (Winnemöller, Kyprianidis, Olsen, 2012);
+  [real-time hatching](https://hhoppe.com/proj/hatching/) (Praun et al., 2001); Lake et al. on stylised real-time
+  rendering (2000); Hertzmann's painterly strokes (1998); Haeberli's *Paint by Numbers* (1990); Secord's stippling (2002);
+  Worley's cellular noise (1996); Bayer's ordered dithering (1973).
+- **Review references** (on the share only, not in git): public-domain paintings and prints from
+  [The Met Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) (CC0): Rembrandt,
+  *Self-Portrait* (1660); Van Gogh, *Self-Portrait with a Straw Hat*; Seurat, study for *La Grande Jatte*; Hokusai,
+  *The Great Wave*.
 - **Published methods**, implemented here from the descriptions: hair shading after Kajiya and Kay (1989), Marschner et
   al. (2003) and Karis (2016); pre-integrated skin after Penner (2011) with d'Eon and Luebke's skin profile; the One Euro
   filter (Casiez et al., 2012).
