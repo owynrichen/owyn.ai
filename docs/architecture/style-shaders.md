@@ -103,6 +103,9 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
 - **Charcoal** ([`sketch.ts`](../../src/styles/sketch.ts)): lines from a difference of two blurs (after XDoG), tone as two
   layers of hatching stretched from fixed noise, on warm paper; hatching is sparse on the lit side and the eyes and lips
   keep their own tones. The rooms' darkness is lifted so it reads as a drawing.
+- **Watercolour** ([`water.ts`](../../src/styles/water.ts)): the oil filter with a broad brush for washes, their borders
+  wandering on screen-fixed noise (hardly on the face), darker edges, uneven pigment and granulation, paper, and bare
+  paper at the borders of the picture.
 
 ## Catalogue
 

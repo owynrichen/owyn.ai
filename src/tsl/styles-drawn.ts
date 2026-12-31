@@ -68,4 +68,39 @@ const sketch: Pass = (u, p, { SOFT }) => {
   return faded(s.was(p), mix(paper, vec3(0.13, 0.12, 0.12), clamp(ink.add(tooth.mul(0.3).mul(ink)), 0, 1)), live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic, sketch };
+const water: Pass = (u, p, { PAINTED }) => {
+  const s = shared(u), at = p.mul(s.size) as N;
+  const face = s.faceMask(p).toVar() as N, eyes = s.featureMask(p).toVar() as N;
+  const original = s.picture(p).toVar() as N;
+  const unit = max(1, s.size.y.div(800)).toVar() as N;
+  const px = at.div(unit).toVar() as N;
+  const noise = (q: N) => made(u.tNoise!, q) as N;
+  let c = original, edge = float(0) as N;
+  if (PAINTED) {
+    const wander = noise(px.div(2200)).rg.sub(0.5).add(noise(px.div(700)).ba.sub(0.5).mul(0.35)) as N;
+    const to = p.add(wander.mul(9).mul(unit).div(s.size).mul(float(1).sub(face.mul(0.85))).mul(float(1).sub(eyes))).toVar() as N;
+    c = drawn(u.tPaint!, to).rgb;
+    const t = unit.mul(2.5).div(s.size).toVar() as N;
+    const at2 = (d: N) => luma(drawn(u.tPaint!, d).rgb) as N;
+    const gx = at2(to.add(vec2(t.x, 0))).sub(at2(to.sub(vec2(t.x, 0)))) as N;
+    const gy = at2(to.add(vec2(0, t.y))).sub(at2(to.sub(vec2(0, t.y)))) as N;
+    edge = smoothstep(0.03, 0.28, length(vec2(gx, gy))).mul(float(1).sub(face.mul(0.6))).toVar() as N;
+    c = mix(c, original, max(eyes.mul(0.75), face.mul(0.2))) as N;
+  }
+  c = (clamp(c, 0, 1) as N).pow(vec3(float(0.8).sub(face.mul(0.08)))).toVar() as N;
+  c = mix(vec3(luma(c)), c, 1.18) as N;
+  c = float(1).sub(c.oneMinus().mul(float(0.9).sub(face.mul(0.08)).add(eyes.mul(0.1)))).toVar() as N;
+  const pool = noise(px.div(6500).add(0.37)).r.sub(0.5) as N;
+  const grain = noise(px.div(200)).g.sub(0.5).toVar() as N;
+  const density = pool.mul(1.5).add(grain.mul(0.7)).mul(float(1).sub(face.mul(0.6))).add(edge.mul(1.6)).mul(float(1).sub(eyes)) as N;
+  c = c.sub(c.sub(c.mul(c)).mul(density)) as N;
+  c = c.mul(float(1).sub(edge.mul(0.22).mul(float(1).sub(eyes))));
+  const tooth = noise(px.div(330).add(0.11)).b.sub(0.5) as N;
+  const paper = vec3(0.96, 0.945, 0.9).add(tooth.mul(0.07)).toVar() as N;
+  c = c.mul(paper.add(0.02));
+  const border = length(p.sub(0.5).mul(vec2(1.15, 1))).add(noise(px.div(3500).add(0.71)).a.sub(0.5).mul(0.22)).add(grain.mul(0.05)) as N;
+  c = mix(c, paper, smoothstep(0.47, 0.6, border).mul(float(1).sub(face))) as N;
+  return faded(s.was(p), c, live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch, water };

@@ -39,6 +39,13 @@
       "phrases": ["sketch me", "charcoal drawing", "charcoal sketch", "pencil sketch", "pencil drawing", "draw me", "draw me in charcoal", "make it a sketch", "make it a drawing"],
       "rooms": [],
       "moves": false
+    },
+    "watercolour": {
+      "label": "Watercolour",
+      "line": "Watercolour it is. Mind the wet paint.",
+      "phrases": ["paint me in watercolour", "paint me in watercolor", "watercolour", "watercolor", "watercolour painting", "watercolor painting", "watercolour style", "watercolor style", "make it a watercolour", "make it a watercolor"],
+      "rooms": [],
+      "moves": false
     }
   }
 }
