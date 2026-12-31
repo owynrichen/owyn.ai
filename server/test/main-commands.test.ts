@@ -66,17 +66,44 @@ describe('voice commands', () => {
     expect(fakes.llmCalls).toHaveLength(0);
   });
 
-  it('tells the reply LLM exactly which commands work here', async () => {
+  it('answers "help" itself with a fixed summary of what works here, and says which to show', async () => {
     const fakes = createFakes();
     s = await startServer({}, fakes);
-    await (await s.session(DEVICE)).turn('What can you do?');
-    await (await s.session()).turn('What commands do you know?');
-    const system = fakes.llmCalls.map((m) => m[0]!.content);
-    expect(system[0]).toContain('turn on your camera');
-    expect(system[0]).toContain('show controls');
-    expect(system[0]).not.toContain('what do you see');
-    expect(system[1]).not.toContain('camera');
-    expect(system[1]).toContain('show controls');
+    const full = await s.session({ device: { camera: true, scenes: true, mirror: true } });
+    const got = await full.turn('Help me!');
+    const list = got.flatMap((m) => (m.type === 'ui.command' && m.command === 'help' ? [m.help!] : []))[0]!;
+    expect(list).toEqual(expect.arrayContaining(['wear', 'hair', 'room', 'horn', 'camera_on', 'help']));
+    expect(said(got)).toContain('put on the suit');
+    const bare = await (await s.session()).turn('What commands can I ask you to do?');
+    expect(said(bare)).not.toMatch(/camera|hangar|hair/);
+    expect(fakes.llmCalls).toHaveLength(0);
+  });
+
+  it('leaves someone who sounds upset to the model, not a list of tricks', async () => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    const c = await s.session(DEVICE);
+    await c.turn('I want to hurt myself');
+    expect(command(await c.turn('help me'))).toEqual([]);
+    expect(fakes.llmCalls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the hair and beard levels, from what the page reports and what was asked', async () => {
+    const fakes = createFakes();
+    s = await startServer({ TURNS_PER_MINUTE: '30' }, fakes);
+    const c = await s.session({ device: { scenes: true } });
+    const change = (got: ServerMessage[]) => got.flatMap((m) => (m.type === 'ui.command' ? [m.change] : []))[0];
+    expect(change(await c.turn('grow your hair'))).toEqual({ hair: 1 });
+    expect(change(await c.turn('grow your hair'))).toEqual({ hair: 2 });
+    c.send({ type: 'scene', outfit: 'suit', hair: 99, beard: -1 });
+    const full = await c.turn('grow your hair');
+    expect(change(full)).toBeUndefined();
+    expect(said(full)).toBe(COMMAND_LINES.hairMax);
+    expect(change(await c.turn('trim your beard'))).toEqual({ beard: -2 });
+    expect(change(await c.turn('next outfit'))).toEqual({ wear: { outfit: 'suit-open' } });
+    expect(change(await c.turn('back to normal'))).toEqual({ reset: true });
+    expect(change(await c.turn('grow your hair'))).toEqual({ hair: 1 });
+    expect(fakes.llmCalls).toHaveLength(0);
   });
 
   it('sends no camera command to a client that did not say it has one', async () => {
@@ -121,8 +148,8 @@ describe('voice commands', () => {
     state(c, true, true);
     expect(command(await c.turn('look at me'))).toEqual(['eye_contact']);
     expect((await c.turn('take a look')).map((m) => m.type)).toContain('vision.request');
-    await c.turn('what can you do');
-    expect(fakes.llmCalls.at(-1)![0]!.content).toContain('what do you see');
+    const help = await c.turn('what can you do');
+    expect(help.flatMap((m) => (m.type === 'ui.command' ? [m.help] : []))[0]).toContain('look');
   });
 });
 
@@ -162,29 +189,27 @@ describe('rooms and outfits by voice', () => {
     expect(c.messages.filter((m) => m.type === 'reply.text.done')).toHaveLength(3);
   });
 
-  it('tells help about them, and leaves a client without scenes to ordinary talk', async () => {
+  it('lists them for help, and leaves a client without scenes to ordinary talk', async () => {
     const fakes = createFakes();
     s = await startServer({}, fakes);
-    await (await s.session(scenes)).turn('what can you do');
-    expect(fakes.llmCalls[0]![0]!.content).toContain('take me to the hangar');
+    expect(said(await (await s.session(scenes)).turn('what can you do'))).toContain('take me to the hangar');
     const got = await (await s.session()).turn('take me to the hangar');
     expect(change(got)).toEqual([]);
-    expect(fakes.llmCalls).toHaveLength(2);
-    expect(fakes.llmCalls[1]![0]!.content).not.toContain('Off to the');
+    expect(fakes.llmCalls).toHaveLength(1);
+    expect(fakes.llmCalls[0]![0]!.content).not.toContain('Off to the');
   });
 
   it.each([false, true])('kiosk scenes=%s controls help and both commands', async (enabled) => {
     const fakes = createFakes();
     s = await startServer({}, fakes);
     const c = await s.session({ device: { kiosk: true, scenes: enabled } });
-    await c.turn('what can you do');
-    const note = fakes.llmCalls[0]![0]!.content;
+    const note = said(await c.turn('what can you do'))!;
     for (const phrase of ['take me to the hangar', 'put on the suit']) {
       expect(note.includes(phrase)).toBe(enabled);
       const got = await c.turn(phrase);
-      expect(change(got).length).toBe(enabled ? 1 : 0);
+      expect(change(got).filter(Boolean).length).toBe(enabled ? 1 : 0);
     }
-    expect(fakes.llmCalls).toHaveLength(enabled ? 1 : 3);
+    expect(fakes.llmCalls).toHaveLength(enabled ? 0 : 2);
   });
 });
 

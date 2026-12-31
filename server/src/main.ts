@@ -21,7 +21,7 @@ import { createEngine, createFallbackTTS, createLLM, createSTT, createStreamingS
 import { FailoverTTS } from './engines/failover-tts.ts';
 import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
-import { COMMAND_LINES, helpNote, matchIntent, type CommandContext } from '../../shared/command-registry.ts';
+import { availableCommands, COMMAND_LINES, matchIntent, spokenHelp, type CommandContext } from '../../shared/command-registry.ts';
 import { matchScene } from '../../shared/scene-commands.ts';
 import { matchMemory } from '../../shared/remember.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
@@ -871,7 +871,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   const asksToLook = (text: string) => (canLook ? lookRequest(text) : null);
   const commandContext = (): CommandContext => ({ ...device, vision: canLook, reports: reportAccess() === 'on' });
   const intentOf = (text: string) => matchIntent(text, commandContext());
-  const sceneOf = (text: string) => (device.scenes ? matchScene(text, around.outfit) : null);
+  const sceneOf = (text: string) => (device.scenes ? matchScene(text, around) : null);
   const memoryOf = (text: string) => (device.remember && !device.kiosk ? matchMemory(text) : null);
 
   /** a problem told to him (server/src/reports/spoken.ts); like the form, never on a kiosk */
@@ -1139,11 +1139,16 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         if (!text) return { reply: '', skip: true };
       }
       const wants = asksToLook(text);
-      const intent = intentOf(text);
+      // someone upset who says "help me" gets an answer, not a list of tricks
+      let intent = intentOf(text);
+      if (intent === 'help' && (distressed || estimateMood(text) === 'distressed')) intent = null;
       // "can you see me" with the camera already on asks for a look, where that works
       if (intent && !(intent === 'camera_on' && cameraState.on && wants)) {
         console.log(`session ${sessionId.slice(0, 8)} command ${intent}`);
-        if (intent === 'help') return answer({ notes: helpNote(commandContext()) });
+        if (intent === 'help') {
+          send({ type: 'ui.command', command: 'help', help: availableCommands(commandContext()).map((c) => c.id) });
+          return answer({ say: spokenHelp(commandContext()) });
+        }
         if (intent === 'eye_contact') {
           calibrationUntil = performance.now() + CALIBRATION_MS;
           send({ type: 'ui.command', command: 'eye_contact' });
@@ -1183,9 +1188,12 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (scene) {
         console.log(`session ${sessionId.slice(0, 8)} command ${scene.id}`);
         if (scene.change) {
-          if (scene.change.room) sceneUntil = performance.now() + SCENE_MS;
+          if (scene.change.room || scene.change.reset) sceneUntil = performance.now() + SCENE_MS;
           // his line about it is already said that way; the page reports it again
           if (scene.change.drunk !== undefined) around = { ...around, drunk: scene.change.drunk };
+          // so a second "grow your hair" counts from here before the page has reported
+          const { hair, beard, reset, wear } = scene.change;
+          around = { ...around, ...(hair !== undefined ? { hair } : {}), ...(beard !== undefined ? { beard } : {}), ...(wear?.outfit ? { outfit: wear.outfit } : {}), ...(reset ? { hair: 0, beard: 0, drunk: false } : {}) };
           send({ type: 'ui.command', command: 'scene', change: scene.change });
         }
         return answer({ say: scene.say });
@@ -1234,7 +1242,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       }
       return answer({ say: outcome === 'unsafe' || outcome === 'check_failed' ? LINES.unsafe : LINES.failed });
     }
-    function answer(fixed: { say?: string; data?: string; notes?: string } = {}) {
+    function answer(fixed: { say?: string; data?: string } = {}) {
       const turnVoice = failover?.forTurn({
         preferFallback: state !== 'normal',
         onFallback: (reason) => {
@@ -1247,12 +1255,11 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       const calm = !distressed && estimateMood(text) !== 'distressed';
       let base = where && calm ? withNotes(persona_, where) : persona_;
       // how to mark a joke, only while the page wants to honk at them
-      if (around.jokes && sceneNotes?.jokes && calm && !fixed.say && !fixed.data && !fixed.notes) base = withNotes(base, sceneNotes.jokes);
+      if (around.jokes && sceneNotes?.jokes && calm && !fixed.say && !fixed.data) base = withNotes(base, sceneNotes.jokes);
       // drunk mode: never for someone upset, also when that only shows while he is answering
       const tipsy = () => !!around.drunk && calm && !distressed && !SERIOUS.includes(mood);
       let prompt = base;
       if (fixed.data) prompt = withNotes(base, visionPrompts!.answer);
-      else if (fixed.notes) prompt = withNotes(base, fixed.notes);
       else if (config.tone.enabled && text && !fixed.say) {
         mood = estimateMood(text);
         const lines = toneNote(tone, mood, lastMood, distressed);
@@ -1296,7 +1303,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
           say: fixed.say,
           data: fixed.data,
           stage: drinking ? sceneNotes?.drunkNow || undefined : undefined,
-          knowledge: fixed.say || fixed.data || fixed.notes ? undefined : recall(text, ctl.signal, tmeter),
+          knowledge: fixed.say || fixed.data ? undefined : recall(text, ctl.signal, tmeter),
           voiceSettings: toneVoice || around.drunk
             ? async () => {
                 if (refined) await Promise.race([refined, new Promise((r) => setTimeout(r, config.tone.waitMs).unref())]);
@@ -1307,7 +1314,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
             : undefined,
           tools:
             // none for a look: words in a picture can't start a search
-            tools && toolSession && !fixed.data && !fixed.notes
+            tools && toolSession && !fixed.data
               ? tools.forTurn(toolSession, {
                   onStart: (tool) => {
                     toolsUsed.push(tool);

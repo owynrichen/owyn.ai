@@ -426,7 +426,8 @@ The commands he responds to beyond conversation are one file, [`config/commands.
 id, phrases, what it does, `requires` (`camera` = the device has a camera API, `vision` = "what do you see?" works,
 `mirror` = it can copy the visitor's face, `reports` = problems can be told to him, `remember` = the browser can keep a name, `kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
 ([session-protocol.md](session-protocol.md#voice-commands)) and for About's "Voice commands" list, which shows only what
-works on this device.
+works on this device. "Help" answers with a spoken summary and the list on screen, and the changes to his looks, room
+and tricks are catalogued in [voice-commands.md](voice-commands.md).
 
 - **Eye contact** ("look at me", "make eye contact", "look me in the eyes"): the camera comes on as below if needed,
   then he calibrates ([Calibration by voice](#camera-look-at-srccamera)). On a kiosk without `?kioskcal=1`, "look at me" only turns the camera on.
@@ -440,7 +441,10 @@ works on this device.
 - **Remember me** ("remember me, I'm Sam", "forget me"): [below](#remember-me). Not on the kiosk.
 - **Report a problem** ("report a bug"): the steps are the server's ([by voice](problem-reports.md#by-voice)). The page sends its technical details
   when one starts, and opens the form with the text in it when asked (`reportStatus` in `src/App.ts`).
-- **Rooms** ("take me to the hangar", "let's go to the study", "under the bridge", "back to normal", "back to plain")
+- **Help** ("help", "what can I say?"): [voice-commands.md](voice-commands.md#help).
+- **Looks and tricks** (hair, beard, horn, clown paint, wind, framing, faces, "back to normal"):
+  [the catalogue](voice-commands.md#catalogue); `src/voice-looks.ts` holds them for the page view.
+- **Rooms** ("take me to the hangar", "let's go to the study", "next room", "under the bridge", "back to plain")
   and **what he wears** ("put on the suit", "dress as a clown", "take off the tie", "put your sunglasses on"), see
   below.
 
@@ -478,7 +482,8 @@ it is) and reports the new scene and outfit, so his manner follows
 ([outfit and scene](session-protocol.md#outfit-and-scene)). A new room brings its own clothes; clothes asked for by
 voice last until the next room change and are never saved. A choice made in the settings or the URL still wins. If a
 room doesn't load, the old scene and clothes come back and he says so (`scene.failed`). Every quality tier gets every
-room. On the kiosk this is off by default; `?kioskscenes=1` opts in (or enable it in settings). When off, help and
+room. "Back to normal" restores the room he was in before the first one asked for, and drops every change asked for by
+voice. On the kiosk this is off by default; `?kioskscenes=1` opts in (or enable it in settings). When off, help and
 About omit these commands. A kiosk change lasts until the page reloads. Ordinary web visitors can still use them.
 
 ## Settings (`src/settings/`)

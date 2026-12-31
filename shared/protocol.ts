@@ -49,9 +49,24 @@ export type VisionCancelReason = (typeof VISION_CANCEL_REASONS)[number];
 
 /**
  * A change asked for by voice. `room`: an id in config/rooms.json, or `default` / `plain` (no room); it brings the
- * room's own clothes. `wear`: ids in config/wardrobe.json, over the room's own for this visit.
+ * room's own clothes. `wear`: ids in config/wardrobe.json, over the room's own for this visit. The rest is additive
+ * and also lasts for the page view: `hair` / `beard` a length level (0 = as set; shared/looks.ts), `honk` the joke horn
+ * on or off, or once now, `paint` clown face paint, `wind` a preset, `framing` one step wider (1) or closer (-1) or a
+ * framing, `face` an expression id, `reset` undoes all of these and what came before.
  */
-export type SceneChange = { room?: string; wear?: Partial<Record<'outfit' | 'hat' | 'glasses' | 'wig', string>>; drunk?: boolean };
+export type SceneChange = {
+  room?: string;
+  wear?: Partial<Record<'outfit' | 'hat' | 'glasses' | 'wig', string>>;
+  drunk?: boolean;
+  hair?: number;
+  beard?: number;
+  honk?: boolean | 'now';
+  paint?: boolean;
+  wind?: 'fan' | 'off';
+  framing?: 1 | -1 | 'full';
+  face?: string;
+  reset?: boolean;
+};
 
 export const CALIBRATION_RESULTS = ['ok', 'no_face', 'unsteady', 'kept'] as const;
 export type CalibrationResult = (typeof CALIBRATION_RESULTS)[number];
@@ -98,7 +113,7 @@ export type ClientMessage =
    * digits, `-` and `_`, max 40). Sent once the session is ready and when either changes; each message replaces the last, and
    * an absent id means unknown. The server may adjust his manner to them; ids it doesn't know do nothing.
    */
-  | { type: 'scene'; outfit?: string; scene?: string; jokes?: boolean; drunk?: boolean }
+  | { type: 'scene'; outfit?: string; scene?: string; jokes?: boolean; drunk?: boolean; hair?: number; beard?: number }
   /** additive: the room asked for by `ui.command scene` couldn't be shown; he says so. Sent at most once per request */
   | { type: 'scene.failed' }
   /**
@@ -192,11 +207,12 @@ export type ServerMessage =
    * on if needed, calibrates once he has said it, and answers `calibration.result`.
    * `mirror_on` / `mirror_off` (only to a `device.mirror` client, additive): copy the visitor's face, on the device
    * (the client turns the camera on if needed), or stop; a spoken line follows.
-   * `scene` (only to a `device.scenes` client, with `change`): switch the room or clothes; a spoken line follows.
+   * `scene` (only to a `device.scenes` client, with `change`): switch the room, his looks or tricks; a spoken line follows.
+   * `help`, additive: show the commands whose ids are in `help` (config/commands.json); his spoken summary follows.
    * `remember_me` (only to a `device.remember` client, with `name`) / `forget_me`, additive: keep the name in this
    * browser, or remove it; a spoken line follows.
    */
-  | { type: 'ui.command'; command: UiCommand; change?: SceneChange; name?: string }
+  | { type: 'ui.command'; command: UiCommand; change?: SceneChange; name?: string; help?: string[] }
   /**
    * additive: a problem report told to Owyn. `open`: a draft was started, send `report.context`. `form` (only to a
    * `device.report` client): open the page's form with `text`, the visitor's own words or his summary, in it.
@@ -283,7 +299,7 @@ export type VoiceTuning = {
   serverEndpoint?: boolean;
 };
 
-export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene' | 'mirror_on' | 'mirror_off' | 'remember_me' | 'forget_me';
+export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene' | 'mirror_on' | 'mirror_off' | 'remember_me' | 'forget_me' | 'help';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

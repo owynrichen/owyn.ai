@@ -44,6 +44,7 @@ export function renderShell(root: HTMLElement) {
       <div class="row">
         <button id="ptt-btn" class="ptt" hidden>Hold to talk</button>
         <button id="stop-btn">Stop</button>
+        <button id="help-btn" type="button">What can I say?</button>
       </div>
       <div class="row" data-pictures="on" hidden>
         <button id="look-btn" type="button" aria-describedby="look-hint">Show Owyn</button>
@@ -156,6 +157,7 @@ export function renderShell(root: HTMLElement) {
     askBtn: $<HTMLButtonElement>('ask-btn'),
     pttBtn: $<HTMLButtonElement>('ptt-btn'),
     stopBtn: $<HTMLButtonElement>('stop-btn'),
+    helpBtn: $<HTMLButtonElement>('help-btn'),
     lookBtn: $<HTMLButtonElement>('look-btn'),
     modeSelect: $<HTMLSelectElement>('mode-select'),
     captionsToggle: $<HTMLInputElement>('captions-toggle'),

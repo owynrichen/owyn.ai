@@ -1,5 +1,4 @@
 {
-  "helpNote": "The visitor asked what you can do. Besides ordinary conversation, the list below is every voice command that works on their device right now. Tell them briefly, in your own voice, in two or three short spoken sentences, quoting a short phrase for each. Do not mention or promise any other command or ability.",
   "lines": {
     "cameraStarting": "Sure, turning my camera on.",
     "cameraTap": "Sure. Tap the Allow camera button and I'll have you in view.",
@@ -17,7 +16,6 @@
     "calibrate_kept": "That reading looked off, so I'm keeping what I had.",
     "room": "Off to the {name}.",
     "roomPlain": "Back to the plain backdrop.",
-    "roomDefault": "Back to normal.",
     "wear": "Sure, {name} it is.",
     "takeOff": "Done.",
     "noTie": "I'm not wearing a tie.",
@@ -45,7 +43,30 @@
     "rememberOk": "Okay, {name}. This browser will keep your name for a year. Say forget me to remove it.",
     "rememberAsk": "Sure. Say: remember me, I'm, and then your first name.",
     "rememberUnsafe": "I'd rather not keep that one.",
-    "forgotten": "Done. This browser doesn't have your name now."
+    "forgotten": "Done. This browser doesn't have your name now.",
+    "nextOutfit": "New look: {name}.",
+    "hairLonger": "Longer it is.",
+    "hairShorter": "A little trim. There we go.",
+    "hairMax": "That's as long as it gets.",
+    "hairMin": "Any shorter and I'd be bald.",
+    "hairReset": "My usual hair again.",
+    "beardLonger": "Let it grow.",
+    "beardShorter": "Trimmed.",
+    "beardShave": "Just stubble. Brisk.",
+    "beardMax": "That's all the beard I've got.",
+    "beardMin": "I'm down to stubble already.",
+    "beardReset": "My usual beard again.",
+    "hornOn": "Horn's on. You asked for it.",
+    "hornOff": "Horn's off.",
+    "honk": "Honk.",
+    "paintOn": "Clown face on. No judging.",
+    "paintOff": "All washed off.",
+    "windOn": "Cue the wind machine.",
+    "windOff": "Calm again.",
+    "zoom": "Sure.",
+    "face": "Like this?",
+    "resetAll": "Back to normal.",
+    "roomDefault": "Back to the usual room."
   },
   "scenes": {
     "drink": ["have a drink", "have a beer", "have a cocktail", "get drunk", "get tipsy", "act drunk", "drunk mode", "drunk mode on"],
@@ -62,7 +83,7 @@
       "royal": { "name": "royal portrait", "names": ["royal portrait", "royal", "royal room", "throne room"], "bare": ["royal portrait"] },
       "circus": { "names": ["circus", "big top"], "bare": ["the circus"] }
     },
-    "default": ["back to normal", "go back to normal", "go back to the normal room", "back to the normal room", "normal room"],
+    "default": ["go back to the normal room", "back to the normal room", "normal room", "default room", "leave the room"],
     "plain": ["back to plain", "go back to plain", "plain background", "plain backdrop", "plain room", "switch to plain", "go plain"],
     "wear": {
       "outfit:tshirt": { "name": "the T-shirt", "names": ["t shirt", "tshirt", "tee shirt"] },
@@ -83,105 +104,231 @@
       "wig:clown-blue": { "name": "the blue wig", "names": ["blue wig", "blue clown wig"] },
       "wig:clown-green": { "name": "the green wig", "names": ["green wig", "green clown wig"] }
     },
-    "off": { "tie": "outfit", "jacket": "outfit", "coat": "outfit", "suit": "outfit", "costume": "outfit", "hat": "hat", "wig": "wig", "glasses": "glasses" }
+    "off": { "tie": "outfit", "jacket": "outfit", "coat": "outfit", "suit": "outfit", "costume": "outfit", "hat": "hat", "wig": "wig", "glasses": "glasses" },
+    "nextOutfit": ["next outfit", "another outfit", "change outfit", "change outfits", "change clothes", "change your clothes", "change your outfit", "try another outfit", "something else to wear", "wear something else", "put on something else"],
+    "surprise": ["surprise me", "surprise me with outfit", "random outfit", "pick outfit", "wear something fun", "put on something fun"],
+    "nextRoom": ["next room", "another room", "change room", "change rooms", "change location", "change the location", "change scene", "somewhere else", "go somewhere else", "take me somewhere else", "take me somewhere new", "change the scenery"],
+    "fun": [
+      { "id": "hair", "change": { "hair": 1 }, "line": "hairLonger", "phrases": ["grow your hair", "grow hair", "longer hair", "grow it out", "grow your hair out", "grow your hair longer", "make your hair longer", "more hair", "let your hair grow"] },
+      { "id": "hair", "change": { "hair": -1 }, "line": "hairShorter", "phrases": ["trim your hair", "shorter hair", "cut your hair", "make your hair shorter", "haircut", "get a haircut", "have a haircut", "you need a haircut", "give yourself a haircut", "less hair", "trim hair"] },
+      { "id": "reset", "change": { "hair": 0 }, "line": "hairReset", "phrases": ["reset your hair", "reset hair", "normal hair", "your normal hair", "your usual hair", "put your hair back", "hair back to normal"] },
+      { "id": "beard", "change": { "beard": 1 }, "line": "beardLonger", "phrases": ["grow your beard", "grow beard", "longer beard", "grow your beard out", "make your beard longer", "more beard", "let your beard grow", "bigger beard"] },
+      { "id": "beard", "change": { "beard": -1 }, "line": "beardShorter", "phrases": ["trim your beard", "trim beard", "shorter beard", "make your beard shorter", "cut your beard", "less beard"] },
+      { "id": "beard", "change": { "beard": "min" }, "line": "beardShave", "phrases": ["shave", "shave your beard", "shave it off", "shave off your beard", "lose the beard", "get a shave", "have a shave"] },
+      { "id": "reset", "change": { "beard": 0 }, "line": "beardReset", "phrases": ["reset your beard", "reset beard", "normal beard", "your normal beard", "your usual beard", "put your beard back", "beard back to normal"] },
+      { "id": "horn", "change": { "honk": true }, "line": "hornOn", "phrases": ["horn on", "turn on the horn", "turn the horn on", "joke horn on", "turn on the joke horn", "enable the horn", "honk at your jokes", "use the horn"] },
+      { "id": "horn", "change": { "honk": false }, "line": "hornOff", "phrases": ["horn off", "turn off the horn", "turn the horn off", "joke horn off", "turn off the joke horn", "disable the horn", "stop honking", "no more honking", "stop the horn"] },
+      { "id": "horn", "change": { "honk": "now" }, "line": "honk", "phrases": ["honk", "honk your horn", "honk the horn", "blow your horn"] },
+      { "id": "paint", "change": { "paint": true }, "line": "paintOn", "phrases": ["clown face", "face paint on", "put on clown face", "put on face paint", "paint your face", "add face paint"] },
+      { "id": "paint", "change": { "paint": false }, "line": "paintOff", "phrases": ["wash your face", "face paint off", "take off the face paint", "take off the clown face", "remove the face paint", "clean your face"] },
+      { "id": "wind", "change": { "wind": "fan" }, "line": "windOn", "phrases": ["turn on the fan", "turn the fan on", "fan on", "wind on", "turn on the wind", "wind machine", "make it windy", "cue the wind"] },
+      { "id": "wind", "change": { "wind": "off" }, "line": "windOff", "phrases": ["turn off the fan", "turn the fan off", "fan off", "wind off", "turn off the wind", "stop the wind", "stop the fan", "no more wind"] },
+      { "id": "framing", "change": { "framing": 1 }, "line": "zoom", "phrases": ["zoom out", "step back", "move back", "back up", "see more of you"] },
+      { "id": "framing", "change": { "framing": -1 }, "line": "zoom", "phrases": ["zoom in", "come closer", "move closer", "closer", "get closer"] },
+      { "id": "framing", "change": { "framing": "full" }, "line": "zoom", "phrases": ["show me your whole body", "show your whole body", "show me all of you", "stand up", "full body", "head to toe"] },
+      { "id": "face", "change": { "face": "grin" }, "line": "face", "phrases": ["smile", "give me a smile", "smile for me", "big smile"] },
+      { "id": "face", "change": { "face": "surprised" }, "line": "face", "phrases": ["look surprised", "act surprised", "make a funny face", "make a face"] },
+      { "id": "reset", "change": { "reset": true }, "line": "resetAll", "phrases": ["back to normal", "go back to normal", "reset everything", "reset it all", "reset", "reset yourself", "undo everything", "be yourself again"] }
+    ]
   },
   "commands": [
     {
-      "id": "eye_contact",
-      "phrases": ["look at me", "make eye contact", "look me in the eyes", "look me in the eye", "look into my eyes", "look in my eyes", "make eye contact with me"],
-      "description": "turns the camera on and lines his eyes up with yours",
-      "requires": ["eyeContact"]
+      "id": "wear",
+      "group": "looks",
+      "phrases": ["put on the suit", "take off the hat"],
+      "description": "suit, flight jacket, casual, doublet, clown outfit and more; hats, sunglasses and wigs on or off",
+      "requires": ["scenes"],
+      "spoken": "put on the suit"
     },
     {
-      "id": "camera_on",
-      "phrases": ["turn on your camera", "can you see me", "look at me", "turn your camera on", "switch on your camera", "switch your camera on", "enable your camera", "start your camera", "open your camera", "use your camera"],
-      "description": "turns the camera on, so he can look at you (faces are found on this device)",
-      "requires": ["camera"]
+      "id": "next_outfit",
+      "group": "looks",
+      "phrases": ["next outfit", "surprise me"],
+      "description": "the next outfit, or a random one",
+      "requires": ["scenes"]
     },
     {
-      "id": "camera_off",
-      "phrases": ["turn off the camera", "stop looking", "turn the camera off", "switch off the camera", "switch the camera off", "disable the camera", "stop the camera", "close the camera", "stop looking at me", "stop watching", "stop watching me", "dont look at me"],
-      "description": "turns the camera off",
-      "requires": ["camera", "notKiosk"]
+      "id": "hair",
+      "group": "looks",
+      "phrases": ["grow your hair", "trim your hair"],
+      "description": "longer or shorter, a step at a time",
+      "requires": ["scenes"],
+      "spoken": "grow your hair"
+    },
+    {
+      "id": "beard",
+      "group": "looks",
+      "phrases": ["grow your beard", "trim your beard", "shave"],
+      "description": "longer or shorter, a step at a time",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "paint",
+      "group": "looks",
+      "phrases": ["clown face", "wash your face"],
+      "description": "clown paint on or off",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "reset",
+      "group": "looks",
+      "phrases": ["back to normal", "reset your hair", "reset your beard"],
+      "description": "undoes the changes: look, room and tricks",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "room",
+      "group": "places",
+      "phrases": ["take me to the hangar", "next room"],
+      "description": "changes the room he's in: hangar, study, music studio, under the bridge, Rembrandt, royal portrait, circus",
+      "requires": ["scenes"],
+      "spoken": "take me to the hangar"
+    },
+    {
+      "id": "wind",
+      "group": "places",
+      "phrases": ["turn on the fan", "turn off the fan"],
+      "description": "a wind machine for his hair",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "framing",
+      "group": "places",
+      "phrases": ["zoom out", "zoom in"],
+      "description": "see more or less of him",
+      "requires": ["scenes"]
+    },
+    {
+      "id": "drink",
+      "group": "tricks",
+      "phrases": ["have a drink", "sober up"],
+      "description": "plays him tipsy, slurred speech and a sway, until told to sober up",
+      "requires": ["scenes"],
+      "spoken": "have a drink"
+    },
+    {
+      "id": "horn",
+      "group": "tricks",
+      "phrases": ["horn on", "horn off", "honk"],
+      "description": "a honk after his jokes, or one now",
+      "requires": ["scenes"],
+      "spoken": "turn on the horn"
+    },
+    {
+      "id": "face",
+      "group": "tricks",
+      "phrases": ["smile", "make a funny face"],
+      "description": "pulls a face for you",
+      "requires": ["scenes"]
     },
     {
       "id": "mirror_on",
+      "group": "tricks",
       "phrases": ["copy me", "mirror me", "copy my face", "copy my expressions", "copy my expression", "mimic me", "imitate me", "start copying me", "start mirroring me"],
       "description": "he copies your expression, as in a mirror (worked out on this device)",
       "requires": ["mirror"]
     },
     {
       "id": "mirror_off",
+      "group": "tricks",
       "phrases": ["stop copying", "stop copying me", "stop mirroring", "stop mirroring me", "stop mimicking me", "stop imitating me"],
       "description": "stops copying you",
       "requires": ["mirror"]
     },
     {
+      "id": "eye_contact",
+      "group": "site",
+      "phrases": ["look at me", "make eye contact", "look me in the eyes", "look me in the eye", "look into my eyes", "look in my eyes", "make eye contact with me"],
+      "description": "turns the camera on and lines his eyes up with yours",
+      "requires": ["eyeContact"],
+      "spoken": "look at me"
+    },
+    {
+      "id": "camera_on",
+      "group": "site",
+      "phrases": ["turn on your camera", "can you see me", "look at me", "turn your camera on", "switch on your camera", "switch your camera on", "enable your camera", "start your camera", "open your camera", "use your camera"],
+      "description": "turns the camera on, so he can look at you (faces are found on this device)",
+      "requires": ["camera"],
+      "spoken": "turn on your camera"
+    },
+    {
+      "id": "camera_off",
+      "group": "site",
+      "phrases": ["turn off the camera", "stop looking", "turn the camera off", "switch off the camera", "switch the camera off", "disable the camera", "stop the camera", "close the camera", "stop looking at me", "stop watching", "stop watching me", "dont look at me"],
+      "description": "turns the camera off",
+      "requires": ["camera", "notKiosk"]
+    },
+    {
       "id": "look",
+      "group": "site",
       "phrases": ["what do you see", "what am I wearing"],
       "description": "takes one picture, with every face covered, that you approve before it is sent",
       "requires": ["vision"]
     },
     {
-      "id": "room",
-      "phrases": ["take me to the hangar", "let's go to the study"],
-      "description": "changes the room he's in (hangar, study, music studio, under the bridge, Rembrandt, royal portrait and more; \"back to normal\" returns)",
-      "requires": ["scenes"]
-    },
-    {
-      "id": "wear",
-      "phrases": ["put on the suit", "take off the hat"],
-      "description": "changes what he wears (suit, flight jacket, clown outfit, hats, sunglasses, wigs)",
-      "requires": ["scenes"]
-    },
-    {
-      "id": "drink",
-      "phrases": ["have a drink", "sober up"],
-      "description": "plays him tipsy, slurred speech and a sway, until told to sober up",
-      "requires": ["scenes"]
-    },
-    {
       "id": "report",
+      "group": "site",
       "phrases": ["report a problem", "report a bug"],
       "description": "takes down a problem with the site, reads it back, and posts it publicly on GitHub only if you say yes",
-      "requires": ["reports"]
+      "requires": ["reports"],
+      "spoken": "report a problem"
     },
     {
       "id": "remember_me",
+      "group": "site",
       "phrases": ["remember me, I'm Sam"],
       "description": "keeps your name in this browser for a year, so he can greet you by it (nothing about your face or voice)",
       "requires": ["remember"]
     },
     {
       "id": "forget_me",
+      "group": "site",
       "phrases": ["forget me"],
       "description": "removes your name from this browser",
       "requires": ["remember"]
     },
     {
       "id": "help",
-      "phrases": ["what can you do", "what commands do you know", "help", "what can I say", "what commands are there", "what commands do you have", "what voice commands do you know", "what voice commands do you have", "what commands do you respond to", "which commands do you know", "what are your commands", "list your commands", "what else can you do", "what can I ask you to do"],
-      "description": "lists these commands",
+      "group": "site",
+      "phrases": ["what can you do", "help", "help me", "what commands can I ask you to do", "what commands can I ask you", "what can I say", "what can I say to you", "what can I ask you", "what can I ask you to do", "what else can you do", "what commands do you know", "what commands are there", "what are your commands", "list your commands", "list the commands", "show commands", "show me the commands", "voice commands", "commands", "show help", "help menu", "i need help", "what are you able to do", "what are my options", "show me what you can do", "tell me what you can do", "how do i use this"],
+      "description": "says what you can ask and puts the list on screen",
       "requires": []
     },
     {
       "id": "controls_show",
+      "group": "site",
       "phrases": ["show controls", "show the controls", "open the menu", "show menu"],
       "description": "opens the controls (spoken only)",
-      "requires": []
+      "requires": [],
+      "spoken": "show controls"
     },
     {
       "id": "controls_hide",
+      "group": "site",
       "phrases": ["hide controls", "hide the controls", "close the menu", "hide menu"],
       "description": "closes the controls (spoken only)",
       "requires": []
     },
     {
       "id": "interrupt",
+      "group": "site",
       "phrases": [],
       "example": "just start talking",
       "description": "talking over him stops him (hands-free microphone)",
       "requires": []
     }
-  ]
+  ],
+  "help": {
+    "heading": "Things you can say",
+    "intro": "Here's a taste.",
+    "undo": "Say \"back to normal\" to undo it all.",
+    "outro": "The whole list is on your screen.",
+    "patterns": ["(what|which) (voice )?(commands?|things) (can|may|should) (i|we) (ask|say|give|tell|use|try)( you)?( to do)?", "(what|which) (voice )?commands? (do|can) you (know|have|take|do|respond to|understand|follow)", "what (can|may) (i|we) (ask|say|tell)( you)?( to do)?", "what (else )?can you do( for me)?"],
+    "groups": [
+      { "id": "looks", "title": "Change my look", "lead": "For my look" },
+      { "id": "places", "title": "Change the scene", "lead": "For the scenery" },
+      { "id": "tricks", "title": "Party tricks", "lead": "For party tricks" },
+      { "id": "site", "title": "Camera and the site", "lead": "And for the site" }
+    ]
+  }
 }

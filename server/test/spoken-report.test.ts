@@ -357,8 +357,7 @@ describe('through the server', () => {
     const c = await s.session(extra);
     expect(said(await c.turn('report a bug'))).toContain('Hello there');
     expect(f.llmCalls[0]![0]!.content).toContain("can't be reported here right now");
-    await c.turn('what can you do');
-    expect(f.llmCalls[1]![0]!.content).not.toContain('"report a problem"');
+    expect(said(await c.turn('what can you do'))).not.toContain('report a problem');
     await c.turn('yes');
     expect(issues).toHaveLength(0);
   });

@@ -102,4 +102,39 @@ describe('voice commands', { timeout: 400_000 }, () => {
     expect(errors).toEqual([]);
     await page.close();
   });
+
+  it('answers "help" with the list on screen, grows his hair, and puts the list away', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 700 } });
+    const errors: string[] = [];
+    const sent: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('websocket', (ws) => ws.on('framesent', (f) => sent.push(String(f.payload))));
+    page.setDefaultTimeout(90_000);
+    await page.addInitScript(quiet);
+    await page.goto(`${base}?clay=skin&mode=off&tier=low&captions=1&preset=plain`, { timeout: 90_000 });
+    await page.click('#start-btn:not([disabled])');
+    await page.waitForSelector('#intro', { state: 'detached' });
+    const say = async (text: string) => {
+      if (await page.isHidden('#panel')) await page.keyboard.press('`');
+      await page.fill('#user-input', text);
+      await page.click('#ask-btn');
+    };
+    await say('Help me');
+    const card = page.getByRole('dialog', { name: 'Things you can say' });
+    await card.waitFor();
+    expect(await card.innerText()).toContain('"grow your hair" or "trim your hair"');
+    await expect.poll(() => fakes.spoken.join(' '), { timeout: 120_000 }).toContain('The whole list is on your screen.');
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'hidden' });
+    // from the menu, without the server
+    await page.keyboard.press('`');
+    await page.click('#help-btn');
+    await card.waitFor();
+    await card.getByRole('button', { name: 'Close the list' }).click();
+    await card.waitFor({ state: 'hidden' });
+    await say('Grow your hair');
+    await expect.poll(() => sent.some((s) => s.includes('"type":"scene"') && s.includes('"hair":1')), { timeout: 120_000 }).toBe(true);
+    expect(errors).toEqual([]);
+    await page.close();
+  });
 });

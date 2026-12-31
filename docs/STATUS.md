@@ -24,6 +24,8 @@ is on `main`, approved on owyn-9ah.139; it reaches owyn.ai with the next promote
 
 ## In review (built, not live)
 
+- Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
+  beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
 - "Remember me" and the corrected privacy text (owyn-5v7.65, on `main`): in the next promoted image.
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;
   live. By voice (owyn-clh.14): "report a bug", a summary read back, and a yes; on `main`, not promoted.

@@ -12,6 +12,11 @@ import { DEFAULT_MODEL } from '../shared/models';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
 import { Honker } from './honk';
+import { HelpCard } from './help-card';
+import { VoiceLooks } from './voice-looks';
+import { availableCommands } from '../shared/command-registry';
+import { SETTING, type NumberDef } from './settings/registry';
+import type { SceneDebug } from './scenedebug';
 import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
@@ -133,8 +138,8 @@ export function initApp(root: HTMLElement) {
   // the wardrobe: settings over the room's own (src/wardrobe.ts); the room follows the scene, live in the editor too
   let room: string | null = null;
   // asked for by voice: for this visit only, never saved; a new room brings its own clothes again
-  let voiceWear: Partial<Wear> = {};
-  const wear = () => chooseWear(Object.fromEntries(SLOTS.map((k) => [k, voiceWear[k] ?? store.str(k)])), room);
+  const voiced = new VoiceLooks();
+  const wear = () => chooseWear(Object.fromEntries(SLOTS.map((k) => [k, voiced.held.wear[k] ?? store.str(k)])), room);
   const debug = store.bool('debug') === true;
   const mode = () => store.str('mode') as VoiceMode;
   const ui = renderShell(root);
@@ -144,7 +149,7 @@ export function initApp(root: HTMLElement) {
   const modelNames = models.then((m) => m?.map((x) => x.name) ?? null);
   const wantHead = () => store.str('head') ?? DEFAULT_MODEL;
   // the kiosk shows him life size unless told otherwise
-  const framingAsked = () => store.str('framing') ?? (params.get('kiosk') === '1' ? 'life' : null);
+  const framingAsked = () => voiced.held.framing ?? store.str('framing') ?? (params.get('kiosk') === '1' ? 'life' : null);
   const avatar = createAvatar(ui.canvas, {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
@@ -156,11 +161,12 @@ export function initApp(root: HTMLElement) {
   });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
+  const layers = (outfit: string) => voiced.layers(chooseLayers(Object.fromEntries(LAYER_KEYS.map((k) => [k, store.num(k)])), outfit, room));
   const dress = () => {
     const w = wear();
     avatar.setWear(w);
     avatar.setStance(poseFor(room, store.str('pose')));
-    avatar.setLayers(chooseLayers(Object.fromEntries(LAYER_KEYS.map((k) => [k, store.num(k)])), w.outfit, room));
+    avatar.setLayers(layers(w.outfit));
     reportScene();
   };
   dress();
@@ -168,15 +174,18 @@ export function initApp(root: HTMLElement) {
     room ??= p?.scene.room ?? null;
     dress();
   });
-  for (const k of SLOTS) store.on(k, () => (delete voiceWear[k], dress()));
-  for (const k of LAYER_KEYS) store.on(k, dress);
+  for (const k of SLOTS) store.on(k, () => (delete voiced.held.wear[k], dress()));
+  for (const k of LAYER_KEYS) store.on(k, () => ((k === 'facepaint' || k === 'rednose') && voiced.release('paint'), dress()));
   store.on('pose', dress);
   store.on('screenheight', (v) => avatar.setScreenHeight(typeof v === 'number' ? v : 144));
   // the clown horn (src/honk.ts): with the clown outfit unless the setting says otherwise, and never when muted
   const honker = new Honker();
   const honkLevel = () => store.num('honkvolume') ?? 0.5;
-  const honkWanted = () => (store.bool('honk') ?? wear().outfit === 'clown') && honkLevel() > 0 && (store.num('volume') ?? 1) > 0;
+  const honkWanted = () => (voiced.held.honk ?? store.bool('honk') ?? wear().outfit === 'clown') && honkLevel() > 0 && (store.num('volume') ?? 1) > 0;
+  store.on('honk', () => voiced.release('honk'));
   for (const k of ['honk', 'honkvolume', 'volume']) store.on(k, () => reportScene());
+  // "honk": once, as soon as he has said so
+  let honkNow = false;
   // drunk mode: the setting, or what was last asked for by voice (this visit only; a drink wears off)
   let voiceDrunk: boolean | null = null, wearOff = 0;
   const drunk = () => voiceDrunk ?? store.bool('drunk') === true;
@@ -222,7 +231,7 @@ export function initApp(root: HTMLElement) {
   avatar.setSpin(store.num('spin') ?? 0);
   store.on('orbit', (v) => avatar.setOrbit(v === true));
   store.on('spin', (v) => avatar.setSpin(Number(v) || 0));
-  store.on('framing', () => avatar.setFraming(framingOf(framingAsked())));
+  store.on('framing', () => (voiced.release('framing'), avatar.setFraming(framingOf(framingAsked()))));
   store.on('cloth', (v) => avatar.setCloth(v === true));
   void avatar.setAnimation(store.str('clip'));
   store.on('clip', () => void avatar.setAnimation(store.str('clip')));
@@ -234,23 +243,34 @@ export function initApp(root: HTMLElement) {
   Object.assign(window, { __owynView: () => avatar.viewDebug() });
   if (debug) Object.assign(window, { __owynMouth: avatar.mouthDebug }); // e2e/client.e2e.ts
   const applyWind = () => {
+    if (voiced.held.wind) return setWind(WIND_PRESETS[voiced.held.wind]);
     const name = store.str('wind') ?? 'off';
     const p = WIND_PRESETS[name in WIND_PRESETS ? (name as keyof typeof WIND_PRESETS) : 'off'];
     if (p === WIND_PRESETS.off) return setWind(p);
     setWind({ strength: store.num('windstrength') ?? p.strength, dir: store.num('winddir') ?? p.dir, gust: store.num('windgust') ?? p.gust });
   };
   applyWind();
-  store.on('wind', applyWind);
+  store.on('wind', () => (voiced.release('wind'), applyWind()));
   // a wind slider moved while Off switches to Custom, so it visibly does something (Off stays Off on reset/auto)
   for (const k of ['windstrength', 'winddir', 'windgust'])
     store.on(k, (v) => {
+      voiced.release('wind');
       if (v !== null && (store.str('wind') ?? 'off') === 'off') store.set('wind', 'custom');
       else applyWind();
     });
   // Hair and beard: length, thickness and colour, live
   const lookKeys = Object.keys(HAIR_LOOK) as Array<keyof HairLook>;
   setHairLook(Object.fromEntries(lookKeys.map((k) => [k, store.num(k)!])));
-  for (const k of lookKeys) store.on(k, (v) => setHairLook({ [k]: Number(v) }));
+  const lengthRange = { hairLength: SETTING.hairLength as NumberDef, beardLength: SETTING.beardLength as NumberDef };
+  const applyLengths = () => setHairLook(voiced.lengths({ hairLength: store.num('hairLength')!, beardLength: store.num('beardLength')! }, lengthRange));
+  for (const k of lookKeys)
+    store.on(k, (v) => {
+      if (k === 'hairLength') voiced.release('hair');
+      if (k === 'beardLength') voiced.release('beard');
+      setHairLook({ [k]: Number(v) });
+      applyLengths();
+      reportScene();
+    });
   // View > Show wind (auto: with ?debug=1): fan, streamlines and readout (src/windviz.ts, created on first show)
   let windViz: import('./windviz').WindViz | null = null;
   const syncWindViz = async () => {
@@ -409,9 +429,10 @@ export function initApp(root: HTMLElement) {
   // what he wears and the room he's in, for the server (ids only): on every new session and whenever one changes
   let reported = '';
   reportScene = (newSession) => {
-    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}) };
+    const { hair, beard } = voiced.held;
+    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}), ...(hair ? { hair } : {}), ...(beard ? { beard } : {}) };
     // the plain T-shirt and no room is what the server assumes anyway
-    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !msg.jokes && !msg.drunk) || (!newSession && JSON.stringify(msg) === reported)) return;
+    if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !msg.jokes && !msg.drunk && !hair && !beard) || (!newSession && JSON.stringify(msg) === reported)) return;
     reported = JSON.stringify(msg);
     session.send(msg);
   };
@@ -501,6 +522,10 @@ export function initApp(root: HTMLElement) {
             if (!mirrorable) break;
             store.set('mirror', true);
             void cameraOnByVoice();
+          }
+          else if (m.command === 'help') {
+            setPanel(ui, false);
+            helpCard.show(m.help ?? []);
           }
           else if (m.command === 'scene') {
             if (scenes && m.change) void changeScene(m.change);
@@ -756,6 +781,12 @@ export function initApp(root: HTMLElement) {
   ui.pttBtn.addEventListener('pointerup', () => ptt(false));
   ui.pttBtn.addEventListener('pointerleave', () => ptt(false));
 
+  const helpCard = new HelpCard();
+  ui.helpBtn.addEventListener('click', (e) => {
+    e.stopPropagation(); // or the card's own "tap anywhere" would put it away again
+    setPanel(ui, false);
+    helpCard.show(availableCommands(listed).map((c) => c.id), true);
+  });
   // reveal: gesture on the face, the corner hotspot, the ` key; hide: the close button or Escape
   onRevealGesture(ui.stage, () => setPanel(ui, true), () => store.bool('orbit') === true);
   ui.hotspot.addEventListener('click', () => setPanel(ui, Boolean(ui.panel.hidden)));
@@ -881,6 +912,24 @@ export function initApp(root: HTMLElement) {
   };
   // rooms load when first asked for: his line covers the wait, and one that fails leaves things as they were
   let sceneRun = 0;
+  // the room as it was before the first one asked for by voice, for "back to normal"
+  let home: ReturnType<SceneDebug['runtime']['snapshot']> | null = null;
+  async function resetAll() {
+    voiced.reset();
+    honkNow = false;
+    voiceDrunk = null;
+    clearTimeout(wearOff);
+    avatar.setDrunk(drunk());
+    store.set('mirror', false);
+    avatar.resetView();
+    avatar.setFraming(framingOf(framingAsked()));
+    applyWind();
+    applyLengths();
+    const back = home, run = ++sceneRun;
+    home = null;
+    if (back) await openSceneDebug(false).then((s) => (run === sceneRun ? s.runtime.apply(back, true) : undefined)).catch((err) => console.info('room:', err));
+    dress();
+  }
   async function changeScene(change: SceneChange) {
     if (change.drunk !== undefined) {
       voiceDrunk = change.drunk;
@@ -888,23 +937,31 @@ export function initApp(root: HTMLElement) {
       if (change.drunk) wearOff = window.setTimeout(() => ((voiceDrunk = null), showDrunk()), DRUNK_MS);
       showDrunk();
     }
-    if (change.wear) {
-      Object.assign(voiceWear, change.wear);
-      dress();
+    if (change.reset) return resetAll();
+    voiced.take(change, { wear: wear(), paint: layers(wear().outfit).facepaint, framing: framingOf(framingAsked()) });
+    if (change.framing) avatar.setFraming(framingOf(framingAsked()));
+    if (change.wind) applyWind();
+    if (change.face) avatar.expressions.fire(change.face);
+    if (change.honk === 'now' && player.context) {
+      honkNow = true;
+      honker.load(player.context).catch((err) => console.info('honk unavailable:', err));
     }
+    if (change.hair !== undefined || change.beard !== undefined) applyLengths();
+    dress();
     if (!change.room) return;
     const run = ++sceneRun;
     const scene = await openSceneDebug(false);
-    const before = scene.runtime.snapshot(), kept = voiceWear;
+    const before = scene.runtime.snapshot(), kept = voiced.held.wear;
+    home ??= before;
     try {
       const next = presetForRoom(change.room);
       if (!next) throw new Error('no preset');
-      voiceWear = {};
+      voiced.held.wear = {};
       await scene.runtime.apply(next, true);
     } catch (err) {
       console.info(`room ${change.room}:`, (err as Error)?.message ?? err);
       if (run !== sceneRun) return;
-      voiceWear = kept;
+      voiced.held.wear = kept;
       await scene.runtime.apply(before, true).catch(() => {});
       dress();
       // after his line about going there, which the server would otherwise still be answering
@@ -1151,6 +1208,13 @@ export function initApp(root: HTMLElement) {
     // the filler is Owyn's voice too: don't let its echo count as the visitor barging in
     voice.ownerSpeaking = state === 'speaking' || player.fillerPlaying || player.effectPlaying;
     const moved = () => serverBusy || state === 'hearing' || state === 'thinking';
+    if (honkNow && !serverBusy && !player.playing && player.context) {
+      honkNow = false;
+      honker.load(player.context).then(
+        (buf) => honkLevel() > 0 && (player.playEffect(buf, honkLevel()), avatar.bow()),
+        (err) => console.info('honk unavailable:', err),
+      );
+    }
     if (honker.tick(performance.now() / 1000, player.playing || player.fillerPlaying, moved()) && player.context)
       honker.load(player.context).then(
         (buf) => !moved() && !player.playing && honkWanted() && (player.playEffect(buf, honkLevel()), avatar.bow()),

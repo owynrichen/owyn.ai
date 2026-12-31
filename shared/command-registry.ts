@@ -21,7 +21,7 @@ export type CommandContext = {
   remember?: boolean;
 };
 
-export type Command = { id: string; phrases: string[]; description: string; requires: string[]; example?: string };
+export type Command = { id: string; group: string; phrases: string[]; description: string; requires: string[]; example?: string; /** said in the spoken help */ spoken?: string };
 
 export const COMMANDS: Command[] = registry.commands;
 export const COMMAND_LINES = registry.lines;
@@ -34,9 +34,24 @@ export function availableCommands(ctx: CommandContext): Command[] {
 /** what to show or tell for a command: its first two phrases, quoted */
 export const examples = (c: Command) => (c.phrases.length ? c.phrases.slice(0, 2).map((p) => `"${p}"`).join(' or ') : (c.example ?? ''));
 
-/** the system-prompt note for "what can you do?": only what works here */
-export function helpNote(ctx: CommandContext): string {
-  return `${registry.helpNote}\n${availableCommands(ctx).map((c) => `- ${examples(c)}: ${c.description}`).join('\n')}`;
+const help = registry.help;
+export const HELP_HEADING = help.heading;
+
+export type HelpGroup = { id: string; title: string; lead: string; commands: Command[] };
+
+/** the on-screen and spoken help: the commands given, by group, empty groups left out */
+export function helpGroups(commands: Command[]): HelpGroup[] {
+  return help.groups.map((g) => ({ ...g, commands: commands.filter((c) => c.group === g.id) })).filter((g) => g.commands.length);
+}
+
+/** what he says for "help": one example a group, fixed text, only of what works here */
+export function spokenHelp(ctx: CommandContext): string {
+  const commands = availableCommands(ctx);
+  const tries = helpGroups(commands).flatMap((g) => {
+    const c = g.commands.find((x) => x.spoken);
+    return c ? [`${g.lead}, say "${c.spoken}".`] : [];
+  });
+  return [help.intro, ...tries, ...(commands.some((c) => c.id === 'reset') ? [help.undo] : []), help.outro].join(' ');
 }
 
 export type Intent = 'eye_contact' | 'camera_on' | 'camera_off' | 'mirror_on' | 'mirror_off' | 'help';
@@ -64,5 +79,7 @@ export function matchIntent(text: string, ctx: CommandContext): Intent | null {
   const said = new Set(saidForms(text));
   if (!said.size) return null;
   const hit = availableCommands(ctx).find((c) => INTENTS.includes(c.id) && c.phrases.some((p) => said.has(commandNorm(p))));
+  // the ways of asking what there is to ask are too many to list
+  if (!hit && help.patterns.some((p) => [...said].some((t) => new RegExp(`^(?:${p})$`).test(t)))) return 'help';
   return (hit?.id as Intent | undefined) ?? null;
 }

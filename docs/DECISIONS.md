@@ -902,3 +902,12 @@ after four minutes.
 - **A voice command, not the reply model:** the server matches and moderates, the page stores (`ui.command remember_me`, additive, protocol 3).
 - **Not a setting in the registry:** a panel box and button, so no URL or copied link ever carries a name.
 - **The "no memory of earlier visits" rule is in the guardrails,** so a replaced persona can't drop it.
+
+## 2026-12-30: voice commands v2 (owyn-3qa)
+
+- **"Help" is a command, not a prompt.** The server says a fixed summary and sends the ids to list, both from the one registry, so it
+  can't be skipped or invented by the model. Whole utterance only; someone who sounds upset gets the model and its support line.
+- **"Back to normal" now undoes everything** asked for by voice (before, it only went to the default room; "normal room" still does).
+- **Changes last for the page view** and are never settings, like mirror mode, so one visitor can't leave him with a metre of hair.
+- **One kiosk switch** (`kioskscenes`) covers rooms, looks and tricks.
+- **The server keeps the hair and beard level,** taken from the page's `scene` message, so the line at either end is true.
