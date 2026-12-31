@@ -13,7 +13,7 @@ const wants = (k: string) => !what.length || what.includes(k);
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=metal'] });
 
-const url = (room: string, extra: string) => `${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&mic=off&styleguard=0&scene=${room}&${extra}`;
+const url = (room: string, extra: string) => `${base}/?debug=1&styles=1&camera=0&windviz=0&camdebug=0&expressions=0&mic=off&styleguard=0&scene=${room}&${extra}`;
 const skins = { clay: '&clay=skin', textured: '' };
 /** name -> what is in the address */
 const looks: Record<string, string> = { plain: 'style=off', oil: 'style=oil', oldmaster: 'style=oldmaster', silent: 'style=silent' };

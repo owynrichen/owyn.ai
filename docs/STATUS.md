@@ -24,6 +24,8 @@ Owyn's pick, all four options, was refused by the gate and comes with b19. Mirro
 
 ## In review (built, not live)
 
+- Styles are **shipped dark** (owyn-7kb): off unless `?styles=1`, so `main` can be promoted while the WebGPU work
+  (owyn-9ah.132, owyn-163) lands; switching them on is a later decision, after owyn-163.
 - Styles (owyn-wkk.77, .8, .78, [style shaders](architecture/style-shaders.md#what-is-built)): Rembrandt brushwork (default in the
   Rembrandt corner), old master (default in the royal portrait) and a silent film, by voice, menu or `?style=`; on `main`, not promoted. Waiting for
   Owyn (`owyn.ai-assets/review/style-shaders-build/`): the room defaults and the stronger film look. No phone tested. Next: comic, charcoal,

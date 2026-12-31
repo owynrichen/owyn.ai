@@ -42,6 +42,8 @@ type Base = {
   devOnly?: boolean;
   /** lasts for this page view only, never saved */
   session?: boolean;
+  /** in the menu only while this switch is on */
+  needs?: string;
 };
 
 /** `null` default = "auto": the module's own default, or the server's (/api/config) where it has one. */
@@ -94,10 +96,11 @@ export const SETTINGS: readonly SettingDef[] = [
   ms('lead', 'lead', 'voice', 'Player lead', 'Audio buffered before playback starts.', 0, 1000),
 
   // view
-  { key: 'style', url: ['style'], group: 'view', type: 'enum', default: null, options: [{ value: 'off', label: 'Off' }, ...STYLE_IDS.map((value) => ({ value, label: STYLES[value]!.label }))], label: 'Style', help: 'A painted or filmed look over the whole picture. Auto: the room\'s own (brushwork in the Rembrandt corner, old master in the royal portrait). Also "paint me like Rembrandt", "old master style", "normal style".', apply: 'live', public: true },
-  { key: 'stylestrength', url: ['stylestrength'], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Style strength', help: 'How much of the style is mixed over the picture. Auto: 1.', apply: 'live', public: true },
-  { key: 'oilbrush', url: ['oilbrush'], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Painted styles: brush strokes', help: 'The strokes of the painted styles: 0 smooth, 1 broad and visible. Auto: the style\'s own (brushwork 1, old master 0).', apply: 'live', public: true },
-  { key: 'styleguard', url: ['styleguard'], group: 'view', type: 'bool', default: true, label: 'Style frame guard', help: 'Gives a style up, a step at a time, where frames take too long. Off for measuring and screenshots.', apply: 'live', debugOnly: true },
+  { key: 'styles', url: ['styles'], group: 'view', type: 'bool', default: false, label: 'Style shaders', help: 'The feature switch for styles (the painted and filmed looks): off, there are none, by room, voice, menu or URL. On: ?styles=1.', apply: 'reload' },
+  { key: 'style', url: ['style'], group: 'view', type: 'enum', default: null, options: [{ value: 'off', label: 'Off' }, ...STYLE_IDS.map((value) => ({ value, label: STYLES[value]!.label }))], label: 'Style', help: 'A painted or filmed look over the whole picture. Auto: the room\'s own (brushwork in the Rembrandt corner, old master in the royal portrait). Also "paint me like Rembrandt", "old master style", "normal style".', apply: 'live', public: true, needs: 'styles' },
+  { key: 'stylestrength', url: ['stylestrength'], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Style strength', help: 'How much of the style is mixed over the picture. Auto: 1.', apply: 'live', public: true, needs: 'styles' },
+  { key: 'oilbrush', url: ['oilbrush'], group: 'view', type: 'number', default: null, min: 0, max: 1, step: 0.05, label: 'Painted styles: brush strokes', help: 'The strokes of the painted styles: 0 smooth, 1 broad and visible. Auto: the style\'s own (brushwork 1, old master 0).', apply: 'live', public: true, needs: 'styles' },
+  { key: 'styleguard', url: ['styleguard'], group: 'view', type: 'bool', default: true, label: 'Style frame guard', help: 'Gives a style up, a step at a time, where frames take too long. Off for measuring and screenshots.', apply: 'live', debugOnly: true, needs: 'styles' },
   { key: 'orbit', url: ['orbit'], group: 'view', type: 'bool', default: false, label: 'Orbit', help: 'Drag to turn the head under fixed lights; wheel or +/- to zoom, arrows to turn, 0 or double-click to reset.', apply: 'live', public: true },
   { key: 'spin', url: ['spin'], group: 'view', type: 'number', default: 0, min: -180, max: 180, step: 1, unit: '°/s', label: 'Spin', help: 'Turns the head on its own. 0 is off.', apply: 'live', public: true },
   { key: 'head', url: ['head'], group: 'view', type: 'string', default: DEFAULT_MODEL, pattern: MODEL_NAME, choices: 'models', label: 'Head model', help: 'Which head to show (/models/NAME.glb), from the models this server lists.', apply: 'live', public: true },

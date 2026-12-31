@@ -18,6 +18,8 @@ export type CommandContext = {
   mirror?: boolean;
   /** a problem can be reported by telling him (reports are on for everyone, not a kiosk) */
   reports?: boolean;
+  /** the style shaders are switched on for this page (the `styles` setting) */
+  styles?: boolean;
   /** this client can keep the visitor's name in its own storage (not a kiosk) */
   remember?: boolean;
 };
@@ -32,7 +34,7 @@ export const COMMANDS: Command[] = registry.commands.map(styled);
 export const COMMAND_LINES = registry.lines;
 
 export function availableCommands(ctx: CommandContext): Command[] {
-  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, scenes: ctx.scenes, mirror: ctx.camera && !!ctx.mirror, reports: !!ctx.reports, remember: !!ctx.remember && !ctx.kiosk, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
+  const has: Record<string, boolean> = { camera: ctx.camera, vision: ctx.vision, eyeContact: ctx.camera && ctx.eyeContact, scenes: ctx.scenes, mirror: ctx.camera && !!ctx.mirror, reports: !!ctx.reports, remember: !!ctx.remember && !ctx.kiosk, styles: !!ctx.styles, kiosk: ctx.kiosk, notKiosk: !ctx.kiosk };
   return COMMANDS.filter((c) => c.requires.every((r) => has[r] === true));
 }
 

@@ -84,7 +84,7 @@ export type ClientMessage =
    * `report` = it can open its "Report a problem" form when asked (`report.status form`).
    * `remember` = it can keep the visitor's name in its own storage when asked (`remember_me` / `forget_me`).
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean; remember?: boolean } }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean; remember?: boolean; styles?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }

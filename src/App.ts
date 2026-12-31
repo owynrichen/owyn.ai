@@ -165,7 +165,9 @@ export function initApp(root: HTMLElement) {
   });
   // the style over the picture (src/style-control.ts): voice, then the setting, then the room's own
   const styles = new StyleControl(avatar.styleHost(), () => toast(ui, STYLE_LINES.slow, 6000));
-  const styleNow = () => effectiveStyle(voiced.held.style, store.str('style'), room);
+  // the feature switch: off, there is no style at all, so no pass and no chunk
+  const stylesOn = store.bool('styles') === true;
+  const styleNow = () => !stylesOn ? null : effectiveStyle(voiced.held.style, store.str('style'), room);
   const showStyle = () => styles.show(styleNow(), { strength: store.num('stylestrength') ?? 1, guard: store.bool('styleguard') !== false, brush: store.num('oilbrush') ?? undefined });
   // told to the server too (ids only), once there is a session
   let reportScene = (_newSession?: boolean) => {};
@@ -360,7 +362,7 @@ export function initApp(root: HTMLElement) {
   const mirrorable = device.camera && (!device.kiosk || store.bool('kioskmirror') === true || store.bool('mirror') === true);
   // "remember me" (src/remember.ts): never on a kiosk, which many people share
   const memory = !device.kiosk && canRemember();
-  const commandContext = { ...device, eyeContact, scenes, mirror: mirrorable, remember: memory };
+  const commandContext = { ...device, eyeContact, scenes, mirror: mirrorable, remember: memory, styles: stylesOn };
   const listed = { ...commandContext, vision: false, reports: false };
   listCommands(ui, listed);
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
@@ -587,7 +589,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable, report: !device.kiosk, remember: memory });
+  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable, report: !device.kiosk, remember: memory, styles: stylesOn });
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.

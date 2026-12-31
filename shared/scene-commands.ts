@@ -53,7 +53,7 @@ for (const id of STYLE_IDS) for (const p of STYLES[id]!.phrases) STYLE_NAMES.set
 const styleCommand = (id: string): SceneCommand => ({ id: 'style', change: { style: id }, say: STYLES[id]?.line ?? STYLE_LINES.off });
 
 /** what the page last reported, or what was last asked of it */
-export type SceneState = { outfit?: string; scene?: string; hair?: number; beard?: number; style?: string };
+export type SceneState = { outfit?: string; scene?: string; hair?: number; beard?: number; style?: string; /** the page's `styles` switch */ styles?: boolean };
 
 export type SceneCommand = {
   id: string;
@@ -116,10 +116,12 @@ export function matchScene(text: string, now: SceneState = {}, random: () => num
   for (const said of saidForms(text)) {
     const fun = FUN.get(said);
     if (fun) return funCommand(fun, now);
-    const style = STYLE_NAMES.get(said);
-    if (style) return styleCommand(style);
-    if (is(STYLE_OFF_PHRASES, said)) return styleCommand('off');
-    if (is(STYLE_NEXT_PHRASES, said)) return styleCommand(nextOf(STYLE_IDS, now.style));
+    if (now.styles) {
+      const style = STYLE_NAMES.get(said);
+      if (style) return styleCommand(style);
+      if (is(STYLE_OFF_PHRASES, said)) return styleCommand('off');
+      if (is(STYLE_NEXT_PHRASES, said)) return styleCommand(nextOf(STYLE_IDS, now.style));
+    }
     const outfits = Object.keys(wardrobe.outfit);
     const surprise = is(cfg.surprise, said);
     if (surprise || is(cfg.nextOutfit, said)) {

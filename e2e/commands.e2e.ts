@@ -72,6 +72,27 @@ describe('voice commands', { timeout: 400_000 }, () => {
     await page.close();
   });
 
+  it('fetches the style passes in a painting room only with ?styles=1', async () => {
+    for (const on of [false, true]) {
+      const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
+      const files: string[] = [];
+      page.setDefaultTimeout(90_000);
+      await page.addInitScript(quiet);
+      page.on('request', (r) => files.push(r.url()));
+      await page.goto(`${base}?clay=skin&mode=off&tier=low&scene=rembrandt${on ? '&styles=1' : ''}`, { timeout: 90_000 });
+      await page.click('#start-btn:not([disabled])');
+      await page.waitForSelector('#intro', { state: 'detached' });
+      const passes = () => files.filter((u) => u.includes('/src/styles/')).length;
+      await expect.poll(() => files.some((u) => u.includes('/scenes/rooms/rembrandt.glb')), { timeout: 120_000 }).toBe(true);
+      if (on) await expect.poll(passes, { timeout: 120_000 }).toBeGreaterThan(0);
+      else {
+        await page.waitForTimeout(5000);
+        expect(passes()).toBe(0);
+      }
+      await page.close();
+    }
+  });
+
   it('turns the camera on with one tap, then off by words alone, and asks for eye contact', async () => {
     const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
     const errors: string[] = [];

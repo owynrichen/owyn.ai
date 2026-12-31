@@ -538,7 +538,8 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 
 ### Styles (`src/style-control.ts`)
 
-A [style](style-shaders.md) is a look over the finished picture, head and room. With none on, nothing extra is drawn or
+A [style](style-shaders.md) is a look over the finished picture, head and room, behind the `styles` setting (off by default;
+`?styles=1`): switched off, none is ever on. With none on, nothing extra is drawn or
 loaded. With one on, after the scene is rendered the canvas is copied back (`copyFramebufferToTexture`) and redrawn by
 the style's passes, so MSAA, see-through blending and the untoned room background stay as they are. Where the canvas is
 see-through the pass puts the CSS backdrop's gradient under him first.

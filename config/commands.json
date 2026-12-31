@@ -174,7 +174,7 @@
       "group": "looks",
       "phrases": [],
       "description": "a style over the whole picture (listed from config/styles.json)",
-      "requires": ["scenes"]
+      "requires": ["scenes", "styles"]
     },
     {
       "id": "reset",

@@ -1407,8 +1407,23 @@ describe('rooms and outfits by voice', () => {
     expect(outfit().outfit).toBe('tshirt');
   });
 
+  it('renders the painting rooms plain while styles are switched off, whatever is asked', async () => {
+    await begin('?mic=off&style=oil');
+    expect(h.session.device).toMatchObject({ styles: false });
+    for (const room of ['rembrandt', 'royal']) {
+      change({ room });
+      await tick();
+      expect(h.session.sent.at(-1)).toMatchObject({ scene: room });
+      expect(h.session.sent.at(-1)).not.toHaveProperty('style');
+    }
+    change({ style: 'oil' });
+    await tick();
+    expect(h.session.sent.at(-1)).not.toHaveProperty('style');
+  });
+
   it('paints the painting rooms, and a style asked for wins until reset', async () => {
-    await begin('?mic=off');
+    await begin('?mic=off&styles=1');
+    expect(h.session.device).toMatchObject({ styles: true });
     change({ room: 'rembrandt' });
     await tick();
     expect(h.session.sent.at(-1)).toMatchObject({ scene: 'rembrandt', style: 'oil' });

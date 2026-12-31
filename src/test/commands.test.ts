@@ -64,7 +64,8 @@ describe('voice command intents', () => {
 
   it('offers only what works on the device and deployment', () => {
     const ids = (ctx: Partial<CommandContext>) => availableCommands({ ...web, ...ctx }).map((c) => c.id);
-    expect(ids({})).toEqual(['wear', 'next_outfit', 'hair', 'beard', 'paint', 'style', 'reset', 'room', 'wind', 'framing', 'drink', 'horn', 'face', 'mirror_on', 'mirror_off', 'eye_contact', 'camera_on', 'camera_off', 'help', 'controls_show', 'controls_hide', 'interrupt']);
+    expect(ids({ styles: true })).toContain('style');
+    expect(ids({})).toEqual(['wear', 'next_outfit', 'hair', 'beard', 'paint', 'reset', 'room', 'wind', 'framing', 'drink', 'horn', 'face', 'mirror_on', 'mirror_off', 'eye_contact', 'camera_on', 'camera_off', 'help', 'controls_show', 'controls_hide', 'interrupt']);
     expect(ids({ camera: false })).not.toContain('camera_on');
     expect(ids({ vision: true })).toContain('look');
     expect(ids({ reports: true })).toContain('report');

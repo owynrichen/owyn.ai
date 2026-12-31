@@ -19,6 +19,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 export function visible(s: Settings, d: SettingDef): boolean {
   if (d.devOnly && !s.dev) return false;
+  if (d.needs && s.get(d.needs) !== true) return false;
   return !!d.public || s.unlocked;
 }
 

@@ -483,7 +483,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
   // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
-  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false, report: false, remember: false };
+  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false, report: false, remember: false, styles: false };
   // until when the client may report that the room asked for didn't load (single use)
   let sceneUntil = 0;
   // until when the client may report the calibration it was asked for (single use); 0 = not asked
@@ -757,7 +757,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
-      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true, report: msg.device?.report === true, remember: msg.device?.remember === true };
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true, report: msg.device?.report === true, remember: msg.device?.remember === true, styles: msg.device?.styles === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -871,7 +871,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   const asksToLook = (text: string) => (canLook ? lookRequest(text) : null);
   const commandContext = (): CommandContext => ({ ...device, vision: canLook, reports: reportAccess() === 'on' });
   const intentOf = (text: string) => matchIntent(text, commandContext());
-  const sceneOf = (text: string) => (device.scenes ? matchScene(text, around) : null);
+  const sceneOf = (text: string) => (device.scenes ? matchScene(text, { ...around, styles: device.styles }) : null);
   const memoryOf = (text: string) => (device.remember && !device.kiosk ? matchMemory(text) : null);
 
   /** a problem told to him (server/src/reports/spoken.ts); like the form, never on a kiosk */

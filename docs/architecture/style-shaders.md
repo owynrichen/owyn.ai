@@ -7,6 +7,13 @@ the painterly shader, owyn-wkk.8). Today's picture stays the default, except in 
 portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests on is in
 [client.md](client.md#styles-srcstyle-controlts).
 
+**Switched off for now** (owyn-7kb): the `styles` [setting](settings.md) is off by default, so the styles ship dark
+while the WebGPU work (owyn-9ah.132, owyn-163) is under way and other changes can be promoted. Off: no pass runs and no
+style chunk is fetched, every room is plain (no default style), the style phrases aren't heard or listed in the help
+(spoken or on screen), and the menu has no style controls. `?styles=1` (or "Style shaders" under Advanced, then reload)
+brings it all back; the page tells the server in `session.start` (`device.styles`). Switching it on for everyone is a
+later decision, after owyn-163. Everything below describes the styles with the switch on.
+
 **Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt brushwork and old master](#rembrandt-oil-as-built) (owyn-wkk.8) and
 [silent film](#silent-film-as-built) (owyn-wkk.78). The rest of the catalogue is still a proposal, with a
 [Matrix view](#catalogue) added by Owyn (owyn-wkk.83).

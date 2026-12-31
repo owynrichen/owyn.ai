@@ -954,3 +954,11 @@ after four minutes.
 - **The lips are found by their place in the skin image,** not by a fixed place in space: a head whose lips moved was measured beside them.
 - **The mouth moves as one piece** with teeth and tongue, so the lip-sync shapes stay valid; thinner lips come from moving the borders at different rates.
 - **Only the bridge of the nose changes in b19:** it is the one gap photos, depth take and a scan agree on. The lower tip is an option, the rest within the noise.
+
+## 2026-12-31: styles ship dark behind a `styles` switch (owyn-7kb)
+
+- **One client setting, `styles`, off by default** (`?styles=1`), so other changes can be promoted while the WebGPU work
+  (owyn-9ah.132, owyn-163) lands. Off: no pass or chunk, plain painting rooms, no style phrases, help entry or controls.
+- **The page tells the server** (`device.styles`), as for the other things a client can do, since the server matches voice
+  commands. A change applies on reload.
+- **Switching it on is a later decision, after owyn-163.**
