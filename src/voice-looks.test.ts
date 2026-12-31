@@ -83,6 +83,6 @@ describe('what was asked for by voice', () => {
     v.release('honk', 'wind');
     expect(v.held).toMatchObject({ honk: null, wind: null, hair: 2 });
     v.reset();
-    expect(v.held).toEqual({ wear: {}, hair: 0, beard: 0, honk: null, paint: null, wind: null, framing: null });
+    expect(v.held).toEqual({ wear: {}, hair: 0, beard: 0, honk: null, paint: null, wind: null, framing: null, style: null });
   });
 });
