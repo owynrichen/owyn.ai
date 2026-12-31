@@ -688,7 +688,8 @@ smirks, brows, lids, lips, cheeks, jaw), each with his own picture beside our he
 the frame with the most of that movement counts, if it is enough (`score`, `min` in `tools/overlay/states.ts`); his nine photos with a detectable face are sorted by lips and corners. Head pose and
 lens are the overlay's, for a photo from its EXIF. Our keys are tried at seven strengths (and six jaw openings in open smiles) and the one whose landmarks come closest is shown, so
 "as far as it goes" means the key is too small. Where the front view can't tell (puffed cheeks, jaw forward) the key is full on. Pages: `review/<head>-states/`, with the clips of
-the player in the same page. `--like b17` lends a new candidate b17's lens and poses. Agents open the `*-clay.webp` files only.
+the player in the same page. `--like b17` lends a new candidate b17's lens and poses. `--measure` draws nothing and keeps both faces at rest for
+`tools/likeness/eyes.py` ([his eyes, measured](../art/face-capture-plan.md#his-eyes-measured)). Agents open the `*-clay.webp` files only.
 
 **Resting shape:** `tools/overlay/shape.py` measures eyes, brows, nose and lips at rest on his videos and on the head, and times his blinks. Results:
 [face-capture-plan](../art/face-capture-plan.md#can-this-capture-improve-the-model).

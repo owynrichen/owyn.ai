@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b17 is the live head. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b17 is the live head, b18 (= b17 + lids and shut lips) the candidate. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -361,6 +361,34 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b18: lids that travel as far as his, shut lips that shut (candidate, 2026-12-31)
+
+b17 with `tools/blender/eye_keys.py` (owyn-9ah.145, .146, .147); not published. Skin, eyes and every key not named here are b17's.
+
+| | b17 | b18 |
+|---|---|---|
+| hard squint (`eyeSquint*`), lids on the mesh, upper down / lower up | 0.9 / 2.7 mm | 2.3 / 3.8 |
+| surprise (`eyeWide*`), upper lid up | 2.0 mm | 3.3 |
+| smile (`mouthSmile*`, `cheekSquint*`), lower lid up | 1.0, 1.3 mm | 0.4, 1.0 |
+| lips shut at rest: upper teeth seen from the front | 2.9 mm² | 0 (also from 5° above and 3° below) |
+
+The lower lip rises 0.5 mm at the middle for that. `lipClosed`, `lipSeal`, `lipTuck`, `lipFlare`, `lipBite` and `viseme_PP`, `_FF`, `_CH` take it back out, so they
+end where b17's do; without that f/v fell from 95 % to 45 % tucked. **Lip-sync eval:** closures 100 %, f/v tucked 95.5 % and ch/sh flared 95.2 %, as b17; ch/sh squareness
+0.86 (0.91).
+
+**Options for his face at rest**, each b18 plus one change (sizes in `eye_keys.py`, reasons in [his eyes, measured](face-capture-plan.md#his-eyes-measured)), for Owyn to pick:
+
+| Head | Change |
+|---|---|
+| `head-owyn-b18-eyes` | eyes 2.4 mm closer together, corners with them, outer corners 1.1 lower. About half the measured gap, and where both scans put him |
+| `head-owyn-b18-brows` | brows up to 2 mm higher |
+| `head-owyn-b18-lips` | upper lip 1.4 mm and lower lip 1.0 thinner, mouth 1.5 narrower. ch/sh flared 90.5 % (95.2), closures within 25 ms 78 % (80) |
+| `head-owyn-b18-iris` | brighter, less orange iris, brighter white (texture only) |
+| `head-owyn-b18-all` | all four |
+
+**Build:** `expr_keys.py`, `eye_keys.py` and `head_b18_build.py` to the share's `scripts/`, exec the build in an empty Blender file (`REST` for an option), then step 4 of
+[b15](#head-owyn-b15-smaller-nostril-openings-no-false-pits-round-the-eyes-2026-12-26). 4.48 MB, sha256 `088e11adb196`.
 
 ## head-owyn-b17: the grin, smirks, frown, shut smile and lower lids (2026-12-30)
 

@@ -1,6 +1,6 @@
 # Face capture: what we have and what to record next
 
-Last reviewed: 2026-12-30
+Last reviewed: 2026-12-31
 
 Which recordings of Owyn's face would make mirror mode, lip-sync and expressions more lifelike, in order of value
 (owyn-5v7.54). How a take is used: [mirror-capture.md](mirror-capture.md) for mirror mode, [lipsync-spec.md](../architecture/lipsync-spec.md#5-owyns-reference-recording-ground-truth)
@@ -125,7 +125,7 @@ The phone take and the MetaHuman take are one recording; it holds no ARKit value
 |---|---|---|
 | Resting shape of the skin, averaged over his neutral frames | **Works** where there is no hair, to about 1 mm, once both scans agree with it | b17: the roll under the lower lids |
 | Shape of each held expression | **Works** for cheeks, jaw, corners, brows | b16's keys; b17: the skin that bunches between his brows |
-| Blinks (the 60 fps video) | **Works** | not yet: owyn-9ah.145 |
+| Blinks (the 60 fps video) | **Works** | setting `blink=his`; b18's lids |
 | Lips and philtrum at rest | **Doubtful:** the moustache's surface is all it sees, and the two scans differ from each other by 5 mm | asks Owyn: owyn-9ah.146 |
 | Landmarks lifted onto the depth (lid edge, lip border) | **No:** 2-8 mm off | |
 | The seam of the lips, lids over the eye, single frames | **No:** lips part in the fit (owyn-9ah.140), 2 mm of noise | |
@@ -167,8 +167,33 @@ face at rest that he has already approved, and the lips would touch every lip-sy
 - **Shut smile:** the whole mouth rises (upper lip 2.8, lower 2.5, corners 5.1); ours only pulled the corners. Fixed in b17.
 - **Grin:** the upper lip rises 3.8 mm; ours rose 0.9 and turned inside out. Fixed in b17.
 - **Frown:** his brows come 3.5-4.7 mm down, ours already 5-6. What was missing is the relief: the skin between them bunches 1.5-1.9 mm forward. Fixed in b17.
-- **Lower lids:** in a wide smile his close 1.2 mm, ours 4.3; in a hard squint his 3.9, ours 2.4 (owyn-9ah.145).
-- **Blinks:** his lids close in about 33 ms, stay shut 75 and open in 180: some 290 ms. Ours (`src/life.ts`) take 160 ms with no hold (owyn-9ah.145).
+- **Lids:** in a wide smile his lower lids close 1.2 mm, ours 4.3; a hard squint closes his eyes 5.8 mm, ours 2.7; surprise opens them up to 4.1, ours 1.9. Changed in the b18 candidate.
+- **Blinks:** his lids close in about 33 ms, stay shut 75 and open in 180: some 290 ms. Ours take 160 ms with no hold; `?blink=his` uses his times
+  (`src/life.ts`), the default stays until Owyn picks (owyn-9ah.145).
+
+### His eyes, measured
+
+owyn-9ah.147. `npm run overlay:states -- --heads b17 --measure`, then `tools/likeness/eyes.py`: the same detector reads him and our clay at his pose and lens, in 33 quiet
+video moments and 3 frontal photos. Lengths in mm with 60 between the head's eyeballs; +- is half the spread between the six sources.
+
+| | his | b17 minus his | |
+|---|---|---|---|
+| between the pupils | 54.1 (scans 56-57) | **+4.4 +- 2.1** | 1.5-3 by the scans; he looks at a near camera, which takes up to 2 off |
+| between the inner corners | 29.0 (scans 31) | **+4.0 +- 1.1** | option *eyes* |
+| between the outer corners | 75.8 (scans 78-81) | **+4.9 +- 1.1** | option *eyes* |
+| tilt, outer corner higher | 3.9 deg | +1.4 +- 1.0 | option *eyes* |
+| brow over the lid | 14.1 | -1.7 +- 2.5 | option *brows* (videos and capture alone: -1.3 to -2.5) |
+| iris hidden by the upper lid | 3.0 | -0.7 +- 0.3 | left: half a millimetre of lid is also how awake he looks |
+| eye width / opening | 23.5 / 5.6 | +0.4 +- 0.6 / +0.5 +- 0.2 | fits |
+| upper lid's arc, lower lid's arc | 2.9 / 3.0 | +0.4 +- 0.6 / 0.0 +- 0.3 | fits |
+| iris across | 10.2 | +0.2 +- 0.1 | fits (44 % of the eye's width in both) |
+| white under the iris, pupil height | none / 0.8 | -0.4 +- 0.4 / -0.4 +- 0.4 | fits |
+| corner angles, inner / outer | 52 / 49 deg | 0 +- 4 / +8 +- 5 | too uncertain |
+
+- **Depth** (`tools/mirror/depth_rest.py`): his upper lid lies 0.4-3.1 mm further back than ours, the front of the eye between 1.2 behind and 0.9 in front. The three
+  sources disagree by more than the gap, so nothing changes; a sharp close scan of one eye would settle it.
+- **Colour:** in the few sharp frontal pictures his iris and white look brighter than ours against the cheek, and his iris less orange. The pictures vary by a factor of
+  1.5, so it is an option (*iris*), not a fix. Limbal ring, lid crease and the pink inner corner (missing on ours) can't be measured at this sharpness.
 
 ## What to record
 

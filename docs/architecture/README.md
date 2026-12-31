@@ -20,39 +20,3 @@ date.
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-30 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-31 |
-| [voice-commands.md](voice-commands.md) | Fun settings changeable by voice, their limits and reset; what "help" says and shows | 2026-12-31 |
-| [style-shaders.md](style-shaders.md) | Proposal: painterly and other styles over the picture (catalogue, post stack, tiers, voice, phases) | 2026-12-31 |
-| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-30 |
-| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-30 |
-| [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2026-12-29 |
-| [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching, turning vision off | 2026-12-30 |
-| [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2026-12-30 |
-| [tts.md](tts.md) | ElevenLabs and the self-hosted fallback voice: failover, lip-sync, the Pocket TTS service | 2026-12-29 |
-| [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-29 |
-| [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-30 |
-| [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
-| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-31 |
-| [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-28 |
-| [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
-| [vision-spec.md](vision-spec.md) | Describing people built and on (web), the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation; on the web a name-only "remember me", on-device face recognition designed and off); models, legal notes, decisions | 2026-12-30 |
-
-## Art
-
-| Page | Covers | Last reviewed |
-| --- | --- | --- |
-| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-31 |
-| [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM face research | 2026-12-28 |
-| [../art/plane.md](../art/plane.md) | The model of N563VW in the hangar room: sources, registration, rebuild | 2026-12-28 |
-| [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-28 |
-| [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-28 |
-| [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-27 |
-| [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-31 |
-| [../art/body-spec.md](../art/body-spec.md) | Body: phase 1, arms and legs built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-29 |
-| [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-29 |
-| [../art/cloth.md](../art/cloth.md) | Cloth for the whole wardrobe: ways compared, garment by garment, what is built (on by default, frame-time guard), cost | 2026-12-29 |
-| [../art/body-rig-comparison.md](../art/body-rig-comparison.md) | Open bodies, rigs and clips (Quaternius, ActionForge, Mesh2Motion, Mixamo, Rigify, VRM) against ours: licences, bones, weights, what was fixed | 2026-12-28 |
-| [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-30 |
-| [../art/mirror-capture.md](../art/mirror-capture.md) | Mirror mode: reference capture (Live Link Face), the comparison tool and its results | 2026-12-30 |
-| [../art/face-capture-plan.md](../art/face-capture-plan.md) | What Owyn's first face capture is good for, its depth (our fit against MetaHuman Animator), and which recordings to make next | 2026-12-30 |
-| [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
-| [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

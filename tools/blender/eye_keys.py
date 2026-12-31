@@ -8,7 +8,7 @@ Always:
 Only when asked (REST), each at 1 = as measured; all of it is his face at rest, so his choice:
 - eyes    both eyes 1.2 mm nearer the nose, inner corners 0.5 more, outer corners 1.1 lower
 - brows   1.8 mm higher over the eyes
-- lips    red of the upper lip 1.4 mm and of the lower 1.0 thinner, mouth 1.5 narrower. The line where they meet stays, so every lip-sync shape still closes
+- lips    red of the upper lip 1.4 mm and of the lower 1.0 thinner, mouth 1.5 narrower. The line where they meet stays, and every shape made to touch (PLACED) ends where it did
 - iris    brighter and less orange, the white brighter (colour only)
 compute() is plain numpy in face mm (x to his left, y up, z forward, 60 mm between the eyes), like expr_keys.py, whose helpers it uses. Sizes are P0.
 """
@@ -19,6 +19,9 @@ SIDES = (("Left", 1), ("Right", -1))
 P0 = {"SQUINT_LOW": 1.45, "SQUINT_UP": 3.0, "WIDE_UP": 1.9, "WIDE_LOW": 1.0, "SMILE_LID": .45, "CHEEK_LID": .75, "SEAL": .3, "SEAL_WIDE": 14.0,
       "EYES_IN": 1.2, "CORNER_IN": .5, "CORNER_DOWN": 1.1, "BROW_IN": .13, "BROW_OUT": .2, "LIP_UP": 1.4, "LIP_LOW": 1.0, "MOUTH_IN": .75,
       "IRIS_GAIN": 1.9, "IRIS_GREY": .5, "WHITE_GAIN": 1.5, "LID": .4}
+
+# lip shapes made to a place (on the other lip, on the teeth): they end where they did, whatever the mouth at rest does
+PLACED = ("lipClosed", "lipSeal", "lipTuck", "lipFlare", "lipBite", "viseme_PP", "viseme_FF", "viseme_CH")
 
 h = {}
 if "SHARE" in globals():
@@ -84,7 +87,7 @@ def _lips(B, K, e):
 
 
 def rest(M, eyes, want=None, params=None):
-    """What to add to the face at rest, and to each eyeball's centre. want: {"eyes": 0..1, "brows": ..., "lips": ...}"""
+    """What to add to the face at rest, the part of it that is the mouth, and what to add to each eyeball's centre. want: {"eyes": 0..1, "brows": ..., "lips": ...}"""
     p, want = {**P0, **(params or {})}, want or {}
     B, K, t, inv = _weld(M)
     n, e = len(B), h["_edges"](t)
@@ -99,6 +102,14 @@ def rest(M, eyes, want=None, params=None):
     need = np.interp(X, xs[np.isfinite(slit)], np.clip(slit[np.isfinite(slit)] + p["SEAL"], 0, 1.2)) * (1 - smooth(p["SEAL_WIDE"] * .6, p["SEAL_WIDE"], np.abs(X)))
     d[:, 1] += low * need * (1 - smooth(5, 16, dist)) * (B[:, 2] > 0)
     d = h["_relax"](d, e, n, 1)
+    a = want.get("lips", 0)
+    if a:
+        flat = np.clip(1 - (np.abs(X) / xc) ** 2.5, 0, 1) * (B[:, 2] > 0)
+        for mm, side, red in ((-p["LIP_UP"], 1 - low, 5.), (p["LIP_LOW"], low, 8.5)):
+            d[:, 1] += a * mm * side * flat * smooth(.5, red, dist) * (1 - smooth(red + 1, red + 13, dist))
+        d[:, 0] -= a * np.sign(X) * p["MOUTH_IN"] * smooth(2, xc, np.abs(X)) * (1 - smooth(xc, xc + 14, np.abs(X))) * (1 - smooth(8, 20, dist))
+        d = h["_relax"](d, e, n, 1)
+    mouth = d.copy()
     centres = np.zeros((2, 3))
     a = want.get("eyes", 0)
     if a:
@@ -113,17 +124,11 @@ def rest(M, eyes, want=None, params=None):
     a = want.get("brows", 0)
     if a:
         d += a * (p["BROW_IN"] * K["browInnerUp"] + p["BROW_OUT"] * (K["browOuterUpLeft"] + K["browOuterUpRight"]))
-    a = want.get("lips", 0)
-    if a:
-        flat = np.clip(1 - (np.abs(X) / xc) ** 2.5, 0, 1) * (B[:, 2] > 0)
-        for mm, side, red in ((-p["LIP_UP"], 1 - low, 5.), (p["LIP_LOW"], low, 8.5)):
-            d[:, 1] += a * mm * side * flat * smooth(.5, red, dist) * (1 - smooth(red + 1, red + 13, dist))
-        d[:, 0] -= a * np.sign(X) * p["MOUTH_IN"] * smooth(2, xc, np.abs(X)) * (1 - smooth(xc, xc + 14, np.abs(X))) * (1 - smooth(8, 20, dist))
-        d = h["_relax"](d, e, n, 1)
     moved = [(c + q, r) for (c, r), q in zip(eyes, centres)]
     d = _clear(B, d, moved, p["LID"])
     d[np.linalg.norm(d, axis=1) < .02] = 0
-    return d[inv], centres, {"slit_mm": [round(float(v), 2) for v in slit[10:31:5]]}
+    mouth[np.linalg.norm(mouth, axis=1) < .02] = 0
+    return d[inv], mouth[inv], centres, {"slit_mm": [round(float(v), 2) for v in slit[10:31:5]]}
 
 
 def iris(px, size, r_mm, iris_mm, k, p):
@@ -170,7 +175,9 @@ def _run(SHARE, ASSET, want, params):
     M = {"B": face(base - mid), "K": {k: face(d) for k, d in old.items()}, "tris": tris}
     balls = [(face((c - mid)[None])[0], r / mm) for c, r in eyes]
     new = {k: back(d) for k, d in lids(M, balls, params).items()}
-    add, centres, info = rest(M, balls, want, params)
+    add, mouth, centres, info = rest(M, balls, want, params)
+    for k in PLACED:
+        new[k] = old[k] - back(mouth)
     add = back(add)
     for name, c in zip(("eye-L", "eye-R"), back(centres)):
         obj[name].location = [float(v) for v in np.array(obj[name].location) + c]

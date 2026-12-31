@@ -24,6 +24,8 @@ mode doesn't drive b16's new keys yet (owyn-5v7.56, .57). `head-owyn-b11` is sup
 
 ## In review (built, not live)
 
+- `head-owyn-b18` ([b18](art/pipeline.md#head-owyn-b18-lids-that-travel-as-far-as-his-shut-lips-that-shut-candidate-2026-12-31)): lids that travel as far as his, no
+  teeth between shut lips; four options for his face at rest (eyes, brows, lips, iris colour) and his blink times (`?blink=his`).
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
 - Smoother changes (owyn-dp4): outfits and rooms fade over, hair and beard grow and trim over 1.2 s, and a longer beard is fuller; on `main`, not

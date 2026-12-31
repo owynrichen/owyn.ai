@@ -67,7 +67,7 @@ stateDiagram-v2
 The state shows only on the face (`life.ts`): **idle** a slight smile, glances around; **hearing** brows up, eyes a
 little wider, holds eye contact, leans in and tilts the head; **thinking** brows draw in, lips press, eyes look up
 and away, fewer blinks; **speaking** emphasis nods and brow raises from the mouth openness, more head motion. Blinks
-come every 2-6 s (160 ms, sometimes doubled) and on attention shifts and large saccades. Breathing is ~14/min.
+come every 2-6 s (160 ms, or his own 33 ms down, 75 shut, 180 up with `?blink=his`; sometimes doubled) and on attention shifts and large saccades. Breathing is ~14/min.
 
 ### Thinking sub-phases
 

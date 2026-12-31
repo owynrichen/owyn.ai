@@ -919,9 +919,11 @@ after four minutes.
 - **The shut smile is a corrective, not a bigger `mouthSmile*`:** he set that key's size himself, and speech and open smiles use it.
 - **Client changes for a candidate head hang on a key only it has** (`corrSmileShutLeft`), so the live head looks the same until he approves.
 
-## 2026-12-31: changes are faded or eased, and a long beard is a fuller one (owyn-dp4)
 
-- **A dip in the canvas's opacity, not a crossfade:** a crossfade needs the old picture kept and would ghost the moving mouth; a CSS fade costs no
-  frames and hides the swap.
-- **Hair and beard ease on the GPU** (old and new per-hair values mixed by a uniform): rebuilding 20-42k hairs every frame is far over budget.
-- **Fullness comes from the beard's length,** not a new setting, and starts above the reviewed 0.65, so the likeness is unchanged.
+## 2026-12-31: head-owyn-b18, eyes and the face at rest (owyn-9ah.145, .146, .147)
+
+- **Movement and faults are fixed, looks are offered:** lids that travel as far as his and shut lips that shut are in b18. Eye spacing, brows, lips and iris colour change
+  the face he approved, so each is its own head to choose from.
+- **The eyes option closes half the measured gap:** video and photos say 4 mm, both scans 1.5-3, and looking at a near camera explains part of it.
+- **Lip shapes that must touch something end at a place, not at a distance from rest:** a change to the resting mouth is taken out of them again.
+- **His blink times are a setting (`blink`), off by default,** because they would change the live head at once.
