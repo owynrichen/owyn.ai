@@ -160,7 +160,7 @@ export class PullsPanel {
     if (!this.heatMesh) {
       const { head } = this.pulls;
       const g = head.geometry;
-      if (!g.getAttribute('pullHeat')) g.setAttribute('pullHeat', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1).setUsage(THREE.DynamicDrawUsage));
+      if (!g.getAttribute('pullHeat')) g.setAttribute('pullHeat', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
       const mat = heatMaterial(HOT);
       const m = new THREE.Mesh(g, mat);
       m.name = 'pull-heat';

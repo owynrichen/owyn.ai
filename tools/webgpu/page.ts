@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
+import { createGpu, type Gpu } from '../../src/tsl/renderer';
 import { makeBeardShells, SHELLS_BY_TIER } from '../../src/beard';
 import { setupEyes } from '../../src/eyes';
 import { HAIR_MELANIN, makeWigCap, setHairLook, setWind, WIND_PRESETS, beardPaint, setGrease, setHairPaint } from '../../src/hair';
@@ -13,11 +14,9 @@ import { setupLighting, studio } from '../../src/lighting';
 import { followLips, isOral, makeOralMaterial } from '../../src/oral';
 import { bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type Tier } from '../../src/skin';
 import { skinHead } from '../../src/body';
-import { nodeMaterial, nodeObjects } from '../../src/tsl';
 import { fabric } from '../../src/wear';
 import { blobMaterial } from '../../src/blob-shadow';
 import { CameraEnvLight } from '../../src/camera/env-light';
-import { cameraEnvGpu } from '../../src/tsl/camenv';
 import { Fire } from '../../src/scenedebug/fire';
 import { loadModel, RoomView } from '../../src/scenedebug/roomview';
 import { ROOMS } from '../../src/scenedebug/rooms';
@@ -309,15 +308,9 @@ async function roomScene(id: string, strong?: boolean, flames?: boolean) {
     hold(inner.glow, 3);
     hold(inner.quad.material.uniforms.bend!, 0.02);
   }
-  const port = () => {
-    for (const part of [inner.fire, inner.show]) if (part && flames) nodeObjects(part.group);
-    const set = nodeMaterial(view.material);
-    view.scene.traverse((o) => void ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === view.material && ((o as THREE.Mesh).material = set)));
-    inner.quad.material = nodeMaterial(inner.quad.material) as THREE.ShaderMaterial;
-  };
   const eye = new THREE.Vector3();
   return {
-    model: new THREE.Group() as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), port,
+    model: new THREE.Group() as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)),
     // the fire is below the usual view: look at it
     at: flames && room.fire ? new THREE.Vector3(room.fire[0], room.fire[1]! + 0.3, room.fire[2]) : eye, dist: flames && room.fire ? 2 : 0.7,
     draw: (r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) => view.render(r, scene, camera, eye, 2.3),
@@ -329,11 +322,11 @@ function fireScene() {
   const fire = new Fire([0, -0.3, 0]);
   fire.update(2.3, SIZE);
   const model = new THREE.Group().add(fire.group);
-  return { model: model as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), at: new THREE.Vector3(), dist: 2.4, port: () => nodeObjects(fire.group, true), fire: true };
+  return { model: model as THREE.Object3D, targets: [] as THREE.Mesh[], box: new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1)), at: new THREE.Vector3(), dist: 2.4, fire: true };
 }
 
 /** two spheres lit by the camera environment, the camera a made-up picture with a top, a bottom and two sides */
-async function camenvScene(r: THREE.WebGLRenderer, scene: THREE.Scene, lighting: ReturnType<typeof setupLighting>, gpu: boolean) {
+async function camenvScene(r: THREE.WebGLRenderer, scene: THREE.Scene, lighting: ReturnType<typeof setupLighting>, gpu: Gpu | null) {
   const canvas = Object.assign(document.createElement('canvas'), { width: 640, height: 480 });
   const g = canvas.getContext('2d')!;
   const paint = () => {
@@ -350,7 +343,7 @@ async function camenvScene(r: THREE.WebGLRenderer, scene: THREE.Scene, lighting:
   while (video.readyState < 2) await new Promise((done) => setTimeout(done, 30));
   // the first frames of a captured canvas are black
   for (let i = 0; i < 10; i++) await new Promise((done) => video.requestVideoFrameCallback(done));
-  const env = new CameraEnvLight({ gpu: gpu ? cameraEnvGpu(r) : undefined, renderer: r, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill }, { strength: 1 });
+  const env = new CameraEnvLight({ gpu: gpu?.cameraEnv, renderer: r, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill }, { strength: 1 });
   env.wantThumb = true;
   env.setVideo(video);
   env.setEnabled(true);
@@ -360,7 +353,7 @@ async function camenvScene(r: THREE.WebGLRenderer, scene: THREE.Scene, lighting:
     await new Promise((done) => setTimeout(done, 400));
   }
   clearInterval(timer);
-  if (!env.thumb) throw new Error('no thumbnail read back: ' + JSON.stringify(env.stats()) + ' gpu=' + gpu + ' ready=' + video.readyState);
+  if (!env.thumb) throw new Error('no thumbnail read back: ' + JSON.stringify(env.stats()) + ' gpu=' + !!gpu + ' ready=' + video.readyState);
   const model = new THREE.Group();
   const targets = ([[-0.11, 0.08, 1], [0.11, 0.6, 0]] as const).map(([x, roughness, metalness]) => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 64, 48), new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness, metalness }));
@@ -371,43 +364,38 @@ async function camenvScene(r: THREE.WebGLRenderer, scene: THREE.Scene, lighting:
   return { model: model as THREE.Object3D, targets, box: new THREE.Box3().setFromObject(model), at: new THREE.Vector3(), dist: 1, extra: { thumb: Array.from(env.thumb.data), mean: env.stats().mean } };
 }
 
-async function renderer(backend: Backend) {
-  if (backend === 'webgl') return new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+/** the page's own renderer (src/tsl/renderer.ts), or for "stock" three's as it comes */
+async function renderer(backend: Backend, port: boolean): Promise<Pick<Gpu, 'renderer' | 'makePmrem'> & Partial<Gpu>> {
+  if (backend === 'webgl') return { renderer: new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), makePmrem: (x) => new THREE.PMREMGenerator(x) };
+  if (port) return createGpu(backend === 'webgpu' ? 'webgpu' : 'webgl2');
   const r = new WebGPURenderer({ antialias: true, alpha: true, forceWebGL: backend === 'webgpu-gl' });
   await r.init();
   const gl = (r.backend as { isWebGLBackend?: boolean }).isWebGLBackend;
   if (backend === 'webgpu' && gl) throw new Error('no WebGPU here: the renderer fell back to WebGL2');
-  return r as unknown as THREE.WebGLRenderer;
+  return { renderer: r as unknown as THREE.WebGLRenderer, makePmrem: (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator };
 }
 
 /** Renders the case; returns the picture, the same without the target meshes (for the mask) and the ms per frame. */
 async function run(c: Case) {
-  const r = await renderer(c.backend);
+  const got = await renderer(c.backend, c.port || !!c.plain);
+  const r = got.renderer, gpu = got.cameraEnv ? (got as Gpu) : null;
   r.setPixelRatio(1);
   r.setSize(SIZE, SIZE);
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.setClearColor(0x000000, 0);
   document.body.replaceChildren(r.domElement);
   const scene = new THREE.Scene();
-  const gpu = c.backend !== 'webgl';
-  const lighting = setupLighting(r, scene, 'v2', undefined, gpu ? (x) => new PMREMGenerator(x as never) as unknown as THREE.PMREMGenerator : undefined);
+  const lighting = setupLighting(r, scene, 'v2', undefined, got.makePmrem);
   const s = c.view === 'camenv' ? await camenvScene(r, scene, lighting, gpu) : c.view === 'fire' ? fireScene() : c.view === 'room' ? await roomScene(c.room!, c.strong, c.flames) : c.view === 'shadow' ? shadowScene() : c.view === 'heat' ? await heatScene() : c.view === 'cloth' ? await clothScene(c.piece!, c.grime) : c.view === 'skin' ? await skinScene(c.tier, c.skin!)
     : c.view === 'eyes' || c.view === 'mouth' ? await headScene(c.tier, c.view) : await hairScene(c.tier, c.view, c.greasy);
   if (c.plain)
     for (const m of s.targets) {
       const mat = m.material as THREE.Material;
       mat.onBeforeCompile = () => {};
+      mat.userData = {}; // what the renderer finds its twin by
       mat.customProgramCacheKey = () => 'plain-' + mat.uuid; // a shared key makes WebGPURenderer reuse one mesh's morphs for another
     }
-  if (gpu && c.port && !c.plain) {
-    // the hair views show other hair passes too, which only draw at all with their shaders
-    const port = new Set<THREE.Mesh>(s.targets);
-    if ('under' in s) port.add(s.under as THREE.Mesh);
-    if ('hair' in s) s.model.traverse((o) => void ((o as THREE.Mesh).isMesh && o.userData.hairEdge && port.add(o as THREE.Mesh)));
-    for (const m of port) m.material = nodeMaterial(m.material as THREE.Material);
-  }
   if (c.linear) r.toneMapping = THREE.NoToneMapping;
-  if (gpu && c.port && !c.plain && 'port' in s && typeof s.port === 'function') s.port();
   scene.add(s.model);
   lighting.fitShadow(s.box);
   lighting.setShadows(TIER_FEATURES[c.tier].shadow, c.tier === 'high' ? 1024 : 512);

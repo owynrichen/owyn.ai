@@ -605,7 +605,7 @@ function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D, m
     cards.push({ is: [...byRow.values()].flat(), x: p.x, y: p.y, z: p.z, u, v, col: Math.floor(uv.getX(first[0]!) * 16), h: (((Math.sin(id * 78.233) * 43758.5453) % 1) + 1) % 1 });
   }
   // (length, grey) and what they were before, in one attribute (WebGPU allows 8 vertex buffers)
-  const mod = new THREE.BufferAttribute(new Float32Array(4 * n), 4).setUsage(THREE.DynamicDrawUsage);
+  const mod = new THREE.BufferAttribute(new Float32Array(4 * n), 4);
   g.setAttribute('hairAxis', new THREE.BufferAttribute(axis, 3));
   g.setAttribute('hairMod', mod);
   return (l: HairLook, ease = false) => {

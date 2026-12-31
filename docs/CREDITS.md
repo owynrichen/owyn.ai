@@ -121,7 +121,7 @@ Direct dependencies by role; each brings its own dependencies (`package-lock.jso
 
 | Role | Software (licence) |
 | --- | --- |
-| 3D and rendering | [three.js](https://threejs.org) (MIT), [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT, Arseny Kapoulkine), [glTF Transform](https://gltf-transform.dev) (MIT, Don McCurdy), [libwebp](https://developers.google.com/speed/webp) (BSD-3-Clause) |
+| 3D and rendering | [three.js](https://threejs.org), with its WebGPU renderer and TSL (MIT), [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT, Arseny Kapoulkine), [glTF Transform](https://gltf-transform.dev) (MIT, Don McCurdy), [libwebp](https://developers.google.com/speed/webp) (BSD-3-Clause) |
 | On-device models | [ONNX Runtime Web](https://onnxruntime.ai) (MIT, Microsoft), [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe) (Apache-2.0, Google) |
 | Lip-sync words | [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) (BSD-2-Clause, Carnegie Mellon) via [cmu-pronouncing-dictionary](https://github.com/words/cmu-pronouncing-dictionary) (ISC) |
 | Server | [Node.js](https://nodejs.org) (MIT), [ws](https://github.com/websockets/ws) (MIT), [undici](https://github.com/nodejs/undici) (MIT), [tsx](https://tsx.is) (MIT) |

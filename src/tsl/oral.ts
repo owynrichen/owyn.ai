@@ -11,11 +11,10 @@ export type OralParts = { tongue: boolean; detail: boolean; sss: boolean; ao: bo
 
 type Old = { oralTile: { value: any }; oralScale: { value: number }; oralLight: { value: number } };
 
-/** Sets the material's nodes and returns its shading; `userData.oral.oralLight` stays where `followLips` writes it. */
+/** Sets the material's nodes and returns its shading; the light dimmer is read where `followLips` writes it. */
 export function oralShading(m: MeshPhysicalNodeMaterial, u: Old, p: OralParts): Shading {
   const tile = u.oralTile.value;
-  const light = uniform(u.oralLight.value) as N;
-  m.userData.oral = { oralLight: light };
+  const light = (uniform(u.oralLight.value) as N).onRenderUpdate(() => u.oralLight.value) as N;
   const mouth = attribute('_mouth', 'vec3') as N, ao = attribute('aoBake', 'float') as N;
   const pos = (positionGeometry as N).mul(uniform(u.oralScale.value));
   const base = materialColor as N;

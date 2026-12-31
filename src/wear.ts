@@ -97,6 +97,7 @@ export const weave = (name: string) => {
  */
 export function fabric(m: THREE.MeshStandardMaterial, scale: number) {
   const kind = m.name.split(':')[0]!, f = FABRIC[kind];
+  if (m.userData.fabric) return m; // two meshes, one material: again would drop what grimy() added
   m.side = THREE.DoubleSide;
   if (kind === 'velvet') m.envMapIntensity = 0.6;
   if (!f) return m;

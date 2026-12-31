@@ -167,17 +167,19 @@ export async function oil(renderer: THREE.WebGLRenderer, tier: Tier, brush = 1):
   const base = target(), tensor = target(THREE.HalfFloatType), blurred = target(THREE.HalfFloatType), painted = target();
   const texel = { value: new THREE.Vector2() }, filtered = { value: new THREE.Vector2(1, 1) };
   const uMix = { value: 0 }, uBrush = { value: 1 }, uRadius = { value: 4 };
-  const baseMaterial = pass(BASE, screen.picture);
-  const tensorMaterial = pass(TENSOR, { tBase: { value: base.texture }, uTexel: texel });
-  const across = pass(BLUR, { tMap: { value: tensor.texture }, uStep: { value: new THREE.Vector2() } });
-  const down = pass(BLUR, { tMap: { value: blurred.texture }, uStep: { value: new THREE.Vector2() } });
+  const baseMaterial = pass('base', BASE, screen.picture);
+  const tensorMaterial = pass('tensor', TENSOR, { tBase: { value: base.texture }, uTexel: texel });
+  const across = pass('blur', BLUR, { tMap: { value: tensor.texture }, uStep: { value: new THREE.Vector2() } });
+  const down = pass('blur', BLUR, { tMap: { value: blurred.texture }, uStep: { value: new THREE.Vector2() } });
   const paintUniforms = { ...screen.picture, tBase: { value: base.texture }, tTensor: { value: tensor.texture }, tNoise: { value: noise }, uTexel: texel, uFiltered: filtered, uRadius };
   const final = { ...screen.picture, uMix, uBrush, tPaint: { value: painted.texture }, tNoise: { value: noise } };
-  const withPaint = pass(FINAL, final, { PAINTED: 1 }), plain = pass(FINAL, final);
+  const withPaint = pass('final', FINAL, final, { PAINTED: 1 }), plain = pass('final', FINAL, final);
+  // (the tensor needs half-float targets, which WebGL has by extension: without them, the colours alone)
+  const half = !renderer.extensions || ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((e) => renderer.extensions.has(e));
   const paints = new Map<string, THREE.ShaderMaterial>();
   const paintFor = (q: Quality) => {
     const key = `${q.rings}x${q.spokes}x${q.aniso}`;
-    if (!paints.has(key)) paints.set(key, pass(PAINT, paintUniforms, { RINGS: q.rings, SPOKES: q.spokes, ANISO: q.aniso }));
+    if (!paints.has(key)) paints.set(key, pass('paint', PAINT, paintUniforms, { RINGS: q.rings, SPOKES: q.spokes, ANISO: q.aniso }));
     return paints.get(key)!;
   };
   await screen.compile([baseMaterial, tensorMaterial, across, down, paintFor(qualityFor('full', tier)), withPaint, plain]);
@@ -187,7 +189,7 @@ export async function oil(renderer: THREE.WebGLRenderer, tier: Tier, brush = 1):
       const size = screen.grab(f.mask);
       uMix.value = f.mix;
       uBrush.value = f.brush ?? brush;
-      if (f.level === 'grade' || f.level === 'off') return screen.draw(plain, null);
+      if (!half || f.level === 'grade' || f.level === 'off') return screen.draw(plain, null);
       const q = qualityFor(f.level, f.tier);
       const scale = Math.min(q.scale, Math.sqrt((q.most * 1e6) / (size.x * size.y)));
       const w = Math.max(1, Math.round(size.x * scale)), h = Math.max(1, Math.round(size.y * scale));

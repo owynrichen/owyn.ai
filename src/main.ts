@@ -1,5 +1,6 @@
 import './styles.css';
 import { initApp } from './App';
+import { openGpu } from './gpu';
 import { initGuard } from './guard';
 import { settings } from './settings';
 import { kioskAgentFrom, startKiosk } from './kiosk';
@@ -16,5 +17,8 @@ if (kioskAgent) startKiosk(kioskAgent, () => window.__owyn?.state);
 void startAssetCache(settings().get('nosw') === true);
 
 const mount = document.getElementById('app')!;
-initApp(mount);
-initGuard();
+if (settings().str('renderer') === 'webgpu') void openGpu().then((gpu) => (initApp(mount, gpu), initGuard()));
+else {
+  initApp(mount);
+  initGuard();
+}

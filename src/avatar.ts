@@ -11,6 +11,7 @@ import { asset } from './assets';
 import * as THREE from 'three';
 import { DEFAULT_HEAD_URL, parseHeadGlb, type MorphMap } from './head';
 import type { StyleHost, StyleMask } from './style-control';
+import type { Gpu } from './tsl/renderer';
 import { rigOf, type Rig, type VisemeWeights } from './lipsync';
 import { faceRig, smileOf } from './facerig';
 import { Mirror } from './camera/mirror';
@@ -77,6 +78,8 @@ export type AvatarOptions = {
   cloth?: boolean;
   /** the height of the screen he is shown on, cm: for the life-size framing (the kiosk) */
   screenHeight?: number;
+  /** WebGPU in place of WebGL (src/gpu.ts) */
+  gpu?: Gpu | null;
 };
 
 export type { Framing };
@@ -88,7 +91,7 @@ const WIDE = { waist: { top: 170, bottom: -655, width: 660 }, knees: { top: 185,
 /** face mm: how far below the eyes shadows reach (null = the floor) and how far from the neck's axis, per framing */
 const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 }, life: { down: null, radius: 450 } };
 
-export type AvatarStats = { hands: string; wear: string; cloth: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
+export type AvatarStats = { renderer: 'webgl' | 'webgpu'; hands: string; wear: string; cloth: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
@@ -97,7 +100,8 @@ const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0), 
 
 export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const mobile = matchMedia('(pointer: coarse)').matches;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const gpu = opts.gpu ?? null;
+  const renderer = gpu?.renderer ?? new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000, 0); // the background is CSS (cheap gradient + vignette)
@@ -108,7 +112,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 50);
 
   const version: SkinVersion = opts.skin ?? 'v2';
-  const lighting = setupLighting(renderer, scene, version, opts.tone);
+  const lighting = setupLighting(renderer, scene, version, opts.tone, gpu?.makePmrem);
   let tier: Tier = opts.tier && opts.tier !== 'auto' ? opts.tier : mobile ? 'mid' : 'high';
   const autoTier = !opts.tier || opts.tier === 'auto';
   const features = (): SkinFeatures => ({ ...TIER_FEATURES[tier], ...opts.features });
@@ -430,6 +434,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     pulls = edited;
     headChanged();
     wearNose();
+    void warm();
     if (showBody) void addBody(seq);
     else void dressUp();
     console.info(`${url} loaded: ${map.size} morph targets`);
@@ -462,8 +467,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   /** The mask textures for the head shown, when an overlay first needs them. */
   function drawMasks() {
     const head = model.getObjectByName('head') as THREE.Mesh | undefined;
-    const frame = faceFrame(model);
-    if (masksFor === model || !head || !frame) return;
+    if (masksFor === model || !head) return;
+    // (turned, his eyes are elsewhere, and the paint would miss his mouth by a little)
+    const frame = atRest(() => faceFrame(model));
+    if (!frame) return;
     masksFor = model;
     const lips = mouthPlace(head, frame.eyeMid, frame.ipd);
     const tip = noseTip(head, frame.eyeMid, frame.ipd);
@@ -683,7 +690,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       swap();
       // shaders and weaves ready before he is seen again
       const slow = new Promise((resolve) => setTimeout(resolve, 2000));
-      await Promise.race([Promise.all([renderer.compileAsync(scene, camera), weavesReady()]), slow]);
+      await Promise.race([Promise.all([gpu ? warm() : renderer.compileAsync(scene, camera), weavesReady()]), slow]);
     });
   }
 
@@ -804,6 +811,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         applyShading();
         for (const m of [body.skin, body.shirt, ...Object.values(body.hands)]) m.userData.colour = (m.material as THREE.MeshStandardMaterial).color.clone();
         fadeIn(0);
+        void warm();
       } else console.info('the body does not fit this head');
     } catch (err) {
       bodyState = 'none';
@@ -1349,6 +1357,17 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     }
   }
 
+  // WebGPU builds a pipeline for each material, which would hold up the page if left to the first frame that needs it: they are
+  // made ready a few at a time, and the picture stays as it is meanwhile
+  let warming = 0;
+  async function warm() {
+    if (!gpu) return;
+    warming++;
+    const slow = new Promise((resolve) => setTimeout(resolve, 8000));
+    await Promise.race([renderer.compileAsync(scene, camera), slow]).catch((err) => console.info('warm-up:', err));
+    warming--;
+  }
+
   let frameHook: ((dt: number) => void) | null = null;
   // the style stack (src/style-control.ts): drawn over the finished picture, and holds the tier while it steps itself down
   let afterDraw: ((dt: number) => void) | null = null;
@@ -1371,9 +1390,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       holdThings();
       for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
     }
+    if (warming) return;
     renderHook();
     renderer.render(scene, camera);
-    drawn = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+    const info = renderer.info.render as { calls: number; drawCalls?: number };
+    drawn = { calls: info.drawCalls ?? info.calls, triangles: renderer.info.render.triangles };
     afterDraw?.(dt);
   });
 
@@ -1604,7 +1625,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     screenToWorld,
     /** what the camera-lit environment (src/camera/env-light.ts) needs; null for v1 shading */
     envHost() {
-      return version === 'v1' ? null : { renderer, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill };
+      return version === 'v1' ? null : { renderer, scene, studio, baseEnv: lighting.baseEnv, key: lighting.key, fill: lighting.fill, gpu: gpu?.cameraEnv };
     },
     /** the Face pulls panel (src/scenedebug/): the shown head's keys as pulls, made on first use (null: no head) */
     facePulls: {
@@ -1620,7 +1641,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     /** the scene debug editor's handles (src/scenedebug/, debug only) */
     sceneDebugHost() {
       return {
-        renderer, scene, camera, lighting, version, studio, headBox: () => headBox, shadowBounds,
+        renderer, gpu, scene, camera, lighting, version, studio, headBox: () => headBox, shadowBounds,
         setRoomShown: (on: boolean) => void (roomShown = on),
         eyePoint: () => eyeMid,
         standFloor: () => (legs && floorY !== null && framing !== 'bust' ? floorY - eyeMid.y - (posed?.lift ?? 0) * 1000 * unitNow : null),
@@ -1681,6 +1702,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     mouthDebug: (): VisemeWeights => ({ ...mouthApplied }),
     stats(): AvatarStats {
       return {
+        renderer: gpu ? 'webgpu' : 'webgl',
         fps: Math.round(fps),
         drawCalls: drawn.calls,
         triangles: drawn.triangles,

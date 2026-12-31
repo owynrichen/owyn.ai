@@ -39,8 +39,9 @@ float faceMask(vec2 p) { return oval(uFace, p, 0.35); }
 float featureMask(vec2 p) { return max(max(oval(uEyeL, p, 0.6), oval(uEyeR, p, 0.6)), oval(uMouth, p, 0.55)); }
 `;
 
-export function pass(fragmentShader: string, uniforms: Uniforms, defines: Record<string, string | number> = {}) {
-  return new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
+/** `twin`: its name in src/tsl/styles.ts, which draws it on WebGPU */
+export function pass(twin: string, fragmentShader: string, uniforms: Uniforms, defines: Record<string, string | number> = {}) {
+  return new THREE.ShaderMaterial({ userData: { stylePass: twin }, vertexShader: VERTEX, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false });
 }
 
 export function target(type: THREE.TextureDataType = THREE.UnsignedByteType) {
@@ -70,9 +71,9 @@ export class Screen {
   private quad = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(2, 2));
   private camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private size = new THREE.Vector2();
-  private scene: THREE.FramebufferTexture | null = null;
+  private scene = new THREE.FramebufferTexture(1, 1);
   readonly picture: Uniforms = {
-    tScene: { value: null },
+    tScene: { value: this.scene },
     uBg0: { value: colour('--bg0', '#050506') },
     uBg1: { value: colour('--bg1', '#1b1511') },
     uSize: { value: new THREE.Vector2(1, 1) },
@@ -89,9 +90,9 @@ export class Screen {
   grab(mask: StyleMask): THREE.Vector2 {
     const size = this.renderer.getDrawingBufferSize(this.size);
     const w = Math.max(1, size.x), h = Math.max(1, size.y);
-    const have = this.scene?.image as { width: number; height: number } | undefined;
-    if (!this.scene || have!.width !== w || have!.height !== h) {
-      this.scene?.dispose();
+    const have = this.scene.image as { width: number; height: number };
+    if (have.width !== w || have.height !== h) {
+      this.scene.dispose();
       this.scene = new THREE.FramebufferTexture(w, h);
       this.scene.minFilter = this.scene.magFilter = THREE.LinearFilter;
     }
@@ -125,7 +126,7 @@ export class Screen {
   }
 
   dispose() {
-    this.scene?.dispose();
+    this.scene.dispose();
     this.quad.geometry.dispose();
   }
 }

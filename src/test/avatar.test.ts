@@ -7,7 +7,7 @@ import { CLOTH } from '../cloth';
 import { setWind, WIND_PRESETS } from '../hair';
 import { POSE_DEFS, type PoseDef } from '../pose';
 import { PULLS_KEY, PULLS_VERSION } from '../facepulls';
-import { FakeRenderer } from './fake-webgl';
+import { FakePMREM, FakeRenderer } from './fake-webgl';
 import { makeBody, makeHead } from './synth-body';
 import { synthHead } from './synth-head';
 
@@ -67,6 +67,12 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+/** the parts of src/tsl/renderer.ts's Gpu the avatar uses, around the fake renderer */
+function fakeGpu() {
+  const r = new FakeRenderer();
+  return { renderer: r, makePmrem: () => new FakePMREM(), cameraEnv: {}, initRectLights: async () => {}, onFailure() {}, fail() {} } as unknown as NonNullable<AvatarOptions['gpu']>;
+}
 
 async function make(opts: AvatarOptions = {}) {
   const a = createAvatar(container, { tier: 'low', ...opts });
@@ -130,6 +136,22 @@ describe('avatar', { timeout: 30000 }, () => {
     a.onFrame(onFrame);
     frames(1);
     expect(onFrame).toHaveBeenCalledWith(expect.closeTo(1 / 60, 4));
+  });
+
+  it('holds the picture on WebGPU until the pipelines are ready', async () => {
+    const gpu = fakeGpu(), r = gpu.renderer as unknown as FakeRenderer;
+    let ready = () => {};
+    r.compileAsync = () => new Promise<void>((resolve) => (ready = resolve));
+    const a = await make({ gpu });
+    expect(renderer).toBe(r);
+    expect(a.stats().renderer).toBe('webgpu');
+    const before = r.renders.length;
+    frames(3);
+    expect(r.renders.length).toBe(before);
+    ready();
+    await new Promise((resolve) => setTimeout(resolve));
+    frames(1);
+    expect(r.renders.length).toBeGreaterThan(before);
   });
 
   it('keeps a placeholder head when the GLB is missing or the server answers with a page, and still animates it', async () => {

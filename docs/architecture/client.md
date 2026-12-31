@@ -41,7 +41,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `scenedebug/` | Scene presets (the default scene), rooms and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
-| `tsl/` | Node materials for WebGPURenderer, a partial port not used by the page yet ([WebGPU port](#webgpu-port-srctsl)). |
+| `gpu.ts`, `tsl/` | The page on WebGPU, on trial behind `?renderer=webgpu` ([WebGPU port](#webgpu-port-srctsl)). |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
 | `hair.ts` | Strand-card hair shading (Marschner fit, smooth flow-field tangents) and spring-driven secondary motion, installed by `parseHeadGlb()`. |
@@ -1171,170 +1171,138 @@ cornea for catchlights. The skin is replaced at load by the v2 skin material (be
 
 ### WebGPU port (`src/tsl/`)
 
-The page renders with WebGL. three's `WebGPURenderer` ignores `onBeforeCompile` and refuses `ShaderMaterial`, so every
-patch below needs a TSL twin before it can draw him (owyn-9ah.49). **Nothing in the page imports `src/tsl/` yet**; only
-the parity tool does, so the visitor's bundle is unchanged.
+`?renderer=webgpu` draws the page with three's `WebGPURenderer`; WebGL is the default (owyn-9ah.132). The WebGPU code is
+a chunk of its own (187 KB gzipped), fetched only when asked for; the default bundle grew by under 3 KB.
 
-`nodeMaterial(m)` takes a material as the WebGL path built it and reads the tags the patches leave in `userData`
-(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`, `longHair`, `grime`, `blob`, `pullHeat`, `roomPatch`, `roomBlur`, `fire`, `points`), so both paths choose materials the same way. Custom lighting is
-`OwynLighting` (`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light. A change
-to a ported GLSL patch needs the same change in its twin.
-
-Two things the skin twin has to get right: the GLSL reads the position before skinning but the normal after it
-(`setupPosition` is replaced to do the same), and the red-shifted penumbra needs the light's shadow factor apart from
-its colour (`lightNode.shadowNode`).
-
-WebGPURenderer re-reads a still mesh's uniforms only when the material holds a node in one of its properties; hooks
-(`setupPosition`, `setupLightingModel`) don't count, so `nodeMaterial` adds one to every twin. Without it the eyes,
-the hair's wind and `followLips` freeze.
-
-The hair twin takes its melanin flag from each material's `defines`. The soft-edge pass is a clone and `Material.clone`
-resets `defines`, so `setupHair` copies the core's over (without them the fringe shaded silver, owyn-9ah.134).
-
-| Patch | State |
+| Part | Where |
 | --- | --- |
-| AO bake (`patchAo`), eyeball shading (`eyes.ts`), teeth/gums/tongue (`oral.ts`), garment weave (`wear.ts`) | ported |
-| skin, wrinkles, lip line, shadow tint (`skin.ts`, `wrinkles.ts`, `lipline.ts`) | ported |
-| hair cards (both passes, wind, springs, hat clip), wig cap, beard shells (`hair.ts`, `beard.ts`) | ported |
-| long hair and wigs' strands (`longhair.ts`) | ported |
-| beard strands and their undercoat, brow and lash strands (`strands.ts`, drawn for `brows.ts` too) | ported |
-| paint, soot, sweat and cloth grime (`layers.ts`, `tsl/layers.ts`); grease, paint and shaving on the hair (with each hair material) | ported |
-| floor shadows under feet and props (`blob-shadow.ts`), the pull editor's heat map (`scenedebug/heat.ts`); `tsl/flat.ts` | ported |
-| rooms: firelight and spot pools on the set, lens blur, heat shimmer (`scenedebug/roomview.ts`, `show.ts`; `tsl/room.ts`) | ported |
-| fire and circus show: flames, glow, beams, and embers, smoke and bulbs as a quad per point (`scenedebug/fire.ts`, `show.ts`; `tsl/fire.ts`, `nodeObjects`) | ported |
-| camera-lit environment: its four passes, cube target, PMREM and readback (`camera/env-light.ts`; `tsl/camenv.ts`) | ported |
-| `?renderer=webgpu` in the page, app-level checks and frame time (owyn-9ah.132) | not yet |
+| Which renderer, and the way back to WebGL | `src/gpu.ts` |
+| The renderer: twins, tone mapping, points, canvas copies | `src/tsl/renderer.ts` (`TwinRenderer`, `createGpu`) |
+| The twin of a patched material | `nodeMaterial` in `src/tsl/index.ts`, one file per patch beside it |
+| Style passes | `src/tsl/styles.ts` ([style shaders](style-shaders.md#webgpu)) |
 
-**Parity** (`npx tsx tools/webgpu/parity.ts`): each ported material in Chrome on the dev Mac, `WebGLRenderer` against
-`WebGPURenderer` on its WebGPU and WebGL2 backends; the head has no photo textures and clay skin. Numbers are the mean
-difference in levels (0-255) on the material's pixels (2026-12-28). "Floor" is the same scene with the patch removed on
-both sides: what the two renderers differ by anyway (shadows mostly).
+**Twins.** `WebGPURenderer` ignores `onBeforeCompile` and refuses `ShaderMaterial`. The page still builds its WebGL
+materials; `TwinRenderer` swaps each for its node twin as it is drawn, copies what the page sets on it every frame
+(`LIVE`), and makes a new twin when the program changes. `nodeMaterial(m)` reads the tags the patches leave in `userData`
+(`aoDirect`, `eye`, `oral`/`oralParts`, `fabric`, `skin`, `hair`, `beardShells`, `wigCap`, `strands`, `undercoat`,
+`longHair`, `grime`, `blob`, `pullHeat`, `roomPatch`, `roomBlur`, `fire`, `points`, `stylePass`), so both renderers choose
+materials the same way. **A change to a GLSL patch needs the same change in its twin.** Custom lighting is `OwynLighting`
+(`tsl/lighting.ts`): a replacement for the direct light, and hooks run after the indirect light.
 
-| Material, tier | WebGPU | WebGL2 backend | Floor | Without the port |
-| --- | --- | --- | --- | --- |
-| skin, clay, high / mid / low | 1.3 / 1.4 / 0.8 | 0.6 / 0.8 / 0.3 | 1.2 / 1.4 / 0.9 | 4.1 / 3.5 / 9.6 |
-| skin with a made-up image and normal map, high (eye lines from the image / in the map) | 1.5 / 1.5 | 0.7 / 0.7 | 1.4 / 1.4 | 4.4 / 4.1 |
-| skin on a turned bone, high | 0.3 | 0.1 | 0.3 | 6.0 |
-| eyes, high / low | 5.3 / 1.6 | 4.9 / 1.0 | 5.4 / 2.1 | 31 / 32 |
-| teeth and tongue, high / low | 1.6 / 0.7 | 0.4 / 0.4 | 1.0 / 0.9 | 103 / 99 |
-| hopsack | 1.7 | 1.3 | 1.7 | 1.8 |
-| flannel | 4.7 | 4.2 | 4.9 | 18 |
-| velvet | 1.2 | 0.6 | 1.1 | 1.1 |
-| leather and fur | 3.8 | 3.4 | 3.9 | 6.7 |
-| hair cards, high / low | 11 / 12 | 4.5 / 4.5 | 10 / 18 | 97 / 114 |
-| beard shells, high / low | 11 / 22 | 0.5 / 1.2 | 1.3 / 1.3 | 123 / 120 |
-| wig cap | 1.5 | 0.2 | 1.7 | 8.1 |
+**Same picture as WebGL.** three's WebGPU renderer draws into a half-float picture and tone-maps and encodes it in a last
+pass, which blends hair and shadows in linear light (paler), tones the room backgrounds (darker) and holds a second
+multisampled picture in memory. `TwinRenderer` has no such pass: each material writes its own tone mapping and sRGB, as
+WebGL's do. A `ShaderMaterial`'s twin writes its colours as they are.
 
-**Hair shimmer and coverage** (the measures of [likeness tests](../art/likeness-tests.md#hair-quality-hairqa-owyn-9ah42), over 24 frames:
-a 0.5°-a-frame orbit, and a fan wind at 30 fps; `tools/webgpu/shimmer.ts`). Flicker is the frame-to-frame change of the
-fine detail in L*, lower is calmer. Values are WebGL (today) / WebGPU.
+**Falling back.** WebGL is used when there is no `navigator.gpu` (in-app browsers, older phones), no core adapter, only a
+software one, or no answer in 8 s. When the device is lost, memory runs out, or 30 GPU errors have come, the page notes it
+for problem reports and starts again with `renderer=webgl` in its address (a canvas can't change kind). three's own WebGL2
+backend is never used: it is slower than `WebGLRenderer`.
+
+**Warm-up.** WebGPU builds a pipeline per material. `warm()` in `src/avatar.ts` has them built in the background after the
+head, the body and a change of clothes, and keeps the last picture up meanwhile (at most 8 s). Shadow pipelines are still
+built on their first frame.
+
+Things to know when writing a twin:
+- The GLSL skin reads the position before skinning but the normal after it (`setupPosition` is replaced to do the same),
+  and the red-shifted penumbra needs the light's shadow factor apart from its colour (`lightNode.shadowNode`).
+- The renderer re-reads a still mesh's uniforms only when the material holds a node in one of its properties; hooks don't
+  count, so `nodeMaterial` adds one to every twin. Without it the eyes, the hair's wind and `followLips` freeze.
+- A twin must not keep its source's `_listeners` or `uuid`: disposal would go round in circles, and a new twin would get
+  the old one's program.
+- WebGPU draws points one pixel wide, so each sized set of points is drawn as one instanced quad per point.
+- The camera environment samples the studio cube upside down to come out as in WebGL, and its video goes through a plain
+  texture, a `VideoTexture` reading black in those passes (three r187).
+- Don't mark an attribute `DynamicDrawUsage` unless it changes every frame: WebGPU uploads those each frame whether they
+  changed or not (the strands' were 2.5 MB a frame).
+- `info.render.frame` is kept by `TwinRenderer`: `eyes.ts` and `hair.ts` run once a frame by it.
+
+**The page, WebGL against WebGPU** (`npx tsx scripts/check-webgpu.ts`, clay skin, Chrome on the dev Mac, 2026-12-31): mean
+difference over the whole picture in levels (0-255). "WebGL twice" is what changes from one run to the next.
+
+| | Difference | | Difference |
+| --- | --- | --- | --- |
+| plain, high / mid / low | 0.5 / 0.6 / 0.4 | rooms: study / Rembrandt | 0.6 / 0.8 |
+| long hair | 0.3 | room: bridge, full length (WebGL twice: 3.1) | 4.1 |
+| full length | 0.2 | clown: wig, paint, nose, ruff | 2.5 |
+| royal room, cloth moving | 1.2 | 14 changes of clothes, hair, dirt, framing and size | 0.8 |
+| | | styles | [0.2-0.7](style-shaders.md#webgpu) |
+
+What is left:
+- **Fire** takes other shapes at each run, on either renderer.
+- **Thin collars** (the clown's ruff, the royal breeches): WebGL streaks their lit side with their own shadow, because it
+  offsets shadows along a normal that points inward there; WebGPU uses the side seen and has no streaks. WebGPU is right.
+- **Antialiased edges** of the hair cards differ in single pixels.
+
+**Frame time**, WebGL / WebGPU: mean ms per frame with the frame rate uncapped, on the dev Mac (no phone yet: owyn-eb2).
+Capped to the display the two run at the same rate, and the page's own work per frame is about the same (plain, high: 2.4 ms on both).
+
+| Picture, tier | Plain | Brushwork | Silent film |
+| --- | --- | --- | --- |
+| 390x844 at 1.5x, high | 7.2 / 6.9 | 9.4 / 9.7 | 6.9 / 6.3 |
+| mid | 6.2 / 5.9 | 7.3 / 5.8 | 5.8 / 5.3 |
+| low | 4.5 / 4.5 | 5.1 / 4.7 | 4.9 / 4.5 |
+| 1440x900 at 2x, high | 18.5 / 17.7 | 24.6 / 25.8 | 18.7 / 17.0 |
+| mid | 16.6 / 16.9 | 20.5 / 16.0 | 17.4 / 15.3 |
+| low | 13.1 / 12.9 | 15.0 / 13.6 | 15.0 / 13.9 |
+
+**Start and memory** (390x844): the page is blocked 7.2 s in all on WebGPU against 8.6 s on WebGL (a dev server; most of it
+is building the head, the same on both). The graphics process holds 196 / 296 / 270 MB on WebGPU against 523 / 436 / 459 MB
+(mid, high, high with brushwork, at 3x screen density); the page's own memory is within 32 MB.
+
+**Parity per material** (`npx tsx tools/webgpu/parity.ts`, `--only <part of a name>` for some): each ported material on
+`WebGLRenderer` against the page's WebGPU renderer, and against the same on three's WebGL2 backend; the head has no photo
+textures and clay skin. Mean difference on the material's pixels (2026-12-31, b17 head). "Floor" is the same scene with
+the patch removed on both sides (for strands: the same pixels with them hidden).
+
+| Material, tier | WebGPU | WebGL2 backend | Floor |
+| --- | --- | --- | --- |
+| skin, clay, high / mid / low | 1.1 / 1.2 / 0.7 | 0.3 / 0.5 / 0.0 | 1.0 / 1.2 / 0.8 |
+| skin with a made-up image and normal map, high (eye lines from the image / in the map) | 1.3 / 1.3 | 0.3 / 0.3 | 1.2 / 1.2 |
+| skin on a turned bone, high | 0.3 | 0.0 | 0.2 |
+| eyes, high / low | 2.6 / 1.0 | 2.0 / 0.0 | 3.1 / 1.1 |
+| teeth and tongue, high / low | 1.4 / 0.5 | 0.0 / 0.0 | 0.7 / 0.6 |
+| hopsack / flannel / velvet / leather and fur | 1.7 / 4.6 / 1.1 / 3.8 | 1.2 / 4.0 / 0.6 / 3.3 | 1.7 / 4.9 / 1.1 / 3.8 |
+| hair cards, high / low | 10 / 12 | 0.9 / 0.2 | 10 / 18 |
+| beard shells, high / low | 11 / 21 | 0.0 / 0.0 | 1.3 / 1.3 |
+| wig cap | 1.5 | 0.0 | 1.7 |
+| beard strands, high / mid | 1.9 / 2.3 | 0.4 / 0.5 | 1.4 / 1.7 |
+| undercoat, high | 1.4 | 0.3 | 1.6 |
+| brow and lash strands, high | 0.8 | 0.1 | 0.4 |
+| long hair, high / mid / low | 13 / 18 / 47 | 0.0 / 0.1 / 0.0 | 0.8 / 0.9 / 1.0 |
+| rainbow wig, high / clown wig, low | 90 / 43 | 0.3 / 12 | 0.4 / 1.3 |
+| face paint, high / low | 3.4 / 3.4 | 0.3 / 0.0 | 1.0 / 0.8 |
+| soot and sweat, face / body | 12 / 11 | 0.2 / 0.2 | 1.0 / 1.0 |
+| grimy hopsack / leather and fur | 11 / 8.5 | 1.2 / 3.2 | 1.7 / 3.8 |
+| greasy hair cards / painted beard strands | 14 / 2.0 | 0.7 / 0.3 | 9.8 / 1.4 |
+| floor shadows / pull heat | 0.1 / 0.8 | 0.0 / 0.0 | 0.0 / 0.7 |
+| rooms: bridge / circus | 0.8 / 0.8 | 0.3 / 0.4 | |
+| circus show / fire in the room / fire on screen | 0.9 / 8.5 / 12 | 0.3 / 0.9 / 0.0 | |
+| camera-lit environment: its map / two spheres lit by it | 0.01 / 0.7 | 0.0 / 0.0 | |
+
+**Random strands land elsewhere on WebGPU** where they are drawn from `fract(sin(n) * 43758)` in the shader (shells, wigs,
+long hair, soot, dirt, flames), which that backend evaluates differently: large pixel differences, the same statistics.
+Coverage and shimmer (over 24 frames of a 0.5°-a-frame orbit, and a fan wind; `tools/webgpu/shimmer.ts`; flicker is the
+frame-to-frame change of fine detail in L*, lower is calmer), WebGL / WebGPU:
 
 | | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
 | --- | --- | --- | --- |
-| hair cards, high (mid is the same) | 2.53 / 2.58 | 0.78 / 0.79 | 2.28 / 2.24 |
-| hair cards, low | 2.79 / 2.88 | 0.83 / 0.82 | 2.15 / 2.15 |
-| beard shells, high | 2.00 / 2.14 | | 2.04 / 1.88 |
-| beard shells, low | 5.38 / 5.27 | | 1.54 / 1.43 |
+| hair cards, high | 2.48 / 2.50 | 0.79 / 0.81 | 1.93 / 1.92 |
+| hair cards, low | 2.76 / 2.76 | 0.85 / 0.89 | 1.83 / 1.83 |
+| beard shells, high / low | 2.07 / 2.12, 5.49 / 5.04 | | 1.71 / 1.58, 1.30 / 1.21 |
+| beard strands, high | 2.74 / 2.75 | 0.04 / 0.04 | 0.62 / 0.62 |
+| beard strands, mid | 3.33 / 3.33 | 0.04 / 0.04 | 0.52 / 0.52 |
+| brow and lash strands, high | 5.59 / 5.59 | 0.01 / 0.01 | 3.02 / 3.02 |
+| long hair, high | 0.99 / 0.99 | 0.66 / 0.66 | 2.95 / 2.94 |
+| long hair, mid | 1.08 / 1.06 | 0.74 / 0.75 | 2.85 / 2.84 |
+| long hair, low (cards) | 3.01 / 2.93 | 1.91 / 1.88 | 1.74 / 1.70 |
+| rainbow wig, high | 4.14 / 3.98 | 3.80 / 3.65 | 7.48 / 7.48 |
+| clown wig, low (cards) | 4.85 / 4.86 | 3.74 / 3.75 | 1.47 / 1.47 |
+| greasy hair cards | 3.83 / 3.79 | 1.45 / 1.48 | 1.87 / 1.86 |
+| greasy hair, painted beard strands | 2.86 / 2.88 | 0.04 / 0.05 | 0.74 / 0.74 |
 
-The hair cards are measured with the soft edge's melanin (owyn-9ah.134). Without it, the silver fringe shimmered 15-20 %
-more on WebGPU than on WebGL; with it the two match. The beard shells differ on the WebGPU backend only, with less
-coverage, likely through the `sin()` hash that places the strands (see the long hair below). They measured 1.9 / 3.7
-when ported; the same commit now gives the figures above on this Mac, so that depends on the browser or system, not
-only on our code. With the shells' random numbers held constant, coverage is the same in both (1.05 %) and the
-difference falls to 1.6 / 2.8 (owyn-9ah.137).
-
-Strands and undercoat draw nothing sensible without their patch, so they have no floor; "background" is how far the
-same pixels already differ with them hidden.
-
-| Material, tier | WebGPU | WebGL2 backend | Background |
-| --- | --- | --- | --- |
-| beard strands, high / mid | 5.7 / 5.9 | 5.4 / 5.5 | 4.2 / 4.4 |
-| undercoat, high | 5.3 | 4.9 | 3.5 |
-| brow and lash strands, high | 7.5 | 7.3 | 0.4 |
-
-| Strand shimmer (WebGL / WebGPU) | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
-| --- | --- | --- | --- |
-| beard strands, high | 2.92 / 3.02 | 0.04 / 0.04 | 0.75 / 0.73 |
-| beard strands, mid | 3.53 / 3.60 | 0.04 / 0.04 | 0.63 / 0.61 |
-| brow and lash strands, high | 5.59 / 5.63 | 0.01 / 0.01 | 3.06 / 2.92 |
-
-| Long hair and wigs (WebGL / WebGPU) | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
-| --- | --- | --- | --- |
-| long hair, high | 1.06 / 0.94 | 0.70 / 0.62 | 3.50 / 3.49 |
-| long hair, mid | 1.14 / 1.01 | 0.78 / 0.69 | 3.37 / 3.37 |
-| long hair, low (cards) | 3.04 / 3.00 | 1.94 / 1.90 | 2.05 / 2.01 |
-| rainbow wig, high | 4.25 / 4.11 | 3.88 / 3.73 | 8.86 / 8.86 |
-| clown wig, low (cards) | 4.96 / 4.99 | 3.76 / 3.79 | 1.74 / 1.75 |
-
-**Overlays.** Their noise uses the same `sin()` hash (below), so patches of soot, sweat and dirt fall in other places on
-the WebGPU backend; side by side they look alike. "Held constant" is both renderers with the hash replaced by 0.5.
-
-| Overlay, tier | WebGPU | WebGL2 backend | Held constant | Without the port |
-| --- | --- | --- | --- | --- |
-| face paint, high / low | 3.6 / 3.5 | 0.7 / 0.3 | 1.3 / 0.9 | 34 / 38 |
-| soot and sweat, face / body | 12 / 11 | 0.6 / 0.6 | 1.3 / 1.3 | 18 / 14 |
-| grimy hopsack | 12 | 1.3 | 1.6 | 17 |
-| grimy leather and fur | 8.5 | 3.2 | 3.6 | 15 |
-| greasy hair cards | 15 | 4.6 | | 90 |
-| greasy hair, painted beard strands | 6.4 | 6.1 | | |
-
-| Hair with overlays, high (WebGL / WebGPU) | Flicker, orbit | Flicker, wind | Coverage (% of picture) |
-| --- | --- | --- | --- |
-| greasy hair cards | 3.94 / 3.88 | 1.46 / 1.46 | 2.21 / 2.17 |
-| greasy hair, painted beard strands | 3.03 / 3.04 | 0.04 / 0.05 | 0.88 / 0.84 |
-
-**Floor shadows are paler on WebGPU**, because it blends in linear light: 15 levels mean difference on both backends.
-Today's picture re-blended that way predicts WebGPU's to 2 levels. The heat map (a debug tool) differs by 15, from
-blending and tone mapping. Whether to compensate is decided with the switch (owyn-9ah.132).
-
-**Room backgrounds are darker and more saturated on WebGPU.** WebGL leaves a background picture as it is; `WebGPURenderer`
-tone-maps the whole frame, the background with it. The shaders match (tone mapping off in both):
-
-| Room (mean difference, WebGPU) | As on screen | Tone mapping off |
-| --- | --- | --- |
-| bridge: firelight, blur, heat shimmer | 14 | 0.8 |
-| circus: spot pools, blur | 11 | 0.8 |
-
-With the firelight and shimmer turned up far enough to measure, the port differs by 0.8, and by 6.6 without them. The
-switch has to keep the background out of the tone mapping (owyn-9ah.132).
-
-**Fire and show.** WebGPU draws points one pixel wide, so `nodeObjects` swaps each sized set of points for one instanced
-quad per point. Tone mapping off in both (mean difference):
-
-| | WebGPU | WebGL2 backend | Randomness held constant |
-| --- | --- | --- | --- |
-| circus show in the room | 0.9 | 0.4 | |
-| fire in the bridge room | 8.5 | 0.9 | 1.3 |
-| fire on screen, as the drum prop draws it | 11 | 4.2 | 4.7 |
-
-The flames take other shapes on WebGPU (the `sin()` hash, below). On screen the rest is see-through blending in linear
-light, which leaves the flames paler.
-
-**Camera-lit environment**, with a made-up camera picture (two spheres lit by it): the environment map differs by 0.01
-levels, the render by 0.7. Under the node renderers the studio cube is sampled upside down to come out as today, and on the
-WebGPU backend the video goes through a plain texture, a `VideoTexture` reading black in these passes (three r187). The
-picture's mean colour reads about a third brighter on WebGPU, which is what the picture holds; the lighting takes only its
-hue and normalises brightness, so nothing shows.
-
-**Random strands land elsewhere on WebGPU.** The shaders draw per-strand randomness from `fract(sin(n) * 43758)`, which
-the WebGPU backend evaluates differently (the WebGL2 backend matches today's). Curls, locks and card cuts scatter
-differently with the same statistics, so pixel differences are large while coverage and shimmer match. Mean difference
-in levels, WebGPU / WebGL2 backend / WebGPU with that randomness held constant in both renderers:
-
-| | WebGPU | WebGL2 backend | Randomness held constant |
-| --- | --- | --- | --- |
-| long hair, high / mid / low | 14 / 19 / 47 | 3.2 / 2.7 / 0.8 | 3.2 / 2.9 / 6.5 |
-| rainbow wig, high | 92 | 9.2 | 24 |
-| clown wig, low | 44 | 12 | 4.4 |
-
-**See-through blending differs.** `WebGPURenderer` blends in linear light, `WebGLRenderer` in sRGB: half-opaque white
-over black reads 188 against 127. So the soft hair edge, the strands and the undercoat come out a little lighter; this
-is to be settled before the page switches (owyn-9ah.132).
-
-The skin image and normal map are his, so the tool never loads them: those rows use seeded blotches in their place.
-
-The tool also times each path, but only on that one material's scene and with different GPU waits per backend, on a
-busy machine: no frame-time claim comes from it (owyn-9ah.132 measures the page).
+The skin image and normal map are his, so the tool never loads them: those rows use seeded blotches in their place. Its
+own timings are of one material's scene, not of the page.
 
 ### Skin shading and lighting
 

@@ -40,8 +40,7 @@ describe('node materials', () => {
     const m = makeOralMaterial(mesh, TIER_FEATURES.high);
     const n = nodeMaterial(m) as MeshPhysicalNodeMaterial;
     expect(n).toBeInstanceOf(MeshPhysicalNodeMaterial);
-    expect(n.userData.oral).not.toBe(m.userData.oral);
-    expect(n.userData.oral.oralLight.value).toBe(1);
+    expect(n.userData.oral.oralLight).toBe(m.userData.oral.oralLight);
     expect(n.colorNode && n.roughnessNode && n.normalNode).toBeTruthy();
   });
 
@@ -92,11 +91,10 @@ describe('node materials', () => {
       }
   });
 
-  it('gives setWrinkles the uniforms the node material reads', () => {
-    const n = nodeMaterial(skin('high', false, false));
-    setWrinkles(n, { jawOpen: 1 });
+  it('reads what setWrinkles writes on the material it stands in for', () => {
+    const m = skin('high', false, false), n = nodeMaterial(m);
+    setWrinkles(m, { jawOpen: 1 });
     expect(n.userData.skinUniforms.skinLipsMeet.value).toBeLessThan(0.1);
-    expect(n.userData.skinUniforms.skinLipsMeet.isUniformNode).toBe(true);
   });
 
   it('takes the position before skinning and the normal after it', () => {

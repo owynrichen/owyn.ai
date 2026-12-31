@@ -86,7 +86,7 @@ export async function silent(renderer: THREE.WebGLRenderer): Promise<StylePass> 
   const screen = new Screen(renderer);
   const noise = noiseTexture(128, 11);
   const uniforms = { ...screen.picture, uMix: { value: 0 }, uFlicker: { value: 1 }, uWeave: { value: new THREE.Vector2() }, uGrain: { value: new THREE.Vector2() }, tNoise: { value: noise }, uScratch: { value: Array.from({ length: SCRATCHES }, () => new THREE.Vector4()) }, uSpeck: { value: Array.from({ length: SPECKS }, () => new THREE.Vector4()) } };
-  const film = pass(FILM, uniforms, { SCRATCHES, SPECKS });
+  const film = pass('film', FILM, uniforms, { SCRATCHES, SPECKS });
   await screen.compile([film]);
   return {
     render(f: StyleFrame) {

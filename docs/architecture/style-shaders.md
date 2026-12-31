@@ -33,7 +33,8 @@ later decision, after owyn-163. Everything below describes the styles with the s
 - **Default rooms:** brushwork in the Rembrandt corner, old master in the royal portrait (Owyn liked both finishes,
   owyn-wkk.84; which room gets which is in review). The `portrait` style (below) can take the royal room over when built.
 - **A new style** is an entry in the registry and a pass in `src/styles/`; the menu, voice, help and default rooms follow.
-- **WebGL only.** The page doesn't use `WebGPURenderer` yet; the passes get TSL twins when it does (owyn-9ah.132).
+- **On both renderers.** WebGL runs the GLSL in `src/styles/`; under `?renderer=webgpu` each pass is drawn by its TSL twin
+  ([below](#webgpu)). A change to a pass needs the same change in its twin.
 - **Not built from the plan below:** per-style "he can't on this device" (every built style runs on every tier).
 
 ## Rules every style follows
@@ -173,12 +174,33 @@ flowchart LR
 | Own small pass runner on three.js `FullScreenQuad` (**recommended**) | Small, copy-back fits, no dependency | We write ping-pong and sizing |
 | three.js `EffectComposer` and passes (MIT) | Ready passes (dots, film, pixel) | Wants the scene in a render target; WebGL only |
 | [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing) (Zlib) | Merges effects, has a Kuwahara nearby in react-postprocessing (MIT) | A dependency; WebGL only, pins three versions |
-| TSL `RenderPipeline` | The way after the WebGPU switch | The page doesn't use `WebGPURenderer` yet |
+| TSL `RenderPipeline` | Three's own way on WebGPU | WebGPU only, and wants the scene in a render target; our runner works on both |
 
-- **WebGPU / TSL port:** every pass is a fragment shader over one or two textures with a few uniforms, so each gets a TSL
-  twin (`src/tsl/`) when the page switches (owyn-9ah.132), checked by the parity tool. three already has TSL nodes to
+- **WebGPU / TSL port:** every pass is a fragment shader over one or two textures with a few uniforms, so each has a TSL
+  twin ([below](#webgpu)). three already has TSL nodes to
   start from for dots, film, CRT, pixelation, retro, sepia, outlines and transitions. Hash noise must come from textures,
   not `fract(sin(n))`, which differs on WebGPU. Claymation's material twin is the only larger item.
+
+### WebGPU
+
+[`src/tsl/styles.ts`](../../src/tsl/styles.ts) has a twin of every pass (owyn-163), chosen by the name given to `pass()`.
+The runner, order, sizes and uniforms in `src/styles/` are shared, so the fade, the face mask and the guard are the same.
+Places count from the bottom left as in GLSL; `drawn()` turns over textures that were drawn into, whose first row is the
+top on WebGPU. The Kuwahara filter's sample directions and sector weights are worked out when the shader is built and
+empty ones left out. `TwinRenderer` copies the canvas between frames, which three itself doesn't do.
+
+Without half-float render targets (some old phones on WebGL) the painted styles keep their colours and canvas and leave
+out the strokes.
+
+WebGL against WebGPU at rest (`npx tsx scripts/check-webgpu.ts <url> <dir> looks`, clay, 2026-12-31), mean difference
+in levels (0-255): brushwork 0.5 / 0.6 / 0.2 (high / mid / low), old master 0.7, silent film 0.3 with a room or without.
+Frame times are in [client.md](client.md#webgpu-port-srctsl).
+
+**One source for both?** three can run TSL on `WebGLRenderer` too (`WebGLNodesHandler`), and brushwork and the film drawn
+that way match the GLSL exactly. The GLSL stays on WebGL all the same: TSL needs three's WebGPU code, 187 KB gzipped,
+against 6 KB for the styles today, and every visitor to a painted room would download it. Brushwork on the high tier also
+took 29 ms a frame that way against 25 (mid and low were the same). Once WebGPU is the default the
+question is open again.
 
 ### The face mask
 

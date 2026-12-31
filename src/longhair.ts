@@ -551,11 +551,11 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     const top = regionOf(s.p.x - hair.eye[0]!, s.p.y - hair.eye[1]!, s.p.z - hair.eye[2]!, 1).top;
     looks.set([tier.width * (0.8 + 0.4 * R()), Math.exp(0.5 * (R() - 0.5)), R(), 0.15 * top], 4 * i);
   });
-  const infoAttr = new THREE.InstancedBufferAttribute(info, 4).setUsage(THREE.DynamicDrawUsage);
+  const infoAttr = new THREE.InstancedBufferAttribute(info, 4);
   geo.setAttribute('lRoot', new THREE.InstancedBufferAttribute(root, 3));
   geo.setAttribute('lInfo', infoAttr);
   geo.setAttribute('lLook', new THREE.InstancedBufferAttribute(looks, 4));
-  const grown = new THREE.InstancedBufferAttribute(new Float32Array(n), 1).setUsage(THREE.DynamicDrawUsage);
+  const grown = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
   geo.setAttribute('lGrown', grown);
   geo.instanceCount = n;
 

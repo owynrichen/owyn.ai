@@ -20,6 +20,7 @@ Live at <https://owyn.ai>.
   the controls, and "help", which says what you can ask and puts the list on screen.
 - [Fun by voice](docs/architecture/voice-commands.md) (kiosk opt-in): outfits, rooms, growing and trimming his hair and beard (eased, a long beard fuller; clothes and rooms fade over), the joke horn, clown paint, wind, zoom; "back to normal" undoes it.
 - [Styles](docs/architecture/style-shaders.md) over the whole picture (switched off for now, `?styles=1` to try them), by voice ("paint me like Rembrandt", "old master style", "silent movie"), menu or `?style=`; the Rembrandt corner (brushwork) and royal portrait (old master) are painted by default.
+- [WebGPU](docs/architecture/client.md#webgpu-port-srctsl) on trial with `?renderer=webgpu`: the same picture; browsers without it get WebGL.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).
 - Tools: web search (self-hosted SearXNG), news (RSS feeds, GDELT, SearXNG), page fetch, time, weather and live flights
   ([tools](docs/architecture/tools.md)).
@@ -177,7 +178,7 @@ data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CRE
 | [docs/architecture/kiosk.md](docs/architecture/kiosk.md) | Installation kiosk design |
 | [docs/architecture/local-engines.md](docs/architecture/local-engines.md) | Options for running STT, LLM and TTS locally |
 | [docs/architecture/vision-spec.md](docs/architecture/vision-spec.md) | Describing the people in one approved picture (on the web), and recognising those who signed up at the installation |
-| [docs/architecture/style-shaders.md](docs/architecture/style-shaders.md) | Proposed painterly and other styles over the picture: catalogue, pipeline, voice, phases |
+| [docs/architecture/style-shaders.md](docs/architecture/style-shaders.md) | Painterly and other styles over the picture: catalogue, pipeline, voice, phases |
 | [docs/art/pipeline.md](docs/art/pipeline.md) | Photos and scan to web head |
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
 | [docs/art/realism-checks.md](docs/art/realism-checks.md) | What each realism check measures, in plain words |

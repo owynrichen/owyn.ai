@@ -32,6 +32,12 @@ describe('main', () => {
     expect(calls).toEqual(['app:app', 'guard']);
   });
 
+  it('starts on WebGL when WebGPU is asked for and missing', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    await load('?renderer=webgpu');
+    await vi.waitFor(() => expect(calls).toEqual(['app:app', 'guard']));
+  });
+
   it('starts the kiosk watchdog first, reporting the app state once there is one', async () => {
     await load('?kiosk=1');
     expect(calls).toEqual(['kiosk:http://127.0.0.1:9333', 'app:app', 'guard']);

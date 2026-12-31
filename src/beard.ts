@@ -69,7 +69,7 @@ export function makeBeardShells(head: THREE.Mesh, uniforms: Record<string, THREE
   const countScale = Math.min(Math.max(maxLen / LEN, 1), 2);
   // a9+: `_shellscalp` = 1 where the shells are the scalp undercoat (scalp melanin, scalp flow); older heads: beard only
   if (!g.getAttribute('_shellscalp')) sg.setAttribute('_shellscalp', new THREE.BufferAttribute(new Float32Array(pos.count), 1));
-  const mod = new THREE.BufferAttribute(new Float32Array(3 * pos.count).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
+  const mod = new THREE.BufferAttribute(new Float32Array(3 * pos.count).fill(1), 3);
   sg.setAttribute('shellMod', mod); // length, density, grey
   sg.morphAttributes = g.morphAttributes;
   sg.morphTargetsRelative = g.morphTargetsRelative;

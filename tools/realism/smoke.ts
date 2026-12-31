@@ -47,7 +47,7 @@ const readPng = (f: string): Img => {
 /** Vite serving the client; `/__glb` and the app's default head are the head under test, without its photo textures. */
 export async function serve(glb: () => Buffer) {
   const server = await createServer({
-    root: ROOT, logLevel: 'silent', server: { port: Number(process.env.OWYN_REALISM_PORT ?? 5298), host: '127.0.0.1' },
+    root: ROOT, logLevel: 'silent', server: { port: Number(process.env.OWYN_REALISM_PORT ?? 5298), host: '127.0.0.1', hmr: false, watch: null }, // (an edit must not reload a page being measured)
     plugins: [{
       name: 'realism-glb',
       configureServer(s) {

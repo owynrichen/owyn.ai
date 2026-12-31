@@ -15,6 +15,8 @@ import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, ty
 
 export type SceneDebugHost = {
   renderer: THREE.WebGLRenderer;
+  /** WebGPU draws (src/tsl/renderer.ts) */
+  gpu?: import('../tsl/renderer').Gpu | null;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   lighting: Lighting;
@@ -165,7 +167,7 @@ export class SceneRuntime {
       if (e.builtin) this.setLight({ ...e.spec, enabled: false, castShadow: false });
       else this.removeLight(id);
     }
-    if (p.lights.some((l) => l.type === 'rect')) await initRectLights();
+    if (p.lights.some((l) => l.type === 'rect')) await (this.host.gpu ? this.host.gpu.initRectLights() : initRectLights());
     for (const l of p.lights) this.setLight(l);
     this.backdrops = p.scene.backdrops;
     this.syncBackdrops();
@@ -308,7 +310,7 @@ export class SceneRuntime {
       if (!info) return Promise.reject(new Error(`unknown HDRI ${name}`));
       p = new HDRLoader().loadAsync(asset(info.url)).then((equirect) => {
         equirect.mapping = THREE.EquirectangularReflectionMapping;
-        const pmrem = new THREE.PMREMGenerator(this.host.renderer);
+        const pmrem = this.host.gpu?.makePmrem(this.host.renderer) ?? new THREE.PMREMGenerator(this.host.renderer);
         const tex = pmrem.fromEquirectangular(equirect).texture;
         pmrem.dispose();
         return { equirect, pmrem: tex };

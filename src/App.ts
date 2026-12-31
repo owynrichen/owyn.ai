@@ -6,6 +6,7 @@ import { LipPlot } from './lipplot';
 import { EXPRESSIONS_LIBRARY } from './expressions';
 import { expressionTuning } from './expressiontune';
 import { createAvatar, type AvatarOptions } from './avatar';
+import type { Gpu } from './tsl/renderer';
 import type { SkinFeatures } from './skin';
 import { DEFAULT_HEAD_URL, fetchModels, headUrl } from './head';
 import { DEFAULT_MODEL } from '../shared/models';
@@ -130,7 +131,8 @@ const BEAT_MS = 700;
 /** "have a drink" wears off by itself after this long */
 const DRUNK_MS = 4 * 60_000;
 
-export function initApp(root: HTMLElement) {
+/** `gpu`: draw with WebGPU (src/gpu.ts) */
+export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   // every URL param goes through the settings registry (URL > saved on this device > default); `params` is the
   // effective values in URL form for the module parsers (camera/, attract/, scenedebug/)
   const store = appSettings();
@@ -162,6 +164,7 @@ export function initApp(root: HTMLElement) {
     framing: framingOf(framingAsked()),
     screenHeight: store.num('screenheight') ?? undefined,
     cloth: store.bool('cloth') === true,
+    gpu,
   });
   // the style over the picture (src/style-control.ts): voice, then the setting, then the room's own
   const styles = new StyleControl(avatar.styleHost(), () => toast(ui, STYLE_LINES.slow, 6000));
@@ -1056,6 +1059,7 @@ export function initApp(root: HTMLElement) {
   if (debug) Object.assign(window, { __owynPose: avatar.setPose }); // tools/lipsync/poses.ts
   if (debug) Object.assign(window, { __owynGestures: avatar.gestures, __owynStance: avatar.setStance, __owynContacts: avatar.contacts, __owynCloths: avatar.cloths }); // tools/body/gestures.ts, contacts.ts, scripts/check-cloth.ts
   if (debug) Object.assign(window, { __owynSettings: store }); // headless checks (scripts/check-wind.ts)
+  if (debug) Object.assign(window, { __owynStats: avatar.stats, __owynGpu: gpu }); // scripts/check-webgpu.ts
   if (debug) Object.assign(window, { __owynStyles: styles }); // scripts/check-style.ts
   if (debug) Object.assign(window, { __owynCamera: camera, __owynCamEnv: camEnv, __owynMirror: avatar.mirror }); // checks inject face boxes, bench the env
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
@@ -1291,7 +1295,7 @@ export function initApp(root: HTMLElement) {
       ui.debug.textContent = [
         `state ${state}${serverBusy ? ' (server busy)' : ''}${discarding ? ' (discarding)' : ''}`,
         `fps ${st.fps}  calls ${st.drawCalls}  tris ${st.triangles}  dpr ${st.pixelRatio}`,
-        `shading ${st.shading}`,
+        `${st.renderer}  shading ${st.shading}`,
         `head ${st.head}  body ${st.body}  hands ${st.hands}  wear ${st.wear}  cloth ${st.cloth}  morphs ${st.morphs}  cam ${st.camera}`,
         `mic ${voice.mode}  level ${voice.level.toFixed(3)}  thr ${voice.vad.threshold().toFixed(3)}  noise ${voice.vad.noise.toFixed(4)}  hangover ${voice.vad.o.hangoverMs}+${voice.vad.o.extendMs} (extended ${voice.vad.extended})  vad ${voice.vadKind}${voice.vad.lastProb >= 0 ? ` p ${voice.vad.lastProb.toFixed(2)}` : ''}${scorer ? ` (load ${scorer.loadMs} ms, infer ${scorer.inferMs.toFixed(2)}/${scorer.worstMs.toFixed(1)} ms, lag ${Math.round(scorer.lagMs)} ms, stale ${voice.stale}${scorer.error ? ` ${scorer.error}` : ''})` : ''}  lead ${Math.round(player.lead * 1000)}`,
         `last voice turn: transcript ${metrics.lastTranscriptMs} ms, first audio ${metrics.lastFirstAudioMs} ms (from audio.end), filler ${metrics.lastFiller || '-'} ${metrics.lastFillerMs} ms`,

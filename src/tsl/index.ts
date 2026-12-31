@@ -2,7 +2,7 @@
 // `nodeMaterial()` takes a material as the WebGL path built it and reads the tags the patch left in its userData, so the
 // two paths share how materials are chosen and what feeds their uniforms. Ported: AO bake, eyes, teeth/gums/tongue,
 // garment weave, skin, hair cards, wig cap, beard shells, beard, brow and lash strands, undercoat, long hair and wigs.
-// paint and grime overlays, floor shadows, the pull editor's heat map, the rooms, fire and show. The camera
+// paint and grime overlays, floor shadows, the pull editor's heat map, the rooms, fire and show, the style passes. The camera
 // environment's passes are in ./camenv, handed to CameraEnvLight as its host's `gpu`.
 import type * as THREE from 'three';
 import { attribute, float, mix, sRGBTransferEOTF } from 'three/tsl';
@@ -20,6 +20,7 @@ import { oralShading } from './oral';
 import { blurTwin, roomTwin } from './room';
 import { skinShading } from './skin';
 import { strandShading, undercoatNodes } from './strands';
+import { styleTwin } from './styles';
 
 /**
  * Gives everything under `root` its node material, and a quad per point to the points that have a size. `screen`: it is
@@ -51,13 +52,16 @@ export function nodeMaterial(m: THREE.Material, raw: (c: N) => N = (c) => c): TH
     const twin = { flame: flameTwin, glow: glowTwin, beam: beamTwin }[m.userData.fire as 'flame' | 'glow' | 'beam'];
     return twin(m as THREE.ShaderMaterial, raw);
   }
+  if (m.userData.stylePass) return styleTwin(m as THREE.ShaderMaterial);
   if (m.userData.roomBlur) return blurTwin(m as THREE.ShaderMaterial);
   if (m.userData.roomPatch) return roomTwin(m as THREE.MeshBasicMaterial, m.userData.roomPatch);
   const physical = !!(m as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial;
   if (aoDirect === undefined && !eye && !oral && !fabric && !skin && !hair && !beardShells && !wigCap && !strands && !undercoat && !longHair && !grime) return m; // the renderer converts it as it is
   const out = physical ? new MeshPhysicalNodeMaterial() : new MeshStandardNodeMaterial();
   // as three's own conversion does; userData is shared, not copied (its uniforms must stay the same objects)
-  for (const key in m) (out as N)[key] = (m as N)[key];
+  const { uuid } = out;
+  for (const key in m) if (key !== '_listeners') (out as N)[key] = (m as N)[key];
+  Object.assign(out, { uuid });
   out.userData = { ...m.userData };
   // WebGPURenderer re-reads a still mesh's uniforms only for a material with a node in one of its properties; the
   // hooks below are functions, which it can't see (the eyes, the wind and followLips would freeze)

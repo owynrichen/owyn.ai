@@ -660,7 +660,7 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
   const ao = new Float32Array(set.count).fill(1);
   // the new look and the one before it share a buffer: WebGPU allows 8, and the strands use them all
   const mod = new Float32Array(3 * set.count), from = new Float32Array(3 * set.count);
-  const both = new THREE.InstancedInterleavedBuffer(new Float32Array(6 * set.count), 6).setUsage(THREE.DynamicDrawUsage);
+  const both = new THREE.InstancedInterleavedBuffer(new Float32Array(6 * set.count), 6);
   const commit = () => {
     const out = both.array as Float32Array;
     for (let i = 0; i < set.count; i++)
@@ -833,9 +833,9 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   const g = head.geometry;
   const u = new THREE.BufferGeometry();
   for (const k of ['position', 'normal']) u.setAttribute(k, g.getAttribute(k));
-  const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
+  const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3);
   u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
-  const from = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
+  const from = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3);
   u.setAttribute('coatFrom', from);
   const near = contactNeighbours(head, set.coat);
   u.setAttribute('coatScalp', new THREE.BufferAttribute(set.coatScalp, 1));

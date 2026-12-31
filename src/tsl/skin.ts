@@ -18,10 +18,9 @@ export type SkinParts = { sss: boolean; detail: boolean; wrinkle: boolean; eyeLi
 
 const toView = (v: N) => (cameraViewMatrix as N).mul(vec4((modelNormalMatrix as N).mul(v), 0)).xyz as N;
 
-/** Sets the material's nodes and returns its shading; `userData.skinUniforms` stays what `setWrinkles` writes to. */
+/** Sets the material's nodes and returns its shading; the uniforms are read where `setWrinkles` writes them. */
 export function skinShading(m: MeshPhysicalNodeMaterial, u: SkinUniforms, p: SkinParts): Shading {
-  const lipsMeet = uniform(u.skinLipsMeet.value) as N;
-  m.userData.skinUniforms = { ...u, skinLipsMeet: lipsMeet };
+  const lipsMeet = (uniform(u.skinLipsMeet.value) as N).onRenderUpdate(() => u.skinLipsMeet.value) as N;
 
   // as in the GLSL: the position after the morph targets but before skinning, the normal after both
   const morphed = varyingProperty('vec3', 'vSkinPos') as N, morphedNormal = varyingProperty('vec3', 'vSkinNrm') as N;

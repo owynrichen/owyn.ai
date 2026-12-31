@@ -962,3 +962,15 @@ after four minutes.
 - **The page tells the server** (`device.styles`), as for the other things a client can do, since the server matches voice
   commands. A change applies on reload.
 - **Switching it on is a later decision, after owyn-163.**
+
+## 2026-12-31: WebGPU in the page, on trial (owyn-9ah.132, owyn-163)
+
+- **The renderer swaps materials, not the page:** the avatar, rooms and props go on building WebGL materials, and
+  `TwinRenderer` finds each one's twin as it draws. One place knows about WebGPU, and new code can't forget it.
+- **WebGPU is made to blend like WebGL** (materials write tone mapping and sRGB themselves), so what Owyn reviewed on WebGL
+  is what WebGPU shows. This settles the open points of 2026-12-28: paler hair and shadows, darker rooms.
+- **Falling back means `WebGLRenderer`,** never three's WebGL2 backend, and after a failure the page starts again with
+  `renderer=webgl` in its address: that can't loop and needs no storage.
+- **The styles stay GLSL on WebGL, with TSL twins on WebGPU:** TSL on WebGL gives the same picture but costs every visitor
+  to a painted room 187 KB more ([style shaders](architecture/style-shaders.md#webgpu)).
+- **WebGPU stays off by default** until it has been tried on a real iPhone and Android phone.

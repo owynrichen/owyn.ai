@@ -83,7 +83,7 @@ function nameLights(lights: Record<string, THREE.Light>) {
   for (const [name, l] of Object.entries(lights)) l.name = name;
 }
 
-/** `makePmrem`: WebGPURenderer has a generator of its own (three/webgpu). */
+/** `makePmrem`: WebGPURenderer has a generator of its own (src/tsl/renderer.ts). */
 export function setupLighting(renderer: THREE.WebGLRenderer, scene: THREE.Scene, version: SkinVersion, tone?: ToneMap, makePmrem = (r: THREE.WebGLRenderer) => new THREE.PMREMGenerator(r)): Lighting {
   const pmrem = makePmrem(renderer);
   if (version === 'v1') {
