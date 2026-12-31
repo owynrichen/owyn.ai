@@ -1,5 +1,5 @@
 // Pop art (docs/architecture/style-shaders.md): flat primaries by brightness and warmth, big screen-fixed dots, solid
-// black lines. Dots are much finer on the face, and the eyes and mouth are solid line and fill.
+// black lines. Dots are much finer on the face, and the eyes and lips keep some of their own shading.
 import type * as THREE from 'three';
 import type { StylePass } from './index';
 import { PICTURE, Screen } from './common';
@@ -27,7 +27,7 @@ void main() {
   line = smoothstep(0.18 + 0.12 * face, 0.38 + 0.12 * face, length(vec2(gx, gy))) * (1.0 - 0.5 * eyes);
 #endif
   float l = pow(clamp(luma(c), 0.0, 1.0), 0.75);
-  float cell = max(5.0, uSize.y / 85.0) * (1.0 - 0.6 * face);
+  float cell = max(9.0, uSize.y / 75.0) * (1.0 - 0.25 * face);
   vec2 g = gl_FragCoord.xy / cell;
   vec2 r = vec2(g.x + g.y, g.y - g.x) * 0.7071;
   float d = length(fract(r) - 0.5);
@@ -40,13 +40,15 @@ void main() {
   float dot1 = 1.0 - smoothstep(-0.07, 0.07, d - 0.68 * sqrt(fill));
   vec3 room = mix(under, over, dot1);
   // skin: white with red dots, darkening to blue
-  float shade = clamp((0.82 - l) * 1.5, 0.0, 1.0);
+  // his skin lifted, so a shadowed cheek stays skin
+  float lit = pow(clamp(luma(c), 0.0, 1.0), 0.45);
+  float shade = clamp((0.82 - lit) * 1.5, 0.0, 1.0);
   float dot2 = 1.0 - smoothstep(-0.12, 0.12, d - 0.62 * sqrt(shade));
   vec3 skin = mix(vec3(1.0, 0.86, 0.72), vec3(0.9, 0.25, 0.25), dot2 * step(0.001, shade));
-  skin = mix(skin, blue, 1.0 - smoothstep(0.2, 0.34, l));
-  vec3 solid = mix(black, mix(vec3(0.75, 0.16, 0.18), white, smoothstep(0.55, 0.68, l)), smoothstep(0.24, 0.34, l));
+  skin = mix(skin, blue, 1.0 - smoothstep(0.12, 0.24, lit));
   vec3 out3 = mix(room, skin, smoothstep(0.2, 0.5, face));
-  out3 = mix(out3, solid, smoothstep(0.25, 0.6, eyes));
+  // the eyes and lips keep some of their own shape and colour
+  out3 = mix(out3, pow(original, vec3(0.55)), 0.65 * eyes);
   out3 = mix(out3, black, line);
   gl_FragColor = faded(vUv, out3, uMix);
 }`;

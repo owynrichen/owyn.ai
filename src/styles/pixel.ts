@@ -21,7 +21,7 @@ void main() {
   c = pow(c, vec3(0.9));
   c = mix(vec3(luma(c)), c, 1.25);
   float dither = bayer2(cell * 0.5) * 0.25 + bayer2(cell) - 0.47;
-  c = floor(c * 6.0 + 0.5 + dither * 0.8) / 6.0;
+  c = floor(c * 6.0 + 0.5 + dither * 0.5) / 6.0;
   gl_FragColor = faded(vUv, c, uMix);
 }`;
 

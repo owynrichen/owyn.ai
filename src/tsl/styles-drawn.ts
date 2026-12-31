@@ -210,7 +210,7 @@ const popart: Pass = (u, p, { SOFT }) => {
     line = smoothstep(face.mul(0.12).add(0.18), face.mul(0.12).add(0.38), length(edges(u, 'tSoft0', p, t))).mul(float(1).sub(eyes.mul(0.5))) as N;
   }
   const l = (clamp(luma(c), 0, 1) as N).pow(0.75).toVar() as N;
-  const cell = max(5, s.size.y.div(85)).mul(float(1).sub(face.mul(0.6))) as N;
+  const cell = max(9, s.size.y.div(75)).mul(float(1).sub(face.mul(0.25))) as N;
   const g = at.div(cell).toVar() as N;
   const d = length(fract(vec2(g.x.add(g.y), g.y.sub(g.x)).mul(0.7071)).sub(0.5)).toVar() as N;
   const black = vec3(0.04, 0.03, 0.08), blue = vec3(0.07, 0.25, 0.68), red = vec3(0.87, 0.13, 0.16), yellow = vec3(1, 0.84, 0.12), white = vec3(0.98, 0.96, 0.9);
@@ -218,13 +218,13 @@ const popart: Pass = (u, p, { SOFT }) => {
   const by = (a: N, b: N, cc: N, dd: N) => x.lessThan(1).select(a, x.lessThan(2).select(b, x.lessThan(3).select(cc, dd))) as N;
   const dot1 = float(1).sub(smoothstep(-0.07, 0.07, d.sub(sqrt(fract(x)).mul(0.68)))) as N;
   const room = mix(by(black, blue, red, yellow), by(blue, red, yellow, white), dot1) as N;
-  const shade = clamp(float(0.82).sub(l).mul(1.5), 0, 1).toVar() as N;
+  const lit = ((clamp(luma(c), 0, 1) as N).pow(0.45) as N).toVar() as N;
+  const shade = clamp(float(0.82).sub(lit).mul(1.5), 0, 1).toVar() as N;
   const dot2 = float(1).sub(smoothstep(-0.12, 0.12, d.sub(sqrt(shade).mul(0.62)))) as N;
   let skin = mix(vec3(1, 0.86, 0.72), vec3(0.9, 0.25, 0.25), dot2.mul(step(0.001, shade))) as N;
-  skin = mix(skin, blue, float(1).sub(smoothstep(0.2, 0.34, l))) as N;
-  const solid = mix(black, mix(vec3(0.75, 0.16, 0.18), white, smoothstep(0.55, 0.68, l)), smoothstep(0.24, 0.34, l)) as N;
+  skin = mix(skin, blue, float(1).sub(smoothstep(0.12, 0.24, lit))) as N;
   let out = mix(room, skin, smoothstep(0.2, 0.5, face)) as N;
-  out = mix(out, solid, smoothstep(0.25, 0.6, eyes)) as N;
+  out = mix(out, original.pow(vec3(0.55)), eyes.mul(0.65)) as N;
   return faded(s.was(p), mix(out, black, line), live(u.uMix!));
 };
 
@@ -273,7 +273,7 @@ const pixel: Pass = (u, p) => {
     return fract(f.x.mul(0.5).add(f.y.mul(f.y).mul(0.75))) as N;
   };
   const dither = bayer2(cell.mul(0.5)).mul(0.25).add(bayer2(cell)).sub(0.47) as N;
-  c = floor(c.mul(6).add(0.5).add(dither.mul(0.8))).div(6) as N;
+  c = floor(c.mul(6).add(0.5).add(dither.mul(0.5))).div(6) as N;
   return faded(s.was(p), c, live(u.uMix!));
 };
 

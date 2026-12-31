@@ -115,7 +115,7 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
 - **Ink and wash** ([`ink.ts`](../../src/styles/ink.ts), owyn-wkk.86): a dry-brush line from a difference of blurs, three
   soft washes by tone and much bare paper; thinner inside the face, eyes keeping their tones.
 - **Pop art dots** ([`popart.ts`](../../src/styles/popart.ts), owyn-wkk.87): flat black, blue, red and yellow by brightness
-  with big screen-fixed dots; skin in white with finer red dots; eyes and mouth solid fill and line.
+  with big screen-fixed dots; skin in white with finer red dots; eyes and lips keeping some of their own shading under solid line.
 - **VHS and CRT** ([`vhs.ts`](../../src/styles/vhs.ts), owyn-wkk.88): colour bleeding sideways with brightness left sharp,
   scanlines, a slight curve and tape noise at 12 steps a second, all fainter on the face; no tracking tear, no flicker,
   the noise still with reduced motion.
