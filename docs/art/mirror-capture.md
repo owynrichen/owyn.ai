@@ -1,10 +1,10 @@
 # Mirror mode: capture and automated comparison
 
-Last reviewed: 2026-12-30
+Last reviewed: 2026-12-31
 
 How well [mirror mode](../architecture/client.md#mirror-mode) copies a face: the recording, the comparison tool, the results so far and
 the fixes. Tasks: owyn-5v7.51 (the tool, then fixes) and owyn-5v7.52 (Owyn's recording). Other recordings worth making:
-[face-capture-plan.md](face-capture-plan.md).
+[face-capture-plan.md](face-capture-plan.md). The script below is also one round of the [head v2 capture](head-v2-capture.md#b-held-expressions-session-2).
 
 ## What works and what doesn't
 

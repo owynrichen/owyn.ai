@@ -8,6 +8,9 @@ for speech. Recordings are likeness: share only (`owyn.ai-assets/Capture/`), nev
 
 ## Next, for Owyn
 
+**For a new head, follow [head-v2-capture.md](head-v2-capture.md) instead** (owyn-9ah.156): its sessions 2 and 3 include items 1 and 2 below. This list is for
+mirror mode and lip-sync alone, if the head stays as it is.
+
 1. The [expression script](mirror-capture.md#capture-owyn-owyn-5v752) again, in Live Link Face's **ARKit** mode, each item held for a full 2 s (4 min).
 2. The [reading](#the-reading), once at a normal pace and once fast, same mode (8 min).
 3. Two minutes of talking freely, with real smiles and a laugh, then two minutes of listening to someone without speaking (5 min).

@@ -383,7 +383,7 @@ Missing, in order of value:
 ### Capture instructions
 
 Everything goes to `owyn.ai-assets/Capture/<date>/` on the share, by AirDrop to the Mac or direct copy. No shared albums,
-no cloud apps.
+no cloud apps. Sets A and C are now part of the [head v2 capture](head-v2-capture.md#a-rest-scan-session-1), with exact steps; B is still separate.
 
 **A. Controlled photo set** (owyn-9ah.10). Needs: a colour chart (for example a Calibrite ColorChecker Passport), two
 large diffuse lights or a north window plus a white board, a tripod, and for A2 polarising film for the light and a

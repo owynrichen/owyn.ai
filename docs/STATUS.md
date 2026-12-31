@@ -115,6 +115,8 @@ Owyn's pick, all four options, was refused by the gate and comes with b19. Mirro
 
 ## Waiting on Owyn
 
+- Head v2 (owyn-9ah.157, [plan](art/head-v2-capture.md)): eight questions, then four capture sessions; checklist in
+  `owyn.ai-assets/review/head-v2-capture/`. The plan recommends no more small changes to the head's shape until then. The tools' dry run (owyn-9ah.164) needs nothing from him.
 - Long hair with curls: curl onset, poof and length (owyn-4q4; try `?hairlength=8`).
 - Keys: `TURNSTILE_SECRET` and `NTFY_WEBHOOK_URL` in the prod secret, plus the Turnstile site key (owyn-clh.7); Cloudflare and
   GitHub settings and the tracker decision (owyn-clh.8.11, .12). Steps: `docs/architecture/security.md`, "For Owyn".

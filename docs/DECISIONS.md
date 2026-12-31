@@ -974,3 +974,12 @@ after four minutes.
 - **The styles stay GLSL on WebGL, with TSL twins on WebGPU:** TSL on WebGL gives the same picture but costs every visitor
   to a painted room 187 KB more ([style shaders](architecture/style-shaders.md#webgpu)).
 - **WebGPU stays off by default** until it has been tried on a real iPhone and Android phone.
+
+## 2026-12-31: capture for a new head instead of more small fixes (owyn-9ah.156)
+
+- **b9 to b19 were tuned against sources that disagree by more than the faults left,** so the next step is recordings made to measure him:
+  known scale, every pass twice, one relaxed face, calibrated cameras ([head v2](art/head-v2-capture.md)).
+- **The mesh stays, only its shape changes:** hair, beard, clothes, body joint, UVs and key names keep working; a new topology would redo all of them.
+- **Open tools on our own machines:** COLMAP and OpenMVS, with Meshroom as the fallback. No splats (soft surfaces, and Inria's code is non-commercial), nothing that needs Epic's cloud.
+- **A studio or dentist scan is Owyn's call,** because it leaves the local-only rule; the default is the scan at home.
+- **Test sentences are set aside before recording,** and two candidates are the limit, so the rebuild can't turn into the same loop.
