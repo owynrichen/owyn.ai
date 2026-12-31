@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-30._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2026-12-31._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -8,7 +8,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - Voice and typed conversation, session protocol 3: Flux streaming STT with a Nova-3 fallback, Gemma 4 with a DeepSeek
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
-- <!-- live-head -->Live head: `head-owyn-b16` (sha256 `8d41697fcc45`, since 2026-12-31), as `public/models/head.glb`.<!-- /live-head -->
+- <!-- live-head -->Live head: `head-owyn-b17` (sha256 `1f762a6fab6e`, since 2026-12-31), as `public/models/head.glb`.<!-- /live-head -->
 - Lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
@@ -17,17 +17,15 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 - Guardrails, Llama Guard moderation, daily spend cap, limits, AI disclosure. Turnstile and ntfy
   alerts are off until their keys are added (`docs/architecture/security.md`).
 
-`head-owyn-b16` (b15 with 13 more expression keys and six bigger ones: [b16](art/pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30))
-is on `main`, approved on owyn-9ah.139; it reaches owyn.ai with the next promote. At rest it is b15. No waivers: every blocking check passes, and
-`hair.scalpGap` fails as on b15 (21 mm², limit 15), advisory and unreliable (owyn-9ah.86). Mirror mode doesn't drive the new keys yet
-(owyn-5v7.56, .57). `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
+`head-owyn-b17` (b16 with the grin's and smirks' upper lip, the frown, the shut smile and the skin under the lower lids repaired:
+[b17](art/pipeline.md#head-owyn-b17-the-grin-smirks-frown-shut-smile-and-lower-lids-2026-12-30)) is on `main`, approved on owyn-9ah.144; it reaches
+owyn.ai with the next promote. No waivers: every blocking check passes, and `hair.scalpGap` fails as on b16, advisory and unreliable (owyn-9ah.86). Mirror
+mode doesn't drive b16's new keys yet (owyn-5v7.56, .57). `head-owyn-b11` is superseded (nose and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
-- `head-owyn-b17` ([b17](art/pipeline.md#head-owyn-b17-the-grin-smirks-frown-shut-smile-and-lower-lids-2026-12-30)): b16 with the grin's and smirks' upper lip, the frown,
-  the shut smile and the skin under the lower lids repaired. Waits for Owyn's yes on owyn-9ah.144.
 - "Remember me" and the corrected privacy text (owyn-5v7.65, on `main`): in the next promoted image.
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;
   live. By voice (owyn-clh.14): "report a bug", a summary read back, and a yes; on `main`, not promoted.
@@ -99,7 +97,7 @@ is on `main`, approved on owyn-9ah.139; it reaches owyn.ai with the next promote
 - `head-owyn-b2`: fixes from Owyn's b1 review, beard and under-eye colour (owyn-9ah.56).
 - Groom from the scan (owyn-9ah.30), then parametric groom and baked cards (owyn-9ah.44, .31).
 - Realism (`docs/art/realism-loop.md`): the suite is repeatable, runs nightly on the Mac, a loop tunes knobs and stops for Owyn, and
-  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b12, b15 and b16 pass every blocking check;
+  `npm run head:publish` guards the live head (owyn-9ah.71, .72, .73). b12, b15, b16 and b17 pass every blocking check;
   b10 and b11 fail two each, on skin detail.
 
 ## Waiting on Owyn
