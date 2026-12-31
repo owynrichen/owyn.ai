@@ -67,6 +67,13 @@
       "phrases": ["ink and wash", "ink wash", "ink painting", "ink drawing", "draw me in ink", "paint me in ink", "brush and ink", "make it an ink painting"],
       "rooms": [],
       "moves": false
+    },
+    "popart": {
+      "label": "Pop art dots",
+      "line": "Wham. Very nineteen sixties.",
+      "phrases": ["pop art", "pop art style", "make it pop art", "lichtenstein style", "comic dots", "big dots"],
+      "rooms": [],
+      "moves": false
     }
   }
 }

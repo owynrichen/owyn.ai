@@ -114,6 +114,8 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
   the face), deeper shadows, warm reds and gold, a vignette and craquelure from cells fixed to the screen, none on the face.
 - **Ink and wash** ([`ink.ts`](../../src/styles/ink.ts), owyn-wkk.86): a dry-brush line from a difference of blurs, three
   soft washes by tone and much bare paper; thinner inside the face, eyes keeping their tones.
+- **Pop art dots** ([`popart.ts`](../../src/styles/popart.ts), owyn-wkk.87): flat black, blue, red and yellow by brightness
+  with big screen-fixed dots; skin in white with finer red dots; eyes and mouth solid fill and line.
 
 ## Catalogue
 
