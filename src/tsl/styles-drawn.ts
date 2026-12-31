@@ -1,5 +1,5 @@
 // The twins of the drawn and printed styles (src/styles: comic.ts and the files beside it). Keep them in step.
-import { clamp, dot, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
+import { clamp, dot, exp, float, floor, fract, length, max, mix, smoothstep, sqrt, step, vec2, vec3 } from 'three/tsl';
 import type * as THREE from 'three';
 import type { N } from './lighting';
 import { drawn, faded, live, made, shared } from './styles';
@@ -103,4 +103,37 @@ const water: Pass = (u, p, { PAINTED }) => {
   return faded(s.was(p), c, live(u.uMix!));
 };
 
-export const DRAWN: Record<string, Pass> = { comic, sketch, water };
+const matrix: Pass = (u, p) => {
+  const s = shared(u);
+  const face = s.faceMask(p).toVar() as N, eyes = s.featureMask(p).toVar() as N;
+  const frag = p.mul(s.size).toVar() as N;
+  const fixedAt = (texel: N) => made(u.tNoise!, fract(texel.div(128)).mul(128).floor().add(0.5).div(128)) as N;
+  const coarse = floor(max(s.size.y.div(62).mul(vec2(0.7, 1)), vec2(7, 10))).toVar() as N;
+  const inFace = s.faceMask(floor(frag.div(coarse)).add(0.5).mul(coarse).div(s.size)).greaterThan(0.4) as N;
+  const size = inFace.select(floor(coarse.mul(0.55)), coarse).toVar() as N;
+  const cell = floor(frag.div(size)).toVar() as N;
+  const lum = (luma(s.picture(cell.add(0.5).mul(size).div(s.size))).pow(0.75) as N).toVar() as N;
+  const column = fixedAt(vec2(cell.x, size.y)).toVar() as N;
+  const row = floor(s.size.y.div(size.y)).sub(cell.y).add(64) as N;
+  const period = floor(column.g.mul(30)).add(18).toVar() as N;
+  const time = live(u.uTime!);
+  const behind = fract(time.mul(column.r.mul(7).add(4)).add(column.b.mul(period)).sub(row).div(period)).mul(period).toVar() as N;
+  const trail = exp(behind.div(-8)) as N;
+  const lead = float(1).sub(step(1, behind)) as N;
+  const own = fixedAt(cell.add(vec2(37, 11))).toVar() as N;
+  const which = floor(fixedAt(cell.add(vec2(floor(time.mul(own.r.add(0.3)).add(own.g.mul(7))).mul(13), 5))).r.mul(24)) as N;
+  const local = fract(frag.div(size)).mul(vec2(7, 9)).sub(1).toVar() as N;
+  const inside = step(0, local.x).mul(step(local.x, 5)).mul(step(0, local.y)).mul(step(local.y, 7)) as N;
+  const bit = clamp(floor(local), vec2(0), vec2(4, 6)) as N;
+  const on = step(0.52, fixedAt(vec2(bit.x.add(which.mul(5)), bit.y.add(64))).g).mul(inside).toVar() as N;
+  const green = vec3(0.18, 1, 0.38);
+  const under = luma(s.picture(p)).pow(0.9) as N;
+  let c = vec3(0, 0.025, 0.008).add(green.mul(under).mul(face.mul(0.3).add(eyes.mul(0.3)).add(0.3))) as N;
+  c = c.add(green.mul(on).mul(lum.add(0.05)).mul(trail.mul(1.2).add(0.2)).mul(float(1).sub(eyes.mul(0.35))));
+  c = c.add(vec3(0.55, 0.9, 0.65).mul(on).mul(lead).mul(lum.mul(0.6).add(0.2)).mul(float(1).sub(face)));
+  const line = max(2, floor(s.size.y.div(420))) as N;
+  c = c.mul(float(1).sub(step(0.5, fract(frag.y.div(line.mul(2)))).mul(0.18)));
+  return faded(s.was(p), c, live(u.uMix!));
+};
+
+export const DRAWN: Record<string, Pass> = { comic, sketch, water, matrix };

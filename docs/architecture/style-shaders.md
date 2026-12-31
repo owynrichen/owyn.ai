@@ -106,6 +106,10 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
 - **Watercolour** ([`water.ts`](../../src/styles/water.ts)): the oil filter with a broad brush for washes, their borders
   wandering on screen-fixed noise (hardly on the face), darker edges, uneven pigment and granulation, paper, and bare
   paper at the borders of the picture.
+- **The Matrix** ([`matrix.ts`](../../src/styles/matrix.ts), owyn-wkk.83; "enter the matrix", "take the red pill"): made-up
+  5 x 7 glyphs from fixed noise on a screen-fixed grid, half the size on the face, lit by the picture under each cell, one
+  falling drop a column, a faint green picture beneath and scanlines. Only small glyph heads are bright, so nothing
+  flashes; with reduced motion the rain stands still.
 
 ## Catalogue
 

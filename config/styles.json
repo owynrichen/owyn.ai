@@ -1,6 +1,6 @@
 {
   "lines": { "off": "Back to the plain picture.", "slow": "That style was too much for this device, so I've put the plain picture back." },
-  "off": ["normal style", "no style", "plain style", "stop painting", "no more painting", "turn off the style", "style off", "stop the style"],
+  "off": ["normal style", "no style", "plain style", "stop painting", "no more painting", "turn off the style", "style off", "stop the style", "take the blue pill", "exit the matrix", "leave the matrix"],
   "next": ["next style", "another style", "change style", "change the style", "different style", "try another style"],
   "styles": {
     "oil": {
@@ -46,6 +46,13 @@
       "phrases": ["paint me in watercolour", "paint me in watercolor", "watercolour", "watercolor", "watercolour painting", "watercolor painting", "watercolour style", "watercolor style", "make it a watercolour", "make it a watercolor"],
       "rooms": [],
       "moves": false
+    },
+    "matrix": {
+      "label": "The Matrix",
+      "line": "Follow the white rabbit.",
+      "phrases": ["enter the matrix", "take the red pill", "matrix", "the matrix", "matrix view", "matrix mode", "matrix style", "show me the code", "show me the matrix"],
+      "rooms": [],
+      "moves": true
     }
   }
 }
