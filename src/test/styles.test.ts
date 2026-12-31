@@ -33,7 +33,9 @@ describe('style commands', () => {
     expect(change('normal style')).toEqual({ style: 'off' });
     expect(change('Stop painting, please.')).toEqual({ style: 'off' });
     expect(change('next style')).toEqual({ style: STYLE_IDS[0] });
+    expect(change('next style', 'oil')).toEqual({ style: 'silent' });
     expect(change('next style', STYLE_IDS.at(-1))).toEqual({ style: STYLE_IDS[0] });
+    expect(change('make it a silent movie')).toEqual({ style: 'silent' });
     expect(change('Paint me like Rembrandt!')).toEqual({ style: 'oil' });
     expect(change('rembrandt')).toEqual({ room: 'rembrandt' });
     expect(change('I love oil painting on weekends')).toBeUndefined();

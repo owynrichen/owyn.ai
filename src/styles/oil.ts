@@ -186,7 +186,7 @@ export async function oil(renderer: THREE.WebGLRenderer, tier: Tier): Promise<St
       const size = screen.grab(f.mask);
       uMix.value = f.mix;
       uBrush.value = f.brush ?? 1;
-      if (f.level === 'grade') return screen.draw(plain, null);
+      if (f.level === 'grade' || f.level === 'off') return screen.draw(plain, null);
       const q = qualityFor(f.level, f.tier);
       const scale = Math.min(q.scale, Math.sqrt((q.most * 1e6) / (size.x * size.y)));
       const w = Math.max(1, Math.round(size.x * scale)), h = Math.max(1, Math.round(size.y * scale));

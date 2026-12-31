@@ -16,7 +16,7 @@ const browser = await chromium.launch({ executablePath: process.env.OWYN_CHROME 
 const url = (room: string, extra: string) => `${base}/?debug=1&camera=0&windviz=0&camdebug=0&expressions=0&mic=off&styleguard=0&scene=${room}&${extra}`;
 const skins = { clay: '&clay=skin', textured: '' };
 /** name -> what is in the address */
-const looks: Record<string, string> = { plain: 'style=off', oil: 'style=oil', 'oil-smooth': 'style=oil&oilbrush=0' };
+const looks: Record<string, string> = { plain: 'style=off', oil: 'style=oil', 'oil-smooth': 'style=oil&oilbrush=0', silent: 'style=silent' };
 const rooms = (process.env.ROOMS ?? 'rembrandt,royal,study').split(',');
 
 async function ready(page: Page, styled: boolean) {
@@ -53,36 +53,39 @@ if (wants('stills'))
   }
 
 if (wants('clips'))
-  for (const [skin, s] of Object.entries(skins))
-    for (const room of rooms.slice(0, 2)) {
-      const context = await browser.newContext({ viewport: { width: 600, height: 750 }, recordVideo: { dir: out, size: { width: 600, height: 750 } } });
-      const page = await context.newPage();
-      await page.goto(url(room, `style=off${s}&tier=high`));
-      await ready(page, false);
-      // plain, then painted as he moves his mouth, then smooth, then plain again
-      const set = (k: string, v: unknown) => page.evaluate(([key, value]) => (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set(key as string, value), [k, v]);
-      const talk = (ms: number) => page.evaluate(async (time) => {
-        const pose = (window as unknown as { __owynPose(w: Record<string, number> | null): void }).__owynPose;
-        const t0 = performance.now();
-        while (performance.now() - t0 < time) {
-          const t = (performance.now() - t0) / 1000;
-          pose({ jawOpen: 0.25 + 0.2 * Math.sin(t * 11), mouthFunnel: Math.max(0, Math.sin(t * 5)) * 0.5, mouthSmileLeft: 0.2, mouthSmileRight: 0.2 });
-          await new Promise((r) => requestAnimationFrame(r));
+  for (const style of ['oil', 'silent'])
+    for (const [skin, s] of Object.entries(skins))
+      for (const room of rooms.slice(0, 2)) {
+        const context = await browser.newContext({ viewport: { width: 600, height: 750 }, recordVideo: { dir: out, size: { width: 600, height: 750 } } });
+        const page = await context.newPage();
+        await page.goto(url(room, `style=off${s}&tier=high`));
+        await ready(page, false);
+        // plain, then styled as he moves his mouth (the oil: brushy, then smooth), then plain again
+        const set = (k: string, v: unknown) => page.evaluate(([key, value]) => (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set(key as string, value), [k, v]);
+        const talk = (ms: number) => page.evaluate(async (time) => {
+          const pose = (window as unknown as { __owynPose(w: Record<string, number> | null): void }).__owynPose;
+          const t0 = performance.now();
+          while (performance.now() - t0 < time) {
+            const t = (performance.now() - t0) / 1000;
+            pose({ jawOpen: 0.25 + 0.2 * Math.sin(t * 11), mouthFunnel: Math.max(0, Math.sin(t * 5)) * 0.5, mouthSmileLeft: 0.2, mouthSmileRight: 0.2 });
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          pose(null);
+        }, ms);
+        await talk(2000);
+        await set('style', style);
+        await page.waitForTimeout(3000);
+        await talk(3000);
+        if (style === 'oil') {
+          await set('oilbrush', 0);
+          await talk(3000);
         }
-        pose(null);
-      }, ms);
-      await talk(2000);
-      await set('style', 'oil');
-      await page.waitForTimeout(3000);
-      await talk(3000);
-      await set('oilbrush', 0);
-      await talk(3000);
-      await set('style', 'off');
-      await page.waitForTimeout(1500);
-      const video = page.video()!;
-      await context.close();
-      renameSync(await video.path(), `${out}/${skin}-${room}-oil.webm`);
-    }
+        await set('style', 'off');
+        await page.waitForTimeout(1500);
+        const video = page.video()!;
+        await context.close();
+        renameSync(await video.path(), `${out}/${skin}-${room}-${style}.webm`);
+      }
 
 if (wants('cost'))
   for (const [name, viewport, scale] of [['phone 390x844 @1.5', { width: 390, height: 844 }, 1.5], ['desktop 1440x900 @2', { width: 1440, height: 900 }, 2]] as const)
@@ -106,9 +109,13 @@ if (wants('cost'))
           t.sort((a, b) => a - b);
           return +t[6]!.toFixed(2);
         };
-        return { full: time(0), lite: time(1), grade: time(2) };
+        const oil = { full: time(0), lite: time(1), grade: time(2) };
+        styles.guard.level = 0;
+        (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set('style', 'silent');
+        await new Promise((r) => setTimeout(r, 1500));
+        return { ...oil, silent: time(0) };
       });
-      console.log(`${name} tier=${tier} ms a styled frame: full ${ms.full}, lite ${ms.lite}, grade ${ms.grade}`);
+      console.log(`${name} tier=${tier} ms a styled frame: full ${ms.full}, lite ${ms.lite}, grade ${ms.grade}; silent ${ms.silent}`);
       await page.close();
     }
 if (wants('flicker'))

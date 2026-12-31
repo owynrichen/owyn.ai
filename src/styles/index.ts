@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { Tier } from '../skin';
 import type { Level, StyleMask } from '../style-control';
 import { oil } from './oil';
+import { silent } from './silent';
 
 export type StyleFrame = {
   /** 0: the plain picture, 1: the style */
@@ -23,7 +24,7 @@ export type StylePass = {
   dispose(): void;
 };
 
-const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer, tier: Tier) => Promise<StylePass>> = { oil };
+const STYLE_PASSES: Record<string, (renderer: THREE.WebGLRenderer, tier: Tier) => Promise<StylePass>> = { oil, silent };
 
 export function createStyle(id: string, renderer: THREE.WebGLRenderer, tier: Tier): Promise<StylePass> {
   const make = STYLE_PASSES[id];

@@ -9,6 +9,13 @@
       "phrases": ["paint me like Rembrandt", "oil painting", "paint me", "Rembrandt style", "paint me in oils", "make it an oil painting", "make it a painting", "paint yourself like Rembrandt"],
       "rooms": ["rembrandt", "royal"],
       "moves": false
+    },
+    "silent": {
+      "label": "1920s silent film",
+      "line": "Roll the film.",
+      "phrases": ["silent film", "silent movie", "black and white film", "black and white movie", "make it black and white", "old movie style", "make it a silent film", "make it a silent movie"],
+      "rooms": [],
+      "moves": true
     }
   }
 }

@@ -7,7 +7,8 @@ the painterly shader, owyn-wkk.8). Today's picture stays the default, except in 
 portrait, which are painted (Owyn, 2026-12-31: owyn-wkk.82). Rendering it rests on is in
 [client.md](client.md#styles-srcstyle-controlts).
 
-**Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt oil](#rembrandt-oil-as-built) (owyn-wkk.8). The rest of the catalogue is still a proposal, with a
+**Built:** the [stack](#what-is-built) (owyn-wkk.77) and [Rembrandt oil](#rembrandt-oil-as-built) (owyn-wkk.8) and
+[silent film](#silent-film-as-built) (owyn-wkk.78). The rest of the catalogue is still a proposal, with a
 [Matrix view](#catalogue) added by Owyn (owyn-wkk.83).
 
 ## What is built
@@ -67,6 +68,14 @@ varnish, and shadow falling off away from the face. No frame history.
 
 **Steadiness** (clay, slow orbit and moving mouth, mean change from frame to frame as a share of the plain picture's;
 the target is at most 1.5): Rembrandt corner 0.53 (brushy) and 0.51 (smooth), royal portrait 0.41 and 0.37.
+
+### Silent film, as built
+
+[`src/styles/silent.ts`](../../src/styles/silent.ts), one full-size pass: black and white with a warm sepia cast and a
+harder curve, grain (a fixed noise walked at 16 steps a second, fainter on the face), vignette, a slight weave and a
+flicker of two waves (1.3 and 2.3 Hz, 2 % at most). With reduced motion nothing moves. No iris-in: the ordinary fade.
+It has no default room; every tier runs it whole. Measured as below: 0.5-0.7 ms a frame at phone size, 2 ms at
+1440x900 at 2x; frame-to-frame change 0.95 (Rembrandt corner) and 0.89 (royal portrait) of the plain picture's.
 
 ## Catalogue
 
