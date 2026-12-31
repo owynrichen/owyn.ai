@@ -2,6 +2,7 @@
 // idle life and state expression, gaze) combined onto the GLB's morph targets by name. Falls back to a placeholder
 // sphere when /models/head.glb is missing. ?clay=1 swaps every material for untextured clay (for screenshots that
 // must not show Owyn's face); ?clay=skin swaps only the photo-textured skin, keeping procedural eyes and hair.
+import { Curtain } from './curtain';
 import { contactsOf, PROPS, type HandJoints, type Prop } from './props';
 import { clothUnder, hangHems, weightsAt } from './seat';
 import { bone, shortBone } from './rig';
@@ -35,7 +36,7 @@ import { anchored, ArmRig, FINGERS, type V } from './arms';
 import { loadClip, retarget, type Source } from './clips';
 import { Gestures, type GestureInput, type Rest } from './gesture';
 import { fromClip, loadMotion, MotionLayer, type Carriage, type Clips } from './motion';
-import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece } from './wear';
+import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece, fetchWear, weavesReady } from './wear';
 import { hangCloth, type Cloth, type ClothWind, type Seat } from './cloth';
 import { windDirWorld, windTime } from './wind';
 import { dangling, LegRig, Stance, STILL, planted, withHips } from './legs';
@@ -657,12 +658,30 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   /** Puts on what is wanted (docs/art/wardrobe.md): all of it at once, when its files are there. */
-  async function dressUp() {
+  // a change of clothes is faded over (src/curtain.ts); the first ones put on, and a change of framing, are not
+  const curtain = new Curtain(renderer.domElement, () => director.player.reducedMotion);
+  const changing = () => !!morphs && !!worn && worn !== Object.values(wanted).join(' ');
+  let layersDue: Layers | null = null; // what goes with the new clothes (the clown's paint)
+  let dressing: Promise<void> = Promise.resolve();
+  const dressUp = () => (dressing = changeClothes().catch((err) => console.info('wardrobe:', (err as Error)?.message ?? err)));
+
+  async function changeClothes() {
     if (!morphs) return;
     const seq = ++wearSeq, wear = { ...wanted };
     const [pieces] = await Promise.all([loadPieces(wear, !!body, framing !== 'bust'), lodReady]);
     if (seq !== wearSeq) return;
-    putOn(wear, pieces);
+    const swap = () => {
+      if (seq !== wearSeq) return;
+      putOn(wear, pieces);
+      if (layersDue) applyLayers(layersDue);
+    };
+    if (!changing()) return swap();
+    await curtain.cover(async () => {
+      swap();
+      // shaders and weaves ready before he is seen again
+      const slow = new Promise((resolve) => setTimeout(resolve, 2000));
+      await Promise.race([Promise.all([renderer.compileAsync(scene, camera), weavesReady()]), slow]);
+    });
   }
 
   function putOn(wear: Wear, pieces: Piece[]) {
@@ -1403,6 +1422,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   /** How much of each overlay (src/layers.ts). */
   function setLayers(l: Layers) {
+    layersDue = changing() ? { ...l } : null;
+    if (!layersDue) applyLayers(l);
+  }
+
+  function applyLayers(l: Layers) {
+    layersDue = null;
     const was = layers;
     layers = { ...l };
     setSkinLayers(layerU, l);
@@ -1419,6 +1444,11 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     canvas: renderer.domElement,
     ready,
     setWear,
+    curtain,
+    /** once the clothes last asked for are on him and on screen */
+    dressed: () => dressing,
+    /** fetches what he would wear, ahead of a change of room */
+    preloadWear: (w: Wear) => fetchWear(w, !!body, framing !== 'bust'),
     /** the cloth on him now (scripts/check-cloth.ts) */
     cloths: () => cloths,
     /** View > Cloth (src/cloth.ts) */

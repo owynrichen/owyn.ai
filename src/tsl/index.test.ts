@@ -189,7 +189,7 @@ describe('node materials', () => {
     expect((n as unknown as { setupPositionView(): unknown }).setupPositionView()).toBeTruthy();
 
     const under = new THREE.MeshStandardMaterial({ transparent: true });
-    under.userData.undercoat = { uniforms };
+    under.userData.undercoat = { uniforms, local: { strandMorph: { value: 1 } } };
     const coat = nodeMaterial(under) as unknown as { setupDiffuseColor(b: unknown): void };
     expect(() => coat.setupDiffuseColor({ object: head, geometry: head.geometry, isOpaque: () => false })).not.toThrow();
   });
@@ -198,7 +198,7 @@ describe('node materials', () => {
     const uniforms = (cards().core.material as THREE.Material).userData.hair.uniforms;
     const local = {
       longTex: { value: new THREE.DataTexture() }, longViewH: { value: 800 }, longUnit: { value: 1 }, longCurl: { value: new THREE.Vector4() },
-      longMore: { value: new THREE.Vector2(1, 8) }, longStretch: { value: 1 }, longWide: { value: 1 }, longEyeY: { value: 0 }, longBlend: { value: 1 },
+      longMore: { value: new THREE.Vector2(1, 8) }, longStretch: { value: 1 }, longWide: { value: 1 }, longEyeY: { value: 0 }, longBlend: { value: 1 }, longGrow: { value: 1 },
     };
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshStandardMaterial());
     const tint = { hairTint: { value: new THREE.Vector4(1, 0, 0, 2) } };

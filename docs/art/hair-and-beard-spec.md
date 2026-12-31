@@ -1,6 +1,6 @@
 # Hair and beard: lifelike grooming, rendering and motion (spec)
 
-Last reviewed: 2026-12-24
+Last reviewed: 2026-12-31
 
 Spec for owyn-9ah.41. Supersedes the plan in [hair-tech.md](hair-tech.md) (owyn-9ah.26), which stays as the
 record of the first round (Marschner shading, beard shells, metrics). Written 2026-12-23. Docs only: the current
@@ -457,6 +457,23 @@ fun, also tests curl); (7) WebGPU strands vs cards on his iPhone; (8) installati
 | 3 | installation room wind (fan / mic noise) | 1 day | low | new |
 | 4 | WebGPU spike (renderer port to TSL is the cost), strands + compute guides | 2-3 weeks | high (port, device variance) | .33 (updated), new: TSL port |
 | 5 | installation tier | 1 week | medium (GPU shared with voice stack) | .34 (updated) |
+
+## Growing, trimming and a fuller beard
+
+Built 2026-12-31 (owyn-dp4).
+
+**A fuller beard.** Past the reviewed length (`beardLength` 0.65) the beard gains more than length (`beardFullness` and
+`FULLER` in `src/hairlook.ts`, 0 at 0.65 to 1 at 1.8): up to 1.9x the share of grown hairs shown, hairs 30 % thicker,
+cheeks 30 % longer (not the sideburns, which would cover the ears) and standing 35 % further off the skin. The
+undercoat and the low-tier shells follow the density. At 0.65 and shorter nothing changes. The hair count stays within
+the tier's strands (42k high, 20k mid and low): more of those already grown are drawn.
+
+**Easing.** A change asked for by voice (and its reset) takes 1.2 s (`MORPH_S`, `src/morph.ts`). Nothing is rebuilt per
+frame: beard strands, undercoat and scalp cards keep the old per-hair values beside the new ones and the vertex shader
+mixes them (`strandMorph`, `hairMorph`); long hair grows out along where it will lie, or draws back along where it lay
+(`longGrow`). WebGL and the TSL twins (`src/tsl/`) both do this. The per-hair values are computed once, as the change
+starts (one frame of 40-60 ms on an Intel UHD 630; the first growth of long hair up to 0.4 s, owyn-vqv). Sliders, grey
+and colour apply at once, as do the low tier's beard shells on heads with no strands. Reduced motion: at once.
 
 ## Decisions in this spec
 

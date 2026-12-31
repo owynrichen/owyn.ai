@@ -19,8 +19,8 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-30 |
-| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-30 |
-| [voice-commands.md](voice-commands.md) | Fun settings changeable by voice, their limits and reset; what "help" says and shows | 2026-12-30 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-31 |
+| [voice-commands.md](voice-commands.md) | Fun settings changeable by voice, their limits and reset; what "help" says and shows | 2026-12-31 |
 | [style-shaders.md](style-shaders.md) | Proposal: painterly and other styles over the picture (catalogue, post stack, tiers, voice, phases) | 2026-12-31 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-30 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-30 |
@@ -46,7 +46,7 @@ date.
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-28 |
 | [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-28 |
 | [../art/realism-loop.md](../art/realism-loop.md) | Realism checklist, findings, nightly job, improvement loop and publish gate | 2026-12-27 |
-| [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-24 |
+| [../art/hair-and-beard-spec.md](../art/hair-and-beard-spec.md) | Current hair and beard spec | 2026-12-31 |
 | [../art/body-spec.md](../art/body-spec.md) | Body: phase 1, arms and legs built (automatic in modelled rooms), the rest planned; neck seam, clothes, body movement, capture instructions, decisions for Owyn | 2026-12-29 |
 | [../art/wardrobe.md](../art/wardrobe.md) | Outfits with trousers and shoes, hats, glasses and wigs: catalogue, room defaults, build and refit, hair under hats | 2026-12-29 |
 | [../art/cloth.md](../art/cloth.md) | Cloth for the whole wardrobe: ways compared, garment by garment, what is built (on by default, frame-time guard), cost | 2026-12-29 |

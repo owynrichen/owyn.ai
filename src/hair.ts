@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeBeardShells, SHELLS_BY_TIER } from './beard';
 import { makeBrows } from './brows';
 import { clipUniforms, HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
+import { Morph } from './morph';
 import { beardAt, CARD_BUILT, CARD_MAX, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook, hairLengthAt, longestHair } from './hairlook';
 import { LONG_BY_TIER, makeLongHair, type LongTier } from './longhair';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
@@ -146,10 +147,15 @@ export const hairChest = { value: new THREE.Matrix4() };
 
 let look: HairLook = { ...HAIR_LOOK };
 let lookVersion = 0;
-/** Length, density and colour of hair and beard (src/hairlook.ts), live: the head on screen picks it up next frame. */
-export function setHairLook(l: Partial<HairLook>) {
+let morphAsked = 0; // seconds
+/**
+ * Length, density and colour of hair and beard (src/hairlook.ts), live: the head on screen picks it up next frame.
+ * `seconds`: ease there over that long (src/morph.ts), unless motion is reduced.
+ */
+export function setHairLook(l: Partial<HairLook>, seconds = 0) {
   look = { ...look, ...l };
   lookVersion++;
+  morphAsked = seconds;
 }
 
 export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean } = {}) {
@@ -176,6 +182,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     hairChest,
     hairSpec: { value: 0.35 }, // Marschner R/TT/TRT gain (Owyn: matte-ish, not glossy)
     hairScatter: { value: 1 }, // multiple-scattering diffuse gain
+    hairMorph: { value: 1 }, // cards: 1 = `hairMod`; below, on the way there from `hairMod.zw`
     hairFlowMix: { value: 0.25 }, // share of the card's own tangent in the shading tangent (the rest: flow field)
     hairSpecWidth: { value: 0.22 }, // rad, extra longitudinal lobe width for card hair
     hairMel: { value: MELANIN_REGIONS.map((r) => new THREE.Vector2(...HAIR_MELANIN[r])) },
@@ -209,7 +216,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   for (const m of meshes) addFlow(m.geometry);
   for (const m of meshes) addWindWeights(m.geometry, b.min.y + 0.15 * s.y, b.min.y + 0.35 * s.y);
   const headNode = root.getObjectByName('head') as THREE.Mesh | undefined;
-  const cardLooks = meshes.map((m) => addCardLook(m, headNode?.isMesh ? headNode : m, root));
+  const cardLooks = meshes.map((m) => addCardLook(m, headNode?.isMesh ? headNode : m, root, uniforms.hairMorph));
   const mats = new Set<THREE.MeshStandardMaterial>();
   for (const m of meshes) mats.add(m.material as THREE.MeshStandardMaterial);
   const melanin = meshes.every(neutralColours);
@@ -309,6 +316,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     acc %= STEP;
   }
 
+  let stepped = 0;
   // one update per frame, from the scalp mesh (its matrixWorld is current in onBeforeRender)
   let frame = -1;
   scalp.onBeforeRender = (renderer) => {
@@ -318,6 +326,9 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     if (f === frame) return;
     frame = f;
     if (applied !== lookVersion) applyLook();
+    const now = performance.now() / 1000;
+    if (morph.step(now - stepped)) setMorph(morph.t);
+    stepped = now;
     update(scalp.matrixWorld);
   };
   // beard fur shells from the head mesh (heads with `_beard` attributes, a8b+)
@@ -334,8 +345,11 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   // long curling hair (owyn-9ah.100): grown only once the length asks for it, per tier
   let long: ReturnType<typeof makeLongHair> = null;
   let longTier: 'high' | 'mid' | 'low' | 'off' = 'off';
-  function applyLong() {
-    const want = !wig && longTier !== 'off' && longestHair(look) > CARD_MAX ? LONG_BY_TIER[longTier] : null;
+  let shownLong = 0; // the longest length factor the long hair is laid down at
+  let longFrom = 1, longTo = 1; // its share showing, before and after a change
+  let longAfter = false; // trimmed: lay it down at the new length once it has drawn back
+  function applyLong(length = longestHair(look)) {
+    const want = !wig && longTier !== 'off' && length > CARD_MAX ? LONG_BY_TIER[longTier] : null;
     if (long && long.hair.tier !== want) {
       long.dispose();
       long = null;
@@ -344,6 +358,33 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     long ??= makeLongHair(headMesh, want, uniforms);
     long?.setHat(hat);
     long?.setLook(look);
+    shownLong = longestHair(look);
+  }
+  /** Long hair grows out along where it will lie, or draws back along where it lies now. */
+  function morphLong(ease: boolean) {
+    const reach = long ? shownLong * long.grow.value : CARD_MAX;
+    const next = Math.max(longestHair(look), CARD_MAX);
+    longAfter = ease && !!long && next < reach;
+    if (longAfter) {
+      longFrom = long!.grow.value;
+      longTo = next / shownLong;
+      return;
+    }
+    applyLong();
+    longFrom = ease && long ? Math.min(reach / shownLong, 1) : 1;
+    longTo = 1;
+  }
+  const morph = new Morph();
+  /** every drawing's share of the way to the new look */
+  function setMorph(t: number) {
+    uniforms.hairMorph.value = t;
+    strands?.setMorph(t);
+    if (long) long.grow.value = longFrom + (longTo - longFrom) * t;
+    if (t >= 1 && longAfter) {
+      longAfter = false;
+      if (long) long.grow.value = 1;
+      applyLong();
+    }
   }
   // a wig (docs/art/wardrobe.md): his scalp hair goes, and long curls with a cap under them take its place
   let wig: WigLook | null = null;
@@ -389,18 +430,23 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   /** The hair look into uniforms and per-hair attributes; a few ms, only when it changed. */
   function applyLook() {
     applied = lookVersion;
+    const seconds = still() ? 0 : morphAsked;
+    morphAsked = 0;
+    const ease = seconds > 0;
     const dark = { scalp: look.hairDark, beard: look.beardDark, moustache: look.beardDark, brows: look.browDark, lashes: look.lashDark, grey: 1 };
     MELANIN_REGIONS.forEach((r, i) => uniforms.hairMel.value[i]!.set(...melanin0[r]).multiplyScalar(dark[r]));
     uniforms.hairWarm.value.set(look.hairWarm, look.beardWarm);
     uniforms.hairTips.value.set(look.hairTips, look.beardTips);
     uniforms.hairVary.value.set(look.hairVary, look.beardVary);
     uniforms.hairGreyTone.value = look.greyTone;
-    for (const c of cardLooks) c?.(look);
-    strands?.setLook(look);
-    applyLong();
+    for (const c of cardLooks) c?.(look, ease);
+    strands?.setLook(look, ease);
+    morphLong(ease);
     applyWig();
     brows?.setLook(look);
     if (shells?.mesh.visible) shells.setLook(look);
+    morph.start(seconds);
+    setMorph(morph.t);
   }
   let drawn = 0; // strands of the tier shown last
   /**
@@ -528,7 +574,7 @@ diffuseColor.rgb *= 0.8 + 0.35 * sin(q.x) * sin(q.y) * sin(q.z) + 0.2 * sin(q.y 
  * shorter without getting narrower) and `hairMod` (length factor, grey), rewritten by the returned function. Null for
  * meshes without the atlas.
  */
-function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D) {
+function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D, morph: THREE.IUniform<number>) {
   const g = mesh.geometry;
   const pos = g.getAttribute('position'), uv = g.getAttribute('uv'), idx = g.index;
   if (!pos || !uv || !idx || g.getAttribute('hairMod')) return null;
@@ -558,10 +604,16 @@ function addCardLook(mesh: THREE.Mesh, head: THREE.Mesh, root: THREE.Object3D) {
     const [u, v] = unroll(p.x, p.y, p.z);
     cards.push({ is: [...byRow.values()].flat(), x: p.x, y: p.y, z: p.z, u, v, col: Math.floor(uv.getX(first[0]!) * 16), h: (((Math.sin(id * 78.233) * 43758.5453) % 1) + 1) % 1 });
   }
-  const mod = new THREE.BufferAttribute(new Float32Array(2 * n), 2).setUsage(THREE.DynamicDrawUsage);
+  // (length, grey) and what they were before, in one attribute (WebGPU allows 8 vertex buffers)
+  const mod = new THREE.BufferAttribute(new Float32Array(4 * n), 4).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('hairAxis', new THREE.BufferAttribute(axis, 3));
   g.setAttribute('hairMod', mod);
-  return (l: HairLook) => {
+  return (l: HairLook, ease = false) => {
+    if (ease)
+      for (let i = 0; i < n; i++) {
+        mod.setZ(i, mod.getZ(i) + (mod.getX(i) - mod.getZ(i)) * morph.value);
+        mod.setW(i, mod.getW(i) + (mod.getY(i) - mod.getW(i)) * morph.value);
+      }
     for (const { is, x, y, z, u, v, col, h } of cards) {
       let len = 1, grey = 0;
       // columns: scalp < 10, beard and grey beard 10-11 and 13, moustache 12, brows and lashes from 14 (left alone)
@@ -731,7 +783,7 @@ function patchMaterial(m: THREE.MeshStandardMaterial, uniforms: Record<string, T
   if (m.map) m.map.anisotropy = 8; // cards are long and thin on screen: keep strands sharp along them
   if (!edge) coverageAlpha(m);
   if (!(m.alphaTest > 0)) m.alphaTest = 0.4;
-  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-13' : 'owyn-hair-13');
+  m.customProgramCacheKey = () => (edge ? 'owyn-hair-edge-14' : 'owyn-hair-14');
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -743,7 +795,8 @@ uniform vec3 hairEyes[2];
 attribute vec3 hairFlow;
 attribute vec2 hairWindW;
 attribute vec3 hairAxis;
-attribute vec2 hairMod; // length factor, grey
+attribute vec4 hairMod; // length factor, grey, and the pair before the last change
+uniform float hairMorph;
 varying float vHairGrey;
 ${WIND_GLSL}
 ${HAIR_SPRING_GLSL}
@@ -756,11 +809,12 @@ varying float vHairLow;`,
         `#include <morphtarget_vertex>
 {
   // length: rows slide along the card; the scalp curves (~9 cm), so a shorter or longer card is lifted back onto it
-  transformed += hairAxis * (hairMod.x - 1.0);
-  if (uv.x < 0.625) transformed += objectNormal * dot(hairAxis, hairAxis) * hairMod.x * (1.0 - hairMod.x) * length(modelMatrix[0].xyz) / 0.18;
+  vec2 hairNow = mix(hairMod.zw, hairMod.xy, hairMorph);
+  transformed += hairAxis * (hairNow.x - 1.0);
+  if (uv.x < 0.625) transformed += objectNormal * dot(hairAxis, hairAxis) * hairNow.x * (1.0 - hairNow.x) * length(modelMatrix[0].xyz) / 0.18;
   // past the built length the extra stands off the scalp, most on top, so longer card hair reads as longer
-  if (uv.x < 0.625) transformed += objectNormal * max(hairMod.x - ${CARD_BUILT.toFixed(2)}, 0.0) * length(hairAxis) * (0.15 + 0.55 * max(objectNormal.y, 0.0));
-  vHairGrey = hairMod.y;
+  if (uv.x < 0.625) transformed += objectNormal * max(hairNow.x - ${CARD_BUILT.toFixed(2)}, 0.0) * length(hairAxis) * (0.15 + 0.55 * max(objectNormal.y, 0.0));
+  vHairGrey = hairNow.y;
   vHairFlow = normalize((modelViewMatrix * vec4(hairFlow, 0.0)).xyz);
   float along = 1.0 - fract(4.0 * uv.y);
   float region = uv.x < 0.3125 ? 0.6 : uv.x < 0.5 ? 1.0 : uv.x < 0.625 ? 1.4 : uv.x < 0.875 ? 0.12 : 0.0;

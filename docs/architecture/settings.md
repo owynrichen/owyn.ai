@@ -147,7 +147,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
-| `?beardlength=` | Beard length | number 0.2..1.8 (step 0.05) | `0.65` | live | advanced | All of the beard and moustache. 1 = 8.5 mm at its fullest. |
+| `?beardlength=` | Beard length | number 0.2..1.8 (step 0.05) | `0.65` | live | advanced | All of the beard and moustache. 1 = 8.5 mm at its fullest; past 0.65 it also gets fuller. |
 | `?bearddensity=` | Beard thickness | number 0.1..1.5 (step 0.05) | `0.45` | live | advanced | Share of the hairs that show; above 1 the hairs get thicker. |
 | `?beardcheekline=` | Cheek line | number 0..25 (step 1, mm) | `11` | live | advanced | How far the upper edge of the beard sits below the painted one. |
 | `?beardneckline=` | Neckline | number 0..60 (step 1, mm) | `14` | live | advanced | How far back from the jawline the hair on the neck is kept; less = trimmed higher. |

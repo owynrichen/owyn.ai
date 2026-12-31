@@ -373,7 +373,8 @@ uniform float longUnit;
 uniform float hairGain;
 uniform vec4 longCurl; // diameter (m), pitch (m), clump, frizz
 uniform vec2 longMore; // volume, segments
-uniform float longStretch; // the ribbon's segments over the ones drawn
+uniform float longStretch;
+uniform float longGrow; // the ribbon's segments over the ones drawn
 uniform float longBlend; // 1: blended by pixel coverage
 uniform float longWide; // width factor: fewer strands are drawn thicker
 uniform mat4 hairChest;
@@ -400,7 +401,7 @@ float longHash(float n) { return fract(sin(n) * 43758.5453); }
 `;
 
 const VERTEX = /* glsl */ `
-float strandS = min(position.y * longStretch, 1.0);
+float strandS = min(position.y * longStretch, 1.0) * longGrow;
 int gi = int(lInfo.x + 0.5);
 float f = strandS * float(LONG_POINTS - 1);
 int k = int(min(floor(f), float(LONG_POINTS - 2)));
@@ -565,6 +566,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
     longCurl: { value: new THREE.Vector4() },
     longMore: { value: new THREE.Vector2(1, tier.segments) },
     longStretch: { value: 1 },
+    longGrow: { value: 1 }, // share of each strand's length that shows: growing and trimming (src/hair.ts)
     longWide: { value: 1 },
     longEyeY: { value: hair.eye[1]! },
     longBlend: { value: tier.blend ? 1 : 0 },
@@ -591,7 +593,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => `owyn-long-hair-6-${K}-${tier.cards}-${!!tier.blend}-${style === 'clown'}`;
+  mat.customProgramCacheKey = () => `owyn-long-hair-7-${K}-${tier.cards}-${!!tier.blend}-${style === 'clown'}`;
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'long-hair';
@@ -615,6 +617,7 @@ export function makeLongHair(head: THREE.Mesh, tier: LongTier, uniforms: Record<
   return {
     mesh,
     hair,
+    grow: local.longGrow,
     get settled() {
       return settled;
     },

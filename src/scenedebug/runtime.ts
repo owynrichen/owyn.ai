@@ -364,12 +364,28 @@ export class SceneRuntime {
 
   // ---- rooms ----
 
+  private ahead: { id: string; model: ReturnType<typeof loadModel> } | null = null;
+
+  /** loads what apply(p) will need, so a change of room can be faded over without waiting */
+  async preload(p: Preset) {
+    const id = p.scene.room;
+    if (id && ROOMS[id]) this.ahead = { id, model: loadModel(id) };
+    try {
+      await Promise.all([this.ahead?.model, p.env.source === 'hdri' && p.env.hdri ? this.loadHdri(p.env.hdri) : null]);
+    } catch (err) {
+      this.ahead = null;
+      throw err;
+    }
+  }
+
   /** puts the room behind him (null = none); what was there stays until its files have loaded */
   async setRoom(id: string | null) {
     const seq = ++this.roomSeq;
     const room = id ? ROOMS[id] : null;
     if (id && !room) throw new Error(`unknown room ${id}`);
-    const model = id ? await loadModel(id) : null;
+    const ready = this.ahead?.id === id ? this.ahead : null;
+    if (ready) this.ahead = null;
+    const model = id ? await (ready?.model ?? loadModel(id)) : null;
     if (seq !== this.roomSeq) return;
     this.roomView?.dispose(this.host.scene);
     this.roomView = null;

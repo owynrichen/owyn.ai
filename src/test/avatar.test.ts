@@ -386,6 +386,25 @@ describe('avatar', { timeout: 30000 }, () => {
   });
 
   const settle = async (a: Avatar) => vi.waitFor(() => expect(a.stats().body).not.toBe('loading'));
+
+  it('fades over a change of clothes, and puts the paint on with them', async () => {
+    gltf.make = async (data) => (data.byteLength === 16 ? makeBody() : makeHead());
+    const a = await make({ body: true });
+    await settle(a);
+    await a.dressed();
+    const covered = vi.spyOn(a.curtain, 'cover');
+    const none = { greasyhair: 0, facepaint: 0, rednose: 0, paintbeard: 0, clothesgrime: 0, soot: 0, sweat: 0 };
+    a.setLayers(none as never);
+    await a.preloadWear({ outfit: 'suit', hat: 'none', glasses: 'none', wig: 'none' });
+    expect(served.some((u) => u.includes('jacket-suit'))).toBe(true);
+    a.setWear({ outfit: 'suit', hat: 'none', glasses: 'none', wig: 'none' });
+    a.setLayers({ ...none, rednose: 0.7 } as never);
+    expect(scene(a).getObjectByName('clown-nose')).toBeUndefined();
+    await a.dressed();
+    expect(covered).toHaveBeenCalledTimes(1);
+    expect(a.stats().wear).toBe('suit none none none');
+    expect(a.canvas.style.opacity).toBe('1');
+  });
   it('hangs the body under the head when asked, and takes it along to the next head', async () => {
     gltf.make = async (data) => (data.byteLength === 16 ? makeBody() : makeHead());
     const a = await make({ body: true, tier: 'high' });

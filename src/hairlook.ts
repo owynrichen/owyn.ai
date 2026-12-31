@@ -206,14 +206,25 @@ export function placeVertices(pos: ArrayLike<number>, nrm: ArrayLike<number>, un
   return out;
 }
 
+/** beardLength at which a grown beard is as full as it gets (the top voice step over the default) */
+const FULL_AT = 1.8;
+/** 0 at the reviewed length and below, 1 at its longest: a beard grown out is also fuller, not just longer. */
+export const beardFullness = (L: HairLook) => smooth(HAIR_LOOK.beardLength, FULL_AT, L.beardLength);
+/** how much a full beard adds: share of hairs shown, their thickness, the cheeks' length, the lift off the skin */
+export const FULLER = { density: 0.9, width: 0.3, cheeks: 0.3, lift: 0.35 };
+
 /** What a hair at this place gets: how much of the grown density stays (0..1+) and its length factor. */
 export function beardAt(L: HairLook, u: number, v: number, neck: number, edge: number, moustache: boolean, back = 0): { density: number; length: number } {
-  if (moustache) return { density: L.beardDensity, length: L.beardLength * L.beardMoustache };
+  const full = beardFullness(L);
+  const thick = L.beardDensity * (1 + FULLER.density * full);
+  if (moustache) return { density: thick, length: L.beardLength * L.beardMoustache };
   const side = smooth(-46, -34, v);
   const chin = (1 - side) * (1 - neck) * (1 - smooth(28, 42, Math.abs(u)));
   const cheeks = 1 - side - chin - (1 - side) * neck;
   let length = chin * L.beardChin + (1 - side) * neck * L.beardNeck + (side + cheeks) * L.beardCheeks;
-  let density = L.beardDensity;
+  // a wider outline: the cheeks come out further (not the sideburns, which would cover the ears)
+  length *= 1 + FULLER.cheeks * full * cheeks;
+  let density = thick;
   if (L.beardCheekLine > 0 && edge < NO_EDGE) {
     // thinning over 15-20 mm and shorter toward the edge, not a shaved line
     // the edge drops across the cheek and stays put at the moustache's corners and the sideburns

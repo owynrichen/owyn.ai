@@ -13,6 +13,7 @@ import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
 import { Honker } from './honk';
 import { HelpCard } from './help-card';
+import { MORPH_S } from './morph';
 import { VoiceLooks } from './voice-looks';
 import { availableCommands } from '../shared/command-registry';
 import { SETTING, type NumberDef } from './settings/registry';
@@ -262,7 +263,8 @@ export function initApp(root: HTMLElement) {
   const lookKeys = Object.keys(HAIR_LOOK) as Array<keyof HairLook>;
   setHairLook(Object.fromEntries(lookKeys.map((k) => [k, store.num(k)!])));
   const lengthRange = { hairLength: SETTING.hairLength as NumberDef, beardLength: SETTING.beardLength as NumberDef };
-  const applyLengths = () => setHairLook(voiced.lengths({ hairLength: store.num('hairLength')!, beardLength: store.num('beardLength')! }, lengthRange));
+  // `seconds`: grown or trimmed before the visitor's eyes (asked for by voice), not jumped to
+  const applyLengths = (seconds = 0) => setHairLook(voiced.lengths({ hairLength: store.num('hairLength')!, beardLength: store.num('beardLength')! }, lengthRange), seconds);
   for (const k of lookKeys)
     store.on(k, (v) => {
       if (k === 'hairLength') voiced.release('hair');
@@ -914,6 +916,19 @@ export function initApp(root: HTMLElement) {
   let sceneRun = 0;
   // the room as it was before the first one asked for by voice, for "back to normal"
   let home: ReturnType<SceneDebug['runtime']['snapshot']> | null = null;
+  type Room = ReturnType<SceneDebug['runtime']['snapshot']>;
+  /** fades him out, puts up the room and the clothes it brings, and fades back in; everything is loaded before */
+  async function moveTo(runtime: SceneDebug['runtime'], preset: Room, run: number, arrive = () => {}) {
+    const clothes = chooseWear(Object.fromEntries(SLOTS.map((k) => [k, store.str(k)])), preset.scene.room ?? null);
+    await Promise.all([runtime.preload(preset), avatar.preloadWear(clothes)]);
+    if (run !== sceneRun) return;
+    await avatar.curtain.cover(async () => {
+      if (run !== sceneRun) return;
+      arrive();
+      await runtime.apply(preset, true);
+      await avatar.dressed();
+    });
+  }
   async function resetAll() {
     voiced.reset();
     honkNow = false;
@@ -924,10 +939,10 @@ export function initApp(root: HTMLElement) {
     avatar.resetView();
     avatar.setFraming(framingOf(framingAsked()));
     applyWind();
-    applyLengths();
+    applyLengths(MORPH_S);
     const back = home, run = ++sceneRun;
     home = null;
-    if (back) await openSceneDebug(false).then((s) => (run === sceneRun ? s.runtime.apply(back, true) : undefined)).catch((err) => console.info('room:', err));
+    if (back) await openSceneDebug(false).then((s) => moveTo(s.runtime, back, run)).catch((err) => console.info('room:', err));
     dress();
   }
   async function changeScene(change: SceneChange) {
@@ -946,7 +961,7 @@ export function initApp(root: HTMLElement) {
       honkNow = true;
       honker.load(player.context).catch((err) => console.info('honk unavailable:', err));
     }
-    if (change.hair !== undefined || change.beard !== undefined) applyLengths();
+    if (change.hair !== undefined || change.beard !== undefined) applyLengths(MORPH_S);
     dress();
     if (!change.room) return;
     const run = ++sceneRun;
@@ -956,8 +971,7 @@ export function initApp(root: HTMLElement) {
     try {
       const next = presetForRoom(change.room);
       if (!next) throw new Error('no preset');
-      voiced.held.wear = {};
-      await scene.runtime.apply(next, true);
+      await moveTo(scene.runtime, next, run, () => (voiced.held.wear = {}));
     } catch (err) {
       console.info(`room ${change.room}:`, (err as Error)?.message ?? err);
       if (run !== sceneRun) return;

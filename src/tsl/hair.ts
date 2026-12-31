@@ -40,7 +40,9 @@ export function hairShading(m: MeshStandardNodeMaterial, tag: HairTag): Shading 
   const eyes = h.array('hairEyes', 'vec3');
 
   m.setupPosition = morphedPosition(() => {
-    const axis = attribute('hairAxis', 'vec3') as N, mod = attribute('hairMod', 'vec2') as N, windW = attribute('hairWindW', 'vec2') as N;
+    const axis = attribute('hairAxis', 'vec3') as N, windW = attribute('hairWindW', 'vec2') as N;
+    const both = attribute('hairMod', 'vec4') as N;
+    const mod = (mix as N)(both.zw, both.xy, h.num('hairMorph')) as N;
     const at = uv() as N, scalp = at.x.lessThan(0.625).toFloat() as N;
     const p = positionLocal as N, nrm = normalLocal as N;
     const scale = ((modelWorldMatrix as N).element(0).xyz as N).length() as N;

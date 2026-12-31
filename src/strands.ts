@@ -1,7 +1,8 @@
 import { MASK } from './layers';
 import { HAIR_CLIP, HAIR_CLIP_PARS } from './hairclip';
 import * as THREE from 'three';
-import { beardAt, greyAt, greyHair, PLACE, placeVertices, smooth, type HairLook } from './hairlook';
+import { beardAt, beardFullness, FULLER, greyAt, greyHair, PLACE, placeVertices, smooth, type HairLook } from './hairlook';
+import { freeze } from './morph';
 import { WIND_GLSL } from './wind';
 import { MORPHS_CHANGED } from './facepulls';
 
@@ -441,6 +442,7 @@ export function growStrands(head: THREE.Mesh, facial?: THREE.Mesh, max: number =
  */
 export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float32Array): number {
   let last = 0;
+  const thicker = 1 + FULLER.width * beardFullness(look);
   for (let i = 0; i < n; i++) {
     const [u, v, neck, edge] = [set.place[PLACE * i]!, set.place[PLACE * i + 1]!, set.place[PLACE * i + 2]!, set.place[PLACE * i + 3]!];
     const kind = set.kind[i]!;
@@ -457,7 +459,7 @@ export function applyLook(set: StrandSet, look: HairLook, n: number, mod: Float3
     const show = set.grow[i] !== HIDDEN && (i + 0.5) / n < density;
     if (show) last = i + 1;
     mod[3 * i] = length;
-    mod[3 * i + 1] = show ? Math.max(density, 1) : 0;
+    mod[3 * i + 1] = show ? Math.max(density, 1) * (kind === KIND.fringe ? 1 : thicker) : 0;
     mod[3 * i + 2] = greyHair(look, greyAt(look, u, v), (0.6180339887 * i) % 1);
   }
   return last;
@@ -642,6 +644,9 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
     strandTex: { value: tex },
     strandViewH: { value: 800 },
     strandWide: { value: 1 }, // width factor: fewer strands are drawn thicker
+    // 1 = `sMod`; below, on the way there from `sFrom` (setLook with `morph`)
+    strandMorph: { value: 1 },
+    strandPuff: { value: 1 },
   };
   const geo = (segments: number) => {
     const g = new THREE.InstancedBufferGeometry();
@@ -653,9 +658,21 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
     return g;
   };
   const ao = new Float32Array(set.count).fill(1);
-  const mod = new THREE.InstancedBufferAttribute(new Float32Array(3 * set.count), 3).setUsage(THREE.DynamicDrawUsage);
+  // the new look and the one before it share a buffer: WebGPU allows 8, and the strands use them all
+  const mod = new Float32Array(3 * set.count), from = new Float32Array(3 * set.count);
+  const both = new THREE.InstancedInterleavedBuffer(new Float32Array(6 * set.count), 6).setUsage(THREE.DynamicDrawUsage);
+  const commit = () => {
+    const out = both.array as Float32Array;
+    for (let i = 0; i < set.count; i++)
+      for (let k = 0; k < 3; k++) {
+        out[6 * i + k] = mod[3 * i + k]!;
+        out[6 * i + 3 + k] = from[3 * i + k]!;
+      }
+    both.needsUpdate = true;
+  };
   const inst = {
-    sMod: mod,
+    sMod: new THREE.InterleavedBufferAttribute(both, 3, 0),
+    sFrom: new THREE.InterleavedBufferAttribute(both, 3, 3),
     sTri: new THREE.InstancedBufferAttribute(set.tri, 3),
     sBary: new THREE.InstancedBufferAttribute(set.bary, 2),
     sP1: new THREE.InstancedBufferAttribute(set.p1, 3),
@@ -686,7 +703,7 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
       .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(/RE_Direct\(/g, 'RE_Direct_Strand('))
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vStrandAo;\nreflectedLight.indirectSpecular *= 0.15 * vStrandAo;');
   };
-  mat.customProgramCacheKey = () => 'owyn-strands-9';
+  mat.customProgramCacheKey = () => 'owyn-strands-10';
 
   const mesh = new THREE.Mesh<THREE.InstancedBufferGeometry, THREE.Material>(geos.high, mat);
   mesh.name = name;
@@ -721,6 +738,10 @@ export function strandMesh(head: THREE.Mesh, set: Strands, uniforms: Record<stri
   return {
     mesh,
     mod,
+    from,
+    /** sends `mod` and `from` to the GPU */
+    commit,
+    local,
     /** ribbon segments, and the width factor when fewer strands are drawn */
     shape(segments: keyof typeof SEGMENTS, wide: number) {
       mesh.geometry = geos[segments];
@@ -754,20 +775,36 @@ export function makeStrands(head: THREE.Mesh, facial: THREE.Mesh | undefined, un
   const set = growStrands(head, facial, max);
   if (!set) return null;
   const draw = strandMesh(head, set, uniforms, 'beard-strands');
-  const { mesh, mod } = draw;
-  const under = makeUndercoat(head, set, uniforms);
+  const { mesh, mod, from, local } = draw;
+  const under = makeUndercoat(head, set, uniforms, local.strandMorph);
   let shown = 0; // strands of this tier
-  function setLook(l: HairLook) {
+  let last = 0; // of them, how many the new look draws
+  let puff = [1, 1]; // before and after
+  /** how far along the change is, 0..1 */
+  function setMorph(t: number) {
+    local.strandMorph.value = t;
+    local.strandPuff.value = puff[0]! + (puff[1]! - puff[0]!) * t;
+    if (t >= 1 && shown) mesh.geometry.instanceCount = last;
+  }
+  /** `morph`: ease to it from what is on screen, as setMorph() goes from 0 to 1 */
+  function setLook(l: HairLook, morph = false) {
     look = l;
     if (!shown) return;
-    mesh.geometry.instanceCount = applyLook(set!, l, shown, mod.array as Float32Array);
-    mod.needsUpdate = true;
-    under.setLook(l);
+    const was = local.strandMorph.value;
+    if (morph) freeze(from, mod, was);
+    const drawn = mesh.geometry.instanceCount;
+    last = applyLook(set!, l, shown, mod);
+    draw.commit();
+    puff = [morph ? local.strandPuff.value : 0, 1 + FULLER.lift * beardFullness(l)];
+    mesh.geometry.instanceCount = morph ? Math.max(drawn, last) : last;
+    under.setLook(l, morph, was);
+    if (!morph) setMorph(1);
   }
   return {
     mesh,
     under: under.mesh,
     setLook,
+    setMorph,
     count: set.count,
     dispose() {
       draw.dispose();
@@ -792,12 +829,14 @@ export function makeStrands(head: THREE.Mesh, facial: THREE.Mesh | undefined, un
  * The shade the hair throws on the skin under it: the head's own hair triangles once, a soft blended tint that follows
  * the density (no dither, no cutout), so skin shows between the strands toward the edges and not in the full beard.
  */
-function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string, THREE.IUniform>) {
+function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string, THREE.IUniform>, morph: THREE.IUniform<number>) {
   const g = head.geometry;
   const u = new THREE.BufferGeometry();
   for (const k of ['position', 'normal']) u.setAttribute(k, g.getAttribute(k));
   const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
   u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
+  const from = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3).setUsage(THREE.DynamicDrawUsage);
+  u.setAttribute('coatFrom', from);
   const near = contactNeighbours(head, set.coat);
   u.setAttribute('coatScalp', new THREE.BufferAttribute(set.coatScalp, 1));
   u.setAttribute('coatSoft', new THREE.BufferAttribute(softBorder(head, set, near), 1));
@@ -811,14 +850,14 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   u.setIndex(tris);
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   mat.name = 'beard-undercoat';
-  mat.userData.undercoat = { uniforms };
+  mat.userData.undercoat = { uniforms, local: { strandMorph: morph } };
   mat.polygonOffset = true;
   mat.polygonOffsetFactor = mat.polygonOffsetUnits = -1;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, uniforms);
+    Object.assign(sh.uniforms, uniforms, { strandMorph: morph });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 coat;\nattribute float coatScalp;\nattribute float coatSoft;\nvarying float vCoatSoft;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCoat = vec4(coat.x, coatScalp, coat.y, coat.z);\nvCoatAt = position * length(modelMatrix[0].xyz);\nvCoatSoft = coatSoft;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 coatFrom;\nuniform float strandMorph;\nattribute vec3 coat;\nattribute float coatScalp;\nattribute float coatSoft;\nvarying float vCoatSoft;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 coatNow = mix(coatFrom, coat, strandMorph);\nvCoat = vec4(coatNow.x, coatScalp, coatNow.y, coatNow.z);\nvCoatAt = position * length(modelMatrix[0].xyz);\nvCoatSoft = coatSoft;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>\nuniform vec2 hairMel[6];\nuniform float hairGreyTone;\nuniform float hairPaint;\nuniform float hairShaved;\nuniform vec2 hairWarm;\nvarying vec4 vCoat;\nvarying vec3 vCoatAt;\nvarying float vCoatSoft;\n${COAT_NOISE_GLSL}\n${MELANIN_GLSL}`)
       .replace('#include <alphatest_fragment>', `{
@@ -841,7 +880,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   diffuseColor.a *= 1.0 - hairShaved * (1.0 - vCoat.y); // shaved: the scalp's shade only
 }`);
   };
-  mat.customProgramCacheKey = () => 'owyn-undercoat-9';
+  mat.customProgramCacheKey = () => 'owyn-undercoat-10';
   const mesh = new THREE.Mesh(u, mat);
   mesh.name = 'beard-undercoat';
   mesh.morphTargetInfluences = head.morphTargetInfluences;
@@ -855,7 +894,9 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   mesh.visible = false;
   head.add(mesh);
   /** less shade under a thinner beard, none above a lowered cheek edge */
-  function setLook(l: HairLook) {
+  function setLook(l: HairLook, ease: boolean, was: number) {
+    if (ease) freeze(from.array as Float32Array, coat.array, was);
+    from.needsUpdate = true;
     const d = new Float32Array(set.coat.length);
     for (let i = 0; i < set.coat.length; i++) {
       const [pu, pv, neck, edge] = [set.coatPlace[PLACE * i]!, set.coatPlace[PLACE * i + 1]!, set.coatPlace[PLACE * i + 2]!, set.coatPlace[PLACE * i + 3]!];
@@ -939,6 +980,9 @@ attribute vec3 sP2;
 attribute vec4 sLook;
 attribute float sAo;
 attribute vec3 sMod; // length, width (0 = hidden), grey (brows: length at rest)
+attribute vec3 sFrom; // sMod before the last change of look, blended away by strandMorph (src/morph.ts)
+uniform float strandMorph;
+uniform float strandPuff; // how far a full beard stands off the skin
 varying vec3 vStrandT;
 varying float vStrandAo;
 varying float vStrandShade;
@@ -960,9 +1004,11 @@ vec3 rA = strandTexel(sTri.x, 0), rB = strandTexel(sTri.y, 0), rC = strandTexel(
 vec3 strandN = normalize(mix(mix(strandTexel(sTri.x, 1), strandTexel(sTri.y, 1), sBary.x / max(1.0 - sBary.y, 1e-4)), strandTexel(sTri.z, 1), sBary.y));
 mat3 strandB = mat3(rB - rA, rC - rA, strandN);
 // brow hairs keep their length where the skin stretches under them (sMod.z: length at rest)
-float strandL = sLook.z > 2.5 && sMod.z > 0.0 ? sMod.x * min(sMod.z / max(length(strandB * sP2), 1e-6), 1.0) : sMod.x;
-vec3 strandP = rA + strandB * (vec3(sBary, 0.0) + strandL * (2.0 * strandS * (1.0 - strandS) * sP1 + strandS * strandS * sP2));
-vec3 strandD = strandB * ((1.0 - strandS) * sP1 + strandS * (sP2 - sP1));
+vec3 strandMod = mix(sFrom, sMod, strandMorph);
+float strandL = sLook.z > 2.5 && sMod.z > 0.0 ? sMod.x * min(sMod.z / max(length(strandB * sP2), 1e-6), 1.0) : strandMod.x;
+vec3 strandLift = vec3(1.0, 1.0, sLook.z < 0.5 ? strandPuff : 1.0);
+vec3 strandP = rA + strandB * (vec3(sBary, 0.0) + strandLift * strandL * (2.0 * strandS * (1.0 - strandS) * sP1 + strandS * strandS * sP2));
+vec3 strandD = strandB * (strandLift * ((1.0 - strandS) * sP1 + strandS * (sP2 - sP1)));
 // wind (owyn-9ah.46): short stiff hair, a tenth of the scalp's sway, along the skin only
 if (sLook.z < 2.5 && hairWind.xyz != vec3(0.0) && hairGain > 0.0) {
   strandP += hairSkinWind(hairWindFrame(modelMatrix, strandP, strandN), 0.1 * hairGain * strandS * strandS, 0.001);
@@ -979,14 +1025,14 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   side = sl > 1e-3 ? side / sl : vec3(1.0, 0.0, 0.0);
   float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * strandViewH); // m per pixel here
   // even width, tapering over the last part (brows and lashes: all the way to a point)
-  float trueW = sLook.x * sMod.y * strandWide * (sLook.z > 2.5 ? 1.0 - 0.85 * smoothstep(0.15, 1.0, strandS) : 1.0 - 0.7 * smoothstep(0.4, 1.0, strandS));
+  float trueW = sLook.x * strandMod.y * strandWide * (sLook.z > 2.5 ? 1.0 - 0.85 * smoothstep(0.15, 1.0, strandS) : 1.0 - 0.7 * smoothstep(0.4, 1.0, strandS));
   // the ribbon is a pixel wider on each side than the hair: the fragment shader fades it by the share of each pixel the
   // true width covers, so a hair thinner than a pixel dims smoothly instead of jumping between MSAA samples (owyn-9ah.124)
   float t = trueW / px;
-  float w = sMod.y <= 0.0 ? 0.0 : (t + 2.0) * px;
+  float w = strandMod.y <= 0.0 ? 0.0 : (t + 2.0) * px;
   vStrandPx = vec2(position.x * (0.5 * t + 1.0), t); // px from the hair's middle, its width in px
   // beard hairs only: moustache, hairline, brows and lashes are drawn as reviewed
-  vStrandFine = sLook.z > 0.5 ? 1.0 : clamp(sLook.x * sMod.y * strandWide / px, 0.0, 1.0);
+  vStrandFine = sLook.z > 0.5 ? 1.0 : clamp(sLook.x * strandMod.y * strandWide / px, 0.0, 1.0);
   mvPosition.xyz += side * (position.x * 0.5 * w);
   vStrandT = T;
   vStrandAcross = position.x;
@@ -994,11 +1040,11 @@ vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
   vStrandAo = mix(1.0, mix(0.2, 1.0, smoothstep(0.0, 0.85, strandS)), 0.35 + 0.65 * sLook.w) * mix(1.0, sAo, 0.6);
   vStrandShade = sLook.y;
   vStrandKind = sLook.z;
-  vStrandGrey = sLook.z > 2.5 ? 0.0 : sMod.z;
+  vStrandGrey = sLook.z > 2.5 ? 0.0 : strandMod.z;
   vStrandS = strandS;
 }
 // (kinds 0, 1: beard, moustache)
-gl_Position = sMod.y <= 0.0 || (hairShaved > 0.5 && sLook.z < 1.5) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
+gl_Position = strandMod.y <= 0.0 || (hairShaved > 0.5 && sLook.z < 1.5) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mvPosition;
 `;
 
 /** The clown's paint on the beard and moustache under it (src/layers.ts, the same mask as the skin's). */

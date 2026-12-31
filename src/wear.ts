@@ -31,11 +31,18 @@ const fetchPiece = (name: string) => {
   return p;
 };
 
-/** Fresh copies of everything `wear` needs; garments only with a body to hang them on. A piece that fails to load is left out. */
-export async function loadPieces(wear: Wear, body: boolean, legs = false): Promise<Piece[]> {
+const namesOf = (wear: Wear, body: boolean, legs: boolean) => {
   const lower = body && legs ? OUTFITS[wear.outfit]!.lower : [];
   const garments = body ? [...OUTFITS[wear.outfit]!.parts, ...lower] : [];
-  const names = [...garments, ...[wear.hat, wear.glasses].filter((n) => n !== 'none')];
+  return { lower, garments, names: [...garments, ...[wear.hat, wear.glasses].filter((n) => n !== 'none')] };
+};
+
+/** The files of `wear`, before the change that needs them. */
+export const fetchWear = async (wear: Wear, body: boolean, legs = false) => void (await Promise.allSettled(namesOf(wear, body, legs).names.map(fetchPiece)));
+
+/** Fresh copies of everything `wear` needs; garments only with a body to hang them on. A piece that fails to load is left out. */
+export async function loadPieces(wear: Wear, body: boolean, legs = false): Promise<Piece[]> {
+  const { lower, garments, names } = namesOf(wear, body, legs);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const loaded = await Promise.all(
     names.map(async (name, i) => {
@@ -68,10 +75,15 @@ export const FABRIC: Record<string, { map?: string; tile: number; bump: number }
   silk: { map: 'linen', tile: 0.03, bump: 0.3 },
 };
 const maps = new Map<string, THREE.Texture>();
+const weaving: Array<Promise<unknown>> = [];
+/** once the weaves asked for so far have loaded (or failed), so new cloth isn't shown without them */
+export const weavesReady = () => Promise.all(weaving);
 export const weave = (name: string) => {
   let t = maps.get(name);
   if (!t) {
-    t = new THREE.TextureLoader().load(asset(`/textures/fabric/${name}.webp`));
+    let done = () => {};
+    weaving.push(new Promise<void>((resolve) => (done = resolve)));
+    t = new THREE.TextureLoader().load(asset(`/textures/fabric/${name}.webp`), () => done(), undefined, () => done());
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 4;
     maps.set(name, t);

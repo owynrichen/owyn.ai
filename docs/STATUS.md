@@ -26,6 +26,8 @@ mode doesn't drive b16's new keys yet (owyn-5v7.56, .57). `head-owyn-b11` is sup
 
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
+- Smoother changes (owyn-dp4): outfits and rooms fade over, hair and beard grow and trim over 1.2 s, and a longer beard is fuller; on `main`, not
+  promoted. Waits for Owyn on owyn-bx5.
 - "Remember me" and the corrected privacy text (owyn-5v7.65, on `main`): in the next promoted image.
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;
   live. By voice (owyn-clh.14): "report a bug", a summary read back, and a yes; on `main`, not promoted.

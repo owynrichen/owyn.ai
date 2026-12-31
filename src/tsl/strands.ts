@@ -134,6 +134,7 @@ const noPaint = () => (blank ??= new THREE.DataTexture(new Uint8Array(4), 1, 1))
 export function strandShading(m: MeshStandardNodeMaterial, { uniforms: u, local }: StrandTag): Shading {
   const h = hairNodes(u), v = strandVaryings();
   const viewH = liveNumber(local, 'strandViewH'), wideness = liveNumber(local, 'strandWide');
+  const morph = liveNumber(local, 'strandMorph'), puff = liveNumber(local, 'strandPuff');
   const roots = local.strandTex!.value as THREE.Texture;
   const texel = (i: N, k: number) => {
     const j = int(i).mul(2).add(k) as N;
@@ -146,17 +147,19 @@ export function strandShading(m: MeshStandardNodeMaterial, { uniforms: u, local 
   ribbonPosition(m, v, () => {
     const tri = attribute('sTri', 'vec3') as N, bary = attribute('sBary', 'vec2') as N, p1 = attribute('sP1', 'vec3') as N, p2 = attribute('sP2', 'vec3') as N;
     const look = attribute('sLook', 'vec4') as N, sAo = attribute('sAo', 'float') as N, mod = attribute('sMod', 'vec3') as N;
+    const now = (mix as N)(attribute('sFrom', 'vec3'), mod, morph) as N;
     const s = (positionGeometry as N).y as N;
     const rA = texel(tri.x, 0).toVar() as N, rB = texel(tri.y, 0) as N, rC = texel(tri.z, 0) as N;
     const along = (mix as N)(texel(tri.x, 1), texel(tri.y, 1), bary.x.div(max(float(1).sub(bary.y), 1e-4))) as N;
     const nrm = (normalize as N)((mix as N)(along, texel(tri.z, 1), bary.y)).toVar() as N;
     const e1 = rB.sub(rA).toVar() as N, e2 = rC.sub(rA).toVar() as N;
     const basis = (b: N) => e1.mul(b.x).add(e2.mul(b.y)).add(nrm.mul(b.z)) as N;
+    const lift = vec3(1, 1, look.z.lessThan(0.5).select(puff, 1)) as N;
     const lash = look.z.greaterThan(2.5);
-    const len = lash.and(mod.z.greaterThan(0)).select(mod.x.mul(min(mod.z.div(max(length(basis(p2)), 1e-6)), 1)), mod.x) as N;
+    const len = lash.and(mod.z.greaterThan(0)).select(mod.x.mul(min(mod.z.div(max(length(basis(p2)), 1e-6)), 1)), now.x) as N;
     const root = rA.add(basis((vec3 as N)(bary, 0))) as N;
-    const P = root.add(basis(p1.mul(s.mul(float(1).sub(s)).mul(2)).add(p2.mul(s.mul(s))).mul(len))).toVar() as N;
-    const D = basis(p1.mul(float(1).sub(s)).add(p2.sub(p1).mul(s))) as N;
+    const P = root.add(basis(p1.mul(s.mul(float(1).sub(s)).mul(2)).add(p2.mul(s.mul(s))).mul(len).mul(lift))).toVar() as N;
+    const D = basis(p1.mul(float(1).sub(s)).add(p2.sub(p1).mul(s)).mul(lift)) as N;
     const gust = look.z.lessThan(2.5).toFloat().mul(h.gain).mul(0.1).mul(s).mul(s) as N;
     P.addAssign(skinWind(h, windFrame(h, P, nrm), gust, float(0.001)));
     positionLocal.assign(P);
@@ -166,19 +169,19 @@ export function strandShading(m: MeshStandardNodeMaterial, { uniforms: u, local 
     const T = normalize((modelViewMatrix as N).mul(vec4(D, 0)).xyz) as N;
     const px = pixelSize(mv, viewH);
     const taper = lash.select(float(1).sub(smoothstep(0.15, 1, s).mul(0.85)), float(1).sub(smoothstep(0.4, 1, s).mul(0.7))) as N;
-    const trueW = look.x.mul(mod.y).mul(wideness).mul(taper) as N;
+    const trueW = look.x.mul(now.y).mul(wideness).mul(taper) as N;
     const t = trueW.div(px) as N;
-    const w = mod.y.lessThanEqual(0).select(0, t.add(2).mul(px)) as N;
+    const w = now.y.lessThanEqual(0).select(0, t.add(2).mul(px)) as N;
     const across = (positionGeometry as N).x as N;
     v.px.assign(vec2(across.mul(t.mul(0.5).add(1)), t));
-    v.fine.assign(look.z.greaterThan(0.5).select(1, clamp(look.x.mul(mod.y).mul(wideness).div(px), 0, 1)));
+    v.fine.assign(look.z.greaterThan(0.5).select(1, clamp(look.x.mul(now.y).mul(wideness).div(px), 0, 1)));
     v.view.assign(widen(mv, T, w));
     v.T.assign(T);
     v.across.assign(across);
     v.ao.assign((mix(1, mix(0.2, 1, smoothstep(0, 0.85, s)), look.w.mul(0.65).add(0.35)) as N).mul(mix(1, sAo, 0.6)));
     v.shade.assign(look.y);
     v.kind.assign(look.z);
-    v.grey.assign(lash.select(0, mod.z));
+    v.grey.assign(lash.select(0, now.z));
     v.s.assign(s);
 
     // the clown's paint on the beard and moustache under it
@@ -188,7 +191,7 @@ export function strandShading(m: MeshStandardNodeMaterial, { uniforms: u, local 
     c = mix(mix(c, vec3(0.55, 0.008, 0.012), paint.g), vec3(0.008), paint.b) as N;
     const cover = paintOn.mul(smoothstep(-62, -40, mm.z)).mul(max(paint.r, max(paint.g, max(paint.b, paint.a)))) as N;
     v.paint.assign(paintOn.greaterThan(0).and(look.z.lessThan(1.5)).select(vec4(c, cover), vec4(0)));
-    return mod.y.lessThanEqual(0).or(shaved.greaterThan(0.5).and(look.z.lessThan(1.5)));
+    return now.y.lessThanEqual(0).or(shaved.greaterThan(0.5).and(look.z.lessThan(1.5)));
   });
 
   const covered = clipNode(u), grease = h.num('hairGrease');
@@ -212,9 +215,9 @@ function noise(p: N): N {
 }
 
 /** The shade the hair throws on the skin under it (makeUndercoat). */
-export function undercoatNodes(m: MeshStandardNodeMaterial, { uniforms: u }: Pick<StrandTag, 'uniforms'>) {
+export function undercoatNodes(m: MeshStandardNodeMaterial, { uniforms: u, local }: StrandTag) {
   const h = hairNodes(u), paint = h.num('hairPaint'), shaved = h.num('hairShaved');
-  const coat = attribute('coat', 'vec3') as N;
+  const coat = (mix as N)(attribute('coatFrom', 'vec3'), attribute('coat', 'vec3'), liveNumber(local, 'strandMorph')) as N;
   const d0 = (coat.x.toVarying() as N), shadeOf = (coat.y.toVarying() as N), contact = (coat.z.toVarying() as N);
   const scalp = (attribute('coatScalp', 'float') as N).toVarying() as N, softness = (attribute('coatSoft', 'float') as N).toVarying() as N;
   const at = (positionGeometry as N).mul(((modelWorldMatrix as N).element(0).xyz as N).length()).toVarying() as N;

@@ -192,7 +192,7 @@ export const SETTINGS: readonly SettingDef[] = [
   feature('hairsoft', 'soft hair'),
 
   // hair and beard (src/hairlook.ts)
-  look('beardLength', 'Beard length', 'All of the beard and moustache. 1 = 8.5 mm at its fullest.', 0.2, 1.8, 0.05),
+  look('beardLength', 'Beard length', 'All of the beard and moustache. 1 = 8.5 mm at its fullest; past 0.65 it also gets fuller.', 0.2, 1.8, 0.05),
   look('beardDensity', 'Beard thickness', 'Share of the hairs that show; above 1 the hairs get thicker.', 0.1, 1.5, 0.05),
   look('beardCheekLine', 'Cheek line', 'How far the upper edge of the beard sits below the painted one.', 0, 25, 1, 'mm'),
   look('beardNeckline', 'Neckline', 'How far back from the jawline the hair on the neck is kept; less = trimmed higher.', 0, 60, 1, 'mm'),

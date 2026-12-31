@@ -112,6 +112,23 @@ describe('rooms', () => {
     await expect(rt.setRoom('attic')).rejects.toThrow('unknown room');
   });
 
+  it('loads a room ahead of the change to it, once, and says if it cannot', async () => {
+    const load = vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
+    const rt = new SceneRuntime(world().host);
+    rt.capture();
+    await rt.preload(BUILTIN_PRESETS.hangar!);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(rt.room).toBeNull();
+    await rt.apply(BUILTIN_PRESETS.hangar!);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(rt.room).toBe('hangar');
+    await rt.preload(BUILTIN_PRESETS.plain!);
+    load.mockRejectedValueOnce(new Error('offline'));
+    await expect(rt.preload(BUILTIN_PRESETS.study!)).rejects.toThrow('offline');
+    await rt.apply(BUILTIN_PRESETS.study!);
+    expect(rt.room).toBe('study');
+  });
+
   it('draws a room into a blurred background before each frame, and takes it away again', async () => {
     vi.spyOn(THREE.TextureLoader.prototype, 'loadAsync').mockImplementation(async () => map());
     const settings = new Settings();

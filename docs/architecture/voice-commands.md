@@ -1,6 +1,6 @@
 # Voice commands: the fun settings, and help
 
-Last reviewed: 2026-12-30
+Last reviewed: 2026-12-31
 
 What a visitor can change by asking, and how "help" answers. How commands are matched and what is sent is in
 [session-protocol.md](session-protocol.md#voice-commands); the camera, eye contact, mirror, report and "remember me"
@@ -24,7 +24,7 @@ commands are in [client.md](client.md#voice-commands). Phrases, groups and the l
 | Hats, glasses, wigs | "hat on", "sunglasses off", "no wig", "put on a beret" | on or off | catalogue items | "back to normal" |
 | Room | "take me to the hangar", "next room", "change location", "go back to the normal room" | changes the room and its clothes | the rooms in [`config/rooms.json`](../../config/rooms.json) | "back to normal", "back to plain" |
 | Hair | "grow your hair", "get a haircut", "reset your hair" | a step longer or shorter; takes off a wig or hat | 8 steps, 0.2 to 6.4 times the set length (about 0.5 to 16 on the slider) | "reset your hair" |
-| Beard | "grow your beard", "trim your beard", "shave", "reset my beard" | a step longer or shorter; washes off clown paint, which hides it | 6 steps, 0.3 to 2.75 times the set length (0.2 to 1.8); "shave" is stubble | "reset your beard" |
+| Beard | "grow your beard", "trim your beard", "shave", "reset my beard" | a step longer or shorter; washes off clown paint, which hides it | 6 steps, 0.3 to 2.75 times the set length (0.2 to 1.8); "shave" is stubble; past 0.65 it also gets fuller | "reset your beard" |
 | Clown paint | "clown face", "wash your face" | greasepaint and red nose on or off | the clown's strengths | "back to normal" |
 | Wind | "turn on the fan", "make it windy", "turn off the fan" | the fan preset on the hair and cloth | on or off; off with reduced motion | "back to normal" |
 | Framing | "zoom out", "come closer", "stand up" | head and shoulders, waist, knees, head to foot | stops at both ends | "back to normal" |
@@ -32,6 +32,10 @@ commands are in [client.md](client.md#voice-commands). Phrases, groups and the l
 | Joke horn | "turn on the horn", "horn off", "honk" | [clown horn](client.md#clown-horn) after some jokes, or one honk now | volume setting still applies; muted at 0 | "back to normal" (then the outfit decides) |
 | Pull a face | "smile", "make a funny face", "look surprised" | plays one of his expressions | a few seconds | by itself |
 | Mirror | "copy me", "stop copying" | [mirror mode](client.md#mirror-mode) | needs the camera | "stop copying" |
+
+Clothes and rooms [fade over](client.md#changes-of-clothes-and-room-srccurtaints); hair and beard
+[grow and trim before your eyes](../art/hair-and-beard-spec.md#growing-trimming-and-a-fuller-beard). Reduced motion: a
+shorter fade, and the hair changes at once.
 
 The steps are in [`shared/looks.ts`](../../shared/looks.ts). The server counts the level (from what the page reports), so
 at an end he says so ("That's as long as it gets.") and nothing changes.

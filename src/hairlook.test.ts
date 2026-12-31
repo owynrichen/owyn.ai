@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beardAt, GREY_PATCHES, greyAt, greyHair, HAIR_LOOK, NO_EDGE, PLACE, placeVertices, unroll } from './hairlook';
+import { beardAt, GREY_PATCHES, greyAt, greyHair, HAIR_LOOK, NO_EDGE, PLACE, placeVertices, unroll, beardFullness, FULLER } from './hairlook';
 import { SETTINGS } from './settings/registry';
 
 // Owyn's tuned defaults move; the shape tests use the measured baseline with every region at 1 and only the chin grey.
@@ -42,17 +42,30 @@ describe('hair look', () => {
   });
 
   it('lowers the cheek line without touching the chin, and scales regions on their own', () => {
-    const L = { ...BASE, beardLength: 1, beardDensity: 1, beardCheekLine: 10 };
+    const L = { ...BASE, beardLength: 0.65, beardDensity: 1, beardCheekLine: 10 };
     expect(beardAt(L, 60, -70, 0, 1, false).density).toBeLessThan(0.1);
     expect(beardAt(L, 60, -70, 0, 18, false).density).toBe(1);
     expect(beardAt(L, 0, -90, 0, 1, false).density).toBeCloseTo(1);
-    expect(beardAt({ ...L, beardChin: 2 }, 0, -90, 0, NO_EDGE, false).length).toBeCloseTo(2);
-    expect(beardAt({ ...L, beardChin: 2 }, 60, -70, 0, NO_EDGE, false).length).toBeCloseTo(1);
-    expect(beardAt({ ...L, beardMoustache: 0.5 }, 0, -55, 0, NO_EDGE, true).length).toBe(0.5);
+    expect(beardAt({ ...L, beardChin: 2 }, 0, -90, 0, NO_EDGE, false).length).toBeCloseTo(1.3);
+    expect(beardAt({ ...L, beardChin: 2 }, 60, -70, 0, NO_EDGE, false).length).toBeCloseTo(0.65);
+    expect(beardAt({ ...L, beardMoustache: 0.5 }, 0, -55, 0, NO_EDGE, true).length).toBeCloseTo(0.325);
+  });
+
+  it('a beard grown past its usual length is fuller too: more hairs and further out at the cheeks', () => {
+    const at = (beardLength: number, u = 60, v = -70) => beardAt({ ...HAIR_LOOK, beardLength, beardCheekLine: 0 }, u, v, 0, NO_EDGE, false);
+    for (const l of [0.2, 0.39, HAIR_LOOK.beardLength]) {
+      expect(beardFullness({ ...HAIR_LOOK, beardLength: l })).toBe(0);
+      expect(at(l).density).toBe(HAIR_LOOK.beardDensity);
+      expect(at(l).length).toBeCloseTo(l * HAIR_LOOK.beardCheeks);
+    }
+    expect(at(1.3).density).toBeGreaterThan(HAIR_LOOK.beardDensity * 1.2);
+    expect(at(1.8).density).toBeCloseTo(HAIR_LOOK.beardDensity * (1 + FULLER.density));
+    expect(at(1.8).length).toBeCloseTo(1.8 * HAIR_LOOK.beardCheeks * (1 + FULLER.cheeks));
+    expect(at(1.8, 0, -90).length).toBeCloseTo(1.8 * HAIR_LOOK.beardChin); // the chin only gets longer
   });
 
   it('trims the neck toward the jaw and leaves two bare spots under the lip', () => {
-    const L = { ...BASE, beardLength: 1, beardDensity: 1, beardCheekLine: 0, beardNeckline: 20, beardPatchSize: 5, beardPatchSpread: 10, beardPatchHeight: -85 };
+    const L = { ...BASE, beardLength: 0.65, beardDensity: 1, beardCheekLine: 0, beardNeckline: 20, beardPatchSize: 5, beardPatchSpread: 10, beardPatchHeight: -85 };
     const d = (u: number, v: number, back = 0) => beardAt(L, u, v, 1, NO_EDGE, false, back).density;
     expect(d(0, -120, 5)).toBe(1);
     expect(d(0, -120, 35)).toBe(0);

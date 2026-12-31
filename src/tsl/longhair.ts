@@ -28,7 +28,7 @@ export function longHairShading(m: MeshStandardNodeMaterial, { uniforms: u, loca
   const h = hairNodes(u), v = strandVaryings();
   const seed = varyingProperty('float', 'vLongSeed') as N, lock = varyingProperty('float', 'vLongLock') as N;
   const viewH = liveNumber(local, 'longViewH'), unit = liveNumber(local, 'longUnit'), wideness = liveNumber(local, 'longWide');
-  const stretch = liveNumber(local, 'longStretch'), blended = liveNumber(local, 'longBlend'), eyeY = liveNumber(local, 'longEyeY');
+  const stretch = liveNumber(local, 'longStretch'), blended = liveNumber(local, 'longBlend'), eyeY = liveNumber(local, 'longEyeY'), grow = liveNumber(local, 'longGrow');
   const chest = h.value('hairChest'), gain = h.gain;
   const curls = uniform(local.longCurl!.value as THREE.Vector4) as N, more = uniform(local.longMore!.value as THREE.Vector2) as N;
   const guides = local.longTex!.value as THREE.Texture;
@@ -37,7 +37,7 @@ export function longHairShading(m: MeshStandardNodeMaterial, { uniforms: u, loca
   ribbonPosition(m, v, () => {
     const lRoot = attribute('lRoot', 'vec3') as N, info = attribute('lInfo', 'vec4') as N, look = attribute('lLook', 'vec4') as N;
     const grown = attribute('lGrown', 'float') as N;
-    const s = min((positionGeometry as N).y.mul(stretch), 1).toVar() as N;
+    const s = min((positionGeometry as N).y.mul(stretch), 1).mul(grow).toVar() as N;
     const gi = int(info.x.add(0.5)) as N;
     const f = s.mul(points - 1) as N;
     const k = int(min(floor(f), float(points - 2))) as N;

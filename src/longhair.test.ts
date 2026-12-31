@@ -114,6 +114,58 @@ describe('top, sides and back', () => {
   }, 30000);
 });
 
+describe('growing and trimming', () => {
+  it('eases the cards and the long strands to the new length, frame by frame', () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { root, head } = scalped();
+    const hair = setupHair(root, { reducedMotion: false })!;
+    const scalp = root.getObjectByName('hair') as THREE.Mesh;
+    let frame = 0;
+    const draw = (frames = 1) => {
+      for (let i = 0; i < frames; i++) {
+        now += 1000 / 60;
+        scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
+      }
+    };
+    const longHair = () => head.getObjectByName('long-hair') as THREE.Mesh | undefined;
+    const grow = () => (longHair()!.material as THREE.Material).userData.longHair.local.longGrow.value as number;
+    const all = (hairTop: number) => ({ hairTop, hairSides: hairTop, hairBack: hairTop });
+    setHairLook(look(all(1)));
+    hair.setBeard('high');
+    draw();
+    // past the cards' range: the strands appear at that length and grow out
+    setHairLook(all(3), 1);
+    draw();
+    expect(hair.uniforms.hairMorph.value).toBeLessThan(0.05);
+    expect(grow()).toBeCloseTo(CARD_MAX / 4.5, 1);
+    draw(30);
+    expect(hair.uniforms.hairMorph.value).toBeGreaterThan(0.3);
+    expect(grow()).toBeGreaterThan(0.8);
+    draw(40);
+    expect(hair.uniforms.hairMorph.value).toBe(1);
+    expect(grow()).toBe(1);
+    // trimmed: they draw back first and go once the cards have it
+    setHairLook(all(1), 1);
+    draw(30);
+    expect(grow()).toBeLessThan(1);
+    expect(longHair()).toBeDefined();
+    draw(40);
+    expect(longHair()).toBeUndefined();
+    // without a time, and with reduced motion, it is there at once
+    setHairLook(all(3));
+    draw();
+    expect(grow()).toBe(1);
+    hair.setBeard('off');
+    setHairLook(HAIR_LOOK);
+    const still = setupHair(scalped().root, { reducedMotion: true })!;
+    setHairLook({ hairTop: 2 }, 1);
+    expect(still.uniforms.hairMorph.value).toBe(1);
+    setHairLook(HAIR_LOOK);
+    clock.mockRestore();
+  }, 60000);
+});
+
 describe('long hair', () => {
   it('needs the scalp maps, and works in metres whatever the node scale', () => {
     expect(growLongHair(synthHead().getObjectByName('head') as THREE.Mesh, small)).toBeNull();

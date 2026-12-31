@@ -18,7 +18,7 @@ Live at <https://owyn.ai>.
 - ["Remember me"](docs/architecture/client.md#remember-me): if asked, the visitor's first name is kept in their own browser for a year, and nothing else.
 - [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), mirror mode ("copy me"), show and hide
   the controls, and "help", which says what you can ask and puts the list on screen.
-- [Fun by voice](docs/architecture/voice-commands.md) (kiosk opt-in): outfits, rooms, growing and trimming his hair and beard, the joke horn, clown paint, wind, zoom; "back to normal" undoes it.
+- [Fun by voice](docs/architecture/voice-commands.md) (kiosk opt-in): outfits, rooms, growing and trimming his hair and beard (eased, a long beard fuller; clothes and rooms fade over), the joke horn, clown paint, wind, zoom; "back to normal" undoes it.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).
 - Tools: web search (self-hosted SearXNG), news (RSS feeds, GDELT, SearXNG), page fetch, time, weather and live flights
   ([tools](docs/architecture/tools.md)).

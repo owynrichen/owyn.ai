@@ -363,8 +363,8 @@ export function makeBrows(head: THREE.Mesh, facial: THREE.Mesh | undefined, eyes
     mesh: draw.mesh,
     setLook(l: HairLook) {
       if (!share) return;
-      browLook(set, l, share, draw.mod.array as Float32Array);
-      draw.mod.needsUpdate = true;
+      browLook(set, l, share, draw.mod);
+      draw.commit();
     },
     setTier(tier: keyof typeof SHARE | 'off') {
       share = tier === 'off' ? 0 : SHARE[tier];

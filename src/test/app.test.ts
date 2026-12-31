@@ -47,6 +47,7 @@ vi.mock('../avatar', () => ({
       screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(), setSpeech: vi.fn(), setDrunk: vi.fn(), setFraming: vi.fn(), setAnimation: vi.fn(), setStance: vi.fn(), setCloth: vi.fn(), cloths: vi.fn(() => []), setScreenHeight: vi.fn(), bow: vi.fn(), gestures: { say: vi.fn(), newTurn: vi.fn() },
       mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
       thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
+      curtain: { cover: vi.fn(async (swap: () => unknown) => swap()) }, dressed: vi.fn(async () => {}), preloadWear: vi.fn(async () => {}),
       mirror: { on: false, feed: vi.fn() }, facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
     };
     return h.avatar;
@@ -152,7 +153,8 @@ vi.mock('../windviz', () => ({
 vi.mock('../scenedebug', () => ({
   startSceneDebug: vi.fn(async (host: any) => {
     const runtime = {
-      snapshot: vi.fn(() => ({ name: 'before' })),
+      snapshot: vi.fn(() => ({ name: 'before', scene: {} })),
+      preload: vi.fn(async () => {}),
       apply: vi.fn(async (p: any) => {
         if (h.roomError && p.name !== 'before') throw new Error('no room files');
         host.onRoom(p.scene?.room ?? null);

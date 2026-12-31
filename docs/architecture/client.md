@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-30
+Last reviewed: 2026-12-31
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -479,7 +479,7 @@ room also needs a built-in preset that shows it (`presetForRoom` in `preset.ts`;
 
 The server sends `ui.command scene` with the change and says the line at once, which covers the room's files loading
 (they are fetched when first asked for). The page applies the room's preset (keeping the camera-lit environment as
-it is) and reports the new scene and outfit, so his manner follows
+it is), [faded over](#changes-of-clothes-and-room-srccurtaints), and reports the new scene and outfit, so his manner follows
 ([outfit and scene](session-protocol.md#outfit-and-scene)). A new room brings its own clothes; clothes asked for by
 voice last until the next room change and are never saved. A choice made in the settings or the URL still wins. If a
 room doesn't load, the old scene and clothes come back and he says so (`scene.failed`). Every quality tier gets every
@@ -546,6 +546,18 @@ What there is, how the pieces are built and how hair is hidden under hats: [ward
 everything has moved the bones, the loose parts of a garment (hems, coat skirts, scarf ends, the tie) are simulated on a coarse
 cage whose points are bones of the garment's own. Standing or seated (the seat's top holds it), wider than `bust`, not on the
 low tier; a frame-time guard drops it where it costs too much. How it works and what it costs: [cloth](../art/cloth.md).
+
+### Changes of clothes and room (`src/curtain.ts`)
+
+A change of clothes, hats, glasses or wig, and a room asked for by voice (with "back to normal"), is faded over: the
+canvas's CSS opacity goes out in 0.3 s and back in 0.4 s (0.12 s each way with reduced motion). The compositor runs it,
+so the render loop, lip-sync and audio go on. Everything is loaded first (`preloadWear`, `SceneRuntime.preload`), and the
+swap, its shader compile and the fabric weaves happen while nothing shows, so a long frame there isn't seen. What goes
+with the clothes (the clown's paint) is put on with them. The first clothes, a change of framing, a room picked in the
+scene editor and a `?scene=` at startup are not faded. A swap that hangs shows him again after 6 s.
+
+Measured 2026-12-31 (owyn-dp4; Chrome, Intel UHD 630, high tier at 900 px and mid tier in a phone-sized viewport): no
+frame over 34 ms while anything was visibly fading; the swap itself took 0.2-0.7 s, unseen. No phone measured.
 
 ### Body (`src/body.ts`)
 
@@ -1504,7 +1516,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
 - **Length, density and colour** (`src/hairlook.ts`, settings group "Hair and beard", owyn-9ah.87/.80): `HAIR_LOOK`
   holds the defaults, measured on Owyn's photos and videos
   ([likeness-tests.md](../art/likeness-tests.md#hair-colour)). Ranges and URL parameters: [settings.md](settings.md).
-  `setHairLook()` takes changes live; the head on screen picks them up on its next frame, once however many changed
+  `setHairLook()` takes changes live; with a time (hair and beard by voice, and their reset: 1.2 s, none with reduced
+  motion) the head eases there ([growing and trimming](../art/hair-and-beard-spec.md#growing-trimming-and-a-fuller-beard));
+  the head on screen picks them up on its next frame, once however many changed
   (dragging a slider costs at most one dropped frame on the dev Mac), and nothing is regrown or reloaded.
   - *Places*: every hair knows where its root sits on the unrolled head (u = mm around it, + = his left; v = mm above
     the eyes), so one description covers strands, cards and shells on every head.
