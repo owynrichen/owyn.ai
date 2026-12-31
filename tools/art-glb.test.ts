@@ -94,6 +94,12 @@ describe('art-glb', () => {
     expect(d.transform).toHaveBeenCalledWith('prune');
   });
 
+  it('fix strips an id that ends in its option', async () => {
+    const d = (g.doc = doc([mesh('head-owyn-b18-eyes-eye-L'), mesh('head-owyn-b18-facial-hair')]));
+    await run('fix', 'in.glb', 'out.glb');
+    expect(d.root.listMeshes().map((m: { getName(): string }) => m.getName())).toEqual(['eye-L', 'facial-hair']);
+  });
+
   it('fix falls back to the first scene', async () => {
     g.doc = doc([]);
     await run('fix', 'in.glb', 'out.glb');

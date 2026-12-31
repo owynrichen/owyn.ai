@@ -4,6 +4,7 @@
 // Needs tools/overlay/run.ts to have been over the clips with these heads: his landmarks, lens and poses come from its cache.
 // --like: take lens and poses from this head's run (a new candidate that hasn't been over the clips; its forehead, nose and eye corners must be the same).
 // --clips: a folder run.ts wrote a player to; its clips open in the same page, at the moment each picture is from.
+// --measure: no pictures: his landmarks and each head's at rest, at the same poses, for tools/likeness/eyes.py (~/.cache/owyn-ai/overlay/eyes.json).
 // --only: these states again, the rest of the page stays. --clay: no skin pictures.
 // PRIVACY: his pictures and ours in his skin go to the share only; working files to a private folder, deleted at the end. An agent reads the
 // printed numbers and may open *-clay.webp, nothing else. MediaPipe sees his frames and clay, not our skin.
@@ -26,7 +27,8 @@ const FPS = 30;
 const names = opt('heads', 'b16,b17').split(',').map((h) => (h.startsWith('head-') ? h : `head-owyn-${h}`));
 const like = opt('like') && (opt('like').startsWith('head-') ? opt('like') : `head-owyn-${opt('like')}`);
 const only = opt('only').split(',').filter(Boolean);
-const clayOnly = args.includes('--clay');
+const measuring = args.includes('--measure');
+const clayOnly = args.includes('--clay') || measuring;
 const out = resolve(opt('out') || join(reviewDir(), `${names.at(-1)}-states`));
 const pictures = join(out, 'states');
 const takeFile = opt('take') || join(share, 'Capture/mirror/2026-12-29/phone.take.json');
@@ -145,7 +147,10 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
   return jobs;
 }
 
-async function render(name: string, jobs: Job[], work: string) {
+/** his resting face and ours in the same picture: px of the source */
+type Pair = { source: string; k: number; w: number; h: number; fy: number; pose: Pose; z: number[]; his: Face; ours: Record<string, Face>; eyes: Record<string, Array<{ c: number[]; r: number }>> };
+
+async function render(name: string, jobs: Job[], work: string, pairs?: Map<string, Pair>) {
   const head = await openHead(join(share, 'export/models', `${name}.glb`), {}, !clayOnly);
   try {
     const has = (k: string) => head.info.keys.includes(k);
@@ -168,22 +173,42 @@ async function render(name: string, jobs: Job[], work: string) {
       return { ...poseAt(j.source, j.k, j.crop, j.size), morphs: finish({ ...w }, lids, gaze, has), gaze, wrinkles: true };
     };
     /** each clay picture as movement from this head at rest in the same clip */
-    const read = async (dir: string, list: Array<{ c: Source; k: number; crop: Job['crop']; size: Job['size']; view: object }>) => {
+    type Shown = { c: Source; k: number; crop: Job['crop']; size: Job['size']; view: object };
+    const find = async (dir: string, list: Shown[]): Promise<Face[]> => {
       const { lm } = await shoot(head, join(work, dir), list.map((x) => ({ ...x.view, ...CLAY })));
-      return list.map(({ c, k, crop, size }, i) => {
+      return list.map(({ crop, size }, i) => lm[i]?.map(([x, y]): Pt => [(x * crop[2]) / size[0] + crop[0], (y * crop[2]) / size[0] + crop[1]]) ?? null);
+    };
+    const read = async (dir: string, list: Shown[]) => {
+      const faces = await find(dir, list);
+      return list.map(({ c, k }, i) => {
         const s = c.solved(name);
-        const f = lm[i]?.map(([x, y]): Pt => [(x * crop[2]) / size[0] + crop[0], (y * crop[2]) / size[0] + crop[1]]) ?? null;
+        const f = faces[i] ?? null;
         return f && measure(liftAll(f, s.poses[k]!, { fy: s.fy, w: c.w, h: c.h }, depths(c.model(name))));
       });
     };
     const clips = [...new Set(jobs.map((j) => j.source))].filter((c) => c.mm.length > 1);
-    const still = clips.flatMap((c) => c.rest.filter((k, i) => c.mm[k] && i % Math.max(1, Math.floor(c.rest.length / 9)) === 0).map((k) => {
+    const resting = (c: Source, k: number): Shown => {
       const at = cropOf(c.lm[k]!);
       const gaze = gazeAt(c, k);
       return { c, k, ...at, view: { ...poseAt(c, k, at.crop, at.size), morphs: eyeLookMorphs(gaze.yaw, gaze.pitch), gaze, wrinkles: true } };
-    }));
+    };
+    const still = clips.flatMap((c) => c.rest.filter((k, i) => c.mm[k] && i % Math.max(1, Math.floor(c.rest.length / 9)) === 0).map((k) => resting(c, k)));
+    if (pairs) {
+      const shown = jobs.filter((j) => j.state.id === 'eyes' && !still.some((x) => x.c === j.source && x.k === j.k)).map((j) => resting(j.source, j.k));
+      const more = [...new Set(jobs.map((j) => j.source))].filter((c) => c.mm.length === 1 && !shown.some((x) => x.c === c)).map((c) => resting(c, 0));
+      const list = [...still, ...shown, ...more];
+      (await find('pairs', list)).forEach((f, i) => {
+        const { c, k } = list[i]!;
+        const s = c.solved(name);
+        const p = pairs.get(`${c.id} ${k}`) ?? { source: c.id, k, w: c.w, h: c.h, fy: s.fy, pose: s.poses[k]!, z: depths(c.model(name)), his: c.lm[k]!, ours: {}, eyes: {} };
+        p.ours[name] = f;
+        p.eyes[name] = eyes;
+        pairs.set(`${c.id} ${k}`, p);
+      });
+      return;
+    }
     const seen = await read('rest', still);
-    const rest = new Map(clips.map((c) => [c.id, medianFace(present(seen.filter((_, i) => still[i]!.c === c)))]));
+    const rest = new Map(clips.map((c) => [c.id, medianFace(present(seen.filter((_, i) => still[i]!.c === c).map((m) => m ?? null)))]));
     const tries = async (dir: string, list: Array<{ j: Job; w: Weights }>) =>
       (await read(dir, list.map(({ j, w }) => ({ c: j.source, k: j.k, crop: j.crop, size: j.size, view: view(j, w) })))).map((m, i) => {
         const r = rest.get(list[i]!.j.source.id);
@@ -227,15 +252,20 @@ function shotOf(j: Job): Shot {
   };
 }
 
-const work = mkdtempSync(join(tmpdir(), 'owyn-states-'));
-mkdirSync(pictures, { recursive: true, mode: 0o700 });
-try {
+async function main(work: string) {
   const capture = existsSync(takeFile) ? json<Capture>(takeFile) : null;
   const all = [
     ...(capture ? [clip('capture', 'Phone capture', resolve(dirname(takeFile), capture.video), capture)] : []),
     clip('expressions', 'Expressions video', join(share, 'videos/owyn-facial-expressions.mp4')), clip('reading', 'Reading video', join(share, 'videos/owyn-lip-sync-reading.mp4')),
   ];
   const jobs = pick(all, photos(work, all.at(-1)!), capture);
+  if (measuring) {
+    const pairs = new Map<string, Pair>();
+    for (const n of names) await render(n, jobs, work, pairs);
+    console.log(`${save(`${KEEP}/eyes.json`, [...pairs.values()])}: ${pairs.size} moments and photos`);
+    return;
+  }
+  mkdirSync(pictures, { recursive: true, mode: 0o700 });
   face('grab', save(join(work, 'grab.json'), jobs.map((j) => ({ src: j.source.video, frame: j.source.src[j.k], crop: j.crop, size: j.size, out: join(pictures, `${j.name}-his.jpg`) }))));
   console.log(`${jobs.length} pictures of him`);
   for (const n of names) {
@@ -258,6 +288,11 @@ try {
     for (const r of rows(j.his, j.ours, j.state.moves)) console.log(`    ${r[0]}: his ${r[1]}, ours ${r.slice(2).join(' / ')}`);
   }
   console.log(`✓ ${join(out, 'index.html')}`);
+}
+
+const work = mkdtempSync(join(tmpdir(), 'owyn-states-'));
+try {
+  await main(work);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

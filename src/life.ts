@@ -37,6 +37,22 @@ const bump = (p: number) => (p <= 0 || p >= 1 ? 0 : Math.sin(Math.PI * p) ** 2);
 /** 0 -> 1 eased over p in 0..1. */
 const ease = (p: number) => (p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p));
 
+/** s: how long his own lids take to close, stay shut and open again (docs/art/face-capture-plan.md, "Movement") */
+export const BLINK = { close: 0.033, shut: 0.075, open: 0.18 };
+/** How far shut the lids are `t` s into a blink, 0..1, or null once it is over. `droop` 0..1 slows it.
+ *  quick: the first 160 ms blink, without a hold (setting `blink`). */
+export function blinkAt(t: number, droop = 0, quick = false): number | null {
+  if (quick) {
+    const p = t / (0.16 + 0.4 * droop);
+    return p >= 1 ? null : p < 0.4 ? p / 0.4 : 1 - (p - 0.4) / 0.6;
+  }
+  const slow = 1 + 1.4 * droop;
+  const s = t / slow - BLINK.close;
+  if (s < 0) return Math.max(0, 1 + s / BLINK.close);
+  const p = (s - BLINK.shut) / BLINK.open;
+  return p <= 0 ? 1 : p >= 1 ? null : 1 - ease(p);
+}
+
 /** One turn's randomised thinking style, so consecutive turns don't look the same. */
 type ThinkStyle = { ack: 'brows' | 'inhale'; ackGain: number; side: 1 | -1; up: number; tilt: number; squint: number; pull: 'mouthLeft' | 'mouthRight' };
 
@@ -61,6 +77,7 @@ export class FaceLife {
   /** drunk mode: heavier lids and slower blinks, 0..1 */
   droop = 0;
   private nextBlink = 1.5;
+  quickBlink = false;
   private blinkStart = -1;
   private doubleBlink = false;
   private expr: Record<string, number> = {};
@@ -158,7 +175,7 @@ export class FaceLife {
     const s = this.state;
     const morphs: Record<string, number> = {};
 
-    // blinks: 2-6 s apart (less while thinking, more while talking), 160 ms each, sometimes doubled
+    // blinks: 2-6 s apart (less while thinking, more while talking), sometimes doubled
     if (gaze.lastSaccade > this.lastSaccadeSeen) {
       this.lastSaccadeSeen = gaze.lastSaccade;
       if (this.blinkStart < 0 && this.rand() < 0.35) this.blinkStart = t;
@@ -166,15 +183,13 @@ export class FaceLife {
     if (this.blinkStart < 0 && t >= this.nextBlink) this.blinkStart = t;
     let blink = 0;
     if (this.blinkStart >= 0) {
-      const p = (t - this.blinkStart) / (0.16 + 0.4 * this.droop);
-      if (p >= 1) {
+      const shut = blinkAt(t - this.blinkStart, this.droop, this.quickBlink);
+      if (shut === null) {
         this.blinkStart = this.doubleBlink ? t + 0.08 : -1;
         this.doubleBlink = !this.doubleBlink && this.rand() < 0.15;
         const base = s === 'thinking' ? 3.4 : s === 'speaking' ? 2.2 : 3;
         this.nextBlink = t + base * (0.6 + this.rand() * 0.9) * (1 + 0.4 * this.droop);
-      } else if (p > 0) {
-        blink = p < 0.4 ? p / 0.4 : 1 - (p - 0.4) / 0.6; // fast close, slower open
-      }
+      } else blink = shut;
     }
     morphs.eyeBlinkLeft = blink + (1 - blink) * 0.42 * this.droop;
     morphs.eyeBlinkRight = morphs.eyeBlinkLeft;

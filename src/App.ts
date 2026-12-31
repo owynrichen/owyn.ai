@@ -153,6 +153,7 @@ export function initApp(root: HTMLElement) {
   const framingAsked = () => voiced.held.framing ?? store.str('framing') ?? (params.get('kiosk') === '1' ? 'life' : null);
   const avatar = createAvatar(ui.canvas, {
     clay: clay === 'skin' ? 'skin' : clay === 'on',
+    blink: store.str('blink') as AvatarOptions['blink'],
     headUrl: wantHead() === DEFAULT_MODEL ? DEFAULT_HEAD_URL : modelNames.then((names) => headUrl(wantHead(), names, import.meta.env.DEV)),
     ...shadingOptions(store),
     body: store.bool('body') !== false,

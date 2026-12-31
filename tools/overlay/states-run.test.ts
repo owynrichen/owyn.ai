@@ -110,4 +110,16 @@ describe('overlay states', () => {
     expect(vfs.text(`${OUT}/index.html`)).toContain('../player/media/reading-head-owyn-b17.js');
     expect(vfs.text(`${OUT}/index.html`)).toContain('c.video = "../player/" + c.video');
   }, 30_000);
+
+  it('--measure keeps both faces at rest for eyes.py, and draws no pictures', async () => {
+    await run('--heads', 'b16,b17', '--measure');
+    const pairs = vfs.json(`${KEEP}/eyes.json`) as Array<Record<string, any>>;
+    expect(pairs.map((p) => p.source)).toEqual(expect.arrayContaining(['capture', 'expressions', 'reading']));
+    for (const p of pairs) {
+      expect(Object.keys(p.ours)).toEqual(['head-owyn-b16', 'head-owyn-b17']);
+      expect(p.eyes['head-owyn-b17']).toHaveLength(2);
+      expect(p.his).toHaveLength(478);
+    }
+    expect(vfs.text(`${OUT}/states/states.js`)).toBeUndefined();
+  });
 });

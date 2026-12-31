@@ -19,3 +19,17 @@ describe('drunk mode', () => {
     expect(life.update(0.016, new Gaze()).morphs.eyeBlinkLeft).toBeCloseTo(0.42);
   });
 });
+
+describe('blinks', () => {
+  it('shut fast, stay shut and open slowly, as his do', async () => {
+    const { blinkAt, BLINK } = await import('../life');
+    expect(blinkAt(0)).toBeCloseTo(0);
+    expect(blinkAt(BLINK.close / 2)).toBeCloseTo(0.5);
+    for (const t of [BLINK.close, BLINK.close + BLINK.shut - 0.001]) expect(blinkAt(t)).toBe(1);
+    expect(blinkAt(BLINK.close + BLINK.shut + BLINK.open / 2)).toBeCloseTo(0.5);
+    expect(blinkAt(0.3)).toBeNull();
+    expect(blinkAt(0.3, 1)).toBeGreaterThan(0.5); // drunk
+    expect(blinkAt(0.064, 0, true)).toBe(1);
+    expect(blinkAt(0.16, 0, true)).toBeNull();
+  });
+});

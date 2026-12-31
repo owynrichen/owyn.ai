@@ -129,6 +129,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | `?motion=` | Motion | `reduce` / `full` | auto | live | public | Auto: your device's reduced-motion setting. Reduced keeps the hair still and skips fades. |
 | `?tier=` | Quality | `auto` / `high` / `mid` / `low` | `auto` | reload | public | Auto adapts to the frame rate. |
 | `?skin=` | Shading model | `v2` / `v1` | `v2` | reload | advanced | v1 is the pre-2026-12 look for A/B. |
+| `?blink=` | Blinks | `quick` / `his` | `quick` | reload | advanced | How long a blink takes, for A/B until Owyn picks one. |
 | `?clay=` | Clay | `off` / `on` / `skin` | `off` | reload | advanced | Untextured head, for screenshots (privacy). |
 | `?tone=` | Tone mapping | `agx` / `aces` / `neutral` | auto | reload | advanced, debug-only | Auto: the shading model default. |
 | `?sss=` | Feature: subsurface | bool | auto | reload | advanced, debug-only | Auto: the quality tier decides. A/B switch for one shading feature. |

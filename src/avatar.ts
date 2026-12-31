@@ -58,6 +58,7 @@ const WIG_CLIP = [0, 0.83, -0.56, 36];
 
 export type AvatarOptions = {
   clay?: boolean | 'skin';
+  blink?: 'quick' | 'his';
   /** the head to load first (a promise: the app checks ?head= against GET /api/models first) */
   headUrl?: string | Promise<string>;
   /** shading model: v2 (default) = skin shader + portrait rig with shadows; v1 = plain glTF materials, old rig */
@@ -320,6 +321,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   const gaze = new Gaze();
   const life = new FaceLife();
+  life.quickBlink = opts.blink !== 'his';
   let drunk = 0;
   let drunkWanted = 0;
   let drunkTime = 0;
