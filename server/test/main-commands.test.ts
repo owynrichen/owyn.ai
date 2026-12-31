@@ -187,3 +187,45 @@ describe('rooms and outfits by voice', () => {
     expect(fakes.llmCalls).toHaveLength(enabled ? 1 : 3);
   });
 });
+
+describe('remember me', () => {
+  const PAGE = { device: { remember: true } };
+
+  it('tells a page that can to keep or drop the name, with a fixed line and no name in the log', async () => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    const c = await s.session(PAGE);
+    let got = await c.turn("Remember me, I'm Sam.");
+    expect(got.filter((m) => m.type === 'ui.command')).toEqual([{ type: 'ui.command', command: 'remember_me', name: 'Sam' }]);
+    expect(said(got)).toBe(COMMAND_LINES.rememberOk!.replace('{name}', 'Sam'));
+    got = await c.turn('remember me');
+    expect(command(got)).toEqual([]);
+    expect(said(got)).toBe(COMMAND_LINES.rememberAsk);
+    got = await c.turn('Forget me');
+    expect(command(got)).toEqual(['forget_me']);
+    expect(said(got)).toBe(COMMAND_LINES.forgotten);
+    expect(fakes.llmCalls).toHaveLength(0);
+    expect(s.logs.join('\n')).toContain('command remember_me');
+    expect(s.logs.join('\n')).not.toContain('Sam');
+  });
+
+  it('leaves it as talk on a kiosk or a page that did not say it can', async () => {
+    const fakes = createFakes();
+    s = await startServer({}, fakes);
+    for (const start of [{}, { device: { remember: true, kiosk: true } }]) {
+      expect(command(await (await s.session(start)).turn("remember me, I'm Sam"))).toEqual([]);
+    }
+    expect(fakes.llmCalls).toHaveLength(2);
+  });
+
+  it('checks a name before keeping or saying it', async () => {
+    const fakes = createFakes();
+    fakes.guard = (judged) => (judged.includes('Rude') ? 'unsafe\nS10' : 'safe');
+    s = await startServer({ MODERATION: 'on', CF_ACCOUNT_ID: 'acct', CF_API_TOKEN: 'token' }, fakes);
+    const c = await s.session(PAGE);
+    const got = await c.turn("remember me, I'm Rude");
+    expect(command(got)).toEqual([]);
+    expect(said(got)).toBe(COMMAND_LINES.rememberUnsafe);
+    expect(command(await c.turn("remember me, I'm Sam"))).toEqual(['remember_me']);
+  });
+});

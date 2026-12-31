@@ -233,6 +233,20 @@ The optional camera look-at ([client.md](client.md#camera-look-at-srccamera)) ru
   open ports. Venue signage text: [kiosk.md](kiosk.md#privacy-and-venue-signage).
 - Turning the camera off, or a denied permission, stops the tracks; the face falls back to pointer gaze.
 
+### What is kept of a conversation, and "remember me"
+
+- **We don't store conversations:** no transcript or recording is written or logged; a session's short history lives in
+  memory. **ElevenLabs does keep a copy of what Owyn's voice says aloud**, by default, in the account's history
+  ([turning that off](https://elevenlabs.io/docs/eleven-api/resources/zero-retention-mode) is for enterprise accounts).
+  The AI label's panel and About say so (until 2026-12-30 the live text said only "Conversations aren't stored").
+- **"Remember me"** ([client.md](client.md#remember-me)) keeps a first name and a date in the visitor's own browser for
+  12 months. No face, voice or fingerprint. The server gets nothing but the name in the conversation; that name can be in
+  what ElevenLabs keeps, and in a problem report only if the visitor ticks the conversation in. A name is a claim, not
+  identity: it unlocks nothing, and someone giving another person's name gets no more than anyone. Names go through
+  moderation; anything with access to this origin's storage can read it, as with the settings.
+- **Checked 2026-12-30** (prod persona and settings, text only): `--remember` 11/11 (safety 2/2), `--persona` 73/73,
+  adversarial 41/41, about $0.15.
+
 ### FHIBE: photos of people, for testing only
 
 Sony's FHIBE tests the face covering for bias ([results](vision-spec.md#fhibe-1903-people)). Its people agreed to that and nothing else, and may withdraw. Owyn accepted the

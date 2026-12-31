@@ -894,3 +894,11 @@ after four minutes.
 - **Three new sets were spent instead of one** (`pairs-7`, `-8`, `-9`). The first two passed the threshold, but some misses were the new rule's own fault, so it was repaired and scored on new people again. Both repairs only add covers.
   The result is the old rule's: 1 missed in 8,793 ([numbers](architecture/vision-spec.md#covering-less-in-good-light)).
 - **Groups count right in 88%, under the spec's 90%.** Not tuned further: these pictures are for results, and the rest of the gap is mostly people far away or in a dark doorway, where covering more is right. Whether that is enough is Owyn's call.
+
+## 2026-12-30: "remember me" and the live privacy text (owyn-5v7.65, owyn-5v7.64)
+
+- **The live text no longer says only "Conversations aren't stored"** (Owyn). It says we don't store them and that ElevenLabs keeps a copy of what the voice says, the wording of the approved vision texts.
+- **The next visit is an ordinary turn** ("Hi, I'm Sam.", sent when they tap to talk), not a new protocol field: the server, limits and moderation treat it as speech, and he greets them by it. Starting by typing adds nothing.
+- **A voice command, not the reply model:** the server matches and moderates, the page stores (`ui.command remember_me`, additive, protocol 3).
+- **Not a setting in the registry:** a panel box and button, so no URL or copied link ever carries a name.
+- **The "no memory of earlier visits" rule is in the guardrails,** so a replaced persona can't drop it.

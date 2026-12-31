@@ -15,6 +15,7 @@ Live at <https://owyn.ai>.
 - Speech in Owyn's ElevenLabs voice clone, streamed as it is generated, with short pre-baked "hmm" fillers.
 - An optional [drunk mode](docs/architecture/client.md#drunk-mode), off unless asked for.
 - A [clown horn](docs/architecture/client.md#clown-horn) honks after some jokes when he's dressed for it.
+- ["Remember me"](docs/architecture/client.md#remember-me): if asked, the visitor's first name is kept in their own browser for a year, and nothing else.
 - [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), mirror mode ("copy me"), rooms and outfits (kiosk opt-in), "what can you do?", show and hide
   the controls.
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).

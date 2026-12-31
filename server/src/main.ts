@@ -23,6 +23,7 @@ import { fixName } from './engines/name-fix.ts';
 import { DEFAULT_HIDE_PHRASES, DEFAULT_REVEAL_PHRASES, matchCommand } from '../../shared/commands.ts';
 import { COMMAND_LINES, helpNote, matchIntent, type CommandContext } from '../../shared/command-registry.ts';
 import { matchScene } from '../../shared/scene-commands.ts';
+import { matchMemory } from '../../shared/remember.ts';
 import type { ChatMessage, StreamingSTTSession, SttTurnEvent, TurnMark, UsageKind } from './engines/types.ts';
 import { clientIp, limitKey } from './guard/client-ip.ts';
 import { createContain, ERROR_SCOPES, installProcessGuards, type ErrorScope } from './guard/contain.ts';
@@ -482,7 +483,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   // pictures: whether this client can take one, the open request (single use), and what this session has used
   let canLook = false;
   // voice commands (shared/command-registry.ts): what the device said it can do, and its camera as last reported
-  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false, report: false };
+  let device = { camera: false, kiosk: false, eyeContact: false, scenes: false, mirror: false, report: false, remember: false };
   // until when the client may report that the room asked for didn't load (single use)
   let sceneUntil = 0;
   // until when the client may report the calibration it was asked for (single use); 0 = not asked
@@ -544,7 +545,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   };
   const speculate = (st: Stream, transcript: string) => {
     const c = config.speculation;
-    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || sceneOf(transcript) || spokenReport.claims(transcript) || asksToLook(transcript)) return;
+    if (!c.enabled || spend.state === 'closed' || st !== stream || st.spec || turn || speculation || !transcript || matchCommand(transcript, phrases) || intentOf(transcript) || sceneOf(transcript) || memoryOf(transcript) || spokenReport.claims(transcript) || asksToLook(transcript)) return;
     const now = Date.now();
     while (specTimes.length && now - specTimes[0]! > 60_000) specTimes.shift();
     if (st.specs >= c.maxPerUtterance || specTimes.length >= c.maxPerMinute) return void metrics.speculation.inc({ outcome: 'capped' });
@@ -756,7 +757,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
       if (typeof rate === 'number' && rate >= 8000 && rate <= 48000) inputRate = Math.round(rate);
       if (msg.audioMode === 'ptt' || msg.audioMode === 'handsfree') audioMode = msg.audioMode;
       canLook = !!vision && msg.vision === true;
-      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true, report: msg.device?.report === true };
+      device = { camera: msg.device?.camera === true, kiosk: msg.device?.kiosk === true, eyeContact: msg.device?.calibrate === true, scenes: msg.device?.scenes === true, mirror: msg.device?.mirror === true, report: msg.device?.report === true, remember: msg.device?.remember === true };
       void (async () => {
         if (!verified) {
           const r = await verifyTurnstile(config.turnstile.secret, msg.turnstileToken, ip);
@@ -871,6 +872,7 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
   const commandContext = (): CommandContext => ({ ...device, vision: canLook, reports: reportAccess() === 'on' });
   const intentOf = (text: string) => matchIntent(text, commandContext());
   const sceneOf = (text: string) => (device.scenes ? matchScene(text, around.outfit) : null);
+  const memoryOf = (text: string) => (device.remember && !device.kiosk ? matchMemory(text) : null);
 
   /** a problem told to him (server/src/reports/spoken.ts); like the form, never on a kiosk */
   function reportAccess(): 'on' | 'form' | 'off' {
@@ -1159,6 +1161,23 @@ function runSession(ws: WebSocket, ip: string, visitor: string) {
         if (cameraState.on) return answer({ say: COMMAND_LINES.cameraAlreadyOn });
         send({ type: 'ui.command', command: 'camera_on' });
         return answer({ say: cameraState.granted ? COMMAND_LINES.cameraStarting : COMMAND_LINES.cameraTap });
+      }
+      const memory = memoryOf(text);
+      if (memory) {
+        console.log(`session ${sessionId.slice(0, 8)} command ${'forget' in memory ? 'forget_me' : 'remember_me'}`);
+        if ('forget' in memory) {
+          send({ type: 'ui.command', command: 'forget_me' });
+          return answer({ say: COMMAND_LINES.forgotten });
+        }
+        const name = memory.remember;
+        if (!name) return answer({ say: COMMAND_LINES.rememberAsk });
+        // a fixed line isn't moderated, so the name is, before it is kept or said
+        if (moderator && !(await check('input', [{ role: 'user', content: `My name is ${name}.` }])).ok) {
+          return answer({ say: COMMAND_LINES.rememberUnsafe });
+        }
+        ctl.signal.throwIfAborted();
+        send({ type: 'ui.command', command: 'remember_me', name });
+        return answer({ say: COMMAND_LINES.rememberOk!.replace('{name}', name) });
       }
       const scene = sceneOf(text);
       if (scene) {

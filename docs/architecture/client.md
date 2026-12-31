@@ -424,7 +424,7 @@ with a link to [credits and sources](../CREDITS.md).
 
 The commands he responds to beyond conversation are one file, [`config/commands.json`](../../config/commands.json):
 id, phrases, what it does, `requires` (`camera` = the device has a camera API, `vision` = "what do you see?" works,
-`mirror` = it can copy the visitor's face, `reports` = problems can be told to him, `kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
+`mirror` = it can copy the visitor's face, `reports` = problems can be told to him, `remember` = the browser can keep a name, `kiosk` / `notKiosk`) and the fixed lines he says. `shared/command-registry.ts` reads it for the server's matching
 ([session-protocol.md](session-protocol.md#voice-commands)) and for About's "Voice commands" list, which shows only what
 works on this device.
 
@@ -437,11 +437,32 @@ works on this device.
   toggle.
 - **Mirror me** ("copy me", "mirror me", "stop copying"): [mirror mode](#mirror-mode), with the camera coming on as above.
 - **Camera off** ("turn off the camera", "stop looking"): at once. Not on the kiosk.
+- **Remember me** ("remember me, I'm Sam", "forget me"): [below](#remember-me). Not on the kiosk.
 - **Report a problem** ("report a bug"): the steps are the server's ([by voice](problem-reports.md#by-voice)). The page sends its technical details
   when one starts, and opens the form with the text in it when asked (`reportStatus` in `src/App.ts`).
 - **Rooms** ("take me to the hangar", "let's go to the study", "under the bridge", "back to normal", "back to plain")
   and **what he wears** ("put on the suit", "dress as a clown", "take off the tie", "put your sunglasses on"), see
   below.
+
+### Remember me
+
+A visitor can have their name kept, with no biometrics ([vision-spec.md, section 7](vision-spec.md#on-the-web-remember-me-and-on-device-recognition), K9).
+
+- **Ways in:** "remember me, I'm Sam" (said or typed; also "my name is Sam, remember me") or the panel's "Remember me" box.
+  "Remember me" alone gets "say: remember me, I'm, and then your first name". A name is up to three words of letters, 40
+  characters (`shared/remember.ts`). The server matches the request, puts the name through moderation and sends
+  `ui.command remember_me` ([session protocol](session-protocol.md#voice-commands)); the box stores it directly.
+- **What is kept:** `localStorage['owyn:me'] = {v: 1, name, since}` in that browser only (`src/remember.ts`), for 12 months
+  from the day it was given. It is not in the settings store, "copy URL" or a problem report's details.
+- **Next visit:** when they tap "Tap to talk to Owyn", the page sends `text.input` "Hi, I'm Sam.", an ordinary turn (limits
+  and moderation as usual), so he greets them. If they start by typing or "Show Owyn", nothing is added. A reconnect
+  within the visit doesn't repeat it.
+- **Ways out:** "forget me", the panel's "Forget me", clearing site data, or 12 months. Forgetting doesn't take the name
+  out of the conversation already under way, or out of what ElevenLabs keeps of what he has said aloud.
+- **Kiosk:** nothing is read, kept or offered; "remember me" there is ordinary talk, and the guardrails say he has no
+  memory of earlier visits. Where storage is blocked it isn't offered either.
+- **A name is only a claim.** It unlocks nothing and the guardrails stop him recalling anything else. It has no entry in
+  the settings registry on purpose: a URL parameter or "copy URL" must never carry a name.
 
 ### Rooms and outfits by voice
 

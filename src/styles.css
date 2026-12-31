@@ -115,6 +115,10 @@ a.intro-note { min-height: 32px; display: inline-flex; align-items: center; }
 #your-data h3 { margin: 12px 0 4px; font-size: 14px; color: var(--ink); }
 #your-data ul { margin: 0; padding-left: 18px; }
 #your-data[hidden], .row[hidden], a.intro-note[hidden] { display: none; }
+.remember { flex-wrap: wrap; }
+.remember input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+.remember input[hidden] { display: none; }
+.remember .hint { flex-basis: 100%; margin: 0; }
 .look { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; padding: max(48px, env(safe-area-inset-top)) 12px calc(max(12px, env(safe-area-inset-bottom)) + 40px); background: rgba(0, 0, 0, 0.55); }
 .look[hidden] { display: none; }
 .look-card { box-sizing: border-box; width: min(560px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: #171513; font-size: 15px; line-height: 1.45; }

@@ -25,6 +25,7 @@ and under-eyes, owyn-259).
 
 ## In review (built, not live)
 
+- "Remember me" and the corrected privacy text (owyn-5v7.65, on `main`): in the next promoted image.
 - Expression keys (owyn-9ah.138, [b16](art/pipeline.md#head-owyn-b16-expression-keys-from-his-own-depth-2026-12-30)): `head-owyn-b16` = b15 with lip bite, smirks, cheek suck, lip rolls and curls, nostril
   flare and a bigger cheek puff and jaw, from the depth of his first capture. Clay before/after in `owyn.ai-assets/review/expression-keys/`.
 - Problem reports (owyn-clh.12, [problem reports](architecture/problem-reports.md)): "Report a problem" files a public GitHub issue;

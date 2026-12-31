@@ -41,7 +41,11 @@
     "reportNoSummary": "I couldn't put that into a report, so nothing was sent.",
     "reportFailed": "That didn't go through, so nothing was sent.",
     "reportInForm": "I've opened the form with it, so you can check it and post it there.",
-    "reportForm": "I've opened the report form for you."
+    "reportForm": "I've opened the report form for you.",
+    "rememberOk": "Okay, {name}. This browser will keep your name for a year. Say forget me to remove it.",
+    "rememberAsk": "Sure. Say: remember me, I'm, and then your first name.",
+    "rememberUnsafe": "I'd rather not keep that one.",
+    "forgotten": "Done. This browser doesn't have your name now."
   },
   "scenes": {
     "drink": ["have a drink", "have a beer", "have a cocktail", "get drunk", "get tipsy", "act drunk", "drunk mode", "drunk mode on"],
@@ -141,6 +145,18 @@
       "phrases": ["report a problem", "report a bug"],
       "description": "takes down a problem with the site, reads it back, and posts it publicly on GitHub only if you say yes",
       "requires": ["reports"]
+    },
+    {
+      "id": "remember_me",
+      "phrases": ["remember me, I'm Sam"],
+      "description": "keeps your name in this browser for a year, so he can greet you by it (nothing about your face or voice)",
+      "requires": ["remember"]
+    },
+    {
+      "id": "forget_me",
+      "phrases": ["forget me"],
+      "description": "removes your name from this browser",
+      "requires": ["remember"]
     },
     {
       "id": "help",

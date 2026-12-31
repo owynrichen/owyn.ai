@@ -797,7 +797,7 @@ Owyn asked (2026-12-30) whether recognition could run on owyn.ai with the face d
 but on a personal phone or laptop it adds little: the browser can already remember a name without measuring anyone. Face recognition only
 helps on a device several people share, which is the installation. Decided, in this order (K9 to K11):
 
-1. **"Remember me", no biometrics** (`owyn-5v7.65`). "Remember me, I'm Sam" (said or typed), or a settings switch, keeps the name the
+1. **"Remember me", no biometrics** (`owyn-5v7.65`, built: [client.md](client.md#remember-me)). "Remember me, I'm Sam" (said or typed), or a settings switch, keeps the name the
    visitor gave in that browser's storage, nowhere else. On the next visit he greets them by it, and it goes to the conversation as if they
    had said it. "Forget me", the settings panel or clearing site data removes it; it lapses after 12 months. No face, voice or device
    fingerprint is used; nothing new reaches the server. Never on the kiosk, which many people share. The "Your data" text says so.

@@ -16,7 +16,8 @@ import { Mic } from './mic';
 import { VoiceInput, type VoiceMode } from './voice';
 import { SileroScorer } from './silero-client';
 import { next, type ConvEvent, type ConvState } from './state';
-import { allowPictures, allowReports, listCommands, onRevealGesture, renderShell, setPanel, showYourData, toast } from './ui';
+import { allowPictures, allowReports, listCommands, onRevealGesture, renderShell, setPanel, showRemembered, showYourData, toast } from './ui';
+import { canRemember, forget, remember, remembered } from './remember';
 import { settings as appSettings, SettingsMenu, type Settings } from './settings';
 import { getWind, setHairLook, setReducedMotion, setWind, WIND_PRESETS } from './hair';
 import { HAIR_LOOK, type HairLook } from './hairlook';
@@ -325,7 +326,9 @@ export function initApp(root: HTMLElement) {
   const scenes = !device.kiosk || store.bool('kioskscenes') === true;
   // ?mirror=1 on a kiosk's address is the operator turning it on
   const mirrorable = device.camera && (!device.kiosk || store.bool('kioskmirror') === true || store.bool('mirror') === true);
-  const commandContext = { ...device, eyeContact, scenes, mirror: mirrorable };
+  // "remember me" (src/remember.ts): never on a kiosk, which many people share
+  const memory = !device.kiosk && canRemember();
+  const commandContext = { ...device, eyeContact, scenes, mirror: mirrorable, remember: memory };
   const listed = { ...commandContext, vision: false, reports: false };
   listCommands(ui, listed);
   const lightCamera = () => showCameraOn(camera.active || lookCamera);
@@ -485,7 +488,13 @@ export function initApp(root: HTMLElement) {
           break;
         case 'ui.command':
           fillers.cancel();
-          if (m.command === 'camera_on') void cameraOnByVoice();
+          if (m.command === 'remember_me' || m.command === 'forget_me') {
+            if (!memory) break;
+            if (m.command === 'forget_me') forget();
+            else if (!remember(m.name ?? '')) toast(ui, "This browser wouldn't keep your name.", 6000);
+            showRemembered(ui, remembered());
+          }
+          else if (m.command === 'camera_on') void cameraOnByVoice();
           else if (m.command === 'eye_contact') void calibrateByVoice();
           else if (m.command === 'mirror_off') store.set('mirror', false);
           else if (m.command === 'mirror_on') {
@@ -541,7 +550,7 @@ export function initApp(root: HTMLElement) {
           break;
       }
     },
-  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable, report: !device.kiosk });
+  }, undefined, canLook, { ...device, calibrate: eyeContact, scenes, mirror: mirrorable, report: !device.kiosk, remember: memory });
 
   // latency knobs: a setting (URL or saved, src/settings) wins, then the server's /api/config `voice`, then the
   // module default. Re-applied live whenever one of these settings changes.
@@ -638,27 +647,58 @@ export function initApp(root: HTMLElement) {
     ui.intro.classList.add('gone');
     setTimeout(() => ui.intro.remove(), 900);
     void setMode(mode());
+    // a remembered name goes to the conversation as if said, when they start by tapping to talk
+    const me = memory && !starting ? remembered() : null;
+    if (me) sendText(`Hi, I'm ${me.name}.`);
   });
+
+  /** set while typing or a button starts the page: their own question comes first */
+  let starting = false;
+  function startQuietly() {
+    if (metrics.started) return;
+    starting = true;
+    ui.startBtn.click();
+    starting = false;
+  }
+
+  function sendText(text: string) {
+    if (!session.send({ type: 'text.input', text })) return false;
+    heard('visitor', text);
+    serverBusy = true;
+    speechEndAt = 0;
+    avatar.expressions.newTurn();
+    avatar.gestures.newTurn();
+    avatar.expressions.visitorSaid(text);
+    dispatch({ type: 'textSent' });
+    return true;
+  }
 
   function ask() {
     const text = ui.input.value.trim().slice(0, MAX_INPUT_CHARS);
     if (!text) return;
     player.unlock(); // within the click/keypress gesture
-    if (!metrics.started) ui.startBtn.click();
+    startQuietly();
     interrupt();
     voice.cancel();
     ui.caption.textContent = '';
     ui.log.textContent = '';
-    if (session.send({ type: 'text.input', text })) {
-      heard('visitor', text);
-      serverBusy = true;
-      speechEndAt = 0;
-      ui.input.value = '';
-      avatar.expressions.newTurn();
-      avatar.gestures.newTurn();
-      avatar.expressions.visitorSaid(text);
-      dispatch({ type: 'textSent' });
-    }
+    if (sendText(text)) ui.input.value = '';
+  }
+
+  if (memory) {
+    showRemembered(ui, remembered());
+    const press = () => {
+      if (remembered()) forget();
+      else if (!remember(ui.rememberName.value)) {
+        ui.rememberStatus.textContent = 'Just a first name, in letters.';
+        return;
+      }
+      showRemembered(ui, remembered());
+    };
+    ui.rememberBtn.addEventListener('click', press);
+    ui.rememberName.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') press();
+    });
   }
   ui.askForm.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -673,7 +713,7 @@ export function initApp(root: HTMLElement) {
   ui.lookBtn.addEventListener('click', () => {
     if (look?.open) return;
     player.unlock();
-    if (!metrics.started) ui.startBtn.click();
+    startQuietly();
     interrupt();
     voice.cancel();
     ui.caption.textContent = '';

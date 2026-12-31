@@ -62,6 +62,12 @@ export function renderShell(root: HTMLElement) {
       <label class="row"><span>Greet me when I walk up (camera)</span><input id="attract-toggle" type="checkbox" /></label>
       <button id="calibrate-btn" class="row" type="button">Calibrate: look at Owyn's eyes and click</button>
       <label class="row"><span>Volume</span><input id="volume" type="range" min="0" max="1" step="0.05" /></label>
+      <div id="remember-row" class="row remember" hidden>
+        <label for="remember-name">Remember me</label>
+        <input id="remember-name" type="text" maxlength="40" autocomplete="off" placeholder="Your first name" />
+        <button id="remember-btn" type="button">Remember</button>
+        <p id="remember-status" class="hint" role="status">Your name, kept in this browser only.</p>
+      </div>
       <details id="settings-section" class="about settings-section">
         <summary>Settings</summary>
         <div id="settings-host"></div>
@@ -75,12 +81,17 @@ export function renderShell(root: HTMLElement) {
         <h3>Voice commands</h3>
         <ul id="voice-commands"></ul>
         <p>This is an AI version of Owyn Richen: a 3D likeness, his cloned voice, and a language model briefed on him.
-        It can be wrong. Audio you speak is transcribed to answer you and is not stored. The camera is optional: faces
+        It can be wrong. Audio you speak is transcribed to answer you and is not stored. We don't store conversations;
+        ElevenLabs keeps a copy of what he says aloud. The camera is optional: faces
         are found on this device only and the camera image also lights Owyn's face there; <span data-pictures="off">no video or images leave
         your browser.</span><span data-pictures="on" hidden>images stay on your device, with one exception: a picture you
         approve when you ask Owyn what he sees (below).</span> If you turn on "mirror me" (or ask him to copy you), your expression and head movement are read on this device so he can copy them. With several people in view it also watches, on this device, whose mouth is moving, to look at
         whoever is talking, and tells the server only how many people are there. With "greet me when I walk up" on, the camera only notices that a face is there and getting
         closer, so Owyn can say hi: nobody is identified and nothing is stored.</p>
+        <p data-remember>If you say "remember me, I'm Sam", or use "Remember me" above, this browser keeps that name and the date for
+        12 months, and nothing about your face or voice. On your next visit it is sent to him as if you had said it, and he
+        greets you by it (so it can be in the copy ElevenLabs keeps). Remove it by saying "forget me", with "Forget me"
+        above, or by clearing this site's data. Not at the installation.</p>
         <section id="your-data" data-pictures="on" hidden>
           <h3 tabindex="-1">Your data</h3>
           <ul>
@@ -93,13 +104,14 @@ export function renderShell(root: HTMLElement) {
             <li><strong>Who looks at it:</strong> AI models that Cloudflare runs on its own computers. DeepSeek's model describes the picture (Google's
             Gemma if that one fails), and one of Cloudflare's checks that it's fit to describe. DeepSeek and Google don't get it. Nobody is identified.</li>
             <li><strong>What we keep:</strong> no recordings, transcripts or pictures, not in logs either. Our server wipes a picture from memory as soon as
-            it has been looked at, within seconds. Owyn forgets the conversation when you leave. We count pictures and whether they worked, not what was in
+            it has been looked at, within seconds. Owyn forgets the conversation when you leave (a name you asked him to remember stays in your browser). We count pictures and whether they worked, not what was in
             them. To stop overuse, the server also counts requests per internet address for about an hour, in memory.</li>
             <li><strong>What others keep:</strong> Cloudflare says it doesn't keep what it gets or train on it. ElevenLabs keeps a copy of what Owyn says
             aloud, which can include what he said about your picture.</li>
             <li><strong>Turning the camera off:</strong> a camera opened for a picture closes by itself once it's taken. Otherwise untick "Camera" above, say
             "turn off the camera", or block it in your browser's settings.</li>
-            <li><strong>On this device:</strong> settings you change here stay in this browser.</li>
+            <li><strong>On this device:</strong> settings you change here stay in this browser, and your name too if you ask to be remembered
+            (say "forget me" to remove it).</li>
             <li><strong>Deleting:</strong> we hold nothing of yours to delete once you leave.</li>
             <li><strong>Responsible:</strong> Owyn Richen, who made this site. Cloudflare and ElevenLabs handle what they get under
             their own terms.</li>
@@ -130,6 +142,10 @@ export function renderShell(root: HTMLElement) {
     cameraAllow: $<HTMLButtonElement>('camera-allow'),
     cameraDismiss: $<HTMLButtonElement>('camera-dismiss'),
     voiceCommands: $('voice-commands'),
+    rememberRow: $('remember-row'),
+    rememberName: $<HTMLInputElement>('remember-name'),
+    rememberBtn: $<HTMLButtonElement>('remember-btn'),
+    rememberStatus: $('remember-status'),
     hotspot: $<HTMLButtonElement>('hotspot'),
     intro: $('intro'),
     startBtn: $<HTMLButtonElement>('start-btn'),
@@ -185,6 +201,15 @@ export function showYourData(ui: Shell) {
 /** The About panel's list: only what works here. */
 export function listCommands(ui: Shell, ctx: CommandContext) {
   ui.voiceCommands.replaceChildren(...availableCommands(ctx).map((c) => Object.assign(document.createElement('li'), { textContent: `${examples(c)}: ${c.description}` })));
+}
+
+/** The panel's "Remember me": the box and button, or who is remembered and "Forget me". */
+export function showRemembered(ui: Shell, me: { name: string; since: string } | null) {
+  ui.rememberRow.hidden = false;
+  ui.rememberName.hidden = !!me;
+  ui.rememberName.value = '';
+  ui.rememberBtn.textContent = me ? 'Forget me' : 'Remember';
+  ui.rememberStatus.textContent = me ? `This browser has your name, ${me.name} (since ${me.since}).` : 'Your name, kept in this browser only.';
 }
 
 /** Shows/hides the control panel. */

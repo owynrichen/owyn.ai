@@ -1279,7 +1279,7 @@ describe('voice commands', () => {
 
   it('lists what works here in About, and tells the server about the camera', async () => {
     await begin('?mic=off');
-    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true, report: true });
+    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true, report: true, remember: true });
     expect($('voice-commands').textContent).toContain('turn on your camera');
     expect($('voice-commands').textContent).not.toContain('what do you see');
     expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
@@ -1378,7 +1378,7 @@ describe('voice commands', () => {
 
   it('a kiosk keeps its calibration unless set otherwise', async () => {
     await begin('?mic=off&kiosk=1');
-    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false, report: false });
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false, report: false, remember: false });
     expect($('voice-commands').textContent).not.toContain('make eye contact');
   });
 
@@ -1536,5 +1536,59 @@ describe('drunk mode', () => {
     await begin('?mic=off&kiosk=1');
     server({ type: 'ui.command', command: 'scene', change: { drunk: true } });
     expect(drinking()).toBe(false);
+  });
+});
+
+describe('remember me', () => {
+  const kept = () => JSON.parse(localStorage.getItem('owyn:me') ?? 'null');
+
+  it('keeps and forgets the name from the panel and by voice command', async () => {
+    await begin('?mic=off');
+    expect(h.session.device.remember).toBe(true);
+    const name = $<HTMLInputElement>('remember-name');
+    const button = $<HTMLButtonElement>('remember-btn');
+    name.value = '42';
+    button.click();
+    expect($('remember-status').textContent).toContain('in letters');
+    expect(kept()).toBeNull();
+    name.value = 'sam';
+    key('a', {}, name);
+    key('Enter', {}, name);
+    expect(kept().name).toBe('Sam');
+    expect(button.textContent).toBe('Forget me');
+    expect(name.hidden).toBe(true);
+    button.click();
+    expect(kept()).toBeNull();
+    server({ type: 'ui.command', command: 'remember_me', name: 'Sam' });
+    expect($('remember-status').textContent).toContain('Sam');
+    server({ type: 'ui.command', command: 'forget_me' });
+    expect(kept()).toBeNull();
+    server({ type: 'ui.command', command: 'remember_me' });
+    expect($('toast').textContent).toContain("wouldn't keep");
+  });
+
+  it('greets by the kept name when they tap to talk, once', async () => {
+    localStorage.setItem('owyn:me', JSON.stringify({ v: 1, name: 'Sam', since: new Date().toISOString().slice(0, 10) }));
+    await begin('?mic=off');
+    $('start-btn').click();
+    expect(h.session.sent.filter((m: any) => m.type === 'text.input')).toEqual([{ type: 'text.input', text: "Hi, I'm Sam." }]);
+  });
+
+  it('lets their own typed question go first', async () => {
+    localStorage.setItem('owyn:me', JSON.stringify({ v: 1, name: 'Sam', since: new Date().toISOString().slice(0, 10) }));
+    await start('?mic=off');
+    ready();
+    typed('hello');
+    expect(h.session.sent.filter((m: any) => m.type === 'text.input')).toEqual([{ type: 'text.input', text: 'hello' }]);
+  });
+
+  it('is off on the kiosk: nothing read, kept or offered', async () => {
+    localStorage.setItem('owyn:me', JSON.stringify({ v: 1, name: 'Sam', since: new Date().toISOString().slice(0, 10) }));
+    await begin('?kiosk=1&mic=off');
+    expect(h.session.device.remember).toBe(false);
+    expect($('remember-row').hidden).toBe(true);
+    server({ type: 'ui.command', command: 'remember_me', name: 'Alex' });
+    expect(kept().name).toBe('Sam');
+    expect(h.session.sent.filter((m: any) => m.type === 'text.input')).toEqual([]);
   });
 });

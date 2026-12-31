@@ -65,8 +65,9 @@ export type ClientMessage =
    * `scenes` = it can change the room and what he wears when asked (`scene`).
    * `mirror` = it can copy the visitor's expression when asked (`mirror_on` / `mirror_off`).
    * `report` = it can open its "Report a problem" form when asked (`report.status form`).
+   * `remember` = it can keep the visitor's name in its own storage when asked (`remember_me` / `forget_me`).
    */
-  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean } }
+  | { type: 'session.start'; protocol: number; inputSampleRate?: number; turnstileToken?: string; audioMode?: AudioMode; vision?: boolean; device?: { camera?: boolean; kiosk?: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean; remember?: boolean } }
   /** changes the audio mode from the next utterance on (optional; older servers ignore it) */
   | { type: 'audio.mode'; mode: AudioMode }
   | { type: 'text.input'; text: string }
@@ -192,8 +193,10 @@ export type ServerMessage =
    * `mirror_on` / `mirror_off` (only to a `device.mirror` client, additive): copy the visitor's face, on the device
    * (the client turns the camera on if needed), or stop; a spoken line follows.
    * `scene` (only to a `device.scenes` client, with `change`): switch the room or clothes; a spoken line follows.
+   * `remember_me` (only to a `device.remember` client, with `name`) / `forget_me`, additive: keep the name in this
+   * browser, or remove it; a spoken line follows.
    */
-  | { type: 'ui.command'; command: UiCommand; change?: SceneChange }
+  | { type: 'ui.command'; command: UiCommand; change?: SceneChange; name?: string }
   /**
    * additive: a problem report told to Owyn. `open`: a draft was started, send `report.context`. `form` (only to a
    * `device.report` client): open the page's form with `text`, the visitor's own words or his summary, in it.
@@ -280,7 +283,7 @@ export type VoiceTuning = {
   serverEndpoint?: boolean;
 };
 
-export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene' | 'mirror_on' | 'mirror_off';
+export type UiCommand = 'reveal' | 'hide' | 'camera_on' | 'camera_off' | 'eye_contact' | 'scene' | 'mirror_on' | 'mirror_off' | 'remember_me' | 'forget_me';
 
 export type ErrorCode = 'bad_json' | 'bad_request' | 'busy' | 'rate_limited' | 'too_long' | 'protocol' | 'engine' | 'internal'
   | 'challenge_failed' | 'closed' | 'limited' | 'session_ended';

@@ -14,7 +14,7 @@ export class SessionClient {
   private ready = false;
 
   /** `vision`: this page can ask for consent, cover faces and send one picture (src/vision/look.ts); `device`: what voice commands can do here */
-  constructor(private ev: SessionEvents, private url = defaultUrl(), private vision = false, private device?: { camera: boolean; kiosk: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean }) {
+  constructor(private ev: SessionEvents, private url = defaultUrl(), private vision = false, private device?: { camera: boolean; kiosk: boolean; calibrate?: boolean; scenes?: boolean; mirror?: boolean; report?: boolean; remember?: boolean }) {
     this.connect();
   }
 
