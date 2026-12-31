@@ -122,4 +122,14 @@ describe('overlay states', () => {
     }
     expect(vfs.text(`${OUT}/states/states.js`)).toBeUndefined();
   });
+
+  it('stops when our face is not found at rest', async () => {
+    const real = execFileSync.getMockImplementation()!;
+    execFileSync.mockImplementation((bin: string, a: string[]) => {
+      const r = real(bin, a);
+      if (a[1] === 'track') vfs.put(a[3]!, { w: 1, h: 1, t: [], bs: [], lm: Array(40).fill(null) });
+      return r;
+    });
+    expect(String((await run('--clay')).error)).toContain('no face found at rest');
+  });
 });

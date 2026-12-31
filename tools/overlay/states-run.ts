@@ -175,6 +175,7 @@ async function render(name: string, jobs: Job[], work: string, pairs?: Map<strin
     /** each clay picture as movement from this head at rest in the same clip */
     type Shown = { c: Source; k: number; crop: Job['crop']; size: Job['size']; view: object };
     const find = async (dir: string, list: Shown[]): Promise<Face[]> => {
+      if (!list.length) return [];
       const { lm } = await shoot(head, join(work, dir), list.map((x) => ({ ...x.view, ...CLAY })));
       return list.map(({ crop, size }, i) => lm[i]?.map(([x, y]): Pt => [(x * crop[2]) / size[0] + crop[0], (y * crop[2]) / size[0] + crop[1]]) ?? null);
     };
@@ -209,6 +210,7 @@ async function render(name: string, jobs: Job[], work: string, pairs?: Map<strin
     }
     const seen = await read('rest', still);
     const rest = new Map(clips.map((c) => [c.id, medianFace(present(seen.filter((_, i) => still[i]!.c === c).map((m) => m ?? null)))]));
+    for (const [id, m] of rest) if (!Number.isFinite(m.width)) throw new Error(`${name}: no face found at rest in ${id}`);
     const tries = async (dir: string, list: Array<{ j: Job; w: Weights }>) =>
       (await read(dir, list.map(({ j, w }) => ({ c: j.source, k: j.k, crop: j.crop, size: j.size, view: view(j, w) })))).map((m, i) => {
         const r = rest.get(list[i]!.j.source.id);

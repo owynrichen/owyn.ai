@@ -373,6 +373,9 @@ b17 with `tools/blender/eye_keys.py` (owyn-9ah.145, .146, .147); not published. 
 | smile (`mouthSmile*`, `cheekSquint*`), lower lid up | 1.0, 1.3 mm | 0.4, 1.0 |
 | lips shut at rest: upper teeth seen from the front | 2.9 mm² | 0 (also from 5° above and 3° below) |
 
+At his own moments (States view; landmarks, distance from his pose, mm): squint 3.7 to 1.6, eyes wide 1.4-2.2 to 0.1-1.1. The mouth in a smile is the same mesh, but the
+detector reads its corners 1 mm narrower against the new rest, so smiles score 0.1-0.9 worse; the widest grin 0.8 better to 0.4 worse.
+
 The lower lip rises 0.5 mm at the middle for that. `lipClosed`, `lipSeal`, `lipTuck`, `lipFlare`, `lipBite` and `viseme_PP`, `_FF`, `_CH` take it back out, so they
 end where b17's do; without that f/v fell from 95 % to 45 % tucked. **Lip-sync eval:** closures 100 %, f/v tucked 95.5 % and ch/sh flared 95.2 %, as b17; ch/sh squareness
 0.86 (0.91).

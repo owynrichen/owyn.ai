@@ -192,8 +192,8 @@ video moments and 3 frontal photos. Lengths in mm with 60 between the head's eye
 
 - **Depth** (`tools/mirror/depth_rest.py`): his upper lid lies 0.4-3.1 mm further back than ours, the front of the eye between 1.2 behind and 0.9 in front. The three
   sources disagree by more than the gap, so nothing changes; a sharp close scan of one eye would settle it.
-- **Colour:** in the few sharp frontal pictures his iris and white look brighter than ours against the cheek, and his iris less orange. The pictures vary by a factor of
-  1.5, so it is an option (*iris*), not a fix. Limbal ring, lid crease and the pink inner corner (missing on ours) can't be measured at this sharpness.
+- **Colour,** against the cheek in six frontal pictures: his iris 0.14 (red, green and blue alike), ours 0.06 / 0.05 / 0.01; his white 0.28, ours 0.09. The option *iris*
+  gets to 0.08 / 0.07 / 0.02 and 0.13. Blur and reflections in his pictures brighten both by an unknown amount, so it is an option, not a fix. Limbal ring, lid crease and the pink inner corner (missing on ours) can't be measured at this sharpness.
 
 ## What to record
 
