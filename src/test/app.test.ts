@@ -1282,7 +1282,7 @@ describe('voice commands', () => {
 
   it('lists what works here in About, and tells the server about the camera', async () => {
     await begin('?mic=off');
-    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true, report: true, remember: true });
+    expect(h.session.device).toEqual({ camera: true, kiosk: false, calibrate: true, scenes: true, mirror: true, report: true, remember: true, styles: false });
     expect($('voice-commands').textContent).toContain('turn on your camera');
     expect($('voice-commands').textContent).not.toContain('what do you see');
     expect(h.session.sent).toContainEqual({ type: 'camera.state', on: false, granted: false });
@@ -1381,7 +1381,7 @@ describe('voice commands', () => {
 
   it('a kiosk keeps its calibration unless set otherwise', async () => {
     await begin('?mic=off&kiosk=1');
-    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false, report: false, remember: false });
+    expect(h.session.device).toEqual({ camera: true, kiosk: true, calibrate: false, scenes: false, mirror: false, report: false, remember: false, styles: false });
     expect($('voice-commands').textContent).not.toContain('make eye contact');
   });
 
