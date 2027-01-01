@@ -19,7 +19,7 @@ Live at <https://owyn.ai>.
 - [Voice commands](docs/architecture/client.md#voice-commands): camera on and off, eye-contact calibration ("look at me"), mirror mode ("copy me"), show and hide
   the controls, and "help", which says what you can ask and puts the list on screen.
 - [Fun by voice](docs/architecture/voice-commands.md) (kiosk opt-in): outfits, rooms, growing and trimming his hair and beard (eased, a long beard fuller; clothes and rooms fade over), the joke horn, clown paint, wind, zoom; "back to normal" undoes it.
-- [Styles](docs/architecture/style-shaders.md) over the whole picture (switched off for now, `?styles=1` to try them), by voice ("paint me like Rembrandt", "old master style", "silent movie"), menu or `?style=`; the Rembrandt corner (brushwork) and royal portrait (old master) are painted by default.
+- [Styles](docs/architecture/style-shaders.md) over the whole picture (switched off for now, `?styles=1` to try them), by voice ("paint me like Rembrandt", "make it a comic", "sketch me", "enter the matrix" and more), menu or `?style=`; the Rembrandt corner (brushwork) and royal portrait (old master) are painted by default.
 - [WebGPU](docs/architecture/client.md#webgpu-port-srctsl) draws him where the browser has it; the others get the same picture from WebGL (`?renderer=webgl` forces it).
 - Retrieval over Owyn's public writing ([knowledge](docs/architecture/knowledge.md)).
 - Tools: web search (self-hosted SearXNG), news (RSS feeds, GDELT, SearXNG), page fetch, time, weather and live flights
