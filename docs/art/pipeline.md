@@ -397,6 +397,8 @@ The differences are small: the photos' error bar is about as large as what g1 ga
 Lip-sync as b20 (closures 100 %, f/v 95.5 %, ch/sh 95.2 %); g1-full shows 1 mm more upper teeth on f/v and its lips are less even (asymmetry 3.1 %, b20 1.0). Less hair gets into the open mouth
 than on b20 (2.7 mm, g1-full 1.2; b20 3.4). Neck join, wardrobe and poses pass. 99 keys, 4.52 and 4.56 MB, sha256 `89a470259245` and `49760cb39869`.
 
+Publishing is held up by `skin.bakedShade`, which b20 passes: it needs Owyn's waiver.
+
 **His nose changes most:** 1.5-2.9 mm further out than b20's along the whole ridge, and the ridge is mostly 1-2 mm wider.
 
 **Build** (`S` = the share): `tools/gnm/marks.py` (landmarks on both clays and on him) → `tools/gnm/wrap.py fit $S` → `head_g1_build.py` in an empty Blender file, once per head → `tools/gnm/skin.py $S <head>` and the

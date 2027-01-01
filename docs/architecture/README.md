@@ -32,7 +32,7 @@ date.
 | [tools.md](tools.md) | Tool calling, search providers, live-fact honesty | 2026-12-29 |
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-30 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
-| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2026-12-31 |
+| [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2027-01-01 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-31 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
 | [vision-spec.md](vision-spec.md) | Describing people built and on (web), the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation; on the web a name-only "remember me", on-device face recognition designed and off); models, legal notes, decisions | 2026-12-30 |
@@ -42,7 +42,7 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2027-01-01 |
-| [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM: research and the experiment on the art PC | 2026-12-31 |
+| [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM: research and the experiment on the art PC | 2027-01-01 |
 | [../art/plane.md](../art/plane.md) | The model of N563VW in the hangar room: sources, registration, rebuild | 2026-12-28 |
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-31 |
 | [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-28 |

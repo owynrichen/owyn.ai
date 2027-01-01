@@ -58,7 +58,7 @@ def main(share):
     unit = np.linalg.norm(en[0] - en[1]) / 60
     i = np.load(f'{share}/source/head-owyn-g1/marks-in.npz')
     model = np.load(f'{share}/source/gnm/out/model.npz')
-    skin = model['group_skin_exterior'] > .5                   # the inside of its mouth would hide our teeth: g1-full's goes in
+    skin = (model['group_skin_exterior'] > .5) & ~(model['group_mouth_sock'] > .5)                   # the inside of its mouth would hide our teeth: g1-full's goes in
     V = i['gnm_V']
     F = model['faces'][skin[model['faces']].all(1)]
     F = F[(V[F][:, :, 1] > -128).all(1)]
@@ -81,6 +81,14 @@ def main(share):
             t[bad], at_[bad] = t2, near2
         return t, trimesh.triangles.points_to_barycentric(full.triangles[t], at_), d
     t, w, d = nearest(P, N)
+    # a lip moves with its own side of the mouth, not with the one it touches
+    jaw = -h['K']['jawOpen'][:, 1]
+    low = (jaw / jaw.max())[T]
+    for name, side in (('upper', (low < .3).all(1)), ('lower', (low > .4).all(1))):
+        lip = np.flatnonzero((model[f'group_{name}_lip'] > .5)[ids])
+        sub = np.flatnonzero(side & (np.abs(full.triangles_center[:, 1] - P[lip, 1].mean()) < 25 * mm))
+        at_, _, tt = trimesh.proximity.closest_point(trimesh.Trimesh(full.vertices, T[sub], process=False), P[lip])
+        t[lip], w[lip] = sub[tt], trimesh.triangles.points_to_barycentric(full.triangles[sub[tt]], at_)
     face = (V[:, 2] > -35) & (V[:, 1] < 46) & (V[:, 1] > -105)
     print(f'GNM {len(V)} vertices, {len(F)} triangles; to g1-full on the face, mm: median {np.median(d[face]) / mm:.3f}, 99 % {np.percentile(d[face], 99) / mm:.2f}; behind it up to {d.max() / mm:.1f}')
     # the skin image: every triangle inside one piece of it. Pieces of the image, by shared vertices

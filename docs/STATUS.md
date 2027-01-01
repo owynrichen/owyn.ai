@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-31._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2027-01-01._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -36,6 +36,8 @@ b16's new keys yet (owyn-5v7.56, .57).
   portrait, ink and wash, pop art, VHS and pixel art (owyn-wkk.79-.81, .83, .85-.89), by voice, menu or `?style=`, on both renderers;
   on `main`, not promoted. Waiting for Owyn (`owyn.ai-assets/review/style-shaders-build/` and `-build-2/`). No phone tested. Not built:
   impasto, pointillism, risograph, stained glass, blueprint, ukiyo-e, claymation (owyn-wkk.90-.96).
+- `head-owyn-g1` and `head-owyn-g1-full` ([pipeline](art/pipeline.md#head-owyn-g1-and-g1-full-the-shape-of-the-gnm-fit-2027-01-01), owyn-9ah.179): b20 in the shape of Google GNM's fit to his photos, with b20's mouth and chin or
+  GNM's throughout. Waiting for Owyn (`review/head-owyn-g1-states/`). Going live needs his waiver for `skin.bakedShade`.
 - From b18's review, still open: Owyn's blink times (`?blink=his`). `head-owyn-b19-tip` (b19 with a lower tip of the nose) is built but not approved.
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
