@@ -30,9 +30,10 @@ Owyn's pick, all four options, was refused by the gate and comes with b19. Mirro
   54-60 fps on his iPhone; WebGL stays the fallback, `?renderer=webgl`, and the kiosk's choice. With it: the new room no longer fades in as the
   old one (owyn-59p) and hair grows without a long first frame (owyn-vqv). On `main`, not promoted; no Android phone tried.
 - Styles (owyn-wkk.77, .8, .78, [style shaders](architecture/style-shaders.md#what-is-built)): Rembrandt brushwork (default in the
-  Rembrandt corner), old master (default in the royal portrait) and a silent film, by voice, menu or `?style=`; on `main`, not promoted. Waiting for
-  Owyn (`owyn.ai-assets/review/style-shaders-build/`): the room defaults and the stronger film look. No phone tested. Next: comic, charcoal,
-  watercolour, Matrix (owyn-wkk.79, .80, .81, .83).
+  Rembrandt corner), old master (default in the royal portrait) and a silent film, then comic, charcoal, watercolour, Matrix, state
+  portrait, ink and wash, pop art, VHS and pixel art (owyn-wkk.79-.81, .83, .85-.89), by voice, menu or `?style=`, on both renderers;
+  on `main`, not promoted. Waiting for Owyn (`owyn.ai-assets/review/style-shaders-build/` and `-build-2/`). No phone tested. Not built:
+  impasto, pointillism, risograph, stained glass, blueprint, ukiyo-e, claymation (owyn-wkk.90-.96).
 - `head-owyn-b19` ([b19](art/pipeline.md#head-owyn-b19-mouth-higher-and-softer-his-bridge-candidate-2026-12-31)): b18 with all four options (eyes, brows, lips, iris), the
   mouth higher and flatter, the bridge of his nose; option `head-owyn-b19-tip` (lower tip). Still open from b18: his blink times (`?blink=his`).
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and

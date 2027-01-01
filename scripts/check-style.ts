@@ -3,7 +3,7 @@
 // never in git, and agents look at the clay ones only.
 //   npx tsx scripts/check-style.ts <http://dev-server> <out dir> [stills] [clips] [cost] [flicker]
 // STYLES=a,b picks styles (default all), ROOMS=a,b rooms, RENDERER=webgl for the old renderer in stills, clips and flicker.
-// `cost`: the frame time added on both renderers, per tier, with the frame rate uncapped (styled minus plain).
+// `cost`: what a style's passes take on both renderers, per tier: drawn 30 times over one frame until the GPU is done.
 // `flicker`: how much the picture changes from frame to frame under a slow orbit and a moving mouth (clay, motion held
 // still otherwise), styled against plain.
 import { mkdirSync, renameSync } from 'node:fs';
@@ -90,45 +90,51 @@ if (wants('clips'))
 
 if (wants('cost')) {
   const sizes = [['phone 390x844 @1.5', { width: 390, height: 844 }, 1.5], ['desktop 1440x900 @2', { width: 1440, height: 900 }, 2]] as const;
-  console.log(`| picture | renderer | tier | plain ms | ${styles.join(' | ')} |\n|---|---|---|---|${styles.map(() => '---|').join('')}`);
-  const fast = await launch(['--disable-frame-rate-limit', '--disable-gpu-vsync']);
+  console.log(`| picture | renderer | tier | ${styles.join(' | ')} |\n|---|---|---|${styles.map(() => '---|').join('')}`);
   for (const [name, viewport, scale] of sizes)
     for (const renderer of ['webgl', 'webgpu'])
       for (const tier of ['low', 'mid', 'high']) {
-        const page = await fast.newPage({ viewport, deviceScaleFactor: scale });
-        await page.goto(url('rembrandt', `style=off&clay=skin&tier=${tier}&motion=full`, renderer));
+        const page = await browser.newPage({ viewport, deviceScaleFactor: scale });
+        await page.goto(url('rembrandt', `style=off&clay=skin&tier=${tier}`, renderer));
         await ready(page, false);
-        const frameMs = () => page.evaluate(async () => {
-          const gaps: number[] = [];
-          let last = performance.now();
-          const end = last + 2000;
-          while (last < end) {
-            const now = await new Promise<number>((r) => requestAnimationFrame(() => r(performance.now())));
-            gaps.push(now - last);
-            last = now;
-          }
-          gaps.sort((x, y) => x - y);
-          // the middle of them: a stray long frame says nothing about the style
-          const mid = gaps.slice(gaps.length >> 3, gaps.length - (gaps.length >> 3));
-          return mid.reduce((x, y) => x + y, 0) / mid.length;
-        });
-        const show = async (id: string) => {
+        const ms: string[] = [];
+        for (const id of styles) {
           await page.evaluate((v) => (window as unknown as { __owynSettings: { set(k: string, v: unknown): void } }).__owynSettings.set('style', v), id);
           await page.waitForFunction((v) => {
             const s = (window as unknown as { __owynStyles: { state(): { shown: string | null; k: number } } }).__owynStyles.state();
-            return v === 'off' ? !s.shown : s.shown === v && s.k === 1;
+            return s.shown === v && s.k === 1;
           }, id, { timeout: 60_000 });
-          await page.waitForTimeout(500);
-        };
-        const plain = await frameMs(), added: string[] = [];
-        for (const id of styles) {
-          await show(id);
-          added.push(((await frameMs()) - plain).toFixed(1));
+          ms.push(await page.evaluate(async () => {
+            const w = window as unknown as { __owynStyles: { draw(): void; guard: { level: number } }; __owynGpu?: { finished(): Promise<unknown> } };
+            const canvas = document.querySelector<HTMLCanvasElement>('canvas.avatar-canvas')!;
+            const gl = w.__owynGpu ? null : canvas.getContext('webgl2')!;
+            const px = new Uint8Array(4);
+            const done = async () => (gl ? gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) : await w.__owynGpu!.finished());
+            const time = async (draws: number) => {
+              const t: number[] = [];
+              for (let i = 0; i < 12; i++) {
+                await done();
+                const t0 = performance.now();
+                for (let k = 0; k < draws; k++) w.__owynStyles.draw();
+                await done();
+                t.push(performance.now() - t0);
+              }
+              t.sort((a, b) => a - b);
+              return t[6]!;
+            };
+            const at = async (level: number) => {
+              w.__owynStyles.guard.level = level;
+              // the difference of two counts leaves out what waiting for the GPU costs by itself
+              return ((await time(40)) - (await time(10))) / 30;
+            };
+            const full = await at(0), lite = await at(1);
+            w.__owynStyles.guard.level = 0;
+            return `${full.toFixed(1)} / ${lite.toFixed(1)}`;
+          }));
         }
-        console.log(`| ${name} | ${renderer} | ${tier} | ${plain.toFixed(1)} | ${added.join(' | ')} |`);
+        console.log(`| ${name} | ${renderer} | ${tier} | ${ms.join(' | ')} |`);
         await page.close();
       }
-  await fast.close();
 }
 if (wants('flicker'))
   for (const room of rooms.slice(0, 2)) {

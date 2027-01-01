@@ -995,3 +995,12 @@ after four minutes.
 - **Hair changes start a moment later instead of stuttering:** the work is spread over frames and shaders are built first. Nothing is made
   ahead for visitors who never ask for long hair.
 - **Checks that compare with older pictures or timings pin `renderer=webgl`,** so their history stays comparable.
+
+## 2026-12-31: the second batch of styles (owyn-wkk.79-.81, .83, .85-.89)
+
+- **Nine more, in the catalogue's order up to pop art, then VHS and pixel art** (cheap, one pass each). The rest (impasto, pointillism,
+  risograph, stained glass, blueprint, ukiyo-e, claymation; owyn-wkk.90-.96) wait for Owyn's picks: impasto and claymation are the
+  riskiest for likeness, and how far likeness may bend is still an open question.
+- **No room has any of them by default**; they are asked for.
+- **The line and flat-colour styles work on a reduced, blurred copy** (`src/styles/soft.ts`), so lines don't flicker on hair and beard.
+- **Matrix glyphs are made-up shapes from fixed noise,** not a font: nothing on screen reads as text.

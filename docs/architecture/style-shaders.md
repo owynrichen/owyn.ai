@@ -15,8 +15,9 @@ brings it all back; the page tells the server in `session.start` (`device.styles
 later decision, after owyn-163. Everything below describes the styles with the switch on.
 
 **Built:** the [stack](#what-is-built) (owyn-wkk.77), [Rembrandt brushwork and old master](#rembrandt-oil-as-built)
-(owyn-wkk.8), [silent film](#silent-film-as-built) (owyn-wkk.78) and a [second batch](#the-second-batch-as-built). What
-the [catalogue](#catalogue) has beyond those is still a proposal.
+(owyn-wkk.8), [silent film](#silent-film-as-built) (owyn-wkk.78) and a [second batch](#the-second-batch-as-built): comic,
+charcoal, watercolour, Matrix, state portrait, ink and wash, pop art, VHS and pixel art. The rest of the
+[catalogue](#catalogue) (owyn-wkk.90 to .96) is still a proposal, waiting for Owyn's picks.
 
 ## What is built
 
@@ -121,6 +122,29 @@ None keeps frame history. [Cost and parity](#cost-and-parity-of-the-second-batch
   the noise still with reduced motion.
 - **Pixel art** ([`pixel.ts`](../../src/styles/pixel.ts), owyn-wkk.89): blocks on a screen grid, half the size on the face and a
   quarter at the eyes and mouth, six levels a channel with ordered dithering.
+
+### Cost and parity of the second batch
+
+Measured 2026-12-31 in Chrome on the development Mac's GPU (`scripts/check-style.ts <server> <dir> cost flicker`,
+`scripts/check-webgpu.ts <server> <dir> looks`). Cost: ms of a style's passes on low / mid / high; phone is 390x844 at
+1.5x, desktop 1440x900 at 2x. No phone has been measured (owyn-55k). Parity: mean difference between WebGL and WebGPU
+in levels (0-255), Rembrandt corner, high tier, clay. Steadiness: change from frame to frame as a share of the plain
+picture's, Rembrandt corner / royal portrait (target at most 1.5), with reduced motion.
+
+| Style | phone, WebGL | phone, WebGPU | desktop, WebGL | desktop, WebGPU | Parity | Steadiness |
+| --- | --- | --- | --- | --- | --- | --- |
+| `comic` | 0.4 / 0.5 / 0.5 | 2.0 / 2.3 / 2.9 | 2.2 / 2.4 / 2.4 | 2.3 / 2.8 / 2.3 | 0.48 | 0.34 / 0.31 |
+| `sketch` | 0.4 / 0.5 / 0.6 | 2.7 / 2.6 / 3.4 | 1.9 / 2.3 / 2.5 | 2.4 / 2.2 / 2.3 | 0.60 | 0.27 / 0.42 |
+| `watercolour` | 0.6 / 1.9 / 2.9 | 0.8 / 1.4 / 4.3 | 2.7 / 5.9 / 8.6 | 2.9 / 3.9 / 11.0 | 0.32 | 0.13 / 0.17 |
+| `matrix` | 0.3 / 0.3 / 0.3 | 0.4 / 0.4 / 0.3 | 2.0 / 2.0 / 1.9 | 2.5 / 3.0 / 2.5 | 0.34 | 0.09 / 0.16 |
+| `portrait` | 0.7 / 2.0 / 2.9 | 0.8 / 1.4 / 4.6 | 2.9 / 6.2 / 8.9 | 3.4 / 5.4 / 12.1 | 0.40 | 0.15 / 0.28 |
+| `ink` | 0.5 / 0.6 / 0.7 | 0.9 / 0.9 / 1.1 | 2.2 / 2.6 / 3.4 | 2.7 / 4.7 / 3.4 | 0.43 | 0.19 / 0.24 |
+| `popart` | 0.4 / 0.5 / 0.5 | 0.5 / 0.6 / 0.6 | 2.4 / 2.6 / 3.4 | 2.8 / 4.3 / 3.1 | 0.56 | 0.56 / 0.44 |
+| `vhs` | 0.3 / 0.3 / 0.3 | 0.4 / 0.4 / 0.4 | 2.0 / 2.2 / 2.8 | 2.9 / 3.7 / 2.6 | 0.51 | 0.17 / 0.38 |
+| `pixel` | 0.3 / 0.3 / 0.3 | 0.3 / 0.3 / 0.3 | 1.5 / 1.5 / 2.0 | 2.3 / 2.8 / 1.6 | 0.98 | 0.16 / 0.50 |
+
+Watercolour and state portrait run the oil filter, so on a large screen's high tier they are over the 6 ms target, as
+brushwork is; the guard's lite step brings them to 3-4 ms.
 
 ## Catalogue
 
@@ -289,15 +313,22 @@ the room and outfit fades (owyn-dp4). Room changes keep the fade's order: room o
 Matched on the whole utterance by the server, as in [voice-commands.md](voice-commands.md). `rembrandt` alone stays the
 room.
 
-| Say | Does |
+| Say (examples; the whole list is `config/styles.json`) | Does |
 | --- | --- |
 | "paint me like Rembrandt", "oil painting" | `oil` |
-| "make it a comic", "cartoon style" | `comic` |
+| "old master style" | `oldmaster` |
 | "black and white film", "silent movie" | `silent` |
+| "make it a comic", "cartoon style" | `comic` |
 | "sketch me", "charcoal drawing" | `sketch` |
 | "paint me in watercolour" | `watercolour` |
-| "next style", "another style" | the next available on this device |
-| "normal style", "no style", "stop painting" | style off, for the room too |
+| "enter the matrix", "take the red pill" | `matrix` |
+| "state portrait", "court painting" | `portrait` |
+| "ink and wash" | `ink` |
+| "pop art" | `popart` |
+| "make it vhs", "old tv" | `vhs` |
+| "pixel art" | `pixel` |
+| "next style", "another style" | the next in the registry |
+| "normal style", "no style", "take the blue pill" | style off, for the room too |
 | "back to normal" | as today, and back to the room's default style |
 
 - The change is `{style: id}` in `ui.command scene`; the page reports the style in the `scene` message (both additive, so
