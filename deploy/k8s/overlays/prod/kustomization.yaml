@@ -24,9 +24,9 @@ configMapGenerator:
   name: owyn-persona
   namespace: owyn-ai
 images:
-- digest: sha256:39b28525f9a717f7cc54cfd84e9357e50f5897582e5522677f4e076a45d2cd68
+- digest: sha256:804e780a9287a1f268c0be55ecd893d031e9fbd0ba022d8be61b75ab940455de
   name: ghcr.io/owynrichen/owyn.ai
-  newTag: "88d21c8"
+  newTag: "5875fac"
 - digest: sha256:034a54dcfd4799146f14708cfe076e714fa5fe0811f1c69762dbc1b780a71f59
   name: ghcr.io/owynrichen/owyn.ai-pocket-tts
   newTag: 2d8ed67
