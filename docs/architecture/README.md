@@ -19,10 +19,11 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-31 |
-| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2026-12-31 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2027-01-01 |
 | [voice-commands.md](voice-commands.md) | Fun settings changeable by voice, their limits and reset; what "help" says and shows | 2026-12-31 |
 | [style-shaders.md](style-shaders.md) | Painterly and other styles over the picture: what is built, catalogue, post stack, tiers, voice, phases | 2026-12-31 |
-| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2026-12-31 |
+| [performance.md](performance.md) | Frame time, CPU, memory and start per tier and renderer: how to measure (`npm run perf`), budgets, what is left, the phone readout | 2027-01-01 |
+| [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2027-01-01 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2026-12-30 |
 | [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2026-12-31 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching, turning vision off | 2026-12-30 |

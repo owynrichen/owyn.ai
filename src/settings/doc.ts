@@ -19,7 +19,7 @@ export function settingsMarkdown(): string {
   const out = [
     '# Client settings',
     '',
-    'Last reviewed: 2026-12-31',
+    'Last reviewed: 2027-01-01',
     '',
     '<!-- generated from src/settings/registry.ts by `npx tsx scripts/settings-doc.ts`; do not edit by hand -->',
     '',

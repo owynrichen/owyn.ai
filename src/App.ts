@@ -1210,6 +1210,14 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   for (const k of ['attractdwell', 'attractcool', 'attracttrackcool', 'attractleave', 'attractminw', 'attractmaxw', 'attractwait', 'attractnudge']) store.on(k, applyAttractTuning);
   if (debug) Object.assign(window, { __owynAttract: attract });
 
+  let perfShown: Promise<{ remove(): void }> | null = null;
+  const syncPerf = () => {
+    if (store.bool('perf') === true) perfShown ??= import('./perf-overlay').then((m) => m.showPerf({ stats: avatar.stats, device: () => `${navigator.userAgent}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}` }));
+    else if (perfShown) void perfShown.then((p) => p.remove()), (perfShown = null);
+  };
+  store.on('perf', syncPerf);
+  syncPerf();
+
   // gaze follows the pointer, then returns to the viewer (eye contact) after a pause
   let gazeTimer = 0;
   window.addEventListener('pointermove', (e) => {

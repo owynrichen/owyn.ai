@@ -1,0 +1,5 @@
+{
+  "low": { "p95": 33.4, "cpu": 12, "drawCalls": 80, "triangles": 250000, "gpuMB": 250, "heapMB": 250, "loadMB": 12, "shownMs": 8000 },
+  "mid": { "p95": 22, "cpu": 8, "drawCalls": 120, "triangles": 700000, "gpuMB": 400, "heapMB": 300, "loadMB": 12, "shownMs": 6000 },
+  "high": { "p95": 16.7, "cpu": 7, "drawCalls": 160, "triangles": 1500000, "gpuMB": 600, "heapMB": 350, "loadMB": 14, "shownMs": 5000 }
+}

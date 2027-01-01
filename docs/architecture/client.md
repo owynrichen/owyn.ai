@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -1143,6 +1143,8 @@ Measured in headless Chrome over a 20 Mbit/s proxy, `?camera=1` (2026-12-27):
 After a deploy with a changed `head.glb`, the next visit fetched only the new head and the new script (3.1 MB).
 
 ## Debug and privacy
+
+Cost per tier, budgets, `npm run perf` and the `?perf=1` readout (`src/perf-overlay.ts`): [performance](performance.md).
 
 All parameters below are settings ([settings.md](settings.md)): also saved per device from the menu.
 

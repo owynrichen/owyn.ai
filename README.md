@@ -100,6 +100,7 @@ environment.
 
 ```bash
 npm run typecheck
+npm run perf           # frame time, memory and start per tier and renderer (docs/architecture/performance.md)
 npm run review:index   # one page of everything waiting for Owyn's review, written to the art share (review/index.html)
 npm run overlay         # a head over Owyn's own videos: page for him on the art share, gaps in mm (docs/architecture/lipsync-spec.md 5.3)
 npm run overlay:states  # each expression of his beside the head making it (private: share only)
