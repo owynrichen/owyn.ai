@@ -363,6 +363,45 @@ within noise. The other flagged metrics are on hair and lids, which are identica
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
+## head-owyn-g1 and g1-full: the shape of the GNM fit (2027-01-01)
+
+Candidates, not live (owyn-9ah.179). b20's mesh, rig, hair, beard, eyes, teeth and 99 keys, laid on [Google GNM's fit to his photos](research-google-gnm.md).
+
+| Part | g1 | g1-full |
+|---|---|---|
+| forehead, brows, lids, sockets, nose, cheeks, sides of the jaw | GNM | GNM |
+| lips, chin, front of the jaw | b20's shape, 3 mm (mouth) and 4 mm (chin) lower | GNM |
+| ears, skull, back of the neck, throat and neck edge | b20, unmoved | b20, unmoved |
+| distance to GNM where it is used, median | 0.05 mm or less | 0.02-0.04 mm (90 %: 0.07; tip of the nose 0.13, wings 0.24) |
+
+- **Why mouth and chin go down:** the same landmarks traced through all his photos put the mouth's line about 2.3 mm and the chin 4.5 mm further from his eyes than b20 has them.
+- **Size:** 57.601 mm between the eyeballs as in b20 (`eyesMm`), which matches both scans within 0.5 mm. So body, clothes, hats and glasses stay as they are.
+- **Mouth width:** b20's is his; GNM's is about 4.4 mm too wide, so g1-full's is too.
+- **Keys** are b20's movements, turned with the surface; blinks (and in g1-full the keys that close the lips) are bent so that they still end in contact.
+- **Skin** (`tools/gnm/skin.py`): b20's image shifted by up to 2.7 mm to where his photos have each mark, drawn through the fit's cameras; brows came down about 1 mm. The painted
+  shadow in the folds of the lids is lightened, because these lids show more of it.
+
+**Against him** (lower is closer):
+
+| | b20 | g1 | g1-full |
+|---|---|---|---|
+| landmarks at rest, his eight photos with a findable face through the fit's cameras, mean error over the eyes' distance (raw GNM 0.042, seven photos) | 0.045 | 0.040 | 0.043 |
+| smiles and grins, nine moments, mm | 3.2 | 2.4 | 3.0 |
+| pucker, curled lips, fish face, six moments, mm | 1.6 | 1.6 | 2.2 |
+| ch, ah, oo in the reading, one moment each, mm | 0.8 | 1.3 | 1.3 |
+| all 37 moments of the States view, mm | 1.81 | 1.61 | 1.82 |
+
+The differences are small: the photos' error bar is about as large as what g1 gains at rest.
+
+**Checks:** g1 52 of 54 pass, g1-full 51, none that fails blocks. Both: `skin.bakedShade` (1.31 and 1.30, limit 1.25; b20 1.13) and `hair.scalpGap` (as b20); g1-full also `beard.outline` (0.29, limit 0.3).
+Lip-sync as b20 (closures 100 %, f/v 95.5 %, ch/sh 95.2 %); g1-full shows 1 mm more upper teeth on f/v and its lips are less even (asymmetry 3.1 %, b20 1.0). Less hair gets into the open mouth
+than on b20 (2.7 mm, g1-full 1.2; b20 3.4). Neck join, wardrobe and poses pass. 99 keys, 4.52 and 4.56 MB, sha256 `89a470259245` and `49760cb39869`.
+
+**His nose changes most:** 1.5-2.9 mm further out than b20's along the whole ridge, and the ridge is mostly 1-2 mm wider.
+
+**Build** (`S` = the share): `tools/gnm/marks.py` (landmarks on both clays and on him) → `tools/gnm/wrap.py fit $S` → `head_g1_build.py` in an empty Blender file, once per head → `tools/gnm/skin.py $S <head>` and the
+Blender build again → `art-glb.mjs fix`, optimise and the texture step as b20, with `strandSeed=11 eyeLines=1 lidShade=0.4 delight=0.4 eyesMm=57.601` and `lips=2` (g1) or `1.6` (g1-full).
+
 ## head-owyn-b20: keys that reach as far as his again (2026-12-31)
 
 b19 with `tools/blender/reach_keys.py` (owyn-9ah.155); the live head, no waivers. The face at rest, skin and every key not named here are b19's. b19's thinner lips had cost some faces their

@@ -1,8 +1,9 @@
 # Google GNM: what it is and whether it helps the face
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
-Research for owyn-9ah.125, then [tried on the art PC](#the-experiment-2026-12-31) on 2026-12-31 (owyn-9ah.171). Nothing from GNM is in the head or the site.
+Research for owyn-9ah.125, then [tried on the art PC](#the-experiment-2026-12-31) on 2026-12-31 (owyn-9ah.171). Nothing from GNM is in the live head or the site;
+since 2027-01-01 two candidates take their resting shape from it, because Owyn found its fit more like him: [g1 and g1-full](pipeline.md#head-owyn-g1-and-g1-full-the-shape-of-the-gnm-fit-2027-01-01).
 
 ## Verdict
 
@@ -209,6 +210,17 @@ At the widest grin (0:17.87) the corners go 6.1 mm out and 1.5 up (MediaPipe 4.6
   but on "really", "rather" and "read" GNM has them 1 mm *back*. The [phone's depth](../architecture/lipsync-spec.md) has them about 5 mm forward on r, in another take. So it isn't a visemes target; the side
   camera of session 3 is still needed.
 
+
+### Two profiles more (2027-01-01)
+
+Job `photos-sides`: the nine photos plus two profiles the detector can't read (face boxes from the selfie segmenter). Within 0.2-0.5 mm of the fit above; the profiles put the tip of the nose
+0.3 mm further out still. A third, seen from behind his ear, made the fit worse (3.55 px against 3.18) and is left out. The candidates use this fit.
+
+### If our head had GNM's own mesh
+
+Not done: our mesh laid on GNM comes within 0.02-0.04 mm of it (median), so its mesh would add no likeness. It would cost a new neck join, hair, beard and brows bound again, all 99 keys moved over and
+retuned, a new skin image layout, new places for hats and glasses, and the client's maps that count on our vertices (wrinkles, strands, lip border, smoke anchors).
+`tools/gnm/rawhead.py` makes such a head for looking at only (`head-owyn-gnm`).
 
 ### How it joins head v2
 

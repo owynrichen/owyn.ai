@@ -48,7 +48,7 @@ const EXPR = `noseFlareLeft noseFlareRight lipBite lipRollUpper lipRollLower lip
 mouthSmirkLeft mouthSmirkRight corrSmileJawLeft corrSmileJawRight corrSmileShutLeft corrSmileShutRight`.split(/\s+/);
 // also drop an asset-id prefix on mesh data names (head-owyn-a2-head -> head): datablocks are prefixed in Blender.
 // An id may end in the option it shows (head-owyn-b18-eyes)
-const strip = (n) => n.replace(/\.\d{3}$/, '').replace(/^head-owyn-[a-z0-9]+-(?:(?:eyes|brows|lips|iris|all|tip)-)?/, '');
+const strip = (n) => n.replace(/\.\d{3}$/, '').replace(/^head-owyn-[a-z0-9]+-(?:(?:eyes|brows|lips|iris|all|tip|full)-)?/, '');
 
 const [cmd, file, out, sceneName] = process.argv.slice(2);
 const doc = await io.read(cmd === 'room' ? path.join(file, 'room.raw.glb') : file);

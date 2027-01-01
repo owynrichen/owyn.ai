@@ -4,7 +4,7 @@ type Attr = { getX(i: number): number; getY(i: number): number };
 type Pos = Attr & { getZ(i: number): number };
 
 /** The point showing texture place `uv`. The mouth's lining shares texels with the skin, so of several it is the one nearest `near`; null if none is within `reach` (m). */
-export function placeOf(uv: [number, number], near: number[], pos: Pos, tex: Attr, index: { count: number; getX(i: number): number }, reach = 0.006): number[] | null {
+export function placeOf(uv: [number, number], near: number[], pos: Pos, tex: Attr, index: { count: number; getX(i: number): number }, reach = 0.012): number[] | null {
   let best: number[] | null = null, d = reach;
   for (let t = 0; t < index.count; t += 3) {
     const i = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];

@@ -1044,3 +1044,9 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
   and no way to share it. The picture is the same (mean 0.01-0.04 of 255).
 - **Long hair and painted styles stay as they look.** Half the strands or segments (62 to 44 ms, desktop high) and a smaller oil filter (2-3 ms of 48) both change the
   picture; they are Owyn's to choose, not a default.
+
+## 2027-01-01: GNM's shape on our own mesh (owyn-9ah.179)
+
+- **Owyn found GNM's fit more like him than b20,** so it becomes the resting shape of two candidates, against the advice of 2026-12-31 to wait for head v2. Lips and movement still don't come from it in g1.
+- **Our mesh is laid on GNM, not replaced by it:** it follows to a few hundredths of a millimetre, and hair, beard, keys, skin image, neck and clothes carry over.
+- **The likeness suite's landmark error can't compare heads of different shape on turned photos:** it finds each head's pose anew (up to 7 degrees apart here). Compare them through one set of cameras.

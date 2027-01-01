@@ -48,8 +48,8 @@ const upperV = front.filter((i) => jawKey[i * 3 + 1]! > 0.3 * jawMin);
 const lowerV = front.filter((i) => jawKey[i * 3 + 1]! < 0.4 * jawMin);
 const gapOf = (a: number, b: number) => Math.hypot(...[0, 1, 2].map((c) => base[a * 3 + c]! - base[b * 3 + c]!));
 const seam = upperV.filter((i) => lowerV.some((j) => gapOf(i, j) < 0.0013));
-const half = Math.max(...seam.map((i) => Math.abs(base[i * 3]!)));
-const corners = seam.filter((i) => Math.abs(base[i * 3]!) > half - 0.003);
+const ends = [Math.min, Math.max].map((f) => f(...seam.map((i) => base[i * 3]!))); // (a mouth may sit off the middle)
+const corners = seam.filter((i) => ends.some((x) => Math.abs(base[i * 3]! - x) < 0.003));
 
 // midline of the lips and the front teeth, for the gap and what shows between them
 const lm = await loadLandmarks(file);

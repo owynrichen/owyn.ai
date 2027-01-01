@@ -6,6 +6,7 @@
 // --clips: a folder run.ts wrote a player to; its clips open in the same page, at the moment each picture is from.
 // --measure: no pictures: his landmarks and each head's at rest, at the same poses, for tools/likeness/eyes.py (~/.cache/owyn-ai/overlay/eyes.json).
 // Photos where he is turned take their pose from tools/likeness/nose.py once it has run (not with --measure, which nose.py starts from).
+// --poses: lens and pose of photos from this file (tools/gnm/rawhead.py poses), the same for every head; it may add photos no face is found in.
 // --only: these states again, the rest of the page stays. --clay: no skin pictures.
 // PRIVACY: his pictures and ours in his skin go to the share only; working files to a private folder, deleted at the end. An agent reads the
 // printed numbers and may open *-clay.webp, nothing else. MediaPipe sees his frames and clay, not our skin.
@@ -13,6 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { eyeLookMorphs } from '../../src/gaze.ts';
+import { CACHE as FIT } from '../lipsync/response.ts';
 import { reviewDir } from '../rating/share.ts';
 import type { Take as Capture } from '../mirror/script.ts';
 import { finish, gazeOf, type Gaze, type Weights } from './drive.ts';
@@ -39,7 +41,7 @@ type Solved = { fy: number; poses: Pose[] };
 type Source = {
   id: string; title: string; video: string; w: number; h: number; lm: Face[]; bs: Array<Record<string, number> | null>;
   /** video frame of each step; photos have one */
-  src: number[]; words: Array<[string, number, number]>; rest: number[]; mm: Array<Measures | null>;
+  src: number[]; words: Array<[string, number, number]>; sounds: Array<[string, number, number]>; rest: number[]; mm: Array<Measures | null>;
   /** a photo's turn as its landmarks alone have it: what its title has always said */
   yaw?: number;
   solved: (head: string) => Solved; model: (head: string) => Array<number[] | null>;
@@ -61,9 +63,10 @@ function clip(id: string, title: string, video: string, capture?: Capture): Sour
   const quiet = capture ? src.flatMap((_, k) => (lm[k] && capture.neutral.some(([a, b]) => k / FPS >= a && k / FPS <= b) ? [k] : [])) : restFrames(bs);
   const all = lifted(lm, own.poses, { fy: own.fy, w: t.w, h: t.h }, depths(model(names.at(-1)!)));
   const mm = movement(all, medianFace(present(quiet.map((k) => all[k]!))));
-  const said = `${KEEP}/${id}.json`;
-  const words = existsSync(said) ? json<{ tiers: { words: { entries: Array<[number, number, string]> } } }>(said).tiers.words.entries.map(([a, b, w]): [string, number, number] => [w, a, b]) : [];
-  return { id, title, video, w: t.w, h: t.h, lm, bs, src, words, rest: quiet, mm, solved, model };
+  const said = id === 'reading' ? `${FIT}/script.json` : `${KEEP}/${id}.json`;
+  const tiers = existsSync(said) ? json<{ tiers: Record<'words' | 'phones', { entries: Array<[number, number, string]> }> }>(said).tiers : null;
+  const [words, sounds] = (['words', 'phones'] as const).map((k) => (tiers?.[k]?.entries ?? []).map(([a, b, w]): [string, number, number] => [w, a, b])) as [Source['words'], Source['sounds']];
+  return { id, title, video, w: t.w, h: t.h, lm, bs, src, words, sounds, rest: quiet, mm, solved, model };
 }
 
 /** his photos, each through its own lens; `model` = our head's landmarks, as found for the reading */
@@ -71,22 +74,23 @@ function photos(work: string, like0: Source): Source[] {
   const f = join(work, 'photos.json');
   face('photos', join(share, 'Head/jpg'), f);
   // tools/likeness/nose.py puts the photos where he is turned better in place
-  const settled = !measuring && existsSync(`${KEEP}/nose-poses.json`) ? json<Record<string, Pose & { fy: number }>>(`${KEEP}/nose-poses.json`) : {};
+  const placed = opt('poses') || `${KEEP}/nose-poses.json`;
+  const settled = !measuring && existsSync(placed) ? json<Record<string, Pose & { fy: number; lm?: Face }>>(placed) : {};
   type Photo = { file: string; w: number; h: number; focal: number; lm: Face; bs: Record<string, number> | null };
-  return json<Photo[]>(f).filter((p) => p.lm).map((p, i): Source => {
+  return json<Photo[]>(f).map((p) => ({ ...p, lm: p.lm ?? settled[basename(p.file)]?.lm ?? null })).filter((p) => p.lm).map((p, i): Source => {
     const seen = new Map<string, Solved>();
     let yaw: number | undefined;
     const solved = (h: string) => {
       if (!seen.has(h)) {
         face('solve', save(join(work, 'solve-in.json'), { w: p.w, h: p.h, model: like0.model(h), lm: [p.lm], focal: p.focal }), join(work, 'solve.json'));
         const first = json<Solved>(join(work, 'solve.json'));
-        yaw ??= yawOf(first.poses[0]!.R);
         const own = settled[basename(p.file)];
+        yaw ??= yawOf((own?.lm ? own : first.poses[0]!).R);
         seen.set(h, own ? { fy: own.fy, poses: [own] } : first);
       }
       return seen.get(h)!;
     };
-    return { id: `photo-${i}`, title: 'Photo', video: p.file, w: p.w, h: p.h, lm: [p.lm], bs: [p.bs], src: [0], words: [], rest: [0], mm: [null], solved, model: like0.model, get yaw() { solved(names.at(-1)!); return yaw; } };
+    return { id: `photo-${i}`, title: 'Photo', video: p.file, w: p.w, h: p.h, lm: [p.lm], bs: [p.bs], src: [0], words: [], sounds: [], rest: [0], mm: [null], solved, model: like0.model, get yaw() { solved(names.at(-1)!); return yaw; } };
   });
 }
 
@@ -128,6 +132,12 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
       if (calm !== undefined) add(s, c, calm, c.title);
       continue;
     }
+    if (s.sounds) {
+      // the longest one, in its middle
+      const said = c.id === 'reading' ? c.sounds.filter(([p, a, b]) => s.sounds!.includes(p.replace(/\d/, '')) && c.mm[Math.round(((a + b) / 2) * FPS)]).sort((x, y) => y[2] - y[1] - (x[2] - x[1]))[0] : undefined;
+      if (said) add(s, c, Math.round(((said[1] + said[2]) / 2) * FPS), c.title);
+      continue;
+    }
     const held = c.id === 'capture' && s.item && capture ? capture.segments.filter((x) => x.id === s.item) : [];
     if (held.length) {
       const seg = held.find((x) => !x.quick) ?? held[0]!;
@@ -149,14 +159,14 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
     const s = p.solved(names.at(-1)!);
     const m = lifted(p.lm, s.poses, { fy: s.fy, w: p.w, h: p.h }, depths(p.model(names.at(-1)!)))[0];
     const yaw = turned(p);
-    const id = m ? stateOfPhoto(m, rest) : 'rest';
+    const id = m && p.bs[0] ? stateOfPhoto(m, rest) : 'rest';
     console.log(`${p.id}: turned ${yaw.toFixed(0)} deg, ${id}`);
     return { p, yaw, id };
   });
   const angle = (yaw: number) => (Math.abs(yaw) < 12 ? 'from the front' : `turned ${Math.abs(yaw).toFixed(0)}° to your ${yaw > 0 ? 'left' : 'right'}`);
   for (const { p, yaw, id } of found.sort((a, b) => Math.abs(a.yaw) - Math.abs(b.yaw))) {
     add(byId(id), p, 0, `Photo, ${angle(yaw)}`);
-    if (p.bs[0]!.eyeBlinkLeft! < 0.5) add(byId('eyes'), p, 0, `Photo, ${angle(yaw)}`);
+    if (p.bs[0] && p.bs[0].eyeBlinkLeft! < 0.5) add(byId('eyes'), p, 0, `Photo, ${angle(yaw)}`);
     if (Math.abs(yaw) > 30) add(byId('nose'), p, 0, `Photo, ${angle(yaw)}`);
   }
   return jobs;

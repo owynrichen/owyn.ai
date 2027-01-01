@@ -313,7 +313,7 @@ function atUv(uv: Record<string, [number, number]>, near: Record<string, number[
   const world = head.matrixWorld, inv = world.clone().invert();
   const scale = new THREE.Vector3().setFromMatrixScale(world).x;
   return Object.fromEntries(Object.entries(near).map(([i, p]) => {
-    const q = uv[i] && placeOf(uv[i], new THREE.Vector3(...(p as [number, number, number])).applyMatrix4(inv).toArray(), g.getAttribute('position') as THREE.BufferAttribute, tex, g.index!, 0.006 / scale);
+    const q = uv[i] && placeOf(uv[i], new THREE.Vector3(...(p as [number, number, number])).applyMatrix4(inv).toArray(), g.getAttribute('position') as THREE.BufferAttribute, tex, g.index!, 0.012 / scale);
     return [i, q ? new THREE.Vector3(...(q as [number, number, number])).applyMatrix4(world).toArray() : p];
   }));
 }

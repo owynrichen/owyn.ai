@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -683,12 +683,13 @@ value for. Rest is where the take says he is neutral. Its sentences need `captur
 **One moment** instead of a whole clip: `--at 17.87,20.3` prints his movement beside ours and the weights we play, in about two minutes, and writes nothing to the
 share. `--stills <private folder>` adds close-ups of mouth and eyes from the front and at 35°, clay and skin (`--clay`: clay only, which is all agents open).
 
-**Face by face: the States view** (`npm run overlay:states -- --heads b16,b17 --clips <player folder>`, `tools/overlay/states-run.ts`). 33 states (rest, eyes close up, the nose close up in photos turned over 30 degrees, smiles,
+**Face by face: the States view** (`npm run overlay:states -- --heads b16,b17 --clips <player folder>`, `tools/overlay/states-run.ts`). 38 states (rest, eyes close up, the nose close up in photos turned over 30 degrees, smiles,
 smirks, brows, lids, lips, cheeks, jaw), each with his own picture beside our heads, side by side or under a wipe or fade, skin or clay. In the capture his label says when; elsewhere
 the frame with the most of that movement counts, if it is enough (`score`, `min` in `tools/overlay/states.ts`); his nine photos with a detectable face are sorted by lips and corners. Head pose and
 lens are the overlay's, for a photo from its EXIF. Our keys are tried at seven strengths (and six jaw openings in open smiles) and the one whose landmarks come closest is shown, so
 "as far as it goes" means the key is too small. Where the front view can't tell (puffed cheeks, jaw forward) the key is full on. Pages: `review/<head>-states/`, with the clips of
-the player in the same page. `--like b17` lends a new candidate b17's lens and poses. `--measure` draws nothing and keeps both faces at rest for
+the player in the same page. `--like b17` lends a new candidate b17's lens and poses. Five sounds of the reading (p/b/m, f/v, ch/sh, ah, oo) are shown as well, each at
+its longest. `--poses <file>` gives every head the same lens and pose in the photos (`tools/gnm/rawhead.py poses`), profiles included. `--measure` draws nothing and keeps both faces at rest for
 `tools/likeness/eyes.py` ([his eyes, measured](../art/face-capture-plan.md#his-eyes-measured)). Agents open the `*-clay.webp` files only.
 
 **Resting shape:** `tools/overlay/shape.py` measures eyes, brows, nose and lips at rest on his videos and on the head, and times his blinks. Results:

@@ -5,13 +5,15 @@ import { MEASURES, type Measure, type Measures } from './measure.ts';
 
 export type Zoom = 'face' | 'mouth' | 'eyes';
 export type State = {
-  id: string; label: string; group: 'Smiles' | 'Brows' | 'Eyes' | 'Lips' | 'Cheeks and nose' | 'Jaw' | 'At rest'; zoom: Zoom;
+  id: string; label: string; group: 'Sounds' | 'Smiles' | 'Brows' | 'Eyes' | 'Lips' | 'Cheeks and nose' | 'Jaw' | 'At rest'; zoom: Zoom;
   /** our head's keys, full on; `old`: for a head without them. The jaw is fitted on its own where the lips may part */
   keys: string[]; old?: string[]; jaw?: boolean;
   /** what it moves, and so what strength is matched on; empty: the front view can't tell, so it is shown full on */
   moves: Measure[];
   /** its name in the mirror-mode capture (tools/mirror/script.ts): there his label decides, not `score` */
   item?: string;
+  /** found where he says one of these in the reading (ARPAbet, no stress) */
+  sounds?: string[];
   /** how much a frame is this face, from his movement (mm); under `min` it isn't. Without it only labelled takes count */
   score?: (m: Measures) => number; min?: number;
   /** pictures of the eyes or nose only, larger; the nose from photos where he is turned */
@@ -54,6 +56,11 @@ export const STATES: State[] = [
   { id: 'nostrils', label: 'Nostrils flared', group: 'Cheeks and nose', zoom: 'face', keys: both('noseFlare'), old: [], moves: [], item: 'nostrils' },
   { id: 'sneer-left', label: 'Sneer, your left', group: 'Cheeks and nose', zoom: 'face', keys: ['noseSneerLeft'], moves: [], item: 'sneer-left' },
   { id: 'sneer-right', label: 'Sneer, your right', group: 'Cheeks and nose', zoom: 'face', keys: ['noseSneerRight'], moves: [], item: 'sneer-right' },
+  { id: 'sound-pp', label: 'p, b, m', group: 'Sounds', zoom: 'mouth', keys: ['viseme_PP'], moves: [], sounds: ['P', 'B', 'M'] },
+  { id: 'sound-ff', label: 'f, v', group: 'Sounds', zoom: 'mouth', keys: ['viseme_FF'], moves: [], sounds: ['F', 'V'] },
+  { id: 'sound-ch', label: 'ch, sh', group: 'Sounds', zoom: 'mouth', keys: ['viseme_CH'], moves: ['width', 'lipGap'], sounds: ['CH', 'SH', 'JH', 'ZH'] },
+  { id: 'sound-aa', label: 'ah', group: 'Sounds', zoom: 'mouth', keys: ['viseme_aa'], moves: ['lipGap', 'chin'], sounds: ['AA', 'AH'] },
+  { id: 'sound-ou', label: 'oo, w', group: 'Sounds', zoom: 'mouth', keys: ['viseme_U'], moves: ['width', 'lipGap'], sounds: ['UW', 'W'] },
   { id: 'jaw-open', label: 'Mouth at its most open', group: 'Jaw', zoom: 'mouth', keys: ['jawOpen'], moves: ['chin', 'lipGap', 'lowerLip'], score: (m) => m.lipGap - 0.4 * Math.abs(smile(m)), min: 7 },
   { id: 'jaw-left', label: 'Jaw to your left', group: 'Jaw', zoom: 'face', keys: ['jawLeft'], moves: [], item: 'jaw-left' },
   { id: 'jaw-right', label: 'Jaw to your right', group: 'Jaw', zoom: 'face', keys: ['jawRight'], moves: [], item: 'jaw-right' },
