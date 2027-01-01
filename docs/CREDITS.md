@@ -145,6 +145,7 @@ Not shipped. The Spec Kit templates and Beads agent files in the repo are MIT ([
 | [pyooz](https://pypi.org/project/pyooz/) | GPL-3.0 | Unpacking Live Link Face depth, on the Mac only; nothing of it ships |
 | [CMU ARCTIC](http://festvox.org/cmu_arctic/) prompts (Carnegie Mellon University) | Free for any use; sentences from out-of-copyright books | The [reading](art/face-capture-plan.md#the-reading) for lip-sync |
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | GPL-3.0 | Installed on the art PC; checked before GPU jobs |
+| [GNM](https://github.com/google/GNM) head model, landmark, regression and fitting models and code (Copyright Google LLC) | Apache-2.0 | Measuring Owyn's face on the art PC ([experiment](art/research-google-gnm.md)); nothing of it ships |
 | [MediaPipe](https://github.com/google-ai-edge/mediapipe) Face Landmarker and [Selfie Multiclass](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Selfie-Multiclass) segmenter | Apache-2.0 | Likeness, hair and video measurements |
 | [LPIPS](https://github.com/richzhang/PerceptualSimilarity) (BSD-2-Clause), [DISTS](https://github.com/dingkeyan93/DISTS) (MIT), [Optuna](https://optuna.org) (MIT) | As listed | Realism scores and tuning |
 | [Montreal Forced Aligner](https://montreal-forced-aligner.readthedocs.io) | MIT; `english_us_arpa` models CC BY 4.0 | Lip-sync ground truth and clip timing |
@@ -228,7 +229,5 @@ Looked at or read while building. No pixels, files or code from these are in the
 - **Researched, not used:** MetaHuman Animator (Epic Games): the [Unreal Engine EULA](https://www.unrealengine.com/eula/unrealengine), its [change log](https://www.unrealengine.com/eula-change-log/unreal),
   the [MetaHuman licence page](https://www.metahuman.com/license) and [documentation](https://dev.epicgames.com/documentation/metahuman/metahuman-data-use), read and quoted in the
   [capture plan](art/face-capture-plan.md#the-licence-for-route-ii). Nothing of Epic's is in the head.
-- **Researched, not used:** [Google GNM](https://github.com/google/GNM) head model and fitting models (Google, Apache-2.0;
-  [research](art/research-google-gnm.md)).
 - **Evaluated:** [Humanoit](https://github.com/azakhary/humanoit) ([evaluation](art/humanoit-evaluation.md)). Other options
   compared and not used are named in the spec pages.

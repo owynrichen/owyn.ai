@@ -314,6 +314,7 @@ Checked 2026-12-31. All run offline on our machines. The art PC has an RTX 2070 
 | [OpenCV](https://opencv.org) ArUco and ChArUco | Apache-2.0 | Targets, lens calibration, scale, camera positions in C |
 | [trimesh](https://github.com/mikedh/trimesh) `nricp_amberg` | MIT | Starting point for the fit, next to our own `tools/blender/head_b1_wrap.py` |
 | Faceform Wrap | commercial (price not checked) | Only if our own fit misses its target |
+| [GNM](research-google-gnm.md) (Google) | Apache-2.0 | Guide for the shape at rest: 0.6 mm median on the clay from 19 photos. Not for lips or expressions |
 | FLAME and heads built on it | non-commercial | No |
 
 ### Stages
@@ -324,7 +325,8 @@ Checked 2026-12-31. All run offline on our machines. The art PC has an RTX 2070 
    Same day, so a bad pass can be repeated.
 3. **Reconstruct A.** Both cap passes and the sweep separately, then together. Scale from the strip with two cards; checked against the other markers, PD and calipers. Lens fixed from the board film if the solved one differs.
    `tools/capture/artpc.py` does all of it, about 24 minutes per pass. Skin under beard and moustache isn't visible:
-   the surface there is marked as unknown, not as skin.
+   the surface there is marked as unknown, not as skin. [GNM](research-google-gnm.md#how-it-joins-head-v2), fitted to the same photos, checks the result and suggests a shape where the
+   scan has holes. Where the scan is good it is ten times closer than GNM and wins.
 4. **Fit our mesh.** The head keeps its vertices, triangle order and UVs from b19; only positions move. So shape-key names, hair and beard roots, lip border, clothes and body joint keep working.
    Landmarks and dots first, then closest points with less and less stiffness. Eyeballs placed from the rim of the iris in several views and the PD (the face detector's iris points were 0.6-2.6 mm off: owyn-9ah.177); sockets and lids from D. The ring at the
    neck stays b19's, so the body still fits.

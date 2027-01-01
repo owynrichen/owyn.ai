@@ -1,14 +1,23 @@
 # Google GNM: what it is and whether it helps the face
 
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-31
 
-Research for owyn-9ah.125; nothing was run and no code changed. Owyn decides (review bead owyn-9ah.126).
+Research for owyn-9ah.125, then [tried on the art PC](#the-experiment-2026-12-31) on 2026-12-31 (owyn-9ah.171). Nothing from GNM is in the head or the site.
 
-## Recommendation
+## Verdict
 
-Change nothing in the head or the client now. Try one offline experiment: run GNM's tracker over his own videos as a
-**second measuring instrument** for the known mouth and brow gaps, next to MediaPipe. It doesn't give us a better face,
-lip-sync or skin by itself.
+**Keep it for head v2 as a check on the shape at rest and a filler for holes in the scan. Don't take lips, expressions or visemes from it.** Where the scan is good it has nothing to add: the
+[dry run](head-v2-dryrun.md) measured a made-up face to 0.05 mm, GNM's own shapes come no closer than 0.4.
+
+| Job | Verdict | Measured |
+| --- | --- | --- |
+| Shape of the face from photos, lens known | **Yes, as a second witness** | made-up face, 19 pictures: 0.6 mm median, lips and chin about 1. His photos: odd and even ones agree to 0.4 mm |
+| Filling holes in a scan, evening out a noisy one (identity prior) | **Yes, where the scan is worse than about 0.5 mm** | its shapes come within 0.4 mm of both scans and b19; fine scan errors of 2 mm shrink to 0.8 |
+| Guessing the jaw under the beard | Better than nothing | chin 1-3 mm off, jaw 3-4 |
+| Landmarks for laying our mesh on the scan | Yes | same points on every face, no clicking |
+| Lips at rest | No | its mouth is wider than his by some 3-7 mm, by either detector |
+| Expressions, visemes | **No** | seen from the front it repeats MediaPipe; how far lips come forward is its guess, 2-3 mm off where he moves 2-4 |
+| A new head from today's photos | No | no better than b19 against the scans; they disagree with each other by more |
 
 ## What it is
 
@@ -91,9 +100,124 @@ renaming would cover most of ARKit approximately. It gives no visemes, and the g
   so the fit partly shows the model's expectations; a linear average-based face tends to smooth away what is
   particular about him; untested around a beard; TensorFlow/JAX setup on the art PC; art PC time is shared.
 
-## The experiment, if approved
+## The experiment (2026-12-31)
 
-1. Art PC, after `npm run art:check-pc`: Python 3.12 environment, install GNM, cache the weights, block the network.
-2. Fit his reading and expressions videos; write parameters and numbers to the share.
-3. Compare with MediaPipe on the same frames and with our head's movement. Stop if it doesn't explain the known gaps
-   better than MediaPipe does.
+**Setup.** GNM at commit `aa3c115` on the art PC under `C:/Users/Owner/owyn-tools/gnm`, no admin rights, CPU only. TensorFlow 2.22.1 needs `numpy<2.5`. About 5 s per picture and
+landmark pass, then 3-10 minutes of fitting; 9.4 GB of memory. The tools are in `tools/gnm/`:
+
+| File | Does |
+| --- | --- |
+| `jobs.py` | writes the jobs: clay with known cameras, his photos, his videos. Face boxes come from landmarks we already had |
+| `fit.py`, `run.py` | one fit per job, on the art PC; landmarks and first guesses are kept for the next job |
+| `compare.py` | distance per area to a known face (`clay`), to scans and b19 (`his`), between fits (`each`), and GNM's shapes as a guide for a scan (`prior`) |
+| `moves.py` | movement against the phone's depth, and per word |
+| `states.py` | GNM in clay beside him and b19 in a States page; eye, mouth and nose sizes by one detector |
+
+**Privacy.** Nothing went online. In `fit.py` every connection from Python is refused; `run.py` also asked Windows every 2 seconds what the process had open, native code included: no
+connection in any run. That is a check, not a wall: a Windows Firewall rule would be one, and needs Owyn's admin rights. Parameters, meshes and pictures of him stay on the
+share (`source/gnm/`, `review/head-v2-gnm/`).
+
+### On a face we know
+
+The [dry run's](head-v2-capture.md#stages) clay: b19 bent by known amounts, with cap and dots, 19 pictures within 62 degrees. Median distance, face mm (60 between the eyeballs). "At best" is the
+closest GNM's shapes come when they see the whole surface, so it is the floor.
+
+| | average face | at best | lens known | lens guessed | cameras known too |
+| --- | --- | --- | --- | --- | --- |
+| forehead, brow | 1.0 / 0.5 | 0.3 | 0.3 / 0.4 | 0.3 | 0.3 |
+| nose: root / bridge / tip | 1.4 / 1.6 / 1.1 | 0.5 / 0.2 / 0.3 | 0.6 / 0.3 / 0.3 | 0.5 / 0.3 / 0.6 | 0.9 / 0.5 / 0.2 |
+| lids / sockets | 0.9 / 2.8 | 0.4 / 0.3 | 1.1 / 0.6 | 1.0 / 0.8 | 1.2 / 0.5 |
+| cheeks | 2.9 | 0.3 | 0.5 | 0.9 | 0.5 |
+| lips | 1.4 | 0.4 | 0.9 | 0.9 | 1.1 |
+| chin / jaw | 3.0 / 5.0 | 0.4 / 0.5 | 1.2 / 1.1 | 2.0 / 0.7 | 0.7 / 1.2 |
+| **whole face** | 1.5 | 0.4 | **0.6** | 0.7 | 0.7 |
+
+- **Six pictures are enough:** six at eye level gave 0.6 as well.
+- It found the changes we had made: nose tip 1.1 mm off in b19, 0.3 in the fit; chin 1.8 and 1.2.
+- **Measure the lens.** GNM guessed 28 % short here and 33 % long on his photos, which moved his nose 1-2 mm.
+- **It doesn't know size:** 3-4 % small here even with the cameras given, so scale comes from the markers.
+
+**As a guide for a scan** (`compare.py prior`; the truth given with errors added, or with the beard area hidden; median mm):
+
+| | whole face | nose tip | lips | chin | jaw |
+| --- | --- | --- | --- | --- | --- |
+| errors of 1 mm, about 2 cm from bump to bump | 0.6-0.7 | 0.3-0.4 | 1.1-1.2 | 0.9-1.0 | 1.0-1.4 |
+| errors of 2 mm, the same | 0.8 | 0.6-0.7 | 1.1-1.6 | 1.3 | 1.7-2.5 |
+| errors of 2 mm, over half the face | 1.6-2.0 | 3.4-6.0 | 3.4-4.8 | 4.5-9.4 | 6.5-11 |
+| beard area hidden | 0.5 | 0.3 | 0.7-1.0 | 1.2-2.6 | 3.3-4.3 |
+
+It removes bumps and fills holes; it can't correct a scan that is bent as a whole, and then makes things worse. So trust in the scan has to be set from the two passes' measured difference.
+
+### On him
+
+Nine of the 14 photos (the other five show no face to our detector), lens from the photo files. Median mm, and in brackets how far in front (+) of the reference:
+
+| | error bar (odd / even photos) | GNM to scan 1 | b19 to scan 1 | GNM to scan 2 | b19 to scan 2 | GNM to b19 |
+| --- | --- | --- | --- | --- | --- | --- |
+| nose: root | 0.7 | 0.5 (-0.1) | 0.5 (-0.3) | 1.4 (+1.1) | 0.9 (+0.7) | 1.3 (+1.3) |
+| nose: bridge | 0.8 | 0.9 (+0.6) | 0.7 (-1.1) | 1.5 (+1.4) | 1.0 (-0.5) | 2.3 (+2.2) |
+| nose: tip | 0.8 | 0.8 (+0.7) | 0.6 (-0.8) | 2.4 (+2.5) | 1.1 (+0.9) | 2.5 (+2.4) |
+| sockets | 0.3 | 1.0 (-0.4) | 0.5 (+0.1) | 0.7 (-0.1) | 0.5 (+0.1) | 0.7 (-0.2) |
+| cheeks | 0.2 | 0.5 (0.0) | 0.4 (+0.2) | 0.4 (+0.1) | 0.5 (+0.1) | 0.6 (+0.3) |
+| lips | 1.1 | 1.0 (-1.2) | 2.1 (-1.6) | 2.0 (+2.0) | 1.1 (+1.2) | 1.1 (+0.3) |
+| chin / jaw | 2.0 / 0.9 | 0.6 / 2.6 | 1.1 / 2.7 | 4.4 / 0.8 | 2.9 / 1.7 | 2.2 / 1.5 |
+| **whole face** | 0.4 | 0.9 | 0.8 | 0.8 | 0.9 | 1.0 |
+
+- **No better than b19 overall:** both are 0.8-0.9 mm from either scan. The scans are 0.9 mm from each other, and b19 was built from scan 1, so they can't name a winner.
+- **His nose, a new witness:** it stands 1.3 mm (root) to 2.4 mm (tip) further out than b19's, beyond the 0.8 mm error bar. The
+  [depth take](face-capture-plan.md#his-nose-measured) says 1.4 to 3.5 as well; scan 1 says 0.3-1.1, scan 2 disagrees at the tip and root. A photo with a known lens settles it in head v2, so b19 isn't changed for it.
+- **From the phone capture alone** (65 frontal frames): the same nose bridge and tip within 0.4 mm, but root 1.2, sockets 2.1 and lids 3.1 mm off: one front view isn't enough.
+- **Eyes and mouth in the three frontal photos,** read by one detector from him, b19 and GNM (`states.py sizes`; +- is the spread of the three):
+
+| | his | b19 | GNM |
+| --- | --- | --- | --- |
+| between the pupils | 55.9 | -0.5 +- 2.6 | -0.8 +- 1.1 |
+| between the inner corners | 29.5 | +1.7 +- 0.1 | -0.9 +- 0.2 |
+| between the outer corners | 77.3 | +2.4 +- 3.0 | -0.2 +- 1.5 |
+| brow above the eye's corner line | 15.6 | +2.8 +- 2.2 | -2.0 +- 1.1 |
+| mouth width | 41.3 | -0.1 +- 2.4 | **+7.7 +- 0.5** |
+
+  GNM places the mouth's corners further out than MediaPipe does: on b19's clay, where we know the lips, by about 3 mm. The rest is probably the beard. So the lip outline is not usable.
+
+### His movement
+
+**From the front it agrees with MediaPipe,** so it adds nothing there. Expressions video, 0:01-0:20, ten frames a second, and the same test on separate pictures of 12 faces:
+
+| | corners outward / up | upper lip up | lower lip up | inner brows up | chin up |
+| --- | --- | --- | --- | --- | --- |
+| video fit: r (size against MediaPipe's) | 0.97 (1.1) / 0.98 (1.0) | 0.96 (0.9) | 0.62 (0.6) | 0.40 (0.5) | 0.91 (**2.2**) |
+| separate pictures | 0.99 (1.1) / 0.95 (1.0) | 0.87 (1.1) | 0.70 (0.7) | 0.91 (0.8) | 0.88 (**1.9**) |
+
+At the widest grin (0:17.87) the corners go 6.1 mm out and 1.5 up (MediaPipe 4.6 and 2.9) and the chin drops 21 mm, where MediaPipe sees 8. At the tight smile (0:03.8) both say 3.0 out and 3.9 up.
+
+**How far forward: wrong too often.** The phone take has depth, so 27 held faces can be checked (`moves.py held`). Forward movement at each place, his by depth against GNM's from the one front picture:
+
+| | r | GNM's size (1 = his) | typical error | his typical movement |
+| --- | --- | --- | --- | --- |
+| upper lip | 0.68 | 0.7 | 2.3 mm | 2.7 mm |
+| lower lip | 0.87 | 1.2 | 2.3 | 2.4 |
+| corners | 0.87 | **1.6** | 3.3 | 2.4 |
+| cheeks | 0.41 | 0.7 | 1.4 | 1.3 |
+| chin | 0.53 | 0.5 | 3.3 | 3.6 |
+
+- Pucker and kiss come out in the right direction (lips 4.7-6.8 mm forward, his 3.8-5.3), the corners twice as far as his (7.6-8.9 against 4). Wide smile: corners 10 mm back, his 5.
+- Mouth to one side, fish face, jaw to one side, sneers and curled lips: wrong, often by more than the movement itself.
+- Over the whole lower face its movement is a worse guess than no movement at all in 21 of 27 faces. Part of that is the yardstick: the depth is good to about 1 mm, and its sideways movement comes from MediaPipe and is evened out.
+- **The person changes with the clip:** the expressions video alone gives cheeks 3.6 and sockets 2.1 mm off the photo fit. A frontal video isn't a source for his shape.
+
+- **Speech** (reading, 97 frames of three stretches): from the front the corners follow MediaPipe (r 0.92 and 0.93). Forward, his lips come 1.6 and 3.0 mm out on "chose" and about 1 on "go",
+  but on "really", "rather" and "read" GNM has them 1 mm *back*. The [phone's depth](../architecture/lipsync-spec.md) has them about 5 mm forward on r, in another take. So it isn't a visemes target; the side
+  camera of session 3 is still needed.
+
+
+### How it joins head v2
+
+It becomes part of stages 3 and 4 of the [rebuild](head-v2-capture.md#stages), and replaces nothing:
+
+1. Fit GNM to each cap pass with COLMAP's lens and cameras. It hardly costs anything, and a gap of over 1-2 mm to the scan at the nose, cheeks or brow means that something went wrong.
+2. Where the scan has holes or the two passes disagree by more than 0.5 mm, fit GNM's shapes to the good parts (`compare.py`, `best`) and let our mesh follow them there: nostrils, sockets, under the beard,
+   marked as estimated. Everywhere else the scan wins.
+3. If real skin reconstructs much worse than clay did, step 2 carries more of the face.
+4. Lips, lids, eyes and teeth come from the close-ups, expressions from the sweeps and the phone's depth, as planned.
+
+If we ever ship geometry made from GNM, its Apache-2.0 notice has to go with it ([credits](../CREDITS.md)).

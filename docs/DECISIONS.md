@@ -1019,3 +1019,11 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **Scale comes from two cards on one strip,** not from a marker's own edges: blur moves each edge, but not the distance between two middles (0.02 % against 0.7 %).
 - **Expressions follow spots of skin,** not only the surface: without them the mesh is right in shape and wrong in movement (46 % against 98 % of a grin).
 - **72 photos per pass stay,** although half were enough on clay: real skin and a few blurred photos will use up the margin.
+
+## 2026-12-31: Google's GNM is a guide for head v2's resting shape, nothing else (owyn-9ah.171)
+
+- **For the shape at rest, yes:** on a made-up face with a known answer it came within 0.6 mm (median) from six photos. The dry run's photogrammetry gets 0.05,
+  so GNM only checks a scan, fills its holes and stands in if real photos reconstruct badly (owyn-9ah.175).
+- **For lips, expressions and visemes, no:** from the front it says what MediaPipe already says; how far lips come forward it guesses, 2-3 mm off.
+- **b19's nose stays as it is,** although GNM and the phone's depth both put it 1-3 mm further out: the scans disagree, and head v2's photos have a known lens.
+- **It runs offline on the art PC only.** No hosted demo or Colab, and its results stay on the share. Measurements: [research-google-gnm.md](art/research-google-gnm.md#the-experiment-2026-12-31).

@@ -41,7 +41,7 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2026-12-31 |
-| [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM face research | 2026-12-28 |
+| [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM: research and the experiment on the art PC | 2026-12-31 |
 | [../art/plane.md](../art/plane.md) | The model of N563VW in the hangar room: sources, registration, rebuild | 2026-12-28 |
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-31 |
 | [../art/realism-checks.md](../art/realism-checks.md) | What each realism and CI smoke check measures (tables generated from the code) | 2026-12-28 |
