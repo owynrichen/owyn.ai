@@ -9,7 +9,7 @@ Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publ
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips) and b19 (= b18 with all four options + mouth and bridge of the nose) followed; b19 is the live head. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips) and b19 (= b18 with all four options + mouth and bridge of the nose) followed; b19 is the live head, b20 (= b19 + keys that reach further) the candidate. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -361,6 +361,28 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-b20: keys that reach as far as his again (candidate, 2026-12-31)
+
+b19 with `tools/blender/reach_keys.py` (owyn-9ah.155); not published. The face at rest, skin and every key not named here are b19's. b19's thinner lips had cost some faces their
+reach, and ch/sh its glimpse of teeth.
+
+| mm off his, at his own moments (States view) | b19 | b20 |
+|---|---|---|
+| upper lip curled | 5.8 | 0.4 |
+| pucker, three moments | 4.8 / 1.5 / 1.3 | 3.0 / 0.7 / 1.3 |
+| eyes wide, three moments | 1.7 / 0.4 / 0.7 | 1.6 / 0.2 / 0.5 |
+| sucked-in cheeks (fish face), untouched but for the pucker in it | 3.2 | 3.6 |
+
+**Sucked-in cheeks** stay: on the mesh b19's mouth narrows as far as b18's there (0.41 and 0.42 of its width) and the cheeks go in his 5 mm. What grew is how the face detector
+reads a small mouth with thinner lips; a wider range of `mouthFunnel` and `cheekSuck*` made no steady difference.
+
+**Lip-sync eval:** ch/sh flared 95.2 % (b19 90.5), rounded sounds narrower, 78 % of the resting width (82); closures and f/v as b19.
+
+**Checks** (`full-202701010202-head-owyn-b20`): 53 of 54 pass, only `hair.scalpGap` fails, as on b19. 4.49 MB, 99 keys, sha256 `fe6bcc0eafb1`. Waiting for Owyn on owyn-9ah.173.
+
+**Build:** `expr_keys.py`, `eye_keys.py`, `reach_keys.py` and `head_b20_build.py` to the share's `scripts/`, exec the build in an empty Blender file, then as b19 with
+`strandSeed=11 eyeLines=1 lips=1.6 lidShade=0.4 eyesMm=57.601` in the texture step.
 
 ## head-owyn-b19: mouth higher and softer, his bridge (2026-12-31)
 

@@ -34,6 +34,8 @@ unreliable (owyn-9ah.86). Known gaps, for the next head: that "ch", pucker, suck
   portrait, ink and wash, pop art, VHS and pixel art (owyn-wkk.79-.81, .83, .85-.89), by voice, menu or `?style=`, on both renderers;
   on `main`, not promoted. Waiting for Owyn (`owyn.ai-assets/review/style-shaders-build/` and `-build-2/`). No phone tested. Not built:
   impasto, pointillism, risograph, stained glass, blueprint, ukiyo-e, claymation (owyn-wkk.90-.96).
+- `head-owyn-b20` ([b20](art/pipeline.md#head-owyn-b20-keys-that-reach-as-far-as-his-again-candidate-2026-12-31)): b19 with a curled upper lip, pucker and wide eyes
+  nearer to his, and ch/sh showing teeth again; waiting for Owyn on owyn-9ah.173.
 - From b18's review, still open: Owyn's blink times (`?blink=his`). `head-owyn-b19-tip` (b19 with a lower tip of the nose) is built but not approved.
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and
   beard, joke horn, paint, wind, zoom and "back to normal"; on `main`, not promoted.
