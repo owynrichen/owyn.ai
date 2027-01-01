@@ -857,6 +857,29 @@ describe('server voice tuning', () => {
     }
   });
 
+  it("puts the performance numbers in the report form with the readout's Send button", async () => {
+    reportsOn = true;
+    const ticks: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => ticks.push(f));
+    try {
+      await begin('?perf=1');
+      let send!: HTMLButtonElement;
+      await vi.waitFor(async () => {
+        await frame(600);
+        ticks.splice(0).forEach((f) => f(now));
+        send = document.querySelectorAll<HTMLButtonElement>('.perf button')[1]!;
+        expect(send.hidden).toBe(false);
+      }, WAIT);
+      send.click();
+      await vi.waitFor(() => expect(($('report-text') as HTMLTextAreaElement).value).toContain('Performance readout (?perf=1):\nfps'), WAIT);
+      expect(($('report-category') as HTMLSelectElement).value).toBe('slow');
+      expect(($('report-text') as HTMLTextAreaElement).value).not.toContain('screen ');
+      expect($('panel').hidden).toBe(false);
+    } finally {
+      reportsOn = false;
+    }
+  });
+
   it('offers no problem reports on the kiosk', async () => {
     reportsOn = true;
     voiceConfig = { hangoverMs: 910 };

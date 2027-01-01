@@ -340,10 +340,11 @@ export class HeadPulls {
       for (let i = 0; i < a.count; i++) v.fromBufferAttribute(a, i).applyMatrix4(m).toArray(out, 3 * i);
       return out;
     };
-    // the beard's shells and undercoat are other geometries over the head's own morph targets: once is enough
+    // the beard's shells and undercoat are other geometries over the head's own morph targets (shared or copied): once is
+    // enough
     root.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.morphTargetDictionary || !mesh.geometry.morphAttributes.position || (mesh !== head && mesh.geometry.morphAttributes === head.geometry.morphAttributes) || this.parts.some((q) => q.mesh.geometry.morphAttributes === mesh.geometry.morphAttributes)) return;
+      if (!mesh.isMesh || !mesh.morphTargetDictionary || !mesh.geometry.morphAttributes.position || (mesh !== head && (mesh.geometry.morphAttributes === head.geometry.morphAttributes || mesh.geometry.userData.morphsOf === head.geometry)) || this.parts.some((q) => q.mesh.geometry.morphAttributes === mesh.geometry.morphAttributes)) return;
       const m = new THREE.Matrix4().multiplyMatrices(face, place(mesh));
       const to = new THREE.Matrix3().setFromMatrix4(m);
       const part = { mesh, to, from: to.clone().invert(), p: read(mesh, m), keep: new Map() };

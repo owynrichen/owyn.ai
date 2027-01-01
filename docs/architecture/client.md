@@ -1406,8 +1406,11 @@ flowchart LR
   shadow the face; eyes receive but don't cast (a cornea sphere self-shadows into acne). Tone mapping: Khronos PBR
   Neutral at exposure 1.0. AgX (the v1 choice) washed the skin grey; ACES pushed it orange and crushed the beard.
 - **Quality tiers** (`TIER_FEATURES`): high = everything; mid = no dual lobe/sheen, 512² shadow; low = wrap
-  lighting + AO + eye occlusion only (no tearline, no hair edge pass), no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and, after
-  a 1.5 s warm-up, steps down a tier after each 3 s window averaging under 45 fps. If the low tier is no more than 15 % faster than the
+  lighting + AO + eye occlusion only (no tearline, no hair edge pass), no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and steps
+  down a tier when the settled picture stays under 45 fps ([`src/tier-guard.ts`](../../src/tier-guard.ts)): nothing is
+  judged while the head, body or clothes load, shaders build or the curtain is closed, nor in the 4 s after; then two 3 s
+  windows in a row must average over 22 ms a frame, the longest 5 % left out. So the start and single hitches don't count
+  (they once put an iPhone 17 Pro Max on the low tier for the whole visit, issue #11). If the low tier is no more than 15 % faster than the
   first tier was, the frame rate is capped (a 30 fps power saver), not GPU-bound: it goes back to the first tier and
   stops watching. Otherwise it never steps back up.
 
@@ -1511,7 +1514,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   card's own direction from screen-space derivatives of position and UV (`hairFlowMix`). The flow field is a
   `hairFlow` vertex attribute built at load (`addFlow()`): each card's root-to-tip direction (the gradient of the
   along-card UV over its triangles) averaged over neighbours within ~8 mm (5 % of the mesh bounds); brows and lashes
-  keep their own. Neighbouring cards' own directions differ by ~17° (median, a7), several times the R lobe's width,
+  keep their own. It is half a second's work on a phone, so it is done in a worker
+  ([`src/hair-flow.worker.ts`](../../src/hair-flow.worker.ts)) while the head loads; `addFlow()` does it itself where
+  that fails. Neighbouring cards' own directions differ by ~17° (median, a7), several times the R lobe's width,
   so a per-card tangent gave every card its own highlight: the glittery flakes seen in orbit view. The longitudinal
   lobe widths add `hairSpecWidth` (0.22 rad) and the in-pixel tangent spread (`fwidth(T)`) in quadrature (specular
   anti-aliasing for cards). The card normal is the scalp normal on both faces (three's double-sided flip is undone),
@@ -1619,7 +1624,9 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     also replaces the scalp's shell undercoat at these tiers. On the cheeks, jaw and neck (`softBorder`) it fades out at
     the beard's border and breaks into ~1.5 mm blotches (value noise in head space, faded out where a pixel can't show
     it), so the edge isn't the mesh's contour, and it darkens the skin up to 8 mm past the hair by up to 7 % (contact
-    shadow, `contactNeighbours`). The scalp, hairline and mouth are left out.
+    shadow, `contactNeighbours`). The scalp, hairline and mouth are left out. Its geometry is only the vertices of those
+    triangles, with the face keys' positions and not their normals (three.js makes a morph texture per geometry, and
+    sharing the head's cost a second 32 MB on the graphics chip); face pulls copy them again.
   - The facial-hair mesh then leaves the beard out (`beardLast()` + draw range; brows and lashes too, see below). `setBeard(tier)` on the hair
     handle switches between strands, shells and cards. Mouth clearance: `tools/likeness/beard-clearance.ts`.
   Which hairs grow is one random draw over the head's triangles, so any change of its shape redraws them all. A head can keep the draw it was reviewed

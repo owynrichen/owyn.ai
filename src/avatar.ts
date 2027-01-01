@@ -27,6 +27,7 @@ import { setupEyes } from './eyes';
 import { lodReady } from './lod';
 import { fitShadowCamera, setupLighting, studio, type ToneMap, type ShadowBounds } from './lighting';
 import { eyesTo60 } from './eyespan';
+import { tierGuard } from './tier-guard';
 import { bakeBody, bakeHands, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
@@ -96,6 +97,9 @@ export type AvatarStats = { renderer: 'webgl' | 'webgpu'; hands: string; wear: s
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
+
+/** Lets the page take input and draw before the next piece of work. */
+const breathe = () => new Promise<void>((resolve) => setTimeout(resolve));
 
 const AXIS_X = new THREE.Vector3(1, 0, 0), AXIS_Y = new THREE.Vector3(0, 1, 0), AXIS_Z = new THREE.Vector3(0, 0, 1);
 
@@ -414,16 +418,28 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         } else mesh.material = /eye/i.test(mesh.name) ? clayEye : clay;
       });
     }
+    // the slow steps of a new head, each in a task of its own so that the page keeps answering meanwhile
+    hair?.onNew(buildHidden);
+    await breathe();
+    if (seq !== loadSeq) return void disposeModel(next);
+    const baked = version === 'v2' ? bakeHead(next) : null;
+    await breathe();
+    const frame = version === 'v2' ? faceFrame(next) : null;
+    const face = next.getObjectByName('head') as THREE.Mesh | undefined;
+    if (frame && face && features().wrinkle && map.has('corrWorry')) headWrinkles(face, frame);
+    await breathe();
+    if (seq !== loadSeq) return void disposeModel(next);
+    if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
+    await breathe();
+    if (seq !== loadSeq) return void disposeModel(next);
     dropBody();
     dropWear();
     dropNose();
     masksFor = null;
     headHair = hair;
-    hair?.onNew(buildHidden);
-    if (opts.clay !== true) hair?.setBeard(version === 'v2' ? tier : 'mid');
     rigged = map.has('corrWorry');
     skinMaterial = null;
-    if (version === 'v2') setupShading(next, detail, hair);
+    if (version === 'v2') setupShading(next, detail, hair, baked, frame);
     holder.remove(model);
     if (model !== placeholder) disposeModel(model);
     model = next;
@@ -675,7 +691,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const changing = () => !!morphs && !!worn && worn !== Object.values(wanted).join(' ');
   let layersDue: Layers | null = null; // what goes with the new clothes (the clown's paint)
   let dressing: Promise<void> = Promise.resolve();
-  const dressUp = () => (dressing = changeClothes().catch((err) => console.info('wardrobe:', (err as Error)?.message ?? err)));
+  let changes = 0; // of clothes under way
+  const dressUp = () => (dressing = changeClothes().catch((err) => console.info('wardrobe:', (err as Error)?.message ?? err)).finally(() => changes--), changes++, dressing);
 
   async function changeClothes() {
     if (!morphs) return;
@@ -1006,9 +1023,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   }
 
   /** v2: bakes AO/curvature/thickness, swaps the skin for the skin shader, enables shadows; rerun on tier change. */
-  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null, hair: { setSoft(on: boolean): void; setBeard(tier: Tier | 'off'): void } | null) {
-    const baked = bakeHead(model);
-    const frame = faceFrame(model);
+  function setupShading(model: THREE.Object3D, detail: THREE.Texture | null, hair: { setSoft(on: boolean): void; setBeard(tier: Tier | 'off'): void } | null, baked: ReturnType<typeof bakeHead>, frame: ReturnType<typeof faceFrame>) {
     const head = model.getObjectByName('head') as THREE.Mesh | undefined;
     if (!baked || !frame || !head) return;
     console.info(`skin bake: ${baked.vertices} vertices in ${baked.ms} ms, front AO ${baked.aoFront}`);
@@ -1400,12 +1415,13 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let fps = 60;
   renderer.setAnimationLoop(() => {
     const now = performance.now();
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const gap = now - last;
+    const dt = Math.min(0.1, gap / 1000);
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
     stepOrbit(dt);
-    if (autoTier && morphs && !capped && !tierHeld()) watchFps(now);
-    else windowStart = 0;
+    if (autoTier && morphs && !capped && !tierHeld()) watchFps(now, gap);
+    else guard.reset();
     frameHook?.(dt);
     stepSway(dt, now / 1000);
     apply(dt);
@@ -1449,42 +1465,30 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     };
   }
 
-  // auto quality: after the head loads, a 3 s window under 45 fps (smoothed) steps the tier down. A lower tier that is
+  // auto quality: a settled picture that stays under 45 fps (src/tier-guard.ts) steps the tier down. A lower tier that is
   // no faster means the frame rate is capped (a 30 fps power saver), not the GPU: back to the first tier, for good
   let before: { tier: Tier; fps: number; pixelRatio: number } | null = null;
   let capped = false;
-  let windowStart = 0;
-  let windowFrames = 0;
-  function watchFps(now: number) {
-    if (!windowStart || now - windowStart > 6000) {
-      windowStart = now + 1500; // warm-up: shader compiles and the first shadow pass
-      windowFrames = 0;
-      return;
-    }
-    if (now < windowStart) return;
-    windowFrames++;
-    if (now - windowStart < 3000) return;
-    const avg = (windowFrames * 1000) / (now - windowStart);
-    windowStart = now;
-    windowFrames = 0;
-    if (document.hidden || avg >= 45) return;
+  const guard = tierGuard();
+  function watchFps(now: number, gap: number) {
+    const avg = guard.frame(now, gap, warming > 0 || curtain.dark || bodyState === 'loading' || changes > 0);
+    if (avg === null || document.hidden) return;
     if (before && tier === 'low' && avg <= before.fps * 1.15) {
       capped = true;
       tier = before.tier;
       renderer.setPixelRatio(before.pixelRatio);
       console.info(`still ${avg.toFixed(0)} fps: capped frame rate, quality tier -> ${tier}`);
-      applyShading();
-      return;
-    }
-    const i = TIERS.indexOf(tier);
-    if (i < TIERS.length - 1) {
+    } else {
+      const i = TIERS.indexOf(tier);
+      if (i >= TIERS.length - 1) return;
       before ??= { tier, fps: avg, pixelRatio: renderer.getPixelRatio() };
       tier = TIERS[i + 1]!;
       if (tier === 'low') renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
       console.info(`avg ${avg.toFixed(0)} fps: quality tier -> ${tier}`);
-      applyShading();
-      windowStart = 0; // skip the recompile frame
     }
+    applyShading();
+    void warm(); // the new shaders are built without holding up the page
+    guard.reset();
   }
 
   /** A world point on the viewer's plane for a screen position (-1..1, y up): where the visitor's pointer is. */

@@ -9,6 +9,7 @@ import { createAvatar, type AvatarOptions } from './avatar';
 import type { Gpu } from './tsl/renderer';
 import type { SkinFeatures } from './skin';
 import { DEFAULT_HEAD_URL, fetchModels, headUrl } from './head';
+import type { ReportCategory } from '../shared/reports';
 import { DEFAULT_MODEL } from '../shared/models';
 import { SessionClient } from './session';
 import { SpeechPlayer } from './player';
@@ -1065,12 +1066,12 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   if (camCfg.autoStart || store.bool('mirror')) void camera.autoStart();
 
   // problem reports (src/report): the form loads when its section is first opened
-  let loadReportForm: (() => Promise<{ fill(words: string): void } | undefined>) | null = null;
+  let loadReportForm: (() => Promise<{ fill(words: string, about?: ReportCategory): void } | undefined>) | null = null;
   function offerReports(access: 'on' | 'operator') {
     allowReports(ui);
     listed.reports = access === 'on';
     listCommands(ui, listed);
-    let form: Promise<{ fill(words: string): void } | undefined> | null = null;
+    let form: Promise<{ fill(words: string, about?: ReportCategory): void } | undefined> | null = null;
     loadReportForm = () =>
       (form ??= import('./report/form')
         .then((m) => m.mountReportForm(ui.reportHost, { operator: access === 'operator', store, app: reportState }))
@@ -1090,11 +1091,15 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
         .catch((err) => console.info('no details for the report:', err));
       return;
     }
+    openReport(m.text);
+  }
+  /** the report form, open and filled in, for the visitor to read and post */
+  function openReport(text?: string, about?: ReportCategory) {
     if (!loadReportForm) return;
     setPanel(ui, true);
     ui.reportSection.open = true;
     void loadReportForm().then((form) => {
-      if (m.text) form?.fill(m.text);
+      if (text) form?.fill(text, about);
       ui.reportSection.scrollIntoView?.({ block: 'start' });
     });
   }
@@ -1212,7 +1217,7 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
 
   let perfShown: Promise<{ remove(): void }> | null = null;
   const syncPerf = () => {
-    if (store.bool('perf') === true) perfShown ??= import('./perf-overlay').then((m) => m.showPerf({ stats: avatar.stats, device: () => `${navigator.userAgent}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}` }));
+    if (store.bool('perf') === true) perfShown ??= import('./perf-overlay').then((m) => m.showPerf({ stats: avatar.stats, device: () => `${navigator.userAgent}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}`, report: { ready: () => !!loadReportForm, open: (text) => openReport(text, 'slow') } }));
     else if (perfShown) void perfShown.then((p) => p.remove()), (perfShown = null);
   };
   store.on('perf', syncPerf);

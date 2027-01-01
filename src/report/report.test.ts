@@ -73,7 +73,7 @@ describe('describeBrowser', () => {
 });
 
 describe('form', () => {
-  async function mount(answer: unknown = { state: 'filed', url: 'https://github.com/o/r/issues/4' }, o: { operator?: boolean; search?: string; webgpu?: boolean } = {}) {
+  async function mount(answer: unknown = { state: 'filed', url: 'https://github.com/o/r/issues/4' }, o: { operator?: boolean; search?: string; webgpu?: boolean; app?: () => Record<string, string> } = {}) {
     const { d, f } = await load();
     d.heard('visitor', 'where are you from');
     d.heard('owyn', 'Seattle.');
@@ -87,7 +87,7 @@ const webgl = { RENDERER: 1, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }
     canvas.getContext = ((kind: string) => (kind === (o.webgpu ? 'webgpu' : 'webgl2') ? (o.webgpu ? webgpu : webgl) : null)) as never;
     document.body.append(Object.assign(document.createElement('div'), { id: 'canvas-container' }));
     document.getElementById('canvas-container')!.append(canvas);
-    const handle = f.mountReportForm(host, { operator: !!o.operator, store: new Settings({ search: o.search ?? '?tier=low&secret=abc&preset=%7B%22a%22%3A1%7D', storage: null }), app: () => ({ tier: 'low', state: 'idle', scene: 'a b' }) });
+    const handle = f.mountReportForm(host, { operator: !!o.operator, store: new Settings({ search: o.search ?? '?tier=low&secret=abc&preset=%7B%22a%22%3A1%7D', storage: null }), app: o.app ?? (() => ({ tier: 'low', state: 'idle', scene: 'a b' })) });
     const $ = <T extends HTMLElement>(s: string) => host.querySelector<T>(s)!;
     const submit = async (text = 'It froze') => {
       $<HTMLTextAreaElement>('#report-text').value = text;
@@ -147,6 +147,16 @@ const webgl = { RENDERER: 1, getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }
     handle.fill('The mouth froze.');
     handle.fill('Something else.');
     expect($<HTMLTextAreaElement>('#report-text').value).toBe('The mouth froze.');
+  });
+
+  it('takes the details again for a report made from the page\'s numbers, and sets what it is about', async () => {
+    const app = { tier: 'mid' };
+    const { handle, $ } = await mount(undefined, { app: () => app });
+    app.tier = 'low';
+    handle.fill('fps 60', 'slow');
+    expect($<HTMLSelectElement>('#report-category').value).toBe('slow');
+    expect($('#report-preview pre').textContent).toContain('tier: low');
+    expect($<HTMLTextAreaElement>('#report-text').value).toBe('fps 60');
   });
 
   it('sends a Turnstile token, or the operator code instead', async () => {

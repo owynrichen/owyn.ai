@@ -6,6 +6,7 @@ import { atOnce, Job, Morph, type Steps } from './morph';
 import { beardAt, CARD_BUILT, CARD_MAX, greyAt, greyHair, HAIR_LOOK, NO_EDGE, unroll, type HairLook, hairLengthAt, longestHair } from './hairlook';
 import { LONG_BY_TIER, longHairSteps, makeLongHair, type LongHairDrawing, type LongTier } from './longhair';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
+import { addFlow, addFlowOffThread } from './hair-flow';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
 /*
@@ -160,7 +161,8 @@ export function setHairLook(l: Partial<HairLook>, seconds = 0) {
   morphAsked = seconds;
 }
 
-export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean } = {}) {
+/** The hair card meshes of a head that gets the hair shading, else none. */
+function cardMeshes(root: THREE.Object3D): THREE.Mesh[] {
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
@@ -168,7 +170,15 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   });
   // the strand-atlas contract starts with head-owyn-a4, which splits the cards into `hair` + `facial-hair`; a3's
   // single `hair` mesh has a different atlas layout and keeps its plain alpha-tested look
-  if (!meshes.length || !meshes.some((m) => m.name === 'facial-hair')) return null;
+  return meshes.some((m) => m.name === 'facial-hair') ? meshes : [];
+}
+
+/** The slow part of setupHair, ahead of it and off the main thread. */
+export const prepareHair = (root: THREE.Object3D) => addFlowOffThread(cardMeshes(root).map((m) => m.geometry));
+
+export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean } = {}) {
+  const meshes = cardMeshes(root);
+  if (!meshes.length) return null;
 
   const uniforms = {
     hairBend: { value: Array.from({ length: N_SPRINGS }, () => new THREE.Vector3()) },
@@ -775,112 +785,6 @@ function addWindWeights(g: THREE.BufferGeometry, lo: number, hi: number) {
     out[2 * i + 1] = ((Math.sin(c * 12.9898) * 43758.5453) % 1 + 1) % 1;
   }
   g.setAttribute('hairWindW', new THREE.BufferAttribute(out, 2));
-}
-
-/**
- * Each scalp vertex's direction averaged over the vertices within `r` of it (gaussian weight); brows and lashes keep
- * their own. Tens of millions of pairs on a full head, at load: plain arrays, the vertices laid out cell by cell, and
- * each pair met once (half of a cell's neighbours), which took this from seconds to a few hundred ms.
- */
-function smoothFlow(pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, uv: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, own: Float32Array, r: number) {
-  const n = pos.count;
-  const flow = new Float32Array(3 * n);
-  const grid = new Map<string, { x: number; y: number; z: number; list: number[] }>();
-  for (let i = 0; i < n; i++) {
-    if (uv.getX(i) >= 0.875) continue;
-    const x = Math.floor(pos.getX(i) / r), y = Math.floor(pos.getY(i) / r), z = Math.floor(pos.getZ(i) / r);
-    const k = `${x},${y},${z}`;
-    (grid.get(k) ?? grid.set(k, { x, y, z, list: [] }).get(k)!).list.push(i);
-  }
-  const cells = [...grid.values()];
-  const start = new Map<object, number>();
-  let m = 0;
-  for (const c of cells) {
-    start.set(c, m);
-    m += c.list.length;
-  }
-  const at = new Float64Array(3 * m), dir = new Float64Array(3 * m), sum = new Float64Array(3 * m);
-  const index = new Uint32Array(m);
-  let w = 0;
-  for (const c of cells)
-    for (const i of c.list) {
-      at[3 * w] = pos.getX(i), at[3 * w + 1] = pos.getY(i), at[3 * w + 2] = pos.getZ(i);
-      for (let k = 0; k < 3; k++) sum[3 * w + k] = dir[3 * w + k] = own[3 * i + k]!; // itself, weight 1
-      index[w++] = i;
-    }
-  const r2 = r * r, fall = -3 / r2;
-  for (const c of cells) {
-    const from = start.get(c)!, to = from + c.list.length;
-    for (let dx = 0; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-      // this cell and the 13 "after" it; the other 13 meet this one from their side
-      if (!dx && (dy < 0 || (!dy && dz < 0))) continue;
-      const d = !dx && !dy && !dz ? c : grid.get(`${c.x + dx},${c.y + dy},${c.z + dz}`);
-      if (!d) continue;
-      const first = start.get(d)!, end = first + d.list.length;
-      for (let i = from; i < to; i++) {
-        const a = 3 * i, x = at[a]!, y = at[a + 1]!, z = at[a + 2]!, ox = dir[a]!, oy = dir[a + 1]!, oz = dir[a + 2]!;
-        let fx = 0, fy = 0, fz = 0;
-        for (let j = d === c ? i + 1 : first; j < end; j++) {
-          const b = 3 * j, ex = at[b]! - x, ey = at[b + 1]! - y, ez = at[b + 2]! - z;
-          const d2 = ex * ex + ey * ey + ez * ez;
-          if (d2 > r2) continue;
-          const weight = Math.exp(fall * d2);
-          fx += weight * dir[b]!;
-          fy += weight * dir[b + 1]!;
-          fz += weight * dir[b + 2]!;
-          sum[b] = sum[b]! + weight * ox;
-          sum[b + 1] = sum[b + 1]! + weight * oy;
-          sum[b + 2] = sum[b + 2]! + weight * oz;
-        }
-        sum[a] = sum[a]! + fx;
-        sum[a + 1] = sum[a + 1]! + fy;
-        sum[a + 2] = sum[a + 2]! + fz;
-      }
-    }
-  }
-  const f = new THREE.Vector3(), o = new THREE.Vector3();
-  for (let i = 0; i < n; i++) if (uv.getX(i) >= 0.875) o.fromArray(own, 3 * i).normalize().toArray(flow, 3 * i);
-  for (let v = 0; v < m; v++) {
-    const i = index[v]!;
-    f.fromArray(sum as unknown as number[], 3 * v);
-    (f.lengthSq() > 1e-12 ? f.normalize() : f.fromArray(own, 3 * i).normalize()).toArray(flow, 3 * i);
-  }
-  return flow;
-}
-
-/**
- * Smooth strand-flow field as a `hairFlow` vertex attribute (mesh space, root -> tip). Each card's own direction
- * (from the gradient of the along-card UV over its triangles) varies ~17° from its neighbours' (median, a7), far more
- * than the R lobe's width, so a per-card tangent gives every card its own highlight: the flakes. Averaging the card
- * directions over a few mm of neighbours gives a field that is continuous across cards; brows and lashes keep their
- * own direction.
- */
-function addFlow(g: THREE.BufferGeometry) {
-  const pos = g.getAttribute('position');
-  const uv = g.getAttribute('uv');
-  const idx = g.index;
-  if (!uv || !idx || g.getAttribute('hairFlow')) return;
-  const n = pos.count;
-  const own = new Float32Array(3 * n);
-  const a = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-  for (let t = 0; t < idx.count; t += 3) {
-    const i0 = idx.getX(t), i1 = idx.getX(t + 1), i2 = idx.getX(t + 2);
-    a.fromBufferAttribute(pos, i0);
-    e1.fromBufferAttribute(pos, i1).sub(a);
-    e2.fromBufferAttribute(pos, i2).sub(a);
-    const s1 = uv.getX(i1) - uv.getX(i0), s2 = uv.getX(i2) - uv.getX(i0);
-    const t1 = uv.getY(i1) - uv.getY(i0), t2 = uv.getY(i2) - uv.getY(i0);
-    const det = t1 * s2 - t2 * s1;
-    if (Math.abs(det) < 1e-12) continue;
-    // d(position)/d(v); along the card is 1 - fract(4v), so root -> tip is -d/dv
-    e1.multiplyScalar(s2).sub(e2.multiplyScalar(s1)).multiplyScalar(-1 / det).normalize();
-    for (const i of [i0, i1, i2]) for (let k = 0; k < 3; k++) own[3 * i + k] = own[3 * i + k]! + e1.getComponent(k);
-  }
-  g.computeBoundingBox();
-  const size = g.boundingBox!.getSize(new THREE.Vector3());
-  const r = 0.05 * Math.max(size.x, size.y, size.z); // ~8 mm on the scalp
-  const flow = smoothFlow(pos, uv, own, r);
-  g.setAttribute('hairFlow', new THREE.BufferAttribute(flow, 3));
 }
 
 /**

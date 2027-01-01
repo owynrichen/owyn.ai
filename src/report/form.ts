@@ -78,8 +78,11 @@ const previewText = (r: ProblemReport) =>
     ...(r.conversation?.length ? ['', 'Recent conversation:', ...r.conversation.map((l) => `${l.who === 'owyn' ? 'Owyn (AI)' : 'You'}: ${l.text}`)] : []),
   ].join('\n');
 
-/** `fill` puts text in the form, unless the visitor has already written there. */
-export function mountReportForm(host: HTMLElement, o: FormOptions): { fill(words: string): void } {
+/**
+ * `fill` puts text in the form, unless the visitor has already written there. With a category it is a report made from the
+ * page's own numbers: the details are taken again, so they are of the same moment.
+ */
+export function mountReportForm(host: HTMLElement, o: FormOptions): { fill(words: string, about?: ReportCategory): void } {
   host.innerHTML = `
     <form class="report-form">
       <p id="report-public"><strong>This is public.</strong> Your report is posted on GitHub, where anyone can read it. Leave out names, contact details and anything private.</p>
@@ -148,5 +151,13 @@ export function mountReportForm(host: HTMLElement, o: FormOptions): { fill(words
       send.disabled = false;
     }
   });
-  return { fill: (words) => void (text.value.trim() || (text.value = words.slice(0, REPORT_LIMITS.description))) };
+  return {
+    fill: (words, about) => {
+      if (about) {
+        category.value = about;
+        refresh();
+      }
+      if (!text.value.trim()) text.value = words.slice(0, REPORT_LIMITS.description);
+    },
+  };
 }

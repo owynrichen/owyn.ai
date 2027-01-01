@@ -1,6 +1,6 @@
 # Problem reports
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 A visitor (or Owyn) can report a problem from inside the page, with a form or [by telling him](#by-voice). The server checks and cleans the report and files it as an
 issue on the public repository `owynrichen/owyn.ai`. The design is wiz-war's, without its report store and admin viewer:
@@ -29,6 +29,11 @@ sequenceDiagram
 **Report a problem** is a section of the hidden panel, below Settings ([client.md](client.md#hidden-ui)). It is there only
 when `/api/config` says `reports: "on"` or `"operator"`, and never on the kiosk. The form (`src/report/form.ts`) loads when
 the section is first opened. It says first that the report is public.
+
+With [`?perf=1`](performance.md#on-a-phone), the readout's **Send** button opens the same form with the readout's numbers as
+the description (not its device line, which has the full user agent) and "Slow or frozen" chosen. Nothing is posted until
+the visitor presses **Post publicly**, with the same checks and limits as any report. The context's quality tier is read
+then, at the same moment as the numbers, from the same place.
 
 | Sent | From | Notes |
 | --- | --- | --- |

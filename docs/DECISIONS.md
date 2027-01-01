@@ -1034,3 +1034,13 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **For lips, expressions and visemes, no:** from the front it says what MediaPipe already says; how far lips come forward it guesses, 2-3 mm off.
 - **b19's nose stays as it is,** although GNM and the phone's depth both put it 1-3 mm further out: the scans disagree, and head v2's photos have a known lens.
 - **It runs offline on the art PC only.** No hosted demo or Colab, and its results stay on the share. Measurements: [research-google-gnm.md](art/research-google-gnm.md#the-experiment-2026-12-31).
+
+## 2027-01-01: Performance, round 2 (owyn-9ah.184, .180-.183)
+
+- **The auto tier judges only the settled picture** ([`src/tier-guard.ts`](../src/tier-guard.ts)): not while anything loads or builds, two slow windows in a row, single
+  hitches left out. It guesses no device: a phone's GPU name says nothing ("apple" on WebGPU), so touch devices still start on mid and only measured frames move them.
+- **No automatic step back up:** each change rebuilds the shaders, and with the start out of the measurement a step down means what it says.
+- **The beard's undercoat keeps its own geometry,** cut to the triangles under the hair and without the keys' normals: three.js has one morph texture per geometry
+  and no way to share it. The picture is the same (mean 0.01-0.04 of 255).
+- **Long hair and painted styles stay as they look.** Half the strands or segments (62 to 44 ms, desktop high) and a smaller oil filter (2-3 ms of 48) both change the
+  picture; they are Owyn's to choose, not a default.

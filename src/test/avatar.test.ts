@@ -82,6 +82,8 @@ async function make(opts: AvatarOptions = {}) {
   await a.ready;
   return a;
 }
+/** lets what a new head still loads (its clothes) finish: the frame-time guard waits for it */
+const loaded = () => new Promise((resolve) => setTimeout(resolve, 20));
 /** runs `n` animation frames of `ms` */
 function frames(n: number, ms = 1000 / 60) {
   for (let i = 0; i < n; i++) {
@@ -339,40 +341,49 @@ describe('avatar', { timeout: 30000 }, () => {
     expect(scene(b).getObjectByName('beard-strands')).toBeUndefined();
   });
 
-  it('steps the quality tier down while the frame rate stays low, once per window', async () => {
+  it('steps the quality tier down while the frame rate stays low, a step at a time', async () => {
     const a = await make({ tier: 'auto' });
-    frames(10, 100);
-    frames(75, 100); // 10 fps until the second step down
+    await loaded();
+    frames(110, 100); // 10 fps: 4 s to settle, then two windows
+    expect(a.tier()).toBe('mid');
+    frames(110, 100);
     frames(400, 33); // the low tier is much faster, still under 45 fps
     expect(a.tier()).toBe('low');
     expect(renderer.pixelRatio).toBeLessThanOrEqual(1.25);
+    expect(a.stats().shading).toContain(`v2 ${a.tier()} (auto)`); // the readout and a report's details name the same tier
     expect(a.stats().shading).toContain('v2 low (auto)');
     expect(a.stats().shading).toContain('-sss');
   });
 
   it('goes back to the first tier when a lower one is no faster (capped frame rate)', async () => {
     const a = await make({ tier: 'auto' });
+    await loaded();
     const ratio = renderer.pixelRatio;
-    frames(10, 33);
-    frames(900, 33); // 30 fps whatever is drawn, for 30 s
+    frames(320, 33); // 30 fps whatever is drawn
+    expect(a.tier()).toBe('mid');
+    frames(900, 33);
     expect(a.tier()).toBe('high');
     expect(renderer.pixelRatio).toBe(ratio);
   });
 
   it('never steps down on a fast machine, a hidden tab or a fixed tier', async () => {
     const fast = await make({ tier: 'auto' });
+    await loaded();
     frames(500);
     expect(fast.tier()).toBe('high');
     const hidden = await make({ tier: 'auto' });
+    await loaded();
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-    frames(100, 100);
+    frames(300, 100);
     expect(hidden.tier()).toBe('high');
     const fixed = await make({ tier: 'mid', features: { shadow: false } });
-    frames(100, 100);
+    await loaded();
+    frames(300, 100);
     expect(fixed.tier()).toBe('mid');
     expect(renderer.shadowMap.enabled).toBe(false);
     coarse = true;
     const phone = await make({ tier: 'auto' });
+    await loaded();
     expect(phone.tier()).toBe('mid');
     expect(renderer.pixelRatio).toBeLessThanOrEqual(1.5);
   });

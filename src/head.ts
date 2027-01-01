@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { addFaceNormals } from './facerig';
-import { coverageAlpha, setupHair } from './hair';
+import { coverageAlpha, setupHair, prepareHair } from './hair';
 import { DEFAULT_MODEL, modelName, type ModelInfo } from '../shared/models';
 
 /** Morph target bindings of a loaded head: name -> list of [mesh, index]. */
@@ -34,6 +34,7 @@ export async function parseHeadGlb(data: ArrayBuffer, resourcePath = '/models/',
     }
   });
   // strand-card hair (head-owyn-a4+): Kajiya-Kay shading and spring-driven sway (src/hair.ts)
+  await prepareHair(gltf.scene);
   const hair = setupHair(gltf.scene);
   return { scene: gltf.scene, morphs, hair };
 }

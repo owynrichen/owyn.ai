@@ -843,24 +843,52 @@ export function makeStrands(head: THREE.Mesh, facial: THREE.Mesh | undefined, un
  * the density (no dither, no cutout), so skin shows between the strands toward the edges and not in the full beard.
  */
 function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string, THREE.IUniform>, morph: THREE.IUniform<number>) {
-  const g = head.geometry;
-  const u = new THREE.BufferGeometry();
-  for (const k of ['position', 'normal']) u.setAttribute(k, g.getAttribute(k));
-  const coat = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3);
-  u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
-  const from = new THREE.BufferAttribute(new Float32Array(3 * set.coat.length), 3);
-  u.setAttribute('coatFrom', from);
+  const g = head.geometry, idx = g.index!;
   const near = contactNeighbours(head, set.coat);
-  u.setAttribute('coatScalp', new THREE.BufferAttribute(set.coatScalp, 1));
-  u.setAttribute('coatSoft', new THREE.BufferAttribute(softBorder(head, set, near), 1));
-  u.morphAttributes = g.morphAttributes;
-  u.morphTargetsRelative = g.morphTargetsRelative;
-  const tris: number[] = [], idx = g.index!;
+  // only the triangles under or beside hair, and their vertices: the head's shape keys are a texture per geometry on the
+  // graphics chip (32 MB for the whole head), and this is a second geometry over them
+  const ids: number[] = [], at = new Int32Array(set.coat.length).fill(-1), tris: number[] = [];
   for (let t = 0; t < idx.count; t += 3) {
     const v = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
-    if (v.some((i) => set.coat[i]! > 0 || near[i])) tris.push(...v);
+    if (!v.some((i) => set.coat[i]! > 0 || near[i])) continue;
+    for (const i of v) {
+      if (at[i]! < 0) at[i] = ids.push(i) - 1;
+      tris.push(at[i]!);
+    }
   }
+  const u = new THREE.BufferGeometry();
+  u.userData.morphsOf = g; // src/facepulls.ts: a copy of the head's, not a part of its own
   u.setIndex(tris);
+  const take = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute) => {
+    const out = new Float32Array(3 * ids.length);
+    ids.forEach((i, k) => {
+      out[3 * k] = a.getX(i), out[3 * k + 1] = a.getY(i), out[3 * k + 2] = a.getZ(i);
+    });
+    return new THREE.BufferAttribute(out, 3);
+  };
+  // without the keys' normals: half the texture again, and this faint tint's shading hardly turns with them
+  const follow = () => {
+    u.setAttribute('position', take(g.getAttribute('position')));
+    u.setAttribute('normal', take(g.getAttribute('normal')));
+    if (g.morphAttributes.position) u.morphAttributes.position = g.morphAttributes.position.map(take);
+    u.morphTargetsRelative = g.morphTargetsRelative;
+  };
+  follow();
+  const changed = () => {
+    follow();
+    u.dispose(); // uploaded again when next drawn
+  };
+  g.addEventListener(MORPHS_CHANGED as 'dispose', changed);
+  u.addEventListener('dispose', () => {
+    if (!mesh.parent) g.removeEventListener(MORPHS_CHANGED as 'dispose', changed);
+  });
+  const coat = new THREE.BufferAttribute(new Float32Array(3 * ids.length), 3);
+  u.setAttribute('coat', coat); // opacity, grey, contact shade on the skin around the hair
+  const from = new THREE.BufferAttribute(new Float32Array(3 * ids.length), 3);
+  u.setAttribute('coatFrom', from);
+  const soft = softBorder(head, set, near);
+  u.setAttribute('coatScalp', new THREE.BufferAttribute(Float32Array.from(ids, (i) => set.coatScalp[i]!), 1));
+  u.setAttribute('coatSoft', new THREE.BufferAttribute(Float32Array.from(ids, (i) => soft[i]!), 1));
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, transparent: true, depthWrite: false });
   mat.name = 'beard-undercoat';
   mat.userData.undercoat = { uniforms, local: { strandMorph: morph } };
@@ -908,7 +936,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
   head.add(mesh);
   /** less shade under a thinner beard, none above a lowered cheek edge */
   function* prepare(l: HairLook): Steps<(ease: boolean, was: number) => void> {
-    const next = Float32Array.from(coat.array), d = new Float32Array(set.coat.length);
+    const next = new Float32Array(3 * set.coat.length), d = new Float32Array(set.coat.length);
     for (let i = 0; i < set.coat.length; i++) {
       if (i % 512 === 511) yield;
       const [pu, pv, neck, edge] = [set.coatPlace[PLACE * i]!, set.coatPlace[PLACE * i + 1]!, set.coatPlace[PLACE * i + 2]!, set.coatPlace[PLACE * i + 3]!];
@@ -926,7 +954,7 @@ function makeUndercoat(head: THREE.Mesh, set: StrandSet, uniforms: Record<string
     return (ease, was) => {
       if (ease) freeze(from.array as Float32Array, coat.array, was);
       from.needsUpdate = true;
-      coat.array.set(next);
+      ids.forEach((i, k) => (coat.array as Float32Array).set(next.subarray(3 * i, 3 * i + 3), 3 * k));
       coat.needsUpdate = true;
     };
   }
