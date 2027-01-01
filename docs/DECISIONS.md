@@ -1010,3 +1010,12 @@ after four minutes.
 - **A head says how far apart its eyes are** (`eyesMm`), instead of the client measuring everything by them: b19's closer eyes shrank body and clothes by 4 %.
   Refitting the clothes to a smaller body would have hidden the fault.
 - **The teeth moved after Owyn's review, by 0.5 mm:** that fixes an advisory check he would otherwise have had to waive, and changes no lip-sync score.
+
+## 2026-12-31: head v2's pipeline after the dry run (owyn-9ah.164)
+
+Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
+
+- **COLMAP for cameras and depth, OpenMVS only for the mesh:** OpenMVS's CUDA depth step doesn't run on the art PC's driver, and COLMAP's is accurate to 0.05 mm at a fifth of its default time.
+- **Scale comes from two cards on one strip,** not from a marker's own edges: blur moves each edge, but not the distance between two middles (0.02 % against 0.7 %).
+- **Expressions follow spots of skin,** not only the surface: without them the mesh is right in shape and wrong in movement (46 % against 98 % of a grin).
+- **72 photos per pass stay,** although half were enough on clay: real skin and a few blurred photos will use up the margin.

@@ -183,7 +183,8 @@ data and software stay under their own terms. See [NOTICE](NOTICE) and [docs/CRE
 | [docs/art/likeness-tests.md](docs/art/likeness-tests.md) | Numeric likeness and hair metrics |
 | [docs/art/realism-checks.md](docs/art/realism-checks.md) | What each realism check measures, in plain words |
 | [docs/art/realism-loop.md](docs/art/realism-loop.md) | Realism checklist, nightly job, improvement loop and publish gate |
-| [docs/art/head-v2-capture.md](docs/art/head-v2-capture.md) | Plan for a new head: capture sessions and rebuild (not started) |
+| [docs/art/head-v2-capture.md](docs/art/head-v2-capture.md) | Plan for a new head: capture sessions and rebuild (nothing recorded yet) |
+| [docs/art/head-v2-dryrun.md](docs/art/head-v2-dryrun.md) | The new head's pipeline tried on a made-up face: errors, times, fixes |
 | [docs/art/mirror-capture.md](docs/art/mirror-capture.md) | Mirror mode: the comparison with Owyn's own face |
 | [docs/art/face-capture-plan.md](docs/art/face-capture-plan.md) | Which recordings of his face to make next, and why |
 | [docs/art/hair-and-beard-spec.md](docs/art/hair-and-beard-spec.md) | Hair and beard grooming, rendering, motion |

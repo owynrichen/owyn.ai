@@ -118,7 +118,7 @@ unreliable (owyn-9ah.86). Known gaps, for the next head: that "ch", pucker, suck
 ## Waiting on Owyn
 
 - Head v2 (owyn-9ah.157, [plan](art/head-v2-capture.md)): eight questions, then four capture sessions; checklist in
-  `owyn.ai-assets/review/head-v2-capture/`. The plan recommends no more small changes to the head's shape until then. The tools' dry run (owyn-9ah.164) needs nothing from him.
+  `owyn.ai-assets/review/head-v2-capture/`. The plan recommends no more small changes to the head's shape until then. The tools' [dry run](art/head-v2-dryrun.md) worked (owyn-9ah.164); next is a 5-minute trial with him and the real lights (owyn-9ah.176).
 - Long hair with curls: curl onset, poof and length (owyn-4q4; try `?hairlength=8`).
 - Keys: `TURNSTILE_SECRET` and `NTFY_WEBHOOK_URL` in the prod secret, plus the Turnstile site key (owyn-clh.7); Cloudflare and
   GitHub settings and the tracker decision (owyn-clh.8.11, .12). Steps: `docs/architecture/security.md`, "For Owyn".

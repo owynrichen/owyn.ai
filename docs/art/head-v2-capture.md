@@ -4,7 +4,7 @@ Last reviewed: 2026-12-31
 
 Plan for a new head measured from recordings made for it (owyn-9ah.156). Owyn, 2026-12-31: "I'm still not entirely happy with the model and
 it feels like we're iterating. What additional data would you need to recreate a new model that matches my facial structure, expressions, and
-lip movements when talking?" Nothing here is recorded or built yet; numbers marked *target* are goals, not results.
+lip movements when talking?" Nothing of Owyn is recorded yet. The tools have been tried on a made-up face ([dry run](head-v2-dryrun.md)): they work, well inside the targets. Numbers marked *target* are goals, not results.
 
 **In short:** four recordings, about 4¾ hours of Owyn's time over two days, with a helper for most of it, and $135-515 of gear. Then the existing head's mesh is
 fitted to the new measurements, so hair, beard, clothes and lip-sync carry over.
@@ -72,6 +72,8 @@ Prices are rough US guesses, not looked up.
 - **Lens board:** ChArUco, 5 x 7 squares of 35 mm, markers 26 mm, numbers 0-16.
 - **Cap markers:** 12 of 20 mm, numbers 40-51. They move with his skull, so they give scale and head position in every picture.
 - **Ruler cards:** 20 mm marker beside a 50 mm ruler, numbers 60-63.
+- **Scale strip:** cards 60 and 61 glued flat on one stiff, light strip, about 20 cm apart, fixed across the top of the cap so that it moves with his head. Measure from middle to middle with the
+  calipers, three times, into `scale.txt`. In the dry run this gave the scale to 0.02 %, a single marker only to 0.7 %.
 
 ### Rules for every session
 
@@ -114,6 +116,7 @@ Expect 40-60 GB in all.
    20, from 30° below 20. Then 8 closer ones of nose and eyes. Each photo shares two thirds with the last. The relaxed face throughout, eyes on the mark, blink between photos. About
    4 minutes; one break after each ring.
 5. **Pass `cap-b`: the same again.** Stand up in between. The difference between the two is our error bar, and it is what we never had.
+   Both passes are spaced with room to spare: in the dry run half the photos were still enough, so a few blurred ones don't matter.
 6. **Pass `sweep`: video, 40 s.** 4K 60 fps, shutter 1/250 or faster, one smooth walk ear to ear at eye level and back from below. So quick that he can't drift: it shows whether the photos suffered from movement.
 7. **Pass `hair`: 40 photos, cap off,** two rings, for the outline of hair and ears.
 8. **Dots off, then colour (15 min).** Room dark. Ring light on the phone with film over it, second piece over the lens, turned until the shine on his forehead is gone.
@@ -315,17 +318,19 @@ Checked 2026-12-31. All run offline on our machines. The art PC has an RTX 2070 
 
 ### Stages
 
-1. **Dry run, before the first session.** Install the tools. Photograph a clay render of b19 with virtual cameras placed as in A, reconstruct it, fit our mesh back and compare: the answer is known,
-   so this measures the method's own error and finds the best photo spacing. No likeness involved. Then a 5-minute trial with the real light and a helper.
+1. **Dry run: done 2026-12-31, [results](head-v2-dryrun.md).** A clay person of known shape, photographed by virtual cameras as in A and B: surface within 0.05 mm (median), our mesh within 0.06-0.12,
+   held expressions within 0.26-0.35. Still to do: a 5-minute trial with the real light and a helper (owyn-9ah.176).
 2. **Take in.** Sharpness, exposure, missing items, list of files; lens calibration; clap sync, checked with `tools/mirror/sync.py` (his phone ran 89 ms late last time).
    Same day, so a bad pass can be repeated.
-3. **Reconstruct A.** Both cap passes and the sweep separately, then together. Scale from the printed markers; checked against PD and calipers. Skin under beard and moustache isn't visible:
+3. **Reconstruct A.** Both cap passes and the sweep separately, then together. Scale from the strip with two cards; checked against the other markers, PD and calipers. Lens fixed from the board film if the solved one differs.
+   `tools/capture/artpc.py` does all of it, about 24 minutes per pass. Skin under beard and moustache isn't visible:
    the surface there is marked as unknown, not as skin.
 4. **Fit our mesh.** The head keeps its vertices, triangle order and UVs from b19; only positions move. So shape-key names, hair and beard roots, lip border, clothes and body joint keep working.
-   Landmarks and dots first, then closest points with less and less stiffness. Eyeballs placed from the rim of the iris in several views and the PD; sockets and lids from D. The ring at the
+   Landmarks and dots first, then closest points with less and less stiffness. Eyeballs placed from the rim of the iris in several views and the PD (the face detector's iris points were 0.6-2.6 mm off: owyn-9ah.177); sockets and lids from D. The ring at the
    neck stays b19's, so the body still fits.
 5. **Skin.** Polarised photos projected through the solved cameras; chart sets the colour; parallel minus cross gives the shine map. This is owyn-9ah.75. b19's lines stay where the new photos are softer.
-6. **Expressions to keys.** Each sweep gets the same fit, held still by cap markers and forehead. Its difference from rest is his movement. A held face mixes several keys, so
+6. **Expressions to keys.** Each sweep gets the same fit, held still by the cap markers, and some 3,000 spots of skin are followed from the rest photos into it: without them the
+   skin slides under the mesh and less than half of a grin is caught. Its difference from rest is his movement. A held face mixes several keys, so
    keys and their amounts are solved together, starting from b19's keys and moving away only where the scan says so
    ([example-based facial rigging](https://doi.org/10.1145/1778765.1778769), Li, Weise and Pauly 2010). What the listed keys can't add up to becomes a corrective (as `corrSmileJaw*`). Keys nobody
    recorded are carried over from b19 by turning each movement with the surface under it, as b1 did. `depth_fit.py score` against round `depth` is the independent check.
@@ -363,20 +368,20 @@ His smile is a real conflict: he chose one smaller than his own (owyn-5v7.58). v
 
 ### Effort
 
-An agent does the pipeline; times are its own working time plus the computer's, without waiting for sessions and reviews. Fits, renders and checks are known from b16-b19 (minutes each). **Reconstruction on the art PC has never been
-timed**; the dry run will.
+An agent does the pipeline; times are its own working time plus the computer's, without waiting for sessions and reviews. Fits, renders and checks are known from b16-b19 (minutes each), reconstruction from the
+[dry run](head-v2-dryrun.md#how-long): 24 minutes per pass of 72 photos, about 14 per held expression.
 
 | Stage | Bead | Agent and computer | Needs |
 |---|---|---|---|
-| 1 Dry run | owyn-9ah.164 | 1-2 h | art PC free |
+| 1 Dry run | owyn-9ah.164 | done; a 5-minute trial is left (owyn-9ah.176) | **Owyn**, a helper, the lights |
 | 2 Take in | owyn-9ah.165 | 0.5-1 h per session | each session |
 | 3 Reconstruct | owyn-9ah.166 | 1-3 h, mostly computer | session 1 |
 | 4 Fit the mesh | owyn-9ah.167 | 1-2 h | 3, session 4; **Owyn looks at the clay** |
 | 5 Skin | owyn-9ah.75 | 1-2 h | 4 |
-| 6 Keys | owyn-9ah.168 | 2-4 h | 4, session 2; **Owyn looks at the expressions** |
+| 6 Keys | owyn-9ah.168 | 2-4 h, after about 9 h of computing overnight (38 items) | 4, session 2; **Owyn looks at the expressions** |
 | 7 Lip-sync | owyn-9ah.169 | 2-3 h | 6, session 3 |
 | 8 Check, publish | owyn-9ah.170 | 1-2 h | 5, 6, 7; **Owyn decides** |
-| **Total** | | **about 10-19 h** | |
+| **Total** | | **about 9-17 h**, and one night of computing | |
 
 So the calendar is set by the sessions and three reviews, not by the building.
 
@@ -385,13 +390,13 @@ So the calendar is set by the sessions and three reviews, not by the building.
 | Risk | What we do |
 |---|---|
 | He moves during 72 photos | head rest, two passes, the 40 s sweep; a studio if they still disagree |
-| Skin too smooth to match, more so when polarised | dots, daylight-bright panels, no polariser on the shape passes |
+| Skin too smooth to match, more so when polarised | in the dry run a third of the speckle still gave 0.05 mm, with 19 % of the bare skin missing; dots, daylight-bright panels, no polariser on the shape passes |
 | Beard and moustache hide jaw and lips | combed-up photos; there the surface is estimated from the skin around it, and labelled so |
 | Eyes are wet and clear: no scan gets them right | modelled as spheres from the iris rim, not taken from the scan |
 | Expression performed differently in each round | each round is compared with its own relaxed face; the sweep decides |
 | Cameras drift apart in time | claps at both ends of each block |
 | Measured face is right, and he likes it less | b19 stays live and one line away; differences are shown one by one |
-| The tools don't run on the art PC, or the GPU is busy | dry run first; Meshroom, then Metashape |
+| The graphics card is busy | the tools run there (dry run); sweeps overnight. Meshroom, then Metashape, if real photos fail |
 
 ## 4. Questions for Owyn
 
@@ -406,6 +411,7 @@ So the calendar is set by the sessions and three reviews, not by the building.
 
 ## Related pages
 
+- [head-v2-dryrun.md](head-v2-dryrun.md): the pipeline tried on a made-up face: errors, times, what failed, how to run it.
 - [face-capture-plan.md](face-capture-plan.md): what the 2026-12-29 take gave, and the smaller recordings; its items 1, 2 and 5 to 7 are part of sessions 2 and 3 here.
 - [realism-loop.md](realism-loop.md#capture-instructions): the earlier photo instructions. Sets A and C are replaced by session 1; close-ups of beard and hair (B, owyn-9ah.43) are still wanted.
 - [pipeline.md](pipeline.md): how the current heads were built.

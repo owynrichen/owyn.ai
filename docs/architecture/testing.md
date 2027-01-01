@@ -60,7 +60,7 @@ Excluded, and nothing else (add a reason here and in `vitest.config.ts` for any 
 | `tools/icons/make.ts` | Only drives Chrome to render and draw the icons; its committed output is checked by `server/test/web-meta.test.ts` |
 
 Python scripts aren't counted: V8 measures only JavaScript and TypeScript. The realism suite's have self-tests on synthetic images, run by
-hand on the Mac: `tools/likeness/realism_test.py`, `tools/realism/texture.py --self-test` and `tools/mirror/depth_fit.py --self-test`. The browser smoke tests don't add
+hand on the Mac: `tools/likeness/realism_test.py`, `tools/realism/texture.py --self-test`, `tools/mirror/depth_fit.py --self-test` and `tools/capture/dryrun.py --self-test`. The browser smoke tests don't add
 to the figures. Shader code is checked for what it injects, not for what it draws.
 
 ## Browser smoke tests

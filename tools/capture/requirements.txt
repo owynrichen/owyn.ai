@@ -1,0 +1,9 @@
+# Head v2 pipeline (tools/capture), Python 3.12: ~/.cache/owyn-ai/capture-py. Install with --only-binary :all: (Intel Mac: no mediapipe
+# here, it would compile for an hour; landmarks.py runs in likeness-py).
+numpy==1.26.4
+scipy==1.17.1
+trimesh==5.2.6
+rtree==1.4.1
+embreex==4.4.0.post1
+opencv-contrib-python==4.11.0.86
+pillow==13.0.0

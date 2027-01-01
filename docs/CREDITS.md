@@ -204,8 +204,10 @@ Looked at or read while building. No pixels, files or code from these are in the
 - **Published methods**, implemented here from the descriptions: hair shading after Kajiya and Kay (1989), Marschner et
   al. (2003) and Karis (2016); pre-integrated skin after Penner (2011) with d'Eon and Luebke's skin profile; the One Euro
   filter (Casiez et al., 2012).
-- **Planned for head v2, not used yet** ([plan](art/head-v2-capture.md#which-tools)): [COLMAP](https://colmap.github.io) (BSD-3-Clause, ETH Zurich and UNC Chapel Hill),
-  [OpenMVS](https://github.com/cdcseacave/openMVS) (AGPL-3.0), OpenCV's ArUco module (Apache-2.0; made the printed targets), [trimesh](https://github.com/mikedh/trimesh) (MIT, Michael Dawson-Haggerty);
+- **Head v2 tools, run on the art PC and the Mac** ([dry run](art/head-v2-dryrun.md)): [COLMAP](https://colmap.github.io) 4.2.1 (BSD-3-Clause, ETH Zurich and UNC Chapel Hill; its SIFT features after
+  David Lowe), [OpenMVS](https://github.com/cdcseacave/openMVS) 2.4.0 (AGPL-3.0), [OpenCV](https://opencv.org) with ArUco (Apache-2.0; also made the printed targets), [trimesh](https://github.com/mikedh/trimesh)
+  (MIT, Michael Dawson-Haggerty), [rtree](https://github.com/Toblerity/rtree) (MIT), [embreex](https://github.com/trimesh/embreex) (BSD-2-Clause) with Intel's Embree (Apache-2.0).
+- **Planned for head v2, not used yet** ([plan](art/head-v2-capture.md)):
   capture apps [Blackmagic Camera](https://www.blackmagicdesign.com/products/blackmagiccamera) and [Final Cut Camera](https://support.apple.com/guide/final-cut-camera/welcome/ios) (free apps);
   "The North Wind and the Sun", Aesop, translated by George Fyler Townsend, 1867 (public domain), from [Project Gutenberg](https://www.gutenberg.org/ebooks/21);
   the method after Li, Weise and Pauly, [Example-Based Facial Rigging](https://doi.org/10.1145/1778765.1778769) (2010).
