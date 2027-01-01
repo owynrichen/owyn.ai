@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { drift, PUBLIC, RECORD, record, sentences, tagline } from './set';
+import { drift, PUBLIC, RECORD, record, setting, tagline } from './set';
 
 let root = '';
 const at = (f: string) => path.join(root, f);
@@ -12,7 +12,11 @@ describe('the icon set', () => {
   it('takes its words from the link description', () => {
     expect(tagline('<meta property="og:description" content="A. B." />')).toBe('A. B.');
     expect(() => tagline('<html>')).toThrow('og:description');
-    expect(sentences('A 3D face, here. Not real.')).toEqual(['A 3D face, here.', 'Not real.']);
+  });
+
+  it('sets them by their place: the clause after the first comma and the last sentence bold, the middle small', () => {
+    const shown = setting('A copy, just because. A voice. Not real.').map((s) => [s.small, s.words.map((w) => (w.bold ? w.word.toUpperCase() : w.word)).join(' ')]);
+    expect(shown).toEqual([[false, 'A copy, JUST BECAUSE.'], [true, 'A voice.'], [false, 'NOT REAL.']]);
   });
 
   it('sees a changed head, words or file', () => {

@@ -1097,12 +1097,15 @@ title, description and canonical address. The tags name `https://owyn.ai/` in fu
   The link picture is him straight ahead, with the words beside him. The ones showing him are reserved likeness
   ([NOTICE](../../NOTICE)).
 - **Words on the link picture:** "Owyn", then the shared card's description, read from `og:description` in
-  `index.html` (the one source), its last sentence ("Not the real person.") in bold white, then "owyn.ai". They stay
+  `index.html` (the one source), all in one colour, then "owyn.ai". Emphasis goes by place, not by a copy of the words
+  (Owyn, 2027-01-01): what follows the comma in the first sentence is bold, the middle sentences are smaller, and the
+  last ("Not the real person.") is bold. They stay
   70 px from the sides and 60 px from top and bottom, which covers a 2:1 crop (X) and 1.91:1 (Open Graph, LinkedIn). A
   square thumbnail cut from the middle loses most of the words.
 - **Rendering** (`tools/icons/make.ts`): `npm run icons` builds the site, serves it with the code's default settings,
   and draws the chosen set into `public/` in Chrome on a Mac. The page is held still (resting face, no blinks or idle
-  motion, seeded random numbers), so the same head and words give the same files on the same Mac and Chrome.
+  motion, seeded random numbers) and read only once it has stopped changing, so the same head and words give the same
+  files on the same Mac and Chrome.
   `npm run icons -- --out <dir>` draws every option instead (`turned-monogram`, in use, with `og-monogram.jpg`, the
   link picture with the ring; `turned`; `monogram`, no likeness); put `<dir>` on the share. `--clay` with `--out`
   renders untextured, to check framing and layout.

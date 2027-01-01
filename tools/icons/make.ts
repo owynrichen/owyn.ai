@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
-import { OPTION, PUBLIC, RECORD, record, sentences, tagline } from './set.ts';
+import { OPTION, PUBLIC, RECORD, record, setting, tagline } from './set.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const args = process.argv.slice(2);
@@ -28,7 +28,7 @@ if (publish ? at >= 0 || clay : at < 0) throw new Error('give --publish (texture
 const scratch = mkdtempSync(join(tmpdir(), 'owyn-icons-'));
 const out = publish ? join(scratch, 'sets') : args.splice(at, 2)[1]!;
 let base = args[0] ?? '';
-const words = sentences(tagline(readFileSync(join(root, 'index.html'), 'utf8')));
+const words = setting(tagline(readFileSync(join(root, 'index.html'), 'utf8')));
 
 const BG = '#050506';
 const ACCENT = '#e8c9a0';
@@ -49,9 +49,19 @@ async function render(page: Page, turn: number, w: number, h: number) {
   await page.waitForFunction(() => (window as unknown as { __owynView?: () => { head: string } }).__owynView?.().head, null, { timeout: 90_000 });
   await page.evaluate((yaw) => (window as unknown as { __owynPose: (w: Record<string, number>, view: { yaw: number }) => void })
     .__owynPose({ mouthSmileLeft: 0.08, mouthSmileRight: 0.08 }, { yaw }), -15 * turn);
-  // the environment, textures and hair settle
+  // Until everything has arrived and the picture stops changing: a busy machine takes far longer than an idle one, and
+  // a half-loaded scene must never be published.
+  await page.waitForLoadState('networkidle');
   await page.waitForTimeout(6000);
-  return `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
+  let shot = await page.screenshot(), same = 0;
+  for (const end = Date.now() + 120_000; same < 3; ) {
+    if (Date.now() > end) throw new Error('the picture never settled');
+    await page.waitForTimeout(1500);
+    const next = await page.screenshot();
+    same = next.equals(shot) ? same + 1 : 0;
+    shot = next;
+  }
+  return `data:image/png;base64,${shot.toString('base64')}`;
 }
 
 /** Draws one output in a blank page and returns the PNG (or JPEG, for the link previews). */
@@ -89,25 +99,42 @@ async function draw(page: Page, job: Job): Promise<Buffer> {
       // The words keep 70 px from the sides and 60 from top and bottom, so that a preview cropped to 2:1 loses none,
       // and stay large enough to read when the picture is shown 400 px wide.
       const caption = (x: number) => {
-        const WIDTH = 540, PX = 38, LINE = 48, GAP = 12;
-        g.font = `500 ${PX}px 'Helvetica Neue', Helvetica, Arial, sans-serif`;
-        const blocks = words.map((sentence) => {
-          const lines = [''];
-          for (const word of sentence.split(' ')) {
-            const longer = `${lines.at(-1)} ${word}`.trim();
-            if (lines.at(-1) && g.measureText(longer).width > WIDTH) lines.push(word);
-            else lines[lines.length - 1] = longer;
+        const GAP = 12, WHITE = '#f2ede6';
+        const face = (px: number, bold: boolean) => `${bold ? 700 : 400} ${px}px 'Helvetica Neue', Helvetica, Arial, sans-serif`;
+        const blocks = words.map(({ small, words }) => {
+          // the smaller sentence is narrower, so that it breaks into two even lines
+          const px = small ? 30 : 38, line = small ? 40 : 48, width = small ? 420 : 540;
+          const lines: Array<Array<{ word: string; bold: boolean; at: number }>> = [[]];
+          let end = 0;
+          for (const { word, bold } of words) {
+            g.font = face(px, bold);
+            const space = lines.at(-1)!.length ? g.measureText(' ').width : 0, wide = g.measureText(word).width;
+            if (space && end + space + wide > width) {
+              lines.push([{ word, bold, at: 0 }]);
+              end = wide;
+            } else {
+              lines.at(-1)!.push({ word, bold, at: end + space });
+              end += space + wide;
+            }
           }
-          return lines;
+          return { px, line, lines };
         });
-        const height = 150 + blocks.reduce((sum, b) => sum + b.length * LINE + GAP, 0) + 70;
+        const height = 150 + blocks.reduce((sum, b) => sum + b.lines.length * b.line + GAP, 0) + 70;
         let y = Math.round((h - height) / 2) + 115;
-        text('Owyn', x, y, 150, '#f2ede6', 700);
+        text('Owyn', x, y, 150, WHITE, 700);
         y += 40;
-        blocks.forEach((lines, i) => {
+        for (const block of blocks) {
           y += GAP;
-          for (const line of lines) text(line, x + 4, (y += LINE), PX, i === blocks.length - 1 ? '#f2ede6' : ACCENT, i === blocks.length - 1 ? 700 : 500);
-        });
+          for (const line of block.lines) {
+            y += block.line;
+            g.textAlign = 'left';
+            g.fillStyle = WHITE;
+            for (const { word, bold, at } of line) {
+              g.font = face(block.px, bold);
+              g.fillText(word, x + 4 + at, y);
+            }
+          }
+        }
         text('owyn.ai', x + 4, y + 66, 30, '#a39b90', 400);
       };
       const monogram = (x: number, y: number, r: number) => {

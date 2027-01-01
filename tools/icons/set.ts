@@ -28,7 +28,27 @@ export function tagline(html: string): string {
   return text;
 }
 
-export const sentences = (text: string) => text.split(/(?<=\.)\s+/);
+export type Sentence = { small: boolean; words: Array<{ word: string; bold: boolean }> };
+
+/**
+ * How the words are set (Owyn, 2027-01-01), by their place in the text and never by a copy of it: in the first sentence
+ * what follows the comma is bold, the middle sentences are smaller, and the last is bold.
+ */
+export function setting(text: string): Sentence[] {
+  const all = text.split(/(?<=\.)\s+/);
+  return all.map((sentence, i) => {
+    const last = i === all.length - 1;
+    let bold = last;
+    return {
+      small: i > 0 && !last,
+      words: sentence.split(' ').map((word) => {
+        const set = { word, bold };
+        if (i === 0 && word.endsWith(',')) bold = true;
+        return set;
+      }),
+    };
+  });
+}
 
 const hash = (file: string) => (existsSync(file) ? createHash('sha256').update(readFileSync(file)).digest('hex') : '');
 
