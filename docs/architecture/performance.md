@@ -3,7 +3,8 @@
 Last reviewed: 2027-01-01
 
 What the 3D page costs per quality tier and renderer, the budgets, how to measure, and what is left to do (owyn-9ah.149,
-round 2: .180-.184).
+round 2: .180-.184). Everything done so far for speed, memory, download and smoothness is in
+[History, step by step](#history-step-by-step).
 
 ## Measuring
 
@@ -92,32 +93,6 @@ draw it in 13-14 ms, inside the budget; a large screen relies on the frame-time 
 and low (22 ms). For the painted styles, the oil filter already works at a reduced size (three quarters, at most 1.1
 million pixels); the mid tier's smaller filter on the high tier saves 2-3 ms of 48 and moves 1-2 % of pixels by more than 8.
 
-### Start
-
-Building the hair's flow field took 3.3 s of the 5 s the page was frozen at start. It now takes 0.5 s (same result to
-1e-4: plain arrays, each pair of points met once). Measured back to back, no cache, localhost:
-
-| | first drawn, s (before → after) | longest frozen, s (before → after) |
-| --- | --- | --- |
-| WebGPU, high / mid / low | 7.0 / 6.8 / 6.4 → 4.3 / 4.3 / 3.5 | 5.0 / 4.8 / 4.7 → 2.3 / 2.3 / 1.8 |
-| WebGL, high / mid / low | 6.5 / 6.2 / 5.8 → 3.7 / 3.5 / 3.1 | 4.9 / 4.7 / 4.4 → 2.2 / 2.0 / 1.7 |
-| processor at a quarter, 20 Mbit: WebGPU mid / low | 27.6 / 25.9 → 16.1 / 14.1 | 19.6 / 18.7 → 8.1 / 6.9 |
-| the same, WebGL mid / low | 24.7 / 22.8 → 12.7 / 11.3 | 19.4 / 18.2 → 7.8 / 6.7 |
-
-Round 2 (owyn-9ah.183) cut that freeze up: the hair's flow field is worked out in a worker, and the head's bake,
-wrinkle map, beard and shading each run in a task of their own. Old and new build alternated, two rounds, no cache, on a
-busy Mac (load 6-14), so read the ranges:
-
-| Longest frozen, s | before | after |
-| --- | --- | --- |
-| phone size, WebGPU mid | 2.1-3.3 | 0.6-0.8 |
-| phone size, WebGL mid | 2.1-2.4 | 1.1-1.2 |
-| processor at a quarter, 20 Mbit: WebGPU / WebGL mid | 8.4-11.9 / 10.2-10.7 | 2.2-2.3 / 2.7-2.9 |
-| desktop size, WebGPU high | 2.6-3.1 | 0.8-1.1 |
-
-First drawn is unchanged within that noise (4 to 7 s). About half the WebGPU pipelines are still built synchronously
-(shadow, style and mipmap passes among them); none of them is now a long freeze.
-
 ## Left to do
 
 | Cost | Where it goes | Bead |
@@ -144,3 +119,223 @@ shaders still coming, stepped down, and never stepped back. Each step also rebui
 runs now stay on mid with every extra. The guard now waits for a settled picture
 ([client](client.md#skin-shading-and-lighting)) and builds the new shaders with the picture held. The re-check is on the
 review bead owyn-9ah.185.
+
+## History, step by step
+
+Oldest first. Timings come from the machine and conditions named in each step, so compare before with after within a
+step, not one step with another.
+
+| # | Date | Step | Headline | Commits | Beads |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-22 | [Filler clips while he thinks](#1-filler-clips-while-he-thinks) | 14 clips, 67 KB; wait itself unchanged | [`ec8b61b`](https://github.com/owynrichen/owyn.ai/commit/ec8b61b) | owyn-cfg.5 |
+| 2 | 2026-12-22 | [Voice latency phase 1](#2-voice-latency-phase-1) | server first audio p50 4282 → 1660 ms | [`9164ebe`](https://github.com/owynrichen/owyn.ai/commit/9164ebe), [`1466256`](https://github.com/owynrichen/owyn.ai/commit/1466256), [`cff8651`](https://github.com/owynrichen/owyn.ai/commit/cff8651), [`a367826`](https://github.com/owynrichen/owyn.ai/commit/a367826) | owyn-5uy.9 to .12 |
+| 3 | 2026-12-22 | [Quality tiers and the first frame guard](#3-quality-tiers-and-the-first-frame-guard) | not measured | [`16af69e`](https://github.com/owynrichen/owyn.ai/commit/16af69e) | owyn-9ah.20 |
+| 4 | 2026-12-23 | [LLM first-token timeout and fallback](#4-llm-first-token-timeout-and-fallback) | removes 16-29 s waits | [`db9bd36`](https://github.com/owynrichen/owyn.ai/commit/db9bd36) | owyn-5uy.19 |
+| 5 | 2026-12-23 | [Voice latency phase 2](#5-voice-latency-phase-2) | first audio p50 4582 → 1474 ms from end of speech | [`749b63a`](https://github.com/owynrichen/owyn.ai/commit/749b63a), [`0e7f8d6`](https://github.com/owynrichen/owyn.ai/commit/0e7f8d6), [`30e9231`](https://github.com/owynrichen/owyn.ai/commit/30e9231) | owyn-5uy.14 to .16 |
+| 6 | 2026-12-23 | [Neural voice detector, quicker thinking reaction](#6-neural-voice-detector-quicker-thinking-reaction) | end of speech p90 910 → 716 ms | [`48e6de3`](https://github.com/owynrichen/owyn.ai/commit/48e6de3), [`7bb4f2e`](https://github.com/owynrichen/owyn.ai/commit/7bb4f2e) | owyn-5uy.5, owyn-cfg.10 |
+| 7 | 2026-12-25 | [Long hair, with its cost and tiers](#7-long-hair-with-its-cost-and-tiers) | a cost: 147 → 30 fps at length 8, high tier | [`5d29514`](https://github.com/owynrichen/owyn.ai/commit/5d29514) | owyn-9ah.100 |
+| 8 | 2026-12-25 | [Cheap strands just past the card limit](#8-cheap-strands-just-past-the-card-limit) | triangles 1.66 M → 566 k at length 1.55 | [`27d3d4a`](https://github.com/owynrichen/owyn.ai/commit/27d3d4a), [`73b061f`](https://github.com/owynrichen/owyn.ai/commit/73b061f), [`fc491cc`](https://github.com/owynrichen/owyn.ai/commit/fc491cc) | owyn-9ah.105, owyn-9ah.108 |
+| 9 | 2026-12-27 | [Versioned, cached assets](#9-versioned-cached-assets) | second visit 4.5 MB → 0 | [`939bdb5`](https://github.com/owynrichen/owyn.ai/commit/939bdb5) | owyn-cfg.15 |
+| 10 | 2026-12-27 | [Low tier: strands instead of shells; capped frame rates](#10-low-tier-strands-instead-of-shells-capped-frame-rates) | frame time unchanged; flicker 30.6 → 4.5 | [`cef2965`](https://github.com/owynrichen/owyn.ai/commit/cef2965) | owyn-9ah.124 |
+| 11 | 2026-12-27 | [Strands blended by pixel coverage](#11-strands-blended-by-pixel-coverage) | beard flicker 10.1 → 2.5; frame time about the same | [`92d81b0`](https://github.com/owynrichen/owyn.ai/commit/92d81b0) | owyn-ne1 |
+| 12 | 2026-12-28 | [Levels of detail for the body; shadows fitted to the frame](#12-levels-of-detail-for-the-body-shadows-fitted-to-the-frame) | body and T-shirt 7,450 → 3,800 triangles (low) | [`2fa6eb4`](https://github.com/owynrichen/owyn.ai/commit/2fa6eb4) | owyn-v1z |
+| 13 | 2026-12-28 | [Thinner long strands](#13-thinner-long-strands) | flicker 5.3 → 1.6; frame time unchanged | [`2df336e`](https://github.com/owynrichen/owyn.ai/commit/2df336e) | owyn-9ah.109 |
+| 14 | 2026-12-29 | [Face covering in three workers](#14-face-covering-in-three-workers) | over 6 s → about 1.5 s at 4x slower | [`6369459`](https://github.com/owynrichen/owyn.ai/commit/6369459) | owyn-5v7.50 |
+| 15 | 2026-12-29 | [Cloth with a frame-time guard](#15-cloth-with-a-frame-time-guard) | guard: over 4 ms a frame | [`3f56d3a`](https://github.com/owynrichen/owyn.ai/commit/3f56d3a) | owyn-0y7, owyn-3j6, owyn-55k |
+| 16 | 2026-12-29 | [Face covering loads on iPhones](#16-face-covering-loads-on-iphones) | 4 GB → 256 MB set aside per worker | [`86b5d67`](https://github.com/owynrichen/owyn.ai/commit/86b5d67) | owyn-5v7.55 |
+| 17 | 2026-12-31 | [Faded changes; hair eases on the GPU](#17-faded-changes-hair-eases-on-the-gpu) | no frame over 34 ms while fading | [`e4fa317`](https://github.com/owynrichen/owyn.ai/commit/e4fa317) | owyn-dp4 |
+| 18 | 2026-12-31 | [Style frame guard](#18-style-frame-guard) | steps a style down below 45 fps | [`70614d7`](https://github.com/owynrichen/owyn.ai/commit/70614d7) | owyn-wkk.77 |
+| 19 | 2026-12-31 | [WebGPU by default; no long frame when hair grows; fades wait](#19-webgpu-by-default-no-long-frame-when-hair-grows-fades-wait) | first hair growth 510 → 81 ms; half the graphics memory | [`9ec3f5c`](https://github.com/owynrichen/owyn.ai/commit/9ec3f5c), [`88d21c8`](https://github.com/owynrichen/owyn.ai/commit/88d21c8) | owyn-9ah.132, owyn-eb2, owyn-vqv, owyn-59p |
+| 20 | 2027-01-01 | [Measurement, budgets and the hair flow field](#20-measurement-budgets-and-the-hair-flow-field) | first drawn 7.0 → 4.3 s; frozen 5.0 → 2.3 s | [`4019b4c`](https://github.com/owynrichen/owyn.ai/commit/4019b4c) | owyn-9ah.149 |
+| 21 | 2027-01-01 | [Round 2: auto tier, less frozen start, less memory](#21-round-2-auto-tier-less-frozen-start-less-memory) | frozen 2.1-3.3 → 0.6-0.8 s (phone size, WebGPU) | [`05c0670`](https://github.com/owynrichen/owyn.ai/commit/05c0670) | owyn-9ah.180-.184 |
+
+### 1. Filler clips while he thinks
+
+**Changed:** thinking sub-phases (heard, thinking, considering) and 14 filler clips recorded ahead in Owyn's voice,
+scheduled on the client. **Why:** about 3.7 s passed between the end of a question and the answer
+([latency budget](latency.md#1-measured-budget-2026-12-22)); this gives a reaction meanwhile. It does not shorten the wait.
+**Numbers:** 67 KB of clips; no before/after timing measured. The same day added per-stage timings
+([`7f96eb1`](https://github.com/owynrichen/owyn.ai/commit/7f96eb1), owyn-5uy.8) so the next steps could be measured.
+
+### 2. Voice latency phase 1
+
+**Changed, in this order:** speech-to-text from Whisper to Nova-3; the first piece of speech cut at a clause, not a
+sentence; silence before an utterance ends 700 → 500 ms and player lead 120 → 80 ms; kept-alive, pre-warmed provider
+connections and a 1.5 s limit on the guard check. **Why:** speech-to-text was about 45 % of the wait, the first sentence
+about 25 % and the silence timer about 20 %.
+**Numbers:** server first audio p50 4282 → 2095 (Nova-3) → 1803 (clause) → 1660 ms; perceived about 5.1 → 2.2 s
+(Mac on the home network, n=6 a row). Per-stage table: [latency, phase 1](latency.md#4-phase-1-results). A faster LLM
+was tried and rejected because it failed the guardrail eval (owyn-5uy.13).
+
+### 3. Quality tiers and the first frame guard
+
+**Changed:** the new skin and lighting came with three quality tiers (high, mid, low), a lower pixel ratio on touch
+devices and low tier, and a guard that stepped down a tier after each 3 s window under 45 fps. **Why:** so that the
+richer picture still runs on phones. **Numbers:** no before/after; headless Chrome's software renderer was limited by the
+processor and could not tell the variants apart.
+
+### 4. LLM first-token timeout and fallback
+
+**Changed:** no first token from the primary model within 2.5 s, and the request goes to a second model.
+**Why:** two of about 30 local turns waited 16 s and 29 s for the first token.
+**Numbers:** in a 3-run eval the timeout fired on 2 of 60 turns and the fallback answered both
+([latency, phase 1](latency.md#4-phase-1-results)). No production numbers yet.
+
+### 5. Voice latency phase 2
+
+**Changed:** streaming speech-to-text (Flux) that also decides the end of turn; the LLM starts on its early guess of the
+end; an optional WebSocket to the voice service (left off in production). **Why:** the transcript was only ready well
+after speech stopped, and the silence timer was fixed.
+**Numbers:** from end of speech, first audio p50 4582 → 1642-1722 ms (streaming) → 1474 ms (early start), p90 7445 →
+2107-3096 → 1888 ms (n=6 x2, same-day baseline; not comparable with phase 1's day). The WebSocket made no difference
+beyond noise. Details: [latency, phase 2](latency.md#5-phase-2-results).
+
+### 6. Neural voice detector, quicker thinking reaction
+
+**Changed:** Silero tells speech from noise, so music no longer holds an utterance open; he reacts on a provisional
+pause, and fillers are timed from the true end of speech. **Why:** noise delayed the end of a turn, and reactions and
+fillers came late. **Numbers:** on synthetic scenes, end of speech p50 / p90 560 / 910 → 599 / 716 ms
+([latency, neural VAD](latency.md#neural-vad-and-the-end-of-speech-owyn-5uy5)); the reaction shows after about 155 ms
+(no earlier figure). It adds a 2.3 MB model to the download.
+
+### 7. Long hair, with its cost and tiers
+
+**Changed:** strands grow past the cards' length, with fewer strands and segments on mid (6,500 x 28) and a card
+fallback on low, and nothing drawn at short lengths (high: 14,000 x 40). **Why:** a new feature, not a speed-up; recorded
+because it set the largest frame cost left. **Numbers:** today's length → length 8: high 147 → 30 fps, mid 173 → 52, low
+269 → 148 (dev Mac, headless Chrome, uncapped, 390x844 at 2x). Re-laying the guides took about 90 ms.
+
+### 8. Cheap strands just past the card limit
+
+**Changed:** just past length 1.5 only 15 % of the strands are drawn, wider, with 6 segments. **Why:** the default of
+1.55 tripled the triangles and failed a CI check, so it had been lowered to 1.5
+([`27d3d4a`](https://github.com/owynrichen/owyn.ai/commit/27d3d4a)).
+**Numbers:** high tier at 1.55: 25,000 strand triangles instead of 1.1 million; the scene 1.66 M → 566 k triangles.
+Owyn then found the wider strands too thick, and the default went back to cards only (1.5,
+[`fc491cc`](https://github.com/owynrichen/owyn.ai/commit/fc491cc)); longer hair still uses the cheap strands.
+
+### 9. Versioned, cached assets
+
+**Changed:** file URLs carry a content hash and are served as immutable and brotli-compressed, with a service worker that
+keeps large files. **Why:** returning visitors downloaded models again.
+**Numbers:** headless Chrome over 20 Mbit/s with the camera on: first visit 15.7 → 6.1 MB, head loaded 3.9 → 2.6 s;
+second visit 4.5 MB → 0, head loaded 2.3 → 0.4-0.7 s ([client, asset caching](client.md#asset-caching)).
+
+### 10. Low tier: strands instead of shells; capped frame rates
+
+**Changed:** the low tier draws beard strands instead of fur shells, and the guard goes back up if stepping down made
+nothing faster (a 30 fps power saver). **Why:** the shells read as noise, and power saving lowered the quality for nothing.
+**Numbers:** beard flicker 30.6 → 4.5, hairline 13.1 → 3.4; frame time unchanged (low 12 ms, high 16 ms uncapped,
+loaded Mac).
+
+### 11. Strands blended by pixel coverage
+
+**Changed:** hairs thinner than a pixel are blended by how much of it they cover, in one unsorted pass; low keeps the
+hairs already on screen. **Why:** they shimmered.
+**Numbers:** desktop, beard flicker / frame ms: high 10.1 / 16.2 → 2.5 / 16.1; mid 7.3 / 14.8 → 2.3 / 15.0; low (shells,
+before the step above) 35.3 / 12.0 → 1.4 / 11.7 (1440x900 at 2x, Apple GPU, uncapped). Full table:
+[hair and beard spec](../art/hair-and-beard-spec.md).
+
+### 12. Levels of detail for the body; shadows fitted to the frame
+
+**Changed:** mid and low draw fewer triangles of body and garments, made in the browser with meshoptimizer, so nothing
+extra is downloaded (the library is about 20 KB gzipped). The shadow map covers what is framed. **Why:** the body had no
+cheaper version, and the head-only shadow left a hard edge on the shoulder.
+**Numbers:** body and T-shirt 7,450 (high) → 6,100 (mid) → 3,800 (low)
+([body spec](../art/body-spec.md#levels-of-detail)). Frame time: not measured.
+
+### 13. Thinner long strands
+
+**Changed:** long strands went from 0.32 / 0.5 mm to 0.22 / 0.34 mm (high / mid), with more strands (18,000 and 7,800)
+in fewer segments, blended by coverage. **Why:** they looked too thick and flickered. **Numbers:** at length 7, flicker
+high 5.3 → 1.6, mid 4.5 → 1.5; frame time unchanged within noise; 2,700 strands and 32,000 triangles just past 3.5
+instead of 1.15 million.
+
+### 14. Face covering in three workers
+
+**Changed:** up to three workers share the searches for faces and people, and painting the covers is faster.
+**Why:** covering a camera picture would not fit its 2 s limit on a mid-range phone.
+**Numbers:** two people at 1280x720 on a 2019 laptop slowed 4 times: over 6 s → about 1.5 s with painting (partly
+calculated, as Chrome cannot slow workers down); painting 2.8 s → under 0.4 s. What is covered is unchanged
+([vision spec](vision-spec.md)). Not timed on a real phone.
+
+### 15. Cloth with a frame-time guard
+
+**Changed:** cloth on by default on high and mid, switched off for the visit if it takes over 4 ms a frame, or over
+1.5 ms while under 45 fps. **Why:** no phone had been timed, and a slow one should get the plain garments.
+**Numbers:** no before/after; later measured at 0.25-0.7 ms a frame (above). [Cloth](../art/cloth.md#the-frame-time-guard).
+
+### 16. Face covering loads on iPhones
+
+**Changed:** onnxruntime may reserve 256 MB per worker, not 4 GB; iPhones and iPads use one worker.
+**Why:** on an iPhone 17 Pro Max it failed with "Out of memory" (the voice detector's worker adds to it).
+**Numbers:** in WebKit on the laptop, one worker 0.86 s a picture and about 550 MB, three 0.57 s and 1,250 MB; the
+largest picture needs 96 MB. A later change to what is covered
+([`b9d09c4`](https://github.com/owynrichen/owyn.ai/commit/b9d09c4), owyn-5v7.49) kept the time the same (1.26 s with
+three searches at once, 4 times slower).
+
+### 17. Faded changes; hair eases on the GPU
+
+**Changed:** clothes and rooms swap while the canvas is faded out; hair and beard grow and trim by a blend in the vertex
+shader, not a rebuild each frame. **Why:** swaps were visible, and rebuilding 20-42k hairs a frame is far over budget.
+**Numbers:** Intel UHD 630: no frame over 34 ms while anything visibly fades; the hidden swap 0.2-0.7 s. The start of a
+change still cost one frame of 40-60 ms, up to 0.4 s for first long hair (fixed two steps on).
+
+### 18. Style frame guard
+
+**Changed:** painted and film styles step down (full, reduced, colours only, off) when a 120-frame average is under
+45 fps, and step back if that made nothing faster. **Why:** the passes cost frame time on slow devices.
+**Numbers:** no before/after; per-style cost is in [style shaders](style-shaders.md#cost-and-parity-of-the-second-batch).
+
+### 19. WebGPU by default; no long frame when hair grows; fades wait
+
+**Changed:** WebGPU (first on trial, then the default, WebGL as fallback); a new hair look is worked out 4 ms a frame
+and its shader built hidden; a fade ends only when the new picture is drawn. **Why:** Owyn saw 54-60 fps on his iPhone,
+hair growth stuttered, and the old room came back during a fade.
+**Numbers:**
+- Start, 390x844, a dev server: page blocked 8.6 s on WebGL, 7.2 s on WebGPU. Graphics process 523 / 436 / 459 MB →
+  196 / 296 / 270 MB (mid, high, high with brushwork). Frame time about the same ([client, WebGPU](client.md#webgpu-port-srctsl)).
+  The WebGPU code is a separate 187 KB (gzipped), fetched only where it is used.
+- Longest frame, processor 4x slower, WebGPU: first hair growth 510 then 404 → 81 ms, regrowth 495 → 23 ms, first beard
+  step 150 → 51 ms ([hair and beard spec](../art/hair-and-beard-spec.md)). Not measured on a phone.
+- The old room showed for 447 → 0 ms after the fade-in began.
+
+### 20. Measurement, budgets and the hair flow field
+
+**Changed:** `npm run perf`, budgets per tier and the `?perf=1` readout (above); the hair's flow field is computed with
+plain arrays, each pair of points once. **Why:** nothing measured the page as a whole, and the flow field took 3.3 s of
+the 5 s the page was frozen at start (now 0.5 s, same result to 1e-4).
+**Numbers**, back to back, no cache, localhost:
+
+| | first drawn, s (before → after) | longest frozen, s (before → after) |
+| --- | --- | --- |
+| WebGPU, high / mid / low | 7.0 / 6.8 / 6.4 → 4.3 / 4.3 / 3.5 | 5.0 / 4.8 / 4.7 → 2.3 / 2.3 / 1.8 |
+| WebGL, high / mid / low | 6.5 / 6.2 / 5.8 → 3.7 / 3.5 / 3.1 | 4.9 / 4.7 / 4.4 → 2.2 / 2.0 / 1.7 |
+| processor at a quarter, 20 Mbit: WebGPU mid / low | 27.6 / 25.9 → 16.1 / 14.1 | 19.6 / 18.7 → 8.1 / 6.9 |
+| the same, WebGL mid / low | 24.7 / 22.8 → 12.7 / 11.3 | 19.4 / 18.2 → 7.8 / 6.7 |
+
+### 21. Round 2: auto tier, less frozen start, less memory
+
+**Changed and why:**
+- **Auto tier** (owyn-9ah.184): the guard judges only the settled picture. It had judged the start and put an iPhone 17
+  Pro Max on low for the whole visit ([On a phone](#on-a-phone)). Reproduced with the processor at a quarter and a sixth;
+  those runs now stay on mid.
+- **Start** (owyn-9ah.183): the flow field is worked out in a worker, and the head's bake, wrinkle map, beard and shading
+  each run in a task of their own.
+- **Memory** (owyn-9ah.180): the beard's undercoat has a small copy of the shape keys instead of a second full one.
+  Phone size 199 → 172 MB (WebGPU) and 212 → 164 MB (WebGL); same picture.
+- Long hair and painted styles (owyn-9ah.181, .182) were measured and left as they look
+  ([above](#long-hair-and-painted-styles-owyn-9ah181-182)).
+
+**Start numbers:** old and new build alternated, two rounds, no cache, busy Mac (load 6-14), so read the ranges. Not
+comparable with the step above.
+
+| Longest frozen, s | before | after |
+| --- | --- | --- |
+| phone size, WebGPU mid | 2.1-3.3 | 0.6-0.8 |
+| phone size, WebGL mid | 2.1-2.4 | 1.1-1.2 |
+| processor at a quarter, 20 Mbit: WebGPU / WebGL mid | 8.4-11.9 / 10.2-10.7 | 2.2-2.3 / 2.7-2.9 |
+| desktop size, WebGPU high | 2.6-3.1 | 0.8-1.1 |
+
+First drawn is unchanged within that noise (4 to 7 s). About half the WebGPU pipelines are still built synchronously
+(shadow, style and mipmap passes among them); none of them is now a long freeze.
