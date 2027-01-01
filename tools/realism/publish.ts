@@ -1,16 +1,17 @@
 // The publish gate (owyn-9ah.73; docs/art/realism-loop.md "Publish checklist"): the only way public/models/head.glb changes.
-//   npm run head:publish -- <head> --bead <Owyn's review bead> [--waive "skin.x=reason"]... [--dry-run]
+//   npm run head:publish -- <head> --bead <Owyn's review bead> [--waive "skin.x=reason"]... [--skip-icons] [--dry-run]
 //   npm run head:publish -- <head> --bead <id> --override "<Owyn's own reason>"      his word over every failing check
 // Refuses unless: the full suite measured this exact file with today's code; every blocking check passes and nothing that passes
 // on the live head fails (or it is waived, or Owyn overrides); size, triangles and shape keys fit; his bead is closed with
 // "approved"; lip sync, mouth and render cost in the CI smoke are no worse. Then it copies the head, refreshes the CI realism baseline, writes data/art/live-head.json and the "Live head"
-// lines in the docs, all for one commit, which it leaves to you. tools/realism/live-head.test.ts holds CI to the same record.
+// lines in the docs, and renders the icons and link picture from it (tools/icons/make.ts), all for one commit, which it leaves to you. tools/realism/live-head.test.ts holds CI to the same record.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { SUITE } from '../likeness/stable.ts';
+import { PUBLIC, RECORD } from '../icons/set.ts';
 import { readJson, root } from '../rating/share.ts';
 import { headBudget } from './budget.ts';
 import { compare } from './compare.ts';
@@ -55,7 +56,7 @@ const numbers = (file: string) => readJson<Record<string, { numbers: Record<stri
 function main(argv: string[]) {
   const { values: o, positionals } = parseArgs({
     args: argv, allowPositionals: true,
-    options: { bead: { type: 'string' }, waive: { type: 'string', multiple: true, default: [] }, override: { type: 'string' }, 'dry-run': { type: 'boolean' } },
+    options: { bead: { type: 'string' }, waive: { type: 'string', multiple: true, default: [] }, override: { type: 'string' }, 'dry-run': { type: 'boolean' }, 'skip-icons': { type: 'boolean' } },
   });
   if (positionals.length !== 1) throw new Error('give one head: npm run head:publish -- head-owyn-b10 --bead <id>');
   const glb = findHead(positionals[0]!), head = basename(glb, '.glb'), sha = sha256(glb);
@@ -91,9 +92,10 @@ function main(argv: string[]) {
   console.log(`✓ ${head} (${sha.slice(0, 12)}) may be published: ${bead!.id} "${bead!.close_reason}"${o.override ? `, override: ${o.override}` : ''}`);
   if (o['dry-run']) return;
 
-  const files = ['public/models/head.glb', 'data/art/realism-baseline.json', 'data/art/realism-anchors.json', LIVE, ...DOCS];
+  const icons = o['skip-icons'] ? [] : [...Object.values(PUBLIC), RECORD];
+  const files = ['public/models/head.glb', 'data/art/realism-baseline.json', 'data/art/realism-anchors.json', LIVE, ...DOCS, ...icons];
   const undo = mkdtempSync(join(tmpdir(), 'owyn-publish-'));
-  for (const [i, f] of files.entries()) copyFileSync(join(root, f), join(undo, String(i)));
+  for (const [i, f] of files.entries()) if (existsSync(join(root, f))) copyFileSync(join(root, f), join(undo, String(i)));
   try {
     copyFileSync(glb, join(root, 'public/models/head.glb'));
     // the CI smoke finds its places on the face by vertex number, and a rebuilt head may number them differently
@@ -108,12 +110,18 @@ function main(argv: string[]) {
     };
     writeFileSync(join(root, LIVE), JSON.stringify(live, null, 1) + '\n');
     for (const f of DOCS) writeFileSync(join(root, f), readFileSync(join(root, f), 'utf8').replace(LINE, `$1${liveLine(live)}$2`));
+    // reads the record just written, so the icons carry this head's id
+    if (!o['skip-icons']) execFileSync('npm', ['run', '-s', 'icons'], { cwd: root, stdio: 'inherit' });
   } catch (e) {
-    for (const [i, f] of files.entries()) copyFileSync(join(undo, String(i)), join(root, f));
+    for (const [i, f] of files.entries()) {
+      if (existsSync(join(undo, String(i)))) copyFileSync(join(undo, String(i)), join(root, f));
+      else rmSync(join(root, f), { force: true });
+    }
     throw new Error(`nothing was changed: ${(e as Error).message}`);
   } finally {
     rmSync(undo, { recursive: true, force: true });
   }
+  if (o['skip-icons']) console.log('! --skip-icons: run `npm run icons` before committing, or CI fails (the icons are of the old head)');
   console.log(`✓ in place. Look at the diff of the baseline, read the docs around the live-head lines, then commit together:\n  git add -f ${files.filter((f) => existsSync(join(root, f))).join(' ')} data/art/realism-history.jsonl`);
 }
 

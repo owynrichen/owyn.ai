@@ -24,6 +24,8 @@ b16's new keys yet (owyn-5v7.56, .57).
 
 ## In review (built, not live)
 
+- The link picture now carries the share card's tagline, and `head:publish` renders the icons and link picture with each head
+  (owyn-4u1). On `main`, not promoted; review owyn-1l1.
 - Styles are **shipped dark** (owyn-7kb): off unless `?styles=1`, so `main` can be promoted while the WebGPU work
   (owyn-9ah.132, owyn-163) lands; switching them on is a later decision, after owyn-163.
 - WebGPU is the default renderer (owyn-9ah.132, owyn-eb2, [WebGPU port](architecture/client.md#webgpu-port-srctsl)): Owyn saw it at

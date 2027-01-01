@@ -1,0 +1,17 @@
+{
+ "head": "head-owyn-b20",
+ "sha256": "fe6bcc0eafb1609c8f9506b2be81c344675b7db50b631c08dcc6e12b793715ce",
+ "option": "turned-monogram",
+ "tagline": "An AI copy of Owyn Richen, because one wasn't enough. Cloned voice, 3D face, still-debated hairline. Not the real person.",
+ "files": {
+  "public/icons/favicon-16.png": "f79f0cedc4f7ce83899b3e4c7361fb068ca14183a82a2cbb80021426d968e445",
+  "public/icons/favicon-32.png": "e7015b88d38429da113b08b90f3c5a31a7b69cb3984778b1a360759ac88cf457",
+  "public/favicon.ico": "e0c6ea82bbfc0bfe71d9ecfba726c49b0f23094deed258a07dea1725a3c4fe0d",
+  "public/favicon.svg": "da9c404d816b52741683aeab495a63cefef0fc9f645b7dccc455b2183f5f9cf8",
+  "public/apple-touch-icon.png": "56e66296e10b3a5f5392e300d6c9ced3e6c9b9b9700d516753c124b3fecb023d",
+  "public/icons/icon-192.png": "7c8f2a1a96575ce792f2063242c2ed8a7856a63d440be254a7bb4e5b3b29d06c",
+  "public/icons/icon-512.png": "bc3a048e140c7657cfe18c8dd9a785db70cc8162eeffc9db9f3caadaca050a9b",
+  "public/icons/icon-maskable-512.png": "21e2a0fef24439d8c0807c8a22ea1fda068b8d076021b1a33135c4384ec95762",
+  "public/og.jpg": "fc69aac7f7ce05fd34b89d42b736946e1c808bdde3fbb32291b6f47a5057283a"
+ }
+}

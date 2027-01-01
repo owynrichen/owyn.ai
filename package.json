@@ -34,6 +34,7 @@
     "realism:noise": "tsx tools/realism/noise.ts",
     "realism:loop": "tsx tools/realism/loop.ts",
     "head:publish": "tsx tools/realism/publish.ts",
+    "icons": "tsx tools/icons/make.ts --publish",
     "perf": "tsx scripts/check-perf.ts"
   },
   "dependencies": {

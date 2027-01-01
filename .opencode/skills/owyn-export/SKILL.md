@@ -68,7 +68,7 @@ npm run art:sync -- models     # -> public/models/<id>.glb, served at /models/<i
 ```
 
 Don't commit `public/models/<id>.glb` until Owyn approves it (privacy). `public/models/head.glb` only changes through
-`npm run head:publish -- <id> --bead <his review>` (`docs/art/realism-loop.md`, "Publish checklist").
+`npm run head:publish -- <id> --bead <his review>` (`docs/art/realism-loop.md`, "Publish checklist"). It also renders the icons and link picture from the new head (`npm run icons`; builds and uses local Chrome); commit them with the head.
 
 ## 5. Verify
 

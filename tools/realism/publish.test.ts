@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runScript } from '../test/run';
 
-const h = vi.hoisted(() => ({ root: '', calls: [] as string[][], bead: {} as Record<string, unknown>, budget: [] as string[], smoke: {} as Record<string, number>, broken: false }));
+const h = vi.hoisted(() => ({ root: '', calls: [] as string[][], bead: {} as Record<string, unknown>, budget: [] as string[], smoke: {} as Record<string, number>, broken: false, noIcons: false }));
 vi.mock('../rating/share.ts', () => ({
   get root() { return h.root; },
   reviewDir: () => path.join(h.root, 'share/review'),
@@ -19,6 +19,11 @@ vi.mock('node:child_process', () => ({
     if (args.includes('realism:baseline')) {
       if (h.broken) throw new Error('chrome died');
       fs.writeFileSync(path.join(h.root, 'data/art/realism-baseline.json'), JSON.stringify({ 'public/models/head.glb': { sha256: 'new', numbers: h.smoke } }));
+    }
+    if (args.includes('icons')) {
+      fs.mkdirSync(path.join(h.root, 'public'), { recursive: true });
+      fs.writeFileSync(path.join(h.root, 'public/og.jpg'), 'new picture');
+      if (h.noIcons) throw new Error('no chrome');
     }
     return '';
   },
@@ -47,7 +52,7 @@ beforeEach(() => {
   fs.writeFileSync(at('data/art/live-head.json'), JSON.stringify({ head: 'head-owyn-a9', sha256: liveSha }));
   for (const f of ['docs/STATUS.md', 'docs/art/pipeline.md']) fs.writeFileSync(at(f), 'a\n- <!-- live-head -->old<!-- /live-head -->\nb\n');
   h.bead = { id: 'owyn-r', title: `Owyn: review ${NEW}`, status: 'closed', labels: ['review'], close_reason: 'Approved, looks like me', closed_at: '2026-12-25' };
-  Object.assign(h, { budget: [], smoke: { 'lipsync.jaw r': 0.9 }, broken: false });
+  Object.assign(h, { budget: [], smoke: { 'lipsync.jaw r': 0.9 }, broken: false, noIcons: false });
   h.calls.length = 0;
   vi.stubEnv('OWYN_REALISM_HISTORY', at('data/art/realism-history.jsonl'));
   history(entry('1', liveSha, passing()), entry('2', sha, passing()));
@@ -75,6 +80,21 @@ describe('head:publish', () => {
     expect(JSON.parse(read('data/art/realism-baseline.json'))['public/models/head.glb'].sha256).toBe('new');
     for (const f of ['docs/STATUS.md', 'docs/art/pipeline.md']) expect(read(f)).toMatch(new RegExp(`^a\\n- <!-- live-head -->Live head: \`${NEW}\`.*<!-- /live-head -->\\nb\\n$`));
     expect(h.calls.some((c) => c[0] === 'git')).toBe(false);
+    expect(read('public/og.jpg')).toBe('new picture');
+  });
+
+  it('renders no icons with --skip-icons, and says so', async () => {
+    const r = await publish(NEW, '--bead', 'owyn-r', '--skip-icons');
+    expect(r.code).toBe(0);
+    expect(r.out).toContain('npm run icons');
+    expect(h.calls.some((c) => c.includes('icons'))).toBe(false);
+  });
+
+  it('puts everything back when the icons fail', async () => {
+    h.noIcons = true;
+    expect((await publish(NEW, '--bead', 'owyn-r')).error?.message).toContain('no chrome');
+    expect(read('public/models/head.glb')).toBe('old head');
+    expect(fs.existsSync(at('public/og.jpg'))).toBe(false);
   });
 
   it('refuses without a current run of this exact file', async () => {

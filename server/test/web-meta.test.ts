@@ -2,6 +2,7 @@
 // everything index.html and the manifest name exists in public/ at the size they say.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { drift } from '../../tools/icons/set';
 
 const html = readFileSync('index.html', 'utf8');
 const manifest = JSON.parse(readFileSync('public/manifest.webmanifest', 'utf8')) as {
@@ -35,6 +36,10 @@ describe('web app metadata', () => {
     expect(pngSize('/apple-touch-icon.png')).toBe('180x180');
     expect(pngSize('/icons/favicon-16.png')).toBe('16x16');
     expect(pngSize('/icons/favicon-32.png')).toBe('32x32');
+  });
+
+  it('has icons and a link picture rendered from the live head, with the words of today (npm run icons)', () => {
+    expect(drift('.', JSON.parse(readFileSync('data/art/live-head.json', 'utf8')) as { head: string; sha256: string })).toEqual([]);
   });
 
   it('gives shared links a 1200x630 picture by its full address, and says it is an AI', () => {

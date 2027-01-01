@@ -1,12 +1,19 @@
-// Renders the home-screen icons, favicons and link-preview pictures (docs/architecture/client.md, "Icons and link
-// previews") from the committed head, against a running build:
-//   npx tsx tools/icons/make.ts [http://127.0.0.1:3000] --out <dir> [--clay]
-// Writes <dir>/<option>/ with a full set for each option. Textured renders are Owyn's likeness: <dir> goes on the
-// share, and only the chosen set is copied into public/. --clay frames the same pictures untextured, to check them.
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Renders the home-screen icons, favicons and link-preview picture (docs/architecture/client.md, "Icons and link
+// previews") from the committed head, in Chrome on a Mac:
+//   npm run icons                              the chosen set into public/, with its record in data/art/icons.json
+//   npm run icons -- --out <dir> [--clay]      every option into <dir>/<option>/, to choose from
+// `npm run head:publish` runs the first. It builds the site and serves it on a port of its own, unless given the address
+// of a running one. Textured renders are Owyn's likeness: <dir> goes on the share. --clay draws the same pictures
+// untextured, to check them.
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
+import { OPTION, PUBLIC, RECORD, record, sentences, tagline } from './set.ts';
 
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const args = process.argv.slice(2);
 const flag = (name: string) => {
   const i = args.indexOf(name);
@@ -15,29 +22,34 @@ const flag = (name: string) => {
   return true;
 };
 const clay = flag('--clay');
+const publish = flag('--publish');
 const at = args.indexOf('--out');
-if (at < 0) throw new Error('--out <dir> is needed');
-const out = args.splice(at, 2)[1]!;
-const base = args[0] ?? 'http://127.0.0.1:3000';
+if (publish ? at >= 0 || clay : at < 0) throw new Error('give --publish (textured, into public/) or --out <dir> [--clay]');
+const scratch = mkdtempSync(join(tmpdir(), 'owyn-icons-'));
+const out = publish ? join(scratch, 'sets') : args.splice(at, 2)[1]!;
+let base = args[0] ?? '';
+const words = sentences(tagline(readFileSync(join(root, 'index.html'), 'utf8')));
 
 const BG = '#050506';
 const ACCENT = '#e8c9a0';
 const SIZE = 1400;
 /** how far he is turned (presses of the arrow key), and the square crop of each render: centre x, centre y, side */
-const TURN = 1;
+const TURN = 1; // of 15 degrees
 const CROP = [0.5, 0.47, 0.82] as const;
 /** the look of a head behind the monogram */
 const FADE = 'grayscale(0.75) brightness(0.45)';
 
 type Job = { kind: 'icon' | 'round' | 'og' | 'mono' | 'monoOg'; w: number; h: number; src?: string; crop?: readonly number[]; ring?: boolean };
 
+/** The page held still: his resting face, no blinks, idle motion or gaze, and the same random numbers every time. */
 async function render(page: Page, turn: number, w: number, h: number) {
   await page.setViewportSize({ width: w, height: h });
-  await page.goto(`${base}/?framing=bust&orbit=1&nosw=1&camera=0${clay ? '&clay=1' : ''}`);
-  await page.addStyleTag({ content: '.intro,#ai-disclosure,.hotspot,.toast,.panel,.settings-link,.camera-debug-link{display:none!important}' });
+  await page.goto(`${base}/?framing=bust&orbit=1&nosw=1&camera=0&mic=off&tier=high&debug=1&camdebug=0&windviz=0&expressions=0${clay ? '&clay=1' : ''}`);
+  await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.avatar-canvas{visibility:visible!important}' });
   await page.waitForFunction(() => (window as unknown as { __owynView?: () => { head: string } }).__owynView?.().head, null, { timeout: 90_000 });
-  for (let i = 0; i < turn; i++) await page.keyboard.press('ArrowLeft');
-  // the environment, textures and hair settle; the turn eases in
+  await page.evaluate((yaw) => (window as unknown as { __owynPose: (w: Record<string, number>, view: { yaw: number }) => void })
+    .__owynPose({ mouthSmileLeft: 0.08, mouthSmileRight: 0.08 }, { yaw }), -15 * turn);
+  // the environment, textures and hair settle
   await page.waitForTimeout(6000);
   return `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
 }
@@ -47,7 +59,7 @@ async function draw(page: Page, job: Job): Promise<Buffer> {
   // tsx wraps named functions in a helper the page doesn't have
   await page.evaluate('globalThis.__name = (f) => f');
   const url = await page.evaluate(
-    async ({ job, BG, ACCENT, FADE }) => {
+    async ({ job, BG, ACCENT, FADE, words }) => {
       const canvas = document.createElement('canvas');
       canvas.width = job.w;
       canvas.height = job.h;
@@ -74,11 +86,29 @@ async function draw(page: Page, job: Job): Promise<Buffer> {
         g.fillStyle = grad;
         g.fillRect(0, 0, w, h);
       };
+      // The words keep 70 px from the sides and 60 from top and bottom, so that a preview cropped to 2:1 loses none,
+      // and stay large enough to read when the picture is shown 400 px wide.
       const caption = (x: number) => {
-        text('Owyn', x, 285, 150, '#f2ede6');
-        text('Talk to an AI likeness', x + 4, 365, 44, ACCENT, 500);
-        text('of Owyn Richen', x + 4, 422, 44, ACCENT, 500);
-        text('owyn.ai · synthetic face and voice', x + 4, 510, 28, '#a39b90', 400);
+        const WIDTH = 540, PX = 38, LINE = 48, GAP = 12;
+        g.font = `500 ${PX}px 'Helvetica Neue', Helvetica, Arial, sans-serif`;
+        const blocks = words.map((sentence) => {
+          const lines = [''];
+          for (const word of sentence.split(' ')) {
+            const longer = `${lines.at(-1)} ${word}`.trim();
+            if (lines.at(-1) && g.measureText(longer).width > WIDTH) lines.push(word);
+            else lines[lines.length - 1] = longer;
+          }
+          return lines;
+        });
+        const height = 150 + blocks.reduce((sum, b) => sum + b.length * LINE + GAP, 0) + 70;
+        let y = Math.round((h - height) / 2) + 115;
+        text('Owyn', x, y, 150, '#f2ede6', 700);
+        y += 40;
+        blocks.forEach((lines, i) => {
+          y += GAP;
+          for (const line of lines) text(line, x + 4, (y += LINE), PX, i === blocks.length - 1 ? '#f2ede6' : ACCENT, i === blocks.length - 1 ? 700 : 500);
+        });
+        text('owyn.ai', x + 4, y + 66, 30, '#a39b90', 400);
       };
       const monogram = (x: number, y: number, r: number) => {
         // a soft shadow lifts the ring off a head behind it
@@ -97,7 +127,7 @@ async function draw(page: Page, job: Job): Promise<Buffer> {
       } else if (job.kind === 'monoOg') {
         glow(900, 315, 600);
         monogram(900, 315, 150);
-        caption(90);
+        caption(70);
       } else if (job.kind === 'og') {
         // a 1200x630 render with him in the middle, moved right to make room for the words
         if (job.ring) g.filter = FADE;
@@ -131,7 +161,7 @@ async function draw(page: Page, job: Job): Promise<Buffer> {
       }
       return canvas.toDataURL(job.kind === 'og' || job.kind === 'monoOg' ? 'image/jpeg' : 'image/png', 0.88);
     },
-    { job, BG, ACCENT, FADE },
+    { job, BG, ACCENT, FADE, words },
   );
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }
@@ -186,20 +216,56 @@ async function set(page: Page, name: string, { src, ring, og }: { src?: string; 
   console.log(`wrote ${dir}`);
 }
 
-const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
-try {
-  const app = await browser.newPage({ reducedMotion: 'reduce' });
-  const canvas = await browser.newPage();
-  // the link picture looks straight ahead; the icons are turned
-  const straight = await render(app, 0, 1200, 630);
-  const turned = await render(app, TURN, SIZE, SIZE);
-  if (clay) {
-    mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, 'render.png'), Buffer.from(turned.split(',')[1]!, 'base64'));
+/** Builds the site and serves it with the code's default settings, so nothing local changes the picture. */
+async function serve(): Promise<ChildProcess> {
+  const dist = join(scratch, 'dist');
+  execFileSync('npx', ['vite', 'build', '--outDir', dist, '--emptyOutDir', '--logLevel', 'warn'], { cwd: root, stdio: 'inherit' });
+  const answers = (url: string) => fetch(url).then((r) => r.ok, () => false);
+  let port = 4187;
+  while (await answers(`http://127.0.0.1:${port}/`)) port++;
+  const server = spawn('npx', ['tsx', 'server/src/main.ts'], { cwd: root, env: { ...process.env, PORT: String(port), STATIC_DIR: dist }, stdio: 'ignore', detached: true });
+  base = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 120; i++) {
+    if (await answers(base)) return server;
+    await new Promise((r) => setTimeout(r, 500));
   }
-  await set(canvas, 'turned-monogram', { src: turned, ring: true, og: straight });
-  await set(canvas, 'turned', { src: turned, og: straight });
-  await set(canvas, 'monogram', {});
+  process.kill(-server.pid!);
+  throw new Error(`no server at ${base}`);
+}
+
+const server = base ? undefined : await serve();
+try {
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
+  try {
+    const app = await browser.newPage({ reducedMotion: 'reduce' });
+    await app.addInitScript(() => {
+      let seed = 1;
+      Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    });
+    // the link picture looks straight ahead; the icons are turned
+    const straight = await render(app, 0, 1200, 630);
+    const turned = await render(app, TURN, SIZE, SIZE);
+    await app.close();
+    const canvas = await browser.newPage();
+    if (clay) {
+      mkdirSync(out, { recursive: true });
+      writeFileSync(join(out, 'render.png'), Buffer.from(turned.split(',')[1]!, 'base64'));
+    }
+    await set(canvas, OPTION, { src: turned, ring: true, og: straight });
+    if (!publish) {
+      await set(canvas, 'turned', { src: turned, og: straight });
+      await set(canvas, 'monogram', {});
+    }
+  } finally {
+    await browser.close();
+  }
+  if (publish) {
+    for (const [file, to] of Object.entries(PUBLIC)) copyFileSync(join(out, OPTION, file), join(root, to));
+    const live = JSON.parse(readFileSync(join(root, 'data/art/live-head.json'), 'utf8')) as { head: string; sha256: string };
+    writeFileSync(join(root, RECORD), JSON.stringify(record(root, live), null, 1) + '\n');
+    console.log(`✓ icons and link picture of ${live.head} are in public/, recorded in ${RECORD}`);
+  }
 } finally {
-  await browser.close();
+  if (server) process.kill(-server.pid!);
+  rmSync(scratch, { recursive: true, force: true });
 }

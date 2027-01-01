@@ -855,6 +855,13 @@ after four minutes.
 - **`standalone`, not `fullscreen`**, with a black status bar: iOS has no `fullscreen`, and hiding a phone's clock gains little.
 - **No new service worker**: Chrome installs without one, and the asset cache already there stores no page or API answer.
 
+## 2027-01-01: icons and the link picture are published with the head (owyn-4u1)
+
+- **Owyn:** redo the favicons and share art whenever a head is published, and put the tagline on the picture itself.
+- **Part of `head:publish`**, not of CI or promote: it needs a Mac with a GPU, and one commit then holds head and art. A test compares `data/art/icons.json` with the live head.
+- **The words come from `og:description`** in `index.html`. The older caption ("Talk to an AI likeness of Owyn Richen") said the same as its first sentence and went.
+- **Same layout and font** (Helvetica Neue from macOS) as the approved set.
+
 ## 2026-12-30: a covered picture never has nobody in it (owyn-5v7.59)
 
 - **Decided in code, not left to the prompt:** the page says where its patches are, and with any patch the count is "at least N", "probably someone" or "unclear". A prompt rule alone would be broken now and then.

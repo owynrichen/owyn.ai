@@ -1,11 +1,12 @@
 # Likeness art pipeline
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
 <!-- live-head -->Live head: `head-owyn-b20` (sha256 `fe6bcc0eafb1`, since 2027-01-01), as `public/models/head.glb`.<!-- /live-head -->
-Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)).
+Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)), which also renders the
+icons and link picture from it ([Icons and link previews](../architecture/client.md#icons-and-link-previews)).
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12

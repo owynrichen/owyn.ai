@@ -152,7 +152,7 @@ Not shipped. The Spec Kit templates and Beads agent files in the repo are MIT ([
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), [SpeechBrain ECAPA](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), [WavLM speaker verification](https://huggingface.co/microsoft/wavlm-base-plus-sv) (Microsoft), [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (Resemble AI) | MIT, Apache-2.0, [CC BY-SA 3.0](https://github.com/microsoft/UniSpeech/blob/main/LICENSE) (linked from the model page), MIT | Local voice comparisons |
 | PyTorch, NumPy, SciPy, OpenCV, Pillow, Matplotlib, librosa, python-soundfile, pyloudnorm, FFmpeg | Each project's own | Art, audio and video scripts |
 | [OpenCode](https://opencode.ai) (with Anthropic and OpenAI models), [Beads](https://github.com/gastownhall/beads), [Spec Kit](https://github.com/github/spec-kit) | MIT (tools); models are commercial services | Writing and tracking the project |
-| Helvetica Neue, as installed with macOS (Linotype, supplied by Apple) | macOS font licence; the font itself is not shipped | The words in the link picture (`public/og.jpg`, `tools/icons/make.ts`) |
+| Helvetica Neue, as installed with macOS (Linotype, supplied by Apple) | macOS font licence; the font itself is not shipped | The words in the link picture (`public/og.jpg`, `tools/icons/make.ts`), rendered on the publishing Mac |
 
 ## Test data
 

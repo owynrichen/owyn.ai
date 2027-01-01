@@ -114,7 +114,8 @@ npm run realism:smoke # the CI realism check: the committed head in clay vs data
 npm run realism:baseline # refresh that baseline after an intended change
 npm run realism:full  # the full realism suite against Owyn's photos (Mac with the share)
 npm run realism:loop  # tune a head's skin and shading by numbers, then stop for Owyn
-npm run head:publish  # the only way to replace public/models/head.glb
+npm run head:publish  # the only way to replace public/models/head.glb; renders the icons and link picture too
+npm run icons         # render the icons and link picture from the live head again (Mac with Chrome)
 npm run build         # production client in dist/
 ```
 

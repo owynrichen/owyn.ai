@@ -1,6 +1,6 @@
 # Realism loop: measure, compare, iterate until it looks real
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 Spec for owyn-9ah.61. Owyn, 2026-12-24: "the textures of b2 and b3 are terrible and the beard looks painted on still in
 all 3 ... establish a quality pass and a comparison pass against the pictures, and draft a spec for how to build an AI
@@ -598,7 +598,9 @@ file changes; CI fails when head, record, baseline and docs don't belong togethe
    replaces his approval or the budgets (6 MB, 80k triangles, every shape key).
 4. Without `--dry-run` it copies the head, finds the smoke's anchors again, refreshes the CI baseline (lip sync, mouth holes
    and render cost may not get worse), writes `data/art/live-head.json` (run, checks, waivers, approval) and the "Live head"
-   lines in [STATUS](../STATUS.md) and [pipeline.md](pipeline.md). If anything fails, everything goes back.
+   lines in [STATUS](../STATUS.md) and [pipeline.md](pipeline.md), and renders the icons and link picture from the new
+   head (`npm run icons`, [Icons and link previews](../architecture/client.md#icons-and-link-previews)). If anything fails,
+   everything goes back. `--skip-icons` leaves them out; run `npm run icons` before committing, or CI fails.
 5. Read the diff and commit all of it together. The command never commits, pushes or deploys.
 
 a9 was published before the gate. b12, the first head published through it, passes every blocking check; its two waivers

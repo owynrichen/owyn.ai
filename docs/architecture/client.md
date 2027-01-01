@@ -1094,11 +1094,23 @@ title, description and canonical address. The tags name `https://owyn.ai/` in fu
   asks for the microphone again.
 - **Artwork** (Owyn's pick, 2026-12-30): the icons are the committed head, turned a little, faded behind the monogram
   (a ring); the tab icons (16, 32, `favicon.svg`) are the monogram alone, because a faded head is mud at that size.
-  The link picture is him straight ahead. `npx tsx tools/icons/make.ts <server> --out <dir>` renders them from the
-  default scene, in Chrome on a Mac: `turned-monogram` (in use; `og-monogram.jpg` there is the link picture with the
-  ring), `turned` (no ring) and `monogram` (no likeness). Put `<dir>` on the share and copy the chosen files into
-  `public/`. `--clay` renders untextured, to check the framing. The ones showing him are reserved likeness
-  ([NOTICE](../../NOTICE)). Redo them after a visible change to the head.
+  The link picture is him straight ahead, with the words beside him. The ones showing him are reserved likeness
+  ([NOTICE](../../NOTICE)).
+- **Words on the link picture:** "Owyn", then the shared card's description, read from `og:description` in
+  `index.html` (the one source), its last sentence ("Not the real person.") in bold white, then "owyn.ai". They stay
+  70 px from the sides and 60 px from top and bottom, which covers a 2:1 crop (X) and 1.91:1 (Open Graph, LinkedIn). A
+  square thumbnail cut from the middle loses most of the words.
+- **Rendering** (`tools/icons/make.ts`): `npm run icons` builds the site, serves it with the code's default settings,
+  and draws the chosen set into `public/` in Chrome on a Mac. The page is held still (resting face, no blinks or idle
+  motion, seeded random numbers), so the same head and words give the same files on the same Mac and Chrome.
+  `npm run icons -- --out <dir>` draws every option instead (`turned-monogram`, in use, with `og-monogram.jpg`, the
+  link picture with the ring; `turned`; `monogram`, no likeness); put `<dir>` on the share. `--clay` with `--out`
+  renders untextured, to check framing and layout.
+- **Kept with the head:** [`npm run head:publish`](../art/realism-loop.md#publish-checklist) runs `npm run icons`, so
+  one commit holds both. `data/art/icons.json` records the head, the words and each file's hash, and
+  `server/test/web-meta.test.ts` fails CI when they differ from `data/art/live-head.json`, `index.html` or `public/`.
+  After changing the words, run `npm run icons`. A visible change to how he is drawn (skin, hair, scene) isn't caught:
+  run it then too.
 - **Link text** (Owyn, 2026-12-30): the shared card teases him ("because one wasn't enough... still-debated hairline") but
   still ends "Not the real person"; the page description and the manifest stay plain, for search and the AI disclosure.
 - **Caching:** unversioned, so `max-age=300` like any old URL; services that unfurl links keep their own copy longer.
