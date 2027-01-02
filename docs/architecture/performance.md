@@ -110,7 +110,7 @@ times have the frame rate capped to the display (uncapped they were too uneven t
 | skip the second environment lookup (strands are fully rough, so it returns the same) | no gain, slower uncapped | 3 % faster on desktop | 0 | pixel-identical but within noise: not shipped |
 | ribbon margin 2 → 1.8 pixels | not timed | no gain | 0.01 % | not shipped |
 | no specular on strands (ceiling for cheaper shading) | not timed | not timed | 1 % | not pursued |
-| three quarters of the segments | | 24 → 24 / 78 → 74 (busier Mac) | | curls depend on them, little to gain: not pursued |
+| three quarters of the segments | not compared | 24 → 24 / 78 → 74 (busier Mac) | not compared | curls depend on them, little to gain: not pursued |
 
 The A, B and C stills and clips are on the review bead owyn-9ah.188; nothing ships until he chooses. Hiding the long
 hair altogether takes desktop WebGL from about 76 to 37 ms, so that is the most any long-hair change could save there.
