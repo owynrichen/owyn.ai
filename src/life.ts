@@ -55,7 +55,12 @@ export function blinkAt(t: number, droop = 0, quick = false): number | null {
 }
 
 /** One turn's randomised thinking style, so consecutive turns don't look the same. */
-type ThinkStyle = { ack: 'brows' | 'inhale'; ackGain: number; side: 1 | -1; up: number; tilt: number; squint: number; pull: 'mouthLeft' | 'mouthRight' };
+type ThinkStyle = { ack: 'brows' | 'inhale'; ackGain: number; side: 1 | -1; up: number; tilt: number; squint: number; variant: ThinkVariant };
+/** what the mouth or brows do while he looks away: one a turn, never the same twice running */
+const THINK_VARIANTS = ['pull', 'smirk', 'press', 'bite', 'aside', 'brows'] as const;
+export type ThinkVariant = (typeof THINK_VARIANTS)[number];
+/** at a pause inside the visitor's sentence, a nod at most this often (s) */
+const NOD_APART = 4;
 
 /** Per-state expression targets (ARKit names). */
 const EXPRESSIONS: Record<ConvState, Record<string, number>> = {
@@ -92,6 +97,8 @@ export class FaceLife {
   private lastSaccadeSeen = 0;
   private style: ThinkStyle | null = null;
   private lastAck: ThinkStyle['ack'] | null = null;
+  private lastVariant: ThinkVariant | null = null;
+  private nodAt = -NOD_APART;
   private lean = 0;
   /** the thinking layer as it was when thinking ended, fading out (no snap on a resume or when the reply starts) */
   private thinkOut: { morphs: Record<string, number>; pitch: number; yaw: number; roll: number; y: number; k: number } | null = null;
@@ -114,8 +121,11 @@ export class FaceLife {
     this.state = s;
     this.stateSince = this.t;
     if (s === 'thinking') {
-      // re-entered soon after a resume (the visitor paused mid-sentence again): a smaller, backchannel-sized nod
-      this.style = this.pickStyle(this.t - this.thinkLeftAt < 2 ? 0.5 : 1);
+      // re-entered soon after a resume (the visitor paused mid-sentence again): a continuer, half the size and not
+      // at every pause
+      const again = this.t - this.thinkLeftAt < 2;
+      this.style = this.pickStyle(!again ? 1 : this.t - this.nodAt < NOD_APART ? 0.2 : 0.5);
+      if (this.style.ackGain >= 0.5) this.nodAt = this.t;
       this.nextWander = this.t;
     }
     if (s === 'hearing') this.nextWander = this.t; // straight back to eye contact
@@ -167,8 +177,13 @@ export class FaceLife {
       up: 0.4 + this.rand() * 0.6, // how far up (vs sideways) the look-away goes
       tilt: (2 + this.rand() * 2.5) * DEG * (this.rand() < 0.7 ? side : -side),
       squint: 0.12 + this.rand() * 0.15,
-      pull: this.rand() < 0.5 ? 'mouthLeft' : 'mouthRight',
+      variant: this.pickVariant(),
     };
+  }
+
+  private pickVariant(): ThinkVariant {
+    const from = THINK_VARIANTS.filter((v) => v !== this.lastVariant);
+    return (this.lastVariant = from[Math.floor(this.rand() * from.length)]!);
   }
 
   /** `beat`: emphasis on the stressed syllable being said (brow pulse or raise, nod). */
@@ -381,8 +396,19 @@ export class FaceLife {
     const w = ease((since - LOOK_AWAY * 0.8) / 0.35);
     m.eyeSquintLeft = st.squint * w;
     m.eyeSquintRight = st.squint * w * 0.8;
-    m[st.pull] = 0.15 * w;
+    const sideName = st.side > 0 ? 'Left' : 'Right';
     m.mouthRollLower = 0.08 * w;
+    if (st.variant === 'pull') m[`mouth${sideName}`] = 0.15 * w;
+    else if (st.variant === 'smirk') m[`mouthSmirk${sideName}`] = 0.3 * w;
+    else if (st.variant === 'press') m.lipRollLower = m.lipRollUpper = 0.25 * w;
+    else if (st.variant === 'bite') m.lipBite = 0.25 * w;
+    else if (st.variant === 'brows') {
+      // "good question": the brows go up once as the look leaves
+      const b = bump((since - LOOK_AWAY) / 0.8);
+      m.browInnerUp = (m.browInnerUp ?? 0) + 0.3 * b;
+      m.browOuterUpLeft = (m.browOuterUpLeft ?? 0) + 0.25 * b;
+      m.browOuterUpRight = (m.browOuterUpRight ?? 0) + 0.25 * b;
+    }
     roll += st.tilt * w;
     yaw += st.side * 3 * DEG * w;
     // considering: a slower, inward "hmm" mouth (lips rolled and pressed), one brow working, the chin up a touch

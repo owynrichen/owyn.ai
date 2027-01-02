@@ -5,7 +5,7 @@ import type { VisemeWeights } from './lipsync';
 
 // expression shapes that fight articulation: they give way while the mouth is talking
 const FIGHTS = ['jawOpen', 'mouthPressLeft', 'mouthPressRight', 'mouthRollLower', 'mouthRollUpper', 'mouthShrugLower',
-  'mouthShrugUpper', 'mouthLeft', 'mouthRight', 'mouthPucker', 'mouthFunnel', 'mouthClose'];
+  'mouthShrugUpper', 'mouthLeft', 'mouthRight', 'mouthPucker', 'mouthFunnel', 'mouthClose', 'lipBite', 'lipRollLower', 'lipRollUpper'];
 /** corners of an expression (kept through speech, except where the lips round or shut) */
 const CORNERS = ['mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthDimpleLeft', 'mouthDimpleRight', 'mouthSmirkLeft', 'mouthSmirkRight'];
 /** the jawOpen that lipSeal = 1 cancels at the lips (SEAL_JAW in tools/blender/mouth_keys.py) */

@@ -4,6 +4,7 @@
 // sentence. The mouth keys give way to lip-sync in src/mouth.ts. Pure: the avatar and the eval drive it the same way.
 import library from './expressions.json';
 import type { Mood } from '../shared/protocol';
+import { reactionTo, Reactions, turnEnd } from './reactions';
 import { Register, type Tone } from './register';
 
 export type Expression = {
@@ -223,6 +224,10 @@ export class ExpressionDirector {
   private considered = false;
   /** how much the face may do this turn (src/register.ts) */
   readonly register = new Register();
+  /** the small gestures that run beside the library (src/reactions.ts) */
+  readonly reactions = new Reactions();
+  private reacted = false;
+  private cutOff = false;
   private mood: Mood = 'neutral';
   private reply = '';
   private read = 0;
@@ -267,6 +272,7 @@ export class ExpressionDirector {
     this.read = this.cues = 0;
     this.speakStart = -1;
     this.register.newTurn();
+    this.reacted = false;
     this.mood = 'neutral';
     this.considered = false;
   }
@@ -274,11 +280,19 @@ export class ExpressionDirector {
   /** Barge-in or stop: the face lets go. */
   interrupt() {
     this.newTurn();
+    this.cutOff = true;
+    this.reactions.clear();
     if (!this.forced) this.player.stop();
   }
 
   visitorSaid(text: string) {
     this.register.visitorSaid(text);
+    const g = this.reacted || !this.automatic || this.forced || this.register.level === 'grave' ? null : reactionTo(text);
+    if (!g) return;
+    this.reacted = true;
+    // a smile never starts at serious words; the brows are smaller then
+    if (this.sober && g.morphs?.mouthSmileLeft) return;
+    this.reactions.play(g, 0, this.sober ? 0.5 : 1);
   }
 
   /**
@@ -317,6 +331,22 @@ export class ExpressionDirector {
     return this.t + delay - this.lastAt >= GAP_S && id !== this.lastId;
   }
 
+  /** his turn is over: how he hands it back */
+  private endTurn() {
+    for (const g of turnEnd(this.register.level, /\?\s*$/.test(this.reply), this.rand)) this.reactions.play(g);
+  }
+
+  /** the library's frame with the small gestures on top */
+  private frame(dt: number): ExpressionFrame {
+    const out = this.player.update(dt);
+    const r = this.reactions.update(dt);
+    // while he listens to something light, the hint of a smile
+    if (this.automatic && this.state === 'hearing' && this.register.level === 'light') for (const k of ['mouthSmileLeft', 'mouthSmileRight']) r.morphs[k] = Math.max(r.morphs[k] ?? 0, 0.05);
+    for (const [k, v] of Object.entries(r.morphs)) out.morphs[k] = (out.morphs[k] ?? 0) + v;
+    out.pitch += r.pitch;
+    return out;
+  }
+
   /** `thinking`: life.ts's sub-phase. */
   update(dt: number, state: DirectorState, thinking: string | null = null): ExpressionFrame {
     this.t += dt;
@@ -333,6 +363,8 @@ export class ExpressionDirector {
         if (this.automatic && !this.forced && this.mood === 'upbeat' && !this.sober && this.free('warm')) this.play('warm', 0.8);
       }
       this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
+      if (was === 'speaking' && state === 'idle' && !this.cutOff && this.automatic && !this.forced) this.endTurn();
+      if (state === 'thinking' || state === 'speaking') this.cutOff = false;
     }
     const f = this.forced;
     if (f) {
@@ -342,8 +374,9 @@ export class ExpressionDirector {
         const e = findExpression(id)!;
         f.next = t + (Math.max(MIN_ONSET, e.onsetMs) + e.holdMs + Math.max(MIN_RELEASE, e.releaseMs)) / 1000 + 0.8;
       }
-      return this.player.update(dt);
+      return this.frame(dt);
     }
+    this.reactions.reducedMotion = this.player.reducedMotion;
 
     if (!this.automatic) {
       // Do not replay old text or mid-state reactions when the switch is enabled later.
@@ -351,7 +384,7 @@ export class ExpressionDirector {
       if (state === 'thinking') this.considered = true;
       if (state === 'hearing') this.listened = true;
       if (state === 'idle') this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
-      return this.player.update(dt);
+      return this.frame(dt);
     }
 
     if (state === 'thinking' && thinking === 'considering' && !this.considered) {
@@ -370,7 +403,7 @@ export class ExpressionDirector {
       const id = this.rand() < 0.6 ? 'polite' : 'interested';
       if (!this.sober && !this.player.reducedMotion && this.free(id)) this.play(id, 0.6);
     }
-    return this.player.update(dt);
+    return this.frame(dt);
   }
 
   /** Looks for a cue in each whole sentence of the reply and schedules it for about when it is said. */

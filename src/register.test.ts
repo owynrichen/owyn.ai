@@ -4,6 +4,7 @@ import { faceRig, smileOf } from './facerig';
 import { FaceLife } from './life';
 import { Gaze } from './gaze';
 import { MouthDriver } from './mouth';
+import { reactionTo, Reactions, turnEnd } from './reactions';
 import { Register, restrain, softFace } from './register';
 import type { Mood } from '../shared/protocol';
 
@@ -106,5 +107,79 @@ describe('smirk through speech', () => {
     mouth.combine(all, { mouthSmirkRight: 0.6, lipBite: 0.5 });
     expect(all.mouthSmirkRight).toBeGreaterThan(0.25);
     expect(all.lipBite ?? 0).toBeLessThan(0.05);
+  });
+});
+
+describe('listening and turn end', () => {
+  const director = () => {
+    const d = new ExpressionDirector(undefined, () => 0.9);
+    d.setAutomatic(true);
+    return d;
+  };
+  const run = (d: ExpressionDirector, state: DirectorState, seconds: number) => {
+    const peak: Record<string, number> = { pitch: 0 };
+    for (let i = 0; i < seconds * 30; i++) {
+      const f = d.update(1 / 30, state);
+      for (const [k, v] of Object.entries(f.morphs)) peak[k] = Math.max(peak[k] ?? 0, v);
+      peak.pitch = Math.max(peak.pitch!, -f.pitch);
+    }
+    return peak;
+  };
+
+  it('answers the words once an utterance', () => {
+    for (const [words, key] of [['guess what', 'browInnerUp'], ['what do you do', 'browDownLeft'], ['that is hilarious', 'mouthSmileLeft']] as const) {
+      expect(reactionTo(words)!.morphs![key]).toBeGreaterThan(0);
+      const d = director();
+      run(d, 'hearing', 0.5);
+      d.visitorSaid(words);
+      expect(run(d, 'hearing', 1)[key]).toBeGreaterThan(0.1);
+      run(d, 'hearing', 3);
+      d.visitorSaid(words);
+      expect(run(d, 'hearing', 1)[key] ?? 0).toBeLessThan(0.1);
+    }
+    expect(reactionTo('I work at a bank')).toBeNull();
+    const d = director();
+    run(d, 'hearing', 0.5);
+    d.visitorSaid('what about the war');
+    expect(run(d, 'hearing', 1).browDownLeft).toBeCloseTo(0.08);
+  });
+
+  it('ends a turn with a nod or a smile, by register, and not after a barge-in', () => {
+    const after = (words: string, cut = false, reply = 'And you?') => {
+      const d = director();
+      d.visitorSaid(words);
+      d.replyDelta(reply);
+      run(d, 'speaking', 1);
+      if (cut) d.interrupt();
+      return run(d, 'idle', 2);
+    };
+    expect(after('hi').pitch).toBeGreaterThan(0.02);
+    expect(after('hi').browInnerUp).toBeGreaterThan(0.1);
+    expect(after('what about the war', false, 'Yes.').pitch).toBeGreaterThan(0.01);
+    expect(after('my dad passed away').pitch).toBe(0);
+    expect(after('hi', true).pitch).toBe(0);
+    expect(turnEnd('neutral', false, () => 0)[0]!.morphs!.mouthSmileLeft).toBe(0.2);
+  });
+
+  it('keeps the head still with reduced motion', () => {
+    const r = new Reactions();
+    r.reducedMotion = true;
+    r.play({ nod: 3, onset: 0.1, hold: 0.1, release: 0.1 }, 0.1);
+    for (let i = 0; i < 20; i++) expect(r.update(0.05).pitch).toBe(0);
+  });
+
+  it('nods at a pause inside a sentence only now and then, and never repeats a thinking variant', () => {
+    const life = new FaceLife(() => 0.4);
+    const gaze = new Gaze();
+    const depth = (state: 'hearing' | 'thinking', seconds: number) => {
+      life.setState(state);
+      let low = 0;
+      for (let i = 0; i < seconds * 30; i++) low = Math.min(low, life.update(1 / 30, gaze).headPitch);
+      return -low;
+    };
+    depth('hearing', 3);
+    const first = depth('thinking', 0.4);
+    depth('hearing', 0.5);
+    expect(depth('thinking', 0.4)).toBeLessThan(first - 0.02);
   });
 });

@@ -281,6 +281,21 @@ with automatic expressions off. Changes take 0.4 s.
 
 Once idle, serious lasts 8 s and grave 30 s. A new attract greeting clears it.
 
+### Listening and turn end
+
+`src/reactions.ts` is a second, small layer beside the player: gestures run together and replace nothing. With automatic
+expressions on:
+
+| moment | what |
+| --- | --- |
+| the visitor's words (partial ones with streaming STT, else the final transcript), once an utterance | "guess what": brow flash; a joke or laughter: a smile starting (not when serious); a wh-question: brows drawn a little (half when serious). Nothing when grave: the soft face is the reaction |
+| listening to something light | a 0.05 smile on top of the state face |
+| pauses inside their sentence | the "heard you" nod again at half size, at most every 4 s; otherwise barely |
+| his turn ends (not after a barge-in) | light or neutral: a small smile or a nod (1.5 s); serious: a small nod; grave: stillness. After a question back, the brows go up a little |
+
+While he looks away to think, each turn also takes one of: a pull to one side, a one-sided smirk, rolled lips, a bitten
+lip, nothing, or a quick "good question" brow raise, never the same twice running.
+
 So he never reacts to every sentence: at most two cues a reply, 9 s between expressions, never the same one twice in a
 row, intensity ±15 %, and half the onsets come with a blink. Barge-in and Stop let the face go. **Under speech**
 (`mouth.ts`): brows, eyes and cheeks stay; the mouth gives way completely to p/b/m, f/v and ch/sh, smile, smirk, frown and
