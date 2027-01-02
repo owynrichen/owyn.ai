@@ -1060,3 +1060,10 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
   strands: review owyn-9ah.188). The one pixel-identical saving found, one environment lookup fewer per strand pixel,
   was worth 3 % on WebGL only and nothing on WebGPU, so the shader patches it needs aren't worth keeping
   ([performance](architecture/performance.md#options-that-keep-the-strands-owyn-9ah181-second-round)).
+
+## 2027-01-01: one edge rate limit, by address (owyn-clh.16)
+
+- **One Cloudflare rule for `/api/` and `/ws`, 60 requests per 10 s per address, block 10 s.** It fits the Free plan and is meant
+  for floods only; who may talk and what it costs stays with the server, which knows turns, audio and pictures
+  ([values and steps](architecture/deploy.md#edge-rate-limit-cloudflare)). Set by hand: no token here can change the zone.
+- **Block, not a challenge:** the requests it covers can't show one.

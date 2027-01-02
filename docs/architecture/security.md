@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2026-12-30
+Last reviewed: 2027-01-01
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -33,7 +33,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Privacy | fishing for Owyn's address or family | guardrails: only what the persona says; persona is the only source; a [fixed filter](#what-he-may-say-about-his-daughters) for his daughters |
 | Picture privacy | someone's face, papers or traits described, or a sign that gives him orders | [Pictures](#pictures-serversrcvision) |
 | Camera privacy | a visitor's face filmed and sent somewhere, or the camera running unnoticed | opt-in only, on-device detection, no network from the detector, visible indicator (see [Camera](#camera-srccamera-client-only)) |
-| Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | header trusted only from `TRUSTED_PROXY_CIDRS` (the cloudflared host), like wiz-war |
+| Spoofed client IP | sending `Cf-Connecting-Ip` from the LAN to dodge per-IP limits | Cloudflare refuses the header from outside; `TRUSTED_PROXY_CIDRS` can limit it to known hops, but is [unset in prod](#limits-serversrcguardlimitsts-client-ipts) |
 | Reaching the home network | a search result or redirect that points at the NAS, the cluster or a metadata address | the model never supplies a URL, `net.ts` checks every address it connects to, and the NetworkPolicy blocks private ranges anyway |
 | Script injection, framing | the page embedded elsewhere, or a dependency that loads outside code | [browser headers](#browser-headers-serversrcguardheadersts) |
 | Public issues from strangers | spam, someone's private details or instructions to our agents, published through the report form or by telling Owyn; a report filed without the visitor meaning it | [Problem reports](#problem-reports-serversrcreports) |
@@ -41,7 +41,7 @@ Trust boundaries: browser to server (everything a visitor sends is hostile), ser
 | Leaked keys | an agent prints its environment into a session log | [agent rules](#agents-and-secrets), output redaction, secret scanning, [rotation](#rotating-a-key) |
 
 Out of scope for now: authenticated users, per-user quotas beyond IP, heavy voice-input abuse beyond the
-caps below, DDoS at the network layer (Cloudflare's job), and the operator's own accounts
+caps below, DDoS at the network layer (Cloudflare's job; the [edge rate limit](deploy.md#edge-rate-limit-cloudflare) is for request floods), and the operator's own accounts
 (ElevenLabs and Cloudflare dashboards should also have provider-side limits where offered).
 
 ## Controls
@@ -125,7 +125,15 @@ or phone holds a whole /64.
 The client IP is `Cf-Connecting-Ip` only if the hop that reached Traefik (the last `X-Forwarded-For` entry, else the
 socket) is in `TRUSTED_PROXY_CIDRS`; otherwise the hop itself. Unset = header trusted from anyone (startup warns;
 the NetworkPolicy already limits who can reach the pod to Traefik, but anyone on the LAN can reach Traefik). The
-server logs the untrusted hop once to help set the value. Rejections are counted on `owyn_rejections_total{reason}`.
+server logs the untrusted hop once to help set the value. **It is unset in prod for now**: Traefik's Service hides the
+cloudflared host's address, so naming that host would count every visitor as one (owyn-clh.7).
+
+Checked on the live site 2027-01-01, with idle sockets: the fourth from one address is refused while one from another
+address gets in, so the app sees visitors' own addresses. A forged `X-Forwarded-For` changes nothing, and Cloudflare
+answers a forged `Cf-Connecting-Ip` with 403.
+
+In front of these, one [Cloudflare rule](deploy.md#edge-rate-limit-cloudflare) for `/api/` and `/ws` is designed but not on
+yet (owyn-clh.17). Rejections are counted on `owyn_rejections_total{reason}`.
 After a deliberate close (codes in `CLOSE_CODES`) the client waits for a click or key before reconnecting.
 
 ### Input handling and crash containment
@@ -692,7 +700,7 @@ Steps that need his accounts:
    ([step 2 above](#rotating-a-key)) and put the site key in `TURNSTILE_SITE_KEY` in the prod overlay. Then promote and
    start a conversation on a phone and a laptop.
 2. **Alerts** (owyn-clh.7): store the ntfy webhook URL wiz-war uses as `NTFY_WEBHOOK_URL`, the same way.
-3. **Cloudflare, `owyn.ai` zone** (owyn-clh.8.12): SSL/TLS -> Edge Certificates: Always Use HTTPS on, Minimum TLS Version 1.2. DNS -> Settings: enable
+3. **Cloudflare, `owyn.ai` zone**: add the [edge rate limit](deploy.md#edge-rate-limit-cloudflare) (owyn-clh.17). Also (owyn-clh.8.12): SSL/TLS -> Edge Certificates: Always Use HTTPS on, Minimum TLS Version 1.2. DNS -> Settings: enable
    DNSSEC (add the DS record at the registrar if it isn't Cloudflare).
 4. **GitHub, this repo** (owyn-clh.8.12): Settings -> Advanced Security: Dependabot alerts and security updates on. Settings -> Actions -> General: allow
    GitHub's and Docker's actions only, and require SHA pinning. Settings -> Rules -> New ruleset on `main`: block force pushes and

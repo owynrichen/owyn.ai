@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2026-12-30
+Last reviewed: 2027-01-01
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -76,15 +76,50 @@ package must be public so the cluster pulls it without `imagePullSecrets`.
 ## Edge caching (Cloudflare)
 
 The origin sets the cache headers ([client.md, "Asset caching"](client.md#asset-caching)). Cloudflare caches only some
-file types by default, not `.glb`, `.hdr`, `.wasm`, `.onnx`, `.tflite` or `.task`, so those come from home on every
-first visit until the zone has a Cache Rule (dashboard: Caching > Cache Rules; nothing in this repo can set it, the
-cluster's token is for Workers AI only):
+file types by default, not `.glb`, `.hdr`, `.wasm`, `.onnx`, `.tflite` or `.task`, so the zone has a Cache Rule for
+versioned assets (on since 2026-12-27, checked again 2027-01-01). It is set in the dashboard (Caching > Cache Rules);
+nothing in this repo can set it, the cluster's token is for Workers AI only:
 
 - When: `(http.host eq "owyn.ai" and (starts_with(http.request.uri.path, "/assets/") or starts_with(http.request.uri.query, "v=")) and not starts_with(http.request.uri.path, "/api/"))`
 - Then: **Eligible for cache**; Edge TTL "Use cache-control header if present, bypass cache if not"; Browser TTL
   "Respect origin"; leave the cache key as it is (it includes the query string).
 
 Check with `curl -sI 'https://owyn.ai/<path>?v=<hash from /asset-manifest.json>'`: `cf-cache-status: HIT` the second time.
+
+## Edge rate limit (Cloudflare)
+
+**Not on yet: Owyn adds it in the dashboard** (owyn-clh.17). It stops one address from flooding the home connection and the
+single pod with requests; the server's own [limits](security.md#limits-serversrcguardlimitsts-client-ipts) still decide who
+may talk and what it costs. The rule fits Cloudflare's Free plan, which allows one rule, matches on the path only, and has
+a fixed 10 s window and 10 s block
+([availability](https://developers.cloudflare.com/waf/rate-limiting-rules/#availability)).
+
+1. Cloudflare dashboard > `owyn.ai` > Security > Security rules > Create rule > **Rate limiting rules**.
+2. Name: `api and ws per address`.
+3. Edit expression: `starts_with(http.request.uri.path, "/api/") or http.request.uri.path eq "/ws"`
+4. With the same characteristics: **IP**.
+5. When rate exceeds: **60** requests per **10 seconds**.
+6. Action: **Block**, for **10 seconds**. Not a challenge: `fetch` and WebSocket calls can't show one.
+7. Deploy. On a higher plan use the same values.
+
+Why these values:
+
+- **Opening the page costs 3 of the 60**: `/api/config`, `/api/models` and the `/ws` upgrade. So 20 people behind one
+  address (a phone carrier, a venue's wifi) can open it in the same 10 s.
+- **A conversation costs nothing more.** Cloudflare counts a WebSocket once, when it opens, so speech, turns and pictures
+  ("what do you see?" goes over the socket) aren't seen here. The server limits those.
+- **A problem report** is one request to `/api/reports`; the server allows 5 an hour per visitor.
+- **Page files are left out**: one first visit loads many at once, and the cache rule above answers most of them.
+- **A visitor who is blocked recovers alone**: the page retries the socket with a growing delay, and a report that fails
+  keeps its text. The page runs on its defaults if `/api/config` was refused.
+
+Limits of it: Cloudflare counts per data centre and a few seconds late, and many addresses at once each get their own
+60. For that, turn on **Under Attack Mode** (the zone's Overview page) until it stops; it shows every visitor a check
+first and can stop the kiosk and the scripts in `scripts/`. Leave **Bot Fight Mode** off for the same reason.
+
+Check after adding it (harmless, costs nothing; blocks your own address for 10 s):
+`for i in $(seq 90); do curl -s -o /dev/null -w '%{http_code}\n' https://owyn.ai/api/health & done | sort | uniq -c`
+shows some 429s; after 15 s the page opens and talks as usual. Blocks are listed under Security > Analytics.
 
 ## GitOps flow
 
