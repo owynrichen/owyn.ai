@@ -1091,3 +1091,9 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - The sides rise with it. That puts the foot on the slope of the generic neck, where it spreads onto the trapezius, so the
   build's width check (collar no more than 1.25 times the neck) now takes the collar's upper half. Lowering the sides to pass
   the old check left the collar lying on the shoulders, which was the complaint.
+
+## 2027-01-02: test time limits catch hangs, not slowness (owyn-zh0, owyn-dgk)
+
+- The Mac is shared by several agents, and tests at the 5 s default failed on load alone. Limits are now long
+  ([testing](architecture/testing.md#timing-on-a-busy-machine)) and unit workers follow the load, rather than retrying
+  failed tests, which would hide real races.
