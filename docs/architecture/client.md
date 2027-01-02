@@ -249,7 +249,8 @@ from his reference video and `tools/lipsync/flow.ts` compares the movement with 
 
 ## Expressions
 
-[Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases). `expressions.json` is data: per expression,
+[Spec section 8](lipsync-spec.md#8-expression-library-for-later-phases); what should change in conversation:
+[expressions-in-conversation.md](expressions-in-conversation.md). `expressions.json` is data: per expression,
 ARKit weights, onset / hold / release, head pose, nods and a default level (measured from Owyn, or marked
 `provisional`). `ExpressionPlayer` runs one at a time (plus any held in the [Expressions panel](#expressions-panel)), adds it on top of idle life, gaze and prosody, and fades the
 previous one out (300 ms). Automatic library expressions are on by default (Owyn approved them for visitors,

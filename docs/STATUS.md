@@ -140,5 +140,6 @@ b16's new keys yet (owyn-5v7.56, .57).
 
 - Seeing people (`docs/architecture/vision-spec.md`, section 16): describing one approved picture with every face covered (owyn-5v7.21) is switched on for the web, and live with the next promote ([check, and off again](architecture/deploy.md#turning-vision-on)). DeepSeek looks first, Gemma is the fallback (owyn-5v7.35). Covering meets its release threshold, also on Sony's FHIBE (1,903 people), and hides far less in good light (owyn-5v7.49): he counts one person right every time and groups of up to four in 88%, which Owyn accepts (owyn-osf), and says when he can't tell (owyn-5v7.59). On Owyn's iPhone 17 Pro Max a picture takes 300-700 ms (owyn-5v7.38); no Android phone is timed yet. Next "show my face" (owyn-5v7.31), then recognition at invited events.
 - Pick the head to ship (A vs B, owyn-9ah.6).
+- Expressions in conversation (owyn-xpe): [spec and plan](architecture/expressions-in-conversation.md); phase 1 (owyn-xpe.1-4) after Owyn's answers.
 - Lip-sync tier B spike (owyn-vwb.16).
 - Local engines for the installation (`docs/architecture/local-engines.md`, epic owyn-jbm).

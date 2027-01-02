@@ -33,6 +33,7 @@ date.
 | [knowledge.md](knowledge.md) | Public corpus and retrieval | 2026-12-30 |
 | [latency.md](latency.md) | Latency budget, phase results, tuning knobs | 2026-12-25 |
 | [lipsync-spec.md](lipsync-spec.md) | Lip-sync diagnosis, mouth keys, options, evaluation, the overlay on Owyn's video, questions for Owyn, expression library | 2027-01-01 |
+| [expressions-in-conversation.md](expressions-in-conversation.md) | When and how his face reacts while listening, thinking and talking: what runs today, the proposal, signals, rules, plan | 2027-01-01 |
 | [kiosk.md](kiosk.md) | Installation kiosk shell, watchdog, venue privacy | 2026-12-31 |
 | [local-engines.md](local-engines.md) | Local STT, LLM and TTS options and hardware | 2026-12-26 |
 | [vision-spec.md](vision-spec.md) | Describing people built and on (web), the rest a proposal: describing people from one approved picture with every face covered on the device; recorded permissions, encryption and removal; recognising people who signed up (installation; on the web a name-only "remember me", on-device face recognition designed and off); models, legal notes, decisions | 2026-12-30 |

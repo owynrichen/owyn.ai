@@ -1119,7 +1119,7 @@ Where he differs from the candidates:
 default `level` (how strongly it plays in conversation: 0.45 for gentle disagreement, mostly 0.6-0.8); `cheekSquint`
 is added to the smiles (1.4). `src/expressions.ts` plays and triggers them, and
 [client.md](client.md#expressions) describes the triggers, layering and debug controls. Automatic library triggers are
-off by default until Owyn approves the upper-face rig (head-owyn-b7, 1.4); `?expressions=1` opts in, while debug playback works
+on by default ([client.md](client.md#expressions)); `?expressions=0` turns them off, while debug playback works
 independently. No protocol change: reply cues are read from `reply.text.delta` on the client.
 
 Decisions: onsets and releases are floored (150 / 350 ms) because his 130 ms releases are a posed face being dropped;

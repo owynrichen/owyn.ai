@@ -231,3 +231,7 @@ Looked at or read while building. No pixels, files or code from these are in the
   [capture plan](art/face-capture-plan.md#the-licence-for-route-ii). Nothing of Epic's is in the head.
 - **Evaluated:** [Humanoit](https://github.com/azakhary/humanoit) ([evaluation](art/humanoit-evaluation.md)). Other options
   compared and not used are named in the spec pages.
+- **Conversational facial behaviour** ([expressions in conversation](architecture/expressions-in-conversation.md#21-research),
+  where each is linked with its licence): findings only, no text, figures or data reused. Bavelas, Coates and Johnson
+  (2000); Ward and Tsukahara (2000); Chovil (1991); Flecha-García (2010); Nota, Trujillo, Holler and others (2021, 2023,
+  CC BY 4.0); Kendon (1967); Hömke, Holler and Levinson (2018, CC BY 4.0); Krumhuber and Kappas (2005); Cutrone (2014).
