@@ -185,13 +185,15 @@ None of these studios has been asked.
 
 ### C. Reading take (session 3)
 
-**50 minutes, about 11 of speech.** Can be the same day as B. No cap, no dots: this is how he talks. No helper needed once the cameras stand.
+**50 minutes, about 11 of speech.** Can be the same day as B. No cap: this is how he talks. No helper needed once the cameras stand.
+Three small dots of face paint, and no more: on the bare skin under the lower lip, on the beard at the tip of the chin, on the nose. The beard hides how far his jaw goes, and that is
+what our lip-sync gets most wrong ([why](../architecture/lipsync-spec.md#59-why-it-still-looks-a-little-stiff-owyn-9ah187)).
 
 | Camera | Where | Setting |
 |---|---|---|
 | `front`: iPhone 17 Pro Max | eye level, 40 cm | Live Link Face, **ARKit** mode, 60 fps, calibrated, timecode from NTP |
 | `side45`: second phone, rear camera | 45° to his right, mouth height, 50 cm, **mouth and jaw fill the picture** | 4K 60 fps, 2x if it has it, shutter 1/250, all locked |
-| `side90`: third phone, rear camera | straight from his left, 70 cm, whole profile | the same; leave it out if there is no third phone |
+| `side90`: third phone, rear camera | straight from his left, 70 cm, whole profile | the same; with only two phones, this one rather than `side45` |
 | `laptop`: webcam | on the desk | optional: what a visitor's camera sees |
 
 Use [Blackmagic Camera](https://www.blackmagicdesign.com/products/blackmagiccamera/techspecs) or [Final Cut Camera](https://support.apple.com/guide/final-cut-camera/set-timecode-and-genlock-devdbb68a124/ios) (both free) on the

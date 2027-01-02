@@ -98,10 +98,15 @@ function photos(work: string, like0: Source): Source[] {
 function cropOf(f: Pt[], close?: State['close']): { crop: Job['crop']; size: Job['size'] } {
   const [xs, ys] = [f.map((p) => p[0]), f.map((p) => p[1])];
   const tall = Math.max(...ys) - Math.min(...ys);
-  const size: [number, number] = close === 'eyes' ? [1200, 720] : [720, 900];
+  const size: [number, number] = close === 'eyes' ? [1200, 720] : close?.startsWith('eye-') ? [1000, 720] : [720, 900];
   if (close === 'nose') {
     const w = 0.5 * tall;
     return { crop: [(f[168]![0] + f[2]![0]) / 2 - w / 2, (f[168]![1] + f[2]![1]) / 2 - 0.6 * w, w, 1.25 * w], size };
+  }
+  if (close === 'eye-left' || close === 'eye-right') {
+    const [a, b] = close === 'eye-left' ? [f[362]!, f[263]!] : [f[33]!, f[133]!];
+    const w = 0.34 * tall, h = (w * size[1]) / size[0];
+    return { crop: [(a[0] + b[0]) / 2 - w / 2, (a[1] + b[1]) / 2 - 0.55 * h, w, h], size };
   }
   const [cx, cy] = close ? [(f[33]![0] + f[263]![0]) / 2, (f[33]![1] + f[263]![1]) / 2 - 0.02 * tall] : [(Math.min(...xs) + Math.max(...xs)) / 2, Math.min(...ys) + 0.44 * tall];
   const w = close ? 0.92 * tall : 1.36 * tall;
@@ -166,7 +171,7 @@ function pick(clips: Source[], shots: Source[], capture: Capture | null): Job[] 
   const angle = (yaw: number) => (Math.abs(yaw) < 12 ? 'from the front' : `turned ${Math.abs(yaw).toFixed(0)}° to your ${yaw > 0 ? 'left' : 'right'}`);
   for (const { p, yaw, id } of found.sort((a, b) => Math.abs(a.yaw) - Math.abs(b.yaw))) {
     add(byId(id), p, 0, `Photo, ${angle(yaw)}`);
-    if (p.bs[0] && p.bs[0].eyeBlinkLeft! < 0.5) add(byId('eyes'), p, 0, `Photo, ${angle(yaw)}`);
+    if (p.bs[0] && p.bs[0].eyeBlinkLeft! < 0.5) for (const id of ['eyes', 'eye-left', 'eye-right']) add(byId(id), p, 0, `Photo, ${angle(yaw)}`);
     if (Math.abs(yaw) > 30) add(byId('nose'), p, 0, `Photo, ${angle(yaw)}`);
   }
   return jobs;
@@ -249,7 +254,7 @@ async function render(name: string, jobs: Job[], work: string, pairs?: Map<strin
     const open = await tries('jaw', parted.flatMap((j) => JAWS.map((x) => ({ j, w: mix(j.state, has, strength.get(j)!, x) }))));
     const jaw = new Map(parted.map((j, i) => [j, JAWS[closest(j.state, j.his!, open.slice(i * JAWS.length, (i + 1) * JAWS.length))]!]));
     const usual = (s: State, of: Map<Job, number>, d: number) => [...of].find(([j]) => j.state === s)?.[1] ?? d;
-    const last = jobs.map((j) => ({ j, w: mix(j.state, has, strength.get(j) ?? usual(j.state, strength, 1), jaw.get(j) ?? (j.state.jaw ? usual(j.state, jaw, 0) : 0)) }));
+    const last = jobs.map((j) => ({ j, w: mix(j.state, has, strength.get(j) ?? usual(j.state, strength, j.state.at ?? 1), jaw.get(j) ?? (j.state.jaw ? usual(j.state, jaw, 0) : 0)) }));
     const got = await tries('chosen', last);
     jobs.forEach((j, i) => {
       j.ours.push(got[i] ?? ({} as Measures));

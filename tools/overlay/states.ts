@@ -10,14 +10,16 @@ export type State = {
   keys: string[]; old?: string[]; jaw?: boolean;
   /** what it moves, and so what strength is matched on; empty: the front view can't tell, so it is shown full on */
   moves: Measure[];
+  /** shown at this strength instead of full on, where nothing is matched (no face is found in a picture of one eye) */
+  at?: number;
   /** its name in the mirror-mode capture (tools/mirror/script.ts): there his label decides, not `score` */
   item?: string;
   /** found where he says one of these in the reading (ARPAbet, no stress) */
   sounds?: string[];
   /** how much a frame is this face, from his movement (mm); under `min` it isn't. Without it only labelled takes count */
   score?: (m: Measures) => number; min?: number;
-  /** pictures of the eyes or nose only, larger; the nose from photos where he is turned */
-  close?: 'eyes' | 'nose';
+  /** pictures of the eyes, one eye or the nose only, larger; the nose from photos where he is turned */
+  close?: 'eyes' | 'eye-left' | 'eye-right' | 'nose';
 };
 
 const both = (k: string) => [`${k}Left`, `${k}Right`];
@@ -26,9 +28,14 @@ const shut = (m: Measures) => Math.max(0, m.lipGap - 0.8);
 /** what a face shouldn't do as well */
 const calm = (m: Measures) => 0.5 * (Math.abs(m.lipGap) + Math.abs(smile(m)));
 
+/** lids about halfway down (they travel 5 mm) */
+const halfway = (m: Measures) => 2.5 - Math.abs(m.lids + 2.5) - calm(m);
+
 export const STATES: State[] = [
   { id: 'rest', label: 'Face at rest', group: 'At rest', zoom: 'face', keys: [], moves: [] },
   { id: 'eyes', label: 'Eyes at rest, close up', group: 'At rest', zoom: 'eyes', keys: [], moves: [], close: 'eyes' },
+  { id: 'eye-left', label: 'Your left eye, close up', group: 'At rest', zoom: 'eyes', keys: [], moves: [], close: 'eye-left' },
+  { id: 'eye-right', label: 'Your right eye, close up', group: 'At rest', zoom: 'eyes', keys: [], moves: [], close: 'eye-right' },
   { id: 'nose', label: 'Nose from the side, close up', group: 'At rest', zoom: 'face', keys: [], moves: [], close: 'nose' },
   { id: 'smile', label: 'Smile', group: 'Smiles', zoom: 'mouth', keys: both('mouthSmile'), old: [], jaw: true, moves: ['cornerOut', 'cornerUp', 'width', 'lipGap'], item: 'smile', score: (m) => smile(m) - 0.5 * Math.abs(m.lipGap - 4), min: 2.5 },
   { id: 'grin', label: 'Widest grin', group: 'Smiles', zoom: 'mouth', keys: [...both('mouthSmile'), ...both('mouthUpperUp'), ...both('mouthLowerDown')], jaw: true, moves: ['cornerOut', 'cornerUp', 'width', 'lipGap', 'upperLip'], item: 'wide-smile', score: (m) => smile(m) + 0.4 * m.lipGap, min: 6 },
@@ -40,6 +47,10 @@ export const STATES: State[] = [
   { id: 'brow-left', label: 'One brow up, your left', group: 'Brows', zoom: 'eyes', keys: ['browOuterUpLeft'], moves: ['browOut'], item: 'brow-left' },
   { id: 'brow-right', label: 'One brow up, your right', group: 'Brows', zoom: 'eyes', keys: ['browOuterUpRight'], moves: ['browOut'], item: 'brow-right' },
   { id: 'blink', label: 'Eyes shut', group: 'Eyes', zoom: 'eyes', keys: both('eyeBlink'), moves: [], score: (m) => -m.lids - calm(m), min: 2.5 },
+  { id: 'blink-left', label: 'Shut, your left, close up', group: 'Eyes', zoom: 'eyes', keys: both('eyeBlink'), moves: [], score: (m) => -m.lids - calm(m), min: 2.5, close: 'eye-left' },
+  { id: 'blink-right', label: 'Shut, your right, close up', group: 'Eyes', zoom: 'eyes', keys: both('eyeBlink'), moves: [], score: (m) => -m.lids - calm(m), min: 2.5, close: 'eye-right' },
+  { id: 'half-left', label: 'Halfway through a blink, your left', group: 'Eyes', zoom: 'eyes', keys: both('eyeBlink'), moves: [], at: 0.5, score: halfway, min: 1.5, close: 'eye-left' },
+  { id: 'half-right', label: 'Halfway through a blink, your right', group: 'Eyes', zoom: 'eyes', keys: both('eyeBlink'), moves: [], at: 0.5, score: halfway, min: 1.5, close: 'eye-right' },
   { id: 'squint', label: 'Squint', group: 'Eyes', zoom: 'eyes', keys: both('eyeSquint'), moves: ['lids'], item: 'squint' },
   { id: 'wide', label: 'Eyes wide', group: 'Eyes', zoom: 'eyes', keys: both('eyeWide'), moves: ['lids'], score: (m) => m.lids - 0.5 * calm(m), min: 1.2 },
   { id: 'wink-left', label: 'Wink, your left', group: 'Eyes', zoom: 'eyes', keys: ['eyeBlinkLeft'], moves: [], item: 'wink-left' },

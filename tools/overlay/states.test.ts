@@ -38,6 +38,8 @@ describe('states', () => {
     expect(score('frown', { browIn: -4 })).toBe(4);
     expect(score('brows', { browIn: 6, browOut: 6 })).toBe(6);
     expect(score('wide', { lids: 3 })).toBe(3);
+    expect(score('half-left', { lids: -2.5 })).toBe(2.5);
+    expect(score('half-left', { lids: -5 })).toBe(0);
     expect(score('pucker', { width: -9 })).toBe(9);
     expect(score('jaw-open', { lipGap: 12 })).toBe(12);
   });

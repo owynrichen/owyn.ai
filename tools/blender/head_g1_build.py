@@ -1,6 +1,6 @@
-"""head-owyn-g1 and head-owyn-g1-full = head-owyn-b20 laid on his GNM fit (owyn-9ah.179): tools/gnm/wrap.py worked out the face at rest and every key.
+"""head-owyn-g1, head-owyn-g1-full and head-owyn-g2 = head-owyn-b20 laid on his GNM fit (owyn-9ah.179): tools/gnm/wrap.py worked out the face at rest and every key.
 
-g = {"SHARE": ..., "ASSET": "head-owyn-g1"}                                   or "head-owyn-g1-full"
+g = {"SHARE": ..., "ASSET": "head-owyn-g1"}                                   or "head-owyn-g1-full"; "head-owyn-g2" with "WRAP": tools/gnm/tidy.py's file
 exec(open(f"{SHARE}/scripts/head_g1_build.py").read(), g)
 Run in an empty Blender file, with source/head-owyn-g1/wrap.npz on the share and, if there is one, source/<ASSET>/skin-lines.png and normal.png (tools/gnm/skin.py).
 Hair and beard cards follow the skin under them, at rest and in every key; eyeballs, teeth and tongue move as wrap.py says and keep their keys.
@@ -29,7 +29,9 @@ bpy.context.view_layer.update()
 obj = {o.name.split(".")[0]: o for o in bpy.data.collections[ASSET].objects if o.type == "MESH"}
 a3 = {}
 exec(open(f"{SHARE}/scripts/head_a3_common.py").read(), a3)
-W = np.load(f"{SHARE}/source/head-owyn-g1/wrap.npz")
+WRAP = globals().get("WRAP", f"{SHARE}/source/head-owyn-g1/wrap.npz")
+with np.load(WRAP) as f:                                         # closed again: a handle left open on the share goes stale
+    W = {k: f[k] for k in f.files}
 
 
 def co(data, n):
@@ -117,6 +119,9 @@ for node in [q for q in head.active_material.node_tree.nodes if q.type == "TEX_I
         node.image = img
         bpy.data.images.remove(before)
         img.name = f"{ASSET}-skin" + ("-normal" if kind == "normal" else "")
+for kind in ("beard", "beardlen"):                               # where his beard and sideburns start (tools/gnm/tidy.py)
+    if kind in W:
+        me.attributes[f"_{kind}"].data.foreach_set("value", W[kind][at_].astype(np.float32))
 me["gnm"] = str(np.load(f"{SHARE}/source/head-owyn-g1/marks-in.npz")["fit"])
 bpy.context.view_layer.update()
 x = {"SHARE": SHARE, "ASSET": ASSET, "SAVE": globals().get("SAVE", True), "ATTRS": True, "PREVIEW_GLB": False}

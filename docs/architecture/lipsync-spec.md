@@ -683,7 +683,7 @@ value for. Rest is where the take says he is neutral. Its sentences need `captur
 **One moment** instead of a whole clip: `--at 17.87,20.3` prints his movement beside ours and the weights we play, in about two minutes, and writes nothing to the
 share. `--stills <private folder>` adds close-ups of mouth and eyes from the front and at 35°, clay and skin (`--clay`: clay only, which is all agents open).
 
-**Face by face: the States view** (`npm run overlay:states -- --heads b16,b17 --clips <player folder>`, `tools/overlay/states-run.ts`). 38 states (rest, eyes close up, the nose close up in photos turned over 30 degrees, smiles,
+**Face by face: the States view** (`npm run overlay:states -- --heads b16,b17 --clips <player folder>`, `tools/overlay/states-run.ts`). 44 states (rest, both eyes and each eye close up, each eye halfway and fully shut, the nose close up in photos turned over 30 degrees, smiles,
 smirks, brows, lids, lips, cheeks, jaw), each with his own picture beside our heads, side by side or under a wipe or fade, skin or clay. In the capture his label says when; elsewhere
 the frame with the most of that movement counts, if it is enough (`score`, `min` in `tools/overlay/states.ts`); his nine photos with a detectable face are sorted by lips and corners. Head pose and
 lens are the overlay's, for a photo from its EXIF. Our keys are tried at seven strengths (and six jaw openings in open smiles) and the one whose landmarks come closest is shown, so
@@ -972,6 +972,38 @@ Same method as 5.3, b15. The Renton line is new to the fit; the reading has a lo
 - **Upper lip and brows** don't follow him (r under 0.35), as in the reading.
 
 What to record next, and why: [face-capture-plan.md](../art/face-capture-plan.md).
+
+### 5.9 Why it still looks a little stiff (owyn-9ah.187)
+
+Owyn on head-owyn-g1-full (2027-01-01): "more motion, but a bit stiff". His reading against the `owyn` profile, `tools/lipsync/flow.ts`:
+
+| | his | ours | jaw 1.3 | no smoothing | quicker jaw (`jawSlow` 0.85) |
+|---|---|---|---|---|---|
+| chin, range (sd), mm | 2.84 | 2.15 | 2.86 | 2.19 | 2.21 |
+| lip gap, range (sd), mm | 3.08 | 3.27 | 4.20 | 3.33 | 3.34 |
+| lip gap, error (rmse), mm | | 2.78 | 3.37 | 2.79 | 2.83 |
+| chin held still, % of the time | 27 | 40 | 36 | 40 | 39 |
+| chin movements per second | 4.7 | 4.0 | 4.0 | 4.0 | 4.1 |
+| one chin movement, ms | 167 | 217 | 217 | 217 | 217 |
+| mouth width, range (sd), mm | 2.92 | 2.29 | 2.28 | 2.31 | 2.29 |
+
+- **The jaw does too little of the work.** The lips open as far as his, but his chin travels a third further. More jaw alone opens the lips too wide, so the share has to change, sound by sound (owyn-vwb.40).
+- **Small movements between syllables are missing:** one in seven, and the mouth is held still more. Neighbouring sounds melt into one opening (owyn-vwb.41).
+- **Not the cause:** smoothing, the jaw's timing, lag (0-17 ms) or how quickly a movement starts (10-90 % in 100 ms for the lips, as his).
+- **Corners and width** move about 75-80 % as far as his (5.7, owyn-7s1), and lips don't come forward on w and r (owyn-vwb.38).
+- **Keys:** head-owyn-g2's `jawOpen` lets the chin go up to 18 % further for the same opening of the lips. The rest is the client's.
+
+**Careful with the overlay's lip gap on heads with other lips:** it has the gap's range at 106 % of his on b17, 78 % on g1-full and 58 % on g2, yet on the geometry all three open alike (within 0.3 mm for jaw and lip keys,
+0.5 for both lips at once). MediaPipe reads thinner clay lips as less open. Compare openings between heads with `tools/lipsync/landmarks.ts`.
+
+**What to record would help most,** in this order ([reading take](../art/head-v2-capture.md#c-reading-take-session-3)):
+
+1. **Blocks 1 and 2 (50 lines, 4 minutes) with the front and 90° cameras, 60 fps, claps.** From the side, chin and lips are seen apart and forward movement is seen at all: that settles the jaw's share and w, r, sh.
+   At 30 fps a 167 ms movement is five pictures, too few for its shape.
+2. **Something the tracker can hold on to on the chin:** the beard hides it. A dot of face paint on the bare skin under the lower lip, one on the beard at the chin's tip, one on the nose as a fixed point.
+3. **Block 3 (fast, 1 minute):** whether movements between syllables shrink or disappear when he hurries.
+4. **Block 8 (held sounds, 1 minute):** the lips' shape for each sound without its neighbours, for the keys.
+5. Live Link Face running alongside: a second jaw curve at 60 per second.
 
 ## 6. Steps (beads under owyn-vwb)
 

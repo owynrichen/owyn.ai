@@ -1,6 +1,7 @@
 """His eyes beside a head's: placement, lids, corners, iris (offline; owyn-9ah.147).
 
   ~/.cache/owyn-ai/likeness-py/bin/python tools/likeness/eyes.py <head id> [<head id> ...]
+  ... eyes.py sides <head id> [...]                                  the same for each eye by itself
   ... eyes.py colour <states folder on the share> <head id>          iris, limbal ring, white and lid crease from the States pictures
 
 First: npm run overlay:states -- --heads <heads> --measure, which draws each head at his pose and lens in his quiet video moments and photos and
@@ -19,8 +20,8 @@ KEEP = os.path.expanduser('~/.cache/owyn-ai/overlay/eyes.json')
 IRIS = [(473, (474, 475, 476, 477)), (468, (469, 470, 471, 472))]
 
 
-def measures(P, p):
-    """P: 478 landmarks, px. Lengths in mm on the head, both eyes averaged unless it says otherwise."""
+def measures(P, p, sides=False):
+    """P: 478 landmarks, px. Lengths in mm on the head, both eyes averaged unless it says otherwise; sides: each eye by itself, and their difference."""
     z = np.array(p['z'])
     f = lift(P, p['pose'], p['fy'], p['w'], p['h'], z)
     eyes = list(p['eyes'].values())[0]
@@ -56,6 +57,8 @@ def measures(P, p):
             rows.setdefault(k, []).append(float(v))
     r.update({k: float(np.mean(v)) for k, v in rows.items()})
     r['left eye wider open than right'] = rows['eye opening, middle'][0] - rows['eye opening, middle'][1]
+    if sides:
+        return {f'{s}: {k}': v[i] for i, s in enumerate(('left', 'right')) for k, v in rows.items()} | {f'left - right: {k}': v[0] - v[1] for k, v in rows.items()}
     return r
 
 
@@ -69,13 +72,13 @@ def turned(p):
     return abs(np.degrees(np.arctan2(R[0, 2], -R[2, 2])))
 
 
-def table(heads):
+def table(heads, sides=False):
     pairs = [p for p in json.load(open(KEEP)) if turned(p) < 20 and all(p['ours'].get(h) for h in heads)]
     by = {}
     for p in pairs:
         by.setdefault(p['source'].split('-')[0] if not p['source'].startswith('photo') else p['source'], []).append(p)
     names = list(by)
-    med = lambda who: {s: (lambda m: {k: float(np.median([x[k] for x in m])) for k in m[0]})([measures(np.array(who(p)), p) for p in by[s]]) for s in names}
+    med = lambda who: {s: (lambda m: {k: float(np.median([x[k] for x in m])) for k in m[0]})([measures(np.array(who(p)), p, sides) for p in by[s]]) for s in names}
     his = med(lambda p: p['his'])
     ours = {h: med(lambda p, h=h: p['ours'][h]) for h in heads}
     print(f'{len(pairs)} pictures: ' + ', '.join(f'{s} {len(v)}' for s, v in by.items()))
@@ -161,6 +164,6 @@ if __name__ == '__main__':
     if a[:1] == ['colour'] and len(a) == 3:
         colour(*a[1:])
     elif a and a[0] != 'colour':
-        table(a)
+        table([h for h in a if h != 'sides'], a[0] == 'sides')
     else:
         sys.exit(__doc__)

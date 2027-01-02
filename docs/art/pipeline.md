@@ -10,7 +10,7 @@ icons and link picture from it ([Icons and link previews](../architecture/client
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips), b19 (= b18 with all four options + mouth and bridge of the nose) and b20 (= b19 + keys that reach further) followed; b20 is the live head. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips), b19 (= b18 with all four options + mouth and bridge of the nose) and b20 (= b19 + keys that reach further) followed; b20 is the live head. g1, g1-full (= b20 in the shape of the GNM fit) and g2 (= g1-full tidied) are waiting. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -362,6 +362,43 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-g2: g1-full tidied (2027-01-01)
+
+Candidate, not live (owyn-9ah.187). Owyn took g1-full as the base and listed what was still off; each point was measured on his photos, videos and the phone capture first, then changed in
+`tools/gnm/tidy.py` (shape, keys, beard map) and `tools/gnm/tidyskin.py` (skin).
+
+| He said | What it was | g1-full | g2 |
+|---|---|---|---|
+| eyelid line wobbly, more so in a blink | paint, not shape: the lids' edge is smooth to 0.03 mm, but the dark line of the lashes ran beside it. Distance to the edge, median, his left / right, mm: open | 5.1 / 0.3 | 0.0 / 0.1 |
+| | half shut | 1.7 / 0.4 | 0.0 / 0.0 |
+| eyes differ from each other | both lids too high, the left more. Opening against his, left / right, mm | +0.7 / +0.4 | -0.2 / -0.2 |
+| | left minus right, against his difference, mm | +0.28 | +0.06 |
+| | iris covered by the upper lid, against his, left / right, mm | -0.5 / -0.4 | -0.3 / -0.2 |
+| sideburns | his beard starts 10-13 mm further forward beside the ear and about 8 mm lower beside the mouth than ours | hard edge | fades in over 12 mm along his edge |
+| chin and jaw wide | real, not the tilt of his head: 6-10 mm too wide at the same pose in all three videos. The fit took the beard's surface for skin, as both scans do. Jaw, mm | +5.3 | +1.1 |
+| | chin, width / height, mm | +3.7 / -5.2 | +0.4 / -1.7 |
+| mouth low | line between the lips / corners, mm | -2.8 / -3.9 | -0.4 / -0.6 |
+| | width, mm | +2.0 | +0.3 |
+| lips rough | grain stronger and folds weaker than in his photos | | grain runs along the folds and is a quarter weaker, folds stronger, a sharper border |
+
+Against his at rest: medians of the phone capture, both videos and the photos a face is found in (`overlay:states --measure`, then `eyes.py sides` and the same landmarks for the mouth). What is left is about their spread, 0.3-0.7 mm for
+lids, 1 mm for the mouth. His left brow sits higher than his right, and now ours does too (+1.9 and -0.5 mm).
+
+- **Jaw:** up to 11.5 % narrower between mouth and chin. A little is left on purpose: his own beard is in every picture we measure.
+- **Eyes:** the eyeballs stay (`eyesMm` 57.601), lids move over them, 0.25 mm (left) and 0.35 mm (right) nearer the nose. The landmarks asked for 0.5 and 1.1, but then his marks beside the inner corners
+  no longer sat where his photos have them (`skin.canthus.match` 0.57, at 0.72 now; limit 0.6). Each upper lid comes down its own blink path (6 and 4 %) and the blink key is that much shorter, so a shut eye is as it was.
+- **Light painted into the skin** (`skin.bakedShade`): fitted to the bare face as the front view shows it, three quarters taken out. The texture step's `delight` also fits the scalp and barely moves this check.
+- **Jaw key:** the chin goes up to 18 % further for the same opening of the lips ([why](../architecture/lipsync-spec.md#59-why-it-still-looks-a-little-stiff-owyn-9ah187)).
+- **Iris colour:** nothing to carry over. `b18-iris`'s colours are in every head since b19, this one too.
+- **Glasses:** the lenses clear the face by 3.2 mm in every key. The pads press 0.5-1.5 mm into the sides of the longer nose, out of sight; `npx tsx tools/wardrobe/build.ts` after publishing seats them exactly.
+
+**Checks:** 53 of 54 pass, none that fails blocks, no waiver needed: `skin.bakedShade` 1.14 (g1-full 1.30, limit 1.25). `hair.scalpGap` fails as on b20. Close to their limits: `skin.lids.detail` -0.59 (-0.6), from the redrawn lids.
+Lip-sync: closures 100 %, f/v 95.5 %, ch/sh 100 % (g1-full 95.2), lips more even (2.7 %, g1-full 3.1). 99 keys, 4.53 MB, sha256 `f0893a6de7bc`. Two checks round the eyes jump with where MediaPipe puts a lid point on the clay
+(3 mm aside on one of five builds that differed by tenths of a millimetre), so judge them over more than one build.
+
+**Build** (`S` = the share): `tidy.py $S` → `head_g1_build.py` with `ASSET` head-owyn-g2 and `WRAP` its wrap.npz → `tidyskin.py $S` (needs that first build's geometry) → the Blender build again → `art-glb.mjs fix`, optimise, and the
+texture step with `strandSeed=11 eyeLines=1 lidShade=0.4 lips=1.6 eyes=1.12 eyesMm=57.601`. If Blender says wrap.npz "is not a zip file" though the Mac reads it, the PC holds a stale handle: save it under another name.
 
 ## head-owyn-g1 and g1-full: the shape of the GNM fit (2027-01-01)
 
