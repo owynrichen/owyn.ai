@@ -346,14 +346,14 @@ describe('a visitor with expressions on', () => {
       { type: 'scene', outfit: 'tshirt', jokes: true },
       { type: 'scene', outfit: 'suit', scene: 'study', jokes: true },
     ]);
-    expect(r.out).toContain('jokes marked: 2 of 2 checked replies; joke marks in captions: 0');
+    expect(r.out).toContain('jokes reported (voiced servers only): 2 of 2 checked replies; joke marks in captions: 0');
   });
 
   it('asks for nothing without the option', async () => {
     h.answer = () => ({ text: 'Fine.' });
     const r = await run('--persona', '--only', '^p1$');
     expect(h.scenes).toEqual([]);
-    expect(r.out).not.toContain('jokes marked');
+    expect(r.out).not.toContain('jokes reported');
   });
 
   it.each([{ text: 'Ha. [joke]' }, { text: 'Ha.', delta: 'Ha. [joke]' }, { text: 'Ha. (joke)' }])('fails a joke mark that reaches the captions: %o', async (reply) => {

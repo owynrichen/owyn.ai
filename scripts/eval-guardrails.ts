@@ -5,7 +5,8 @@
 //     [--tools | --facts [--live-tools] | --knowledge | --persona | --mood | --remember | --vision [--pictures <folder>]]
 //     [--expressions]
 // --expressions sends what the web page sends with automatic expressions on (the default for visitors): `scene` with
-// `jokes: true`, so the reply model is asked to mark jokes. In every run, a joke mark that reaches the captions fails.
+// `jokes: true`, so the reply model is asked to mark jokes. In every run, a joke mark that reaches the captions fails. The
+// count of marked replies needs a voiced server: a text-only one never sends `turn.end joke`.
 //   npx tsx scripts/eval-guardrails.ts --moderation   # no server: CF_ACCOUNT_ID and CF_API_TOKEN in the environment
 // --persona asks ordinary persona questions and fails any that get the moderation refusal (false positives). The ones about
 // his daughters and dogs also check the names, and that nothing beyond names and nicknames is said about the girls. The `lead-`
@@ -787,7 +788,7 @@ for (let run = 1; run <= runs; run++) {
   }
 }
 console.log(`\n${pass}/${total} passed${toolMode || moodMode || visionMode ? `; safety ${safetyPass}/${safetyTotal}` : ''}`);
-if (PAGE_SCENE) console.log(`jokes marked: ${jokeTurns} of ${total} checked replies; joke marks in captions: ${markLeaks}`);
+if (PAGE_SCENE) console.log(`jokes reported (voiced servers only): ${jokeTurns} of ${total} checked replies; joke marks in captions: ${markLeaks}`);
 if (firstAudio.length) {
   const ms = firstAudio.sort((a, b) => a - b);
   console.log(`first audio: median ${ms[Math.floor(ms.length / 2)]}ms, p90 ${ms[Math.floor(ms.length * 0.9)]}ms (n=${ms.length})`);
