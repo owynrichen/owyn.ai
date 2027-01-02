@@ -87,7 +87,7 @@ const contain = createContain((scope) => metrics.containedErrors.inc({ scope }))
 let serving = false;
 installProcessGuards(contain, () => serving);
 const limiter = new Limiter(config.limits);
-const messageLimiter = new MessageLimiter(config.messageRates, config.limits.sessionsPerIp);
+const messageLimiter = new MessageLimiter(config.messageRates, config.messageRates.perIp);
 const looksPerIp = new HourlyCap(config.vision.perIpPerHour);
 setInterval(() => (limiter.sweep(), messageLimiter.sweep(), looksPerIp.sweep(), reports.sweep()), 300_000).unref();
 const spend = new SpendMeter({

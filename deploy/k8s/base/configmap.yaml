@@ -17,7 +17,8 @@ data:
   SPEND_SOFT_CAP_FRACTION: '0.7'
   SPEND_STATE_FILE: /data/spend.json
   # per-IP and global limits
-  SESSIONS_PER_IP: '3'
+  # open pages from one address (shared wifi, phone carriers)
+  SESSIONS_PER_IP: '12'
   MAX_SESSIONS: '30'
   TURNS_PER_IP_PER_HOUR: '60'
   TURNS_PER_MINUTE: '6'

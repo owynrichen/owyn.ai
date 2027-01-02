@@ -97,7 +97,7 @@ The fallback voice's service ([tts.md](tts.md)) is internal only:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `SESSIONS_PER_IP` | 3 | open WebSocket sessions per client IP |
+| `SESSIONS_PER_IP` | 12 | open WebSocket sessions (one per open page) per client IP: [why 12](#people-who-share-an-address) |
 | `MAX_SESSIONS` | 30 | open sessions in total |
 | `TURNS_PER_IP_PER_HOUR` | 60 | sliding hour, across that IP's sessions |
 | `TURNS_PER_MINUTE` | 6 | per session |
@@ -114,8 +114,9 @@ control messages (text, ping, pong) budgeted separately, per connection:
 | --- | --- | --- |
 | `AUDIO_FRAMES_PER_SECOND` / `AUDIO_FRAME_BURST` | 100 / 1000 | live audio is 50 frames a second; the burst is 20 s of it, for a stalled network |
 | `CONTROL_MESSAGES_PER_SECOND` / `CONTROL_MESSAGE_BURST` | 10 / 60 | a visitor sends a few per turn |
+| `MESSAGE_BUDGETS_PER_IP` | 3 | one client IP's connections together share this many times the budgets above |
 
-One client IP's connections also share buckets `SESSIONS_PER_IP` times that size, which reconnecting doesn't reset. Over
+Reconnecting doesn't reset the shared budget. Over
 either, the server sends `error rate_limited` and closes with 4029 (`CLOSE_CODES.limited`, reason `flood`), destroys the
 socket a second later if the close goes unanswered, and counts `owyn_rejections_total{reason="flood"}`.
 
@@ -128,13 +129,36 @@ the NetworkPolicy already limits who can reach the pod to Traefik, but anyone on
 server logs the untrusted hop once to help set the value. **It is unset in prod for now**: Traefik's Service hides the
 cloudflared host's address, so naming that host would count every visitor as one (owyn-clh.7).
 
-Checked on the live site 2027-01-01, with idle sockets: the fourth from one address is refused while one from another
-address gets in, so the app sees visitors' own addresses. A forged `X-Forwarded-For` changes nothing, and Cloudflare
-answers a forged `Cf-Connecting-Ip` with 403.
+Checked on the live site 2027-01-01, with idle sockets and the limit then at 3: the fourth from one address was refused
+while one from another address got in, so the app sees visitors' own addresses. A forged `X-Forwarded-For` changes nothing, and Cloudflare
+answers a forged `Cf-Connecting-Ip` with 403 (again on 2027-01-02).
 
-In front of these, one [Cloudflare rule](deploy.md#edge-rate-limit-cloudflare) for `/api/` and `/ws` is designed but not on
-yet (owyn-clh.17). Rejections are counted on `owyn_rejections_total{reason}`.
+In front of these, one [Cloudflare rule](deploy.md#edge-rate-limit-cloudflare) for `/api/` and `/ws` stops request floods (on
+since 2027-01-02). Rejections are counted on `owyn_rejections_total{reason}`.
 After a deliberate close (codes in `CLOSE_CODES`) the client waits for a click or key before reconnecting.
+
+#### People who share an address
+
+Everyone on one wifi, and many phones of one carrier, reach us from one address, and every open page holds a session. So
+`SESSIONS_PER_IP` is 12 (3 until the edge rule was on; owyn-clh.19):
+
+- **Enough for a group** around one wifi, each with the page open.
+- **Not more, because of `MAX_SESSIONS` (30):** two full addresses still leave 6 places for everyone else. At 15 they would
+  leave none.
+- **The edge rule has room:** 12 pages opening at once are 36 of its 60 requests.
+- **Flooding gets no easier:** `MESSAGE_BUDGETS_PER_IP` stays at 3 whatever the number of pages, because Cloudflare doesn't see
+  messages inside a socket. It covers six people speaking at the same moment without a pause, and more for a while.
+- **Cost doesn't change:** turns, audio, pictures and reports are still counted per address, and the daily spend cap over all.
+
+What remains:
+
+- **The hourly budgets are shared too.** 60 turns and 900 s of speech an hour is about 5 turns and 75 s each for 12 people, so
+  a busy group meets those next.
+- **Three addresses can hold all 30 places** with idle pages (ten could before), for up to `IDLE_SECONDS`, or
+  `MAX_SESSION_SECONDS` if they keep sending, and can then reconnect. Others are told to try again in a few minutes; nothing is spent.
+  `owyn_rejections_total{reason="max_sessions"}` shows it; lower `SESSIONS_PER_IP` in the ConfigMap, or turn on
+  Turnstile (owyn-clh.7) or Under Attack Mode.
+- **On the home network** an address can still be chosen freely while `TRUSTED_PROXY_CIDRS` is unset (above).
 
 ### Input handling and crash containment
 
@@ -706,7 +730,7 @@ Steps that need his accounts:
    ([step 2 above](#rotating-a-key)) and put the site key in `TURNSTILE_SITE_KEY` in the prod overlay. Then promote and
    start a conversation on a phone and a laptop.
 2. **Alerts** (owyn-clh.7): store the ntfy webhook URL wiz-war uses as `NTFY_WEBHOOK_URL`, the same way.
-3. **Cloudflare, `owyn.ai` zone**: add the [edge rate limit](deploy.md#edge-rate-limit-cloudflare) (owyn-clh.17). Also (owyn-clh.8.12): SSL/TLS -> Edge Certificates: Always Use HTTPS on, Minimum TLS Version 1.2. DNS -> Settings: enable
+3. **Cloudflare, `owyn.ai` zone** (owyn-clh.8.12; the [edge rate limit](deploy.md#edge-rate-limit-cloudflare) is on): SSL/TLS -> Edge Certificates: Always Use HTTPS on, Minimum TLS Version 1.2. DNS -> Settings: enable
    DNSSEC (add the DS record at the registrar if it isn't Cloudflare).
 4. **GitHub, this repo** (owyn-clh.8.12): Settings -> Advanced Security: Dependabot alerts and security updates on. Settings -> Actions -> General: allow
    GitHub's and Docker's actions only, and require SHA pinning. Settings -> Rules -> New ruleset on `main`: block force pushes and

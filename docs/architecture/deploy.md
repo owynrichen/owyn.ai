@@ -1,6 +1,6 @@
 # Deploy
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 owyn.ai runs as one container (its only state is the spend-cap file) on Owyn's home k3s cluster, deployed by Argo CD from this repo (GitOps).
 The setup mirrors wiz-war's (`../wiz-war/docs/architecture/deploy-selfhosted.md`), without staging or backups.
@@ -88,7 +88,7 @@ Check with `curl -sI 'https://owyn.ai/<path>?v=<hash from /asset-manifest.json>'
 
 ## Edge rate limit (Cloudflare)
 
-**Not on yet: Owyn adds it in the dashboard** (owyn-clh.17). It stops one address from flooding the home connection and the
+**On since 2027-01-02**, set by Owyn in the dashboard (owyn-clh.17); nothing in this repo can set it. It stops one address from flooding the home connection and the
 single pod with requests; the server's own [limits](security.md#limits-serversrcguardlimitsts-client-ipts) still decide who
 may talk and what it costs. The rule fits Cloudflare's Free plan, which allows one rule, matches on the path only, and has
 a fixed 10 s window and 10 s block
@@ -105,7 +105,8 @@ a fixed 10 s window and 10 s block
 Why these values:
 
 - **Opening the page costs 3 of the 60**: `/api/config`, `/api/models` and the `/ws` upgrade. So 20 people behind one
-  address (a phone carrier, a venue's wifi) can open it in the same 10 s.
+  address (a phone carrier, a venue's wifi) can open it in the same 10 s, more than the 12 open pages the server allows one
+  address ([why 12](security.md#people-who-share-an-address)).
 - **A conversation costs nothing more.** Cloudflare counts a WebSocket once, when it opens, so speech, turns and pictures
   ("what do you see?" goes over the socket) aren't seen here. The server limits those.
 - **A problem report** is one request to `/api/reports`; the server allows 5 an hour per visitor.
@@ -117,9 +118,9 @@ Limits of it: Cloudflare counts per data centre and a few seconds late, and many
 60. For that, turn on **Under Attack Mode** (the zone's Overview page) until it stops; it shows every visitor a check
 first and can stop the kiosk and the scripts in `scripts/`. Leave **Bot Fight Mode** off for the same reason.
 
-Check after adding it (harmless, costs nothing; blocks your own address for 10 s):
-`for i in $(seq 90); do curl -s -o /dev/null -w '%{http_code}\n' https://owyn.ai/api/health & done | sort | uniq -c`
-shows some 429s; after 15 s the page opens and talks as usual. Blocks are listed under Security > Analytics.
+Check after changing it (harmless, costs nothing; blocks your own address for 10 s):
+`curl -s -Z --parallel-max 20 -o /dev/null -w '%{http_code}\n' 'https://owyn.ai/api/health?n=[1-90]' | sort | uniq -c`
+shows some 429s (17 of 90 on 2027-01-02); after 15 s the page opens and talks as usual. Blocks are listed under Security > Analytics.
 
 ## GitOps flow
 

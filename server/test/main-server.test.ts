@@ -115,6 +115,16 @@ describe('upgrade', () => {
     await (await from('203.0.113.1')).start();
   });
 
+  it('by default lets 12 people share an address, and two full addresses leave room for a third', async () => {
+    s = await startServer();
+    const from = (ip: string) => s.connect({ 'cf-connecting-ip': ip });
+    for (const ip of ['203.0.113.1', '203.0.113.2']) {
+      for (let i = 0; i < 12; i++) await (await from(ip)).start();
+      expect((await (await from(ip)).closed).reason).toBe('sessions_per_ip');
+    }
+    await (await from('203.0.113.3')).start();
+  });
+
   it('counts an IPv6 /64 as one visitor', async () => {
     s = await startServer({ SESSIONS_PER_IP: '1' });
     await s.connect({ 'cf-connecting-ip': '2001:db8:1:2::1' });
@@ -207,7 +217,7 @@ describe('session lifetime', () => {
   });
 
   it("shares one budget across a visitor's connections, reconnects included, not with other visitors", async () => {
-    s = await startServer({ ...slowRefill, SESSIONS_PER_IP: '2' });
+    s = await startServer({ ...slowRefill, MESSAGE_BUDGETS_PER_IP: '2' });
     const from = (ip: string) => s.session({}, { 'cf-connecting-ip': ip });
     // each connection stays within its own 20; together they pass the visitor's 40
     for (let n = 0; n < 2; n++) {

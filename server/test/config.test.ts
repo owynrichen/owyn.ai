@@ -20,7 +20,8 @@ afterEach(() => {
 describe('config', () => {
   it('has safe public-site defaults', async () => {
     const c = await load();
-    expect(c.limits).toEqual({ maxReplyChars: 600, historyTurns: 6, turnsPerMinute: 6, turnsPerIpPerHour: 60, sessionsPerIp: 3, maxSessions: 30, maxSessionSeconds: 900, audioSecondsPerIpPerHour: 900, startSeconds: 60, idleSeconds: 180, maxUtteranceSeconds: 15, sttSecondsPerSession: 300 });
+    expect(c.limits).toEqual({ maxReplyChars: 600, historyTurns: 6, turnsPerMinute: 6, turnsPerIpPerHour: 60, sessionsPerIp: 12, maxSessions: 30, maxSessionSeconds: 900, audioSecondsPerIpPerHour: 900, startSeconds: 60, idleSeconds: 180, maxUtteranceSeconds: 15, sttSecondsPerSession: 300 });
+    expect(c.messageRates).toEqual({ audio: { perSecond: 100, burst: 1000 }, control: { perSecond: 10, burst: 60 }, perIp: 3 });
     expect(c.guardrails.moderation).toBe(true);
     expect(c.tools.enabled).toBe(false);
     expect(c.spend.dailyBudgetUsd).toBe(3);

@@ -1097,3 +1097,10 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - The Mac is shared by several agents, and tests at the 5 s default failed on load alone. Limits are now long
   ([testing](architecture/testing.md#timing-on-a-busy-machine)) and unit workers follow the load, rather than retrying
   failed tests, which would hide real races.
+
+## 2027-01-02: 12 open pages per address, flood budget unchanged (owyn-clh.19)
+
+- **`SESSIONS_PER_IP` 3 -> 12,** now that the edge rule takes request floods: a group on one wifi gets in, and two full
+  addresses can't take all 30 places ([reasons and what remains](architecture/security.md#people-who-share-an-address)).
+- **The shared message budget no longer grows with it** (`MESSAGE_BUDGETS_PER_IP`, 3): the edge can't see inside a socket, and
+  most open pages are silent.

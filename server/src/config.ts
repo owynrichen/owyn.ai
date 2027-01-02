@@ -162,7 +162,7 @@ export const config = {
     historyTurns: Number(env('HISTORY_TURNS', '6')),
     turnsPerMinute: Number(env('TURNS_PER_MINUTE', '6')),
     turnsPerIpPerHour: Number(env('TURNS_PER_IP_PER_HOUR', '60')),
-    sessionsPerIp: Number(env('SESSIONS_PER_IP', '3')),
+    sessionsPerIp: Number(env('SESSIONS_PER_IP', '12')),
     maxSessions: Number(env('MAX_SESSIONS', '30')),
     maxSessionSeconds: Number(env('MAX_SESSION_SECONDS', '900')),
     idleSeconds: Number(env('IDLE_SECONDS', '180')),
@@ -174,11 +174,13 @@ export const config = {
     // the same across an IP's sessions in a sliding hour (cancelled utterances count too)
     audioSecondsPerIpPerHour: Number(env('STT_SECONDS_PER_IP_PER_HOUR', '900')),
   },
-  // inbound WebSocket messages per connection; one visitor's connections together get SESSIONS_PER_IP times as much.
+  // inbound WebSocket messages per connection; one address's connections together get `perIp` times as much
+  // (not SESSIONS_PER_IP times: most open pages are silent, and the edge can't see messages inside a socket).
   // Live audio is one frame every 20 ms (50/s); the burst covers a stalled network delivering a whole utterance at once
   messageRates: {
     audio: { perSecond: Number(env('AUDIO_FRAMES_PER_SECOND', '100')), burst: Number(env('AUDIO_FRAME_BURST', '1000')) },
     control: { perSecond: Number(env('CONTROL_MESSAGES_PER_SECOND', '10')), burst: Number(env('CONTROL_MESSAGE_BURST', '60')) },
+    perIp: Number(env('MESSAGE_BUDGETS_PER_IP', '3')),
   },
   // Cf-Connecting-Ip is believed only from these hops (the cloudflared host); empty = trust it from anyone (warns)
   trustedProxyCidrs: env('TRUSTED_PROXY_CIDRS')
