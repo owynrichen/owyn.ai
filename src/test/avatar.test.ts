@@ -376,7 +376,7 @@ describe('avatar', () => {
       return root;
     };
     const a = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(a);
     /** frames, as WebGLRenderer would draw them: the hair's work is done in its scalp's onBeforeRender */
     const run = async (n: number, ms: number) => {
       for (let i = 0; i < n; i++) {
@@ -412,7 +412,7 @@ describe('avatar', () => {
   it('does not take long hair on the low tier for a capped frame rate', async () => {
     gltf.make = async () => synthHead();
     const a = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(a);
     frames(340, 30);
     expect(a.tier()).toBe('mid');
     setHairLook({ hairLength: 6 });
