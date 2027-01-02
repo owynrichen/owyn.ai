@@ -1084,3 +1084,10 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
   for a slow picture. On a large screen that means 30-45 fps with strands where it used to be ribbons.
 - **A step made under long hair is undone when the hair is short,** the one case where the guard goes back up: the cause is
   known to be gone.
+
+## 2027-01-02: the suit collar sits higher, and its width is judged at its upper half (owyn-wkk.75)
+
+- The collar's foot is 14 face mm higher at the throat and 20 at the nape, the jacket's shoulders, lapels and sleeve heads 14.
+- The sides rise with it. That puts the foot on the slope of the generic neck, where it spreads onto the trapezius, so the
+  build's width check (collar no more than 1.25 times the neck) now takes the collar's upper half. Lowering the sides to pass
+  the old check left the collar lying on the shoulders, which was the complaint.

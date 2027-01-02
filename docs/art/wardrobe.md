@@ -1,6 +1,6 @@
 # Wardrobe: outfits, hats, glasses and wigs
 
-Last reviewed: 2026-12-29
+Last reviewed: 2027-01-02
 
 What he wears over the [body](body-spec.md#15-phase-1-as-built). Built on the current **generic** body and head; his real
 build comes later from a scan and the garments are refitted to it by running the build again. Everything here is
@@ -135,7 +135,7 @@ The suit isn't grown from the T-shirt like the other garments. It is drafted lik
   ends at the hips. Lapels lie on the front; the collar is a solid piece outside the shirt's.
 - **Shirt front:** 9 mm under the jacket. **Tie:** 3.5 mm over the shirt, its knot between the collar band and the leaves.
 - **Shirt collar:** a band and two leaves with thickness, fitted to the neck ray by ray; the leaves are forced to lie at
-  least 5 mm over the knot. The collar's sides and back move with the neck's skin, its front with the chest.
+  least 5 mm over the knot. The shirt's front is kept inside the band above its foot. The collar's sides and back move with the neck's skin, its front with the chest.
 
 `tools/wardrobe/through.ts` draws two layers into a depth picture and counts where the lower one comes through. The
 build's test does this for tie, shirt, collar, lapels and jacket from 39 angles (90 degrees each way, from 10 below to 20
@@ -150,18 +150,18 @@ Held by `tools/wardrobe/build.test.ts`. The head is in face mm, about 1.11 real 
 | --- | --- | --- | --- |
 | Room in the collar | one finger | 22 mm longer than the neck (4 mm all round) | [1] |
 | Band height, front / back | about 19 mm / 25 to 38 mm | 19 / 33 mm | [2] [3] |
-| Point length | 70 to 89 mm | 73 mm | [2] [3] |
+| Point length | 70 to 89 mm | 72 mm | [2] [3] |
 | Spread between the points | 50 to 70 degrees (point collar) | 58 degrees | [2] |
 | Shirt collar above the jacket's | 13 to 19 mm | 14 mm | [5] [6] |
 | Lapel | 76 to 89 mm, about half the way from collar to shoulder edge | 82 mm | [7] |
-| Shoulder line's fall from the neck | a natural, lightly padded shoulder (we take 18 to 28 degrees) | 26 degrees | [6] [7] |
+| Shoulder line's fall from the neck | a natural, lightly padded shoulder (we take 18 to 28 degrees) | 20 degrees | [6] [7] |
 | Width across the sleeve heads | a man's shoulders and the cloth (we take 48 to 56 cm) | 54 cm | [6] |
 | Tie | double Windsor seated in the collar | 42 mm wide, 44 mm tall (our choice) | |
 
-The silhouette check: the collar's width over the neck's at the same heights is 1.2 from the front, 1.22 at three quarters
-and 1.18 from the side (kept between 1 and 1.25). The neck measured along the collar line is about 60 cm, more than most
-men's (38 to 46 cm): the line runs low, where the head's own neck edge already flares, and the head build left that edge
-generic. His scan will give the real one. A shirt cuff shows below each jacket sleeve at the wrist; its width isn't measured by the test.
+The silhouette check: the upper half of the collar is 1.04 times as wide as the neck from the front, 1.05 at three quarters and
+1.08 from the side (kept between 1 and 1.25); its foot spreads wider, onto the trapezius. The neck measured along the collar
+line is about 54 cm, more than most men's (38 to 46 cm): the line still runs over where the head's own neck edge flares, and
+the head build left that edge generic. His scan will give the real one. A shirt cuff shows below each jacket sleeve at the wrist; its width isn't measured by the test.
 
 Sources (read 2026-12-27):
 
