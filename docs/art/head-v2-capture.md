@@ -4,7 +4,7 @@ Last reviewed: 2027-01-02
 
 Three short recordings that feed the head we have now: [Google GNM](research-google-gnm.md)'s fit to his photos with our mesh laid on it
 ([g1](pipeline.md#head-owyn-g1-and-g1-full-the-shape-of-the-gnm-fit-2027-01-01), g2 and g3). It replaces the four-session plan of 2026-12-31, which rebuilt the head from a photogrammetry scan
-(its [dry run](head-v2-dryrun.md) is kept as history). Nothing here is recorded yet.
+(its [dry run](head-v2-dryrun.md) is kept as history). Recorded on 2027-01-02: [what came in](#intake-2027-01-02); a short repeat of session 2 is open.
 
 **In short:** about 40 minutes of Owyn's time, no helper, a second phone and one printed ruler card.
 
@@ -147,6 +147,65 @@ flowchart LR
 | Check, publish | likeness and realism suites, then the [publish checklist](realism-loop.md#publish-checklist) and Owyn | owyn-9ah.170 |
 
 GNM doesn't give lips, expressions or visemes ([measured](research-google-gnm.md#verdict)): those come from sessions 1 and 2. Its mouth is also some 3-7 mm too wide, so the mouth's width stays measured from his videos and photos.
+
+## Intake, 2027-01-02
+
+owyn-9ah.165. Numbers only: nobody looked at a picture. Takes are unzipped beside their zips; time stamps, curves, transcript and photo data are in `Capture/v2/intake/` on the share.
+
+| Session | Verdict | Open point |
+|---|---|---|
+| 1. Reading | **good**, used as it is | no paint dots found; side phone not square to his profile |
+| 2. Expressions | **partly**: about half the script, not calibrated | repeat the missing items (below) |
+| 3. Photos | **good** for shape, usable for skin | print size of the marker sheet; close-ups in other light, with the front camera |
+
+### The takes
+
+All from Live Link Face 1.7.3, 60 fps, H.264, no frames lost (side: one gap of 50 ms). Every take says `calibrated: false`, and head angles are 0 throughout (not streamed).
+
+| | Picture | Length | ARKit rows | Other |
+|---|---|---|---|---|
+| Front (take 6) | 1080x1440 | 18:56 | 65,714 of 68,124 frames (96 %), from 12.9 s; longest gap 6.8 s, between blocks | sound 48 kHz |
+| Side (take 1) | 1080x1440 | 18:52 | 2,936 (4 %): a profile, don't use them | sound 48 kHz, no depth |
+| Expressions, ARKit (take 7) | 1080x1440 | 2:25 | 8,465 of 8,708 (97 %), one gap of 4.1 s at 1.3 s | sound 16 kHz |
+| Expressions, MetaHuman (take 8) | 720x1280 | 2:26 | none, as expected | depth 360x640, 4,385 frames at 30 fps, no gaps; lens data |
+
+### Reading
+
+- **Everything is there** (transcript): the 38 lines and the 12 at normal speed, fable, free talk; then fast (all 38, not just 1-19), the 12 smiling, lines from the second half quiet/loud, the
+  fable as to a child, more free talk, the held sounds. The order differs from the plan. He repeats himself in a few places; align against what he said, not the script.
+- **Clap sync:** side time = front time - **6.722 s**. The clocks drift by 15 ms over 16 minutes (+8 ms at 80 s, 0 at 640 s, -7 ms at 1,040 s): correct it linearly. Three claps at the start and after six
+  blocks; the sound of both agrees at r 0.75-0.84 throughout. No clipping, noise floor -61 dB.
+- **Dots: not found.** The averaged front picture shows no dot-shaped spot on nose, lower lip or chin, compared with its surroundings or with the later takes. Either they weren't painted or they hardly differ from
+  skin and beard.
+- **The jaw can be followed without them:** natural texture tracks at 60 fps (93 % or more of the points return to within 1 px in 99 % of frames). In the first reading block a point at the jaw follows ARKit's `jawOpen` at r 0.70
+  with 8 px of travel. In two later stretches only r 0.2-0.3, where the head moves more: take the head's movement out first.
+- **Side angle:** about 50-80° from the front camera, not 90°. Head pose in both views gives 50° and a fit of tracked points 50-80°, so the lens calibration has to solve it. The side phone never moved.
+- **The front phone was nudged once**, between 545 and 600 s (34 px down, 7 px across): treat before and after as two cameras. His face is about 250 px wide, some 60 cm away rather than 40.
+
+### Expressions
+
+- **All 52 channels are in the CSV** and all but the tiny ones move. **Rest is not 0:** `mouthFrown` 0.35-0.54, `mouthShrugLower` 0.45-0.58, `mouthShrugUpper` 0.33-0.47, `mouthRollLower` and `mouthPucker` about 0.2, and it drifts by 0.1-0.2 during the
+  take. Subtract the rest beside each item, as `tools/mirror` does, not one value for the take.
+- **Held, steady for 1-4 s** (seconds into the take): mouth wide open 22, smile 28 and 52, smirk left 35 (0.34) and right 37 (0.56), pucker 41 and 62, surprise 44, both brows up 70 and 86, sneer with both sides 74 and 91,
+  eyes shut 78, frown 83, pout 99, lips rolled in 107, mouth right 111 and left 114, jaw right 118 and left 120-122 (weak, 0.2), cheek puff 127, tongue out 132.
+- **Missing:** both winks, each brow alone, squint on its own, each sneer alone, lower lip bitten, lower lip curled out, jaw forward on its own, nostril flare, the two sentences. Checked against the video's lids as well:
+  no stretch of 0.4 s or more with one eye shut, in either take. The two brows never differ by more than 0.02.
+- No items are announced and there is no clear clap; labels come from the values.
+
+**To repeat, about 5 minutes:** ARKit mode, **calibrate first**, then only the missing items, each held 2 s. Folder `2-expressions-2/`.
+
+### Photos
+
+56 photos (11 close-ups added later), originals with their data, no flash.
+
+- **Around, 32 with the rear camera:** three full turns at three heights, about 11 steps each, so both profiles and the back are in. 30 are 4284x5712 with the 1x lens (6.765 mm, 24 mm equivalent, about 3,960 px focal length).
+  **Leave out IMG_7252 and IMG_7268:** the phone switched to the ultra-wide. The softest are 7249, 7250 and 7256.
+- **Near:** his face is about 2,360 px wide, so some 25-35 cm away, not 50. Strong perspective, but the lens is known.
+- **Exposure** is automatic: 1/60 to 1/202 s at ISO 160-250 on the 1x lens, within 1 stop for the views facing him. Almost nothing burnt out.
+- **Ruler card: not used.** IMG_7269-7273 show page 1 of `targets.pdf` (the old cap markers) instead. It is found well: all 17 markers in four photos, 3 in the fifth. Good for scale **if it was printed at 100 %: a
+  black square must measure 26.0 mm.** The sheet is slightly bent (3 px misfit), so expect 1-2 % rather than 0.2 %. It is on the front camera (2.715 mm, 30 mm equivalent), not the lens of the other photos.
+- **Close-ups, 19, all with the front camera** (2316x3088): no finer than the rear photos, about 0.06 mm per pixel in both. Their light is much warmer (red to blue about 1.8, against 1.3 around the head), so they
+  need colour matching or only serve for shape and detail. Most face the camera; sideburns and lips at 45° can't be confirmed from numbers.
 
 ## What was dropped, and why
 
