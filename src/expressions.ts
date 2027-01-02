@@ -4,6 +4,7 @@
 // sentence. The mouth keys give way to lip-sync in src/mouth.ts. Pure: the avatar and the eval drive it the same way.
 import library from './expressions.json';
 import type { Mood } from '../shared/protocol';
+import { Register, type Tone } from './register';
 
 export type Expression = {
   id: string;
@@ -193,9 +194,6 @@ const CUES: ReadonlyArray<{ re: RegExp; id: string; gain?: number; smile?: boole
   { re: /\b(thanks|thank you|nice to meet|great to (meet|see|hear))\b|^\s*(hi|hey|hello)\b/i, id: 'warm', smile: true },
   { re: /^\s*(yeah|yes|yep|absolutely|definitely|totally|exactly|for sure)\b/i, id: 'agree', smile: true, gain: 0.8 },
 ];
-/** the visitor saying something sad: Owyn looks concerned and doesn't smile at the answer */
-const SAD = /\b(died|passed away|funeral|cancer|diagnos\w+|lost my|laid off|got fired|divorce|depress\w+|i('m| am) (so |really |very )?(sad|lonely|anxious|struggling))\b/i;
-
 export const cueFor = (sentence: string) => CUES.find((c) => c.re.test(sentence));
 
 /** at most this many reply cues per turn, and this long (s) between any two cued or idle expressions */
@@ -205,6 +203,8 @@ const GAP_S = 9;
 const CHANCE = 0.75;
 /** how fast a reply is spoken, to place a cue at its sentence (characters per second) */
 const CHARS_PER_S = 15;
+/** all a serious or grave turn may add from the library */
+const SOBER = new Set(['concerned', 'considering', 'thinking', 'disagree']);
 /** idle: seconds between small expressions; hearing: how long the visitor talks before the brows may go up */
 const IDLE_MIN_S = 25;
 const IDLE_SPAN_S = 30;
@@ -221,7 +221,8 @@ export class ExpressionDirector {
   private since = 0;
   private listened = false;
   private considered = false;
-  private sad = false;
+  /** how much the face may do this turn (src/register.ts) */
+  readonly register = new Register();
   private mood: Mood = 'neutral';
   private reply = '';
   private read = 0;
@@ -265,7 +266,7 @@ export class ExpressionDirector {
     this.reply = '';
     this.read = this.cues = 0;
     this.speakStart = -1;
-    this.sad = false;
+    this.register.newTurn();
     this.mood = 'neutral';
     this.considered = false;
   }
@@ -277,20 +278,31 @@ export class ExpressionDirector {
   }
 
   visitorSaid(text: string) {
-    this.sad = SAD.test(text);
+    this.register.visitorSaid(text);
   }
 
   /**
-   * The server's reading of the visitor's mood this turn (protocol `mood`), on top of visitorSaid: sad or distressed
-   * looks concerned and keeps the smiles away, hostile keeps them away, upbeat starts the reply warm.
+   * The server's reading of the visitor's mood this turn (protocol `mood`), on top of visitorSaid: it sets the
+   * register, and upbeat starts the reply warm.
    */
   visitorMood(mood: Mood) {
     this.mood = mood;
-    if (mood === 'sad' || mood === 'distressed') this.sad = true;
+    this.register.mood(mood);
   }
 
   replyDelta(text: string) {
     this.reply += text;
+    this.register.reply(this.reply);
+  }
+
+  /** what the register lets the face do right now */
+  get tone(): Tone {
+    return this.register.tone;
+  }
+
+  /** serious or grave: no smiles, no brow raises from the library */
+  private get sober() {
+    return this.register.level === 'serious' || this.register.level === 'grave';
   }
 
   private play(id: string, gain: number, delay = 0) {
@@ -309,6 +321,7 @@ export class ExpressionDirector {
   update(dt: number, state: DirectorState, thinking: string | null = null): ExpressionFrame {
     this.t += dt;
     const t = this.t;
+    this.register.update(dt, state === 'idle' || state === 'intro');
     if (state !== this.state) {
       const was = this.state;
       this.state = state;
@@ -317,7 +330,7 @@ export class ExpressionDirector {
       if (state === 'hearing' && was !== 'thinking') this.newTurn();
       if (state === 'speaking') {
         this.speakStart = t;
-        if (this.automatic && !this.forced && this.mood === 'upbeat' && this.free('warm')) this.play('warm', 0.8);
+        if (this.automatic && !this.forced && this.mood === 'upbeat' && !this.sober && this.free('warm')) this.play('warm', 0.8);
       }
       this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
     }
@@ -343,18 +356,19 @@ export class ExpressionDirector {
 
     if (state === 'thinking' && thinking === 'considering' && !this.considered) {
       this.considered = true;
-      if (this.sad) this.play('concerned', 0.8);
-      else if (this.rand() < 0.5) this.play(this.rand() < 0.6 ? 'considering' : 'thinking', 0.7);
+      if (this.register.level === 'grave') {
+        // the still, soft face is already showing (softFace)
+      } else if (this.rand() < 0.5) this.play(this.rand() < 0.6 ? 'considering' : 'thinking', 0.7);
     }
     if (state === 'hearing' && !this.listened && t - this.since >= LISTEN_AFTER_S) {
       this.listened = true;
-      if (this.free('listener') && this.rand() < 0.35) this.play('listener', 0.7);
+      if (!this.sober && this.free('listener') && this.rand() < 0.35) this.play('listener', 0.7);
     }
     if (state === 'speaking') this.readReply();
     if (state === 'idle' && t >= this.nextIdle) {
       this.nextIdle = t + IDLE_MIN_S + this.rand() * IDLE_SPAN_S;
       const id = this.rand() < 0.6 ? 'polite' : 'interested';
-      if (!this.player.reducedMotion && this.free(id)) this.play(id, 0.6);
+      if (!this.sober && !this.player.reducedMotion && this.free(id)) this.play(id, 0.6);
     }
     return this.player.update(dt);
   }
@@ -366,9 +380,9 @@ export class ExpressionDirector {
     for (let m = sentence.exec(this.reply); m; m = sentence.exec(this.reply)) {
       this.read = sentence.lastIndex;
       const cue = cueFor(m[0]);
-      if (!cue || ((this.sad || this.mood === 'hostile') && cue.smile) || this.cues >= CUES_PER_TURN) continue;
+      if (!cue || (this.sober && !SOBER.has(cue.id)) || this.cues >= CUES_PER_TURN) continue;
       const delay = Math.max(0, this.speakStart + m.index / CHARS_PER_S - this.t);
-      if (!this.free(cue.id, delay) || this.rand() >= CHANCE) continue;
+      if ((this.register.level === 'grave' && cue.id !== 'concerned') || !this.free(cue.id, delay) || this.rand() >= CHANCE) continue;
       this.cues++;
       this.play(cue.id, cue.gain ?? 1, delay);
     }

@@ -263,13 +263,27 @@ baseline state faces, thinking motion, attract gestures, blinks or speech prosod
 | thinking passes 2.5 s (`considering` phase) | half the time: considering or thinking at 0.7 |
 | the visitor has talked for 3.5 s | sometimes (35 %): encouraging listener (brows) |
 | a sentence of the reply matches a cue (`CUES` in `expressions.ts`: thanks and hellos, jokes, "hmm, it depends", "yeah", "not quite", "back in the day", "digital twin", "proud", "amazing", "wow", sad news) | that expression, 75 % of the time, placed at about when the sentence is said (15 characters a second from `audio.start`) |
-| the visitor's words are sad (`SAD`) | concerned while thinking; no smiles cued in that answer |
-| the server's `mood` message ([session protocol](session-protocol.md#visitor-mood-and-tone)), through `ExpressionDirector.visitorMood` | sad or distressed: as for sad words; hostile: no smiles cued; upbeat: a warm smile as the reply starts |
+| the visitor's words, the server's `mood` message ([session protocol](session-protocol.md#visitor-mood-and-tone)) and his own reply | set the turn's [register](#register); upbeat: a warm smile as the reply starts |
 | idle for 25-55 s | a small polite smile or interest (not with reduced motion) |
+
+### Register
+
+`src/register.ts` gives every turn one of four levels, and it limits every layer (state face, library, prosody, mirror,
+fillers). Within a turn it only gets more restrained, and the turn after a grave one is never light. It applies even
+with automatic expressions off. Changes take 0.4 s.
+
+| level | from | face |
+| --- | --- | --- |
+| light | upbeat mood, a joke or laughter in the words | everything |
+| neutral | default | everything |
+| serious | frustrated or hostile, serious topics | no smile or smirk anywhere, brow raises and emphasis nods at half, library limited to concerned, considering, thinking, disagree; no pleased-sounding filler |
+| grave | sad or distressed, sad words (partial transcripts too), a support line or refusal in the reply | still, soft face (inner brows) from that moment, no furrow, brow raises or emphasis nods, steady eye contact |
+
+Once idle, serious lasts 8 s and grave 30 s. A new attract greeting clears it.
 
 So he never reacts to every sentence: at most two cues a reply, 9 s between expressions, never the same one twice in a
 row, intensity ±15 %, and half the onsets come with a blink. Barge-in and Stop let the face go. **Under speech**
-(`mouth.ts`): brows, eyes and cheeks stay; the mouth gives way completely to p/b/m, f/v and ch/sh, smile, frown and
+(`mouth.ts`): brows, eyes and cheeks stay; the mouth gives way completely to p/b/m, f/v and ch/sh, smile, smirk, frown and
 dimple keep two thirds otherwise (less when rounding), and lip lifts, press, roll and jaw wait until he stops.
 **Reduced motion**: no head pose or nods, onsets at least 500 ms, no idle expressions.
 

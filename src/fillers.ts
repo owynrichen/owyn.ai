@@ -38,6 +38,9 @@ export function fillerOptionsFrom(param: string | null): FillerOptions | null {
  * Before the final transcript (STT often takes 1-2 s) only noncommittal `early` clips may play, and only after a real
  * utterance; a non-empty transcript opens the whole library, an empty one ends the turn. It stops for good on a voice command, the first real audio, turn.end, an interrupt or an error.
  */
+/** clips that don't belong after sad or serious news */
+const CHEERFUL = /good|interesting/i;
+
 export class FillerScheduler {
   private start = -1;
   private eligible = false;
@@ -48,6 +51,8 @@ export class FillerScheduler {
   private busyUntil = 0;
   private slow = false;
   private lookup = false;
+  /** a sad or serious turn: no clip that sounds pleased */
+  somber = false;
 
   constructor(
     private clips: FillerClip[],
@@ -115,6 +120,7 @@ export class FillerScheduler {
     else if (waited >= (this.slow ? Math.min(this.o.shortHintMs, this.o.shortAfterMs) : this.o.shortAfterMs) && !this.played.length) pool = this.clips.filter((c) => c.kind === 'short');
     else return null;
     if (!this.eligible) pool = pool.filter((c) => c.early);
+    if (this.somber) pool = pool.filter((c) => !CHEERFUL.test(c.text));
     if (!pool.length) return null;
     const fresh = pool.filter((c) => !this.recent.includes(c.id));
     const from = fresh.length ? fresh : pool.filter((c) => c.id !== this.recent.at(-1));

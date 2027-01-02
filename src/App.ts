@@ -498,6 +498,9 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
         return;
       }
       switch (m.type) {
+        case 'transcript.partial':
+          avatar.expressions.visitorSaid(m.text);
+          break;
         case 'transcript.final':
           if (speechEndAt) metrics.lastTranscriptMs = Math.round(performance.now() - metrics.turn.audioEnd);
           if (speechEndAt) metrics.turn.transcript ||= performance.now();
@@ -1271,6 +1274,7 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
     avatar.setVisemes(player.weights(), player.lip.smoothMs, !!player.lip.profile?.flow);
     avatar.setProsody(player.prosody());
     avatar.setSpeech(player.speech());
+    fillers.somber = avatar.expressions.tone.smile < 1;
     if (lipPlot) {
       const d = player.debugInfo();
       lipPlot.push(performance.now() / 1000, avatar.mouthDebug(), d.env, `${d.source} t=${d.t.toFixed(2)}s  out ${d.outputLatencyMs}+base ${d.baseLatencyMs}+cfg ${player.lip.latencyMs} ms  ahead ${player.lip.anticipationMs}`);

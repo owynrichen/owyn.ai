@@ -129,7 +129,8 @@ describe('expression director', () => {
     d.visitorSaid('My dog died last week.');
     d.replyDelta('Thanks for telling me. ');
     expect(shown(d, 5, 'speaking')).toEqual([]);
-    expect(shown(d, 5, 'thinking', 'considering')).toEqual(['concerned']);
+    expect(shown(d, 5, 'thinking', 'considering')).toEqual([]);
+    expect(d.tone).toMatchObject({ smile: 0, soft: 1 });
   });
 
   it("follows the server's mood: no smiles at hostility or distress, warm when upbeat", () => {
@@ -181,7 +182,8 @@ describe('expression director', () => {
       expect(shown(thinking, 1, 'thinking', 'considering')).toEqual(automatic ? ['considering'] : []);
       const sad = d();
       sad.visitorSaid('My dog died.');
-      expect(shown(sad, 1, 'thinking', 'considering')).toEqual(automatic ? ['concerned'] : []);
+      expect(shown(sad, 1, 'thinking', 'considering')).toEqual([]);
+      expect(sad.tone.soft).toBe(1); // the still face shows either way
       const listening = d();
       expect(shown(listening, 5, 'hearing')).toEqual(automatic ? ['listener'] : []);
       const reply = d();

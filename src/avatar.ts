@@ -18,6 +18,7 @@ import { Mirror } from './camera/mirror';
 import { MouthDriver } from './mouth';
 import { NO_PROSODY, type Prosody } from './prosody';
 import { ExpressionDirector } from './expressions';
+import { restrain, softFace } from './register';
 import { HeadPulls, PullStore } from './facepulls';
 import { Gaze, type Vec3 } from './gaze';
 import { FaceLife } from './life';
@@ -1218,6 +1219,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     // drunk mode eases in and out; reduced motion keeps the lids and drops the sway
     drunk += (drunkWanted - drunk) * (1 - Math.exp(-dt / 0.8));
     life.droop = drunk;
+    life.tone = director.tone;
     const sw = drunkSway((drunkTime += dt), director.player.reducedMotion ? 0 : drunk);
     const lf = life.update(dt, gaze, prosody);
     const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
@@ -1227,12 +1229,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       if (shown && Math.random() < 0.5) life.blink();
     }
 
-    const all: Record<string, number> = { ...lf.morphs };
+    const all: Record<string, number> = restrain({ ...lf.morphs }, director.tone);
     for (const [k, v] of Object.entries(gp.morphs)) all[k] = (all[k] ?? 0) + v;
     // mirror mode layers like an expression (lip-sync wins over the mouth); blinks add to his own, never stack
     const mi = mirror.update(dt, state === 'speaking', director.player.reducedMotion);
     const face = { ...ex.morphs };
     for (const [k, v] of Object.entries(mi.morphs)) if (!k.startsWith('eyeBlink')) face[k] = Math.max(face[k] ?? 0, v);
+    restrain(face, director.tone);
+    for (const [k, v] of Object.entries(softFace(director.tone))) face[k] = Math.max(face[k] ?? 0, v);
     const smile = smileOf(all, face);
     const mouthW = driver.combine(all, face);
     for (const k of ['eyeBlinkLeft', 'eyeBlinkRight']) if (mi.morphs[k]) all[k] = Math.max(all[k] ?? 0, mi.morphs[k]);
@@ -1647,7 +1651,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       life.setWaiting(on);
     },
     /** attract mode: the greeting / nudge face */
-    greet: (kind: 'greet' | 'nudge' = 'greet') => life.greet(kind),
+    greet: (kind: 'greet' | 'nudge' = 'greet') => {
+      director.register.reset();
+      life.greet(kind);
+    },
     /** Looks at a world-space point (metres, the head's space: +z toward the viewer); null = the viewer. */
     lookAt(target: Vec3 | null) {
       gaze.lookAt(target ?? { x: camera.position.x, y: camera.position.y, z: camera.position.z });

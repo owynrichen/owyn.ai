@@ -3,6 +3,7 @@
 import type { ConvState } from './state';
 import type { Gaze } from './gaze';
 import { browMorphs, NO_PROSODY, type Prosody } from './prosody';
+import { NEUTRAL_TONE, type Tone } from './register';
 
 export type LifeFrame = {
   morphs: Record<string, number>;
@@ -76,6 +77,8 @@ export class FaceLife {
   private t = 0;
   /** drunk mode: heavier lids and slower blinks, 0..1 */
   droop = 0;
+  /** what this turn's register allows (src/register.ts) */
+  tone: Tone = NEUTRAL_TONE;
   private nextBlink = 1.5;
   quickBlink = false;
   private blinkStart = -1;
@@ -212,8 +215,15 @@ export class FaceLife {
       if (o.k < 0.01) this.thinkOut = null;
       else think = { morphs: Object.fromEntries(Object.entries(o.morphs).map(([k, v]) => [k, v * o.k])), pitch: o.pitch * o.k, yaw: o.yaw * o.k, roll: o.roll * o.k, y: o.y * o.k };
     }
-    if (think) for (const [k, v] of Object.entries(think.morphs)) morphs[k] = (morphs[k] ?? 0) + v;
-    if (beat.brow || beat.lift) for (const [k, v] of Object.entries(browMorphs(beat))) morphs[k] = (morphs[k] ?? 0) + v;
+    // sad news: no furrow, pressed lips or brow flash while he takes it in, and the nod stays small
+    const { soft, brows, nods } = this.tone;
+    const hush = 1 - soft;
+    if (soft > 0) for (const k of Object.keys(goal)) if (s === 'thinking') morphs[k]! *= hush;
+    if (think) {
+      for (const [k, v] of Object.entries(think.morphs)) morphs[k] = (morphs[k] ?? 0) + v * hush;
+      think = { ...think, pitch: think.pitch * (1 - 0.5 * soft), yaw: think.yaw * hush, roll: think.roll * hush, y: think.y * hush };
+    }
+    if (brows > 0 && (beat.brow || beat.lift)) for (const [k, v] of Object.entries(browMorphs(beat))) morphs[k] = (morphs[k] ?? 0) + v * brows;
 
     // eye wander: idle glances; thinking looks up and away; hearing holds eye contact
     if (t >= this.nextWander) {
@@ -261,8 +271,9 @@ export class FaceLife {
         this.nextWander = t + (glance ? 0.8 : 0.5 + this.rand() * 2.5);
       }
     }
-    gaze.offsetYaw = this.wanderYaw;
-    gaze.offsetPitch = this.wanderPitch;
+    // steady eye contact for sad news
+    gaze.offsetYaw = this.wanderYaw * hush;
+    gaze.offsetPitch = this.wanderPitch * hush;
 
     // head: slow drift, breathing, a listening tilt and lean, emphasis nods while talking
     // the listening lean eases in and out (an abrupt release would read as a jerk, or cancel the nod)
@@ -278,7 +289,7 @@ export class FaceLife {
     return {
       morphs,
       headYaw: noise(t * 0.5, 1) * 1.5 * DEG * amp + (think?.yaw ?? 0) + this.wanderYaw * 0.35 * wk + extra.yaw,
-      headPitch: noise(t * 0.5, 2) * 1 * DEG * amp + breath * 0.4 * DEG - beat.nod * 2.5 * DEG - lean * 2 * DEG + (think?.pitch ?? 0) + extra.pitch,
+      headPitch: noise(t * 0.5, 2) * 1 * DEG * amp + breath * 0.4 * DEG - beat.nod * nods * 2.5 * DEG - lean * 2 * DEG + (think?.pitch ?? 0) + extra.pitch,
       headRoll: noise(t * 0.4, 3) * 1 * DEG + lean * 4 * DEG + (think?.roll ?? 0) + extra.roll,
       headY: breath * 0.0015 + (think?.y ?? 0) + extra.y,
       headZ: lean * 0.01,

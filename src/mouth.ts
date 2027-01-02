@@ -7,15 +7,15 @@ import type { VisemeWeights } from './lipsync';
 const FIGHTS = ['jawOpen', 'mouthPressLeft', 'mouthPressRight', 'mouthRollLower', 'mouthRollUpper', 'mouthShrugLower',
   'mouthShrugUpper', 'mouthLeft', 'mouthRight', 'mouthPucker', 'mouthFunnel', 'mouthClose'];
 /** corners of an expression (kept through speech, except where the lips round or shut) */
-const CORNERS = ['mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthDimpleLeft', 'mouthDimpleRight'];
+const CORNERS = ['mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthDimpleLeft', 'mouthDimpleRight', 'mouthSmirkLeft', 'mouthSmirkRight'];
 /** the jawOpen that lipSeal = 1 cancels at the lips (SEAL_JAW in tools/blender/mouth_keys.py) */
 export const SEAL_JAW = 0.4;
 /** the jawOpen lipTuck is shaped for: the upper teeth rest on the lip there (TUCK_JAW in tools/blender/mouth_keys.py) */
 export const TUCK_JAW = 0.1;
 /** expression mouth keys that stay (smaller) through speech: the corners */
-const HELD = /^mouth(Smile|Frown|Dimple|Stretch)/;
+const HELD = /^mouth(Smile|Smirk|Frown|Dimple|Stretch)/;
 /** expression keys that move the mouth at all (the rest, brows, eyes and cheeks, never give way) */
-const MOUTHY = /^(mouth|jaw|tongue)/;
+const MOUTHY = /^(mouth|jaw|tongue|lip(Bite|Roll|Curl))/;
 /** what the lips do in a pause (src/lipsync.ts): not talking, and gone when an expression has the face */
 const PAUSE = /^mouth(Press|Shrug|Smile)/;
 /** how fast the expression's mouth gives way to speech, and comes back after it (ms) */

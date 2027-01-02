@@ -3,11 +3,11 @@
 Last reviewed: 2027-01-01
 
 When and how his face should react while listening, thinking and talking. Section 1 describes what runs today; the rest
-is a **proposal** (owyn-xpe), not built, waiting for Owyn's answers (section 7). Related:
+was approved by Owyn (2027-01-01, owyn-ekh) and phase 1 is being built (owyn-xpe.1-4); section 1 is what ran before it. Related:
 [client.md](client.md#expressions) (the library and its triggers), [lipsync-spec.md](lipsync-spec.md#8-expression-library-for-later-phases)
 (his measured expressions), [session-protocol.md](session-protocol.md#visitor-mood-and-tone) (mood).
 
-## 1. Today
+## 1. Before phase 1
 
 | Source | Trigger | What the face does | Timing, strength |
 | --- | --- | --- | --- |

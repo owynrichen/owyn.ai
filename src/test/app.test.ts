@@ -36,6 +36,7 @@ vi.mock('../avatar', () => ({
     const expressions = {
       setAutomatic: vi.fn(), force: vi.fn(), interrupt: vi.fn(), visitorSaid: vi.fn(), visitorMood: vi.fn(), replyDelta: vi.fn(), newTurn: vi.fn(), fire: vi.fn(),
       player: { reducedMotion: false },
+      tone: { smile: 1 },
     };
     h.avatar = {
       el, opts, expressions,
