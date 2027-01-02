@@ -380,6 +380,7 @@ Candidate, not live (owyn-9ah.190). The face at rest, the skin, and so glasses a
 - **His jaw takes the mouth along,** so the jaw presets have `mouthLeft` or `mouthRight` as well.
 - **Left over:** a smile with the jaw open, and the widest grin, still turn 5 and 7 small triangles at the corners (g2: 6 and 12). The jaw key does that, and it is the lip-sync's, so it stays.
 - **Squint, the price:** at his hardest squint his lids come 5.9 mm together, g2's 5.4 and g3's 4.1. `SQUINT_MID` in `ease.py` (0.76) sets it: higher is closer to him and nearer to shutting in the middle. Owyn is asked.
+- **States view** (clay, beside g2 and him): about even. The widest grin (`mouthSmile`, not the preset) widens the mouth by 7.2-7.7 mm, g2's by 8.0-9.8, his by 12-16; partly because the match picked a shut jaw for g3.
 - **Checks:** 52 of 54. `skin.periocular.outlier` reads 0.084 (limit 0.05, g2 0.034) and blocks: mesh at rest, skin and normal map are bit for bit g2's, so the measure jumped (owyn-9ah.202), and going live needs Owyn's
   waiver. `hair.scalpGap` fails as on g2. Lip-sync as g2 (closures 100 %, f/v 95.5 %, ch/sh 100 %, asymmetry 2.7 %). 99 keys, 4.53 MB, sha256 `a1dc48feeb58`. Review: owyn-9ah.203, `review/head-owyn-g3/`.
 - **Build** (`S` = the share): `tidyskin.py`'s images copied from `source/head-owyn-g2/`, `ease.py $S`, then as g2 with `ASSET` head-owyn-g3 and `WRAP` its wrap.npz, and the same texture step.
