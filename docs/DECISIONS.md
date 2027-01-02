@@ -1052,7 +1052,6 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **The likeness suite's landmark error can't compare heads of different shape on turned photos:** it finds each head's pose anew (up to 7 degrees apart here). Compare them through one set of cameras.
 - **g2: both scans are not a second opinion on the jaw.** They agree with the GNM fit because all three see the surface of his beard. Widths below the mouth come from the same landmarks on his videos and on our clay, at the same pose (owyn-9ah.187).
 - **g2's lash line is drawn from the lid's own edge in the mesh,** not taken from photos: lids in the photos are open by different amounts, so their line can't fit one blink. Check lids shut and from below as well: each rim by itself measured smooth, and the blink still had kinks where the two lids met.
-- **g2 went live with lip asymmetry 2.7 %** (b20 1.0), accepted by Owyn on owyn-9ah.189: earlier heads had 2-2.6 %, the spec's range is 5-15 %. A publish dry run doesn't run the CI smoke, so a review must not promise "no waiver" from it alone.
 - **Skin marks beat landmarks at the inner eye corners:** the lids move less than MediaPipe asked, because more put his marks in the wrong place.
 
 ## 2027-01-01: long hair speed-ups wait for Owyn's eye (owyn-9ah.181)
@@ -1105,3 +1104,10 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
   addresses can't take all 30 places ([reasons and what remains](architecture/security.md#people-who-share-an-address)).
 - **The shared message budget no longer grows with it** (`MESSAGE_BUDGETS_PER_IP`, 3): the edge can't see inside a socket, and
   most open pages are silent.
+
+## 2027-01-02: a steady 30 rather than an uneven 42 (owyn-9ah.196)
+
+- Where he can't be drawn at every refresh he is drawn at every second one, evenly ([pacing](architecture/performance.md#frame-pacing)),
+  although the frame rate reads lower: Owyn saw stutter at 42. Owyn has yet to judge it on his phone (owyn-9ah.201).
+- Not a lower resolution to hold 60: that changes the picture, and the last step (1.25) was his choice. It stays open (owyn-9ah.197).
+- No beat below 30: 20 even pictures a second look slow, and in Chrome they cost frames without getting even.

@@ -9,6 +9,8 @@ export type { VisemeWeights } from './lipsync';
 // at its next word gap within it (or faded out over FADE when there is none)
 export const MAX_DELAY = 0.15;
 const FADE = 0.06;
+/** further than this from the audio clock, the mouth's time jumps to it */
+const CLOCK_JUMP = 0.08;
 const GAP = 0.02; // silence between a filler and the reply
 
 /**
@@ -239,9 +241,25 @@ export class SpeechPlayer {
    * hears it outputLatency (+ baseLatency) later, plus any configured extra (Bluetooth often under-reports).
    */
   audibleTime(): number {
+    return this.heard ?? this.clockNow();
+  }
+
+  private clockNow() {
     const ctx = this.ctx!;
     const lat = (ctx.outputLatency || 0) + (ctx.baseLatency || 0) + this.lip.latencyMs / 1000;
     return ctx.currentTime - lat;
+  }
+
+  private heard: number | null = null;
+  /**
+   * A frame of `dt` seconds. The audio clock goes in steps of its own (up to a buffer at a time) and the latency it reports
+   * wavers, which would show in the mouth: between frames time goes by the picture's clock, and is led to the audio's.
+   */
+  tick(dt: number) {
+    if (!this.ctx) return;
+    const now = this.clockNow();
+    const next = this.heard === null ? now : this.heard + dt;
+    this.heard = this.ctx.state !== 'running' || Math.abs(now - next) > CLOCK_JUMP ? now : next + (now - next) * 0.1;
   }
 
   /** What the mouth is driven by right now (debug view): clock, latency and loudness. */

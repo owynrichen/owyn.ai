@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2027-01-01._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
+_Last updated: 2027-01-02._ Tasks live in beads: run `bd ready`. This page is a short snapshot only.
 
 ## Live at https://owyn.ai
 
@@ -8,7 +8,7 @@ Image `5b61e2a` (Argo CD `owyn-ai-prod` and `searxng-prod`; `docs/architecture/d
 
 - Voice and typed conversation, session protocol 3: Flux streaming STT with a Nova-3 fallback, Gemma 4 with a DeepSeek
   V4.1 flash fallback, ElevenLabs voice clone, fillers (`docs/architecture/latency.md`).
-- <!-- live-head -->Live head: `head-owyn-g2` (sha256 `92e3bf1c658a`, since 2027-01-02), as `public/models/head.glb`.<!-- /live-head -->
+- <!-- live-head -->Live head: `head-owyn-b20` (sha256 `fe6bcc0eafb1`, since 2027-01-01), as `public/models/head.glb`.<!-- /live-head -->
 - Lip-sync tier A, camera look-at with multi-person attention, attract mode,
   settings menu, scene editor, hair wind (`docs/architecture/client.md`).
 - News answers (owyn-5v7.14, on `main`, not yet promoted): publishers' RSS feeds and GDELT behind the `news` tool
@@ -26,6 +26,8 @@ b16's new keys yet (owyn-5v7.56, .57).
 
 - The link picture now carries the share card's tagline, and `head:publish` renders the icons and link picture with each head
   (owyn-4u1). On `main`, not promoted; review owyn-1l1.
+- Steady frame rate and a fuller `?perf=1` readout, for the stutter on Owyn's iPhone (owyn-9ah.196, [pacing](architecture/performance.md#frame-pacing)).
+  On `main`, not promoted; review owyn-9ah.201 needs a deploy.
 - Styles are **shipped dark** (owyn-7kb): off unless `?styles=1`, so `main` can be promoted while the WebGPU work
   (owyn-9ah.132, owyn-163) lands; switching them on is a later decision, after owyn-163.
 - WebGPU is the default renderer (owyn-9ah.132, owyn-eb2, [WebGPU port](architecture/client.md#webgpu-port-srctsl)): Owyn saw it at
@@ -37,7 +39,7 @@ b16's new keys yet (owyn-5v7.56, .57).
   on `main`, not promoted. Waiting for Owyn (`owyn.ai-assets/review/style-shaders-build/` and `-build-2/`). No phone tested. Not built:
   impasto, pointillism, risograph, stained glass, blueprint, ukiyo-e, claymation (owyn-wkk.90-.96).
 - `head-owyn-g2` ([pipeline](art/pipeline.md#head-owyn-g2-g1-full-tidied-2027-01-01), owyn-9ah.187): g1-full, which Owyn took as the base, with his notes worked in: lash line that follows the lid, each eye
-  by itself, narrower jaw and chin, higher mouth, his beard's edge, smoother lips. 53 of 54 checks, one waiver (lip asymmetry 2.7 % in the CI smoke). Live since 2027-01-02, approved on owyn-9ah.189.
+  by itself, narrower jaw and chin, higher mouth, his beard's edge, smoother lips. 53 of 54 checks, no waiver. Waiting for Owyn (`review/head-owyn-g2-states/`, owyn-9ah.189).
 - The lip-sync's stiffness is the client's, not the head's ([why](architecture/lipsync-spec.md#59-why-it-still-looks-a-little-stiff-owyn-9ah187)): owyn-vwb.40 and .41.
 - From b18's review, still open: Owyn's blink times (`?blink=his`). `head-owyn-b19-tip` (b19 with a lower tip of the nose) is built but not approved.
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and

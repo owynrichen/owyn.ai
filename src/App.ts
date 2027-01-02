@@ -167,6 +167,7 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
     screenHeight: store.num('screenheight') ?? undefined,
     cloth: store.bool('cloth') === true,
     gpu,
+    pacing: store.bool('pacing') !== false,
   });
   // the style over the picture (src/style-control.ts): voice, then the setting, then the room's own
   const styles = new StyleControl(avatar.styleHost(), () => toast(ui, STYLE_LINES.slow, 6000));
@@ -675,7 +676,9 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
       mic ??= new Mic(player.context!, (pcm) => {
         if (!look?.open) voice.frame(pcm);
       });
+      avatar.note('microphone asked for');
       await mic.start();
+      avatar.note('microphone on');
       voice.setMode(mode);
       if (mode === 'handsfree') applyVad();
     } catch (err) {
@@ -691,6 +694,7 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   ui.startBtn.addEventListener('click', () => {
     if (metrics.started) return;
     metrics.started = true;
+    avatar.note('start tapped');
     player.unlock();
     ensureFillers();
     ensureGreetings();
@@ -1225,7 +1229,7 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
 
   let perfShown: Promise<{ remove(): void }> | null = null;
   const syncPerf = () => {
-    if (store.bool('perf') === true) perfShown ??= import('./perf-overlay').then((m) => m.showPerf({ stats: avatar.stats, device: () => `${navigator.userAgent}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}`, report: { ready: () => !!loadReportForm, open: (text) => openReport(text, 'slow') } }));
+    if (store.bool('perf') === true) perfShown ??= import('./perf-overlay').then((m) => m.showPerf({ stats: avatar.stats, onPicture: avatar.onPicture, device: () => `${navigator.userAgent}\nscreen ${screen.width}x${screen.height} @${devicePixelRatio}`, report: { ready: () => !!loadReportForm, open: (text) => openReport(text, 'slow') } }));
     else if (perfShown) void perfShown.then((p) => p.remove()), (perfShown = null);
   };
   store.on('perf', syncPerf);
@@ -1247,7 +1251,8 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   let plotAt = 0;
   let camDrawAt = 0;
   let eyesAt = 0;
-  avatar.onFrame(() => {
+  avatar.onFrame((dt) => {
+    player.tick(dt);
     windViz?.update();
     if (state === 'thinking' && fillersOn()) {
       const clip = fillers.tick(performance.now());

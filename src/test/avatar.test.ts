@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAvatar, type Avatar, type AvatarOptions } from '../avatar';
+import { createAvatar, type Avatar, type Picture, type AvatarOptions } from '../avatar';
 import { CLOTH } from '../cloth';
 import { setHairLook, setWind, WIND_PRESETS } from '../hair';
 import { HAIR_LOOK } from '../hairlook';
@@ -375,7 +375,7 @@ describe('avatar', () => {
       g.setAttribute('_shellscalp', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => (p.getY(i) > 0.17 ? 1 : 0)), 1));
       return root;
     };
-    const a = await make({ tier: 'auto' });
+    const a = await make({ tier: 'auto', pacing: false });
     await loaded(a);
     /** frames, as WebGLRenderer would draw them: the hair's work is done in its scalp's onBeforeRender */
     const run = async (n: number, ms: number) => {
@@ -411,7 +411,7 @@ describe('avatar', () => {
 
   it('does not take long hair on the low tier for a capped frame rate', async () => {
     gltf.make = async () => synthHead();
-    const a = await make({ tier: 'auto' });
+    const a = await make({ tier: 'auto', pacing: false });
     await loaded(a);
     frames(340, 30);
     expect(a.tier()).toBe('mid');
@@ -423,6 +423,30 @@ describe('avatar', () => {
     frames(600, 30); // no faster than the high tier was, with short hair
     expect(a.tier()).toBe('low');
     setHairLook(HAIR_LOOK);
+  });
+
+  it('draws on an even beat what cannot keep up, moves him by it, and says so to whoever listens', async () => {
+    gltf.make = async () => synthHead();
+    const a = await make({ tier: 'auto' });
+    await loaded(a);
+    frames(60);
+    const seen: Picture[] = [];
+    a.onPicture((p) => void seen.push(p));
+    a.onFrame(() => {});
+    // every other picture misses a refresh
+    for (let i = 0; i < 90; i++) frames(1, i % 2 ? 1000 / 60 : 2000 / 60);
+    expect(a.stats().pace.every).toBeGreaterThan(1);
+    expect(a.stats().pace.free).toBeCloseTo(25, 0);
+    const clock: number[] = [];
+    for (let i = 0; i < 60; i++) frames(1), clock.push(a.stats().pace.clock);
+    const moves = clock.slice(1).map((t, i) => t - clock[i]!).filter((m) => m > 0.001);
+    expect(Math.max(...moves) - Math.min(...moves)).toBeLessThan(0.002);
+    expect(a.tier()).toBe('high');
+    expect(Object.keys(seen.at(-1)!.spans)).toEqual(expect.arrayContaining(['page', 'pose', 'draw']));
+    a.onPicture(null);
+    const n = seen.length;
+    frames(10);
+    expect(seen).toHaveLength(n);
   });
 
   it('never steps down on a fast machine, a hidden tab or a fixed tier', async () => {
@@ -583,7 +607,7 @@ describe('avatar', () => {
     gltf.make = async (data) => (data.byteLength === 16 ? makeBody(new THREE.Vector3(), true) : data.byteLength === 8 ? makeHead() : new THREE.Group());
     const stubbed = fetch;
     vi.stubGlobal('fetch', async (url: string) => (url.includes('motion.json') ? new Response(readFileSync('public/anims/motion.json', 'utf8')) : stubbed(url)));
-    const a = await make({ body: true, tier: 'high' });
+    const a = await make({ body: true, tier: 'high', pacing: false });
     await settle(a);
     a.setFraming('full');
     await settle(a);

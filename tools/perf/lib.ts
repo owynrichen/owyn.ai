@@ -76,3 +76,34 @@ export function overBudget(m: Measured): string[] {
 
 export const table = (head: string[], rows: Array<Array<string | number>>) =>
   [head, head.map(() => '---'), ...rows].map((r) => `| ${r.join(' | ')} |`).join('\n');
+
+/** one picture drawn: when its work began and ended on the processor, when the graphics chip was done, and the time it shows him at; ms */
+export type Drawn = { /** the browser's time for the frame, on a refresh */ at: number; start: number; end: number; done: number; clock: number };
+
+/**
+ * How evenly pictures come and he moves, on a 60 Hz and a 120 Hz screen. A picture is taken to show from the first refresh after the
+ * graphics chip is done with it. `off`: how far his movement between two pictures is from the time the first was up, ms.
+ */
+export function paceStats(drawn: Drawn[], calls: number[] = []) {
+  const gaps = (a: number[]) => a.slice(1).map((v, i) => v - a[i]!);
+  const at = (a: number[], q: number) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))] ?? 0;
+  const spread = (a: number[]) => [0.05, 0.5, 0.95].map((q) => +at(a, q).toFixed(1));
+  const sd = (a: number[]) => {
+    const m = a.reduce((x, y) => x + y, 0) / a.length;
+    return +Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length).toFixed(2);
+  };
+  const moved = gaps(drawn.map((d) => d.clock));
+  const on = (hz: number) => {
+    // refreshes are where most of the browser's calls are
+    const p = 1000 / hz, turn = drawn.map((d) => (2 * Math.PI * d.at) / p), sum = (f: (a: number) => number) => turn.reduce((a, t) => a + f(t), 0);
+    const phase = (Math.atan2(sum(Math.sin), sum(Math.cos)) * p) / (2 * Math.PI), up = gaps(drawn.map((d) => Math.ceil((d.done - phase) / p))), counts: Record<number, number> = {};
+    for (const n of up) counts[n] = (counts[n] ?? 0) + 1;
+    return {
+      refreshes: Object.fromEntries(Object.entries(counts).map(([n, c]) => [n, `${Math.round((100 * c) / up.length)}%`])),
+      uneven: `${Math.round((100 * up.filter((n, i) => i > 0 && n !== up[i - 1]).length) / up.length)}%`,
+      off: sd(moved.map((m, i) => m - up[i]! * p)),
+    };
+  };
+  const g = gaps(drawn.map((d) => d.start));
+  return { fps: +(1000 / (g.reduce((a, b) => a + b, 0) / g.length)).toFixed(1), calls: spread(gaps(calls)), gaps: spread(g), gapSd: sd(g), cpu: spread(drawn.map((d) => d.end - d.start)), work: spread(drawn.map((d) => d.done - d.start)), moved: spread(moved), movedSd: sd(moved), at60: on(60), at120: on(120) };
+}

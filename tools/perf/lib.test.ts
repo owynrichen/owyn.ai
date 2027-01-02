@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cpuParts, frameStats, overBudget, partOf, table } from './lib.ts';
+import { cpuParts, frameStats, overBudget, paceStats, partOf, table } from './lib.ts';
 
 describe('perf numbers', () => {
   it('sums up frame gaps', () => {
@@ -36,5 +36,16 @@ describe('perf numbers', () => {
     expect(overBudget({ tier: 'high', p95: 40, cpu: 1 })).toEqual(['p95 40 > 16.7']);
     expect(overBudget({ tier: 'low' })).toEqual([]);
     expect(table(['a', 'b'], [[1, 2]])).toBe('| a | b |\n| --- | --- |\n| 1 | 2 |');
+  });
+
+  it('says how long pictures were up and how far his movement was from that', () => {
+    const p = 1000 / 60, at = (i: number) => 5000 + i * p;
+    const draw = (starts: number[], cost: number, clock = (i: number) => at(starts[i]!)) => starts.map((s, i) => ({ at: at(s), start: at(s), end: at(s) + 3, done: at(s) + cost, clock: clock(i) }));
+    const even = paceStats(draw([0, 2, 4, 6, 8, 10], 20), [0, 1, 2].map(at));
+    expect(even).toMatchObject({ fps: 30, at60: { refreshes: { 2: '100%' }, uneven: '0%', off: 0 }, at120: { refreshes: { 4: '100%' } } });
+    const odd = paceStats(draw([0, 1, 3, 4, 6, 7], 20, (i) => i * 1.4 * p));
+    expect(odd.at60.refreshes).toEqual({ 1: '60%', 2: '40%' });
+    expect(parseInt(odd.at60.uneven)).toBeGreaterThan(70);
+    expect(odd.at60.off).toBeGreaterThan(7);
   });
 });

@@ -9,6 +9,7 @@ import type { CameraEnvControl } from '../camera';
 import type { Settings } from '../settings/store';
 import { ROOMS } from './rooms';
 import { flicker } from './fire';
+import { frameTime } from '../pacer';
 import { showLight } from './show';
 import { loadModel, RoomView } from './roomview';
 import { BUILTIN_LIGHTS, HDRIS, PRESET_FORMAT, PRESET_VERSION, type Backdrop, type Background, type EnvSpec, type LightSpec, type Preset, type ToneMap, type Vec3 } from './preset';
@@ -93,7 +94,7 @@ export class SceneRuntime {
       if (!this.roomView) return;
       const motion = host.settings?.str('motion');
       const still = motion ? motion === 'reduce' : !!this.still?.matches;
-      const time = still ? 0 : performance.now() / 1000;
+      const time = still ? 0 : frameTime();
       const room = this.room ? ROOMS[this.room] : null;
       if (room?.fire) this.flickerLights(time);
       if (room?.show) this.colourLights(still ? null : time);

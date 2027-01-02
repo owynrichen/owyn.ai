@@ -1,9 +1,9 @@
 # Performance
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 What the 3D page costs per quality tier and renderer, the budgets, how to measure, and what is left to do (owyn-9ah.149,
-round 2: .180-.184; round 3: .191, .181). Everything done so far for speed, memory, download and smoothness is in
+round 2: .180-.184; round 3: .191, .181; pacing: .196). Everything done so far for speed, memory, download and smoothness is in
 [History, step by step](#history-step-by-step).
 
 ## Measuring
@@ -117,10 +117,38 @@ hair altogether takes desktop WebGL from about 76 to 37 ms, so that is the most 
 Not prototyped: drawing the hair alone at a lower resolution and compositing it, shells or cards for the inner volume,
 and culling strands in a WebGPU compute pass.
 
+## Frame pacing
+
+`src/pacer.ts` decides at each of the browser's calls whether to draw, and what time the picture shows (owyn-9ah.196). Average
+frames a second say nothing about it: a screen shows a picture for whole refreshes, so one that takes 1.4 of them is up for one,
+then two, then one, and steady movement looks jerky.
+
+- **Beat:** the screen's refresh rate is read from the calls. When pictures come late by more than 15 % of a refresh on average, two
+  seconds running, they are drawn at every second refresh (at 120 Hz up to every fourth), evenly. Never under 30 a second: what can't
+  do that is drawn as often as it manages. The faster beat is tried again after 10 s, doubling up to about 5 min while it fails, and as
+  soon as hair, clothes, room or tier have changed. Nothing is judged while something loads or builds.
+- **Pictures waiting:** at most six (three on a beat) are with the graphics chip at once, WebGPU only. WebKit sets no limit itself.
+- **One clock:** all movement (head, face, cloth, hair springs, wind, rooms) goes by `frameTime()`, which advances by whole refreshes, not
+  by when the work began. The hair's springs count the part step left over. The mouth goes by the audio clock, led evenly from frame
+  to frame (`SpeechPlayer.tick`), as that clock moves a buffer at a time.
+- **Guards:** the tier, style and cloth guards go by the rate he would have without the beat (`free`), so 30 on purpose is not "slow".
+- `?pacing=0` turns the beat off, to compare; the clock and the limit stay.
+
+Measure it with a built `dist/`: `npx tsx scripts/check-pacing.ts` (Playwright's WebKit at the iPhone's size, clay, numbers only; its head
+says how to change size, browser and load). When a picture shows is worked out from when the chip was done, not seen on a screen.
+
 ## Left to do
 
-| Cost | Where it goes | Bead |
+In this order. Gains marked "about" are estimates.
+
+| Cost | Where it goes, what could be gained | Bead |
 | --- | --- | --- |
+| Two long frames at the start on an iPhone, 279 and 434 ms | not reproduced on the Mac; the readout now names what held them | owyn-9ah.200 |
+| Hair cards drawn four times under long hair: 180,000 of 729,000 triangles (mid) | about 5-15 % of a long-hair frame; may move pixels at the hairline | owyn-9ah.198 |
+| Long strands behind his head: part of 374,000 triangles | about a quarter of the strands' vertex work, same picture | owyn-9ah.199 |
+| Long hair at 60 on a phone | about 1.0 pixel ratio in place of 1.25: softer, so Owyn's choice | owyn-9ah.197 |
+| The wig's resolution | as his own long hair's: about a third of its frame | owyn-9ah.194 |
+| A tier step holds the picture for about half a second | draw on with the old materials until the new are built; rare | owyn-9ah.193 |
 | Long hair with a full beard, and the royal wig: 40-80 ms a frame on a large screen | mostly filling pixels on large screens; lower resolution shipped for his own long hair, not for wigs | owyn-9ah.181 |
 | Painted styles on large screens: 25 ms (55 in the royal scene) | the oil filter (9 ms) over a scene that is slow by itself | owyn-9ah.182 |
 
@@ -131,6 +159,21 @@ the last ten seconds, draws, the renderer and tier, when he was first drawn, the
 why the tier is what it is, and the device, with a **Copy** button and,
 where [problem reports](problem-reports.md) are offered, a **Send** button that puts the numbers in the report form to
 read and post. The readout itself sends nothing.
+
+Three lines are about [pacing](#frame-pacing):
+
+```text
+pace: display 60 Hz, 1 in 2 (alone 23.6 ms)  gpu done 27 ms  held 0
+up for 1/2/3/4+ refreshes: 1% 98% 1% 0%  uneven 3%  jitter 1.2 ms
+cpu 4.1 ms  p95 6  worst 9; mean/worst: draw 2.9/5, pose 0.6/3, page 0.3/2, hair 0.2/1
+```
+
+`alone`: ms a picture takes without the beat. `gpu done`: from starting a picture to the chip being done with it. `held`: calls passed over
+because too many were waiting. `uneven`: pictures up for another number of refreshes than the one before; this, not fps, is stutter.
+`jitter`: mean change from one gap to the next. The parts: `page` (voice, lip-sync, camera), `pose` (face and body), `cloth`, `hair`, `room`,
+`draw` (three.js), `style`. Safari's clock has steps of 1 ms, so only means and large values say much. A long frame names the part that held it, or
+"between frames" for what ran outside them (the page's other work, or the browser). The history also has when start was tapped and
+the microphone came on.
 
 The tier's history is one line for the first choice and one for each change since (`TierLog` in `src/tier-guard.ts`), times in
 seconds since the page opened, e.g.:
@@ -154,6 +197,7 @@ listed too. iOS doesn't say how much memory there is, and the page doesn't use i
 | iPhone 17 Pro Max, iOS Safari 27, WebGPU, study (issue #11) | 4019b4c | 52 | 19.3 / 17.0 / 636, 4 over 50 | low (auto), every extra off, cloth off | 2.2 s |
 | the same, default room, T-shirt (issue #12) | 4019b4c | 60 | 16.7 / 17.0 / 50, none over 50 | mid (auto), dpr 1.5; the report's details said low | |
 | the same, after growing his hair twice by voice (issue #13) | b940a3e | 45 | 22.3 / 25.0 / 505, 2 over 50 | low (auto), every extra off, dpr 1.25 | 2.2 s |
+| the same, long hair (issue #14) | c51fb41 | 42 | 23.6 / 26.0 / 28, none over 50; "the character himself stuttered" | mid (auto), dpr 1.25 | 2.4 s |
 
 The first two runs differ in when the guard stepped: the same tier is behind the readout and a report's details, each read
 at its own moment. The tier was the frame-time guard's doing, not the device's: it judged the first seconds, with the body, clothes and
@@ -192,6 +236,7 @@ step, not one step with another.
 | 20 | 2027-01-01 | [Measurement, budgets and the hair flow field](#20-measurement-budgets-and-the-hair-flow-field) | first drawn 7.0 → 4.3 s; frozen 5.0 → 2.3 s | [`4019b4c`](https://github.com/owynrichen/owyn.ai/commit/4019b4c) | owyn-9ah.149 |
 | 21 | 2027-01-01 | [Round 2: auto tier, less frozen start, less memory](#21-round-2-auto-tier-less-frozen-start-less-memory) | frozen 2.1-3.3 → 0.6-0.8 s (phone size, WebGPU) | [`05c0670`](https://github.com/owynrichen/owyn.ai/commit/05c0670) | owyn-9ah.180-.184 |
 | 22 | 2027-01-02 | [Round 3: why the tier was low; lower resolution with long hair](#22-round-3-why-the-tier-was-low-lower-resolution-with-long-hair) | page frozen at a tier step 410 → 124 ms (WebKit); long hair 16 → 12 ms (phone size), 103 → 53 (desktop) | this commit | owyn-9ah.191, .181, .188 |
+| 23 | 2027-01-02 | [Steady pictures: why he stuttered at 42 fps](#23-steady-pictures-why-he-stuttered-at-42-fps) | pictures up unevenly 26-34 → 0-10 % (WebKit, graphics chip slow); 4.5 s of waiting pictures → 0.04 s | this commit | owyn-9ah.196, .195 |
 
 ### 1. Filler clips while he thinks
 
@@ -424,3 +469,35 @@ Chrome's processor at a quarter the first growth still has one of about 100 ms (
 throttling in Playwright, so the slow picture there came from a larger window or a busy loop in each frame.
 **Left:** a tier step still holds the picture for about half a second while the new shaders are built. None of this is measured on a
 phone yet: review owyn-9ah.192.
+
+### 23. Steady pictures: why he stuttered at 42 fps
+
+**Why (issue #14):** his frames took 21 to 25 ms on a screen that changes every 16.7 (or 8.3). Each was up for one refresh or two in
+turn, while his movement was worked out for when the work began. Three causes, all seen in WebKit on the Mac with the same picture (mid, long
+hair, 729,157 triangles, ratio 1.25):
+- **No beat.** Safari calls for the next picture as soon as a late one is done, not on a refresh, so every gap is near 23 ms and
+  none looks like a miss.
+- **Movement by the wrong clock**, `performance.now()` inside the frame, so also jittery at a full 60. Hair and wind read it again later.
+- **No limit on waiting pictures.** With a slow graphics chip WebKit had each done 4.5 s after it was started. Whether his
+  phone does that too is not known.
+
+Ruled out on the Mac: processor spikes (2-4 ms a frame, none long after the start).
+
+**Changed:** [the pacer, one clock, a smoothed audio clock](#frame-pacing); pacing, parts and causes in the readout.
+
+**Numbers** (WebKit, WebGPU, 12-15 s each, load 4-12, several runs):
+
+| | before | after |
+| --- | --- | --- |
+| Chip slow (800x1100): frames a second | 33 | 30 |
+| ... standard deviation of the gaps | 6.4-6.9 ms | 0.8-1.3 ms |
+| ... of his movement per picture | 6.4-6.9 ms | 0.01-0.9 ms |
+| ... pictures up unevenly, 60 Hz | 26-34 % | 0-10 %, once 39 % |
+| ... start to done | 4,400-4,500 ms | 36-38 ms |
+| Page's own work slow (22 ms added), as on his phone: gaps | 22-25 ms | 33 ms, 22-36 |
+| ... pictures up unevenly, 60 Hz | 84 % | 17-27 % |
+| Full 60 (440x796): movement per picture, standard deviation | 0.7-1.0 ms | 0.02 ms |
+| ... pictures up unevenly | 4-12 % | 0-2 % |
+
+The 39 % is a chip done right at a refresh, which the calculation counts either way. WebGL: 46 → 14 %. Chrome at 1000x1300, where a picture takes
+32 ms: as before, 26-32 frames a second. **The price:** long hair on his phone should run at 30, not 42. Not measured on a phone yet: review owyn-9ah.201.

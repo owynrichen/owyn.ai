@@ -43,6 +43,8 @@ import { Gestures, type GestureInput, type Rest } from './gesture';
 import { fromClip, loadMotion, MotionLayer, type Carriage, type Clips } from './motion';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece, fetchWear, weavesReady } from './wear';
 import { hangCloth, type Cloth, type ClothWind, type Seat } from './cloth';
+import { frameTime, Pacer, showTime } from './pacer';
+import { collect, span, type Spans } from './spans';
 import { windDirWorld, windTime } from './wind';
 import { dangling, LegRig, Stance, STILL, planted, withHips } from './legs';
 import { HEAD_TIPS, STRAIGHT, TorsoRig, TrunkLife, type TrunkPose } from './torso';
@@ -83,7 +85,12 @@ export type AvatarOptions = {
   screenHeight?: number;
   /** WebGPU in place of WebGL (src/gpu.ts) */
   gpu?: Gpu | null;
+  /** drawn on a beat of the screen's refreshes (src/pacer.ts) */
+  pacing?: boolean;
 };
+
+/** One call of the browser's that he was worked out for. ms; `late`: how long the call came after the time the browser gave it. */
+export type Picture = { at: number; gap: number; drawn: boolean; late: number; ms: number; spans: Spans };
 
 export type { Framing };
 /** face mm below the eyes where his soles stand, until the shoes say (tools/wardrobe/legs.ts) */
@@ -94,7 +101,7 @@ const WIDE = { waist: { top: 170, bottom: -655, width: 660 }, knees: { top: 185,
 /** face mm: how far below the eyes shadows reach (null = the floor) and how far from the neck's axis, per framing */
 const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 }, life: { down: null, radius: 450 } };
 
-export type AvatarStats = { renderer: 'webgl' | 'webgpu'; hands: string; wear: string; cloth: string; /** why the tier is what it is, oldest first */ tiers: string[]; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
+export type AvatarStats = { renderer: 'webgl' | 'webgpu'; hands: string; wear: string; cloth: string; /** why the tier is what it is, oldest first */ tiers: string[]; fps: number; /** src/pacer.ts */ pace: { refresh: number; every: number; clock: number; work: number; held: number; free: number | null }; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
@@ -580,9 +587,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const mean = clothMs / clothFrames;
     clothFrames = 0;
     clothMs = 0;
-    if (document.hidden || (mean <= CLOTH_MOST && (fps >= 45 || mean <= CLOTH_SLOW))) return;
+    if (document.hidden || (mean <= CLOTH_MOST && (freeFps() >= 45 || mean <= CLOTH_SLOW))) return;
     clothSlow = true;
-    console.info(`cloth takes ${mean.toFixed(1)} ms a frame at ${fps.toFixed(0)} fps: off for this visit`);
+    console.info(`cloth takes ${mean.toFixed(1)} ms a frame at ${freeFps().toFixed(0)} fps: off for this visit`);
     dropCloth();
   }
 
@@ -1224,7 +1231,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     life.tone = director.tone;
     const sw = drunkSway((drunkTime += dt), director.player.reducedMotion ? 0 : drunk);
     const lf = life.update(dt, gaze, prosody);
-    const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
+    const gp = gaze.update(dt, eyeMid, frameTime());
     director.hasSmirk = !!morphs?.has('mouthSmirkRight');
     const ex = director.update(dt, state, life.phase);
     if (director.player.current !== shown) {
@@ -1331,10 +1338,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
       if (cloths.length) {
         const w = clothWind(director.player.reducedMotion), on = seatNow(), t0 = performance.now();
-        for (const c of cloths) {
-          c.seat = on;
-          c.step(dt, w);
-        }
+        span('cloth', () => {
+          for (const c of cloths) {
+            c.seat = on;
+            c.step(dt, w);
+          }
+        });
         guardCloth(performance.now() - t0);
       }
       if (bodyFade < 1) {
@@ -1420,35 +1429,57 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let drawn = { calls: 0, triangles: 0 };
   let last = performance.now();
   let fps = 60;
-  renderer.setAnimationLoop(() => {
-    const now = performance.now();
+  const pacer = new Pacer();
+  pacer.steady = opts.pacing !== false;
+  /** frames a second without the pacer's waiting: what the guards go by */
+  const freeFps = () => (pacer.free ? 1000 / pacer.free : fps);
+  let shownAt = last / 1000;
+  let onPicture: ((p: Picture) => void) | null = null;
+  let wasBusy = false;
+  const busy = () => warming > 0 || curtain.dark || bodyState === 'loading' || changes > 0 || !!headHair?.changing();
+  renderer.setAnimationLoop((time?: number) => {
+    const began = performance.now(), now = time ?? began;
+    if (!pacer.call(now, busy())) return;
     const gap = now - last;
-    const dt = Math.min(0.1, gap / 1000);
+    const dt = Math.min(0.1, Math.max(0, pacer.clock - shownAt));
+    shownAt = pacer.clock;
+    showTime(pacer.clock);
     last = now;
-    if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    if (gap > 0) fps += (1000 / gap - fps) * 0.05;
+    if (wasBusy !== (wasBusy = busy()) && !wasBusy) pacer.changed();
+    const spans: Spans | null = onPicture ? {} : null;
+    collect(spans);
+    const sent = picture(now, gap, dt);
+    collect(null);
+    if (sent && gpu) pacer.sent(began, gpu.finished());
+    if (spans) onPicture?.({ at: now, gap, drawn: sent, late: began - now, ms: performance.now() - began, spans });
+  });
+  /** one picture; false when none was drawn */
+  function picture(now: number, gap: number, dt: number): boolean {
     stepOrbit(dt);
-    if (autoTier && morphs && !capped && !tierHeld()) watchFps(now, gap);
+    if (autoTier && morphs && !capped && !tierHeld()) watchFps(now, pacer.free ?? gap);
     else guard.reset();
-    frameHook?.(dt);
-    stepSway(dt, now / 1000);
-    apply(dt);
+    if (frameHook) span('page', () => frameHook!(dt));
+    stepSway(dt, frameTime());
+    span('pose', () => apply(dt));
     if (props.visible) {
       holdThings();
-      for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
+      for (const t of things) t.update?.(frameTime(), renderer.domElement.height, director.player.reducedMotion);
     }
-    if (warming || curtain.dark) return;
+    if (warming || curtain.dark) return false;
     // (here only: a canvas is blank from a new size until it is drawn)
     const ratio = renderer.getPixelRatio(), next = nextRatio(now, ratio, tierRatio, headHair?.longShare() ?? 0);
     if (next !== ratio) renderer.setPixelRatio(next);
-    renderHook();
-    renderer.render(scene, camera);
+    span('room', renderHook);
+    span('draw', () => renderer.render(scene, camera));
     const info = renderer.info.render as { calls: number; drawCalls?: number };
     drawn = { calls: info.drawCalls ?? info.calls, triangles: renderer.info.render.triangles };
-    afterDraw?.(dt);
+    if (afterDraw) span('style', () => afterDraw!(dt));
     const waiting = onceDrawn;
     onceDrawn = [];
     for (const fn of waiting) fn();
-  });
+    return true;
+  }
 
   /** Where the face, eyes and mouth are in the picture, for the styles to go lightly there. */
   function styleMask(): StyleMask {
@@ -1502,6 +1533,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     applyShading();
     void warm(); // the new shaders are built without holding up the page
     guard.reset();
+    pacer.reset();
   }
   /** what the guard saw last */
   function guardSays() {
@@ -1521,7 +1553,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       }
     }
     const i = TIERS.indexOf(tier);
-    const slow = guard.frame(now, gap, warming > 0 || curtain.dark || bodyState === 'loading' || changes > 0 || changing, long && TIERS[i + 1] === 'low' ? LEAST_FPS_LONG_HAIR : LEAST_FPS);
+    const slow = guard.frame(now, gap, busy(), long && TIERS[i + 1] === 'low' ? LEAST_FPS_LONG_HAIR : LEAST_FPS);
     if (!slow || document.hidden) return;
     const fps = slow.fps.toFixed(0);
     if (before && before.long === long && tier === 'low' && slow.fps <= before.fps * 1.15) {
@@ -1578,7 +1610,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       return {
         renderer,
         tier: () => tier,
-        fps: () => fps,
+        fps: freeFps,
+        slowed: () => (pacer.free ? pacer.free / 1000 : null),
         reducedMotion: () => director.player.reducedMotion,
         mask: styleMask,
         onDrawn: (fn) => void (afterDraw = fn),
@@ -1785,6 +1818,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       return {
         renderer: gpu ? 'webgpu' : 'webgl',
         fps: Math.round(fps),
+        pace: { refresh: pacer.refresh, every: pacer.every, clock: pacer.clock, work: pacer.work, held: pacer.held, free: pacer.free },
         tiers: [...tierLog.list(), ...(autoTier ? [guardSays()] : [])],
         drawCalls: drawn.calls,
         triangles: drawn.triangles,
@@ -1798,6 +1832,12 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         shading: version === 'v1' ? 'v1' : `v2 ${tier}${autoTier ? ' (auto)' : ''} ${Object.entries(features()).filter(([, v]) => !v).map(([k]) => '-' + k).join(' ')}`,
         camera: camera.position.toArray().map((v) => +v.toFixed(3)).join(',') + ' fov ' + camera.fov + ' aspect ' + camera.aspect.toFixed(2),
       };
+    },
+    /** a line for the history in ?perf=1 */
+    note: (what: string) => tierLog.add(performance.now(), what),
+    /** hears of each picture, its parts timed (src/perf-overlay.ts); null: no more */
+    onPicture(fn: ((p: Picture) => void) | null) {
+      onPicture = fn;
     },
     /** called once per frame before rendering (the app samples the audio clock here) */
     onFrame(fn: (dt: number) => void) {

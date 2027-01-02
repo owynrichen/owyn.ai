@@ -1,3 +1,5 @@
+import { frameTime } from './pacer';
+
 /*
  * The procedural wind field shared by the hair cards (src/hair.ts) and the beard shells (src/beard.ts), owyn-9ah.46.
  * No state: a few travelling sines over position and time. Gusts are coherent over ~5-20 cm and travel with the
@@ -81,7 +83,7 @@ export function windField(p: V3, dir: V3, phase: number, t: number, gust: number
 }
 
 /** The hair shader's wind clock (src/hair.ts update): seconds, wrapped at 600. */
-export const windTime = (nowMs = performance.now()) => (nowMs / 1000) % 600;
+export const windTime = (nowMs = frameTime() * 1000) => (nowMs / 1000) % 600;
 
 /** World direction the wind blows toward (horizontal), from the azimuth it comes from (0 = from the front, +z). */
 export const windDirWorld = (fromDeg: number): V3 => {

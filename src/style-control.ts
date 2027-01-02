@@ -14,6 +14,8 @@ export type StyleHost = {
   renderer: THREE.WebGLRenderer;
   tier(): Tier;
   fps(): number;
+  /** seconds a frame takes by itself, where pictures are drawn slower than that on purpose */
+  slowed?(): number | null;
   reducedMotion(): boolean;
   mask(): StyleMask;
   onDrawn(fn: (dt: number) => void): void;
@@ -150,7 +152,7 @@ export class StyleControl {
       if (!this.k) this.drop();
     } else if (this.pass) {
       this.k = Math.min(1, this.k + dt / seconds(FADE.in));
-      if (this.k === 1 && this.opts.guard && !document.hidden && this.guard.frame(dt) && LEVELS[this.guard.level] === 'off') {
+      if (this.k === 1 && this.opts.guard && !document.hidden && this.guard.frame(Math.min(dt, this.host.slowed?.() ?? dt)) && LEVELS[this.guard.level] === 'off') {
         console.info(`style ${this.shown}: too slow here, off`);
         this.slow.add(this.shown!);
         this.gaveUp();

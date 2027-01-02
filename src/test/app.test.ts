@@ -31,7 +31,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../avatar', () => ({
   createAvatar: vi.fn((el: HTMLElement, opts: unknown) => {
-    let frame = () => {};
+    let frame = (_dt?: number) => {};
     const expressions = {
       setAutomatic: vi.fn(), setLiveliness: vi.fn(), joke: vi.fn(), force: vi.fn(), interrupt: vi.fn(), visitorSaid: vi.fn(), visitorMood: vi.fn(), replyDelta: vi.fn(), newTurn: vi.fn(), fire: vi.fn(),
       player: { reducedMotion: false },
@@ -41,11 +41,13 @@ vi.mock('../avatar', () => ({
       el, opts, expressions,
       frame: () => frame(),
       onFrame: (f: () => void) => (frame = f),
+      note: vi.fn(),
+      onPicture: (f: unknown) => (h.avatar.picture = f),
       ready: Promise.resolve(),
       setState: vi.fn(), setOrbit: vi.fn(), setSpin: vi.fn(), setParallax: vi.fn(), setWear: vi.fn(), setLayers: vi.fn(), loadHead: vi.fn(async () => {}), viewDebug: vi.fn(() => ({ orbit: false })),
       addOverlay: vi.fn(), debugEyes: vi.fn(() => ({ eyes: [], lens: {} })), tier: vi.fn(() => 'high'), lookAt: vi.fn(), dragging: vi.fn(() => false),
       screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(), setSpeech: vi.fn(), setDrunk: vi.fn(), setFraming: vi.fn(), setAnimation: vi.fn(), setStance: vi.fn(), setCloth: vi.fn(), cloths: vi.fn(() => []), setScreenHeight: vi.fn(), bow: vi.fn(), gestures: { say: vi.fn(), newTurn: vi.fn() },
-      mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, tiers: ['0.1 s mid: first choice'], shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
+      mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, pace: { refresh: 16.7, every: 1, clock: 0, work: 0, held: 0, free: null }, tiers: ['0.1 s mid: first choice'], shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
       thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
       curtain: { cover: vi.fn(async (swap: () => unknown) => swap()) }, dressed: vi.fn(async () => {}), preloadWear: vi.fn(async () => {}),
       mirror: { on: false, feed: vi.fn() }, facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),
@@ -75,6 +77,7 @@ vi.mock('../player', () => ({
     begin = vi.fn();
     addAudio = vi.fn();
     addVisemes = vi.fn();
+    tick = vi.fn();
     playFiller = vi.fn();
     weights = vi.fn(() => ({}));
     prosody = vi.fn(() => ({ brow: 0, nod: 0 }));
@@ -873,14 +876,12 @@ describe('server voice tuning', () => {
 
   it("puts the performance numbers in the report form with the readout's Send button", async () => {
     reportsOn = true;
-    const ticks: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => ticks.push(f));
     try {
       await begin('?perf=1');
       let send!: HTMLButtonElement;
       await vi.waitFor(async () => {
         await frame(600);
-        ticks.splice(0).forEach((f) => f(now));
+        h.avatar.picture?.({ at: now, gap: 17, drawn: true, late: 0, ms: 3, spans: {} });
         send = document.querySelectorAll<HTMLButtonElement>('.perf button')[1]!;
         expect(send.hidden).toBe(false);
       });

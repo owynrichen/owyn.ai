@@ -123,6 +123,26 @@ describe('SpeechPlayer scheduling', () => {
 });
 
 describe('SpeechPlayer audible clock', () => {
+  it('goes evenly between frames, whatever steps the audio clock takes, and follows a jump', () => {
+    new SpeechPlayer().tick(0.016); // no sound yet: nothing to follow
+    Object.assign(ctx, { state: 'running' });
+    const at: number[] = [];
+    for (let i = 1; i < 120; i++) {
+      ctx.currentTime = 10 + Math.floor((i / 60) / 0.023) * 0.023; // a buffer at a time
+      player.tick(1 / 60);
+      at.push(player.audibleTime());
+    }
+    const steps = at.slice(1).map((t, i) => t - at[i]!);
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThan(0.004);
+    expect(Math.abs(at.at(-1)! - (ctx.currentTime - 0.05))).toBeLessThan(0.02);
+    ctx.currentTime += 1;
+    player.tick(1 / 60);
+    expect(player.audibleTime()).toBeCloseTo(ctx.currentTime - 0.05);
+    Object.assign(ctx, { state: 'suspended' });
+    player.tick(1);
+    expect(player.audibleTime()).toBeCloseTo(ctx.currentTime - 0.05);
+  });
+
   it('subtracts output + base latency and the configured extra', () => {
     player.lip = { ...player.lip, latencyMs: 30 };
     expect(player.audibleTime()).toBeCloseTo(10 - 0.04 - 0.01 - 0.03, 6);

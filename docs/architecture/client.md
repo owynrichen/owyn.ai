@@ -1,6 +1,6 @@
 # Client: the page
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 A voice-first, fullscreen head. One tap starts it (browsers need a gesture for audio and the mic), then the visitor
 just talks. Everything else is hidden. The client speaks only the session protocol
@@ -14,6 +14,8 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `App.ts` | Wiring: session, player, voice input, avatar, UI, state machine, debug overlay. |
 | `ui.ts` | DOM shell, first-run moment, hidden panel, reveal gestures, settings (localStorage `owyn.settings`). |
 | `avatar.ts` | three.js renderer, lighting, framing, morph targets, clay mode. |
+| `pacer.ts` | When to draw and what time the picture shows: an even beat, and one clock for all movement ([Frame pacing](performance.md#frame-pacing)). |
+| `spans.ts`, `perf-overlay.ts` | What each part takes of a frame, and the `?perf=1` readout ([On a phone](performance.md#on-a-phone)). |
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
 | `cloth.ts` | Loose parts of garments as cloth ([Wardrobe](#wardrobe-srcwardrobets-srcwearts)). |
@@ -211,7 +213,8 @@ flowchart LR
   JH (the loudness gate barely applies to it).
 - **Audio** (JA/LI): loudness scales the jaw (`LIP_ENVELOPE`, 0.85; Owyn 0.7) and gates the mouth shut in silence; the lips keep
   their shape when speech is quiet and shape a little more with loud or bright speech.
-- **Clock**: the player samples at the audible time, `ctx.currentTime - outputLatency - baseLatency` (plus
+- **Clock**: between frames it goes by the picture's clock and is led to the audio's, which moves in steps (`SpeechPlayer.tick`; a
+  difference over 80 ms is jumped). The player samples at the audible time, `ctx.currentTime - outputLatency - baseLatency` (plus
   `LIP_LATENCY_MS` for outputs that under-report, e.g. Bluetooth).
 - **Anticipation**: the mouth leads the audio by `LIP_ANTICIPATION_MS` (5).
 - **Onset refinement** (`src/timing.ts`, live replies only): each vowel, stop and fricative onset moves up to
@@ -590,6 +593,8 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 - Live head (a9): 3.4 MB GLB, 67 morph targets, ~45k scalp-hair triangles plus facial hair and beard shells; frame
   rates on the dev Mac are in [DECISIONS](../DECISIONS.md) (2026-12-23, hair). Not yet measured on phones. Rendering
   stops while the tab is hidden (`setAnimationLoop`).
+- Not every call of the browser's draws: where the device can't keep up he is drawn at every second refresh, evenly, and all movement goes by
+  `frameTime()` ([Frame pacing](performance.md#frame-pacing)). Use that, not `performance.now()`, for anything that moves.
 
 ### Styles (`src/style-control.ts`)
 
@@ -1467,7 +1472,7 @@ flowchart LR
   Neutral at exposure 1.0. AgX (the v1 choice) washed the skin grey; ACES pushed it orange and crushed the beard.
 - **Quality tiers** (`TIER_FEATURES`): high = everything; mid = no dual lobe/sheen, 512² shadow; low = wrap
   lighting + AO + eye occlusion only (no tearline, no hair edge pass), no shadow, pixel ratio ≤ 1.25. `auto` (default) starts high (mid on touch devices) and steps
-  down a tier when the settled picture stays under 45 fps ([`src/tier-guard.ts`](../../src/tier-guard.ts)): nothing is
+  down a tier when the settled picture stays under 45 fps, not counting the [pacer's](performance.md#frame-pacing) waiting ([`src/tier-guard.ts`](../../src/tier-guard.ts)): nothing is
   judged while the head, body or clothes load, shaders build or the curtain is closed, nor in the 4 s after; then two 3 s
   windows in a row must average over 22 ms a frame, the longest 5 % left out. So the start and single hitches don't count
   (they once put an iPhone 17 Pro Max on the low tier for the whole visit, issue #11). If the low tier is no more than 15 % faster than the

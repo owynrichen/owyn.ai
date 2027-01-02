@@ -19,10 +19,10 @@ date.
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
 | [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2027-01-01 |
-| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2027-01-01 |
+| [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2027-01-02 |
 | [voice-commands.md](voice-commands.md) | Fun settings changeable by voice, their limits and reset; what "help" says and shows | 2026-12-31 |
 | [style-shaders.md](style-shaders.md) | Painterly and other styles over the picture: what is built, catalogue, post stack, tiers, voice, phases | 2026-12-31 |
-| [performance.md](performance.md) | Frame time, CPU, memory and start per tier and renderer: how to measure (`npm run perf`), budgets, what is left, the phone readout | 2027-01-01 |
+| [performance.md](performance.md) | Frame time, CPU, memory and start per tier and renderer: how to measure (`npm run perf`), budgets, frame pacing, what is left, the phone readout | 2027-01-02 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2027-01-01 |
 | [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2027-01-02 |
 | [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2027-01-01 |
@@ -42,7 +42,7 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2027-01-02 |
+| [../art/pipeline.md](../art/pipeline.md) | Photos and scan to web head; head history | 2027-01-01 |
 | [../art/research-google-gnm.md](../art/research-google-gnm.md) | Google GNM: research and the experiment on the art PC | 2027-01-01 |
 | [../art/plane.md](../art/plane.md) | The model of N563VW in the hangar room: sources, registration, rebuild | 2026-12-28 |
 | [../art/likeness-tests.md](../art/likeness-tests.md) | Numeric likeness and hair metrics | 2026-12-31 |

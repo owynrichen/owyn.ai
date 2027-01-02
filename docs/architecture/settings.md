@@ -134,6 +134,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | --- | --- | --- | --- | --- | --- | --- |
 | `?motion=` | Motion | `reduce` / `full` | auto | live | public | Auto: your device's reduced-motion setting. Reduced keeps the hair still and skips fades. |
 | `?tier=` | Quality | `auto` / `high` / `mid` / `low` | `auto` | reload | public | Auto adapts to the frame rate. |
+| `?pacing=` | Steady frame rate | bool | on | reload | advanced | Where the device can't draw at every refresh of the screen, he is drawn at every second or third one, evenly. Off: as often as it manages, which stutters. |
 | `?renderer=` | Renderer | `webgpu` / `webgl` | `webgpu` | reload | advanced | What draws him. A browser without WebGPU, or where it fails, uses WebGL. |
 | `?skin=` | Shading model | `v2` / `v1` | `v2` | reload | advanced | v1 is the pre-2026-12 look for A/B. |
 | `?blink=` | Blinks | `quick` / `his` | `quick` | reload | advanced | How long a blink takes, for A/B until Owyn picks one. |

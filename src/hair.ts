@@ -7,6 +7,8 @@ import { beardAt, CARD_BUILT, CARD_MAX, greyAt, greyHair, HAIR_LOOK, NO_EDGE, un
 import { LONG_BY_TIER, longHairSteps, makeLongHair, type LongHairDrawing, type LongTier } from './longhair';
 import { eyeMid, makeStrands, STRANDS_BY_TIER } from './strands';
 import { addFlow, addFlowOffThread } from './hair-flow';
+import { frameTime } from './pacer';
+import { span } from './spans';
 import { WIND_GLSL, windDirWorld, windTime } from './wind';
 
 /*
@@ -292,7 +294,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
 
   function update(world: THREE.Matrix4) {
     eyeNodes.forEach((n, i) => n?.getWorldPosition(uniforms.hairEyes.value[i]!));
-    const now = performance.now() / 1000;
+    const now = frameTime();
     let dt = last < 0 ? 0 : now - last;
     last = now;
     if (still()) {
@@ -321,7 +323,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
         sp.v.addScaledVector(d, STEP);
         sp.p.addScaledVector(sp.v, STEP);
       }
-      d.subVectors(sp.p, w).multiplyScalar(GAIN);
+      // (what is left of a step too, or the hair would jerk as the steps in a frame go from two to three)
+      d.subVectors(sp.p, w).addScaledVector(sp.v, acc % STEP).multiplyScalar(GAIN);
       if (d.length() > MAX_LAG) d.setLength(MAX_LAG);
       uniforms.hairBend.value[i]!.copy(d);
     });
@@ -331,7 +334,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
   let stepped = 0;
   // one update per frame, from the scalp mesh (its matrixWorld is current in onBeforeRender)
   let frame = -1;
-  scalp.onBeforeRender = (renderer) => {
+  scalp.onBeforeRender = (renderer) => span('hair', () => eachFrame(renderer));
+  const eachFrame = (renderer: THREE.WebGLRenderer) => {
     // WebGPURenderer has no render.frame; its render.calls counts render() calls the same way
     const info = renderer.info.render as { frame?: number; calls: number };
     const f = info.frame ?? info.calls;
@@ -342,7 +346,7 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
       else applyLook();
     }
     if (job?.run(JOB_MS)) job = null;
-    const now = performance.now() / 1000;
+    const now = frameTime();
     if (morph.step(now - stepped)) setMorph(morph.t);
     stepped = now;
     update(scalp.matrixWorld);
