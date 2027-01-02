@@ -4,7 +4,7 @@
 # Build: docker build -t owyn-pocket-tts deploy/pocket-tts
 # Run:   docker run --rm -p 8000:8000 --read-only --network=bridge owyn-pocket-tts
 
-FROM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
+FROM rust:1.101-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 AS build
 # the release's commit (v4.0.1); Cargo.lock pins the crates
 ARG POCKET_TTS_COMMIT=a922b912dfa366975294afb568d815b305acde5d
 # the k3s VMs' virtual CPU has SSE4.2 but no AVX2; upstream builds x86-64-v3. Use v3 on hosts that pass AVX2 through
