@@ -1,6 +1,6 @@
 # Cloth for the whole wardrobe
 
-Last reviewed: 2026-12-29
+Last reviewed: 2027-01-02
 
 owyn-wkk.70. Owyn, on the royal pose: the leg clips through the long coat; "is there any way to set up a low-cost cloth
 physics so things look a bit better?" Then: for **all** clothing, not just that coat. This page compares the ways, recommends
@@ -80,7 +80,8 @@ None is used. All are free to use, so the reason is size and fit, not licence.
 | Shirts under a jacket | Nothing seen | Skinning | 0 | |
 | Trousers, jeans, breeches | Nothing: they fit, except below the knee | Skinning; correctives at hip and knee if the creases look wrong | 0 | Crossed legs clip leg against leg: a pose fix (owyn-wkk.69). Cloth can't part two thighs |
 | Clown trousers | The whole leg, slightly | Skinning; a cage per leg if wanted | 0 or 2 x 80 | Bounce would be funny. After the rest |
-| Clown ruff, falling band, collars | Stiff by design | Skinning; one spring for a ruff's bounce at most | 0 | |
+| Suit: shirt and jacket collars | The free edges, a few mm | **[Stiff cloth](#collars)** | 16 each | |
+| Clown ruff, falling band, other collars | Stiff by design | Skinning; one spring for a ruff's bounce at most | 0 | |
 | Sleeves | Slightly | Skinning and today's shoulder weights | 0 | Arms move most and are nearest the camera: high risk, low gain |
 | Hats, brims, glasses | Nothing | Fixed to the head | 0 | |
 | Wigs, long hair | All of it | Already moves: springs and wind in [the hair's own system](../architecture/client.md#hair-srchairts-head-owyn-a4) | | Same wind. It doesn't collide with clothes, and cloth doesn't change that |
@@ -203,6 +204,22 @@ count). It takes the cloth off for the rest of the visit when that is over **4 m
 is under 45 frames a second**. Turning **View > Cloth** off and on tries again. With `?debug=1` the stats line shows
 `cloth <points> <ms>` or `cloth off: too slow here`. A phone that saves power at 30 frames a second keeps its cloth if the
 cloth itself takes under 1.5 ms.
+
+## Collars
+
+owyn-wkk.100: the suit's shirt and jacket collars are stiff but give a little. A cage can't do that (it starts at one height
+and hangs), so `src/collar.ts` has its own, smaller mechanism, set in `config/collar.json`:
+
+- The build marks each collar point with how free it is (`_FLAP` in the GLB): 0 where it is sewn down (the fold, and the
+  jacket's collar under the shirt's), 1 at the free edge.
+- A ring of 16 points round the neck follows the skinning, each on a stiff damped spring (240 steps a second, 120 on the
+  middle tier). Gravity counts only as he tips, and the wind is the cloth's.
+- Each collar point is moved by its two nearest ring points' offsets, times how free it is: on the processor, in the positions
+  before skinning. Shadows and both renderers need nothing of their own, and a still collar is exactly the skinned one.
+- `loose` bounds the movement (6 mm for the shirt, 4 for the jacket) and `in` keeps it off the neck.
+
+It goes with [cloth](#tiers): `?cloth=0` and the frame-time guard switch it off too, and the low tier has none. Unlike the
+hems it also works in the head-and-shoulders framing. It is counted in the `cloth` figure of the stats line.
 
 ## Limits
 

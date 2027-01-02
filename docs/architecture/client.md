@@ -19,6 +19,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `life.ts` | Blinks, breathing, head micro-motion, idle eye wander, per-state expressions, thinking sub-phases. |
 | `facerig.ts` | Upper-face rules after the mouth: cheeks with a smile, correctives, blink against a raised lid, normals for the face keys ([Expressions](#expressions)). |
 | `cloth.ts` | Loose parts of garments as cloth ([Wardrobe](#wardrobe-srcwardrobets-srcwearts)). |
+| `collar.ts` | Stiff collars that give a little ([cloth](../art/cloth.md#collars)). |
 | `layers.ts` | Overlays on skin, hair and clothes: face paint, dirt, sweat, grime, the clown's nose ([Skin overlays](#skin-overlays-srclayersts)). |
 | `layers.ts` | Overlays on skin, hair and clothes: face paint, dirt, sweat, grime, the clown's nose ([Skin overlays](#skin-overlays-srclayersts)). |
 | `lipline.ts` | Contact shade along the lip line ([Skin shading](#skin-shading-and-lighting)). |
@@ -621,7 +622,8 @@ What there is, how the pieces are built and how hair is hidden under hats: [ward
 **Cloth** (`src/cloth.ts`, `config/cloth.json`; `?cloth=0` turns it off; on by default on the high and middle tiers): after
 everything has moved the bones, the loose parts of a garment (hems, coat skirts, scarf ends, the tie) are simulated on a coarse
 cage whose points are bones of the garment's own. Standing or seated (the seat's top holds it), wider than `bust`, not on the
-low tier; a frame-time guard drops it where it costs too much. How it works and what it costs: [cloth](../art/cloth.md).
+low tier; a frame-time guard drops it where it costs too much. The suit's two collars are stiff cloth of their own
+(`src/collar.ts`, `config/collar.json`), in any framing. How it works and what it costs: [cloth](../art/cloth.md).
 
 ### Changes of clothes and room (`src/curtain.ts`)
 

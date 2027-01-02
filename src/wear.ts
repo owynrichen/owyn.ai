@@ -190,6 +190,8 @@ export function hangGarment(piece: Piece, body: Pick<BodyParts, 'skeleton'>, hea
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('skinIndex', new THREE.BufferAttribute(joints, 4));
     geo.setAttribute('skinWeight', g.getAttribute('skinWeight'));
+    // how free a collar's points are (src/collar.ts)
+    if (g.getAttribute('_flap')) geo.setAttribute('_flap', g.getAttribute('_flap'));
     geo.computeVertexNormals();
     const to = new THREE.SkinnedMesh(geo, grimy(fabric(mesh.material as THREE.MeshStandardMaterial, scale), scale));
     to.name = mesh.name;

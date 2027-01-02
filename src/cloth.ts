@@ -595,7 +595,8 @@ export function hangCloth(worn: Array<{ name: string; root: THREE.Object3D; lowe
   if (!DETAIL[tier]) return [];
   const trousers = worn.filter((w) => w.lower && !CLOTH[w.name]).flatMap((w) => meshesOf(w.root));
   return worn.flatMap((w) => {
-    const def = Object.hasOwn(CLOTH, w.name) ? CLOTH[w.name]! : null, meshes = meshesOf(w.root);
+    // (a collar's meshes are src/collar.ts's)
+    const def = Object.hasOwn(CLOTH, w.name) ? CLOTH[w.name]! : null, meshes = meshesOf(w.root).filter((x) => !x.geometry.getAttribute('_flap'));
     // (another body's garment may end above where the cloth would begin)
     return def && meshes.some((x) => hangsBelow(x, def.top, frame)) ? [new Cloth(def, meshes, trousers, body, frame, DETAIL[tier], sits)] : [];
   });

@@ -42,7 +42,8 @@ import { loadClip, retarget, type Source } from './clips';
 import { Gestures, type GestureInput, type Rest } from './gesture';
 import { fromClip, loadMotion, MotionLayer, type Carriage, type Clips } from './motion';
 import { extrasOf, hangGarment, headPiece, loadPieces, showDetail, type Piece, fetchWear, weavesReady } from './wear';
-import { hangCloth, type Cloth, type ClothWind, type Seat } from './cloth';
+import { Cloth, hangCloth, type ClothWind, type Seat } from './cloth';
+import { hangCollars, type Flap } from './collar';
 import { frameTime, Pacer, showTime } from './pacer';
 import { collect, span, type Spans } from './spans';
 import { windDirWorld, windTime } from './wind';
@@ -313,7 +314,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   let garments: THREE.Group[] = [];
   // their loose parts as cloth (src/cloth.ts), and the tier it was made for
   let clothOn = opts.cloth ?? false, clothTier: Tier | null = null;
-  let cloths: Cloth[] = [];
+  let cloths: Array<Cloth | Flap> = [];
   // turned off for this visit when it costs too much; what it has cost since it was hung (the first frames, which lay it, apart)
   let clothSlow = false, clothFrames = 0, clothMs = 0;
   const seat: Seat & { at: THREE.Object3D | null } = { at: null, into: new THREE.Matrix4(), half: [0, 0] };
@@ -570,13 +571,14 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   function hangLoose() {
     dropCloth();
     clothTier = tier;
-    if (!clothOn || clothSlow || !body || !legs) return;
-    const under = legs.group;
+    if (!clothOn || clothSlow || !body) return;
+    // (hems hang over trousers, so only where those are; collars in any framing)
+    const under = legs?.group;
     const worn = garments.map((root) => ({ name: root.name, root: root as THREE.Object3D, lower: root.parent === under }));
     // (the T-shirt only with nothing over it)
     if (body.shirt.visible && worn.every((w) => w.lower)) worn.push({ name: body.shirt.name, root: body.shirt, lower: false });
     const sits = !!posed?.seated && framing !== 'bust';
-    cloths = hangCloth(worn, body.skeleton, { eyeMid, unit: unitNow }, tier, sits);
+    cloths = [...(legs ? hangCloth(worn, body.skeleton, { eyeMid, unit: unitNow }, tier, sits) : []), ...hangCollars(worn, unitNow, tier)];
   }
 
   /** The frame-time guard (docs/art/cloth.md): cloth goes when it alone takes too long, or takes its share of a slow picture. */
@@ -1340,7 +1342,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
         const w = clothWind(director.player.reducedMotion), on = seatNow(), t0 = performance.now();
         span('cloth', () => {
           for (const c of cloths) {
-            c.seat = on;
+            if (c instanceof Cloth) c.seat = on;
             c.step(dt, w);
           }
         });

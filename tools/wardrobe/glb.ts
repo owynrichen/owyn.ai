@@ -6,7 +6,7 @@ import type { Mesh } from './geo.ts';
 import { normals } from './geo.ts';
 import { BONES, PARENTS, type V } from './fit.ts';
 
-export type Part = { name: string; mesh: Mesh; colour: V; rough: number; metal?: number; W?: number[][] };
+export type Part = { name: string; mesh: Mesh; colour: V; rough: number; metal?: number; W?: number[][]; /** 0 to 1 at each point: how free it is to swing (src/collar.ts) */ flap?: number[] };
 export type Info = { eyeMid: V; unit: number; extras: Record<string, unknown>; boneAt?: Record<string, V>; bones?: string[]; parents?: (string | null)[] };
 
 const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -60,6 +60,7 @@ export function writeGlb(path: string, parts: Part[], info: Info) {
       attributes.JOINTS_0 = put(joints, 'VEC4', n, 34962);
       attributes.WEIGHTS_0 = put(weights, 'VEC4', n, 34962);
     }
+    if (part.flap) attributes._FLAP = put(new Float32Array(part.flap), 'SCALAR', n, 34962);
     materials.push({ name: part.name, pbrMetallicRoughness: { baseColorFactor: [...part.colour, 1], metallicFactor: part.metal ?? 0, roughnessFactor: part.rough } });
     const indices = put(new Uint32Array(part.mesh.F.flat()), 'SCALAR', part.mesh.F.length * 3, 34963);
     meshes.push({ name: part.name, primitives: [{ attributes, indices, material: materials.length - 1 }] });

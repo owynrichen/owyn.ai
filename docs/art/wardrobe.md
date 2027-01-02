@@ -132,10 +132,15 @@ The suit isn't grown from the T-shirt like the other garments. It is drafted lik
 - **Jacket:** its own torso, one column for every angle round him, from the neckline over a straight shoulder line to the
   hem, so the front is flat and the shoulder has a corner. Sleeves are separate, with a sleeve head; seams run along each
   shoulder and armhole, and go down the arm to the wrist, round the skin's own reach with room at the forearm, with a shirt cuff below. The jacket
-  ends at the hips. Lapels lie on the front; the collar is a solid piece outside the shirt's.
+  ends at the hips. Lapels lie on the front; the collar is a solid piece that stands up the neck with its top tucked under the
+  shirt's collar (owyn-wkk.100).
 - **Shirt front:** 9 mm under the jacket. **Tie:** 3.5 mm over the shirt, its knot between the collar band and the leaves.
-- **Shirt collar:** a band and two leaves with thickness, fitted to the neck ray by ray; the leaves are forced to lie at
-  least 5 mm over the knot. The shirt's front is kept inside the band above its foot. The collar's sides and back move with the neck's skin, its front with the chest.
+- **Shirt collar:** a band and two leaves with thickness, fitted to the neck ray by ray. It stands up round the neck: the
+  sides rise early, so they wrap the neck instead of lying on the shoulder muscle, and behind the point the leaf follows the
+  neck down to just above the band's foot. The leaves are forced to lie at least 5 mm over the knot; the shirt's front is kept
+  inside the band, and with the collar open it parts in a V. The top of the collar's sides and back moves with the neck's skin;
+  its lower part half with the chest, as the jacket under it does; its front with the chest.
+- **Both collars** are stiff [cloth](cloth.md#collars) at their free edges.
 
 `tools/wardrobe/through.ts` draws two layers into a depth picture and counts where the lower one comes through. The
 build's test does this for tie, shirt, collar, lapels and jacket from 39 angles (90 degrees each way, from 10 below to 20
@@ -152,16 +157,15 @@ Held by `tools/wardrobe/build.test.ts`. The head is in face mm, about 1.11 real 
 | Band height, front / back | about 19 mm / 25 to 38 mm | 19 / 33 mm | [2] [3] |
 | Point length | 70 to 89 mm | 72 mm | [2] [3] |
 | Spread between the points | 50 to 70 degrees (point collar) | 58 degrees | [2] |
-| Shirt collar above the jacket's | 13 to 19 mm | 14 mm | [5] [6] |
+| Shirt collar above the jacket's | 13 to 19 mm; Owyn wants the collar standing clear (we take 25 to 35 mm) | 30 mm | [5] [6], owyn-wkk.100 |
 | Lapel | 76 to 89 mm, about half the way from collar to shoulder edge | 82 mm | [7] |
-| Shoulder line's fall from the neck | a natural, lightly padded shoulder (we take 18 to 28 degrees) | 20 degrees | [6] [7] |
+| Shoulder line's fall from the neck | a natural, lightly padded shoulder (we take 18 to 28 degrees) | 18 degrees | [6] [7] |
 | Width across the sleeve heads | a man's shoulders and the cloth (we take 48 to 56 cm) | 54 cm | [6] |
 | Tie | double Windsor seated in the collar | 42 mm wide, 44 mm tall (our choice) | |
 
-The silhouette check: the upper half of the collar is 1.04 times as wide as the neck from the front, 1.05 at three quarters and
-1.08 from the side (kept between 1 and 1.25); its foot spreads wider, onto the trapezius. The neck measured along the collar
-line is about 54 cm, more than most men's (38 to 46 cm): the line still runs over where the head's own neck edge flares, and
-the head build left that edge generic. His scan will give the real one. A shirt cuff shows below each jacket sleeve at the wrist; its width isn't measured by the test.
+The silhouette check: the upper half of the collar is 1.05 times as wide as the neck from the front, 1.07 at three quarters and
+1.06 from the side (kept between 1 and 1.25). The neck measured along the collar line is about 44 cm (most men's: 38 to
+46 cm); until owyn-wkk.100 the line ran lower, over the flare at the neck's base, and measured 54 cm. A shirt cuff shows below each jacket sleeve at the wrist; its width isn't measured by the test.
 
 Sources (read 2026-12-27):
 

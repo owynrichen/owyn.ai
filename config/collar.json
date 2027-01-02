@@ -1,0 +1,5 @@
+{
+  "shirt-dress": { "stiff": 420, "damp": 14, "wind": 0.6, "loose": 6, "in": 1 },
+  "shirt-open": { "stiff": 420, "damp": 14, "wind": 0.6, "loose": 6, "in": 1 },
+  "jacket-suit": { "stiff": 520, "damp": 16, "wind": 0.4, "loose": 4, "in": 0.5 }
+}

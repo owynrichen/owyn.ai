@@ -24,6 +24,8 @@ b16's new keys yet (owyn-5v7.56, .57).
 
 ## In review (built, not live)
 
+- Suit collars, second round (owyn-wkk.100): the shirt collar stands round the neck, the jacket's tucks under it, both stiff
+  cloth ([collars](art/cloth.md#collars)). Clay stills and clips in `owyn.ai-assets/review/wkk100/`; not promoted.
 - The link picture now carries the share card's tagline, and `head:publish` renders the icons and link picture with each head
   (owyn-4u1). On `main`, not promoted; review owyn-1l1.
 - Steady frame rate and a fuller `?perf=1` readout, for the stutter on Owyn's iPhone (owyn-9ah.196, [pacing](architecture/performance.md#frame-pacing)).

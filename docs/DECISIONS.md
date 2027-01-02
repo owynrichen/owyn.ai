@@ -1112,3 +1112,12 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
   although the frame rate reads lower: Owyn saw stutter at 42. Owyn has yet to judge it on his phone (owyn-9ah.201).
 - Not a lower resolution to hold 60: that changes the picture, and the last step (1.25) was his choice. It stays open (owyn-9ah.197).
 - No beat below 30: 20 even pictures a second look slow, and in Chrome they cost frames without getting even.
+
+## 2027-01-02: suit collars, second round (owyn-wkk.100)
+
+- **The collar line moved up onto the neck** (foot 18 mm higher in front, 24 behind, more at the sides), not the body down:
+  measured against his videos, the body's shoulder line does not sit higher than his, so the trapezius was left alone.
+  The numbers are weak (clothes in the way, camera unknown); a narrower neck base stays an option if he still sees it.
+- **The jacket's collar tucks under the shirt's,** so far more shirt collar shows than menswear guides give (30 mm for 13-19).
+- **Collars are not a cloth cage:** a ring of stiff springs moving marked points is enough, costs almost nothing and keeps a
+  still collar exactly as built ([cloth](art/cloth.md#collars)).

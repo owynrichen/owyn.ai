@@ -114,7 +114,7 @@ describe('wardrobe build', () => {
     within(real(m.standBack!), 25, 38, 'back band');
     within(real(m.pointLength!), 70, 89, 'point length');
     within(m.spread!, 50, 70, 'point collar spread, degrees');
-    within(real(m.showsAboveJacket!), 13, 19, 'shirt collar above the jacket');
+    within(real(m.showsAboveJacket!), 25, 35, 'shirt collar above the jacket (Owyn: the collar stands clear of it)');
     within(real(m.lapel!), 76, 89, 'lapel');
     // a padded but natural shoulder: the line's fall from the neck, and its width over the upper arms
     within(m.shoulderSlope!, 18, 28, 'shoulder slope, degrees');
