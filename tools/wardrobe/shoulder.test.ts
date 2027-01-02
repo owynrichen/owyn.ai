@@ -12,5 +12,5 @@ describe('shoulders in motion', () => {
       expect(m.kink, `${name} kink`).toBeLessThanOrEqual(78);
       expect(m.stretch, `${name} stretch`).toBeLessThanOrEqual(2.9);
     }
-  }, 120_000);
+  });
 });

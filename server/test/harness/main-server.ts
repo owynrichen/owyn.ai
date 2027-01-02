@@ -133,7 +133,7 @@ async function connect(url: string, headers: Record<string, string>) {
     /** `seconds` of silent PCM16 at 16 kHz */
     audio: (seconds: number) => ws.send(Buffer.alloc(Math.round(seconds * 16000) * 2)),
     /** the next message of `type` not yet consumed by an earlier call */
-    async next<T extends ServerMessage['type']>(type: T, timeoutMs = 2000): Promise<Extract<ServerMessage, { type: T }>> {
+    async next<T extends ServerMessage['type']>(type: T, timeoutMs = 30_000): Promise<Extract<ServerMessage, { type: T }>> {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         for (let i = cursor; i < messages.length; i++) {
@@ -292,7 +292,7 @@ export async function startServer(env: Record<string, string> = {}, fakes: Fakes
 }
 export type TestServer = Awaited<ReturnType<typeof startServer>>;
 
-export async function until(cond: () => unknown, timeoutMs = 2000) {
+export async function until(cond: () => unknown, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   while (!(await cond())) {
     if (Date.now() > deadline) throw new Error('condition not met');

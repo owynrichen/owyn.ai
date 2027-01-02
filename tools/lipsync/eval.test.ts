@@ -148,7 +148,7 @@ describe('eval.ts', () => {
     expect([...vfs.vfs.files.keys()].some((k) => k.endsWith('.csv'))).toBe(false);
   });
 
-  it('compares expressions held through the clips', { timeout: 60_000 }, async () => {
+  it('compares expressions held through the clips', async () => {
     const { out } = captureConsole();
     await expect(load(['--clips', 'hmm', '--expr', 'warm:0.5', '--out', '/virtual/x'])).rejects.toBeInstanceOf(Exit);
     expect(out()).toContain('expression held at 0.5 x measured');

@@ -51,7 +51,7 @@ function setup() {
   };
 }
 
-describe('hair quality pass', { timeout: 60_000 }, () => {
+describe('hair quality pass', () => {
   it('measures scalp, beard, sideburns and flicker, and keeps only the first two sequence frames', async () => {
     const o = setup();
     const out = await hairQuality({ ...o, frames: 3 });

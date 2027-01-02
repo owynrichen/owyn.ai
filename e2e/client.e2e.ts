@@ -1,13 +1,10 @@
 // Wiring smoke tests of the real client in headless Chrome (software GL) against e2e/mock-server.ts.
 // The committed head in clay (?clay=skin), so no run shows its photo textures.
-import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
+import type { Browser, Page } from 'playwright-core';
+import type { ViteDevServer } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { findChrome } from '../tools/lipsync/audio.ts';
+import { launch, serve } from './harness.ts';
 import { REPLY, startMockServer } from './mock-server.ts';
-
-const PORT = Number(process.env.OWYN_E2E_PORT ?? 8300);
 
 let mock: Awaited<ReturnType<typeof startMockServer>>;
 let vite: ViteDevServer;
@@ -18,14 +15,8 @@ let errors: string[] = [];
 
 beforeAll(async () => {
   mock = await startMockServer();
-  process.env.API_PORT = String(mock.port); // read by vite.config.ts for the /api and /ws proxy
-  vite = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'silent', server: { port: PORT, host: '127.0.0.1' } });
-  await vite.listen();
-  base = vite.resolvedUrls!.local[0]!;
-  browser = await chromium.launch({
-    executablePath: findChrome(),
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
-  });
+  ({ vite, base } = await serve(mock.port));
+  browser = await launch();
 });
 
 afterEach(async () => {
@@ -44,6 +35,7 @@ async function open(query: string, savedBody?: boolean) {
   errors = [];
   const p = (page = await browser.newPage({ viewport: { width: 480, height: 480 } }));
   if (savedBody !== undefined) await p.addInitScript((body) => localStorage.setItem('owyn:settings', JSON.stringify({ v: 1, values: { body } })), savedBody);
+  p.setDefaultTimeout(90_000);
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => {
     if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(`${m.text()} ${m.location().url}`);
@@ -96,7 +88,7 @@ describe('client wiring', () => {
     await p.waitForFunction((reply) => document.getElementById('caption')!.textContent!.includes(reply), REPLY);
     await p.waitForFunction(() => (window as any).mouthMoved);
     expect(mock.received).toContainEqual({ type: 'text.input', text: 'hi there' });
-    await p.waitForFunction(() => (window as any).__owyn.state === 'idle', null, { timeout: 30_000 });
+    await p.waitForFunction(() => (window as any).__owyn.state === 'idle', null);
     expect(errors).toEqual([]);
   });
 

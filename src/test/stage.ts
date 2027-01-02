@@ -62,9 +62,10 @@ export async function stage() {
     return new Response((await import('node:fs')).readFileSync(file));
   });
   // (the plane, read here as the clothes are)
+  const loading: Promise<unknown>[] = [];
   vi.spyOn(GLTFLoader.prototype, 'load').mockImplementation(function (this: GLTFLoader, url, done) {
     // (through a Response: the page's own kind of buffer)
-    void new Response(bareGlb(`public${url}`)).arrayBuffer().then((data) => this.parseAsync(data, '')).then(done);
+    loading.push(new Response(bareGlb(`public${url}`)).arrayBuffer().then((data) => this.parseAsync(data, '')).then(done));
   });
   const box = document.body.appendChild(document.createElement('div'));
   Object.defineProperty(box, 'clientWidth', { value: 540 });
@@ -94,6 +95,7 @@ export async function stage() {
       await vi.waitFor(() => { if (avatar.stats().wear !== worn) throw new Error(`wears ${avatar.stats().wear}`); }, 60_000);
       avatar.setStance(null);
       avatar.setStance(pose);
+      await Promise.all(loading); // the props' own models
     },
     /** `s` seconds on, `fps` frames in each; `each` after every frame */
     run(s: number, each: (t: number) => void = () => {}, fps = 30) {

@@ -100,7 +100,7 @@ describe('overlay', () => {
     expect(runs['reading/head-owyn-b10'].modes.lips.measures.cornerUp['range, % of his']).toBe(50);
     expect(JSON.stringify(runs)).not.toMatch(/"(worst|lm|poses|words)"/);
     expect(fake.closed).toBe(2);
-  }, 30_000); // multiple 30 fps tracks and image/landmark measurements
+  });
 
   it('compares each expression he performs, on every head asked for', async () => {
     const wav = vfs.vfs.files.get(`${CACHE}/script.wav`)!;
@@ -117,7 +117,7 @@ describe('overlay', () => {
     const skin = rendered.find((r) => r.view.transparent)!;
     expect(skin.view.t[0]).toBeCloseTo((9 * 0.6) / 900);
     expect(skin.view.t[2]).toBeCloseTo(0.6 / 1.1);
-  }, 30_000); // the full first expression, two heads, and several modes
+  });
 
   it('plays a capture: his neutral moments are the rest, each expression is a take', async () => {
     vfs.put('/virtual/cap/phone.take.json', { video: 'phone.mp4', neutral: [[0, 1]], segments: [{ id: 'smile', hold: [1.4, 2.8] }] });
@@ -129,7 +129,7 @@ describe('overlay', () => {
     expect(data.modes[0].label).toBe('the key for each expression');
     expect(vfs.json(`${OUT}/media/capture-head-owyn-b10.gaps.json`).modes.lips.takes.smile.his.cornerUp).toBeCloseTo(10, 0);
     expect(rendered.some((r) => r.view.morphs?.mouthSmileLeft === 1)).toBe(true);
-  }, 30_000); // a complete track, drawn and measured
+  });
 
   it('reports again without drawing, from a clip list, and can stay in clay', async () => {
     vfs.put('/virtual/clips.json', [{ id: 'syn', title: 'Made up', video: '/virtual/syn.mp4', alignment: `${CACHE}/script.json`, wav: `${CACHE}/script.wav` }]);
@@ -141,7 +141,7 @@ describe('overlay', () => {
     const { out } = await overlay(...args, '--report-only');
     expect(rendered).toHaveLength(before);
     expect(out).toContain('syn, head-owyn-b10: resting face');
-  }, 30_000); // draws a complete track and remeasures it in report-only mode
+  });
 
   it('measures a face-pull preset in clay only, and leaves the share alone', async () => {
     const shared = () => [...vfs.vfs.files.keys()].filter((f) => f.startsWith(OUT));
@@ -183,7 +183,7 @@ describe('overlay', () => {
     expect(files).toContain('/virtual/stills/reading-2.00-lips-mouth35-head-owyn-b10-clay.png');
     expect((await overlay('--clips', 'reading', '--heads', 'b10', '--at', '2', '--clay')).error).toBeUndefined();
     expect(out).not.toContain('index.html');
-  }, 30_000);
+  });
 
   it('stops, and closes the browser, when the head has no face to find', async () => {
     faceFound = false;

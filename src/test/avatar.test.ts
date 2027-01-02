@@ -84,7 +84,7 @@ async function make(opts: AvatarOptions = {}) {
   return a;
 }
 /** lets what a new head still loads (its clothes) finish: the frame-time guard waits for it */
-const loaded = () => new Promise((resolve) => setTimeout(resolve, 20));
+const loaded = (a: Avatar) => a.dressed();
 /** runs `n` animation frames of `ms` */
 function frames(n: number, ms = 1000 / 60) {
   for (let i = 0; i < n; i++) {
@@ -97,7 +97,7 @@ const head = (a: Avatar) => scene(a).getObjectByName('head') as THREE.Mesh;
 const weight = (a: Avatar, key: string) => head(a).morphTargetInfluences![head(a).morphTargetDictionary![key]!]!;
 
 // the skin bake runs for real, slow under coverage
-describe('avatar', { timeout: 30000 }, () => {
+describe('avatar', () => {
   it('sways the view a little in a room, toward the pointer, and comes back', async () => {
     const a = await make();
     const host = a.sceneDebugHost();
@@ -344,7 +344,7 @@ describe('avatar', { timeout: 30000 }, () => {
 
   it('steps the quality tier down while the frame rate stays low, a step at a time', async () => {
     const a = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(a);
     frames(110, 100); // 10 fps: 4 s to settle, then two windows
     expect(a.tier()).toBe('mid');
     frames(110, 100);
@@ -358,7 +358,7 @@ describe('avatar', { timeout: 30000 }, () => {
 
   it('goes back to the first tier when a lower one is no faster (capped frame rate)', async () => {
     const a = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(a);
     const ratio = renderer.pixelRatio;
     frames(320, 33); // 30 fps whatever is drawn
     expect(a.tier()).toBe('mid');
@@ -427,22 +427,22 @@ describe('avatar', { timeout: 30000 }, () => {
 
   it('never steps down on a fast machine, a hidden tab or a fixed tier', async () => {
     const fast = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(fast);
     frames(500);
     expect(fast.tier()).toBe('high');
     const hidden = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(hidden);
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     frames(300, 100);
     expect(hidden.tier()).toBe('high');
     const fixed = await make({ tier: 'mid', features: { shadow: false } });
-    await loaded();
+    await loaded(fixed);
     frames(300, 100);
     expect(fixed.tier()).toBe('mid');
     expect(renderer.shadowMap.enabled).toBe(false);
     coarse = true;
     const phone = await make({ tier: 'auto' });
-    await loaded();
+    await loaded(phone);
     expect(phone.tier()).toBe('mid');
     expect(renderer.pixelRatio).toBeLessThanOrEqual(1.5);
   });
@@ -462,7 +462,7 @@ describe('avatar', { timeout: 30000 }, () => {
       return root;
     };
     const first = a.loadHead('/models/head-a.glb');
-    await new Promise((r) => setTimeout(r, 5));
+    await vi.waitFor(() => expect(made).toHaveLength(1));
     const second = a.loadHead('/models/head-b.glb');
     await second;
     const overtaken = vi.fn();

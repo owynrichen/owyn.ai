@@ -9,7 +9,6 @@ import { traceLine, vadKindFrom } from '../App';
 
 // jsdom plus coverage instrumentation is slow on a busy machine
 vi.setConfig({ testTimeout: 30_000 });
-const WAIT = { timeout: 10_000 };
 
 const h = vi.hoisted(() => ({
   avatar: null as any,
@@ -339,7 +338,7 @@ async function begin(query = '') {
 async function fillersLoaded() {
   const { FillerScheduler } = await import('../fillers');
   const set = vi.spyOn(FillerScheduler.prototype, 'setClips');
-  return () => vi.waitFor(() => expect(set).toHaveBeenCalled(), WAIT);
+  return () => vi.waitFor(() => expect(set).toHaveBeenCalled());
 }
 const LOUD = () => new Int16Array(320).fill(8000);
 const QUIET = () => new Int16Array(320);
@@ -410,7 +409,7 @@ describe('startup', () => {
   it('asks for joke marks while expressions are on, and passes a joke to the face', async () => {
     const { store } = await start('', true);
     ready();
-    await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'tshirt', jokes: true }), WAIT);
+    await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'tshirt', jokes: true }));
     server({ type: 'turn.end', reason: 'complete', joke: true });
     expect(h.avatar.expressions.joke).toHaveBeenCalled();
     store.set('liveliness', 'calm');
@@ -497,7 +496,7 @@ describe('startup', () => {
 
   it('shows the wind overlay with the debug overlay, and hides it on request', async () => {
     const { store } = await start('?debug=1');
-    await vi.waitFor(() => expect(h.windViz).not.toBeNull(), WAIT);
+    await vi.waitFor(() => expect(h.windViz).not.toBeNull());
     expect(h.windViz.setVisible).toHaveBeenLastCalledWith(true);
     expect((window as any).__owynWind).toBe(h.windViz);
     await frame();
@@ -509,7 +508,7 @@ describe('startup', () => {
 
   it('tells the server what he wears and which room he is in, by id', async () => {
     const { store } = await begin('?scene=study');
-    await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'suit', scene: 'study' }), WAIT);
+    await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'suit', scene: 'study' }));
     h.session.sent.length = 0;
     h.session.ev.onStatus('ready'); // a new session after a reconnect
     expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'suit', scene: 'study' });
@@ -521,10 +520,10 @@ describe('startup', () => {
   it('opens the scene editor from the URL or the setting', async () => {
     const { startSceneDebug } = await import('../scenedebug');
     const { store } = await start('?debug=1&scene=window');
-    await vi.waitFor(() => expect(startSceneDebug).toHaveBeenCalledTimes(1), WAIT);
+    await vi.waitFor(() => expect(startSceneDebug).toHaveBeenCalledTimes(1));
     expect(vi.mocked(startSceneDebug).mock.calls[0]![3]).toBe(false);
     store.set('scenedebug', true);
-    await vi.waitFor(() => expect(h.sceneDebug.setPanel).toHaveBeenCalledWith(true), WAIT);
+    await vi.waitFor(() => expect(h.sceneDebug.setPanel).toHaveBeenCalledWith(true));
   });
 });
 
@@ -752,7 +751,7 @@ describe('a voice turn', () => {
   it('carries on without fillers when they cannot be fetched', async () => {
     manifestOk = false;
     await begin('?vad=energy');
-    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('fillers unavailable:', expect.anything()), WAIT);
+    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('fillers unavailable:', expect.anything()));
     utterance();
     await frame(3000);
     expect(h.player.playFiller).not.toHaveBeenCalled();
@@ -843,10 +842,10 @@ describe('server voice tuning', () => {
       h.session.ev.onMessage({ type: 'transcript.final', text: 'where do you live' });
       h.session.ev.onMessage({ type: 'reply.text.delta', text: 'Seattle.' });
       const section = $('report-section') as HTMLDetailsElement;
-      await vi.waitFor(() => expect(section.hidden).toBe(false), WAIT);
+      await vi.waitFor(() => expect(section.hidden).toBe(false));
       section.open = true;
       section.dispatchEvent(new Event('toggle'));
-      await vi.waitFor(() => expect($('report-preview')).toBeTruthy(), WAIT);
+      await vi.waitFor(() => expect($('report-preview')).toBeTruthy());
       expect($('report-preview').textContent).toMatch(/tier: high[\s\S]*fps: 60[\s\S]*URL settings: expressions=0 tier=low/);
       $('report-talk').click();
       expect($('report-preview').textContent).toContain('You: where do you live\nOwyn (AI): Seattle.');
@@ -860,11 +859,11 @@ describe('server voice tuning', () => {
     try {
       await begin('?tier=low');
       h.session.ev.onMessage({ type: 'report.status', state: 'open' });
-      await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'report.context', context: expect.objectContaining({ tier: 'high', fps: '60' }) }), WAIT);
+      await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'report.context', context: expect.objectContaining({ tier: 'high', fps: '60' }) }));
       expect(JSON.stringify(h.session.sent.find((m: any) => m.type === 'report.context'))).not.toMatch(/errors|conversation|params/);
-      await vi.waitFor(() => expect($('voice-commands').textContent).toContain('report a bug'), WAIT);
+      await vi.waitFor(() => expect($('voice-commands').textContent).toContain('report a bug'));
       h.session.ev.onMessage({ type: 'report.status', state: 'form', text: 'The mouth froze.' });
-      await vi.waitFor(() => expect(($('report-text') as HTMLTextAreaElement).value).toBe('The mouth froze.'), WAIT);
+      await vi.waitFor(() => expect(($('report-text') as HTMLTextAreaElement).value).toBe('The mouth froze.'));
       expect($('panel').hidden).toBe(false);
       expect(($('report-section') as HTMLDetailsElement).open).toBe(true);
     } finally {
@@ -884,9 +883,9 @@ describe('server voice tuning', () => {
         ticks.splice(0).forEach((f) => f(now));
         send = document.querySelectorAll<HTMLButtonElement>('.perf button')[1]!;
         expect(send.hidden).toBe(false);
-      }, WAIT);
+      });
       send.click();
-      await vi.waitFor(() => expect(($('report-text') as HTMLTextAreaElement).value).toContain('Performance readout (?perf=1):\nfps'), WAIT);
+      await vi.waitFor(() => expect(($('report-text') as HTMLTextAreaElement).value).toContain('Performance readout (?perf=1):\nfps'));
       expect(($('report-category') as HTMLSelectElement).value).toBe('slow');
       expect(($('report-text') as HTMLTextAreaElement).value).not.toContain('screen ');
       expect($('panel').hidden).toBe(false);
@@ -903,7 +902,7 @@ describe('server voice tuning', () => {
       await vi.waitFor(async () => {
         await frame(300);
         expect($('debug').textContent).toContain('hangover 910+');
-      }, WAIT);
+      });
       expect($('report-section').hidden).toBe(true);
       h.session.ev.onMessage({ type: 'report.status', state: 'form', text: 'x' });
       expect($('panel').hidden).toBe(true);
@@ -989,7 +988,7 @@ describe('panel, settings menu and keys', () => {
     expect(h.avatar.resetView).toHaveBeenCalled();
     host.querySelector<HTMLButtonElement>('[data-action^="expr-"]')!.click();
     expect(h.avatar.expressions.fire).toHaveBeenCalled();
-    await vi.waitFor(() => expect(host.textContent).toContain('other (2.0 MB)'), WAIT);
+    await vi.waitFor(() => expect(host.textContent).toContain('other (2.0 MB)'));
     // every "auto" slider shows what is in effect
     const out = (k: string) => host.querySelector(`[data-key="${k}"]`)!.parentElement!.querySelector('output')!.textContent;
     expect(out('hangover')).toBe('auto (500 ms)');
@@ -1003,7 +1002,7 @@ describe('panel, settings menu and keys', () => {
   it('falls back to the default head in the menu when the server lists none', async () => {
     models = null;
     await start('?debug=1');
-    await vi.waitFor(() => expect($('settings-host').querySelector('select[data-key="head"]')!.textContent).toBe('head'), WAIT);
+    await vi.waitFor(() => expect($('settings-host').querySelector('select[data-key="head"]')!.textContent).toBe('head'));
     models = [{ name: 'other', bytes: 2_000_000 }];
   });
 });
@@ -1117,7 +1116,7 @@ describe('attract mode', () => {
     const clips = vi.spyOn(AttractController.prototype, 'setClips');
     change(toggle, true);
     expect(h.camera.start).toHaveBeenCalled();
-    await vi.waitFor(() => expect(clips).toHaveBeenCalled(), WAIT);
+    await vi.waitFor(() => expect(clips).toHaveBeenCalled());
     await walkUp();
     expect(h.player.playFiller).toHaveBeenCalled();
     expect(h.avatar.greet).toHaveBeenCalledWith('greet');
@@ -1135,7 +1134,7 @@ describe('attract mode', () => {
     await tick();
     await walkUp();
     for (let i = 0; i < 10; i++) await frame(200);
-    await vi.waitFor(() => expect(store.str('mode')).toBe('handsfree'), WAIT);
+    await vi.waitFor(() => expect(store.str('mode')).toBe('handsfree'));
     expect((window as any).__owynAttract).toBeDefined();
     expect($('debug').textContent).toContain('attract');
     store.set('attractdwell', 3);
@@ -1153,7 +1152,7 @@ describe('attract mode', () => {
   it('stays quiet when the greetings cannot be loaded', async () => {
     manifestOk = false;
     await begin('?attract=1&mic=off');
-    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('greetings unavailable:', expect.anything()), WAIT);
+    await vi.waitFor(() => expect(console.info).toHaveBeenCalledWith('greetings unavailable:', expect.anything()));
     h.camera.become('on');
     await walkUp();
     expect(h.player.playFiller).not.toHaveBeenCalled();
@@ -1537,7 +1536,7 @@ describe('clown horn', () => {
     h.player.playing = false;
     await frame();
     await frame(400);
-    await vi.waitFor(() => expect(honks()).toEqual([[expect.anything(), 0.5]]), WAIT);
+    await vi.waitFor(() => expect(honks()).toEqual([[expect.anything(), 0.5]]));
     for (let i = 0; i < 2; i++) {
       end();
       await frame();
@@ -1547,7 +1546,7 @@ describe('clown horn', () => {
     end();
     await frame();
     await frame(400);
-    await vi.waitFor(() => expect(honks()).toHaveLength(2), WAIT);
+    await vi.waitFor(() => expect(honks()).toHaveLength(2));
   });
 
   it.each([

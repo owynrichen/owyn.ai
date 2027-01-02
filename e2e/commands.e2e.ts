@@ -1,14 +1,11 @@
 // "Turn on your camera" from the visitor's words to the camera, in headless Chrome: the real page, the real
 // server/src/main.ts with fake models (server/test/harness), and Chrome's fake camera.
-import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
+import type { Browser } from 'playwright-core';
+import type { ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMAND_LINES } from '../shared/command-registry.ts';
 import { createFakes, startServer, type TestServer } from '../server/test/harness/main-server.ts';
-import { findChrome } from '../tools/lipsync/audio.ts';
-
-const PORT = Number(process.env.OWYN_E2E_PORT ?? 8300) + 3;
+import { launch, serve } from './harness.ts';
 
 let server: TestServer;
 let vite: ViteDevServer;
@@ -18,14 +15,8 @@ const fakes = createFakes();
 
 beforeAll(async () => {
   server = await startServer({}, fakes);
-  process.env.API_PORT = String(server.port); // read by vite.config.ts for the /api and /ws proxy
-  vite = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'silent', server: { port: PORT, host: '127.0.0.1' } });
-  await vite.listen();
-  base = vite.resolvedUrls!.local[0]!;
-  browser = await chromium.launch({
-    executablePath: findChrome(),
-    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-  });
+  ({ vite, base } = await serve(server.port));
+  browser = await launch('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream');
 });
 
 afterAll(async () => {
@@ -43,7 +34,7 @@ const quiet = () => {
   gl.drawElements = gl.drawArrays = gl.drawElementsInstanced = gl.drawArraysInstanced = () => {};
 };
 
-describe('voice commands', { timeout: 400_000 }, () => {
+describe('voice commands', { timeout: 600_000 }, () => {
   it('changes the room and the outfit, and tells the server', async () => {
     const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
     const errors: string[] = [];

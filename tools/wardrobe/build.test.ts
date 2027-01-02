@@ -74,7 +74,7 @@ describe('wardrobe build', () => {
       expect(cloth.low, id).toBeLessThan(shoes.high);
       expect(cloth.high, id).toBeGreaterThan(-610);
     }
-  }, 120_000);
+  });
 
   test('no face key brings brows, lashes or skin through a lens', async () => {
     const meshes = await loadMeshes('public/models/head.glb');
@@ -99,7 +99,7 @@ describe('wardrobe build', () => {
       for (const l of lens) for (const p of near) if (Math.abs(p[0]! - l[0]!) < 2 && Math.abs(p[1]! - l[1]!) < 2) worst = Math.min(worst, l[2]! - p[2]!);
       expect(worst).toBeGreaterThan(1);
     }
-  }, 120_000);
+  });
 
   // docs/art/wardrobe.md, "Suit measurements": the references are in real mm, the head is in face mm (1 = 1.11 real)
   test('the suit keeps to the menswear references', () => {
@@ -130,7 +130,7 @@ describe('wardrobe build', () => {
     for (const [under, over] of pairs)
       for (let yaw = -90; yaw <= 90; yaw += 15)
         for (const pitch of [-10, 0, 20]) expect(through(s[under]!, s[over]!, yaw, pitch), `${under} through ${over} at ${yaw}/${pitch}`).toBeLessThan(0.001);
-  }, 120_000);
+  });
 
   test('no gesture brings the shirt through the jacket', async () => {
     const f = await fit(), g = garments(f), at = poser(f);
@@ -163,7 +163,7 @@ describe('wardrobe build', () => {
         const moved = posed(shirt).P;
         f.shirt.P.forEach((p, i) => p[1] < -660 && expect(Math.hypot(...p.map((v, k) => v - moved[i]![k]!)), `hem, ${name}`).toBeLessThan(15));
       }
-  }, 120_000);
+  });
 
   test('no gesture brings his arms through the jacket sleeves', async () => {
     const f = await fit(), at = poser(f);
@@ -210,5 +210,5 @@ describe('wardrobe build', () => {
     expect(fighting(scarf!, jacket!)).toBeLessThan(0.002);
     expect(fighting(scarf!, shirt!)).toBeLessThan(0.002);
     expect(fighting(shirt!, jacket!)).toBeLessThan(0.002);
-  }, 120_000);
+  });
 });

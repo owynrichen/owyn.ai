@@ -67,7 +67,7 @@ describe('news feeds', () => {
     // Measure this worker's CPU, not time spent descheduled under load. Backtracking takes minutes.
     const cpu = process.threadCpuUsage(start);
     expect((cpu.user + cpu.system) / 1000).toBeLessThan(4_000);
-  }, 20_000);
+  });
 
   it('caps titles and the number of items, and stops reading an oversized feed', async () => {
     const f = { source: 'S', category: 'top', url: 'https://s.example' };

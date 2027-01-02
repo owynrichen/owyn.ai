@@ -15,7 +15,7 @@ vi.mock('node:child_process', () => ({
 }));
 const run = () => runScript(() => import('./gen-detail.mjs' as string));
 
-describe('skin detail texture', { timeout: 90_000 }, () => {
+describe('skin detail texture', () => {
   it('generates a tileable 512 px map and converts it to WebP', async () => {
     const r = await run();
     expect(r.out).toBe('wrote public/textures/skin-detail.webp');

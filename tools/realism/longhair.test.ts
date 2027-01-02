@@ -57,5 +57,5 @@ describe('long hair check', () => {
     log.mockRestore();
     err.mockRestore();
     fs.rmSync(out, { recursive: true });
-  }, 30_000); // 40 cases plus a second error-path pass, all measuring decoded images
+  });
 });

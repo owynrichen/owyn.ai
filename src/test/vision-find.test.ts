@@ -337,7 +337,7 @@ describe('sharing the searches', () => {
     const one = await findAreas(small(), d);
     expect(one.length).toBeGreaterThan(10);
     expect(await findAreas(small(), d, [], pool([slow(0), slow(3), slow(1)]))).toEqual(one);
-  }, 30_000);
+  });
 
   it('fails when one of the workers does', async () => {
     const search = pool([async () => [], async () => Promise.reject(new Error('gone'))]);

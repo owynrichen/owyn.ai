@@ -169,7 +169,7 @@ afterEach(() => {
 
 const suite = (...more: string[]) => run('--glb', glb, '--photos', photos, '--run-id', 'r1', '--size', '128', ...more);
 
-describe('likeness suite', { timeout: 90_000 }, () => {
+describe('likeness suite', () => {
   it('scores each photo with a face, writes sheets, results and a history line, and serves the GLB', async () => {
     const r = await suite('--label', 'L', '--look', 'grey:0');
     expect(r.error).toBeUndefined();

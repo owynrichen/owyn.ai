@@ -16,7 +16,7 @@ beforeAll(async () => {
   vi.spyOn(THREE.TextureLoader.prototype, 'load');
   offline();
   him = Object.fromEntries(await Promise.all(CASES.map(async (c) => [c.name, await dressed(c.outfit)] as const)));
-}, 60_000);
+});
 
 /** he, in the outfit `name` is part of, at rest, with its cloth hung */
 const hang = (name: string, tier: 'high' | 'mid' | 'low' = 'high') => {
@@ -31,7 +31,7 @@ const run = (c: Cloth, frames: number, wind: ClothWind | null = null) => {
   for (let i = 0; i < frames; i++) c.step(1 / 60, wind);
 };
 
-describe('cloth', { timeout: 60_000 }, () => {
+describe('cloth', () => {
   test('at rest it is the skinned garment, and taking it off puts back what was there', () => {
     for (const { name } of CASES) {
       d = him[name]!;
@@ -55,7 +55,7 @@ describe('cloth', { timeout: 60_000 }, () => {
       if (c.top < -600 || c.name === 'jacket-suit') expect(Math.max(...Object.values(r.rows).map((v) => v.off))).toBeGreaterThan(10);
       for (const [name, v] of Object.entries(r.rows)) expect(v.on, `${name}, ${tier}`).toBeLessThan(2);
     }
-  }, 120_000);
+  });
 
   test('it swings after he moves, comes to rest, and then costs nothing', () => {
     const c = hang('coat-royal-skirt'), hem = 3 * (c.x.length / 3 - 14);

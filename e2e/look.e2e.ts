@@ -3,16 +3,13 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
+import type { Browser, BrowserContext, Page } from 'playwright-core';
+import type { ViteDevServer } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { jpegProblem } from '../server/src/vision/jpeg.ts';
 import { createFakes, startServer, type TestServer } from '../server/test/harness/main-server.ts';
-import { findChrome } from '../tools/lipsync/audio.ts';
+import { launch, serve } from './harness.ts';
 
-const PORT = Number(process.env.OWYN_E2E_PORT ?? 8300) + 2;
-const ARGS = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 
 let server: TestServer;
 let vite: ViteDevServer;
@@ -34,12 +31,9 @@ beforeAll(async () => {
     yield 'One person, waving, in a green jacket. ';
   };
   server = await startServer({ CF_ACCOUNT_ID: 'test-account', CF_API_TOKEN: 'test-token', VISION: 'on', VISION_GAP_MS: '0', VISION_PER_SESSION: '1' }, fakes);
-  process.env.API_PORT = String(server.port); // read by vite.config.ts for the /api and /ws proxy
-  vite = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'silent', server: { port: PORT, host: '127.0.0.1' } });
-  await vite.listen();
-  base = vite.resolvedUrls!.local[0]!;
+  ({ vite, base } = await serve(server.port));
   // the camera: one 1280x720 frame of the generated person, over and over
-  const first = await chromium.launch({ executablePath: findChrome(), args: ARGS });
+  const first = await launch();
   const page = await first.newPage();
   await page.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>blank</title>' }));
   await page.goto(`${base}blank`);
@@ -56,10 +50,7 @@ beforeAll(async () => {
   await first.close();
   const camera = join(dir, 'camera.mjpeg');
   await writeFile(camera, Buffer.from(frame, 'base64'));
-  browser = await chromium.launch({
-    executablePath: findChrome(),
-    args: [...ARGS, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${camera}`],
-  });
+  browser = await launch('--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${camera}`);
 });
 
 afterEach(async () => {
@@ -108,7 +99,7 @@ const say = async (p: Page, text: string) => {
 };
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
 
-describe('what do you see?', { timeout: 300_000 }, () => {
+describe('what do you see?', () => {
   it('asks, covers, shows, sends exactly what was shown, and answers', async () => {
     const p = await open();
     await say(p, 'What do you see?');

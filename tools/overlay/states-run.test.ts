@@ -92,7 +92,7 @@ describe('overlay states', () => {
     // skin is only ever drawn see-through for the page; what is measured is clay
     expect(views.filter((v) => !v.clayHair).every((v) => v.transparent)).toBe(true);
     expect(fake.closed).toBe(4);
-  }, 30_000);
+  });
 
   it('does one state again, in clay, with another head\'s camera and the clips beside it', async () => {
     expect((await run('--clay')).error).toBeUndefined();
@@ -109,7 +109,7 @@ describe('overlay states', () => {
     expect(vfs.vfs.files.has(`${OUT}/states/old.webp`)).toBe(false);
     expect(vfs.text(`${OUT}/index.html`)).toContain('../player/media/reading-head-owyn-b17.js');
     expect(vfs.text(`${OUT}/index.html`)).toContain('c.video = "../player/" + c.video');
-  }, 30_000);
+  });
 
   it('--measure keeps both faces at rest for eyes.py, and draws no pictures', async () => {
     await run('--heads', 'b16,b17', '--measure');

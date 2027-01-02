@@ -11,7 +11,7 @@ const bald = image(S, S, () => 180);
 /** strands over everything below row 40 */
 const beard = image(S, S, (x, y) => (y < 40 ? 180 : 40 + 60 * ((x % 4) < 2 ? 1 : 0)));
 
-describe('beard close-up', { timeout: 60_000 }, () => {
+describe('beard close-up', () => {
   it('reports coverage, relief, coherence and the shadow beside the beard', () => {
     const out = closeUp({ a: beard, b: bald, mmPx: 0.25 });
     expect(out.coverage).toBeGreaterThan(0.9);
@@ -38,7 +38,7 @@ describe('beard close-up', { timeout: 60_000 }, () => {
   });
 });
 
-describe('chin from the front', { timeout: 60_000 }, () => {
+describe('chin from the front', () => {
   const lm = () => {
     const l: Array<number[] | null> = new Array(478).fill(null);
     l[17] = [80, 40];
@@ -55,7 +55,7 @@ describe('chin from the front', { timeout: 60_000 }, () => {
   });
 });
 
-describe('chin silhouette', { timeout: 60_000 }, () => {
+describe('chin silhouette', () => {
   // background 0, a round head of 100 grey, and a beard adding a fuzz ring below it
   const disc = (r: (a: number) => number) => image(200, 200, (x, y) => (Math.hypot(x - 100, y - 90) <= r(Math.atan2(y - 90, x - 100)) ? 100 : 0));
   const head = disc(() => 60);

@@ -66,7 +66,7 @@ describe('lip landmarks', () => {
   });
 });
 
-describe('pulls.ts', { timeout: 60_000 }, () => {
+describe('pulls.ts', () => {
   const load = (args: string[]) => run(() => import('./pulls.ts'), args, 'pulls.ts');
 
   it('tabulates each pulled key and what a smile does at the corner', async () => {
@@ -115,5 +115,5 @@ describe('shapes.ts', () => {
     expect(+rows.jawOpen!.teeth!).toBeGreaterThan(5);
     expect(rows.jawOpen!.tongueT).toMatch(/^-?[\d.]+$/);
     expect(out()).toContain('corner vertices');
-  }, 60_000);
+  });
 });

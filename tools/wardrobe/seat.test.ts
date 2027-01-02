@@ -34,7 +34,7 @@ test('sat down, the hems go with the thighs and nothing tears', async () => {
   // nothing hangs further than a cushion's depth below the hip joints (the seat is about 85 below them)
   for (const [name, y] of Object.entries(low)) expect(y, `${name} through the seat`).toBeGreaterThan(HIP - 220);
   expect(Object.keys(low).length).toBeGreaterThan(0);
-}, 120_000);
+});
 
 test('sat down, nothing on his legs tears at hip or knee', async () => {
   const f = await fit(), j = f.legs.joints;
@@ -76,4 +76,4 @@ test('sat down, nothing on his legs tears at hip or knee', async () => {
       for (const [b, w] of seatWeights(q[0], q[1], own, thighs, () => false)) sum.addScaledVector(moves[b]!(v.set(...q)), w);
       expect(sum.y, 'skirt below the seat').toBeGreaterThan(HIP - 230);
     }
-}, 120_000);
+});

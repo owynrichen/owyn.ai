@@ -103,7 +103,7 @@ describe('response model', () => {
   });
 });
 
-describe('fit', { timeout: 120_000 }, () => {
+describe('fit', () => {
   it('moves the table towards his mouth, within its limits', () => {
     const r = loadReading();
     const m = loadResponse('response-b11');

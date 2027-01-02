@@ -81,8 +81,6 @@ function lies(side: 'L' | 'R', on: 'props' | RegExp) {
 describe('scene poses through time', { timeout: 240_000 }, () => {
   it.each(Object.keys(POSE_DEFS))('%s', async (scene) => {
     await s.set(scene);
-    // (the props' own models)
-    await new Promise((r) => setTimeout(r, 1000));
     const paths: Record<string, V[]> = {};
     const follow = () => { for (const j of ['handL', 'handR', 'forearmL', 'forearmR']) (paths[j] ??= []).push(s.joint(j)); };
     s.rest(0);

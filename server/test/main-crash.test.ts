@@ -191,7 +191,7 @@ describe('memory held for one visitor', () => {
     const c = await s.session();
     c.ws.pause();
     c.send({ type: 'text.input', text: 'hi' });
-    await until(async () => (await s.metrics()).includes('owyn_rejections_total{reason="slow_reader"} 1'), 5000);
+    await until(async () => (await s.metrics()).includes('owyn_rejections_total{reason="slow_reader"} 1'));
     await until(async () => (await s.metrics()).includes('owyn_sessions_active 0'));
     expect(sent).toBeLessThan(64);
   });
@@ -348,5 +348,5 @@ describe('fuzz', () => {
     const paths = Array.from({ length: 100 }, () => '/' + bytes(int(12)).toString('latin1').replace(/[\s\0-\x20]/g, '%'));
     await Promise.all(paths.map((p) => rawHttp(Buffer.from(`GET ${p} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`, 'latin1'))));
     await healthy();
-  }, 60_000);
+  });
 });

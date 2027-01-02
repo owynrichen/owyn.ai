@@ -35,7 +35,7 @@ it('without the limit, onnxruntime fails as it did on the iPhone', async () => {
   await expect(yunet()).rejects.toThrow('no available backend found. ERR: [wasm] RangeError: Out of memory');
 });
 
-it('with it, four instances fit, and the largest picture is well within one', { timeout: 60_000 }, async () => {
+it('with it, four instances fit, and the largest picture is well within one', async () => {
   capSharedMemory();
   const run = await yunet();
   for (let i = 0; i < 3; i++) await yunet();

@@ -26,9 +26,15 @@ repo.
 
 Session timeout tests advance fake timers while keeping socket I/O real, and synchronize on replies or received frames.
 The feed, page and robots parser pathological-input checks measure worker CPU rather than elapsed wall time, with a separate wall timeout.
-The overlay, long-hair, pull-fitting and shared face-search tests use explicit 30-second limits for their multi-frame or iterative work under
-coverage. The VAD evaluation allows 240 seconds for its full six-scene settings sweep; other tests retain the default
-timeout unless they already have a specific limit.
+### Timing on a busy machine
+
+The tests must pass on a machine that other work is using.
+
+- **Wait for a condition, never for a time:** `vi.waitFor`, `until`/`next` (`server/test/harness`), Playwright's waits,
+  or the promise of the load itself. A sleep is only right before checking that something did *not* happen.
+- **Limits only catch hangs:** 120 s per test and hook, and 30 s for `vi.waitFor` (`tools/test/setup.ts`; its own
+  default is 1 s), `expect.poll` and the server harness. Don't add a tighter one. Only the heaviest suites set longer.
+- **Workers follow the load:** `vitest.config.ts` starts one per free core (1-minute load average), never fewer than two.
 
 The 3D, camera and scene-editor suites run real three.js in Node on a synthetic head (`src/test/synth-head.ts`; no
 photos or scan). Only what needs a GPU or browser is stood in for (`src/test/fake-webgl.ts`: renderer, PMREM, canvas
@@ -67,14 +73,14 @@ to the figures. Shader code is checked for what it injects, not for what it draw
 ## Browser smoke tests
 
 `npm run test:browser` starts the Vite client and a mock session server (`e2e/mock-server.ts`), and drives headless
-Chrome (software GL; `CHROME_PATH` overrides the installed Chrome) through `e2e/client.e2e.ts`: the head loads in clay,
+Chrome (software GL, a fake audio device; `OWYN_CHROME` overrides the installed Chrome) through `e2e/client.e2e.ts`: the head loads in clay,
 the panel and Settings open, a typed turn shows captions and moves the mouth, the scene editor opens, and nothing logs
 a console error. `e2e/vision.e2e.ts` runs the real face-covering models on a generated face: the face is gone, the bytes shown are the bytes approved, nothing goes to another
 site, and each missing model means no picture.
 `e2e/commands.e2e.ts` says "turn on your camera" to the real server with fake models, taps "Allow camera", then turns
 it off by words; it also asks for the hangar and the suit and checks what the page reports. `e2e/look.e2e.ts` goes from "What do you see?" to the answer: the real page, face
 covering and server with fake models (`server/test/harness`), and a camera that shows the generated face. The picture that arrives is the one shown, with the face covered. Its page draws no 3D: software
-WebGL would keep the detectors waiting. Ports 8300 (`OWYN_E2E_PORT`) and the next two. The CI `browser` job runs it; `image` waits for it.
+WebGL would keep the detectors waiting. Each file's Vite server takes a free port (`e2e/harness.ts`), so checkouts can run side by side. The CI `browser` job runs it; `image` waits for it.
 
 To add one, add an `it` to `e2e/client.e2e.ts`: `open(query)` waits for the head and the session. Script new server
 behaviour in the mock using `shared/protocol.ts` types, and use `?debug=1` hooks (`window.__owyn`, `window.__owynMouth`)

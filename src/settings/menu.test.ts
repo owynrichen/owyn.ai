@@ -137,12 +137,12 @@ describe('settings menu', () => {
     const copy = vi.fn(async () => {});
     make('?captions=1', { copy });
     q<HTMLButtonElement>('[data-act="copy"]').click();
-    await vi.waitFor(() => expect(status()).toBe('URL copied.'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(status()).toBe('URL copied.'));
     expect(copy).toHaveBeenCalledWith(`${location.origin}/?captions=1`);
     expect(q('#set-url').value).toBe(`${location.origin}/?captions=1`);
     copy.mockRejectedValueOnce(new Error('denied'));
     q<HTMLButtonElement>('[data-act="copy"]').click();
-    await vi.waitFor(() => expect(status()).toContain('Copy the URL'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(status()).toContain('Copy the URL'));
   });
 
   it('uses the clipboard by default', async () => {
@@ -150,13 +150,13 @@ describe('settings menu', () => {
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     make();
     q<HTMLButtonElement>('[data-act="copy"]').click();
-    await vi.waitFor(() => expect(writeText).toHaveBeenCalled(), { timeout: 10_000 });
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalled());
     vi.unstubAllGlobals();
   });
 
   it('fills a choices setting at runtime, escaping names and keeping an unlisted value', async () => {
     const { s } = make('?head=mine', { choices: async () => [{ value: 'a', label: '<A & "B">' }] });
-    await vi.waitFor(() => expect(ctl('head').textContent).toContain('<A & "B">'), { timeout: 10_000 });
+    await vi.waitFor(() => expect(ctl('head').textContent).toContain('<A & "B">'));
     expect(ctl('head').value).toBe('mine');
     s.set('head', 'a');
     expect(ctl('head').value).toBe('a');

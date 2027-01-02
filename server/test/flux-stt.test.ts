@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { WorkersAIFluxSTT } from '../src/engines/workers-ai-flux-stt.ts';
 import type { SttTurnEvent } from '../src/engines/types.ts';
@@ -23,7 +23,12 @@ async function fake(onForce: (ws: WebSocket) => void) {
   return { stt, conn };
 }
 const msg = (ws: WebSocket, event: string, transcript = '') => ws.send(JSON.stringify({ type: 'TurnInfo', event, transcript }));
-const tick = () => new Promise((r) => setTimeout(r, 30));
+/** once the client has read everything sent so far: it answers a ping in turn, after its own earlier messages */
+const roundTrip = (ws: WebSocket) =>
+  new Promise((r) => {
+    ws.once('pong', r);
+    ws.ping();
+  });
 
 describe('WorkersAIFluxSTT', () => {
   it('hands-free: Flux ends the turn, eager events pass through', async () => {
@@ -34,7 +39,7 @@ describe('WorkersAIFluxSTT', () => {
     const ws = await conn;
     msg(ws, 'EagerEndOfTurn', 'Hey Owyn');
     msg(ws, 'EndOfTurn', 'Hey Owyn');
-    await tick();
+    await roundTrip(ws);
     expect(events).toEqual([
       { type: 'eager', transcript: 'Hey Owyn' },
       { type: 'end', transcript: 'Hey Owyn', forced: false },
@@ -51,10 +56,10 @@ describe('WorkersAIFluxSTT', () => {
     msg(ws, 'EndOfTurn', 'Hey Owyn');
     msg(ws, 'StartOfTurn');
     msg(ws, 'Update', 'tell me');
-    await tick();
+    await roundTrip(ws);
     expect(events).toEqual([]);
     s.forceEnd();
-    await tick();
+    await vi.waitFor(() => expect(events).toHaveLength(1));
     expect(events).toEqual([{ type: 'end', transcript: 'Hey Owyn tell me about your plane', forced: true }]);
   });
 
@@ -66,10 +71,10 @@ describe('WorkersAIFluxSTT', () => {
     s.push(Buffer.alloc(640));
     const ws = await conn;
     msg(ws, 'EndOfTurn', 'Hey Owyn, how are you?');
-    await tick();
+    await roundTrip(ws);
     s.forceEnd();
     expect(events).toEqual([{ type: 'end', transcript: 'Hey Owyn, how are you?', forced: true }]);
-    await tick();
+    await roundTrip(ws);
     expect(forced).toBe(false);
   });
 
@@ -82,7 +87,7 @@ describe('WorkersAIFluxSTT', () => {
     msg(ws, 'Update', 'so far');
     ws.send(JSON.stringify({ type: 'Error', description: 'bad audio' }));
     ws.close();
-    await tick();
+    await vi.waitFor(() => expect(events).toHaveLength(1));
     expect(events).toEqual([{ type: 'error', transcript: 'so far', error: 'bad audio' }]);
   });
 
@@ -91,12 +96,12 @@ describe('WorkersAIFluxSTT', () => {
     const events: SttTurnEvent[] = [];
     stt.open(16000, (e) => events.push(e));
     (await conn).close();
-    await tick();
+    await vi.waitFor(() => expect(events).toHaveLength(1));
     expect(events).toMatchObject([{ type: 'error', error: 'flux closed before end of turn' }]);
     wss!.options.verifyClient = (_info: unknown, done: (ok: boolean, code: number) => void) => done(false, 401);
     events.length = 0;
     stt.open(16000, (e) => events.push(e));
-    await tick();
+    await vi.waitFor(() => expect(events).toHaveLength(1));
     expect(events).toMatchObject([{ type: 'error', error: expect.stringContaining('401') }]);
   });
 
@@ -108,7 +113,7 @@ describe('WorkersAIFluxSTT', () => {
     s.push(Buffer.alloc(640));
     s.forceEnd();
     await conn;
-    await tick();
+    await vi.waitFor(() => expect(events).toHaveLength(1));
     expect(events).toEqual([{ type: 'end', transcript: 'quick one', forced: true }]);
   });
 
@@ -118,7 +123,7 @@ describe('WorkersAIFluxSTT', () => {
     const s = stt.open(16000, (e) => events.push(e), { hold: true });
     const ws = await conn;
     msg(ws, 'EndOfTurn', 'all of it');
-    await tick();
+    await roundTrip(ws);
     s.forceEnd();
     s.push(Buffer.alloc(2));
     expect(events).toEqual([{ type: 'end', transcript: 'all of it', forced: true }]);
@@ -130,7 +135,7 @@ describe('WorkersAIFluxSTT', () => {
     const s = stt.open(16000, (e) => events.push(e));
     const ws = await conn;
     const got = new Promise((r) => ws.on('message', (d) => r(String(d))));
-    await tick();
+    await vi.waitFor(() => expect(s.connected).toBe(true));
     expect(s.connected).toBe(true);
     s.close();
     s.close();
@@ -146,7 +151,7 @@ describe('WorkersAIFluxSTT', () => {
     const ws = await conn;
     for (const m of ['null', '5', 'junk', '{"event":"Update","transcript":5}']) ws.send(m);
     msg(ws, 'EndOfTurn', 'hi');
-    await tick();
+    await roundTrip(ws);
     expect(events).toEqual([{ type: 'end', transcript: 'hi', forced: false }]);
   });
 

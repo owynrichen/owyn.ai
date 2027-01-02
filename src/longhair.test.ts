@@ -174,7 +174,7 @@ describe('long hair by voice', () => {
     const scalp = root.getObjectByName('hair') as THREE.Mesh;
     let frame = 0, ready = () => {};
     const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
-    const until = (ok: () => boolean) => vi.waitFor(() => (draw(), expect(ok()).toBe(true)), { timeout: 20_000, interval: 1 });
+    const until = (ok: () => boolean) => vi.waitFor(() => (draw(), expect(ok()).toBe(true)), { interval: 1 });
     const build = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
     hair.onNew(build);
     setHairLook(look({ hairTop: 1, hairSides: 1, hairBack: 1 }));
@@ -216,7 +216,7 @@ describe('another quality tier under long hair', () => {
     const scalp = root.getObjectByName('hair') as THREE.Mesh;
     let frame = 0, ready = () => {};
     const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
-    const until = (ok: () => boolean) => vi.waitFor(() => (draw(), expect(ok()).toBe(true)), { timeout: 20_000, interval: 1 });
+    const until = (ok: () => boolean) => vi.waitFor(() => (draw(), expect(ok()).toBe(true)), { interval: 1 });
     const build = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
     hair.onNew(build);
     const shown = () => head.children.filter((o) => o.name === 'long-hair' && o.visible).map((o) => ((o as THREE.Mesh).material as THREE.Material).userData.longHair.cards as boolean);

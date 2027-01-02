@@ -15,7 +15,7 @@ beforeAll(async () => {
     if (file.includes('beret')) return new Response('<html>', { headers: { 'content-type': 'text/html' } });
     return new Response(new Uint8Array(readFileSync(file)), { headers: { 'content-type': 'model/gltf-binary' } });
   });
-}, 60_000);
+});
 
 describe('wear', () => {
   test('garments load only with a body; a piece that fails is left out', async () => {

@@ -141,7 +141,7 @@ describe('fetch_page', () => {
     robotsAllows(parseRobots(`User-agent: *\nDisallow: /${'*a'.repeat(30_000)}b`), `/${'a'.repeat(2000)}`);
     const cpu = process.threadCpuUsage(started);
     expect((cpu.user + cpu.system) / 1000).toBeLessThan(5000);
-  }, 20_000); // pathological inputs under coverage; CPU limit above still detects expensive parsing
+  });
 
   it('bounds the robots.txt patterns a site can make it match', () => {
     const long = 'a'.repeat(ROBOTS_LIMITS.patternChars);

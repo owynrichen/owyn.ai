@@ -1,22 +1,18 @@
 // The real detectors in headless Chrome, on the generated self-test face (public/vision/NOTICE.txt): the covered picture
 // hides it, the bytes shown are the bytes approved, and a missing model means no picture.
-import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type Page } from 'playwright-core';
-import { createServer, type ViteDevServer } from 'vite';
+import type { Browser, Page } from 'playwright-core';
+import type { ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { jpegProblem } from '../server/src/vision/jpeg.ts';
-import { findChrome } from '../tools/lipsync/audio.ts';
+import { launch, serve } from './harness.ts';
 
-const PORT = Number(process.env.OWYN_E2E_PORT ?? 8300) + 1;
 let vite: ViteDevServer;
 let browser: Browser;
 let base: string;
 
 beforeAll(async () => {
-  vite = await createServer({ root: fileURLToPath(new URL('..', import.meta.url)), logLevel: 'silent', server: { port: PORT, host: '127.0.0.1' } });
-  await vite.listen();
-  base = vite.resolvedUrls!.local[0]!;
-  browser = await chromium.launch({ executablePath: findChrome(), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  ({ vite, base } = await serve());
+  browser = await launch();
 });
 afterAll(async () => {
   await browser?.close();
@@ -39,7 +35,7 @@ async function open(): Promise<{ page: Page; requests: string[] }> {
     // in front of a plain wall
     g.fillStyle = '#89a'; g.fillRect(0, 0, 1280, 720);
     g.drawImage(face, 400, 100, 480, 360);
-    Object.assign(window, { frame: c, cover: new FaceCover({ enabled: true, timeoutMs: 30000 }) });
+    Object.assign(window, { frame: c, cover: new FaceCover({ enabled: true, timeoutMs: 120000 }) });
   })()`);
   return { page, requests };
 }

@@ -5,8 +5,9 @@ export default defineConfig({
   test: {
     root: new URL('..', import.meta.url).pathname,
     include: ['e2e/**/*.e2e.ts'],
-    testTimeout: 120_000,
-    hookTimeout: 120_000,
+    // a guard against hangs, not a speed check: software GL on a busy machine is many times slower
+    testTimeout: 400_000,
+    hookTimeout: 300_000,
     fileParallelism: false,
   },
 });
