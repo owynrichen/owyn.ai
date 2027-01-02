@@ -24,7 +24,7 @@ date.
 | [style-shaders.md](style-shaders.md) | Painterly and other styles over the picture: what is built, catalogue, post stack, tiers, voice, phases | 2026-12-31 |
 | [performance.md](performance.md) | Frame time, CPU, memory and start per tier and renderer: how to measure (`npm run perf`), budgets, what is left, the phone readout | 2027-01-01 |
 | [settings.md](settings.md) | Every client setting and URL parameter (generated) | 2027-01-01 |
-| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2027-01-01 |
+| [security.md](security.md) | Threat model, spend cap, limits, moderation, camera privacy, supply chain, review findings, key rotation, monthly checklist | 2027-01-02 |
 | [problem-reports.md](problem-reports.md) | "Report a problem": the form, by voice, what is sent and published, limits, the GitHub token, turning it on | 2027-01-01 |
 | [deploy.md](deploy.md) | Cluster topology, image, GitOps, secrets, SearXNG, edge caching, turning vision off | 2027-01-01 |
 | [testing.md](testing.md) | Test suites, coverage and its floor, CI | 2027-01-01 |

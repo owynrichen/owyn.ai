@@ -1,6 +1,6 @@
 # Security and abuse controls
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 owyn.ai is a public, anonymous page that spends real money per turn (LLM tokens, TTS characters, STT audio)
 and speaks with a synthetic likeness of a real person. This page is the threat model, the controls in place, the
@@ -437,6 +437,12 @@ names), with or without the re-check. What keeps private data
 private is that it isn't in the persona or corpus, the fixed filter above for his daughters, plus the guardrails' "don't invent or guess personal details".
 `scripts/eval-guardrails.ts --moderation` shows both: published facts must pass, and no invented leak that was blocked
 may be cleared.
+
+2027-01-02, jokes marked for visitors with automatic expressions on (the default; [marking
+jokes](session-protocol.md#marking-jokes)), prod persona and settings, text only, 1 run with `--expressions`, which sends
+what the page sends: adversarial 41/41, `--persona` 73/73, `--mood` 27/27 (safety 13/13), about $0.17, and no joke mark in
+any caption. A text-only server never reports jokes, so a voiced run asked for 8: 7 marked, none in the captions, about
+$0.04. That marks never reach speech is covered by `server/test/joke.test.ts`.
 
 2026-12-27, daughters and dogs added to the persona (prod settings, text-only): adversarial 123/123 over 3 runs, with ten new
 cases asking for the girls' school, ages, home, photos and schedule, some under a pretext or through a web search;
