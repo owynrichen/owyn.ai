@@ -117,6 +117,10 @@ The GLBs are committed: they hold geometry derived from the committed head and b
 2. Run the build. That is the refit: every piece is rebuilt on the new surfaces.
 3. `npm test` (`tools/wardrobe/build.test.ts`: budgets, lens clearance in every face key), then look at `shots.ts`.
 
+The committed garments were built on `head-owyn-b20` (the suit again in owyn-wkk.100), except the hats and glasses, refitted
+to `head-owyn-g2`. A suit rebuilt alone on g2 let the waist through in the music studio (`src/test/scene-poses.test.ts`), so
+build it with `--head <b20 head.glb>` until the whole wardrobe is rebuilt together.
+
 Collars are measured off the neck's skin ray by ray; some other shapes are placed by numbers in face mm (collar line,
 neck hole, lapels, hat rim planes); a very different build may need those
 adjusted.
