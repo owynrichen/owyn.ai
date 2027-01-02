@@ -4,13 +4,13 @@ Last reviewed: 2027-01-02
 
 How Owyn's photos become the `.glb` head the client lip-syncs (Phase 3 in `docs/PLAN.md`).
 
-<!-- live-head -->Live head: `head-owyn-g2` (sha256 `92e3bf1c658a`, since 2027-01-02), as `public/models/head.glb`.<!-- /live-head -->
+<!-- live-head -->Live head: `head-owyn-g3` (sha256 `a1dc48feeb58`, since 2027-01-02), as `public/models/head.glb`.<!-- /live-head -->
 Only `npm run head:publish` changes it ([publish checklist](realism-loop.md#publish-checklist)), which also renders the
 icons and link picture from it ([Icons and link previews](../architecture/client.md#icons-and-link-previews)).
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips), b19 (= b18 with all four options + mouth and bridge of the nose) and b20 (= b19 + keys that reach further) followed; g1 and g1-full (= b20 in the shape of the GNM fit) were candidates, and g2 (= g1-full tidied) is the live head; g3 (= g2 with jaw, squint and mouth corner keys repaired) is waiting. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips), b19 (= b18 with all four options + mouth and bridge of the nose) and b20 (= b19 + keys that reach further) followed; g1 and g1-full (= b20 in the shape of the GNM fit) were candidates, g2 (= g1-full tidied) followed, and g3 (= g2 with jaw, squint and mouth corner keys repaired) is the live head. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -365,7 +365,7 @@ Before/after close-ups on clay skin: share `review/teeth-tongue/`.
 
 ## head-owyn-g3: what the debug presets showed (2027-01-02)
 
-Candidate, not live (owyn-9ah.190). The face at rest, the skin, and so glasses and hats, are g2's; only keys change (`tools/gnm/ease.py`). Owyn's notes on his
+Live since 2027-01-02 (owyn-9ah.190, approved on owyn-9ah.203). The face at rest, the skin, and so glasses and hats, are g2's; only keys change (`tools/gnm/ease.py`). Owyn's notes on his
 [debug presets](mirror-capture.md#debug-presets-from-the-take), each measured on his depth take first:
 
 | He said | What it was | g2 | g3 |
@@ -381,13 +381,13 @@ Candidate, not live (owyn-9ah.190). The face at rest, the skin, and so glasses a
 - **Left over:** a smile with the jaw open, and the widest grin, still turn 5 and 7 small triangles at the corners (g2: 6 and 12). The jaw key does that, and it is the lip-sync's, so it stays.
 - **Squint, the price:** at his hardest squint his lids come 5.9 mm together, g2's 5.4 and g3's 4.1. `SQUINT_MID` in `ease.py` (0.76) sets it: higher is closer to him and nearer to shutting in the middle. Owyn is asked.
 - **States view** (clay, beside g2 and him): about even. The widest grin (`mouthSmile`, not the preset) widens the mouth by 7.2-7.7 mm, g2's by 8.0-9.8, his by 12-16; partly because the match picked a shut jaw for g3.
-- **Checks:** 52 of 54. `skin.periocular.outlier` reads 0.084 (limit 0.05, g2 0.034) and blocks: mesh at rest, skin and normal map are bit for bit g2's, so the measure jumped (owyn-9ah.202), and going live needs Owyn's
-  waiver. `hair.scalpGap` fails as on g2. Lip-sync as g2 (closures 100 %, f/v 95.5 %, ch/sh 100 %, asymmetry 2.7 %). 99 keys, 4.53 MB, sha256 `a1dc48feeb58`. Review: owyn-9ah.203, `review/head-owyn-g3/`.
+- **Checks:** 52 of 54. `skin.periocular.outlier` reads 0.084 (limit 0.05, g2 0.034) and blocks: mesh at rest, skin and normal map are bit for bit g2's, so the measure jumped (owyn-9ah.202), and Owyn
+  accepted it. `hair.scalpGap` fails as on g2. Lip-sync as g2 (closures 100 %, f/v 95.5 %, ch/sh 100 %, asymmetry 2.7 %). 99 keys, 4.53 MB, sha256 `a1dc48feeb58`. Review: owyn-9ah.203, `review/head-owyn-g3/`.
 - **Build** (`S` = the share): `tidyskin.py`'s images copied from `source/head-owyn-g2/`, `ease.py $S`, then as g2 with `ASSET` head-owyn-g3 and `WRAP` its wrap.npz, and the same texture step.
 
 ## head-owyn-g2: g1-full tidied (2027-01-01)
 
-Live since 2027-01-02 (owyn-9ah.187, approved on owyn-9ah.189). Owyn took g1-full as the base and listed what was still off; each point was measured on his photos, videos and the phone capture first, then changed in
+Live on 2027-01-02, until g3 (owyn-9ah.187, approved on owyn-9ah.189). Owyn took g1-full as the base and listed what was still off; each point was measured on his photos, videos and the phone capture first, then changed in
 `tools/gnm/tidy.py` (shape, keys, beard map) and `tools/gnm/tidyskin.py` (skin).
 
 | He said | What it was | g1-full | g2 |
