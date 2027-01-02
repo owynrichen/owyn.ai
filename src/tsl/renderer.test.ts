@@ -51,6 +51,14 @@ describe('TwinRenderer', () => {
     expect(gone).toHaveBeenCalledTimes(2);
   });
 
+  it('builds ahead for the lights as they are now, not as the last frame had them', async () => {
+    const calls = (r.info as Any).calls;
+    const build = vi.spyOn(proto, 'compileAsync').mockResolvedValue(undefined);
+    await r.compileAsync(new THREE.Scene(), null as never);
+    expect(build).toHaveBeenCalled();
+    expect((r.info as Any).calls).toBe(calls + 1);
+  });
+
   it('leaves alone what needs no twin', () => {
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
     expect(draw(mesh).material).toBe(mesh.material);

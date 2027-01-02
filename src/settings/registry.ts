@@ -254,7 +254,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // debug
   { key: 'debug', url: ['debug'], group: 'debug', type: 'bool', default: false, label: 'Debug overlay', help: 'State, FPS, VAD, latency, lip plot; also shows every setting.', apply: 'reload' },
-  { key: 'perf', url: ['perf'], group: 'debug', type: 'bool', default: false, label: 'Performance readout', help: 'Frame times, draws and the quality tier in a corner, with buttons that copy them or put them in a report: for checking on a phone.', apply: 'live' },
+  { key: 'perf', url: ['perf'], group: 'debug', type: 'bool', default: false, label: 'Performance readout', help: 'Frame times, draws, the quality tier and why it is that one in a corner, with buttons that copy them or put them in a report: for checking on a phone.', apply: 'live' },
   { key: 'camdebug', url: ['camdebug'], group: 'debug', type: 'bool', default: null, label: 'Camera debug window', help: 'Auto: on with the debug overlay.', apply: 'live' },
   { key: 'expr', url: ['expr'], group: 'debug', type: 'string', default: null, pattern: /^[a-z]+(:[0-9]+(\.[0-9]+)?)?$/i, label: 'Expression', help: 'Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once.', apply: 'live', debugOnly: true },
   { key: 'scenedebug', url: ['scenedebug'], group: 'debug', type: 'bool', default: false, label: 'Scene editor', help: 'Lighting and scene debug editor.', apply: 'live' },

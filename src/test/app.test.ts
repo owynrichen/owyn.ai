@@ -46,7 +46,7 @@ vi.mock('../avatar', () => ({
       setState: vi.fn(), setOrbit: vi.fn(), setSpin: vi.fn(), setParallax: vi.fn(), setWear: vi.fn(), setLayers: vi.fn(), loadHead: vi.fn(async () => {}), viewDebug: vi.fn(() => ({ orbit: false })),
       addOverlay: vi.fn(), debugEyes: vi.fn(() => ({ eyes: [], lens: {} })), tier: vi.fn(() => 'high'), lookAt: vi.fn(), dragging: vi.fn(() => false),
       screenToWorld: vi.fn((x: number, y: number) => ({ x, y, z: 0 })), rig: vi.fn(() => ({})), setVisemes: vi.fn(), setProsody: vi.fn(), setSpeech: vi.fn(), setDrunk: vi.fn(), setFraming: vi.fn(), setAnimation: vi.fn(), setStance: vi.fn(), setCloth: vi.fn(), cloths: vi.fn(() => []), setScreenHeight: vi.fn(), bow: vi.fn(), gestures: { say: vi.fn(), newTurn: vi.fn() },
-      mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
+      mouthDebug: vi.fn(() => ({})), stats: vi.fn(() => ({ fps: 60, drawCalls: 1, triangles: 2, pixelRatio: 1, tiers: ['0.1 s mid: first choice'], shading: 'v2', head: 'glb', morphs: 3, camera: 'x' })),
       thinkPhase: vi.fn(() => null), greet: vi.fn(), setWaiting: vi.fn(), resetView: vi.fn(), envHost: vi.fn(() => ({})), sceneDebugHost: vi.fn(() => ({})),
       curtain: { cover: vi.fn(async (swap: () => unknown) => swap()) }, dressed: vi.fn(async () => {}), preloadWear: vi.fn(async () => {}),
       mirror: { on: false, feed: vi.fn() }, facePulls: {}, setPose: vi.fn(), eyesInPage: vi.fn(() => ({ x: 100, y: 100 })),

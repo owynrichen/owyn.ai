@@ -3,7 +3,7 @@
 Last reviewed: 2027-01-01
 
 What the 3D page costs per quality tier and renderer, the budgets, how to measure, and what is left to do (owyn-9ah.149,
-round 2: .180-.184). Everything done so far for speed, memory, download and smoothness is in
+round 2: .180-.184; round 3: .191, .181). Everything done so far for speed, memory, download and smoothness is in
 [History, step by step](#history-step-by-step).
 
 ## Measuring
@@ -89,8 +89,8 @@ Tried on desktop WebGL high, long hair with a full beard (62 ms); none shipped, 
 | not lighting the ribbons' empty margin (`discard`) | 62, no gain |
 
 This first round read it as vertex work and lighting in equal parts; the second round below found large screens are mostly limited by filling pixels. Shells are not drawn on heads with strands. Phones on the mid tier
-draw it in 13-14 ms, inside the budget; a large screen relies on the frame-time guard, which steps down to mid (40 ms)
-and low (22 ms). For the painted styles, the oil filter already works at a reduced size (three quarters, at most 1.1
+draw it in 13-14 ms, inside the budget; a large screen relies on the lower resolution (below) and the frame-time guard, which
+steps down to mid, and to low only under 27 fps. For the painted styles, the oil filter already works at a reduced size (three quarters, at most 1.1
 million pixels); the mid tier's smaller filter on the high tier saves 2-3 ms of 48 and moves 1-2 % of pixels by more than 8.
 
 ### Options that keep the strands (owyn-9ah.181, second round)
@@ -102,9 +102,9 @@ times have the frame rate capped to the display (uncapped they were too uneven t
 | Change | WebGPU phone / desktop, ms | WebGL phone / desktop, ms | Changed | Verdict |
 | --- | --- | --- | --- | --- |
 | today | 25 / 68 | 23 / 64 | | |
-| A. no edge smoothing (MSAA off) | 18 / 51 | 15 / 53 | 0.8 / 0.4 % | stair steps on collar, ears and lips; every look. Owyn to decide |
-| B. pixel ratio 2 → 1.5 (phone 1.5 → 1.25) | 21 / 49 | 18 / 43 | 2.5 / 7 % | softer picture. Owyn to decide |
-| C. 25 % fewer long strands, wider | 23 / 63 | 20 / 55 | 3.6 / 7.5 % | small gain. Owyn to decide |
+| A. no edge smoothing (MSAA off) | 18 / 51 | 15 / 53 | 0.8 / 0.4 % | stair steps on collar, ears and lips; every look. Not chosen |
+| B. pixel ratio 2 → 1.5 (phone 1.5 → 1.25) | 21 / 49 | 18 / 43 | 2.5 / 7 % | softer picture. **Shipped** ([step 22](#22-round-3-why-the-tier-was-low-lower-resolution-with-long-hair)) |
+| C. 25 % fewer long strands, wider | 23 / 63 | 20 / 55 | 3.6 / 7.5 % | small gain. Not chosen |
 | alpha-to-coverage instead of blending | not compared | 2-19 % faster (busier Mac) | 20 / 13 % | beard turns lighter and rougher: rejected |
 | depth pre-pass of the strands' cores | not timed | not timed | 35 % (WebGL desktop) | grainy hair: rejected |
 | skip the second environment lookup (strands are fully rough, so it returns the same) | no gain, slower uncapped | 3 % faster on desktop | 0 | pixel-identical but within noise: not shipped |
@@ -112,7 +112,7 @@ times have the frame rate capped to the display (uncapped they were too uneven t
 | no specular on strands (ceiling for cheaper shading) | not timed | not timed | 1 % | not pursued |
 | three quarters of the segments | not compared | 24 → 24 / 78 → 74 (busier Mac) | not compared | curls depend on them, little to gain: not pursued |
 
-The A, B and C stills and clips are on the review bead owyn-9ah.188; nothing ships until he chooses. Hiding the long
+The A, B and C stills and clips are on the review bead owyn-9ah.188; he chose B. Hiding the long
 hair altogether takes desktop WebGL from about 76 to 37 ms, so that is the most any long-hair change could save there.
 Not prototyped: drawing the hair alone at a lower resolution and compositing it, shells or cards for the inner volume,
 and culling strands in a WebGPU compute pass.
@@ -121,28 +121,47 @@ and culling strands in a WebGPU compute pass.
 
 | Cost | Where it goes | Bead |
 | --- | --- | --- |
-| Long hair with a full beard, and the royal wig: 40-80 ms a frame on a large screen | mostly filling pixels on large screens; options waiting for Owyn | owyn-9ah.181, .188 |
+| Long hair with a full beard, and the royal wig: 40-80 ms a frame on a large screen | mostly filling pixels on large screens; lower resolution shipped for his own long hair, not for wigs | owyn-9ah.181 |
 | Painted styles on large screens: 25 ms (55 in the royal scene) | the oil filter (9 ms) over a scene that is slow by itself | owyn-9ah.182 |
 
 ## On a phone
 
 `?perf=1` (also settings, "Performance readout") shows frames per second, frame time (mean, 95th percentile, worst) over
-the last ten seconds, draws, the renderer and tier, when he was first drawn, and the device, with a **Copy** button and,
+the last ten seconds, draws, the renderer and tier, when he was first drawn, the last frames over 100 ms with when they were,
+why the tier is what it is, and the device, with a **Copy** button and,
 where [problem reports](problem-reports.md) are offered, a **Send** button that puts the numbers in the report form to
 read and post. The readout itself sends nothing.
+
+The tier's history is one line for the first choice and one for each change since (`TierLog` in `src/tier-guard.ts`), times in
+seconds since the page opened, e.g.:
+
+```text
+long frames: 447 ms at 19.8 s
+tier:
+0.9 s mid: first choice, touch, dpr 1.5 of 3
+21.7 s long hair on
+57.1 s mid -> low: 26 fps, 37.0/39.0/44.0 ms; long hair, bust, idle
+62.9 s low -> mid: the hair is short again; short hair, bust, idle
+guard: 37 fps, 16.0/31.0/34.0 ms
+```
+
+The three times are the gaps between frames at the 5th, 50th and 95th percentile of the 3 s judged. All three near 33 ms
+point to a capped rate (Low Power Mode, which a page can't ask about) rather than a slow picture. Time the page was hidden is
+listed too. iOS doesn't say how much memory there is, and the page doesn't use it: the first choice goes by the touch screen alone.
 
 | Device | Build | fps | frame, ms (mean / p95 / worst) | tier | head drawn |
 | --- | --- | --- | --- | --- | --- |
 | iPhone 17 Pro Max, iOS Safari 27, WebGPU, study (issue #11) | 4019b4c | 52 | 19.3 / 17.0 / 636, 4 over 50 | low (auto), every extra off, cloth off | 2.2 s |
 | the same, default room, T-shirt (issue #12) | 4019b4c | 60 | 16.7 / 17.0 / 50, none over 50 | mid (auto), dpr 1.5; the report's details said low | |
+| the same, after growing his hair twice by voice (issue #13) | b940a3e | 45 | 22.3 / 25.0 / 505, 2 over 50 | low (auto), every extra off, dpr 1.25 | 2.2 s |
 
-The two runs differ in when the guard stepped: the same tier is behind the readout and a report's details, each read
+The first two runs differ in when the guard stepped: the same tier is behind the readout and a report's details, each read
 at its own moment. The tier was the frame-time guard's doing, not the device's: it judged the first seconds, with the body, clothes and
 shaders still coming, stepped down, and never stepped back. Each step also rebuilt the shaders inside a frame, the likely
 636 ms. Reproduced in Chrome with the processor at a quarter and a sixth ("avg 4 fps: quality tier -> low"); the same
 runs now stay on mid with every extra. The guard now waits for a settled picture
-([client](client.md#skin-shading-and-lighting)) and builds the new shaders with the picture held. The re-check is on the
-review bead owyn-9ah.185.
+([client](client.md#skin-shading-and-lighting)) and builds the new shaders with the picture held. The re-check
+(issue #13) was low again, for another reason: [step 22](#22-round-3-why-the-tier-was-low-lower-resolution-with-long-hair).
 
 ## History, step by step
 
@@ -172,6 +191,7 @@ step, not one step with another.
 | 19 | 2026-12-31 | [WebGPU by default; no long frame when hair grows; fades wait](#19-webgpu-by-default-no-long-frame-when-hair-grows-fades-wait) | first hair growth 510 → 81 ms; half the graphics memory | [`9ec3f5c`](https://github.com/owynrichen/owyn.ai/commit/9ec3f5c), [`88d21c8`](https://github.com/owynrichen/owyn.ai/commit/88d21c8) | owyn-9ah.132, owyn-eb2, owyn-vqv, owyn-59p |
 | 20 | 2027-01-01 | [Measurement, budgets and the hair flow field](#20-measurement-budgets-and-the-hair-flow-field) | first drawn 7.0 → 4.3 s; frozen 5.0 → 2.3 s | [`4019b4c`](https://github.com/owynrichen/owyn.ai/commit/4019b4c) | owyn-9ah.149 |
 | 21 | 2027-01-01 | [Round 2: auto tier, less frozen start, less memory](#21-round-2-auto-tier-less-frozen-start-less-memory) | frozen 2.1-3.3 → 0.6-0.8 s (phone size, WebGPU) | [`05c0670`](https://github.com/owynrichen/owyn.ai/commit/05c0670) | owyn-9ah.180-.184 |
+| 22 | 2027-01-02 | [Round 3: why the tier was low; lower resolution with long hair](#22-round-3-why-the-tier-was-low-lower-resolution-with-long-hair) | page frozen at a tier step 410 → 124 ms (WebKit); long hair 16 → 12 ms (phone size), 103 → 53 (desktop) | this commit | owyn-9ah.191, .181, .188 |
 
 ### 1. Filler clips while he thinks
 
@@ -363,3 +383,44 @@ comparable with the step above.
 
 First drawn is unchanged within that noise (4 to 7 s). About half the WebGPU pipelines are still built synchronously
 (shadow, style and mipmap passes among them); none of them is now a long freeze.
+
+### 22. Round 3: why the tier was low; lower resolution with long hair
+
+**Why it was low (issue #13):** the hair, not the start. Owyn had said "grow your hair" twice. The readout's 20 draws and
+208,594 triangles are exactly the low tier with long hair (with short hair it is 19 and 184,594), and WebKit 27.2 on the Mac,
+at a size where the picture is as slow as on his phone, does the same: mid, hair grows, 40-42 fps, low, for good. His frames of
+25 ms are 40 fps, under the guard's 45. So the guard worked as written, and cost more than it gave: the strands turned into
+ribbons, every extra went, and the step itself froze the page (his 505 ms). Not seen by a log on his phone, so the readout now
+has one.
+
+**Changed:**
+- **Resolution** (Owyn's choice, owyn-9ah.188): with long hair the pixel ratio is at most 1.5 (1.25 on touch devices),
+  reached in steps of 1/8. It starts as the hair is asked for, before it grows, and only in a frame that is drawn, as a
+  canvas is blank from a new size on (the guard's own change of resolution had that flaw: he was gone while the shaders were built).
+- **Guard**: with long hair, low only under 27 fps; the tier comes back with short hair.
+- **"Capped" verdict**: only the same hair is compared. Long hair on low could be as slow as short hair before, and the guard took
+  that for a power saver, went back up and stopped watching (seen in WebKit).
+- **The step itself**: shaders were built ahead for the old lights, then all again in one frame (a stale key in three,
+  [client](client.md#webgpu-port-srctsl)); long hair for the new tier was grown in one frame, now a few ms a frame.
+- **Readout**: the tier's history and the long frames, above. It also counts freezes over a second, which it used to take for a hidden page.
+
+**Numbers:**
+
+| | before | after |
+| --- | --- | --- |
+| Long hair and full beard, phone size, mid: WebGPU / WebGL | 16.3 / 15.7 ms | 11.9 / 11.7 ms |
+| The same, desktop size, high: WebGPU / WebGL | 103 / 78 ms | 53 / 54 ms |
+| Its textures, desktop size, WebGPU | 302 MB | 230 MB |
+| A tier step with long hair, page frozen: WebKit / Chrome | 365-410 / 180-280 ms | 124 / 124 ms |
+| The same, picture held: WebKit / Chrome | 700-780 / 450-620 ms | 655-695 / 480-490 ms |
+| WebKit, 1000x1300, hair grown by voice | low 2-3 s later, ribbons at 1.25 | stays mid, strands at 1.25, 40 fps |
+
+Frame times are uncapped means, Chrome, the Mac busy (load 11-15) with other work on its graphics chip, so read them against each
+other only. Tier steps at loads from 5 to 33, the quieter runs of three; about 42 ms of each is the busy loop that made the page slow.
+On the busiest runs the 1000x1300 page also fell to 26 fps with the hair at its longest, and went to low.
+
+Growing the hair has no long frame in WebKit at the iPhone's size, before or after; the changes of resolution add none. With
+Chrome's processor at a quarter the first growth still has one of about 100 ms (113-119 before). WebKit has no processor
+throttling in Playwright, so the slow picture there came from a larger window or a busy loop in each frame.
+**Left:** a tier step still holds the picture for about half a second while the new shaders are built. None of this is measured on a
+phone yet: review owyn-9ah.192.

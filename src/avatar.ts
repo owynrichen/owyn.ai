@@ -28,7 +28,7 @@ import { setupEyes } from './eyes';
 import { lodReady } from './lod';
 import { fitShadowCamera, setupLighting, studio, type ToneMap, type ShadowBounds } from './lighting';
 import { eyesTo60 } from './eyespan';
-import { tierGuard } from './tier-guard';
+import { gapsText, LEAST_FPS, LEAST_FPS_LONG_HAIR, ratioStepper, tierGuard, TierLog, type Window } from './tier-guard';
 import { bakeBody, bakeHands, bakeHead, DETAIL_URL, faceFrame, headWrinkles, isTeeth, makeSkinMaterial, patchAo, setWrinkles, TIER_FEATURES, type SkinFeatures, type SkinVersion, type Tier } from './skin';
 import { followLips, isOral, makeOralMaterial } from './oral';
 import { measureNeck } from './orbit-frame';
@@ -94,7 +94,7 @@ const WIDE = { waist: { top: 170, bottom: -655, width: 660 }, knees: { top: 185,
 /** face mm: how far below the eyes shadows reach (null = the floor) and how far from the neck's axis, per framing */
 const SHADOWED = { bust: { down: -480, radius: 330 }, waist: { down: -720, radius: 450 }, knees: { down: -1250, radius: 450 }, full: { down: null, radius: 450 }, life: { down: null, radius: 450 } };
 
-export type AvatarStats = { renderer: 'webgl' | 'webgpu'; hands: string; wear: string; cloth: string; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
+export type AvatarStats = { renderer: 'webgl' | 'webgpu'; hands: string; wear: string; cloth: string; /** why the tier is what it is, oldest first */ tiers: string[]; fps: number; drawCalls: number; triangles: number; morphs: number; pixelRatio: number; head: 'glb' | 'placeholder'; camera: string; shading: string; body: 'off' | 'loading' | 'on' | 'none' };
 
 const TIERS: Tier[] = ['high', 'mid', 'low'];
 const SHADOW_MAP: Record<Tier, number> = { high: 1024, mid: 512, low: 512 };
@@ -121,6 +121,8 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const lighting = setupLighting(renderer, scene, version, opts.tone, gpu?.makePmrem);
   let tier: Tier = opts.tier && opts.tier !== 'auto' ? opts.tier : mobile ? 'mid' : 'high';
   const autoTier = !opts.tier || opts.tier === 'auto';
+  const tierLog = new TierLog();
+  tierLog.add(performance.now(), `${tier}: ${autoTier ? `first choice, ${mobile ? 'touch' : 'no touch'}` : 'set by hand'}, dpr ${renderer.getPixelRatio()} of ${devicePixelRatio}`);
   const features = (): SkinFeatures => ({ ...TIER_FEATURES[tier], ...opts.features });
   let applyShading: () => void = () => {};
 
@@ -310,7 +312,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
   const seat: Seat & { at: THREE.Object3D | null } = { at: null, into: new THREE.Matrix4(), half: [0, 0] };
   let headItems: THREE.Group[] = [];
   let clip: Clip | null = null;
-  let headHair: { uniforms: object; onNew(fn: (o: THREE.Object3D) => Promise<unknown>): void; setWig(w: WigLook | null): void; setHat(plane: number[] | null): void } | null = null;
+  let headHair: { uniforms: object; onNew(fn: (o: THREE.Object3D) => Promise<unknown>): void; setWig(w: WigLook | null): void; setHat(plane: number[] | null): void; longShare(): number; changing(): boolean } | null = null;
   let unitNow = 0.001; // metres per face mm of the head shown
   const view = new THREE.Matrix4();
   // overlays on skin, hair and clothes (src/layers.ts)
@@ -1435,6 +1437,9 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       for (const t of things) t.update?.(now / 1000, renderer.domElement.height, director.player.reducedMotion);
     }
     if (warming || curtain.dark) return;
+    // (here only: a canvas is blank from a new size until it is drawn)
+    const ratio = renderer.getPixelRatio(), next = nextRatio(now, ratio, tierRatio, headHair?.longShare() ?? 0);
+    if (next !== ratio) renderer.setPixelRatio(next);
     renderHook();
     renderer.render(scene, camera);
     const info = renderer.info.render as { calls: number; drawCalls?: number };
@@ -1472,28 +1477,62 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
 
   // auto quality: a settled picture that stays under 45 fps (src/tier-guard.ts) steps the tier down. A lower tier that is
   // no faster means the frame rate is capped (a 30 fps power saver), not the GPU: back to the first tier, for good
-  let before: { tier: Tier; fps: number; pixelRatio: number } | null = null;
+  // (only the same hair compares: long hair on the low tier can be as slow as short hair was before)
+  let before: { tier: Tier; fps: number; long: boolean } | null = null;
   let capped = false;
+  // the tier before long hair made it step down: it comes back once the hair is short
+  let beforeHair: Tier | null = null;
+  let hadLong = false;
+  const fullRatio = renderer.getPixelRatio();
+  let tierRatio = fullRatio;
+  const nextRatio = ratioStepper(mobile);
   const guard = tierGuard();
-  function watchFps(now: number, gap: number) {
-    const avg = guard.frame(now, gap, warming > 0 || curtain.dark || bodyState === 'loading' || changes > 0);
-    if (avg === null || document.hidden) return;
-    if (before && tier === 'low' && avg <= before.fps * 1.15) {
-      capped = true;
-      tier = before.tier;
-      renderer.setPixelRatio(before.pixelRatio);
-      console.info(`still ${avg.toFixed(0)} fps: capped frame rate, quality tier -> ${tier}`);
-    } else {
-      const i = TIERS.indexOf(tier);
-      if (i >= TIERS.length - 1) return;
-      before ??= { tier, fps: avg, pixelRatio: renderer.getPixelRatio() };
-      tier = TIERS[i + 1]!;
-      if (tier === 'low') renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 1.25));
-      console.info(`avg ${avg.toFixed(0)} fps: quality tier -> ${tier}`);
-    }
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    const at = performance.now();
+    if (document.hidden) hiddenAt = at;
+    else tierLog.add(at, `back after ${((at - hiddenAt) / 1000).toFixed(0)} s hidden`);
+  });
+  function setTier(next: Tier, why: string, w?: Window) {
+    const was = tier;
+    tier = next;
+    tierRatio = tier === 'low' ? Math.min(fullRatio, 1.25) : fullRatio;
+    tierLog.add(performance.now(), `${was} -> ${tier}: ${why}${w ? `, ${gapsText(w)}` : ''}; ${headHair?.longShare() ? 'long' : 'short'} hair, ${framing}, ${state}`);
+    console.info(`quality tier ${was} -> ${tier}: ${why}`);
     applyShading();
     void warm(); // the new shaders are built without holding up the page
     guard.reset();
+  }
+  /** what the guard saw last */
+  function guardSays() {
+    const w = guard.last();
+    return `guard${capped ? ' off (capped)' : tierHeld() ? ' waiting for the style' : ''}: ${w ? `${w.fps.toFixed(0)} fps, ${gapsText(w)}` : 'nothing judged yet'}`;
+  }
+  function watchFps(now: number, gap: number) {
+    const long = !!headHair?.longShare(), changing = !!headHair?.changing();
+    if (long !== hadLong && !changing) {
+      hadLong = long;
+      tierLog.add(now, long ? 'long hair on' : 'long hair gone');
+      if (!long && beforeHair) {
+        const back = beforeHair;
+        beforeHair = null;
+        if (before?.tier === back) before = null;
+        return setTier(back, 'the hair is short again');
+      }
+    }
+    const i = TIERS.indexOf(tier);
+    const slow = guard.frame(now, gap, warming > 0 || curtain.dark || bodyState === 'loading' || changes > 0 || changing, long && TIERS[i + 1] === 'low' ? LEAST_FPS_LONG_HAIR : LEAST_FPS);
+    if (!slow || document.hidden) return;
+    const fps = slow.fps.toFixed(0);
+    if (before && before.long === long && tier === 'low' && slow.fps <= before.fps * 1.15) {
+      capped = true;
+      beforeHair = null;
+      return setTier(before.tier, `still ${fps} fps, so the frame rate is capped`, slow);
+    }
+    if (i >= TIERS.length - 1) return;
+    before ??= { tier, fps: slow.fps, long };
+    if (long) beforeHair ??= tier;
+    setTier(TIERS[i + 1]!, `${fps} fps`, slow);
   }
 
   /** A world point on the viewer's plane for a screen position (-1..1, y up): where the visitor's pointer is. */
@@ -1746,6 +1785,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       return {
         renderer: gpu ? 'webgpu' : 'webgl',
         fps: Math.round(fps),
+        tiers: [...tierLog.list(), ...(autoTier ? [guardSays()] : [])],
         drawCalls: drawn.calls,
         triangles: drawn.triangles,
         morphs: morphs?.size ?? 0,

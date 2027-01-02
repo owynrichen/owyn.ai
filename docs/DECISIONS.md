@@ -1074,3 +1074,13 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - The page asks for joke marks (`scene.jokes`) while automatic expressions are on, so the wry face works without the
   horn; the honk is still gated by its own setting.
 - Owyn approved the plan without answering its questions, so the proposed values stand until he rates the clips.
+
+## 2027-01-02: long hair costs resolution before it costs strands (owyn-9ah.191, .188)
+
+- **Lower resolution while the hair is long** (Owyn, option B of owyn-9ah.188): at most 1.5 pixels per CSS pixel, 1.25 on
+  touch devices. Not for wigs, which he hasn't judged.
+- **With long hair the quality guard steps to the low tier only under 27 fps, not 45.** Low swaps the strands for ribbons, a
+  bigger loss than the halving he turned down (owyn-9ah.181). 27 rather than 30, so that a 30 fps power saver isn't taken
+  for a slow picture. On a large screen that means 30-45 fps with strands where it used to be ribbons.
+- **A step made under long hair is undone when the hair is short,** the one case where the guard goes back up: the cause is
+  known to be gone.

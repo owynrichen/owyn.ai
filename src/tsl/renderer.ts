@@ -121,6 +121,16 @@ export class TwinRenderer extends WebGPURenderer {
     return (super.renderObject as N)(object, scene, camera, geometry, this.twin(material), ...rest);
   }
 
+  /**
+   * three keeps the lights' and the surroundings' part of a program's key until the next render call, so after a change of
+   * them it built what the last frame would have needed, and the next frame built everything again, at once. Counted as a
+   * call, it looks again.
+   */
+  override compileAsync(...args: Parameters<WebGPURenderer['compileAsync']>) {
+    (this.info as N).calls++;
+    return super.compileAsync(...args);
+  }
+
   override render(scene: THREE.Object3D, camera: THREE.Camera) {
     if (this.toned !== this.toneMapping) {
       this.toned = this.toneMapping;

@@ -579,7 +579,9 @@ a unit test fails if it is stale). Code reads settings only through `settings()`
 ## Scene and performance
 
 - Renderer: WebGPU where the browser has it, else WebGL ([WebGPU port](#webgpu-port-srctsl)), alpha (the background is a CSS radial gradient + vignette, warm near-black for an installation),
-  sRGB output, pixel ratio capped at 2 (1.5 on touch devices, 1.25 at the low tier). Lighting and tone mapping
+  sRGB output, pixel ratio capped at 2 (1.5 on touch devices, 1.25 at the low tier). While long hair is on screen it is at most 1.5
+  (1.25 on touch devices), reached in steps of 1/8 every 0.12 s as the hair grows and left the same way when it is trimmed
+  (`ratioStepper`, [`src/tier-guard.ts`](../../src/tier-guard.ts); owyn-9ah.188). Lighting and tone mapping
   depend on the shading model (`src/lighting.ts`, see [Skin shading and lighting](#skin-shading-and-lighting)).
 - Framing (`avatar.ts onResize`) is in units of the distance between the eyes (the mesh includes neck and crown, so
   its bounding box is no guide): landscape fits from just under the chin to the upper forehead; portrait fits cheek
@@ -1289,6 +1291,10 @@ head and the body, and keeps the last picture up meanwhile (at most 8 s); [chang
 room](#changes-of-clothes-and-room-srccurtaints) have their own wait. Long hair is built while hidden, with the page drawing
 on (`buildHidden`), before it starts to grow. `compileAsync` must not be called in the middle of a frame (`onBeforeRender`):
 it takes over the list being drawn. Shadow pipelines are still built on their first frame.
+three (r187) keeps the part of a program's key that stands for the lights and surroundings until the next render call, so after a
+change of them (shadows off on the low tier) `compileAsync` built what the last frame would have needed and the next frame
+built everything again at once: 0.4 s of frozen page. `TwinRenderer.compileAsync` counts as a call, so it looks again (owyn-9ah.191).
+And never dispose of something visible from `onBeforeRender`: the frame's list still holds it, and it is built anew.
 
 Things to know when writing a twin:
 - The GLSL skin reads the position before skinning but the normal after it (`setupPosition` is replaced to do the same),
@@ -1466,7 +1472,11 @@ flowchart LR
   windows in a row must average over 22 ms a frame, the longest 5 % left out. So the start and single hitches don't count
   (they once put an iPhone 17 Pro Max on the low tier for the whole visit, issue #11). If the low tier is no more than 15 % faster than the
   first tier was, the frame rate is capped (a 30 fps power saver), not GPU-bound: it goes back to the first tier and
-  stops watching. Otherwise it never steps back up.
+  stops watching. Otherwise it never steps back up, except after long hair. With long hair on screen the step to the low tier,
+  which draws ribbons in place of its strands, waits until the picture stays under 27 fps, and a step made then is undone once
+  the hair is short again. The new tier's long hair is made a few ms a frame while the old is on screen (`otherTier` in
+  `src/hair.ts`). The first choice and each change, with when, why and the frame times, are in the
+  [`?perf=1` readout](performance.md#on-a-phone).
 
 Cost (headless Chrome on the dev Mac's GPU, `node tools/skin/bench.mjs --gpu`, uncapped, 2026-12-22; noisy, so
 only the large differences mean anything): at 390×844 @2x, v1 ≈ 4.4 ms/frame, v2 high ≈ 6.2 ms, mid ≈ 6.4 ms,

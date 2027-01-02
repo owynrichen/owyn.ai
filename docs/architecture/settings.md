@@ -209,7 +209,7 @@ See [client.md, Settings](client.md#settings-srcsettings).
 | URL | Setting | Type | Default | Applies | Visibility | Help |
 | --- | --- | --- | --- | --- | --- | --- |
 | `?debug=` | Debug overlay | bool | off | reload | advanced | State, FPS, VAD, latency, lip plot; also shows every setting. |
-| `?perf=` | Performance readout | bool | off | live | advanced | Frame times, draws and the quality tier in a corner, with buttons that copy them or put them in a report: for checking on a phone. |
+| `?perf=` | Performance readout | bool | off | live | advanced | Frame times, draws, the quality tier and why it is that one in a corner, with buttons that copy them or put them in a report: for checking on a phone. |
 | `?camdebug=` | Camera debug window | bool | auto | live | advanced | Auto: on with the debug overlay. |
 | `?expr=` | Expression | string | auto | live | advanced, debug-only | Loops one expression (e.g. warm, grin, considering; warm:1.4 = stronger), all of them, or off for none. The buttons below play one once. |
 | `?scenedebug=` | Scene editor | bool | off | live | advanced | Lighting and scene debug editor. |

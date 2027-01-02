@@ -209,6 +209,64 @@ describe('long hair by voice', () => {
   }, 60000);
 });
 
+describe('another quality tier under long hair', () => {
+  it('keeps the old hair on screen until the new is ready, and says how long it is', async () => {
+    const { root, head } = scalped();
+    const hair = setupHair(root, { reducedMotion: false })!;
+    const scalp = root.getObjectByName('hair') as THREE.Mesh;
+    let frame = 0, ready = () => {};
+    const draw = () => scalp.onBeforeRender({ info: { render: { frame: ++frame } } } as never, null as never, null as never, null as never, null as never, null as never);
+    const until = (ok: () => boolean) => vi.waitFor(() => (draw(), expect(ok()).toBe(true)), { timeout: 20_000, interval: 1 });
+    const build = vi.fn(() => new Promise<void>((resolve) => (ready = resolve)));
+    hair.onNew(build);
+    const shown = () => head.children.filter((o) => o.name === 'long-hair' && o.visible).map((o) => ((o as THREE.Mesh).material as THREE.Material).userData.longHair.cards as boolean);
+    setHairLook(look({}));
+    hair.setBeard('mid');
+    draw();
+    expect(hair.longShare()).toBe(0);
+    setHairLook({ hairLength: 6 });
+    expect(hair.changing()).toBe(true);
+    draw();
+    expect(hair.changing()).toBe(false);
+    expect(hair.longShare()).toBe(1);
+    expect(shown()).toEqual([false]);
+    hair.setBeard('low');
+    await until(() => build.mock.calls.length === 1);
+    expect(hair.changing()).toBe(true);
+    expect(shown()).toEqual([false]);
+    // a tier asked for meanwhile: the one being made is dropped
+    hair.setBeard('mid');
+    draw();
+    hair.setBeard('low');
+    await until(() => build.mock.calls.length === 2);
+    ready();
+    await until(() => shown().length === 1 && shown()[0]!);
+    expect(head.children.filter((o) => o.name === 'long-hair')).toHaveLength(1);
+    expect(hair.changing()).toBe(false);
+    // a new length asked for while another tier's is being made: that first, then the change
+    hair.setBeard('mid');
+    setHairLook({ hairLength: 5 }, 0.05);
+    await until(() => build.mock.calls.length === 3);
+    ready();
+    await until(() => !hair.changing());
+    expect(shown()).toEqual([false]);
+    // trimmed on one tier and grown again on another
+    setHairLook({ hairLength: 1.5 }, 0.05);
+    await until(() => !hair.changing() && !shown().length);
+    expect(hair.longShare()).toBe(0);
+    hair.setBeard('low');
+    setHairLook({ hairLength: 6 }, 0.05);
+    await until(() => build.mock.calls.length === 4);
+    ready();
+    await until(() => !hair.changing());
+    expect(shown()).toEqual([true]);
+    hair.setWig({ melanin: [0.1, 0.1] });
+    expect(hair.longShare()).toBe(0);
+    hair.setBeard('off');
+    setHairLook(HAIR_LOOK);
+  }, 60000);
+});
+
 describe('long hair', () => {
   it('needs the scalp maps, and works in metres whatever the node scale', () => {
     expect(growLongHair(synthHead().getObjectByName('head') as THREE.Mesh, small)).toBeNull();

@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAvatar, type Avatar, type AvatarOptions } from '../avatar';
 import { CLOTH } from '../cloth';
-import { setWind, WIND_PRESETS } from '../hair';
+import { setHairLook, setWind, WIND_PRESETS } from '../hair';
+import { HAIR_LOOK } from '../hairlook';
 import { POSE_DEFS, type PoseDef } from '../pose';
 import { PULLS_KEY, PULLS_VERSION } from '../facepulls';
 import { FakePMREM, FakeRenderer } from './fake-webgl';
@@ -364,6 +365,64 @@ describe('avatar', { timeout: 30000 }, () => {
     frames(900, 33);
     expect(a.tier()).toBe('high');
     expect(renderer.pixelRatio).toBe(ratio);
+  });
+
+  it('draws long hair at a lower resolution, steps down only when it is very slow, and comes back with short hair', async () => {
+    coarse = true;
+    vi.stubGlobal('devicePixelRatio', 3);
+    gltf.make = async () => {
+      const root = synthHead({ beard: true }), g = (root.getObjectByName('head') as THREE.Mesh).geometry, p = g.getAttribute('position');
+      g.setAttribute('_shellscalp', new THREE.BufferAttribute(Float32Array.from({ length: p.count }, (_, i) => (p.getY(i) > 0.17 ? 1 : 0)), 1));
+      return root;
+    };
+    const a = await make({ tier: 'auto' });
+    await loaded();
+    /** frames, as WebGLRenderer would draw them: the hair's work is done in its scalp's onBeforeRender */
+    const run = async (n: number, ms: number) => {
+      for (let i = 0; i < n; i++) {
+        frames(1, ms);
+        (scene(a).getObjectByName('hair') as THREE.Mesh).onBeforeRender(renderer as never, null as never, null as never, null as never, null as never, null as never);
+        if (i % 20 === 0) await Promise.resolve();
+      }
+    };
+    await run(20, 17);
+    expect(renderer.pixelRatio).toBe(1.5);
+    setHairLook({ hairLength: 6 });
+    await run(40, 17);
+    expect(renderer.pixelRatio).toBe(1.25);
+    await run(500, 30); // 33 fps: short hair would step down
+    expect(a.tier()).toBe('mid');
+    await run(260, 50);
+    expect(a.tier()).toBe('low');
+    await run(40, 30);
+    setHairLook({ hairLength: 2 });
+    await run(40, 17);
+    expect(a.tier()).toBe('mid');
+    expect(renderer.pixelRatio).toBe(1.5);
+    const why = a.stats().tiers.join('\n');
+    expect(why).toMatch(/^\d\.\d s mid: first choice, touch, dpr 1.5 of 3\n/);
+    expect(why).toMatch(/mid -> low: 20 fps, 50\.0\/50\.0\/50\.0 ms; long hair, bust, intro/);
+    expect(why).toContain('low -> mid: the hair is short again');
+    expect(why).toMatch(/short again; short hair[\s\S]*guard: 22 fps/);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(a.stats().tiers.join()).toContain('s hidden');
+    setHairLook(HAIR_LOOK);
+  });
+
+  it('does not take long hair on the low tier for a capped frame rate', async () => {
+    gltf.make = async () => synthHead();
+    const a = await make({ tier: 'auto' });
+    await loaded();
+    frames(340, 30);
+    expect(a.tier()).toBe('mid');
+    setHairLook({ hairLength: 6 });
+    const scalp = scene(a).getObjectByName('hair') as THREE.Mesh;
+    scalp.onBeforeRender(renderer as never, null as never, null as never, null as never, null as never, null as never);
+    frames(260, 50);
+    expect(a.tier()).toBe('low');
+    frames(600, 30); // no faster than the high tier was, with short hair
+    expect(a.tier()).toBe('low');
+    setHairLook(HAIR_LOOK);
   });
 
   it('never steps down on a fast machine, a hidden tab or a fixed tier', async () => {
