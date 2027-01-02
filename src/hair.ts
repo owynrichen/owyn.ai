@@ -254,6 +254,8 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
       em.blending = THREE.NormalBlending;
       em.transparent = true;
       em.depthWrite = false;
+      // one draw for both faces, not back then front: half the vertex work, the same picture (owyn-9ah.198)
+      em.forceSinglePass = true;
       // (core's: MeshStandardMaterial.copy resets the defines, which dropped HAIR_MELANIN)
       em.defines = { ...core.defines, HAIR_EDGE: '' };
       patchMaterial(em, uniforms, true);
@@ -349,8 +351,16 @@ export function setupHair(root: THREE.Object3D, opts: { reducedMotion?: boolean 
     const now = frameTime();
     if (morph.step(now - stepped)) setMorph(morph.t);
     stepped = now;
+    shadowUnderLong();
     update(scalp.matrixWorld);
   };
+  // under long hair the scalp cards' shadow can't be told apart, and costs a draw of all of them (owyn-9ah.198)
+  let noShadow = false;
+  function shadowUnderLong() {
+    const covered = !wig && reach() >= CARD_MAX + 1;
+    if (covered && scalp.castShadow) (noShadow = true), (scalp.castShadow = false);
+    else if (!covered && noShadow) (noShadow = false), (scalp.castShadow = true);
+  }
   // beard fur shells from the head mesh (heads with `_beard` attributes, a8b+)
   const headMesh = headNode;
   const shells = headMesh?.isMesh ? makeBeardShells(headMesh, uniforms) : null;

@@ -45,6 +45,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `scenedebug/` | Scene presets (the default scene), rooms and debug editor (lazy chunks; `?scenedebug=1`, `?scene=`, `?preset=`), see [Scene debug editor](#scene-debug-editor-srcscenedebug). |
 | `strands.ts` | The beard, moustache, sideburns and hairline fringe as instanced strands grown from the head's maps (high and mid tiers). |
 | `longhair.ts` | Long, curling scalp hair: guides settled against the head, strands, curls, card fallback. |
+| `hair-hidden.ts` | Which long strands his head hides, so that they are not drawn ([Hair](#hair-srchairts-head-owyn-a4)). |
 | `gpu.ts`, `tsl/` | The page on WebGPU, the default, and the way back to WebGL ([WebGPU port](#webgpu-port-srctsl)). |
 | `brows.ts` | Eyebrows and eyelashes as strands, grown from the head's brow and lash cards (every tier). |
 | `hairlook.ts` | Length, density, colour and grey patches of hair and beard: the settings' defaults and their maths. |
@@ -1734,6 +1735,14 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
     16: 8.5 to 3.3, mid 7.6 to 3.2). Low a card fallback of 750 wide ribbons x 16 cut into
     strands by the fragment shader. One draw; made when first needed, and hidden, not thrown away, at short lengths. Curls that need more segments than a
     tier has are drawn looser. The face keys don't move long hair (the scalp barely moves).
+  - *Hidden strands* (`src/hair-hidden.ts`, owyn-9ah.199; high and mid, his own hair only, not wigs): each strand's path is
+    worked out on the CPU as the shader draws it (keep in step) and tested against a coarse depth picture of the head from
+    the camera, and with the head turned up to 8 degrees of yaw and 6 of pitch. Strands none of those can see (or that are
+    off the screen) move to the end of the instance list, the others keeping their order, and are left out: in the
+    close-up about 17 %, same picture. While the view is outside the range tested (turned further, orbited, moved over
+    15 mm, another framing or window size), the chest has moved besides, or there is strong wind, all are drawn; after
+    half a second like that they are tested again, at most every 5 s. A test is worked out about 2 ms a frame
+    (about 0.2 s of work). A new look restores the order and tests again.
   - *Chest and hats*: what hangs below the chin (fully from 23 cm under the eyes) stays with the chest when the head
     turns (`hairChest`, set each frame from the neck bone's parent). Under a hat, strands rooted at the front of the crown
     aren't drawn: they stuck out over the brim.
@@ -1781,11 +1790,13 @@ mesh has another atlas layout and keeps the plain alpha-tested look.
   height, per-clump length and tone) and deeper root shading (0.42 → 1).
   Standard lighting, no depth sorting (discard, opaque). The shell mesh is flagged `hairEdge` (not baked, no
   shadows, hidden in clay). Beard cards remain only on the jaw-line silhouette; the moustache stays cards.
+- **Shadow of the cards**: with long hair drawn in all its strands (`longShare` 1, from length 4.5) the scalp cards cast
+  no shadow (owyn-9ah.198): it couldn't be told apart and drew all 45,000 triangles again.
 - **Soft edge pass** (`hairsoft`, high and mid tiers; owyn-9ah.25; brows and lashes only where their cards are drawn): each hair mesh is drawn twice. The core pass is
   the alpha-to-coverage pass above with its cutoff raised from 0.4 to 0.55 (brows 0.7; beard and moustache, atlas
   columns 10–13, keep the GLB's 0.4: the raised cutoff made them faint, owyn-9ah.36) and depth write; the edge pass
   (a child mesh sharing geometry and morph influences, `renderOrder` 3, no shadow) is alpha-blended with depth test
-  and no depth write, and draws only the fringe below the core's cutoff, so the strand tips fade into skin and
+  and no depth write, one draw for both faces (`forceSinglePass`, owyn-9ah.198), and draws only the fringe below the core's cutoff, so the strand tips fade into skin and
   background instead of stepping through 4 MSAA coverage levels. Cards in the edge pass aren't sorted; since it only
   holds faint fringes over an opaque core, order errors don't show. Lashes (atlas column 15, rows 0–1, on cards
   within 3 cm of an eye and under 2 cm above it) are drawn only in the edge pass: ≤ 85 % opacity (50 % for the

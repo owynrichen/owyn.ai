@@ -403,8 +403,16 @@ describe('long hair', () => {
     draw();
     expect(long()).toHaveLength(1);
     setHairLook({ hairLength: 8 });
+    scalp.castShadow = true;
     draw();
     expect((long()[0]!.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(LONG_BY_TIER.high.strands);
+    // under long hair the cards cast no shadow; with short hair they do again
+    expect(scalp.castShadow).toBe(false);
+    setHairLook(HAIR_LOOK);
+    draw();
+    expect(scalp.castShadow).toBe(true);
+    setHairLook({ hairLength: 8 });
+    draw();
     hair.setBeard('low');
     expect((long()[0]!.geometry as THREE.InstancedBufferGeometry).instanceCount).toBe(LONG_BY_TIER.low.strands);
     setWind(WIND_PRESETS.fan);

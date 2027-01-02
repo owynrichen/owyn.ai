@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { HAIR_SPRING_GLSL } from './hair';
+import { covers, hiddenStrands, seenFirst, type StrandInput, type View } from './hair-hidden';
 import { CARD_MAX, hairLengthAt, longestHair, scalpRegion, smooth, type HairLook } from './hairlook';
-import { atOnce, type Steps } from './morph';
+import { atOnce, Job, type Steps } from './morph';
+import { frameTime } from './pacer';
 import { eyeMid, rng, STRAND_COLOUR, STRAND_COVERAGE, STRAND_DIRECT, STRAND_FRAGMENT_PARS, STRAND_NORMAL } from './strands';
 import { WIND_GLSL } from './wind';
 
@@ -375,6 +377,11 @@ function* settleSteps(h: LongHair, look: HairLook, style: HairStyle, hat: readon
 // ---- drawing ----------------------------------------------------------------------------------------------------
 
 const TEX_W = 256;
+/** With more wind than this (m at a tip, src/hair.ts) every strand is drawn: hidden ones could blow into sight. */
+const CALM = 0.003;
+/** frames a view must be out of the tested range, and seconds between tests */
+const UNSEEN_FOR = 30;
+const TEST_EVERY = 5;
 
 const VERTEX_PARS = /* glsl */ `
 uniform highp sampler2D longTex;
@@ -566,12 +573,24 @@ export function* longHairSteps(head: THREE.Mesh, tier: LongTier, uniforms: Recor
     const top = regionOf(s.p.x - hair.eye[0]!, s.p.y - hair.eye[1]!, s.p.z - hair.eye[2]!, 1).top;
     looks.set([tier.width * (0.8 + 0.4 * R()), Math.exp(0.5 * (R() - 0.5)), R(), 0.15 * top], 4 * i);
   });
-  const infoAttr = new THREE.InstancedBufferAttribute(info, 4);
-  geo.setAttribute('lRoot', new THREE.InstancedBufferAttribute(root, 3));
-  geo.setAttribute('lInfo', infoAttr);
-  geo.setAttribute('lLook', new THREE.InstancedBufferAttribute(looks, 4));
-  const grown = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
-  geo.setAttribute('lGrown', grown);
+  const grown = new Float32Array(n);
+  // the attributes are copies, in the order drawn (src/hair-hidden.ts); the arrays above stay as the strands were made
+  const drawn = ([['lRoot', root, 3], ['lInfo', info, 4], ['lLook', looks, 4], ['lGrown', grown, 1]] as const).map(([name, from, size]) => {
+    const to = new THREE.InstancedBufferAttribute(from.slice(), size);
+    geo.setAttribute(name, to);
+    return { from, to, size };
+  });
+  let sorted = false;
+  /** writes the strands in `order`, or as they were made */
+  function arrange(order: Uint32Array | null) {
+    sorted = !!order;
+    for (const { from, to, size } of drawn) {
+      const a = to.array as Float32Array;
+      if (!order) a.set(from);
+      else for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) a[size * i + k] = from[size * order[i]! + k]!;
+      to.needsUpdate = true;
+    }
+  }
   geo.instanceCount = n;
 
   const local = {
@@ -620,9 +639,54 @@ export function* longHairSteps(head: THREE.Mesh, tier: LongTier, uniforms: Recor
   mesh.userData.hairEdge = true; // as the other strands: not baked, hidden in clay, no shadow cast
   mesh.raycast = () => {};
   const size = new THREE.Vector2();
-  mesh.onBeforeRender = (renderer) => {
+  // strands his head hides are left out (src/hair-hidden.ts): his own hair in strands only
+  const culls = style === 'own' && !tier.cards;
+  let total = n; // strands the look draws
+  let tested: { view: View; count: number } | null = null;
+  let job: Job | null = null;
+  let unseen = 0, testedAt = -Infinity, headShape: { position: Float32Array; index: ArrayLike<number> } | null = null;
+  const toView = new THREE.Matrix4();
+  /** every strand again, until they are tested anew */
+  function forget() {
+    job = null;
+    tested = null;
+    unseen = 0;
+    testedAt = -Infinity;
+    if (sorted) arrange(null);
+  }
+  function cull(camera: THREE.Camera) {
+    const chest = (uniforms.hairChest?.value as THREE.Matrix4 | undefined) ?? new THREE.Matrix4();
+    const wind = uniforms.hairWind?.value as THREE.Vector4 | undefined;
+    toView.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+    const [ex, ey, ez] = hair!.eye as [number, number, number];
+    const now: View = { view: toView, projection: camera.projectionMatrix, chest, pivot: new THREE.Vector3(ex, ey - 0.1, ez - 0.09).divideScalar(hair!.unit), unit: hair!.unit };
+    const calm = !wind || Math.hypot(wind.x, wind.y, wind.z) <= CALM;
+    const holds = calm && !!tested && covers(tested.view, now);
+    geo.instanceCount = holds ? tested!.count : total;
+    unseen = holds ? 0 : unseen + 1;
+    if (job?.run(2)) job = null;
+    if (job || !calm || !settled || unseen < UNSEEN_FOR || frameTime() - testedAt < TEST_EVERY) return;
+    testedAt = frameTime();
+    job = new Job(testSteps({ ...now, view: toView.clone(), projection: now.projection.clone(), chest: chest.clone() }));
+  }
+  function* testSteps(view: View): Steps<void> {
+    const g = head.geometry;
+    headShape ??= {
+      position: Float32Array.from({ length: 3 * g.getAttribute('position').count }, (_, i) => g.getAttribute('position').getComponent(Math.floor(i / 3), i % 3)),
+      index: g.index!.array,
+    };
+    const input: StrandInput = {
+      data, points: K, root, info, unit: hair!.unit, eyeY: hair!.eye[1]!, curl: local.longCurl.value,
+      poof: local.longMore.value.x, segments: local.longMore.value.y, stretch: local.longStretch.value, tierSegments: tier.segments,
+    };
+    const { order, seen } = seenFirst(yield* hiddenStrands(input, total, view, headShape), n);
+    arrange(order);
+    tested = { view, count: seen };
+  }
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
     const rt = renderer.getRenderTarget();
     local.longViewH.value = rt ? rt.height : renderer.getDrawingBufferSize(size).y;
+    if (culls && camera) cull(camera);
   };
   head.add(mesh);
   geo.addEventListener('dispose', () => tex.dispose());
@@ -652,7 +716,8 @@ export function* longHairSteps(head: THREE.Mesh, tier: LongTier, uniforms: Recor
       local.longMore.value.x = l.curlPoof;
       // the roots are in random order, so the first of them are an even subset
       const budget = longBudget(tier, longestHair(l));
-      geo.instanceCount = Math.min(budget.strands, n);
+      total = geo.instanceCount = Math.min(budget.strands, n);
+      forget();
       geo.setDrawRange(0, budget.segments * 6);
       local.longMore.value.y = budget.segments;
       local.longStretch.value = tier.segments / budget.segments;
@@ -667,9 +732,8 @@ export function* longHairSteps(head: THREE.Mesh, tier: LongTier, uniforms: Recor
         info[4 * i + 1] = laid.length[g]!;
         info[4 * i + 2] = laid.curl[g]!;
       }
-      infoAttr.needsUpdate = true;
-      grown.array.set(shown);
-      grown.needsUpdate = true;
+      grown.set(shown);
+      arrange(null);
     };
   }
   return {

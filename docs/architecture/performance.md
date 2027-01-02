@@ -3,7 +3,7 @@
 Last reviewed: 2027-01-02
 
 What the 3D page costs per quality tier and renderer, the budgets, how to measure, and what is left to do (owyn-9ah.149,
-round 2: .180-.184; round 3: .191, .181; pacing: .196). Everything done so far for speed, memory, download and smoothness is in
+round 2: .180-.184; round 3: .191, .181; pacing: .196; hidden hair: .198, .199). Everything done so far for speed, memory, download and smoothness is in
 [History, step by step](#history-step-by-step).
 
 ## Measuring
@@ -144,8 +144,6 @@ In this order. Gains marked "about" are estimates.
 | Cost | Where it goes, what could be gained | Bead |
 | --- | --- | --- |
 | Two long frames at the start on an iPhone, 279 and 434 ms | not reproduced on the Mac; the readout now names what held them | owyn-9ah.200 |
-| Hair cards drawn four times under long hair: 180,000 of 729,000 triangles (mid) | about 5-15 % of a long-hair frame; may move pixels at the hairline | owyn-9ah.198 |
-| Long strands behind his head: part of 374,000 triangles | about a quarter of the strands' vertex work, same picture | owyn-9ah.199 |
 | Long hair at 60 on a phone | about 1.0 pixel ratio in place of 1.25: softer, so Owyn's choice | owyn-9ah.197 |
 | The wig's resolution | as his own long hair's: about a third of its frame | owyn-9ah.194 |
 | A tier step holds the picture for about half a second | draw on with the old materials until the new are built; rare | owyn-9ah.193 |
@@ -199,6 +197,11 @@ listed too. iOS doesn't say how much memory there is, and the page doesn't use i
 | the same, after growing his hair twice by voice (issue #13) | b940a3e | 45 | 22.3 / 25.0 / 505, 2 over 50 | low (auto), every extra off, dpr 1.25 | 2.2 s |
 | the same, long hair (issue #14) | c51fb41 | 42 | 23.6 / 26.0 / 28, none over 50; "the character himself stuttered" | mid (auto), dpr 1.25 | 2.4 s |
 
+Issue #15 (build 672ce7b, with [pacing](#frame-pacing); owyn-9ah.201, which Owyn approved as much smoother): mid, long
+hair, an even 30 fps on a 60 Hz screen, CPU 5.3 ms, GPU done in 25 ms (a picture alone 19.9), 729,000 triangles. Long
+frames at the start: 111 ms at 2.8 s and 165 ms at 6.8 s (start tapped, microphone asked); one of 887 ms at 9.0 s was the
+microphone permission prompt, which holds the page, not a render hitch. 60 fps needs a picture in under 16.7 ms.
+
 The first two runs differ in when the guard stepped: the same tier is behind the readout and a report's details, each read
 at its own moment. The tier was the frame-time guard's doing, not the device's: it judged the first seconds, with the body, clothes and
 shaders still coming, stepped down, and never stepped back. Each step also rebuilt the shaders inside a frame, the likely
@@ -237,6 +240,7 @@ step, not one step with another.
 | 21 | 2027-01-01 | [Round 2: auto tier, less frozen start, less memory](#21-round-2-auto-tier-less-frozen-start-less-memory) | frozen 2.1-3.3 → 0.6-0.8 s (phone size, WebGPU) | [`05c0670`](https://github.com/owynrichen/owyn.ai/commit/05c0670) | owyn-9ah.180-.184 |
 | 22 | 2027-01-02 | [Round 3: why the tier was low; lower resolution with long hair](#22-round-3-why-the-tier-was-low-lower-resolution-with-long-hair) | page frozen at a tier step 410 → 124 ms (WebKit); long hair 16 → 12 ms (phone size), 103 → 53 (desktop) | this commit | owyn-9ah.191, .181, .188 |
 | 23 | 2027-01-02 | [Steady pictures: why he stuttered at 42 fps](#23-steady-pictures-why-he-stuttered-at-42-fps) | pictures up unevenly 26-34 → 0-10 % (WebKit, graphics chip slow); 4.5 s of waiting pictures → 0.04 s | this commit | owyn-9ah.196, .195 |
+| 24 | 2027-01-02 | [Hair drawn but never seen](#24-hair-drawn-but-never-seen) | long hair, mid: 729,000 → about 570,000 triangles; main pass time unchanged on the Mac | this commit | owyn-9ah.198, .199 |
 
 ### 1. Filler clips while he thinks
 
@@ -501,3 +505,36 @@ Ruled out on the Mac: processor spikes (2-4 ms a frame, none long after the star
 
 The 39 % is a chip done right at a refresh, which the calculation counts either way. WebGL: 46 → 14 %. Chrome at 1000x1300, where a picture takes
 32 ms: as before, 26-32 frames a second. **The price:** long hair on his phone should run at 30, not 42. Not measured on a phone yet: review owyn-9ah.201.
+
+### 24. Hair drawn but never seen
+
+**Why:** at mid with long hair the 45,000-triangle scalp cards were drawn four times (solid, shadow, and the see-through
+edges back faces then front), and strands behind his head were transformed for nothing. The aim: 60 fps with long hair on
+Owyn's phone.
+
+**Changed** (same picture):
+- The see-through edges are one draw for both faces (short hair too).
+- With long hair in all its strands, the scalp cards cast no shadow.
+- [Strands his head hides](client.md#hair-srchairts-head-owyn-a4) are tested on the CPU and left out while the view stays
+  near where it was tested. No culling from the side, behind, or in a strong wind.
+
+**Numbers** (phone size, mid, long hair): 37 → 34 draws; 729,000 → 555,000-575,000 triangles from the front (6,300-6,500
+of 7,800 strands), 639,000 when he has turned out of the tested range. In 40 s of idle his strands were left out 81 % of
+the time (91 % at length 3); full length hardly hides any. The test is about 0.2 s of CPU work, about 2 ms a frame.
+
+Parity against the build before, clay, still pictures, WebGPU and WebGL, mid and high, head turned 0 to 180 degrees:
+turned up to 20 degrees, mean difference 0.02-0.05 of 255 and at most 0.01 % of pixels off by more than 8. Orbited to 45
+degrees or to the back, up to 0.4 % off by more than 8: strands drawn in the order left by the front test blend a little
+differently.
+
+Time, Chrome on the development Mac, WebGPU main pass, four runs each, alternated, load 6-10:
+
+| | before | after |
+| --- | --- | --- |
+| 390x844 | 10.3-11.4 ms | 9.6-11.2 ms |
+| 700x1000 | 17.2-17.9 ms | 17.0-17.8 ms |
+| shadow pass | 0.12-0.14 ms | 0.08-0.09 ms |
+
+**No gain worth the name on this Mac:** the close-up is limited by filling pixels, and what was removed is triangles that
+covered none or few. The estimate of 5-15 % was wrong here. His phone's chip may weigh vertex work differently: not
+measured (review owyn-9ah.198). If it stays at 30, what is left for 60 is a lower resolution (owyn-9ah.197, his choice).

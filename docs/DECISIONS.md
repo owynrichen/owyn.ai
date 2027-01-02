@@ -1135,3 +1135,9 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **Dropped:** the photogrammetry scan (and COLMAP/OpenMVS), polarised light, per-expression sweeps, studio and dentist scans, eyeball placement from iris rims.
 - **Kept from the experiment:** the lens must be known (photos keep their data, 1x only) and size must be measured (ruler card: GNM's was 3-4 % small).
 - **The price:** no independent measurement of the shape beyond the old scans and depth take.
+
+## 2027-01-02: hidden hair is left out, not re-drawn differently (owyn-9ah.198, .199)
+
+- **Only what can't change the picture was removed.** No cards dropped under long hair: without the scalp cards 7 % of pixels changed, without their see-through edges 0.7 %.
+- **Hidden strands are reordered once per test and dropped by instance count,** the seen ones keeping their order, so the blend is the same and going in or out of the tested range can't pop.
+- **Measured gain on the Mac is about nil** (it is fill-bound). Kept for the vertex work saved; if his iPhone shows nothing either, `src/hair-hidden.ts` can go.

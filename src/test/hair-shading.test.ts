@@ -55,6 +55,8 @@ describe('hair on a full head', () => {
     expect(h.uniforms.hairCut.value).toBeCloseTo(0.4);
     h.setSoft(true);
     expect(h.edges.every((e) => e.visible)).toBe(true);
+    // one draw for both faces of the see-through edges
+    expect(h.edges.every((e) => (e.material as THREE.Material).forceSinglePass)).toBe(true);
     expect(h.uniforms.hairCut.value).toBeCloseTo(0.55);
     h.setSoft(false);
     expect(h.uniforms.hairCut.value).toBeCloseTo(0.4);
