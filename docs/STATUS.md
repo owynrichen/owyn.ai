@@ -126,8 +126,8 @@ b16's new keys yet (owyn-5v7.56, .57).
 
 ## Waiting on Owyn
 
-- Head v2 (owyn-9ah.157, [plan](art/head-v2-capture.md)): eight questions, then four capture sessions; checklist in
-  `owyn.ai-assets/review/head-v2-capture/`. The plan recommends no more small changes to the head's shape until then. The tools' [dry run](art/head-v2-dryrun.md) worked (owyn-9ah.164); next is a 5-minute trial with him and the real lights (owyn-9ah.176).
+- Capture for the GNM head ([plan](art/head-v2-capture.md), about 40 minutes, no helper): reading take, ARKit expression script (owyn-5v7.52) and
+  texture photos; checklist in `owyn.ai-assets/review/head-v2-capture/`. Then the refit, texture, keys and lip-sync steps (owyn-9ah.165, .167, .75, .168-.170).
 - Long hair with curls: curl onset, poof and length (owyn-4q4; try `?hairlength=8`).
 - Keys: `TURNSTILE_SECRET` and `NTFY_WEBHOOK_URL` in the prod secret, plus the Turnstile site key (owyn-clh.7); Cloudflare and
   GitHub settings and the tracker decision (owyn-clh.8.11, .12). Steps: `docs/architecture/security.md`, "For Owyn".

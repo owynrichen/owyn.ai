@@ -60,7 +60,7 @@ Snapshot 2026-12-24; detail in `docs/STATUS.md` and beads.
 | 0. Reset | flatten the repo, one plan, agent context | done |
 | 1. Text conversation | session server, protocol, LLM, voice clone, lip-sync | done, live |
 | 2. Voice in | streaming mic, VAD, barge-in, push-to-talk | done, live; phone tests open |
-| 3. Likeness | photos and scan to a rigged head with visemes; page design | largely done (a9 live); scan-based head and groom in progress; next, a head measured from recordings made for it ([head v2](art/head-v2-capture.md), waits for Owyn) |
+| 3. Likeness | photos and scan to a rigged head with visemes; page design | largely done (a9 live); scan-based head and groom in progress; next, new recordings for the GNM head ([capture plan](art/head-v2-capture.md), waits for Owyn) |
 | 4. Public hardening | limits, Turnstile, spend cap, guardrails, moderation, disclosure | done, live; optional keys pending |
 | 5. Local / installation | kiosk shell; local STT, LLM and TTS | kiosk built (needs hardware); CPU TTS fallback built, not yet on (`docs/architecture/tts.md`); other local engines pending (`docs/architecture/local-engines.md`) |
 | 6. Body, scenes, installation piece | torso, environments, wardrobe, window/painting display | started (scene editor, hair wind, first rooms, first wardrobe) |

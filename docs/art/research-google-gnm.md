@@ -1,6 +1,6 @@
 # Google GNM: what it is and whether it helps the face
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 Research for owyn-9ah.125, then [tried on the art PC](#the-experiment-2026-12-31) on 2026-12-31 (owyn-9ah.171). Nothing from GNM is in the live head or the site;
 since 2027-01-01 two candidates take their resting shape from it, because Owyn found its fit more like him: [g1 and g1-full](pipeline.md#head-owyn-g1-and-g1-full-the-shape-of-the-gnm-fit-2027-01-01).
@@ -120,7 +120,7 @@ share (`source/gnm/`, `review/head-v2-gnm/`).
 
 ### On a face we know
 
-The [dry run's](head-v2-capture.md#stages) clay: b19 bent by known amounts, with cap and dots, 19 pictures within 62 degrees. Median distance, face mm (60 between the eyeballs). "At best" is the
+The [dry run's](head-v2-dryrun.md#the-test-person) clay: b19 bent by known amounts, with cap and dots, 19 pictures within 62 degrees. Median distance, face mm (60 between the eyeballs). "At best" is the
 closest GNM's shapes come when they see the whole surface, so it is the floor.
 
 | | average face | at best | lens known | lens guessed | cameras known too |
@@ -222,9 +222,9 @@ Not done: our mesh laid on GNM comes within 0.02-0.04 mm of it (median), so its 
 retuned, a new skin image layout, new places for hats and glasses, and the client's maps that count on our vertices (wrinkles, strands, lip border, smoke anchors).
 `tools/gnm/rawhead.py` makes such a head for looking at only (`head-owyn-gnm`).
 
-### How it joins head v2
+### How it was to join the scan rebuild
 
-It becomes part of stages 3 and 4 of the [rebuild](head-v2-capture.md#stages), and replaces nothing:
+Written on 2026-12-31. Since 2027-01-02 there is no scan: GNM's shape is the head's, refitted to the new [texture photos](head-v2-capture.md#how-it-feeds-the-gnm-head). The plan then was to replace nothing:
 
 1. Fit GNM to each cap pass with COLMAP's lens and cameras. It hardly costs anything, and a gap of over 1-2 mm to the scan at the nose, cheeks or brow means that something went wrong.
 2. Where the scan has holes or the two passes disagree by more than 0.5 mm, fit GNM's shapes to the good parts (`compare.py`, `best`) and let our mesh follow them there: nostrils, sockets, under the beard,

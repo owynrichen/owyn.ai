@@ -1,6 +1,6 @@
 # Face capture: what we have and what to record next
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-02
 
 Which recordings of Owyn's face would make mirror mode, lip-sync and expressions more lifelike, in order of value
 (owyn-5v7.54). How a take is used: [mirror-capture.md](mirror-capture.md) for mirror mode, [lipsync-spec.md](../architecture/lipsync-spec.md#5-owyns-reference-recording-ground-truth)
@@ -8,8 +8,8 @@ for speech. Recordings are likeness: share only (`owyn.ai-assets/Capture/`), nev
 
 ## Next, for Owyn
 
-**For a new head, follow [head-v2-capture.md](head-v2-capture.md) instead** (owyn-9ah.156): its sessions 2 and 3 include items 1 and 2 below. This list is for
-mirror mode and lip-sync alone, if the head stays as it is.
+**Follow [head-v2-capture.md](head-v2-capture.md) instead:** its sessions 1 and 2 include items 1 and 2 below. This list keeps the reading and the
+settings they came from.
 
 1. The [expression script](mirror-capture.md#capture-owyn-owyn-5v752) again, in Live Link Face's **ARKit** mode, each item held for a full 2 s (4 min).
 2. The [reading](#the-reading), once at a normal pace and once fast, same mode (8 min).

@@ -1,6 +1,6 @@
 # Lip-sync quality: diagnosis, options and spec
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 Status: research and spec (bead owyn-vwb.9, 2026-12-23); tier A is built (results in 4.2; section 1 describes the
 pipeline before it) and fitted to Owyn's own mouth (5.1) and to how it moves (4.3, 5.2). Tiers B and C are beads under owyn-vwb. Current pipeline: [session-protocol.md](session-protocol.md)
@@ -996,9 +996,9 @@ Owyn on head-owyn-g1-full (2027-01-01): "more motion, but a bit stiff". His read
 **Careful with the overlay's lip gap on heads with other lips:** it has the gap's range at 106 % of his on b17, 78 % on g1-full and 58 % on g2, yet on the geometry all three open alike (within 0.3 mm for jaw and lip keys,
 0.5 for both lips at once). MediaPipe reads thinner clay lips as less open. Compare openings between heads with `tools/lipsync/landmarks.ts`.
 
-**What to record would help most,** in this order ([reading take](../art/head-v2-capture.md#c-reading-take-session-3)):
+**What to record would help most,** in this order ([reading take](../art/head-v2-capture.md#1-reading-take)):
 
-1. **Blocks 1 and 2 (50 lines, 4 minutes) with the front and 90° cameras, 60 fps, claps.** From the side, chin and lips are seen apart and forward movement is seen at all: that settles the jaw's share and w, r, sh.
+1. **Blocks 1 and 2 (50 lines, 4 minutes) with the front and side cameras, 60 fps, claps.** From the side, chin and lips are seen apart and forward movement is seen at all: that settles the jaw's share and w, r, sh.
    At 30 fps a 167 ms movement is five pictures, too few for its shape.
 2. **Something the tracker can hold on to on the chin:** the beard hides it. A dot of face paint on the bare skin under the lower lip, one on the beard at the chin's tip, one on the nose as a fixed point.
 3. **Block 3 (fast, 1 minute):** whether movements between syllables shrink or disappear when he hurries.

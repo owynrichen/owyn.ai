@@ -32,7 +32,7 @@ Skills (`.opencode/skills/`), in order:
 3. `owyn-export`: Blender export, `gltf-transform optimize` flags that keep morph targets, sync, verify.
 4. `owyn-art-review`: likeness/uncanny checks, shape-key sweep, budgets, recording Owyn's approval.
 
-Outside options looked at: [Google GNM](research-google-gnm.md) (tried 2026-12-31: a guide for head v2's shape at rest, not for lips or expressions).
+Outside options looked at: [Google GNM](research-google-gnm.md) (tried 2026-12-31: the shape at rest since g1, not lips or expressions). Recordings to make next: [capture for the GNM head](head-v2-capture.md).
 
 ## Against his video
 

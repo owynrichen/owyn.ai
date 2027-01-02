@@ -1127,3 +1127,11 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **MediaPipe's blink value doesn't say whether an eye is shut.** It read 0.25-0.4 in winks where the lids' landmarks were as close as they get. Anything fitted from his video takes lid closure from the landmarks.
 - **Grins are built on the smirk keys, not on `mouthStretch`.** They come closer to his depth and don't fold the corners.
 - **Sideways jaw keys fade out under the jaw.** A rigid shift of everything below the mouth was simple, and wrong from the throat down.
+
+## 2027-01-02: capture for the GNM head, not a new scan (Owyn)
+
+- **The head is GNM's fit with our mesh on it,** so the four-session scan plan of 2026-12-31 is replaced by [three short ones](art/head-v2-capture.md): reading take, ARKit expression
+  script, texture photos. About 40 minutes, no helper.
+- **Dropped:** the photogrammetry scan (and COLMAP/OpenMVS), polarised light, per-expression sweeps, studio and dentist scans, eyeball placement from iris rims.
+- **Kept from the experiment:** the lens must be known (photos keep their data, 1x only) and size must be measured (ruler card: GNM's was 3-4 % small).
+- **The price:** no independent measurement of the shape beyond the old scans and depth take.

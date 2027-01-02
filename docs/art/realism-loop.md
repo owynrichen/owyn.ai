@@ -1,6 +1,6 @@
 # Realism loop: measure, compare, iterate until it looks real
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 Spec for owyn-9ah.61. Owyn, 2026-12-24: "the textures of b2 and b3 are terrible and the beard looks painted on still in
 all 3 ... establish a quality pass and a comparison pass against the pictures, and draft a spec for how to build an AI
@@ -383,7 +383,7 @@ Missing, in order of value:
 ### Capture instructions
 
 Everything goes to `owyn.ai-assets/Capture/<date>/` on the share, by AirDrop to the Mac or direct copy. No shared albums,
-no cloud apps. Sets A and C are now part of the [head v2 capture](head-v2-capture.md#a-rest-scan-session-1), with exact steps; B is still separate.
+no cloud apps. Sets A and C are replaced by the [texture photos](head-v2-capture.md#3-texture-photos) of the capture for the GNM head (no colour chart, polarisation or scan); B is still separate.
 
 **A. Controlled photo set** (owyn-9ah.10). Needs: a colour chart (for example a Calibrite ColorChecker Passport), two
 large diffuse lights or a north window plus a white board, a tripod, and for A2 polarising film for the light and a

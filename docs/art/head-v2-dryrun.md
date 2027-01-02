@@ -1,8 +1,11 @@
 # Head v2: the dry run
 
-Last reviewed: 2026-12-31
+> **History (2027-01-02).** The plan this tested, a head rebuilt from a photogrammetry scan, was replaced when the head became GNM-based. The capture plan is now
+> [Capture for the GNM head](head-v2-capture.md), without COLMAP or OpenMVS. This page and `tools/capture/` stay for the measurements; its "Still open" list is closed.
 
-The [head v2 pipeline](head-v2-capture.md#3-rebuild) run once on a made-up face whose shape is known to the last vertex, before anyone sits still for it
+Last reviewed: 2027-01-02
+
+The head v2 scan pipeline of 2026-12-31 run once on a made-up face whose shape is known to the last vertex, before anyone sits still for it
 (owyn-9ah.164). **Result: it works on our own machines.** Cameras, surface, scale, mesh fit and held expressions all stay inside the plan's targets, except the eyeballs
 and the insides of mouth and nostrils. It needed five fixes, listed below; without them it failed or gave half of each movement.
 

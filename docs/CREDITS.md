@@ -208,15 +208,14 @@ Looked at or read while building. No pixels, files or code from these are in the
 - **Head v2 tools, run on the art PC and the Mac** ([dry run](art/head-v2-dryrun.md)): [COLMAP](https://colmap.github.io) 4.2.1 (BSD-3-Clause, ETH Zurich and UNC Chapel Hill; its SIFT features after
   David Lowe), [OpenMVS](https://github.com/cdcseacave/openMVS) 2.4.0 (AGPL-3.0), [OpenCV](https://opencv.org) with ArUco (Apache-2.0; also made the printed targets), [trimesh](https://github.com/mikedh/trimesh)
   (MIT, Michael Dawson-Haggerty), [rtree](https://github.com/Toblerity/rtree) (MIT), [embreex](https://github.com/trimesh/embreex) (BSD-2-Clause) with Intel's Embree (Apache-2.0).
-- **Planned for head v2, not used yet** ([plan](art/head-v2-capture.md)):
-  capture apps [Blackmagic Camera](https://www.blackmagicdesign.com/products/blackmagiccamera) and [Final Cut Camera](https://support.apple.com/guide/final-cut-camera/welcome/ios) (free apps);
-  "The North Wind and the Sun", Aesop, translated by George Fyler Townsend, 1867 (public domain), from [Project Gutenberg](https://www.gutenberg.org/ebooks/21);
-  the method after Li, Weise and Pauly, [Example-Based Facial Rigging](https://doi.org/10.1145/1778765.1778769) (2010).
+- **Texts for the planned reading take** ([plan](art/head-v2-capture.md)): [CMU ARCTIC](http://festvox.org/cmu_arctic/) prompts (free for any use); "The North Wind and the Sun", Aesop,
+  translated by George Fyler Townsend, 1867 (public domain), from [Project Gutenberg](https://www.gutenberg.org/ebooks/21).
 - **Compared for head v2, not used:** [Meshroom](https://github.com/alicevision/Meshroom) and AliceVision (MPL-2.0), [Apple Object Capture](https://developer.apple.com/documentation/realitykit/photogrammetrysession) (part of macOS),
   [RealityScan](https://www.realityscan.com/license) (Epic Games, proprietary), [Metashape](https://www.agisoft.com) (Agisoft, proprietary), Faceform Wrap (proprietary),
   [3D Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting) and [2DGS](https://github.com/hbb1/2d-gaussian-splatting) (Inria's non-commercial licence), [gsplat](https://github.com/nerfstudio-project/gsplat) (Apache-2.0),
   FLAME (non-commercial). Texts: the [Rainbow Passage](https://www.dialectsarchive.com/the-rainbow-passage) (Fairbanks, 1960), [Comma Gets a Cure](https://www.dialectsarchive.com/comma-gets-a-cure)
-  (free with its copyright notice), the Harvard sentences (IEEE, 1969; rights holder unknown). Studio price pages are linked in the plan.
+  (free with its copyright notice), the Harvard sentences (IEEE, 1969; rights holder unknown). [Blackmagic Camera](https://www.blackmagicdesign.com/products/blackmagiccamera) and [Final Cut Camera](https://support.apple.com/guide/final-cut-camera/welcome/ios)
+  (free apps), the method after Li, Weise and Pauly, [Example-Based Facial Rigging](https://doi.org/10.1145/1778765.1778769) (2010).
 - **Naming conventions:** Apple's ARKit 52 blendshapes and the Oculus (Meta) 15 visemes; the skeleton's bone names are
   [Mixamo](https://www.mixamo.com)'s (Adobe; no Mixamo files are in the repo), and the retargeter also reads the
   Unreal-style names used by [Quaternius](https://quaternius.com)'s libraries.
