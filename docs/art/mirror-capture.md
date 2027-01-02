@@ -1,6 +1,6 @@
 # Mirror mode: capture and automated comparison
 
-Last reviewed: 2027-01-01
+Last reviewed: 2027-01-02
 
 How well [mirror mode](../architecture/client.md#mirror-mode) copies a face: the recording, the comparison tool, the results so far and
 the fixes. Tasks: owyn-5v7.51 (the tool, then fixes) and owyn-5v7.52 (Owyn's recording). Other recordings worth making:
@@ -104,11 +104,13 @@ per held item and writes `src/owynpresets.json`, which the [debug buttons](../ar
 - **Mouth, cheeks, jaw, nose:** the weights of a few named keys that come closest to his measured movement on head-owyn-b20
   ([depth fit](face-capture-plan.md#the-spike-lip-bite-smirk-cheek-puff)).
 - **Eyes and brows:** MediaPipe's values in the video, median over the hold minus the neutral frames beside it.
+- **Winks and the squint** (owyn-9ah.190): MediaPipe's blink value reads 0.25-0.4 for an eye he has shut, so the lids come from how far its landmarks close. The other eye of a wink stays open.
+- **Wide smile, jaw:** fitted again on head-owyn-g3, the smile with the smirks' corners instead of `mouthStretch` (78 % of his movement, was 66 %), the jaw with the mouth going along.
 - Weights under 0.08 are dropped. Only weights and hold times are in git.
 
 ```bash
 python tools/mirror/depth_fit.py run <take.json> <landmarks.json> <head.raw.glb> <private folder>   # landmarks: tools/overlay/face.py track
-python tools/mirror/presets.py <take.json> <private folder> <landmarks.json> <head.raw.glb> src/owynpresets.json
+python tools/mirror/presets.py <take.json> <private folder> <landmarks.json> <head.raw.glb> src/owynpresets.json [wink-left,squint]   # only these
 ```
 
 They are a fit, not his values: sneers, bitten or rolled lips and one-sided shapes are the least certain. After an ARKit re-record (owyn-5v7.52), the CSV's medians should replace them.

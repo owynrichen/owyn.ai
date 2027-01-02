@@ -10,7 +10,7 @@ icons and link picture from it ([Icons and link previews](../architecture/client
 
 **Candidates** (details in [STATUS](../STATUS.md)): b1, a11
 (= a10 + new teeth and tongue), b4 (= b3 + the same), b5 (= b4 with a rebuilt skin), b6 (= b5 + skin repair around eyes and mouth) and b7 / a12
-(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips), b19 (= b18 with all four options + mouth and bridge of the nose) and b20 (= b19 + keys that reach further) followed; g1 and g1-full (= b20 in the shape of the GNM fit) were candidates, and g2 (= g1-full tidied) is the live head. The per-head sections below are a history, written when each was a
+(= b6 / a11 + the upper-face rig), b8 (= b7 + his own skin detail around eyes and mouth) b9 (= b7 + a smile that pulls outward) b10 (= b9 + Owyn's own face pulls, on b8's skin) b11 (= b10 + three lip keys and the scan's relief at brow and fold) and b12 (= b10 + b11's lip keys and a skin with his lip and eye lines) have been candidates; b13 (= b12 + a slimmer nose, a skin and normal map from all his photos and both scans) and b14 (= b13 + a narrower nose top, real nostrils and shallower pores round the eyes), b15 (= b14 + smaller nostril openings, no false pits round the eyes), b16 (= b15 + expression keys from his own depth) and b17 (= b16 + grin, smirks, frown, shut smile and lower lids repaired) followed; b18 (= b17 + lids and shut lips), b19 (= b18 with all four options + mouth and bridge of the nose) and b20 (= b19 + keys that reach further) followed; g1 and g1-full (= b20 in the shape of the GNM fit) were candidates, and g2 (= g1-full tidied) is the live head; g3 (= g2 with jaw, squint and mouth corner keys repaired) is waiting. The per-head sections below are a history, written when each was a
 candidate. a9, the head before b12, is the hair flakes, coverage and ears fix on a8b ([DECISIONS](../DECISIONS.md), 2026-12-23).
 
 ```
@@ -362,6 +362,24 @@ state (0-2 px on a11, 7-8 on b4; the runs above were 0 without `--gpu`), `mouth.
 within noise. The other flagged metrics are on hair and lids, which are identical in both heads.
 
 Before/after close-ups on clay skin: share `review/teeth-tongue/`.
+
+## head-owyn-g3: what the debug presets showed (2027-01-02)
+
+Candidate, not live (owyn-9ah.190). The face at rest, the skin, and so glasses and hats, are g2's; only keys change (`tools/gnm/ease.py`). Owyn's notes on his
+[debug presets](mirror-capture.md#debug-presets-from-the-take), each measured on his depth take first:
+
+| He said | What it was | g2 | g3 |
+|---|---|---|---|
+| jaw left and right move the neck | `jawLeft`, `jawRight`, `jawForward` slid the whole throat along. Beside the windpipe, chin moving 10.7 mm | with it | about a sixth (his: 1.2 of 9) |
+| | cheeks and the angle of the jaw, share of the chin (his: about 0.6) | 1 | about 0.55 |
+| squint looks wrong | at 1 the lids met in the middle and stayed open at the corners. Opening in the middle / at the worst corner, his left, mm | 0.0 / 3.0 | 2.0 / 1.4 |
+| wink looks wrong | the preset: a blink of 0.26 and 0.41, where he shuts the eye. The blink keys are fine | half shut | shut |
+| wide smile tears | the preset folded the corners with `mouthStretch` at 0.8-1 on a lifted lip. Skin at the corners, longest stretch / triangles bent over 60° | 4.0 / 18 | 2.8 / 7 |
+| | and the keys: `mouthSmile` alone turns triangles over at the corners | 9 | 0 |
+
+- **His jaw takes the mouth along,** so the jaw presets have `mouthLeft` or `mouthRight` as well.
+- **Left over:** a smile with the jaw open, and the widest grin, still turn 5 and 7 small triangles at the corners (g2: 6 and 12). The jaw key does that, and it is the lip-sync's, so it stays.
+- **Build** (`S` = the share): `tidyskin.py`'s images copied from `source/head-owyn-g2/`, `ease.py $S`, then as g2 with `ASSET` head-owyn-g3 and `WRAP` its wrap.npz, and the same texture step.
 
 ## head-owyn-g2: g1-full tidied (2027-01-01)
 

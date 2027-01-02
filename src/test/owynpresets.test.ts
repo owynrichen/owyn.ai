@@ -22,6 +22,14 @@ describe("Owyn's debug presets", () => {
     }
   });
 
+  it('winks with one eye shut and the other left alone', () => {
+    for (const [id, side, other] of [['left', 'Left', 'Right'], ['right', 'Right', 'Left']]) {
+      const { weights } = OWYN_PRESETS.find((p) => p.id === `owyn-wink-${id}`)!;
+      expect(weights[`eyeBlink${side}`]).toBe(1);
+      expect(Object.keys(weights).filter((k) => k.endsWith(other!))).toEqual([]);
+    }
+  });
+
   it('stays out of the library, so no trigger can play one', () => {
     expect(findExpression(OWYN_PRESETS[0]!.id)).toBeUndefined();
     expect(cueFor('Owyn: left smirk.')).toBeUndefined();
@@ -32,8 +40,8 @@ describe("Owyn's debug presets", () => {
     const e = OWYN_PRESETS.find((p) => p.id === 'owyn-wide-smile')!;
     owynPresetPlayer(director).play(e);
     let seen = 0;
-    for (let i = 0; i < 60; i++) seen = Math.max(seen, director.update(1 / 60, 'idle').morphs.mouthSmileLeft ?? 0);
-    expect(seen).toBeCloseTo(e.weights.mouthSmileLeft!, 2);
+    for (let i = 0; i < 60; i++) seen = Math.max(seen, director.update(1 / 60, 'idle').morphs.mouthSmirkLeft ?? 0);
+    expect(seen).toBeCloseTo(e.weights.mouthSmirkLeft!, 2);
   });
 
   it('plays the take in order, and stops', () => {

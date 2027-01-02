@@ -56,7 +56,7 @@ date.
 | [../art/scene-poses.md](../art/scene-poses.md) | Options per room for how he stands or sits, the props needed and the pose system (default and circus built) | 2026-12-30 |
 | [../art/head-v2-capture.md](../art/head-v2-capture.md) | Plan for a new head: what to record on purpose (rest scan, held expressions, reading, details), how to rebuild from it, targets, questions for Owyn | 2026-12-31 |
 | [../art/head-v2-dryrun.md](../art/head-v2-dryrun.md) | The head v2 pipeline (COLMAP, OpenMVS, `tools/capture`) on a made-up face of known shape: error and time of each stage, what failed, how to run it | 2026-12-31 |
-| [../art/mirror-capture.md](../art/mirror-capture.md) | Mirror mode: reference capture (Live Link Face), the comparison tool and its results | 2027-01-01 |
+| [../art/mirror-capture.md](../art/mirror-capture.md) | Mirror mode: reference capture (Live Link Face), the comparison tool and its results | 2027-01-02 |
 | [../art/face-capture-plan.md](../art/face-capture-plan.md) | What Owyn's first face capture is good for, its depth (our fit against MetaHuman Animator), and which recordings to make next | 2026-12-31 |
 | [../art/hair-tech.md](../art/hair-tech.md) | First-round hair research (history) | 2026-12-24 |
 | [../art/humanoit-evaluation.md](../art/humanoit-evaluation.md) | External character tool: reference only | 2026-12-23 |

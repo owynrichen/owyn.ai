@@ -42,6 +42,8 @@ b16's new keys yet (owyn-5v7.56, .57).
   impasto, pointillism, risograph, stained glass, blueprint, ukiyo-e, claymation (owyn-wkk.90-.96).
 - `head-owyn-g2` ([pipeline](art/pipeline.md#head-owyn-g2-g1-full-tidied-2027-01-01), owyn-9ah.187): g1-full, which Owyn took as the base, with his notes worked in: lash line that follows the lid, each eye
   by itself, narrower jaw and chin, higher mouth, his beard's edge, smoother lips. 53 of 54 checks, one waiver (lip asymmetry 2.7 % in the CI smoke). Live since 2027-01-02, approved on owyn-9ah.189.
+- `head-owyn-g3` ([pipeline](art/pipeline.md#head-owyn-g3-what-the-debug-presets-showed-2027-01-02), owyn-9ah.190): g2 with the throat still while the jaw goes sideways, an even squint and softer mouth corners; winks,
+  squint, wide smile and jaw presets fitted again. Candidate, waiting for Owyn.
 - The lip-sync's stiffness is the client's, not the head's ([why](architecture/lipsync-spec.md#59-why-it-still-looks-a-little-stiff-owyn-9ah187)): owyn-vwb.40 and .41.
 - From b18's review, still open: Owyn's blink times (`?blink=his`). `head-owyn-b19-tip` (b19 with a lower tip of the nose) is built but not approved.
 - Voice commands v2 (owyn-3qa, [voice commands](architecture/voice-commands.md)): "help" with an on-screen list; outfits, rooms, hair and

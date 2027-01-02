@@ -1121,3 +1121,9 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **The jacket's collar tucks under the shirt's,** so far more shirt collar shows than menswear guides give (30 mm for 13-19).
 - **Collars are not a cloth cage:** a ring of stiff springs moving marked points is enough, costs almost nothing and keeps a
   still collar exactly as built ([cloth](art/cloth.md#collars)).
+
+## head-owyn-g3 and the debug presets (owyn-9ah.190, 2027-01-02)
+
+- **MediaPipe's blink value doesn't say whether an eye is shut.** It read 0.25-0.4 in winks where the lids' landmarks were as close as they get. Anything fitted from his video takes lid closure from the landmarks.
+- **Grins are built on the smirk keys, not on `mouthStretch`.** They come closer to his depth and don't fold the corners.
+- **Sideways jaw keys fade out under the jaw.** A rigid shift of everything below the mouth was simple, and wrong from the throat down.
