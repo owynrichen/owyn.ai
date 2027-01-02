@@ -1052,6 +1052,7 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **The likeness suite's landmark error can't compare heads of different shape on turned photos:** it finds each head's pose anew (up to 7 degrees apart here). Compare them through one set of cameras.
 - **g2: both scans are not a second opinion on the jaw.** They agree with the GNM fit because all three see the surface of his beard. Widths below the mouth come from the same landmarks on his videos and on our clay, at the same pose (owyn-9ah.187).
 - **g2's lash line is drawn from the lid's own edge in the mesh,** not taken from photos: lids in the photos are open by different amounts, so their line can't fit one blink. Check lids shut and from below as well: each rim by itself measured smooth, and the blink still had kinks where the two lids met.
+- **g2 went live with lip asymmetry 2.7 %** (b20 1.0), accepted by Owyn on owyn-9ah.189: earlier heads had 2-2.6 %, the spec's range is 5-15 %. A publish dry run doesn't run the CI smoke, so a review must not promise "no waiver" from it alone.
 - **Skin marks beat landmarks at the inner eye corners:** the lids move less than MediaPipe asked, because more put his marks in the wrong place.
 
 ## 2027-01-01: long hair speed-ups wait for Owyn's eye (owyn-9ah.181)
