@@ -58,6 +58,7 @@ Excluded, and nothing else (add a reason here and in `vitest.config.ts` for any 
 | `*.test.*`, `test/` folders, `*.d.ts` | Tests, their helpers and type declarations |
 | `scripts/check-*.ts`, `scripts/smoke-*.ts`, `tools/webgpu/{page,parity}.ts` | Verification harnesses run by hand against real Chrome, a running server or live providers. They are test code; mocking the thing they check would prove nothing |
 | `tools/icons/make.ts` | Only drives Chrome to render and draw the icons; its committed output is checked by `server/test/web-meta.test.ts` (sizes, and that it is of the live head) |
+| `tools/expressions/clips.ts` | Films the client in a real Chrome ([expressions](expressions-in-conversation.md#as-built-phase-1)); its scripts and counts are tested |
 
 Python scripts aren't counted: V8 measures only JavaScript and TypeScript. The realism suite's have self-tests on synthetic images, run by
 hand on the Mac: `tools/likeness/realism_test.py`, `tools/realism/texture.py --self-test`, `tools/mirror/depth_fit.py --self-test`, `tools/capture/dryrun.py --self-test`, and `tools/gnm/compare.py` and `moves.py --self-test`. The browser smoke tests don't add

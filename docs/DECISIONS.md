@@ -1067,3 +1067,10 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
   for floods only; who may talk and what it costs stays with the server, which knows turns, audio and pictures
   ([values and steps](architecture/deploy.md#edge-rate-limit-cloudflare)). Set by hand: no token here can change the zone.
 - **Block, not a challenge:** the requests it covers can't show one.
+
+## 2027-01-01: expressions, phase 1 (owyn-xpe)
+- One register per turn (`src/register.ts`) limits every layer, including with automatic expressions off: not smiling
+  at sad news isn't a "reaction" to switch off.
+- The page asks for joke marks (`scene.jokes`) while automatic expressions are on, so the wry face works without the
+  horn; the honk is still gated by its own setting.
+- Owyn approved the plan without answering its questions, so the proposed values stand until he rates the clips.

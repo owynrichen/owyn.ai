@@ -18,7 +18,7 @@ date.
 
 | Page | Covers | Last reviewed |
 | --- | --- | --- |
-| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2026-12-31 |
+| [session-protocol.md](session-protocol.md) | WebSocket messages, engines, turn flow, visemes | 2027-01-01 |
 | [client.md](client.md) | State machine, fillers, lip-sync, voice input, camera, attract, rendering | 2027-01-01 |
 | [voice-commands.md](voice-commands.md) | Fun settings changeable by voice, their limits and reset; what "help" says and shows | 2026-12-31 |
 | [style-shaders.md](style-shaders.md) | Painterly and other styles over the picture: what is built, catalogue, post stack, tiers, voice, phases | 2026-12-31 |

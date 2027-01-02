@@ -198,6 +198,23 @@ Effort is relative (S, M, L). Lip-sync eval unchanged is a gate in every phase.
 - The wry face is `mouthSmirkRight` after every joke the reply model marks (light or neutral turns). Owyn didn't answer
   the questions in section 7, so the proposal's values stand.
 - No voice command for liveliness.
+- Joke marks, prod settings, 10 typed turns (2027-01-01): all 3 requests for a joke marked, none of the 7 other
+  questions.
+
+Judging (owyn-xpe.4): `npx tsx tools/expressions/clips.ts <outDir>` films the four scripted conversations
+(`scenarios.ts`) in the real client with a stand-in server and a tone for a voice (`--root` an older checkout,
+`--textured` and `--plain` for Owyn's blind pairs, share only); `counts.ts` counts them without rendering. Four rounds,
+before phase 1 / after:
+
+| state | brow raises/min | nods/min | smiles/min | time smiling |
+| --- | --- | --- | --- | --- |
+| hearing | 0 / 0 | 0 / 0 | 0 / 3.5 | 0 / 8 % |
+| thinking | 35 / 27 | 62 / 62 | 0 / 0 | 0 / 6 % |
+| speaking | 22 / 15 | 12 / 9 | 3.1 / 3.6 | 12 / 15 % |
+| idle | 0 / 0 | 0 / 0.6 | 0 / 4.8 | 0 / 12 % |
+
+A smile counts from a corner weight of 0.25, so the 0.1 baseline smile doesn't. "Thinking" is short, so its rates are
+the "heard you" nod and brow flash once per pause. His reading: 8 raises a minute (not a conversation).
 
 ### Tests
 
