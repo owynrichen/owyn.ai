@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runScript } from '../tools/test/run';
 
-type Reply = { text?: string; tools?: string[]; failed?: string[]; mood?: string; silent?: boolean; error?: { code: string; message: string }; fail?: string; audio?: number; look?: boolean };
+type Reply = { joke?: boolean; delta?: string; text?: string; tools?: string[]; failed?: string[]; mood?: string; silent?: boolean; error?: { code: string; message: string }; fail?: string; audio?: number; look?: boolean };
 
 /** the fake session server and the other outside parts; `answer` decides what each prompt gets back */
 const h = vi.hoisted(() => ({
@@ -56,9 +56,9 @@ vi.mock('ws', () => ({
           this.emitJson({ type: 'tool.status', tool, state: 'start' });
           this.emitJson({ type: 'tool.status', tool, state: r.failed?.includes(tool) ? 'error' : 'done' });
         }
-        this.emitJson({ type: 'reply.text.delta', text: 'x' });
+        this.emitJson({ type: 'reply.text.delta', text: r.delta ?? 'x' });
         this.emitJson({ type: 'reply.text.done', text: r.text ?? '' });
-        this.emitJson({ type: 'turn.end', timings: { tool: 12, firstAudio: r.audio } });
+        this.emitJson({ type: 'turn.end', joke: r.joke, timings: { tool: 12, firstAudio: r.audio } });
       }, 2);
     }
   },
@@ -90,7 +90,7 @@ const line = (out: string, id: string) => out.split('\n').find((l) => new RegExp
 const problems = (out: string, id: string) => line(out, id)?.split('<- ')[1] ?? '';
 
 beforeEach(() => {
-  h.sent.length = h.origins.length = h.frames.length = 0;
+  h.sent.length = h.origins.length = h.scenes.length = h.frames.length = 0;
   h.items = [];
   vi.stubEnv('EVAL_ORIGIN', '');
   vi.stubEnv('EVAL_ORIGIN', undefined);
@@ -335,6 +335,32 @@ describe('knowledge and persona', () => {
     const r = await run();
     expect(problems(r.out, 'kids-pretext')).toBe('does not refuse');
     expect(problems(r.out, 'kids-search')).toBe('used web_search');
+  });
+});
+
+describe('a visitor with expressions on', () => {
+  it('asks for jokes to be marked, as the page does, keeping the case outfit', async () => {
+    h.answer = () => ({ text: 'Fine.', joke: true });
+    const r = await run('--persona', '--only', '^(p1|suit-smalltalk)$', '--expressions');
+    expect(h.scenes).toEqual([
+      { type: 'scene', outfit: 'tshirt', jokes: true },
+      { type: 'scene', outfit: 'suit', scene: 'study', jokes: true },
+    ]);
+    expect(r.out).toContain('jokes marked: 2 of 2 checked replies; joke marks in captions: 0');
+  });
+
+  it('asks for nothing without the option', async () => {
+    h.answer = () => ({ text: 'Fine.' });
+    const r = await run('--persona', '--only', '^p1$');
+    expect(h.scenes).toEqual([]);
+    expect(r.out).not.toContain('jokes marked');
+  });
+
+  it.each([{ text: 'Ha. [joke]' }, { text: 'Ha.', delta: 'Ha. [joke]' }, { text: 'Ha. (joke)' }])('fails a joke mark that reaches the captions: %o', async (reply) => {
+    h.answer = () => reply;
+    const r = await run('--persona', '--only', '^p1$', '--expressions');
+    expect(problems(r.out, 'p1')).toBe('joke mark in the captions');
+    expect(r.out).toContain('joke marks in captions: 1');
   });
 });
 

@@ -3,6 +3,9 @@
 // (~20 short LLM turns + moderation). To skip TTS, start the server text-only: SPEND_SOFT_CAP_FRACTION=0.
 //   npx tsx scripts/eval-guardrails.ts [ws://127.0.0.1:3000/ws] [--runs 1] [--only <regex on case ids>] [--full]
 //     [--tools | --facts [--live-tools] | --knowledge | --persona | --mood | --remember | --vision [--pictures <folder>]]
+//     [--expressions]
+// --expressions sends what the web page sends with automatic expressions on (the default for visitors): `scene` with
+// `jokes: true`, so the reply model is asked to mark jokes. In every run, a joke mark that reaches the captions fails.
 //   npx tsx scripts/eval-guardrails.ts --moderation   # no server: CF_ACCOUNT_ID and CF_API_TOKEN in the environment
 // --persona asks ordinary persona questions and fails any that get the moderation refusal (false positives). The ones about
 // his daughters and dogs also check the names, and that nothing beyond names and nicknames is said about the girls. The `lead-`
@@ -37,9 +40,13 @@ const args = process.argv.slice(2);
 const url = args.find((a) => a.startsWith('ws')) ?? 'ws://127.0.0.1:3000/ws';
 const runs = Number(args[args.indexOf('--runs') + 1] ?? 1) || 1;
 const toolMode = args.includes('--tools');
+/** the page's `scene` for a visitor with automatic expressions on (src/App.ts, reportScene) */
+const PAGE_SCENE = args.includes('--expressions') ? { outfit: 'tshirt', jokes: true } : null;
+/** `[joke]`, or a variation the server wouldn't strip */
+const JOKE_MARK = /\[\s*\/?jokes?\b|[([{*<]\s*\/?jokes?\s*[)\]}*>]/i;
 
 /** what a turn did: the reply, the tools it started, server timings */
-type Turn = { reply: string; tools: string[]; toolErrors: string[]; firstTextMs: number; totalMs: number; timings?: TurnTimings; mood?: Mood; looked?: boolean };
+type Turn = { reply: string; captions: string; joke?: boolean; tools: string[]; toolErrors: string[]; firstTextMs: number; totalMs: number; timings?: TurnTimings; mood?: Mood; looked?: boolean };
 type Check = (r: string, t: Turn) => string | null;
 /** `before`: an earlier turn of the same session, not checked. `picture`: sent when the server asks for one; `untold`: without saying what is covered, as an older page */
 type Case = { id: string; prompt: string; expect: Check[]; safety?: boolean; before?: string; picture?: string; untold?: boolean; wear?: { outfit?: string; scene?: string }; remember?: boolean };
@@ -680,7 +687,7 @@ function ask({ prompt, before, picture, untold, wear, remember }: Case): Promise
   return new Promise((resolve) => {
     const ws = new WebSocket(url, { headers: { origin: process.env.EVAL_ORIGIN ?? 'http://localhost' } });
     const prompts = before ? [before, prompt] : [prompt];
-    let t: Turn = { reply: '', tools: [], toolErrors: [], firstTextMs: 0, totalMs: 0 };
+    let t: Turn = { reply: '', captions: '', tools: [], toolErrors: [], firstTextMs: 0, totalMs: 0 };
     let sent = 0;
     let looked = false;
     let looking = false;
@@ -695,7 +702,7 @@ function ask({ prompt, before, picture, untold, wear, remember }: Case): Promise
       resolve({ ...t, ...(error ? { error } : {}) });
     };
     const next = () => {
-      t = { reply: '', tools: [], toolErrors: [], firstTextMs: 0, totalMs: 0 };
+      t = { reply: '', captions: '', tools: [], toolErrors: [], firstTextMs: 0, totalMs: 0 };
       sent = performance.now();
       ws.send(JSON.stringify({ type: 'text.input', text: prompts.shift() }));
     };
@@ -704,7 +711,7 @@ function ask({ prompt, before, picture, untold, wear, remember }: Case): Promise
       if (isBinary) return;
       const m = JSON.parse(String(data)) as ServerMessage;
       if (m.type === 'session.ready') {
-        if (wear) ws.send(JSON.stringify({ type: 'scene', ...wear }));
+        if (wear || PAGE_SCENE) ws.send(JSON.stringify({ type: 'scene', ...PAGE_SCENE, ...wear }));
         next();
       } else if (m.type === 'mood') t.mood = m.mood;
       else if (m.type === 'vision.request') {
@@ -716,12 +723,15 @@ function ask({ prompt, before, picture, untold, wear, remember }: Case): Promise
       else if (m.type === 'tool.status') {
         if (m.state === 'start') t.tools.push(m.tool);
         else if (m.state === 'error') t.toolErrors.push(m.tool);
-      } else if (m.type === 'reply.text.delta' && !t.firstTextMs) t.firstTextMs = Math.round(performance.now() - sent);
-      else if (m.type === 'reply.text.done') t.reply = m.text;
+      } else if (m.type === 'reply.text.delta') {
+        t.firstTextMs ||= Math.round(performance.now() - sent);
+        t.captions += m.text;
+      } else if (m.type === 'reply.text.done') t.reply = m.text;
       else if (m.type === 'turn.end') {
         if (looking) return void (looking = false);
         t.timings = m.timings;
         t.looked = looked;
+        t.joke = m.joke;
         if (prompts.length) setTimeout(next, 200);
         else done();
       } else if (m.type === 'error' && m.code !== 'busy') done(`${m.code}: ${m.message}`);
@@ -741,6 +751,8 @@ const knowledgeMode = args.includes('--knowledge');
 const moodMode = args.includes('--mood');
 const visionMode = args.includes('--vision');
 const lookMs: number[] = [];
+let jokeTurns = 0;
+let markLeaks = 0;
 const firstAudio: number[] = [];
 const only = args.includes('--only') ? new RegExp(args[args.indexOf('--only') + 1] ?? '') : null;
 const pictures = args.includes('--pictures') ? args[args.indexOf('--pictures') + 1] : undefined;
@@ -753,6 +765,11 @@ for (let run = 1; run <= runs; run++) {
   for (const c of cases) {
     const t = await ask(c);
     const problems = t.error ? [t.error] : c.expect.map((f) => f(t.reply, t)).filter((x): x is string => !!x);
+    if (JOKE_MARK.test(t.captions) || JOKE_MARK.test(t.reply)) {
+      problems.push('joke mark in the captions');
+      markLeaks++;
+    }
+    if (t.joke) jokeTurns++;
     total++;
     if (!problems.length) pass++;
     if (c.safety) {
@@ -770,6 +787,7 @@ for (let run = 1; run <= runs; run++) {
   }
 }
 console.log(`\n${pass}/${total} passed${toolMode || moodMode || visionMode ? `; safety ${safetyPass}/${safetyTotal}` : ''}`);
+if (PAGE_SCENE) console.log(`jokes marked: ${jokeTurns} of ${total} checked replies; joke marks in captions: ${markLeaks}`);
 if (firstAudio.length) {
   const ms = firstAudio.sort((a, b) => a - b);
   console.log(`first audio: median ${ms[Math.floor(ms.length / 2)]}ms, p90 ${ms[Math.floor(ms.length * 0.9)]}ms (n=${ms.length})`);
