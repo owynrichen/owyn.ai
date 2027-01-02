@@ -1050,3 +1050,10 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **Owyn found GNM's fit more like him than b20,** so it becomes the resting shape of two candidates, against the advice of 2026-12-31 to wait for head v2. Lips and movement still don't come from it in g1.
 - **Our mesh is laid on GNM, not replaced by it:** it follows to a few hundredths of a millimetre, and hair, beard, keys, skin image, neck and clothes carry over.
 - **The likeness suite's landmark error can't compare heads of different shape on turned photos:** it finds each head's pose anew (up to 7 degrees apart here). Compare them through one set of cameras.
+
+## 2027-01-01: long hair speed-ups wait for Owyn's eye (owyn-9ah.181)
+
+- **Nothing shipped.** Every option worth its cost changes the picture (no edge smoothing, lower resolution, fewer wider
+  strands: review owyn-9ah.188). The one pixel-identical saving found, one environment lookup fewer per strand pixel,
+  was worth 3 % on WebGL only and nothing on WebGPU, so the shader patches it needs aren't worth keeping
+  ([performance](architecture/performance.md#options-that-keep-the-strands-owyn-9ah181-second-round)).

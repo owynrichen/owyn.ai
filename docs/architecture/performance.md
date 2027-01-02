@@ -88,16 +88,40 @@ Tried on desktop WebGL high, long hair with a full beard (62 ms); none shipped, 
 | no shadow on the strands | 61 |
 | not lighting the ribbons' empty margin (`discard`) | 62, no gain |
 
-So it is vertex work and lighting in equal parts. Shells are not drawn on heads with strands. Phones on the mid tier
+This first round read it as vertex work and lighting in equal parts; the second round below found large screens are mostly limited by filling pixels. Shells are not drawn on heads with strands. Phones on the mid tier
 draw it in 13-14 ms, inside the budget; a large screen relies on the frame-time guard, which steps down to mid (40 ms)
 and low (22 ms). For the painted styles, the oil filter already works at a reduced size (three quarters, at most 1.1
 million pixels); the mid tier's smaller filter on the high tier saves 2-3 ms of 48 and moves 1-2 % of pixels by more than 8.
+
+### Options that keep the strands (owyn-9ah.181, second round)
+
+Owyn doesn't want the strands halved. Measured 2027-01-01, high tier, long hair with a full beard, load 4-6. WebGPU
+times have the frame rate capped to the display (uncapped they were too uneven to compare); WebGL times are uncapped.
+"Changed" is the share of pixels off by more than 8 of 255 against today, phone / desktop size, in deterministic stills.
+
+| Change | WebGPU phone / desktop, ms | WebGL phone / desktop, ms | Changed | Verdict |
+| --- | --- | --- | --- | --- |
+| today | 25 / 68 | 23 / 64 | | |
+| A. no edge smoothing (MSAA off) | 18 / 51 | 15 / 53 | 0.8 / 0.4 % | stair steps on collar, ears and lips; every look. Owyn to decide |
+| B. pixel ratio 2 → 1.5 (phone 1.5 → 1.25) | 21 / 49 | 18 / 43 | 2.5 / 7 % | softer picture. Owyn to decide |
+| C. 25 % fewer long strands, wider | 23 / 63 | 20 / 55 | 3.6 / 7.5 % | small gain. Owyn to decide |
+| alpha-to-coverage instead of blending | not compared | 2-19 % faster (busier Mac) | 20 / 13 % | beard turns lighter and rougher: rejected |
+| depth pre-pass of the strands' cores | not timed | not timed | 35 % (WebGL desktop) | grainy hair: rejected |
+| skip the second environment lookup (strands are fully rough, so it returns the same) | no gain, slower uncapped | 3 % faster on desktop | 0 | pixel-identical but within noise: not shipped |
+| ribbon margin 2 → 1.8 pixels | not timed | no gain | 0.01 % | not shipped |
+| no specular on strands (ceiling for cheaper shading) | not timed | not timed | 1 % | not pursued |
+| three quarters of the segments | | 24 → 24 / 78 → 74 (busier Mac) | | curls depend on them, little to gain: not pursued |
+
+The A, B and C stills and clips are on the review bead owyn-9ah.188; nothing ships until he chooses. Hiding the long
+hair altogether takes desktop WebGL from about 76 to 37 ms, so that is the most any long-hair change could save there.
+Not prototyped: drawing the hair alone at a lower resolution and compositing it, shells or cards for the inner volume,
+and culling strands in a WebGPU compute pass.
 
 ## Left to do
 
 | Cost | Where it goes | Bead |
 | --- | --- | --- |
-| Long hair with a full beard, and the royal wig: 40-80 ms a frame on a large screen | strands' vertices and lighting; cheaper only with a change in the picture | owyn-9ah.181 |
+| Long hair with a full beard, and the royal wig: 40-80 ms a frame on a large screen | mostly filling pixels on large screens; options waiting for Owyn | owyn-9ah.181, .188 |
 | Painted styles on large screens: 25 ms (55 in the royal scene) | the oil filter (9 ms) over a scene that is slow by itself | owyn-9ah.182 |
 
 ## On a phone
