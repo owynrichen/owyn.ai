@@ -1051,7 +1051,7 @@ Measured on a made-up face of known shape ([dry run](art/head-v2-dryrun.md)):
 - **Our mesh is laid on GNM, not replaced by it:** it follows to a few hundredths of a millimetre, and hair, beard, keys, skin image, neck and clothes carry over.
 - **The likeness suite's landmark error can't compare heads of different shape on turned photos:** it finds each head's pose anew (up to 7 degrees apart here). Compare them through one set of cameras.
 - **g2: both scans are not a second opinion on the jaw.** They agree with the GNM fit because all three see the surface of his beard. Widths below the mouth come from the same landmarks on his videos and on our clay, at the same pose (owyn-9ah.187).
-- **g2's lash line is drawn from the lid's own edge in the mesh,** not taken from photos: lids in the photos are open by different amounts, so their line can't fit one blink.
+- **g2's lash line is drawn from the lid's own edge in the mesh,** not taken from photos: lids in the photos are open by different amounts, so their line can't fit one blink. Check lids shut and from below as well: each rim by itself measured smooth, and the blink still had kinks where the two lids met.
 - **Skin marks beat landmarks at the inner eye corners:** the lids move less than MediaPipe asked, because more put his marks in the wrong place.
 
 ## 2027-01-01: long hair speed-ups wait for Owyn's eye (owyn-9ah.181)

@@ -370,8 +370,9 @@ Candidate, not live (owyn-9ah.187). Owyn took g1-full as the base and listed wha
 
 | He said | What it was | g1-full | g2 |
 |---|---|---|---|
-| eyelid line wobbly, more so in a blink | paint, not shape: the lids' edge is smooth to 0.03 mm, but the dark line of the lashes ran beside it. Distance to the edge, median, his left / right, mm: open | 5.1 / 0.3 | 0.0 / 0.1 |
+| eyelid line wobbly, more so in a blink | paint: the dark line of the lashes ran beside the lids' edge. Distance to the edge, median, his left / right, mm: open | 5.1 / 0.3 | 0.0 / 0.1 |
 | | half shut | 1.7 / 0.4 | 0.0 / 0.0 |
+| | and shape: the rims of a shut upper lid had kinks, and from below a sliver of the eye stayed open (b20 too) | as b20 | even; closes 0.7 mm further |
 | eyes differ from each other | both lids too high, the left more. Opening against his, left / right, mm | +0.7 / +0.4 | -0.2 / -0.2 |
 | | left minus right, against his difference, mm | +0.28 | +0.06 |
 | | iris covered by the upper lid, against his, left / right, mm | -0.5 / -0.4 | -0.3 / -0.2 |
@@ -393,12 +394,14 @@ lids, 1 mm for the mouth. His left brow sits higher than his right, and now ours
 - **Iris colour:** nothing to carry over. `b18-iris`'s colours are in every head since b19, this one too.
 - **Glasses:** the lenses clear the face by 3.2 mm in every key. The pads press 0.5-1.5 mm into the sides of the longer nose, out of sight; `npx tsx tools/wardrobe/build.ts` after publishing seats them exactly.
 
-**Checks:** 53 of 54 pass, none that fails blocks, no waiver needed: `skin.bakedShade` 1.14 (g1-full 1.30, limit 1.25). `hair.scalpGap` fails as on b20. Close to their limits: `skin.lids.detail` -0.59 (-0.6), from the redrawn lids.
-Lip-sync: closures 100 %, f/v 95.5 %, ch/sh 100 % (g1-full 95.2), lips more even (2.7 %, g1-full 3.1). 99 keys, 4.53 MB, sha256 `f0893a6de7bc`. Two checks round the eyes jump with where MediaPipe puts a lid point on the clay
+**All 37 moments of the States view that can be measured,** mm off his: g2 1.77, g1-full 1.80, raw GNM 1.91; about even, as most of it is movement. Wardrobe, neck join and both renderers pass.
+
+**Checks:** 53 of 54 pass, none that fails blocks, no waiver needed: `skin.bakedShade` 1.13 (g1-full 1.30, limit 1.25). `hair.scalpGap` fails as on b20. Close to their limits: `skin.lids.detail` -0.60 (limit -0.6), from the redrawn lids.
+Lip-sync: closures 100 %, f/v 95.5 %, ch/sh 100 % (g1-full 95.2), lips more even (2.7 %, g1-full 3.1). 99 keys, 4.53 MB, sha256 `92e3bf1c658a`. Two checks round the eyes jump with where MediaPipe puts a lid point on the clay
 (3 mm aside on one of five builds that differed by tenths of a millimetre), so judge them over more than one build.
 
 **Build** (`S` = the share): `tidy.py $S` → `head_g1_build.py` with `ASSET` head-owyn-g2 and `WRAP` its wrap.npz → `tidyskin.py $S` (needs that first build's geometry) → the Blender build again → `art-glb.mjs fix`, optimise, and the
-texture step with `strandSeed=11 eyeLines=1 lidShade=0.4 lips=1.6 eyes=1.12 eyesMm=57.601`. If Blender says wrap.npz "is not a zip file" though the Mac reads it, the PC holds a stale handle: save it under another name.
+texture step with `strandSeed=11 eyeLines=1 lidShade=0.4 lips=1.6 eyes=1.25 eyesMm=57.601`. If Blender says wrap.npz "is not a zip file" though the Mac reads it, the PC holds a stale handle: save it under another name.
 
 ## head-owyn-g1 and g1-full: the shape of the GNM fit (2027-01-01)
 
