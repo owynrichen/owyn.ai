@@ -1098,8 +1098,9 @@ title, description and canonical address. The tags name `https://owyn.ai/` in fu
   ([NOTICE](../../NOTICE)).
 - **Words on the link picture:** "Owyn", then the shared card's description, read from `og:description` in
   `index.html` (the one source), all in one colour, then "owyn.ai". Emphasis goes by place, not by a copy of the words
-  (Owyn, 2027-01-01): what follows the comma in the first sentence is bold, the middle sentences are smaller, and the
-  last ("Not the real person.") is bold. They stay
+  (Owyn, 2027-01-01): what follows the comma in the first sentence is bold, the rest of that sentence is light, the middle
+  sentence is small enough for one line with space above and below it, and the last ("Not the real person.") is bold.
+  They stay
   70 px from the sides and 60 px from top and bottom, which covers a 2:1 crop (X) and 1.91:1 (Open Graph, LinkedIn). A
   square thumbnail cut from the middle loses most of the words.
 - **Rendering** (`tools/icons/make.ts`): `npm run icons` builds the site, serves it with the code's default settings,

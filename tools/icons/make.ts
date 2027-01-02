@@ -43,10 +43,11 @@ type Job = { kind: 'icon' | 'round' | 'og' | 'mono' | 'monoOg'; w: number; h: nu
 
 /** The page held still: his resting face, no blinks, idle motion or gaze, and the same random numbers every time. */
 async function render(page: Page, turn: number, w: number, h: number) {
+  page.setDefaultTimeout(180_000); // one screenshot can take over 30 s on a busy machine
   await page.setViewportSize({ width: w, height: h });
   await page.goto(`${base}/?framing=bust&orbit=1&nosw=1&camera=0&mic=off&tier=high&debug=1&camdebug=0&windviz=0&expressions=0${clay ? '&clay=1' : ''}`);
   await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.avatar-canvas{visibility:visible!important}' });
-  await page.waitForFunction(() => (window as unknown as { __owynView?: () => { head: string } }).__owynView?.().head, null, { timeout: 90_000 });
+  await page.waitForFunction(() => (window as unknown as { __owynView?: () => { head: string } }).__owynView?.().head, null, { timeout: 300_000 });
   await page.evaluate((yaw) => (window as unknown as { __owynPose: (w: Record<string, number>, view: { yaw: number }) => void })
     .__owynPose({ mouthSmileLeft: 0.08, mouthSmileRight: 0.08 }, { yaw }), -15 * turn);
   // Until everything has arrived and the picture stops changing: a busy machine takes far longer than an idle one, and
@@ -99,43 +100,45 @@ async function draw(page: Page, job: Job): Promise<Buffer> {
       // The words keep 70 px from the sides and 60 from top and bottom, so that a preview cropped to 2:1 loses none,
       // and stay large enough to read when the picture is shown 400 px wide.
       const caption = (x: number) => {
-        const GAP = 12, WHITE = '#f2ede6';
-        const face = (px: number, bold: boolean) => `${bold ? 700 : 400} ${px}px 'Helvetica Neue', Helvetica, Arial, sans-serif`;
-        const blocks = words.map(({ small, words }) => {
-          // the smaller sentence is narrower, so that it breaks into two even lines
-          const px = small ? 30 : 38, line = small ? 40 : 48, width = small ? 420 : 540;
-          const lines: Array<Array<{ word: string; bold: boolean; at: number }>> = [[]];
+        const WHITE = '#f2ede6', GAP = 50;
+        const face = (px: number, weight: number) => `${weight} ${px}px 'Helvetica Neue', Helvetica, Arial, sans-serif`;
+        const blocks = words.map(({ small, words }, i) => {
+          // the middle sentence is small enough for one line; what isn't bold in the first is light
+          const px = small ? 26 : 38, width = small ? 580 : 540;
+          const lines: Array<Array<{ word: string; font: string; at: number }>> = [[]];
           let end = 0;
           for (const { word, bold } of words) {
-            g.font = face(px, bold);
+            const font = face(!bold && i === 0 ? 36 : px, bold ? 700 : i === 0 ? 300 : 400);
+            g.font = font;
             const space = lines.at(-1)!.length ? g.measureText(' ').width : 0, wide = g.measureText(word).width;
             if (space && end + space + wide > width) {
-              lines.push([{ word, bold, at: 0 }]);
+              lines.push([{ word, font, at: 0 }]);
               end = wide;
             } else {
-              lines.at(-1)!.push({ word, bold, at: end + space });
+              lines.at(-1)!.push({ word, font, at: end + space });
               end += space + wide;
             }
           }
-          return { px, line, lines };
+          return lines;
         });
-        const height = 150 + blocks.reduce((sum, b) => sum + b.lines.length * b.line + GAP, 0) + 70;
-        let y = Math.round((h - height) / 2) + 115;
+        const LINE = 48;
+        // from the top of "Owyn" to the foot of "owyn.ai": 110 + the sentences, GAP apart, + 70
+        const height = 110 + blocks.reduce((sum, lines) => sum + lines.length * LINE + GAP, 0) + 70;
+        let y = Math.round((h - height) / 2) + 110;
         text('Owyn', x, y, 150, WHITE, 700);
-        y += 40;
-        for (const block of blocks) {
+        for (const lines of blocks) {
           y += GAP;
-          for (const line of block.lines) {
-            y += block.line;
+          for (const line of lines) {
+            y += LINE;
             g.textAlign = 'left';
             g.fillStyle = WHITE;
-            for (const { word, bold, at } of line) {
-              g.font = face(block.px, bold);
+            for (const { word, font, at } of line) {
+              g.font = font;
               g.fillText(word, x + 4 + at, y);
             }
           }
         }
-        text('owyn.ai', x + 4, y + 66, 30, '#a39b90', 400);
+        text('owyn.ai', x + 4, y + 66, 28, '#a39b90', 400);
       };
       const monogram = (x: number, y: number, r: number) => {
         // a soft shadow lifts the ring off a head behind it
