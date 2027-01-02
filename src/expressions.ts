@@ -76,8 +76,8 @@ export class ExpressionPlayer {
   }
 
   /** Starts an expression (`gain` scales its level) and lets any other leave. Unknown names are ignored. */
-  play(name: string, gain = 1, delaySec = 0, test = false): boolean {
-    const e = findExpression(name);
+  play(name: string | Expression, gain = 1, delaySec = 0, test = false): boolean {
+    const e = typeof name === 'string' ? findExpression(name) : name;
     if (!e) return false;
     const delay = delaySec * 1000;
     this.releaseAll(REPLACED_MS, delay);
@@ -256,7 +256,7 @@ export class ExpressionDirector {
   }
 
   /** Once now, by hand (the debug buttons and the Expressions panel). */
-  fire(id: string) {
+  fire(id: string | Expression) {
     if (this.player.play(id, 1, 0, true)) this.playingAutomatic = false;
   }
 

@@ -1,6 +1,6 @@
 # Mirror mode: capture and automated comparison
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 How well [mirror mode](../architecture/client.md#mirror-mode) copies a face: the recording, the comparison tool, the results so far and
 the fixes. Tasks: owyn-5v7.51 (the tool, then fixes) and owyn-5v7.52 (Owyn's recording). Other recordings worth making:
@@ -95,6 +95,23 @@ Held items on the phone and laptop takes, "copied" as phone / laptop:
 - **His own habits:** raising "the left brow" raises both; the right one goes up more on its own. Neither is our fault.
 - **How far to trust it:** kiss, winks and the quick repeats last a few readings only, and differ between takes and runs. A one-off change of
   10 points there means nothing. Squint's 135-202 % is mostly the lids.
+
+## Debug presets from the take
+
+owyn-1z8. The take was recorded in MetaHuman Animator mode, so there are **no recorded ARKit weights**. `tools/mirror/presets.py` derives them
+per held item and writes `src/owynpresets.json`, which the [debug buttons](../architecture/client.md#expressions) play:
+
+- **Mouth, cheeks, jaw, nose:** the weights of a few named keys that come closest to his measured movement on head-owyn-b20
+  ([depth fit](face-capture-plan.md#the-spike-lip-bite-smirk-cheek-puff)).
+- **Eyes and brows:** MediaPipe's values in the video, median over the hold minus the neutral frames beside it.
+- Weights under 0.08 are dropped. Only weights and hold times are in git.
+
+```bash
+python tools/mirror/depth_fit.py run <take.json> <landmarks.json> <head.raw.glb> <private folder>   # landmarks: tools/overlay/face.py track
+python tools/mirror/presets.py <take.json> <private folder> <landmarks.json> <head.raw.glb> src/owynpresets.json
+```
+
+They are a fit, not his values: sneers, bitten or rolled lips and one-sided shapes are the least certain. After an ARKit re-record (owyn-5v7.52), the CSV's medians should replace them.
 
 ## Fixes
 

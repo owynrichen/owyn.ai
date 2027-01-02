@@ -5,6 +5,7 @@ import { lipSyncOptions } from './lipsync';
 import { LipPlot } from './lipplot';
 import { EXPRESSIONS_LIBRARY } from './expressions';
 import { expressionTuning } from './expressiontune';
+import { OWYN_PRESETS, owynPresetPlayer } from './owynpresets';
 import { createAvatar, type AvatarOptions } from './avatar';
 import type { Gpu } from './tsl/renderer';
 import type { SkinFeatures } from './skin';
@@ -1346,13 +1347,19 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
     return `${camEnv?.debugLine() ?? 'camenv n/a'}\ncamera on  det ${c.fps} fps (every ${c.interval} ms, ${c.ms} ms each)  faces ${c.faces}  target ${c.target}`;
   }
   ui.debug.hidden = !debug;
+  const owyn = owynPresetPlayer(avatar.expressions);
   // the Settings menu (src/settings/menu.ts) in the hidden panel; "auto" sliders show the live value
   menu = new SettingsMenu(store, ui.settingsHost, {
     current: (k) => liveValue(k),
     choices: async () => ((await models) ?? [{ name: DEFAULT_MODEL, bytes: 0 }]).map((m) => ({ value: m.name, label: m.bytes ? `${m.name} (${(m.bytes / 1e6).toFixed(1)} MB)` : m.name })),
     actions: {
       view: [{ id: 'reset-view', label: 'Reset view', run: () => avatar.resetView() }],
-      debug: EXPRESSIONS_LIBRARY.map((e) => ({ id: `expr-${e.id}`, label: e.label, run: () => avatar.expressions.fire(e.id) })),
+      debug: [
+        ...EXPRESSIONS_LIBRARY.map((e) => ({ id: `expr-${e.id}`, label: e.label, run: () => avatar.expressions.fire(e.id) })),
+        { id: 'owyn-take', label: 'Owyn: play the take', run: () => owyn.playTake() },
+        { id: 'owyn-stop', label: 'Owyn: stop', run: () => owyn.stop() },
+        ...OWYN_PRESETS.map((e) => ({ id: e.id, label: e.label, run: () => owyn.play(e) })),
+      ],
     },
   });
   ui.settingsLink.hidden = !debug;

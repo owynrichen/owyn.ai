@@ -24,6 +24,7 @@ just talks. Everything else is hidden. The client speaks only the session protoc
 | `facepulls.ts` | Shape keys shown and changed as if they were face bones: where, which way, how far, how wide ([Face pulls](#face-pulls)). |
 | `pullpresets.ts`, `pullpresets.json` | Named sets of face pulls per head: built-in and saved ([Face pulls](#face-pulls)). |
 | `expressions.ts`, `expressions.json` | Owyn's expression library, its player and triggers ([Expressions](#expressions)). |
+| `owynpresets.ts`, `owynpresets.json` | Debug presets from Owyn's capture take ([Expressions](#expressions)). |
 | `expressiontune.ts` | Hand-tuned recipe values: saved on the device, copied and imported as a diff ([Expressions panel](#expressions-panel)). |
 | `fillers.ts` | Filler policy (`FillerScheduler`, pure) and loading of the pre-baked clips in `public/fillers/`. |
 | `gaze.ts` | `Gaze.lookAt(target)`: eyes (saccades) + head. |
@@ -282,6 +283,11 @@ smirk keys. `corrSmileJaw*` (b16) keeps an open smile's corners up; heads withou
 Debug (with `?debug=1` or Advanced): `?expr=<id>` loops one (`warm`, `grin`, `considering`, ...; `warm:1.4` plays
 stronger than in conversation), `?expr=all` cycles them, `?expr=off` turns expressions off; the Settings menu's Debug
 group has a button per expression. These manual controls work even when automatic expressions are off.
+
+The same group has **Owyn: ...** buttons: the 27 expressions held in [his mirror-capture take](../art/mirror-capture.md#debug-presets-from-the-take),
+**Owyn: play the take** (all holds in order at the take's pace, quick repeats included, about 90 s) and **Owyn: stop**
+(`src/owynpresets.ts`, `owynpresets.json`). They play on any head; keys it lacks are ignored. They are not in the
+library, so no trigger or voice command can use them.
 ### Expressions panel
 
 The scene editor (`?scenedebug=1`) has an **Expressions** section (`src/scenedebug/expressions-panel.ts`) that works on
