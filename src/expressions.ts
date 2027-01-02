@@ -38,6 +38,9 @@ const MIN_ONSET = 150;
 const MIN_RELEASE = 350;
 /** reduced motion: slower, and the head stays still */
 const REDUCED_ONSET = 500;
+/** smiles: onset and release at least this, held at most that (ms) */
+const SMILE_RAMP = 400;
+const SMILE_HOLD = 2000;
 /** how fast a replaced expression leaves (ms) */
 const REPLACED_MS = 300;
 
@@ -83,15 +86,17 @@ export class ExpressionPlayer {
     if (!e) return false;
     const delay = delaySec * 1000;
     this.releaseAll(REPLACED_MS, delay);
+    // in use a smile comes and goes slowly and isn't held long
+    const smiles = !test && (e.weights.mouthSmileLeft ?? 0) > 0.3;
     this.playing.push({
       e,
       gain,
       test,
       age: 0,
       delay,
-      onset: Math.max(this.reducedMotion ? REDUCED_ONSET : MIN_ONSET, e.onsetMs),
-      hold: e.holdMs,
-      release: Math.max(MIN_RELEASE, e.releaseMs),
+      onset: Math.max(this.reducedMotion ? REDUCED_ONSET : smiles ? SMILE_RAMP : MIN_ONSET, e.onsetMs),
+      hold: smiles ? Math.min(SMILE_HOLD, e.holdMs) : e.holdMs,
+      release: Math.max(smiles ? SMILE_RAMP : MIN_RELEASE, e.releaseMs),
     });
     return true;
   }
@@ -206,6 +211,22 @@ const CHANCE = 0.75;
 const CHARS_PER_S = 15;
 /** all a serious or grave turn may add from the library */
 const SOBER = new Set(['concerned', 'considering', 'thinking', 'disagree']);
+
+/** how much and how often (setting `liveliness`) */
+const LIVELINESS = {
+  calm: { strength: 0.6, gap: 2, chance: 0.4 },
+  normal: { strength: 1, gap: 1, chance: CHANCE },
+  lively: { strength: 1.2, gap: 0.8, chance: 0.85 },
+};
+export type Liveliness = keyof typeof LIVELINESS;
+/** while he talks, what the automatic layer may ask for, before the lip-sync takes a third off the mouth's corners */
+const TALKING_CAPS: ReadonlyArray<[RegExp, number]> = [[/^mouthSmile/, 0.5], [/^mouthSmirk/, 0.6], [/^eyeSquint/, 0.25]];
+const TALKING_HEAD = 6 * (Math.PI / 180);
+/** a kiosk is seen from farther away: head moves and brows read this much bigger */
+const FAR_VIEW = 1.2;
+/** a reply this long as he starts it (characters): he looks away for a moment first */
+const LONG_REPLY = 120;
+const WH_QUESTION = /^\W*(so |and |but )?(what|why|how|who|where|when|which)\b/i;
 /** idle: seconds between small expressions; hearing: how long the visitor talks before the brows may go up */
 const IDLE_MIN_S = 25;
 const IDLE_SPAN_S = 30;
@@ -215,7 +236,7 @@ export type DirectorState = 'intro' | 'idle' | 'hearing' | 'thinking' | 'speakin
 
 export class ExpressionDirector {
   private t = 0;
-  private lastAt = -GAP_S;
+  private lastAt = -Infinity;
   private lastId = '';
   private nextIdle: number;
   private state: DirectorState = 'intro';
@@ -227,6 +248,12 @@ export class ExpressionDirector {
   /** the small gestures that run beside the library (src/reactions.ts) */
   readonly reactions = new Reactions();
   private reacted = false;
+  private joked = false;
+  private liveliness: Liveliness = 'normal';
+  /** a kiosk */
+  farView = false;
+  /** the head shown has the smirk keys */
+  hasSmirk = true;
   private cutOff = false;
   private mood: Mood = 'neutral';
   private reply = '';
@@ -273,6 +300,7 @@ export class ExpressionDirector {
     this.speakStart = -1;
     this.register.newTurn();
     this.reacted = false;
+    this.joked = false;
     this.mood = 'neutral';
     this.considered = false;
   }
@@ -292,7 +320,7 @@ export class ExpressionDirector {
     this.reacted = true;
     // a smile never starts at serious words; the brows are smaller then
     if (this.sober && g.morphs?.mouthSmileLeft) return;
-    this.reactions.play(g, 0, this.sober ? 0.5 : 1);
+    this.reactions.play(g, 0, (this.sober ? 0.5 : 1) * this.level.strength);
   }
 
   /**
@@ -302,6 +330,23 @@ export class ExpressionDirector {
   visitorMood(mood: Mood) {
     this.mood = mood;
     this.register.mood(mood);
+  }
+
+  setLiveliness(l: string | null) {
+    this.liveliness = l === 'calm' || l === 'lively' ? l : 'normal';
+  }
+
+  /** the server says this reply was a joke (`turn.end`): the wry face once it has been said */
+  joke() {
+    this.joked = true;
+  }
+
+  get longReply() {
+    return this.reply.length > LONG_REPLY;
+  }
+
+  private get level() {
+    return LIVELINESS[this.liveliness];
   }
 
   replyDelta(text: string) {
@@ -321,19 +366,36 @@ export class ExpressionDirector {
 
   private play(id: string, gain: number, delay = 0) {
     // ±15 % so it never looks the same twice
-    if (!this.player.play(id, gain * (0.85 + this.rand() * 0.3), delay)) return;
+    if (!this.player.play(id, gain * this.level.strength * (0.85 + this.rand() * 0.3), delay)) return;
     this.playingAutomatic = true;
     this.lastId = id;
     this.lastAt = this.t + delay;
   }
 
   private free(id: string, delay = 0) {
-    return this.t + delay - this.lastAt >= GAP_S && id !== this.lastId;
+    return this.t + delay - this.lastAt >= GAP_S * this.level.gap && id !== this.lastId;
+  }
+
+  /** brows for a question of his: drawn a little through a wh-question, up on the last words of any other */
+  private question(sentence: string, from: number, to: number) {
+    const tone = this.register.level === 'grave' ? 0 : this.sober ? 0.5 : 1;
+    if (!tone) return;
+    const start = Math.max(0, this.speakStart + from / CHARS_PER_S - this.t);
+    const end = Math.max(0, this.speakStart + to / CHARS_PER_S - this.t);
+    const k = tone * this.level.strength;
+    if (WH_QUESTION.test(sentence)) this.reactions.play({ morphs: { browDownLeft: 0.2, browDownRight: 0.2 }, onset: 0.4, hold: Math.max(0.2, end - start - 0.4), release: 0.4 }, start, k);
+    else this.reactions.play({ morphs: { browInnerUp: 0.3, browOuterUpLeft: 0.3, browOuterUpRight: 0.3 }, onset: 0.25, hold: 0.25, release: 0.4 }, Math.max(start, end - 0.6), k);
   }
 
   /** his turn is over: how he hands it back */
   private endTurn() {
-    for (const g of turnEnd(this.register.level, /\?\s*$/.test(this.reply), this.rand)) this.reactions.play(g);
+    const level = this.register.level;
+    if (this.joked && (level === 'light' || level === 'neutral')) {
+      const wry = findExpression('wry')!;
+      const morphs = this.hasSmirk ? wry.weights : { mouthSmileLeft: 0.5, mouthSmileRight: 0.5 };
+      return this.reactions.play({ morphs, onset: 0.4, hold: wry.holdMs / 1000, release: wry.releaseMs / 1000 }, 0.1, this.level.strength);
+    }
+    for (const g of turnEnd(level, /\?\s*$/.test(this.reply), this.rand)) this.reactions.play(g, 0, this.level.strength);
   }
 
   /** the library's frame with the small gestures on top */
@@ -344,6 +406,20 @@ export class ExpressionDirector {
     if (this.automatic && this.state === 'hearing' && this.register.level === 'light') for (const k of ['mouthSmileLeft', 'mouthSmileRight']) r.morphs[k] = Math.max(r.morphs[k] ?? 0, 0.05);
     for (const [k, v] of Object.entries(r.morphs)) out.morphs[k] = (out.morphs[k] ?? 0) + v;
     out.pitch += r.pitch;
+    if (this.state === 'speaking' && this.playingAutomatic) {
+      for (const [re, max] of TALKING_CAPS) for (const k of Object.keys(out.morphs)) if (re.test(k)) out.morphs[k] = Math.min(max, out.morphs[k]!);
+      delete out.morphs.jawOpen;
+      const head = (a: number) => Math.max(-TALKING_HEAD, Math.min(TALKING_HEAD, a));
+      out.yaw = head(out.yaw);
+      out.pitch = head(out.pitch);
+      out.roll = head(out.roll);
+    }
+    if (this.farView && this.automatic) {
+      for (const k of Object.keys(out.morphs)) if (k.startsWith('brow')) out.morphs[k] = Math.min(1, out.morphs[k]! * FAR_VIEW);
+      out.yaw *= FAR_VIEW;
+      out.pitch *= FAR_VIEW;
+      out.roll *= FAR_VIEW;
+    }
     return out;
   }
 
@@ -412,10 +488,11 @@ export class ExpressionDirector {
     sentence.lastIndex = this.read;
     for (let m = sentence.exec(this.reply); m; m = sentence.exec(this.reply)) {
       this.read = sentence.lastIndex;
+      if (m[0].endsWith('?')) this.question(m[0].trim(), m.index, sentence.lastIndex);
       const cue = cueFor(m[0]);
-      if (!cue || (this.sober && !SOBER.has(cue.id)) || this.cues >= CUES_PER_TURN) continue;
+      if (!cue || (this.liveliness === 'calm' && cue.id === 'grin') || (this.sober && !SOBER.has(cue.id)) || this.cues >= CUES_PER_TURN) continue;
       const delay = Math.max(0, this.speakStart + m.index / CHARS_PER_S - this.t);
-      if ((this.register.level === 'grave' && cue.id !== 'concerned') || !this.free(cue.id, delay) || this.rand() >= CHANCE) continue;
+      if ((this.register.level === 'grave' && cue.id !== 'concerned') || !this.free(cue.id, delay) || this.rand() >= this.level.chance) continue;
       this.cues++;
       this.play(cue.id, cue.gain ?? 1, delay);
     }

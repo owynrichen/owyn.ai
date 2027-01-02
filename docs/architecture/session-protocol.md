@@ -1,6 +1,6 @@
 # Session protocol, engines and lip-sync
 
-Last reviewed: 2026-12-31
+Last reviewed: 2027-01-01
 
 The browser talks to the session server over one WebSocket (`/ws`; `wss://` on https pages). The client depends only
 on `shared/protocol.ts`; which STT/LLM/TTS (or a future speech-to-speech model) sits behind it is server config. The
@@ -250,7 +250,7 @@ image rebuild. `server/src/scene.ts` looks the ids up:
 
 ## Marking jokes
 
-For the [clown horn](client.md#clown-horn). While `scene.jokes` is on, the server adds the `## jokes` section of the
+For the [clown horn](client.md#clown-horn) and the [wry face](client.md#while-he-talks) after a joke (so the page asks with automatic expressions on, on by default). While `scene.jokes` is on, the server adds the `## jokes` section of the
 scene notes to the system prompt (no file or section, no jokes), which asks the reply LLM to end a joke with `[joke]`.
 `server/src/engines/joke-mark.ts` takes the mark out of the LLM stream, also when split across pieces and whether or not
 it was asked for, so captions, moderation, speech and history never see it. `turn.end` then carries `joke: true`, but

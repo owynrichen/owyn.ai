@@ -225,7 +225,10 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   // expressions (src/expressions.ts): automatic reactions are on unless switched off; ?expr= and buttons remain independent
   expressionTuning(); // recipe values tuned on this device (the scene editor's Expressions panel)
   avatar.expressions.setAutomatic(store.bool('expressions') === true);
-  store.on('expressions', (v) => avatar.expressions.setAutomatic(v === true));
+  store.on('expressions', (v) => (avatar.expressions.setAutomatic(v === true), reportScene()));
+  avatar.expressions.setLiveliness(store.str('liveliness'));
+  store.on('liveliness', () => avatar.expressions.setLiveliness(store.str('liveliness')));
+  avatar.expressions.farView = params.get('kiosk') === '1' || attractConfigFrom(params).kiosk;
   const stillQuery = matchMedia('(prefers-reduced-motion: reduce)');
   const applyExpressionMotion = () => {
     const m = store.str('motion');
@@ -449,7 +452,7 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
   let reported = '';
   reportScene = (newSession) => {
     const { hair, beard } = voiced.held, style = styleNow();
-    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(style ? { style } : {}), ...(room ? { scene: room } : {}), ...(honkWanted() ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}), ...(hair ? { hair } : {}), ...(beard ? { beard } : {}) };
+    const msg = { type: 'scene' as const, outfit: wear().outfit, ...(style ? { style } : {}), ...(room ? { scene: room } : {}), ...(honkWanted() || store.bool('expressions') === true ? { jokes: true } : {}), ...(drunk() ? { drunk: true } : {}), ...(hair ? { hair } : {}), ...(beard ? { beard } : {}) };
     // the plain T-shirt and no room is what the server assumes anyway
     if (!connected || (!reported && !room && msg.outfit === 'tshirt' && !style && !msg.jokes && !msg.drunk && !hair && !beard) || (!newSession && JSON.stringify(msg) === reported)) return;
     reported = JSON.stringify(msg);
@@ -583,7 +586,8 @@ export function initApp(root: HTMLElement, gpu: Gpu | null = null) {
           fillers.cancel();
           dispatch({ type: 'turnEnd' });
           honker.turnEnd(!!m.joke && m.reason === 'complete' && honkWanted());
-          if (m.joke && player.context) honker.load(player.context).catch((err) => console.info('honk unavailable:', err));
+          if (m.joke && m.reason === 'complete') avatar.expressions.joke();
+          if (m.joke && honkWanted() && player.context) honker.load(player.context).catch((err) => console.info('honk unavailable:', err));
           break;
         case 'error':
           toast(ui, m.message);

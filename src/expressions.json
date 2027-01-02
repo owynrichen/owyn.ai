@@ -409,6 +409,8 @@
     "browOuterUpRight": 0.6,
     "eyeWideLeft": 0.5,
     "eyeWideRight": 0.5,
+    "noseFlareLeft": 0.4,
+    "noseFlareRight": 0.4,
     "jawOpen": 0.2
    },
    "onsetMs": 120,
@@ -438,6 +440,21 @@
     "deg": 3,
     "hz": 0.6
    }
+  },
+  {
+   "id": "wry",
+   "label": "Wry smirk (not recorded)",
+   "source": "provisional",
+   "level": 0.8,
+   "weights": {
+    "mouthSmirkRight": 0.6,
+    "mouthDimpleRight": 0.2,
+    "browOuterUpRight": 0.25
+   },
+   "onsetMs": 350,
+   "holdMs": 1000,
+   "releaseMs": 450,
+   "head": { "yaw": 2, "pitch": 0, "roll": 2 }
   },
   {
    "id": "thinking",

@@ -34,7 +34,7 @@ vi.mock('../avatar', () => ({
   createAvatar: vi.fn((el: HTMLElement, opts: unknown) => {
     let frame = () => {};
     const expressions = {
-      setAutomatic: vi.fn(), force: vi.fn(), interrupt: vi.fn(), visitorSaid: vi.fn(), visitorMood: vi.fn(), replyDelta: vi.fn(), newTurn: vi.fn(), fire: vi.fn(),
+      setAutomatic: vi.fn(), setLiveliness: vi.fn(), joke: vi.fn(), force: vi.fn(), interrupt: vi.fn(), visitorSaid: vi.fn(), visitorMood: vi.fn(), replyDelta: vi.fn(), newTurn: vi.fn(), fire: vi.fn(),
       player: { reducedMotion: false },
       tone: { smile: 1 },
     };
@@ -305,8 +305,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function start(query = '') {
+/** automatic expressions are off unless a test asks: with them on, every session asks for joke marks */
+async function start(query = '', expressions = false) {
   history.replaceState(null, '', `/${query}`);
+  if (!expressions) history.replaceState(null, '', `/${query}${query ? '&' : '?'}expressions=0`);
   const root = document.createElement('div');
   document.body.append(root);
   const app = await import('../App');
@@ -405,8 +407,20 @@ describe('startup', () => {
     expect(slow).toBe(false);
   });
 
+  it('asks for joke marks while expressions are on, and passes a joke to the face', async () => {
+    const { store } = await start('', true);
+    ready();
+    await vi.waitFor(() => expect(h.session.sent).toContainEqual({ type: 'scene', outfit: 'tshirt', jokes: true }), WAIT);
+    server({ type: 'turn.end', reason: 'complete', joke: true });
+    expect(h.avatar.expressions.joke).toHaveBeenCalled();
+    store.set('liveliness', 'calm');
+    expect(h.avatar.expressions.setLiveliness).toHaveBeenLastCalledWith('calm');
+    server({ type: 'transcript.partial', text: 'what' });
+    expect(h.avatar.expressions.visitorSaid).toHaveBeenLastCalledWith('what');
+  });
+
   it('renders the shell with defaults: no debug overlay, captions hidden, buttons waiting for the server', async () => {
-    await start();
+    await start('', true);
     expect($<HTMLButtonElement>('start-btn').disabled).toBe(true);
     expect($<HTMLButtonElement>('ask-btn').disabled).toBe(true);
     expect($('debug').hidden).toBe(true);
@@ -833,7 +847,7 @@ describe('server voice tuning', () => {
       section.open = true;
       section.dispatchEvent(new Event('toggle'));
       await vi.waitFor(() => expect($('report-preview')).toBeTruthy(), WAIT);
-      expect($('report-preview').textContent).toMatch(/tier: high[\s\S]*fps: 60[\s\S]*URL settings: tier=low/);
+      expect($('report-preview').textContent).toMatch(/tier: high[\s\S]*fps: 60[\s\S]*URL settings: expressions=0 tier=low/);
       $('report-talk').click();
       expect($('report-preview').textContent).toContain('You: where do you live\nOwyn (AI): Seattle.');
     } finally {

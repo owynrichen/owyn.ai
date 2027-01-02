@@ -155,6 +155,13 @@ export class FaceLife {
     if (this.blinkStart < 0) this.blinkStart = this.t;
   }
 
+  /** Looks aside for a moment (as a long answer starts). */
+  glance() {
+    this.wanderYaw = (this.rand() < 0.5 ? -1 : 1) * 9 * DEG;
+    this.wanderPitch = 2 * DEG;
+    this.nextWander = this.t + 0.7;
+  }
+
   /** A blink now (with an expression's onset). */
   blink() {
     if (this.blinkStart < 0) this.blinkStart = this.t;

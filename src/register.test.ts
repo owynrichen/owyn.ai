@@ -183,3 +183,57 @@ describe('listening and turn end', () => {
     expect(depth('thinking', 0.4)).toBeLessThan(first - 0.02);
   });
 });
+
+describe('speaking', () => {
+  const reply = (text: string, setup: (d: ExpressionDirector) => void = () => {}, seconds = 4) => {
+    const d = new ExpressionDirector(undefined, () => 0.1);
+    d.setAutomatic(true);
+    setup(d);
+    d.replyDelta(text);
+    const peak: Record<string, number> = { pitch: 0 };
+    for (let i = 0; i < seconds * 30; i++) {
+      const f = d.update(1 / 30, 'speaking');
+      for (const [k, v] of Object.entries(f.morphs)) peak[k] = Math.max(peak[k] ?? 0, v);
+      peak.pitch = Math.max(peak.pitch!, Math.abs(f.pitch));
+    }
+    return { d, peak };
+  };
+  const idle = (d: ExpressionDirector) => {
+    const peak: Record<string, number> = {};
+    for (let i = 0; i < 60; i++) for (const [k, v] of Object.entries(d.update(1 / 30, 'idle').morphs)) peak[k] = Math.max(peak[k] ?? 0, v);
+    return peak;
+  };
+
+  it('frowns through a wh-question and raises at the end of any other', () => {
+    expect(reply('What do you do?').peak.browDownLeft).toBeCloseTo(0.2);
+    expect(reply('Do you code?').peak.browInnerUp).toBeCloseTo(0.3);
+    expect(reply('Do you code?', (d) => d.visitorMood('sad')).peak.browInnerUp ?? 0).toBe(0);
+  });
+
+  it('keeps smiles small while talking, and the liveliness sets how big', () => {
+    const smile = (l: string) => reply('Thanks!', (d) => d.setLiveliness(l)).peak.mouthSmileLeft!;
+    expect(smile('normal')).toBeLessThanOrEqual(0.5);
+    expect(smile('lively')).toBeLessThanOrEqual(0.5);
+    expect(smile('calm')).toBeLessThan(smile('normal'));
+    expect(reply('Awesome!', (d) => d.setLiveliness('calm')).d.player.current).not.toBe('grin');
+    expect(reply('Wow!').peak.jawOpen).toBeUndefined();
+  });
+
+  it('shows the wry smirk after a joke, a smile on a head without it, neither at sad news', () => {
+    const after = (setup: (d: ExpressionDirector) => void) => {
+      const { d } = reply('I only do puns.', setup, 1);
+      d.joke();
+      return idle(d);
+    };
+    expect(after(() => {}).mouthSmirkRight).toBeGreaterThan(0.4);
+    expect(after((d) => (d.hasSmirk = false)).mouthSmileLeft).toBeGreaterThan(0.3);
+    expect(after((d) => d.visitorMood('sad')).mouthSmirkRight).toBeUndefined();
+  });
+
+  it('reads a little bigger on a kiosk, and knows a long reply', () => {
+    const near = reply('Do you code?').peak.browInnerUp!;
+    expect(reply('Do you code?', (d) => (d.farView = true)).peak.browInnerUp).toBeCloseTo(near * 1.2);
+    expect(reply('Yes.').d.longReply).toBe(false);
+    expect(reply('a'.repeat(130)).d.longReply).toBe(true);
+  });
+});

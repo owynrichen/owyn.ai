@@ -187,6 +187,18 @@ Effort is relative (S, M, L). Lip-sync eval unchanged is a gate in every phase.
 | 2 | Sentence tags, `cue` message, timing from the alignment | M | file after phase 1 |
 | 3 | Pitch (his and the visitor's), smiling back with the camera on, variants fitted to a conversation recording | L | file after phase 2 |
 
+### As built (phase 1)
+
+[client.md](client.md#register) describes it. Differences from the proposal:
+
+- With batch STT (the dev default) the words arrive only once the visitor has finished, so concern and the specific
+  reactions start then; prod's streaming STT gives them while they talk.
+- Backchannel nods are the existing "heard you" nod at the visitor's pauses, made rarer and smaller inside a sentence;
+  no separate nod on low pitch (phase 3).
+- The wry face is `mouthSmirkRight` after every joke the reply model marks (light or neutral turns). Owyn didn't answer
+  the questions in section 7, so the proposal's values stand.
+- No voice command for liveliness.
+
 ### Tests
 
 - **Unit:** the director and register are pure: scripted events in, expressions out. A table of sad, distressed,

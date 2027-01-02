@@ -17,7 +17,7 @@ describe('expression library', () => {
       const own = Object.fromEntries(Object.entries(e.weights).filter(([k]) => !e.added?.includes(k)).map(([k, v]) => [k, e.measured?.[k] ?? v]));
       expect(measured.some((m) => JSON.stringify(m.weights) === JSON.stringify(own) && m.onsetMs === e.onsetMs), e.id).toBe(true);
     }
-    expect(EXPRESSIONS_LIBRARY.filter((e) => e.source === 'provisional').map((e) => e.id)).toEqual(['surprised', 'concerned', 'thinking']);
+    expect(EXPRESSIONS_LIBRARY.filter((e) => e.source === 'provisional').map((e) => e.id)).toEqual(['surprised', 'concerned', 'wry', 'thinking']);
     expect(findExpression('smile')?.id).toBe('warm');
   });
 

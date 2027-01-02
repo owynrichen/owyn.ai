@@ -146,8 +146,8 @@ restart playback.
 
 A honk after some of his jokes (`src/honk.ts`). On with the clown outfit; the "Clown horn" setting (`?honk=1` / `0`)
 overrides that either way, and "Horn volume" (`?honkvolume=`, 0.5) sets it under the overall volume: either volume at 0
-is muted. The kiosk follows the same settings. The page asks for joke marks only while it would honk
-([marking jokes](session-protocol.md#marking-jokes)).
+is muted. The kiosk follows the same settings. The page asks for joke marks while it would honk, or while
+automatic expressions are on ([marking jokes](session-protocol.md#marking-jokes)); it honks only when the horn is on.
 
 It never plays over speech: after `turn.end` with `joke`, it waits for his audio to finish plus 0.3 s, and is dropped if
 the visitor starts talking or another turn starts first. At most one honk in three turns, and then 70% of the time.
@@ -264,7 +264,7 @@ baseline state faces, thinking motion, attract gestures, blinks or speech prosod
 | the visitor has talked for 3.5 s | sometimes (35 %): encouraging listener (brows) |
 | a sentence of the reply matches a cue (`CUES` in `expressions.ts`: thanks and hellos, jokes, "hmm, it depends", "yeah", "not quite", "back in the day", "digital twin", "proud", "amazing", "wow", sad news) | that expression, 75 % of the time, placed at about when the sentence is said (15 characters a second from `audio.start`) |
 | the visitor's words, the server's `mood` message ([session protocol](session-protocol.md#visitor-mood-and-tone)) and his own reply | set the turn's [register](#register); upbeat: a warm smile as the reply starts |
-| idle for 25-55 s | a small polite smile or interest (not with reduced motion) |
+| idle for 25-55 s | a small polite smile or interest (not with reduced motion, nor after a serious or grave turn) |
 
 ### Register
 
@@ -295,6 +295,23 @@ expressions on:
 
 While he looks away to think, each turn also takes one of: a pull to one side, a one-sided smirk, rolled lips, a bitten
 lip, nothing, or a quick "good question" brow raise, never the same twice running.
+
+### While he talks
+
+| trigger | what |
+| --- | --- |
+| a long reply starts (over 120 characters by then) | a look aside for under a second |
+| a wh-question of his | brows drawn a little through it |
+| any other question of his | a small raise on the last words (none when grave, half when serious) |
+| the reply was a joke (`turn.end.joke`; the page asks for marks with `scene.jokes` while automatic expressions are on, the honk still only with its own setting) | after the line, light or neutral only: the wry face (`wry`, right-sided `mouthSmirk`); a head without the key smiles instead |
+
+Smiles from the library take at least 400 ms to come and go and are held 2 s at most. While he talks, what the automatic
+layer asks for is capped (smile 0.5 and smirk 0.6 before the lip-sync takes a third off, eye squint 0.25, head 6
+degrees, no jaw). The setting `liveliness` (a visit only) is calm (0.6 x strength, half as often, no grin), normal or
+lively (1.2 x, a bit more often). On a kiosk, library brows and head moves are 1.2 x.
+
+Of the 16th head's newer keys, `mouthSmirk*` (wry, thinking), `lipBite` and `lipRoll*` (thinking), `noseFlare*`
+(surprised) and `corrSmileJaw*` (open smiles) are used; `cheekSuck*` and `lipCurl*` only by hand (Face pulls).
 
 So he never reacts to every sentence: at most two cues a reply, 9 s between expressions, never the same one twice in a
 row, intensity ±15 %, and half the onsets come with a blink. Barge-in and Stop let the face go. **Under speech**

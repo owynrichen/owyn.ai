@@ -130,6 +130,7 @@ export const SETTINGS: readonly SettingDef[] = [
 
   // lip-sync
   { key: 'expressions', url: ['expressions'], group: 'lipsync', type: 'bool', default: true, label: 'Automatic expressions', help: 'Automatic expression-library reactions; debug expression controls work either way.', apply: 'live' },
+  { key: 'liveliness', url: ['liveliness'], group: 'lipsync', type: 'enum', default: 'normal', options: [{ value: 'calm', label: 'Calm' }, { value: 'normal', label: 'Normal' }, { value: 'lively', label: 'Lively' }], label: 'Liveliness', help: 'How strongly and how often his face reacts. Calm: smaller, half as often, no grin. Not remembered between visits.', apply: 'live', public: true, session: true },
   { key: 'lipProfile', url: ['lipProfile'], group: 'lipsync', type: 'enum', default: null, options: [{ value: 'owyn', label: 'Owyn (flowing)' }, { value: 'owyn-3', label: 'Owyn, before the corners' }, { value: 'owyn-2', label: 'Owyn, before the arched lips' }, { value: 'owyn-1', label: 'Owyn, first fit' }, { value: 'generic', label: 'Generic' }], label: 'Way of speaking', help: "Whose mouth: fitted to how Owyn's own moves, the fit before that, the same without the lip arch and drop, the first fit (same shapes, held and snapped between), or the generic table (A/B). Auto: the server's LIP_PROFILE, else Owyn.", apply: 'live', debugOnly: true },
   lip('lipAhead', 'lipAhead', 'Anticipation', 'How early the mouth moves before the sound.', 0, 300, 5, 'ms'),
   lip('lipAttack', 'lipAttack', 'Attack', 'Time to reach a viseme.', 0, 500, 5, 'ms'),

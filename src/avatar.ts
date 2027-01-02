@@ -1223,6 +1223,7 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
     const sw = drunkSway((drunkTime += dt), director.player.reducedMotion ? 0 : drunk);
     const lf = life.update(dt, gaze, prosody);
     const gp = gaze.update(dt, eyeMid, performance.now() / 1000);
+    director.hasSmirk = !!morphs?.has('mouthSmirkRight');
     const ex = director.update(dt, state, life.phase);
     if (director.player.current !== shown) {
       shown = director.player.current;
@@ -1626,6 +1627,10 @@ export function createAvatar(container: HTMLElement, opts: AvatarOptions = {}) {
       onResize();
     },
     setState(s: ConvState) {
+      if (s === 'speaking' && state !== s && director.longReply && !director.player.reducedMotion) {
+        life.setState(s);
+        life.glance();
+      }
       state = s;
       life.setState(s);
     },
